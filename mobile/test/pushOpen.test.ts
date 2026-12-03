@@ -33,3 +33,7 @@ test('a notice without a screen isn’t a button', async () => {
   assert.ok(m.canOpen('MyMeetings', names) && m.canOpen('Towns', names) && m.canOpen('Anything', [])); for (const r of ['Admin', 'Notices', 'NoSuchScreen']) assert.equal(m.canOpen(r, names), false, r);
   assert.match(__RFS(new URL('../src/screens/System.tsx', import.meta.url), 'utf8'), /n\.read && !opens\(n\) \? undefined/);
 });
+test('the Work tab hides what is switched off, as the screen itself does', () => {
+  const s = __RFS(new URL('../src/screens/NavV2Hubs.tsx', import.meta.url), 'utf8');
+  assert.match(s, /sectionOn\(x\.route, cfg\.features\)/); for (const r of ['ProHome', 'Jobs']) assert.match(s, new RegExp(`route: '${r}'[^}]*flag: 'glow\\.jobs'`));
+});
