@@ -51,7 +51,13 @@ test('a match is two halves and always ends; the computer beats somebody who nev
   let lost = 0, won = 0; for (let k = 1; k <= 8; k++) { const s = simulate(() => ({ x: 0, y: 0 }), k * 7919); assert.notEqual(s.winner, null); assert.ok(s.half === 2 && s.clock >= HALF); if (s.winner === 1) lost++; if (s.winner === 0) won++; }
   assert.equal(won, 0); assert.ok(lost >= 5, `${lost} of 8`);
 });
-test('a quick player can beat the computer', () => { assert.ok([1, 2, 3, 4, 5, 6].some(k => simulate(player, k * 7919).winner === 0)); });
+/** The same player with a person's reactions: sees the match a quarter of a second late and decides four times a second. */
+const person = () => { const seen: FM[] = []; let a: ReturnType<typeof player> = { x: 0, y: 0 }, n = 0, pressed = -99;
+  return (s: FM) => { seen.push(s); const old = seen.length > 15 ? seen.shift()! : seen[0]; if (n++ % 15) return { x: a.x, y: a.y }; a = player(old); if (a.act && n - pressed > 24) { pressed = n; return a; } return { x: a.x, y: a.y }; }; };
+test('a person can win and can lose against the computer', () => {
+  const won = Array.from({ length: 24 }, (_, k) => simulate(person(), (k + 1) * 104729 + 5).winner); const n = (w: number) => won.filter(x => x === w).length;
+  assert.ok(n(0) >= 4 && n(1) >= 4, `won ${n(0)}, lost ${n(1)} of 24`);
+});
 test('two people, one phone: at half-time the pitch turns round and waits for the second person', () => {
   let s = fmNew('2-2', 'balanced', 'pass', 3, 0, '3-1'); s = { ...s, clock: HALF - 0.01, score: [2, 1], freeze: 0 }; const n = run(s, 0.1);
   assert.ok(n.wait && n.swapped); assert.deepEqual(n.score, [1, 2]); assert.equal(n.form[0], '3-1'); assert.equal(step(n, 1), n); assert.equal(ready(n).wait, false);
