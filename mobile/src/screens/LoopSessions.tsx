@@ -96,20 +96,24 @@ function NewSession({ module, side, o, busy, run, say, done, close }: { module: 
   </Card>;
 }
 
-type Buyer = { userId: string; handle: string | null; orderId: string | null; revoked: boolean; revokeReason: string | null };
+type Buyer = { userId: string; handle: string | null; orderId: string | null; revoked: boolean; revokeReason: string | null; canRestore: boolean };
+const BUYERS = 50;
 /** A seller's real orders for one product (paid_files.py). No money moves here: refunds stay with payments. */
 function SellerOrders({ product }: { product: { id: string; title: string } }) {
-  const url = `/store/products/${encodeURIComponent(product.id)}`; const [d, setD] = useState<Buyer[] | null>(null); const [err, setErr] = useState(''); const [why, setWhy] = useState(''); const [open, setOpen] = useState<string | null>(null);
-  const load = useCallback(() => { setErr(''); call<Buyer[]>('GET', `${url}/buyers`).then(setD).catch(e => setErr(e.message)); }, [url]);
-  useEffect(load, [load]); const { toast, busy, run } = useRun(load);
+  const url = `/store/products/${encodeURIComponent(product.id)}`; const [d, setD] = useState<Buyer[] | null>(null); const [err, setErr] = useState(''); const [why, setWhy] = useState(''); const [open, setOpen] = useState<string | null>(null); const [more, setMore] = useState(false);
+  const load = useCallback(() => { setErr(''); call<Buyer[]>('GET', `${url}/buyers?limit=${BUYERS}`).then(x => { setD(x); setMore(x.length === BUYERS); }).catch(e => setErr(e.message)); }, [url]);
+  useEffect(load, [load]); const { toast, busy, run } = useRun(load); const { toast: toast2, busy: busy2, run: run2 } = useRun(() => {});
+  const next = () => run2(async () => { const x = await call<Buyer[]>('GET', `${url}/buyers?limit=${BUYERS}&after=${encodeURIComponent(d![d!.length - 1].userId)}`); setD([...d!, ...x]); setMore(x.length === BUYERS); });
   return <View style={{ marginBottom: S.md }}>
     {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ActivityIndicator color={C.violet} /> : !d.length ? <Text style={T.small}>{$t(K + 'no_orders', 'No orders yet.')}</Text> : d.map(b => <View key={b.userId} style={{ marginBottom: 10 }}>
       <Text style={T.body}>{b.handle ?? $t(K + 'buyer_gone', 'Somebody who left')}</Text>
       <Text style={T.small}>{[b.orderId ? `${$t(K + 'order', 'Order')} ${b.orderId}` : $t(K + 'free_order', 'Free'), b.revoked ? `${$t(K + 'access_off', 'Access removed')}: ${b.revokeReason ?? ''}` : ''].filter(Boolean).join(' · ')}</Text>
-      {b.revoked ? <Btn small kind="ghost" title={$t(K + 'access_back', 'Give access back')} disabled={busy} onPress={() => run(() => call('POST', `${url}/restore`, { userId: b.userId }))} />
+      {b.revoked ? !b.canRestore ? null : <Btn small kind="ghost" title={$t(K + 'access_back', 'Give access back')} disabled={busy} onPress={() => run(() => call('POST', `${url}/restore`, { userId: b.userId }))} />
         : open === b.userId ? <><Field label={$t(K + 'access_why', 'Reason (the buyer sees it)')} value={why} onChangeText={setWhy} maxLength={300} />
+          <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'no_refund', 'This does not refund the buyer.')}</Text>
           <Btn small kind="danger" title={$t(K + 'access_remove', 'Remove access')} disabled={busy || why.trim().length < 5} onPress={() => run(async () => { await call('POST', `${url}/revoke`, { userId: b.userId, reason: why.trim() }); setOpen(null); setWhy(''); })} /></>
-        : <Btn small kind="ghost" title={$t(K + 'access_remove', 'Remove access')} onPress={() => { setOpen(b.userId); setWhy(''); }} />}</View>)}{toast}</View>;
+        : <Btn small kind="ghost" title={$t(K + 'access_remove', 'Remove access')} onPress={() => { setOpen(b.userId); setWhy(''); }} />}</View>)}
+    {more ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy2} onPress={next} /> : null}{toast}{toast2}</View>;
 }
 
 export function LoopSession({ navigation, route }: any) {

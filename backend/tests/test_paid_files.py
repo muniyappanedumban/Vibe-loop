@@ -49,3 +49,18 @@ def test_patch_to_paid_needs_rights(client, riya, admin, monkeypatch):
     p = client.post("/store/products", headers=riya, json={"title": "Free guide", "price": 0, "mediaUrl": _file()}).json()
     assert client.patch(f"/store/products/{p['id']}", headers=riya, json={"price": 4900}).status_code == 400
     assert client.patch(f"/store/products/{p['id']}", headers=riya, json={"price": 4900, "rightsDeclared": True}).json()["rightsDeclared"]
+
+
+def test_only_a_buyer_can_lose_access_and_staff_removals_stay(client, riya, admin, monkeypatch):
+    setup(client, admin, monkeypatch)
+    pid = client.post("/store/products", headers=riya, json={"title": "LUT pack", "price": 9900, "mediaUrl": _file(), "rightsDeclared": True}).json()["id"]
+    go = lambda h, what, **j: client.post(f"/store/products/{pid}/{what}", headers=h, json={"userId": "u4", **j})      # noqa: E731
+    assert go(riya, "revoke", reason="you never bought this").status_code == 404
+    with SessionLocal() as db: assert db.query(M.Notice).filter(M.Notice.user_id == "u4", M.Notice.title == "Access removed").count() == 0
+    for x in ("u4", "u5"): buy(client, login(client, f"{x}@demo.vibeloop.app"), pid)
+    assert go(riya, "revoke", reason="call me on 9876543210 now").status_code in (400, 422)
+    one = client.get(f"/store/products/{pid}/buyers?limit=1", headers=riya).json(); two = client.get(f"/store/products/{pid}/buyers?limit=1&after={one[0]['userId']}", headers=riya).json()
+    assert [x["userId"] for x in one + two] == ["u4", "u5"]
+    assert go(admin, "revoke", reason="chargeback filed").json()["ok"] and client.get(f"/store/products/{pid}/buyers", headers=riya).json()[0]["canRestore"] is False
+    assert go(riya, "restore").status_code == 403 and go(admin, "restore").status_code == 200
+    assert go(riya, "revoke", reason="chargeback filed").json()["ok"] and go(riya, "restore").status_code == 200
