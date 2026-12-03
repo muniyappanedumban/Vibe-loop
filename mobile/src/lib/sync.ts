@@ -23,7 +23,7 @@ export async function bootstrap() {
   const u = O(d?.user);
   useStore.setState(s => ({
     ...s, onboarded: true, user: { name: u.name ?? '', handle: u.handle ?? '', role: u.role ?? 'fan' }, loops: L(d?.loops), txns: L(d?.txns), payouts: L(d?.payouts),
-    notices: L(d?.notices), audit: L(d?.audit), assets: L(d?.assets), insights: L(d?.insights), published: L(d?.published), settings: { ...s.settings, ...O(d?.settings) },
+    notices: L(d?.notices), audit: L(d?.audit), assets: L(d?.assets), insights: L(d?.insights), published: L(d?.published), settings: { ...s.settings, ...O(d?.settings), ...(typeof d?.duetsAllowed === 'boolean' ? { allowDuets: d.duetsAllowed } : {}) },
   }));
   const so = O(d?.social);
   useSocial.setState(s => ({

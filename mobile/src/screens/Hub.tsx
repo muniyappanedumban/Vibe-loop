@@ -188,10 +188,14 @@ function CreatorProfileShown({ navigation, route }: any) {
   useEffect(() => { if (online() && id && personasOn) { call<any>('GET', `/users/${id}/face`).then(setFace).catch((e: any) => { if (e?.status !== 404) show(e?.message || 'Could not load profile', 'err'); }); call<any>('GET', '/me/personas').then(r => setWork({ ids: r.workIds, all: r })).catch(() => {}); } }, [id]);
   const shown = { name: face?.name ?? c.name, bio: face ? face.bio : c.bio };
   const inWork = !!work?.ids.includes(id);
+  // Asked only once the menu is open: the server answers 404 unless they are a verified professional with services.
+  const jobsOn = useConfig(x => (x.cfg as any).addons?.glow?.jobs !== false); const [books, setBooks] = useState(false); const bookAs = c?.handle;
   const toggleWork = () => { if (!work) return; const ids = inWork ? work.ids.filter(x => x !== id) : [...work.ids, id];
     call<any>('PUT', '/me/personas', { close: work.all.close, work: work.all.work, workIds: ids }).then(r => { setWork({ ids: r.workIds, all: r }); show(inWork ? 'They now see your public face' : work.all.work ? 'They now see your work face' : 'Added — set up your work face in Personas'); }).catch(e => show(e.message, 'err')); };
   const [more, setMore] = useState(false); const [dmGate, setDmGate] = useState<null | 'ask' | 'sent'>(null); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
   useEffect(() => { setRestricted(!!srv?.user?.restricted); }, [srv?.user?.restricted]);
+  useEffect(() => { setBooks(false); if (!more || !jobsOn || !bookAs || !online()) return; let live = true;
+    call<any>('GET', `/users/${bookAs}/services`).then(r => { if (live) setBooks(!!r?.items?.length); }).catch(() => {}); return () => { live = false; }; }, [more, jobsOn, bookAs]);
   const fl0 = followLabel(so, id); const fl = fl0 === 'Follow' && srv?.user?.followState === 'requested' ? 'Requested' : fl0; const following = fl !== 'Follow';
   return (
     <View style={{ flex: 1 }}><Screen pad={false}>
@@ -204,6 +208,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {more ? <Card style={{ marginTop: S.md }}>
         <Row icon="eye" title={restricted ? 'Unrestrict' : 'Restrict'} sub={restricted ? 'Their comments show to everyone again' : "Their comments only show to them; they aren't told"} onPress={() => { const want = !restricted; restrict(id, want).then(() => { setRestricted(want); setMore(false); show(want ? 'Restricted' : 'Unrestricted'); }).catch(e => show(e.message, 'err')); }} />
         <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); block(id, true).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
+        {books ? <Row icon="clock" title={$t("app.screens.Hub.book_a_session", "Book a session")} sub={$t("app.screens.Hub.book_a_session_sub", "Choose a service and a time. They confirm it.")} onPress={() => { setMore(false); navigation.navigate('BookService', { handle: bookAs }); }} /> : null}
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry (EM-13-112)")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}

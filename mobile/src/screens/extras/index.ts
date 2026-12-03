@@ -118,6 +118,11 @@ ADDON_ENTRIES.push({ route: 'BrandEnquiries', title: 'Brand enquiries', sub: 'â€
 import { AskOrShare } from '../AskOrShare';
 Object.assign(ADDON_SCREENS, { AskOrShare });
 ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Question posts and link posts', icon: 'bulb', module: 'glow', flag: 'glow.askOrShare' });
+// Screens nothing opened before (shown only while their own section switch is on: lib/sectionSwitches.ts)
+ADDON_ENTRIES.push({ route: 'ColorDay', title: 'Color Day', sub: 'One colour a day to post in', icon: 'palette', module: 'glow' },
+  { route: 'First100', title: 'First 100 Club', sub: 'Your earliest supporters', icon: 'star', module: 'glow' },
+  { route: 'Fame', title: '60-Second Fame', sub: 'A new emerging creator every minute', icon: 'clock', module: 'glow' },
+  { route: 'GroupInvites', title: 'Group invitations', sub: 'Groups you were invited to', icon: 'towns', module: 'hush' });
 // Regional Hoods (EM-13-120)
 import { RegionalHoods } from '../../chat/screens/RegionalHoods';
 Object.assign(ADDON_SCREENS, { RegionalHoods });

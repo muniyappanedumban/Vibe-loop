@@ -2779,6 +2779,8 @@
  "app.screens.HeldComments.yes_delete": "Yes, delete",
  "app.screens.Hub.ask_saathi_automated_helper": "Ask Saathi (automated helper)",
  "app.screens.Hub.back": "Back",
+ "app.screens.Hub.book_a_session": "Book a session",
+ "app.screens.Hub.book_a_session_sub": "Choose a service and a time. They confirm it.",
  "app.screens.Hub.call_112": "Call 112",
  "app.screens.Hub.contact_support": "Contact support",
  "app.screens.Hub.contact_us": "Contact us",
