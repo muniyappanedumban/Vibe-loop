@@ -75,3 +75,21 @@ def test_blocked_and_leaving_people(client, host):
     with SessionLocal() as db: db.get(M.User, "u2").suspended = True; db.add(M.Edge(user_id="u1", target="usr_riya", kind="block")); db.commit()
     assert seen(host) == {"usr_riya"} and client.get(url, headers=a).status_code == 404 and client.get("/meetings", headers=a).json()["items"] == []      # the host is blocked
     assert client.post("/meetings", headers=host, json=body(client, a)).status_code == 400
+
+
+def test_an_interview_that_took_place_stays(client, host):
+    c = u(client, "u2"); jid = client.post("/jobs", headers=host, json={"title": "Weekend cook", "open": True}).json()["id"]
+    aid = client.post(f"/jobs/{jid}/apply", headers=c, json={"note": "I can cook"}).json()["id"]; b = body(client, kind="interview", title="Cook interview", applicationId=aid)
+    one = "/meetings/" + client.post("/meetings", headers=host, json=b).json()["id"]; t = M.now_ms() - 60_000; start(one[10:], t)
+    assert client.post(one + "/reschedule", headers=host, json={"startsAt": later()}).status_code == 409
+    r = client.post("/meetings", headers=host, json={**b, "startsAt": later(48)}); assert r.status_code == 200, r.text      # the second round is a new meeting
+    two = "/meetings/" + r.json()["id"]; r = client.get(one, headers=host).json(); assert (r["status"], r["startsAt"]) == ("completed", t)
+    start(two[10:], t); assert client.post(f"/jobs/applications/{aid}/status", headers=host, json={"status": "rejected"}).status_code == 200
+    assert client.get(two, headers=host).json()["status"] == "completed" and client.post(two + "/minutes", headers=host, json={"minutes": "Notes"}).status_code == 200
+
+
+def test_who_can_be_invited_and_one_who_declines(client, host):
+    a, b = u(client, "u1"), u(client, "u2"); mid = client.post("/meetings", headers=host, json=body(client, a, b)).json()["id"]; url = f"/meetings/{mid}/respond"
+    assert client.post(url, headers=a, json={"response": "decline"}).json()["status"] == "scheduled" and client.post(url, headers=b, json={"response": "accept"}).json()["status"] == "confirmed"
+    with SessionLocal() as db: x = db.get(M.User, "u1"); x.profile = {**(x.profile or {}), "who_can_message": "nobody"}; db.commit()
+    assert client.post("/meetings", headers=host, json=body(client, a)).status_code == 400

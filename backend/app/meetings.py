@@ -115,7 +115,10 @@ def create(b: MeetIn, u: M.User = Depends(person), _: M.User = Depends(write_lim
     from .adult import is_known_adult
     from .routes_account_mode import account_mode
     from .routes_trust import assert_not_restricted
-    from .v2common import find_by_handle
+    from .v2common import can_message, find_by_handle
+    def open_to(t: M.User) -> bool:                                              # "who can message me" counts here too: an invitation carries the host's words
+        try: can_message(db, u, t); return True
+        except HTTPException: return False
     assert_not_restricted(u)
     if not is_known_adult(u) or account_mode(db, u) not in ("professional", "organisation"): raise HTTPException(403, "Official meetings need an adult with a professional or organisation account")
     _soon(b.startsAt); JB._clean(b.title, b.agenda)
@@ -124,11 +127,14 @@ def create(b: MeetIn, u: M.User = Depends(person), _: M.User = Depends(write_lim
     guests: dict[str, str] = {}
     for h in b.invite:
         t = find_by_handle(db, h)
-        if not t or t.id == u.id or _hidden(db, u, t.id) or not is_known_adult(t): raise HTTPException(400, f"Can't invite {h[:40]}")   # one answer: it doesn't say why
+        if not t or t.id == u.id or _hidden(db, u, t.id) or not is_known_adult(t) or not open_to(t): raise HTTPException(400, f"Can't invite {h[:40]}")   # one answer: it doesn't say why
         guests[t.id] = "guest"
     if b.applicationId:
-        if db.scalar(select(Meeting.id).where(Meeting.application_id == b.applicationId, Meeting.status.not_in(OVER))): raise HTTPException(409, "This application already has an interview meeting")
+        waiting = select(Meeting.id).where(Meeting.application_id == b.applicationId, Meeting.status.not_in(OVER)); taken = HTTPException(409, "This application already has an interview meeting")
+        if db.scalar(waiting.where(Meeting.starts_at > M.now_ms())): raise taken      # one that took place doesn't stand in the way of the next round
         a = JB.interview(b.applicationId, JB.InterviewIn(at=b.startsAt), u, db); guests[a["applicantId"]] = "candidate"      # its own rules: the poster, the time, blocks
+        db.get(M.JobApplication, b.applicationId, with_for_update=True)          # it has committed: two requests at once take turns here
+        if db.scalar(waiting): raise taken
     s = "".join(secrets.choice("23456789ABCDEFGHJKMNPQRSTUVWXYZ") for _ in range(8))
     m = Meeting(code=f"VLM-{s[:4]}-{s[4:]}", host_id=u.id, kind=b.kind, title=b.title.strip(), agenda=b.agenda.strip(), starts_at=b.startsAt, duration_min=b.durationMin, mode=b.mode,
                 place=b.place.strip(), application_id=b.applicationId, recording=b.recording)
@@ -153,20 +159,24 @@ def one(mid: str, u: M.User = Depends(person), db: Session = Depends(get_db)): r
 class AnswerIn(BaseModel): response: Literal["accept", "decline", "propose"]; proposeAt: int | None = None; recordingConsent: bool | None = None
 
 @router.post("/meetings/{mid}/respond")
-def respond(mid: str, b: AnswerIn, u: M.User = Depends(person), db: Session = Depends(get_db)):
+def respond(mid: str, b: AnswerIn, u: M.User = Depends(person), _: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     m, p = _mine(db, u, mid); _open(m)
     if p.role == "host": raise HTTPException(400, "You're hosting this meeting")
     if b.response == "propose": _soon(b.proposeAt or 0)
+    was = (p.response, p.proposed_at)
     p.response = {"accept": "accepted", "decline": "declined", "propose": "proposed"}[b.response]; p.proposed_at = b.proposeAt if b.response == "propose" else None
     if b.recordingConsent is not None: p.recording_consent = b.recordingConsent
-    db.flush(); m.status = "confirmed" if all(x.response == "accepted" for x in _people(db, m.id)) else "scheduled"; m.updated_at = M.now_ms()
-    _tell(db, m, m.host_id, f"{u.name[:40]} {p.response}: {m.title}")
+    db.flush(); h = db.get(M.User, m.host_id)                                    # who declined, left or is blocked doesn't keep the others waiting
+    there = [x for x in _people(db, m.id) if x.role != "host" and x.response != "declined" and not _hidden(db, h, x.user_id)]
+    m.status = "confirmed" if there and all(x.response == "accepted" for x in there) else "scheduled"; m.updated_at = M.now_ms()
+    if was != (p.response, p.proposed_at): _tell(db, m, m.host_id, f"{u.name[:40]} {p.response}: {m.title}")
     db.commit(); return view(db, m, u)
 
 def moved(db: Session, a: M.JobApplication):
-    """job_board.py calls this whenever an application's interview changes: the meeting follows (no time = cancelled). The caller commits."""
+    """job_board.py calls this whenever an application's interview changes: the meeting follows (no time = cancelled). One that has started took place: it keeps its time, attendance and minutes. The caller commits."""
     m = db.scalar(select(Meeting).where(Meeting.application_id == a.id, Meeting.status.not_in(OVER)).with_for_update())
-    if m and m.starts_at != a.interview_at: _move(db, m, a.interview_at)
+    if m and m.starts_at <= M.now_ms(): m.status, m.updated_at = "completed", M.now_ms()
+    elif m and m.starts_at != a.interview_at: _move(db, m, a.interview_at)
 
 def _move(db: Session, m: Meeting, at: int | None):
     m.updated_at = M.now_ms()
@@ -182,6 +192,7 @@ class MoveIn(BaseModel): startsAt: int
 @router.post("/meetings/{mid}/reschedule")
 def reschedule(mid: str, b: MoveIn, u: M.User = Depends(person), db: Session = Depends(get_db)):
     m, _ = _mine(db, u, mid, host=True); _open(m); _soon(b.startsAt)
+    if m.starts_at <= M.now_ms(): raise HTTPException(409, "This meeting has started. Set a new one")
     if m.application_id:
         from . import job_board as JB
         JB.interview(m.application_id, JB.InterviewIn(at=b.startsAt), u, db)      # moves the meeting too (moved)
@@ -240,13 +251,14 @@ def complete(mid: str, u: M.User = Depends(person), db: Session = Depends(get_db
 
 
 def tick(db: Session) -> dict:
-    """One reminder in the last hour before a confirmed meeting (while the switch is on), and the yearly clean-up (always)."""
+    """One reminder in the last hour before a meeting, to everybody who accepted (while the switch is on), and the yearly clean-up (always)."""
     from .realtime import feature
     now = M.now_ms(); n = {"reminded": 0, "pruned": 0}
     if feature(db, None, "officialMeetings"):
-        for m in db.scalars(select(Meeting).where(Meeting.status == "confirmed", Meeting.reminded.is_(False), Meeting.starts_at.between(now, now + LEAD)).limit(500).with_for_update(skip_locked=True)).all():
+        for m in db.scalars(select(Meeting).where(Meeting.status.not_in(OVER), Meeting.reminded.is_(False), Meeting.starts_at.between(now, now + LEAD)).limit(500).with_for_update(skip_locked=True)).all():
             m.reminded = True; n["reminded"] += 1
-            for p in _people(db, m.id): _tell(db, m, p.user_id, f"Starting soon: {m.title}")
+            yes = [p for p in _people(db, m.id) if p.response == "accepted"]
+            for p in yes if len(yes) > 1 else (): _tell(db, m, p.user_id, f"Starting soon: {m.title}")
     for m in db.scalars(select(Meeting).where(Meeting.starts_at < now - KEEP, Meeting.pruned.is_(False)).limit(500).with_for_update(skip_locked=True)).all():
         m.minutes, m.action_items, m.pruned = "", [], True; n["pruned"] += 1
         for p in _people(db, m.id): p.feedback = None
