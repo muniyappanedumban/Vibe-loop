@@ -24,7 +24,7 @@ def run() -> dict:
         with SessionLocal() as db:
             # messages that wait for their time have an "at" far ahead (chat_due.py): they don't count, and don't keep a chat on top
             out["chats"] += db.execute(text("UPDATE convs c SET last_at = x.at FROM (SELECT i AS id, (SELECT max(at) FROM chat_messages WHERE conv_id = i AND at <= :now) AS at FROM unnest(CAST(:ids AS text[])) i) x "
-                                            "WHERE c.id = x.id AND ((x.at IS NOT NULL AND (c.last_at IS NULL OR c.last_at < x.at)) OR c.last_at > :now)"), {"ids": ids, "now": M.now_ms()}).rowcount; db.commit()
+                                            "WHERE c.id = x.id AND ((x.at IS NOT NULL AND (c.last_at IS NULL OR c.last_at < x.at)) OR c.last_at > :now + 86400000)"), {"ids": ids, "now": M.now_ms()}).rowcount; db.commit()
     for ids in _ids(M.Post):
         with SessionLocal() as db:
             have: dict[str, set] = {}
