@@ -319,6 +319,7 @@
  "app.chat.screens.GroupCall.remove": "Remove",
  "app.chat.screens.GroupCall.say_something": "Say something",
  "app.chat.screens.GroupCall.send": "Send",
+ "app.chat.screens.GroupCall.share_not_android": "Screen sharing isn't available on this phone yet",
  "app.chat.screens.GroupCall.video_tiles_show_in_the_mobile_app": "Video tiles show in the mobile app",
  "app.chat.screens.GroupCall.waiting_for_others_to_join": "Waiting for others to join…",
  "app.chat.screens.GroupCall.waiting_room": "Waiting room",

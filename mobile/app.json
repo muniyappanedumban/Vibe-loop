@@ -10,6 +10,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.vibeloop.mobile",
       "infoPlist": {
+        "UIBackgroundModes": ["audio"],
         "NSFaceIDUsageDescription": "VibeLoop uses Face ID only to unlock your Hidden Vault and to confirm payouts, when you turn that on."
       }
     },
@@ -62,6 +63,7 @@
       [
         "expo-audio",
         {
+          "enableBackgroundPlayback": false,
           "microphonePermission": "VibeLoop uses the microphone for voice notes and calls."
         }
       ],
