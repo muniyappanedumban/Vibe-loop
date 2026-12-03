@@ -6,7 +6,7 @@ from app.db import SessionLocal
 def test_modules(client, admin, riya, monkeypatch):
     y = A.day_add(A.today(), -1); at = A.day_start_ms(y) + 3_600_000; old = A.day_start_ms(A.day_add(y, -1)) + 5
     with SessionLocal() as db:
-        for i in range(60): db.add(M.User(id=f"ms{i}", email=f"ms{i}@t.in", handle=f"@ms{i}", name="Stat", state="TN" if i < 55 else "KA"))
+        for i in range(60): db.add(M.User(id=f"ms{i}", email=f"ms{i}@t.in", handle=f"@ms{i}", name="Stat", hue=1, role="creator", password_hash="x", state="TN" if i < 55 else "KA"))
         db.flush()
         db.add_all([M.Post(id=f"ms{i}", author_id=f"ms{i}", kind="thought", text="x", at=at) for i in range(60)])
         db.add_all([M.Post(id="msb", author_id="ms0", kind="thought", text="x", at=at), M.Post(id="msc", author_id="ms0", kind="thought", text="x", at=old)]); db.commit()

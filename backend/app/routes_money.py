@@ -254,7 +254,7 @@ def quote(kind: Literal["tip", "product", "membership", "gift"], amount: int = Q
     if not db.get(M.User, creatorId): raise HTTPException(404, "Creator not found")
     return fee_quote(db, kind, amount, creatorId)
 
-class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
+class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None; coupon: str | None = Field(default=None, max_length=40)
 @router.post("/money/subscribe")
 def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions")
@@ -263,6 +263,14 @@ def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = D
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
+    if b.coupon:
+        from . import coupons as CP
+        from .ratelimit import enforce_write
+        CP.on(db, u); enforce_write("coupon", u.id, "")
+        if (o := CP.begun(db, u, b.coupon, p.id)): return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "amount": o.amount, "currency": o.currency, "testMode": o.test_mode, "reused": True, "message": "Continue the payment you already started."}
+        amount, row = CP.price(db, u, b.coupon, p.id, pr["amount"], hold=True)
+        def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}
+        return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=amount, currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})", note=CP.note(row.key), on_created=used)
     return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})")
 
 class TipIn(BaseModel):

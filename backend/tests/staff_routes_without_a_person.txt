@@ -142,6 +142,7 @@
 /admin/marketing/plans/{pid}/{action}
 /admin/media/{mid}/rescan
 /admin/media/{mid}/scan
+/admin/money/coupons/{code}
 /admin/money/exceptions/{key}
 /admin/money/plans/{pid}/meta
 /admin/money/reconcile/runs/{run_id}
@@ -180,6 +181,7 @@
 /admin/roles/{role}
 /admin/roles/{role}/reset
 /admin/safety/alerts/{aid}/view
+/admin/site-look/{site}
 /admin/smart-filters/templates/{tid}
 /admin/smart-filters/templates/{tid}/{action}
 /admin/sounds/{sid}
@@ -190,7 +192,6 @@
 /admin/themes/{code}/{action}
 /admin/towns/{tid}
 /admin/towns/{tid}/rules
-/admin/site-look/{site}
 /admin/towns/{tid}/transfer
 /admin/users/by-short-id/{sid}
 /admin/vibemoji/pictures/{mid}

@@ -26,6 +26,7 @@ import { SafetyDesk } from './pages/SafetyDesk';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
+import { Coupons } from './pages/Coupons';
 import { AiModels } from './pages/AiModels';
 import { SettingsHealth } from './pages/SettingsHealth';
 import { ModuleStats } from './pages/ModuleStats';
@@ -155,6 +156,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['festivals', 'Festival themes'],
   ['noticewords', 'Notice wording'],
   ['aimodels', 'AI models'],
+  ['coupons', 'Coupon codes'],
   ['settingshealth', 'Settings health'],
   ['studioadmin', 'Studio Tools'],
   ['onetap', 'OneTap Orders'],
@@ -293,6 +295,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   festivals: 'config.read',
   noticewords: 'config.read',
   aimodels: 'config.read',
+  coupons: 'finance.read',
   settingshealth: 'config.read',
   studioadmin: 'config.read',
   emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
@@ -2984,6 +2987,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   festivals: FestivalThemes,
   noticewords: NoticeWords,
   aimodels: AiModels,
+  coupons: Coupons,
   settingshealth: SettingsHealth,
   studioadmin: StudioAdmin,
   onetap: OneTapDesk,

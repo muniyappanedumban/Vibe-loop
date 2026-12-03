@@ -63,6 +63,8 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True,
                                                             "prices": {c: v + 100 for c, v in p["prices"].items()} if p is p0 else p["prices"]} for p in ps])
     client.put(f"/admin/money/plans/{p0['id']}/meta", headers=admin, json={"trialDays": 9})
+    from app.models import now_ms
+    assert client.post("/admin/money/coupons", headers=admin, json={"code": "GATE1", "percent": 5, "startAt": now_ms(), "endAt": now_ms() + 86_400_000, "reason": "gate calls"}).status_code == 202   # always a second person
     from tests.test_admin_roles import as_role
     code = "jobs.individual_job_posting"; two = as_role(client, "finance_approver")
     client.put("/admin/prices/ranges/pro.consultation", json={"min": 50000, "max": 100000, "note": "gate calls"}, headers=admin)
