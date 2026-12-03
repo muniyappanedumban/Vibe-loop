@@ -161,6 +161,8 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   monetization: 'Pricing & Finance',
   motion: 'Design Studio',
   childsafety: 'Security & Staff',
+  safetytools: 'Security & Staff',
+  breaches: 'Security & Staff',
 };
 
 /** Plain help per page (what it does). Shown in Admin Academy and behind each page's Help link. */
@@ -301,6 +303,8 @@ export const HELP: Record<string, string> = {  // one page per line
   monetization: 'Criteria a creator must meet before earning on Glow. 18+ is fixed; every change needs a reason.',
   motion: 'Motion places: per-area and per-place switches and artwork slots. Master switch and speed are in Theme Studio.',
   childsafety: 'Launch gate, cases, evidence hold and authority report records. Reports are filed by staff on the authority site.',
+  safetytools: 'Stop a live room, look at new accounts, and list dangerous web addresses.',
+  breaches: 'Personal-data breaches: tell the Data Protection Board within 72 hours and tell the affected people.',
 };
 
 export const groupOf = (slug: string): NavGroup => NAV_GROUP[slug] ?? 'Other';

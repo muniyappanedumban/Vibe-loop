@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { EMPTY, scopeBody, type Scope, type Tri } from '../staffScope';
 import { istToMs, msToIst } from '../schedules';
+import { BreakGlassCard } from './BreakGlassCard';
 
 type Hit = { id: string; handle: string; name: string; role: string };
 const TRI: [Tri, string][] = [[null, 'as today'], [true, 'yes'], [false, 'no']];
@@ -45,5 +46,6 @@ export function StaffAccess() {
       <div className="row"><input aria-label="Reason" placeholder="Why (goes in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
         <button className="btn sm" disabled={busy} onClick={save}>Save</button></div>
     </Card> : null}
+    <BreakGlassCard />
   </div>;
 }
