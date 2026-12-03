@@ -27,7 +27,7 @@ for _n in range(2, 18):  # add-on batch models live in their route modules
     try: _il.import_module(f'app.routes_addons_b{_n}')
     except ModuleNotFoundError: pass
 from app.config import DATABASE_URL
-config.set_main_option('sqlalchemy.url', DATABASE_URL)
+config.set_main_option('sqlalchemy.url', DATABASE_URL.replace('%', '%%'))   # a password with %40 in it: ConfigParser reads % itself
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,

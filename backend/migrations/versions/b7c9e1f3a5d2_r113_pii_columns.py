@@ -20,8 +20,10 @@ INDEXES = (("ix_users_email_bidx", "users (email_bidx)"),
 
 
 def upgrade() -> None:
-    for name, typ in COLS: op.add_column("users", sa.Column(name, typ, nullable=True))
     bind = op.get_bind()
+    there = {c["name"] for c in sa.inspect(bind).get_columns("users")}      # an upgrade cut off below keeps the columns: the next try goes on
+    for name, typ in COLS:
+        if name not in there: op.add_column("users", sa.Column(name, typ, nullable=True))
     if bind.dialect.name != "postgresql":
         op.create_index("ix_users_email_bidx", "users", ["email_bidx"])
         op.create_index("uq_users_phone_bidx", "users", ["phone_bidx"], unique=True)

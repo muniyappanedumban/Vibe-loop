@@ -62,7 +62,12 @@ jobs:
             "cd \($d)",
             "sudo -u ubuntu git fetch origin main",
             "sudo -u ubuntu git reset --hard \($s)",
-            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env up -d --build",
+            "sh deploy/keep-previous.sh vibeloop-prod api worker",
+            "export GIT_SHA=\($s)",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env build",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env run -T --rm --no-deps -e ONCE=1 backup",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env run -T --rm --no-deps api alembic upgrade head",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env up -d",
             "docker image prune -f",
             "echo deployed \($s)"
           ]')

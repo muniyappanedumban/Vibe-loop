@@ -17,7 +17,7 @@ esac'''
 
 def run(url, bash=None, **env):
     with tempfile.TemporaryDirectory() as d:
-        d = pathlib.Path(d); log = d / "log"; log.write_text(""); (d / "vibeloop-1.dump").write_text("x"); (d / "vibeloop-1.dump.sha256").write_text(hashlib.sha256(b"x").hexdigest()); b = d / "bin"; b.mkdir()
+        d = pathlib.Path(d); log = d / "log"; log.write_text(""); (d / "vibeloop-1.dump").write_text("x"); (d / "vibeloop-1.dump.sha256").write_text(env.pop("SHA", hashlib.sha256(b"x").hexdigest())); b = d / "bin"; b.mkdir()
         for n, t in (("psql", PSQL), ("pg_restore", '#!/bin/bash\necho "pg_restore|$*" >> "$LOG"\n[ -z "$RESTORE_FAILS" ]\n')): (b / n).write_text(t); (b / n).chmod(0o755)
         r = subprocess.run([bash or BASH[0], str(OPS / "restore-test.sh"), str(d / "vibeloop-1.dump")], capture_output=True, text=True, env={"PATH": f"{b}:/usr/bin:/bin", "LOG": str(log), "ADMIN_URL": url, **env})
         return r, [x for x in log.read_text().splitlines() if x]
@@ -42,6 +42,11 @@ def test_an_address_that_could_mean_something_else_runs_nothing(url):
 @pytest.mark.parametrize("env", [{"LANDS_IN": "vibeloop"}, {"TABLES": "140"}, {"LANDS_IN": " "}])
 def test_if_the_connection_lands_elsewhere_nothing_is_restored(env):
     r, log = run("postgresql://u:p@h:5432/postgres", **env); assert r.returncode == 6 and not [x for x in log if x.startswith("pg_restore")] and dropped(log) == created(log)
+
+def test_the_checksum_file_may_name_the_dump_and_a_wrong_one_stops_it():
+    h = hashlib.sha256(b"x").hexdigest(); url = "postgresql://u:p@h:5432/postgres"
+    assert run(url, SHA=f"{h}  vibeloop-1.dump\n")[0].returncode == 0      # how production's backups were written until Dec 2026
+    r, log = run(url, SHA="0" * 64); assert r.returncode == 3 and log == []
 
 def test_if_the_name_exists_nothing_is_restored_or_dropped():
     r, log = run("postgresql://u:p@h:5432/postgres", CREATE_FAILS="1"); assert r.returncode != 0 and dropped(log) == [] and not [x for x in log if x.startswith("pg_restore")]
