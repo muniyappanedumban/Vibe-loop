@@ -1,5 +1,5 @@
 """R155 shared posts: publish or share → replies → choose one → chat → both confirm. One flow for the modules in POST_MODULES (HelpLoop, LoopMarket, FindBack,
-ReuseLoop, Loop Services); switches, people, places, plans and functions come from feature_center, like the shared sessions (loop_sessions.py).
+ReuseLoop, Loop Services, LocalLoop, DecisionHub; the public side of SplitNow and ApproveFlow); switches, people, places, plans and functions come from feature_center, like the shared sessions (loop_sessions.py).
 
   Hush: only who it is shared with. Glow: everybody who may use the module; staff approve first unless the admin lifts that.
   Adults only. An area, never an address; no phone numbers, links or serial numbers in public words. VibeLoop takes no payment: a price is what the owner asks for.
@@ -11,12 +11,12 @@ ReuseLoop, Loop Services); switches, people, places, plans and functions come fr
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, func, or_, select
+from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Index, Integer, String, func, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
 from .feature_center import PLATFORM_OK, limit, may
-from .loop_modules import KINDS, MODULES, POST_MODULES, POST_TYPES, QUOTES
+from .loop_modules import GLOW_ONLY, KINDS, MODULES, POST_MODULES, POST_TYPES, QUOTES, TALKS, VOTES
 from .loop_sessions import STAFF, StaffIn, adult, done, hidden
 from .ratelimit import write_limit
 from .security import audit, current_user
@@ -35,6 +35,7 @@ class LoopPost(Base):
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(80)); about: Mapped[str] = mapped_column(String(600), default=""); area: Mapped[str] = mapped_column(String(60), default="")
     price: Mapped[int | None] = mapped_column(Integer, nullable=True); photo: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    options: Mapped[list] = mapped_column(JSON, default=list)      # what a poll asks; a vote is a reply with the words of one of them
     status: Mapped[str] = mapped_column(String(8))      # review | open | agreed | done | closed
     chosen_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     expires_at: Mapped[int] = mapped_column(BigInteger); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
@@ -51,7 +52,7 @@ class LoopReply(Base):
 
 
 # ---------------------------------------------------------------- rules
-def allowed(db: Session, u: M.User, module: str, side: str, fn: str | None = None) -> bool: return module in POST_MODULES and may(db, u, module, side, fn)
+def allowed(db: Session, u: M.User, module: str, side: str, fn: str | None = None) -> bool: return module in POST_MODULES and not (side == "hush" and module in GLOW_ONLY) and may(db, u, module, side, fn)
 
 def need(db: Session, u: M.User, module: str, side: str):
     if not allowed(db, u, module, side): raise HTTPException(404, "Not available")
@@ -84,12 +85,16 @@ def line(p: LoopPost) -> dict:
 def show(db: Session, p: LoopPost, me: M.User) -> dict:
     from .v2common import user_json
     mine = p.owner_id == me.id; r = db.get(LoopReply, (p.id, me.id))
-    out = line(p) | {"about": p.about, "isOwner": mine, "quotes": p.module in QUOTES, "owner": user_json(db.get(M.User, p.owner_id)),
+    out = line(p) | {"about": p.about, "isOwner": mine, "quotes": p.module in QUOTES, "talks": p.module in TALKS, "owner": user_json(db.get(M.User, p.owner_id)),
                      "my": {"status": r.status, "text": r.text, "amount": r.amount, "confirmed": r.confirmed} if r else None}
-    if mine:
+    if p.module in VOTES:      # only counts, for who asked, who voted, and everybody once it is over
+        out["options"] = p.options
+        if mine or (r and r.status == "sent") or p.status == "closed":
+            n = dict(db.execute(select(LoopReply.text, func.count()).where(LoopReply.post_id == p.id, LoopReply.status == "sent").group_by(LoopReply.text)).all()); out["votes"] = [n.get(x, 0) for x in p.options]
+    elif mine:
         rs = replies(db, p.id, "sent", "chosen"); gone = hidden(db, me, [x.user_id for x in rs])
         out["replies"] = [{"user": user_json(db.get(M.User, x.user_id)), "text": x.text, "amount": x.amount, "status": x.status, "confirmed": x.confirmed} for x in rs if x.user_id not in gone]
-        if p.status == "open" and p.side == "glow" and len(POST_TYPES[p.module]) == 2:      # lost ↔ found, need ↔ offer
+        if p.status == "open" and p.side == "glow" and len(POST_TYPES[p.module]) == 2 and p.module not in TALKS:      # lost ↔ found, need ↔ offer
             from .leaving import away_sql
             other = next(t for t in POST_TYPES[p.module] if t != p.type)
             out["matches"] = [line(x) for x in db.scalars(select(LoopPost).where(LoopPost.module == p.module, LoopPost.side == "glow", LoopPost.status == "open", LoopPost.type == other, LoopPost.kind == p.kind,
@@ -111,7 +116,7 @@ def end(db: Session, p: LoopPost, status: str, title: str):
 # ---------------------------------------------------------------- people
 class PostIn(BaseModel):
     module: str = Field(max_length=20); side: str = Field(pattern="^(hush|glow)$"); type: str = Field(max_length=8); kind: str = Field(max_length=20)
-    title: str = Field(min_length=3, max_length=80); about: str = Field(default="", max_length=600); area: str = Field(min_length=2, max_length=60)
+    title: str = Field(min_length=3, max_length=80); about: str = Field(default="", max_length=600); area: str = Field(default="", max_length=60); options: list[str] = Field(default_factory=list, max_length=10)
     price: int | None = Field(default=None, ge=0, le=10_000_000); photo: str | None = Field(default=None, max_length=200); share: list[str] = Field(default_factory=list, max_length=50)
 
 @router.post("/loop-posts")
@@ -125,8 +130,10 @@ def create(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = De
     if b.price is not None and (b.module != "loopMarket" or b.type != "sell"): raise HTTPException(400, "Only something for sale has a price")
     if b.module == "loopMarket" and b.type == "sell" and not b.price: raise HTTPException(400, "Add a price")
     title, area = " ".join(b.title.split()), " ".join(b.area.split())
-    if len(title) < 3 or len(area) < 2: raise HTTPException(400, "Add a title and an area")
-    words(b.module, title, b.about, area)
+    vote = b.module in VOTES; picks = list(dict.fromkeys(" ".join(x.split())[:80] for x in b.options if x.strip())) if vote else []
+    if len(title) < 3 or (len(area) < 2 and not vote): raise HTTPException(400, "Add a title and an area")
+    if vote and len(picks) < 2: raise HTTPException(400, "Give at least two different answers")
+    words(b.module, title, b.about, area, *picks)
     guests = []
     if b.side == "hush":
         for h in dict.fromkeys(x.strip() for x in b.share if x.strip()):
@@ -146,7 +153,7 @@ def create(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = De
     if b.photo:
         from .addons.routes_addons_b12 import own_image
         own_image(db, b.photo, u)
-    p = LoopPost(module=b.module, side=b.side, type=b.type, kind=b.kind, owner_id=u.id, title=title, about=b.about.strip(), area=area, price=b.price, photo=b.photo,
+    p = LoopPost(module=b.module, side=b.side, type=b.type, kind=b.kind, owner_id=u.id, title=title, about=b.about.strip(), area=area, price=b.price, photo=b.photo, options=picks,
                  status="review" if b.side == "glow" and not on("noReview") else "open", expires_at=M.now_ms() + setting(db, f"addons.glow.{b.module}PostDays", u) * DAY)
     db.add(p); db.flush()
     for i in guests: db.add(LoopReply(post_id=p.id, user_id=i, status="shared")); tell(db, p, i, f"{u.name} shared something with you", by=u.id)
@@ -179,11 +186,12 @@ def options(module: str = Query(max_length=20), side: str | None = Query(None, p
 @router.get("/loop-posts/{pid}")
 def one(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): p, _ = get(db, u, pid); return show(db, p, u)
 
-class ReplyIn(BaseModel): text: str = Field(min_length=2, max_length=300); amount: int | None = Field(default=None, ge=1, le=10_000_000)
+class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=300); amount: int | None = Field(default=None, ge=1, le=10_000_000)
 
 @router.post("/loop-posts/{pid}/reply")
 def reply(pid: str, b: ReplyIn, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
-    p, r = get(db, u, pid, lock=True); adult(u); words(p.module, b.text)
+    p, r = get(db, u, pid, lock=True); adult(u); vote = p.module in VOTES
+    if not vote: words(p.module, b.text)
     if p.owner_id == u.id: raise HTTPException(400, "This is your own post")
     if p.status != "open" or p.expires_at <= M.now_ms(): raise HTTPException(409, "This isn't taking replies")
     if r and r.status != "shared": raise HTTPException(409, "You already replied")
@@ -192,10 +200,14 @@ def reply(pid: str, b: ReplyIn, u: M.User = Depends(write_limit("comment")), db:
         if not _verified_provider(db, u): raise HTTPException(403, "Only verified professionals and organisations can answer this")
         if b.amount is None: raise HTTPException(400, "Add your price")
     elif b.amount is not None and p.price is None: raise HTTPException(400, "This has no price to make an offer on")
-    if len(replies(db, pid, "sent")) >= REPLIES_MAX: raise HTTPException(409, "This has enough replies")
-    if r: r.status, r.text, r.amount, r.at = "sent", b.text.strip(), b.amount, M.now_ms()
-    else: db.add(LoopReply(post_id=pid, user_id=u.id, status="sent", text=b.text.strip(), amount=b.amount))
-    db.flush(); tell(db, p, p.owner_id, f"{u.name} replied to your post", by=u.id); done(db); return show(db, p, u)
+    if vote and b.text not in p.options: raise HTTPException(400, "Choose one of the answers")
+    if not vote and len(b.text.strip()) < 2: raise HTTPException(400, "Write a reply")
+    if not vote and len(replies(db, pid, "sent")) >= REPLIES_MAX: raise HTTPException(409, "This has enough replies")
+    if r: r.status, r.text, r.amount, r.at = "sent", b.text if vote else b.text.strip(), b.amount, M.now_ms()
+    else: db.add(LoopReply(post_id=pid, user_id=u.id, status="sent", text=b.text if vote else b.text.strip(), amount=b.amount))
+    db.flush()
+    if not vote: tell(db, p, p.owner_id, f"{u.name} replied to your post", by=u.id)
+    done(db); return show(db, p, u)
 
 @router.delete("/loop-posts/{pid}/reply")
 def take_back(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -211,6 +223,7 @@ class ChooseIn(BaseModel): userId: str = Field(max_length=40)
 def choose(pid: str, b: ChooseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_chat import open_dm
     p = own(db, u, pid); adult(u); r = db.get(LoopReply, (pid, b.userId), populate_existing=True); t = db.get(M.User, b.userId)
+    if p.module in VOTES + TALKS: raise HTTPException(400, "Nobody is chosen here")
     if p.status != "open": raise HTTPException(409, "You already chose somebody")
     if not r or r.status != "sent" or not t or hidden(db, u, [b.userId]): raise HTTPException(404, "This reply is gone")
     if not allowed(db, t, p.module, p.side): raise HTTPException(409, "This person can't take part any more")

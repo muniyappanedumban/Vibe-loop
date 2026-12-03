@@ -251,3 +251,7 @@ import { LoopSessions, LoopSession } from '../LoopSessions';
 Object.assign(ADDON_SCREENS, { LoopSessions, LoopSession });
 import { LoopPosts, LoopPost } from '../LoopPosts';
 Object.assign(ADDON_SCREENS, { LoopPosts, LoopPost });
+import { ChatTasks, ChatApprovals } from '../LoopChat';
+Object.assign(ADDON_SCREENS, { ChatTasks, ChatApprovals });
+import { QueueLines, QueueLine, SafeCircle } from '../LoopLive';
+Object.assign(ADDON_SCREENS, { QueueLines, QueueLine, SafeCircle });

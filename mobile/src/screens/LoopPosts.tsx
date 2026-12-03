@@ -15,21 +15,23 @@ import { mediaUri } from './Studio';
 
 type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };
-type Post = Line & { about: string; quotes: boolean; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
+type Post = Line & { about: string; quotes: boolean; talks: boolean; options?: string[]; votes?: number[]; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
 type Options = { name: string; sides: Side[]; types: Record<string, string>; kinds: Record<string, string>; adult: boolean; photos: boolean; reviewed: boolean; mayPublish: boolean };
 type List = { items: Line[]; next: string | null };
 
 const K = 'app.screens.LoopPosts.';
 const Photo = ({ url, h = 220, label }: { url: string; h?: number; label: string }) => <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line, marginBottom: 10 }} resizeMode="cover" accessibilityLabel={label} />;
-export const POST_MODULES: Record<string, string> = { helpLoop: 'HelpLoop', loopMarket: 'LoopMarket', findBack: 'FindBack', reuseLoop: 'ReuseLoop', loopServices: 'Loop Services' };
+export const POST_MODULES: Record<string, string> = { helpLoop: 'HelpLoop', loopMarket: 'LoopMarket', findBack: 'FindBack', reuseLoop: 'ReuseLoop', loopServices: 'Loop Services', localLoop: 'LocalLoop', decisionHub: 'DecisionHub', splitNow: 'SplitNow', approveFlow: 'ApproveFlow' };
+const GLOW_ONLY = ['lifeSync', 'splitNow', 'approveFlow'];      // their Hush side is in the chat (LoopChat.tsx)
+const VOTES = 'decisionHub';
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const statusName = (s: Line['status']) => ({ review: $t(K + 'review', 'Waiting for approval'), open: $t(K + 'open', 'Open'), agreed: $t(K + 'agreed', 'Agreed'), done: $t(K + 'done', 'Done'), closed: $t(K + 'closed', 'Closed') })[s];
 const line = (p: Line) => [p.typeName, p.kind, p.area, p.price ? inr(p.price) : '', p.status === 'open' ? '' : statusName(p.status)].filter(Boolean).join(' · ');
 
 /** The modules the admin has switched on in this section, for Glow Extras and Hush Extras; nothing at all otherwise. */
 export function ModuleLinks({ navigation, side }: { navigation: any; side: Side }) {
-  const f = useConfig(s => s.cfg.features); const on = (m: string) => f[m] === true && f[`${side}.${m}`] === true;
-  const rows = [...Object.entries(SESSION_MODULES).map(([m, n]) => [m, n, 'LoopSessions'] as const), ...Object.entries(POST_MODULES).map(([m, n]) => [m, n, 'LoopPosts'] as const)].filter(([m]) => on(m));
+  const f = useConfig(s => s.cfg.features); const on = (m: string) => f[m] === true && f[`${side}.${m}`] === true && !(side === 'hush' && GLOW_ONLY.includes(m));
+  const rows = [...Object.entries(SESSION_MODULES).map(([m, n]) => [m, n, 'LoopSessions'] as const), ...Object.entries(POST_MODULES).map(([m, n]) => [m, n, 'LoopPosts'] as const), ['queueLive', 'QueueLive', 'QueueLines'] as const, ...(side === 'hush' ? [['safeCircle', 'SafeCircle', 'SafeCircle'] as const] : [])].filter(([m]) => on(m));
   return rows.length ? <Card style={{ marginBottom: S.md }}>{rows.map(([m, n, r]) => <Row key={m} icon={r === 'LoopPosts' ? 'bulb' : 'calendar'} title={n} onPress={() => navigation.navigate(r, { module: m })} />)}</Card> : null;
 }
 
@@ -75,23 +77,24 @@ export function LoopPosts({ navigation, route }: any) {
 }
 
 function NewPost({ module, side, o, busy, run, done, close }: { module: string; side: Side; o: Options; busy: boolean; run: (f: () => Promise<unknown>, said?: string) => void; done: (p: Post) => void; close: () => void }) {
-  const [f, setF] = useState({ type: Object.keys(o.types)[0], kind: Object.keys(o.kinds)[0] ?? '', title: '', about: '', area: '', price: '', share: '', photo: null as string | null });
-  const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v })); const sells = module === 'loopMarket' && f.type === 'sell';
+  const [f, setF] = useState({ type: Object.keys(o.types)[0], kind: Object.keys(o.kinds)[0] ?? '', title: '', about: '', area: '', price: '', share: '', options: '', photo: null as string | null });
+  const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v })); const vote = module === VOTES; const answers = f.options.split('\n').filter(x => x.trim()); const sells = module === 'loopMarket' && f.type === 'sell';
   if (!f.kind) return <Text style={T.small}>{$t(K + 'no_kind', 'Nothing can be posted here right now.')}</Text>;
   const photo = () => run(async () => { const p = await pickMedia('gallery', 'images'); if (p) { const m = await uploadMedia(p.uri, p.mime, p.name); setF(x => ({ ...x, photo: m.url })); } });
-  const save = () => run(async () => done(await call<Post>('POST', '/loop-posts', { module, side, type: f.type, kind: f.kind, title: f.title.trim(), about: f.about.trim(), area: f.area.trim(), price: sells ? Number(f.price) || 0 : null,
+  const save = () => run(async () => done(await call<Post>('POST', '/loop-posts', { module, side, type: f.type, kind: f.kind, title: f.title.trim(), about: f.about.trim(), area: f.area.trim(), options: vote ? answers : [], price: sells ? Number(f.price) || 0 : null,
     photo: side === 'glow' ? f.photo : null, share: side === 'hush' ? f.share.split(/[\s,]+/).filter(Boolean) : [] })), side === 'glow' && o.reviewed ? $t(K + 'sent', 'Sent for approval') : $t(K + 'posted', 'Posted'));
   return <Card>
     <Pick of={o.types} value={f.type} set={set('type')} /><Pick of={o.kinds} value={f.kind} set={set('kind')} />
     <Field label={$t(K + 'title', 'Title')} value={f.title} onChangeText={set('title')} maxLength={80} />
     <Field label={$t(K + 'about', 'Details (optional)')} value={f.about} onChangeText={set('about')} maxLength={600} multiline />
-    <Field label={$t(K + 'area', 'Area (not your address)')} value={f.area} onChangeText={set('area')} maxLength={60} />
+    {vote ? <Field label={$t(K + 'answers', 'Answers, one per line')} value={f.options} onChangeText={set('options')} maxLength={800} multiline /> : null}
+    <Field label={vote ? $t(K + 'area_opt', 'Area (optional)') : $t(K + 'area', 'Area (not your address)')} value={f.area} onChangeText={set('area')} maxLength={60} />
     {sells ? <Field label={$t(K + 'price', 'Price in rupees')} value={f.price} onChangeText={v => set('price')(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} /> : null}
     {side === 'hush' ? <Field label={$t(K + 'share', 'Share with')} value={f.share} onChangeText={set('share')} placeholder="@name, @name" autoCapitalize="none" maxLength={1000} />
       : o.photos ? <Btn small kind="ghost" icon="camera" title={f.photo ? $t(K + 'photo_change', 'Change photo') : $t(K + 'photo_add', 'Add a photo (optional)')} disabled={busy} onPress={photo} style={{ marginBottom: S.md }} /> : null}
     {f.photo && side === 'glow' ? <Photo url={f.photo} label={f.title} /> : null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-      <Btn small title={$t(K + 'post', 'Post')} disabled={busy || f.title.trim().length < 3 || f.area.trim().length < 2 || (sells && !Number(f.price)) || (side === 'hush' && !f.share.trim())} onPress={save} />
+      <Btn small title={$t(K + 'post', 'Post')} disabled={busy || f.title.trim().length < 3 || (vote ? answers.length < 2 : f.area.trim().length < 2) || (sells && !Number(f.price)) || (side === 'hush' && !f.share.trim())} onPress={save} />
       <Btn small kind="ghost" title={$t(K + 'close_form', 'Close')} onPress={close} /></View>
   </Card>;
 }
@@ -117,12 +120,16 @@ export function LoopPost({ navigation, route }: any) {
           <Btn small kind="ghost" title={$t(K + 'reopen', 'Choose somebody else')} disabled={busy} onPress={() => run(() => post('reopen'))} /></> : null}
         <Btn small kind="danger" title={$t(K + 'close', 'Close post')} disabled={busy} onPress={() => sure($t(K + 'close_q', 'Close this post?'), () => post('close'), $t(K + 'closed', 'Closed'))} /></View> : null}
     </Card>
-    {!p.isOwner && !replied && p.status === 'open' ? <Card style={{ marginTop: S.md }}>
+    {p.options ? <Card style={{ marginTop: S.md }}>{p.options.map((x, i) => p.votes
+      ? <Row key={x} icon={p.my?.text === x ? 'check' : 'chart'} title={x} right={<Text style={T.body}>{p.votes![i]}</Text>} />
+      : <Btn key={x} kind="ghost" title={x} disabled={busy || p.status !== 'open' || p.isOwner} onPress={() => run(() => post('reply', { text: x }))} style={{ marginBottom: 8 }} />)}
+      <Text style={T.small}>{$t(K + 'secret', 'Nobody sees who voted for what.')}</Text></Card> : null}
+    {!p.isOwner && !replied && !p.options && p.status === 'open' ? <Card style={{ marginTop: S.md }}>
       <Field label={$t(K + 'reply', 'Your reply')} value={text} onChangeText={setText} maxLength={300} multiline />
       {p.quotes ? <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'pros', 'Only verified professionals and organisations can answer.')}</Text> : null}
       {p.price || p.quotes ? <Field label={p.quotes ? $t(K + 'quote', 'Your price in rupees') : $t(K + 'offer', 'Your offer in rupees (optional)')} value={amount} onChangeText={v => setAmount(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} /> : null}
       <Btn title={$t(K + 'send', 'Send')} disabled={busy || text.trim().length < 2 || (p.quotes && !Number(amount))} onPress={() => run(() => post('reply', { text: text.trim(), amount: Number(amount) || null }), $t(K + 'replied', 'Reply sent'))} /></Card> : null}
-    {replied && active ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{p.my!.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{p.my!.status === 'chosen' ? $t(K + 'chosen', 'You were chosen') : p.my!.status === 'passed' ? $t(K + 'passed', 'Somebody else was asked') : $t(K + 'waiting', 'The owner has not answered yet')}</Text>
+    {replied && active && !p.options ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{p.my!.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{p.my!.status === 'chosen' ? $t(K + 'chosen', 'You were chosen') : p.my!.status === 'passed' ? $t(K + 'passed', 'Somebody else was asked') : $t(K + 'waiting', 'The owner has not answered yet')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {p.my!.status === 'chosen' ? <><Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(p.owner.id)} />
           {p.my!.confirmed ? null : <Btn small kind="ghost" title={$t(K + 'confirm', 'It’s done')} disabled={busy} onPress={() => run(() => post('confirm'))} />}</> : null}
@@ -130,7 +137,7 @@ export function LoopPost({ navigation, route }: any) {
     {p.replies?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'replies', 'Replies')}</Text>{p.replies.map(r => <View key={r.user.id} style={{ marginBottom: 12 }}>
       <Text style={T.body}>{r.user.name} (@{r.user.handle}){r.amount ? ` · ${inr(r.amount)}` : ''}</Text><Text style={T.small}>{r.text}</Text>
       {r.status === 'chosen' && r.confirmed ? <Text style={T.small}>{$t(K + 'says_done', 'Says it’s done')}</Text> : null}
-      {p.status === 'open' && r.status === 'sent' ? <Btn small title={$t(K + 'choose', 'Choose')} disabled={busy} onPress={() => run(() => post('choose', { userId: r.user.id }))} style={{ marginTop: 6 }} />
+      {p.talks ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : p.status === 'open' && r.status === 'sent' ? <Btn small title={$t(K + 'choose', 'Choose')} disabled={busy} onPress={() => run(() => post('choose', { userId: r.user.id }))} style={{ marginTop: 6 }} />
         : r.status === 'chosen' && p.status === 'agreed' ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : null}</View>)}</Card> : null}
     {p.matches?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'matches', 'These could match')}</Text>{p.matches.map(m => <Row key={m.id} icon="bulb" title={m.title} sub={line(m)} onPress={() => navigation.push('LoopPost', { id: m.id })} />)}</Card> : null}
     {!p.isOwner ? <Btn small kind="ghost" title={$t(K + 'report', 'Report')} icon="flag" onPress={() => navigation.navigate('SpeakUp', { target: { type: 'loop_post', id: p.id } })} style={{ marginTop: S.md }} /> : null}

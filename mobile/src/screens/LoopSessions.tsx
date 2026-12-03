@@ -24,7 +24,7 @@ const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric'
 const line = (s: Session) => [s.kind, when(s.startsAt), `${s.minutes} min`, howName(s.how), s.area, `${s.taken}/${s.seats}`].filter(Boolean).join(' · ');
 
 /** The way in, on the module's own page: nothing at all while the admin has it off. */
-export const SESSION_MODULES: Record<string, string> = { skillSwap: 'SkillSwap', companionMatch: 'Activity Companion', eventPulse: 'EventPulse', focusRooms: 'FocusRooms', learnLive: 'LearnLive', volunteerNow: 'VolunteerNow', shiftConnect: 'ShiftConnect', liveCart: 'LiveCart' };
+export const SESSION_MODULES: Record<string, string> = { skillSwap: 'SkillSwap', companionMatch: 'Activity Companion', eventPulse: 'EventPulse', focusRooms: 'FocusRooms', learnLive: 'LearnLive', volunteerNow: 'VolunteerNow', shiftConnect: 'ShiftConnect', liveCart: 'LiveCart', tripCircles: 'Live Trip Circles', lifeSync: 'LifeSync' };
 export function SessionsLink({ module, navigation }: { module: string; navigation: any }) {
   const on = useConfig(s => s.cfg.features[module] === true && (s.cfg.features[`glow.${module}`] === true || s.cfg.features[`hush.${module}`] === true));
   return on ? <Card style={{ marginBottom: S.md }}><Row icon="calendar" title={SESSION_MODULES[module]} sub={$t(K + 'link_sub', 'Plan a session or join one')} onPress={() => navigation.navigate('LoopSessions', { module })} /></Card> : null;
@@ -115,6 +115,7 @@ export function LoopSession({ navigation, route }: any) {
         {s.convId && s.status === 'live' ? <Btn small title={$t(K + 'join', 'Open session chat')} icon="comment" onPress={() => navigation.navigate('ChatRoom', { id: s.convId })} /> : null}
         {s.convId && s.status === 'live' && s.module === 'focusRooms' ? <Btn small kind="ghost" title={$t(K + 'timer', 'Shared timer')} icon="clock" onPress={() => navigation.navigate('StudySprint', { convId: s.convId })} /> : null}
         {s.convId && s.status === 'live' && (s.module === 'learnLive' || s.module === 'eventPulse') ? <Btn small kind="ghost" title={$t(K + 'polls', 'Polls')} onPress={() => navigation.navigate('HushDeadlinePolls', { convId: s.convId })} /> : null}
+        {s.convId && s.status === 'live' && s.module === 'tripCircles' ? <Btn small kind="ghost" title={$t(K + 'plan', 'Trip plan')} onPress={() => navigation.navigate('TripPlanner', { convId: s.convId })} /> : null}
         {s.isHost && s.status === 'open' ? <Btn small title={$t(K + 'start', 'Start')} disabled={busy || !ready || !joined.length} onPress={() => run(() => post('start'), $t(K + 'started', 'Session started'))} /> : null}
         {s.isHost && s.status === 'live' ? <Btn small kind="ghost" title={$t(K + 'finish', 'Finish')} disabled={busy} onPress={() => sure($t(K + 'finish_q', 'Finish this session?'), $t(K + 'finish', 'Finish'), 'finish', $t(K + 'finished', 'Session finished'))} /> : null}
         {s.isHost && (s.status === 'open' || s.status === 'review') ? <Btn small kind="danger" title={$t(K + 'cancel', 'Cancel session')} disabled={busy} onPress={() => sure($t(K + 'cancel_q', 'Cancel this session?'), $t(K + 'cancel', 'Cancel session'), 'cancel', $t(K + 'cancelled', 'Cancelled'))} /> : null}

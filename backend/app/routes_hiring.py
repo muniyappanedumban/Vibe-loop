@@ -387,6 +387,7 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
             remind_meetings(db); prune_meetings(db)
             from .loop_sessions import tidy; tidy(db)
             from .loop_posts import tidy as tidy_posts; tidy_posts(db)
+            from .loop_chat import tidy as tidy_chat; tidy_chat(db)
         except Exception: db.rollback()
         finally: db.close()
 

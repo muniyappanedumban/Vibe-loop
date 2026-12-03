@@ -321,7 +321,7 @@ def tab_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends(
         for uid, share in (t.split or {}).items():
             if uid == t.paid_by or uid in (t.settled or []): continue
             bal[uid] = bal.get(uid, 0) - share; bal[t.paid_by] = bal.get(t.paid_by, 0) + share
-    return {"tabs": [tab_json(db, t) for t in tabs], "balances": [{"user": who(db, uid), "net": n} for uid, n in sorted(bal.items(), key=lambda x: x[1]) if n],
+    return {"tabs": [tab_json(db, t) | {"mine": t.paid_by == u.id} for t in tabs], "balances": [{"user": who(db, uid), "net": n} for uid, n in sorted(bal.items(), key=lambda x: x[1]) if n],
             "myNet": bal.get(u.id, 0)}
 
 @router.post("/addons/tabs/{tid}/settle")

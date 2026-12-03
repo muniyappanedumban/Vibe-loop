@@ -21,19 +21,28 @@ KINDS = {"companionMatch": {"trek": "Trekking", "photo": "Photography", "sights"
          "eventPulse": {"talk": "Talks", "music": "Music", "workshop": "Workshops", "community": "Community"},
          "volunteerNow": {"nature": "Nature", "teach": "Teaching", "health": "Health", "animals": "Animals", "elders": "Older people", "relief": "Relief work"},
          "shiftConnect": {"shop": "Shop", "food": "Food service", "event": "Events", "delivery": "Delivery", "office": "Office"}}
-SESSION_MODULES = ("skillSwap", "companionMatch", "eventPulse", "focusRooms", "learnLive", "volunteerNow", "shiftConnect", "liveCart")
+SESSION_MODULES = ("skillSwap", "companionMatch", "eventPulse", "focusRooms", "learnLive", "volunteerNow", "shiftConnect", "liveCart", "tripCircles", "lifeSync")
+GLOW_ONLY = ("lifeSync", "splitNow", "approveFlow")      # here only their public side; the Hush side works inside a chat (loop_chat.py)
 ORG_HOSTS = ("volunteerNow", "shiftConnect", "liveCart")      # in Glow only a verified organisation publishes; "anyHost" doesn't lift it
 FUNCTIONS: dict[str, dict] = {m: {**{k: v for k, v in _SESSION.items() if not (m in ORG_HOSTS and k == "anyHost")}, **{f"kind_{k}": v for k, v in KINDS.get(m, {}).items()}} for m in SESSION_MODULES}
 
 # Modules on shared posts (loop_posts.py)
 POST_TYPES = {"helpLoop": {"need": "Needs help", "offer": "Offers help"}, "loopMarket": {"sell": "For sale", "swap": "To swap", "give": "To give away"},
-              "findBack": {"lost": "Lost", "found": "Found"}, "reuseLoop": {"give": "To collect", "take": "Collects"}, "loopServices": {"need": "Service needed"}}
+              "findBack": {"lost": "Lost", "found": "Found"}, "reuseLoop": {"give": "To collect", "take": "Collects"}, "loopServices": {"need": "Service needed"},
+              "localLoop": {"notice": "Announcement", "tip": "Recommendation", "issue": "Problem"}, "decisionHub": {"poll": "Poll"},
+              "splitNow": {"tip": "Money tip", "goal": "Saving challenge"}, "approveFlow": {"apply": "Open for applications"}}
+VOTES = ("decisionHub",)      # a reply is a vote: nobody sees whose
+TALKS = ("localLoop", "splitNow")      # people answer, nobody is chosen
 QUOTES = ("loopServices",)      # only verified professionals and organisations answer, with a price
 POST_MODULES = tuple(POST_TYPES)
 KINDS |= {"helpLoop": {"tech": "Phones and computers", "study": "Study", "home": "At home", "errand": "Errands", "advice": "Advice"},
           "loopMarket": {"home": "Home", "books": "Books", "phones": "Phones and computers", "clothes": "Clothes", "sport": "Sports", "other": "Other"},
           "findBack": {"phone": "Phone", "bag": "Bag", "keys": "Keys", "papers": "Documents", "pet": "Pet", "other": "Other"},
           "reuseLoop": {"paper": "Paper", "plastic": "Plastic", "metal": "Metal", "glass": "Glass", "ewaste": "Electronics", "cloth": "Clothes", "furniture": "Furniture"},
-          "loopServices": {"repair": "Repairs", "clean": "Cleaning", "tutor": "Tutoring", "beauty": "Beauty", "move": "Moving", "tech": "Phones and computers", "event": "Events"}}
+          "loopServices": {"repair": "Repairs", "clean": "Cleaning", "tutor": "Tutoring", "beauty": "Beauty", "move": "Moving", "tech": "Phones and computers", "event": "Events"},
+          "localLoop": {"general": "General", "roads": "Roads and water", "shops": "Shops and food", "events": "Events", "safety": "Safety"},
+          "decisionHub": {"community": "Community", "study": "Study", "plans": "Plans", "fun": "Fun"},
+          "splitNow": {"home": "Home", "trips": "Trips", "study": "Study"}, "approveFlow": {"community": "Community", "event": "Events", "grant": "Support and grants"}}
 FUNCTIONS |= {m: {"photos": "Photos", "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval",
                   **{f"kind_{k}": v for k, v in KINDS[m].items()}} for m in POST_MODULES}
+FUNCTIONS |= {"queueLive": {}, "safeCircle": {}}      # built; nothing inside to switch one by one

@@ -127,8 +127,8 @@ def check_json(db: Session, c: B17SilentCheck, u: M.User) -> dict:
 def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SC, "Silent Check")
     since = now_ms() - 30 * DAY
-    incoming = db.scalars(select(B17SilentCheck).where(B17SilentCheck.target_id == u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
-    sent = db.scalars(select(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
+    incoming = db.scalars(select(B17SilentCheck).where(B17SilentCheck.target_id == u.id, B17SilentCheck.asker_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
+    sent = db.scalars(select(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.target_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
     # help alerts: checks where *I* was one of the helpers alerted (JSON list membership checked in Python — small, recent set)
     recent_help = db.scalars(select(B17SilentCheck).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - 7 * DAY)
                              .order_by(B17SilentCheck.answered_at.desc()).limit(500)).all()

@@ -1,0 +1,74 @@
+// R155 inside a Hush chat: tasks (LifeSync) and approvals (ApproveFlow). Server: loop_chat.py. Both OFF until an admin switches them on.
+import { t as $t, useConfig } from '../lib/config';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { C, S, T } from '../theme/tokens';
+import { Btn, Card, Chip, Field, Header, Screen, useToast } from '../components/UI';
+import { withVault } from '../components/VaultGate';
+import { call } from '../lib/api';
+import { confirm } from '../lib/dialog';
+
+type U = { id: string; name: string } | null;
+type Rec = { id: string; title: string; about: string; status: 'open' | 'doing' | 'done' | 'waiting' | 'approved' | 'rejected'; dueAt: number | null; mine: boolean; myTurn: boolean; by: U; people: { user: U; status: 'waiting' | 'yes' | 'no'; text: string }[] };
+type List = { items: Rec[]; members: { id: string; name: string }[] };
+const K = 'app.screens.LoopChat.';
+const DAY = 86_400_000;
+const statusName = (s: Rec['status']) => ({ open: $t(K + 'open', 'To do'), doing: $t(K + 'doing', 'In progress'), done: $t(K + 'done', 'Done'), waiting: $t(K + 'waiting', 'Waiting'), approved: $t(K + 'approved', 'Approved'), rejected: $t(K + 'rejected', 'Not approved') })[s];
+const left = (u: U) => u?.name ?? $t(K + 'left', 'Somebody who left');
+const on = (f: Record<string, unknown>, m: string) => f[m] === true && f[`hush.${m}`] === true;
+/** The module's rows for a chat's info page: only what the admin has switched on. */
+export function useChatModules(): { route: string; title: string; sub: string }[] {
+  const f = useConfig(s => s.cfg.features) as Record<string, unknown>;
+  return [...(on(f, 'lifeSync') ? [{ route: 'ChatTasks', title: $t(K + 'tasks', 'Tasks'), sub: $t(K + 'tasks_sub', 'Who does what, and by when') }] : []),
+    ...(on(f, 'approveFlow') ? [{ route: 'ChatApprovals', title: $t(K + 'approvals', 'Approvals'), sub: $t(K + 'approvals_sub', 'Ask people here to approve something') }] : [])];
+}
+/** On a shared expense you paid: reminds everybody who still owes, once a day. */
+export function RemindButton({ tabId, show }: { tabId: string; show: (m: string, k?: any) => void }) {
+  const ok = useConfig(s => on(s.cfg.features as any, 'splitNow')); const [busy, setBusy] = useState(false);
+  const go = async () => { setBusy(true); try { await call('POST', `/loop-chat/tabs/${tabId}/remind`); show($t(K + 'reminded', 'Reminder sent')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  return ok ? <Btn small kind="ghost" title={$t(K + 'remind', 'Send a reminder')} disabled={busy} onPress={go} style={{ marginTop: 8 }} /> : null;
+}
+
+function ChatRecords({ route, kind }: { route: any; kind: 'tasks' | 'requests' }) {
+  const cid = encodeURIComponent(String(route?.params?.convId ?? '')); const tasks = kind === 'tasks';
+  const [d, setD] = useState<List | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState(''); const [about, setAbout] = useState(''); const [who, setWho] = useState<string[]>([]); const [days, setDays] = useState(0); const [why, setWhy] = useState<Record<string, string>>({});
+  const load = useCallback(() => { setErr(''); call<List>('GET', `/loop-chat/${cid}/${kind}`).then(setD).catch(e => setErr(e.message)); }, [cid, kind]);
+  useFocusEffect(load);
+  const run = async (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await f(); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const pick = (id: string) => setWho(w => tasks ? [id] : w.includes(id) ? w.filter(x => x !== id) : [...w, id].slice(0, 5));
+  const add = () => run(async () => {
+    await call('POST', `/loop-chat/${cid}/${kind}`, { title: title.trim(), about: about.trim(), ...(tasks ? { who: who[0], dueAt: days ? Date.now() + days * DAY : null } : { reviewers: who }) });
+    setTitle(''); setAbout(''); setWho([]); setDays(0);
+  });
+  const act = (r: Rec, body: object) => run(() => call('POST', `/loop-chat/${kind}/${r.id}`, body));
+  const del = async (r: Rec) => { if (await confirm({ title: $t(K + 'delete_q', 'Delete this?'), ok: $t(K + 'delete', 'Delete'), cancel: $t(K + 'keep', 'Keep'), destructive: true })) run(() => call('DELETE', `/loop-chat/${kind}/${r.id}`)); };
+  return <View style={{ flex: 1 }}><Screen onRefresh={load}>
+    <Header title={tasks ? $t(K + 'tasks', 'Tasks') : $t(K + 'approvals', 'Approvals')} sub={tasks ? $t(K + 'tasks_sub', 'Who does what, and by when') : $t(K + 'approvals_sub', 'Ask people here to approve something')} />
+    {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} /> : <>
+      <Card>
+        <Field label={tasks ? $t(K + 'new_task', 'New task') : $t(K + 'new_request', 'New request')} value={title} onChangeText={setTitle} maxLength={120} />
+        <Field label={$t(K + 'about', 'Details (optional)')} value={about} onChangeText={setAbout} maxLength={600} multiline />
+        <Text style={[T.small, { marginBottom: 6 }]}>{tasks ? $t(K + 'who', 'Who does it') : $t(K + 'reviewers', 'Reviewers, in order')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{d.members.map(m => <Chip key={m.id} label={!tasks && who.includes(m.id) ? `${who.indexOf(m.id) + 1}. ${m.name}` : m.name} active={who.includes(m.id)} onPress={() => pick(m.id)} />)}</View>
+        {tasks ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([[0, $t(K + 'no_date', 'No date')], [1, $t(K + 'day', 'In 1 day')], [3, $t(K + 'days3', 'In 3 days')], [7, $t(K + 'week', 'In 1 week')]] as const).map(([n, l]) => <Chip key={n} label={l} active={days === n} onPress={() => setDays(n)} />)}</View> : null}
+        <Btn title={$t(K + 'add', 'Add')} disabled={busy || !title.trim() || !who.length} onPress={add} />
+      </Card>
+      {!d.items.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'none', 'Nothing here yet.')}</Text> : d.items.map(r => <Card key={r.id} style={{ marginTop: S.md }}>
+        <Text style={T.h3}>{r.title}</Text>
+        <Text style={T.small}>{[statusName(r.status), r.dueAt ? new Date(r.dueAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '', left(r.by)].filter(Boolean).join(' · ')}</Text>
+        {r.about ? <Text style={[T.body, { marginTop: 6 }]}>{r.about}</Text> : null}
+        {r.people.map((p, i) => <Text key={i} style={[T.small, { marginTop: 4 }]}>{tasks ? `${$t(K + 'does', 'Does it')}: ${left(p.user)}` : `${i + 1}. ${left(p.user)}: ${p.status === 'yes' ? statusName('approved') : p.status === 'no' ? statusName('rejected') : statusName('waiting')}${p.text ? ` · ${p.text}` : ''}`}</Text>)}
+        {!tasks && r.myTurn ? <Field label={$t(K + 'why', 'Comment (needed to say no)')} value={why[r.id] ?? ''} onChangeText={v => setWhy({ ...why, [r.id]: v })} maxLength={300} /> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
+          {tasks && (r.mine || r.myTurn) ? (['open', 'doing', 'done'] as const).map(x => <Chip key={x} label={statusName(x)} active={r.status === x} onPress={() => { if (r.status !== x) act(r, { status: x }); }} />) : null}
+          {!tasks && r.myTurn ? <><Btn small title={$t(K + 'approve', 'Approve')} disabled={busy} onPress={() => act(r, { approve: true, text: (why[r.id] ?? '').trim() })} />
+            <Btn small kind="danger" title={$t(K + 'refuse', 'Say no')} disabled={busy || !(why[r.id] ?? '').trim()} onPress={() => act(r, { approve: false, text: why[r.id].trim() })} /></> : null}
+          {r.mine && r.status !== 'approved' && r.status !== 'rejected' ? <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => del(r)} /> : null}</View>
+      </Card>)}
+    </>}
+  </Screen>{toast}</View>;
+}
+export const ChatTasks = withVault('ChatTasks', (p: any) => <ChatRecords {...p} kind="tasks" />);
+export const ChatApprovals = withVault('ChatApprovals', (p: any) => <ChatRecords {...p} kind="requests" />);

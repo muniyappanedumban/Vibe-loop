@@ -17,7 +17,7 @@ from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, 
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
-from .loop_modules import KINDS, MODULES, ORG_HOSTS, SESSION_MODULES
+from .loop_modules import GLOW_ONLY, KINDS, MODULES, ORG_HOSTS, SESSION_MODULES
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
@@ -69,7 +69,7 @@ class LoopSessionItem(Base):
 # ---------------------------------------------------------------- rules
 def allowed(db: Session, u: M.User, module: str, side: str) -> bool:
     from .realtime import feature
-    return module in SESSION_MODULES and feature(db, u, module, side)
+    return module in SESSION_MODULES and not (side == "hush" and module in GLOW_ONLY) and feature(db, u, module, side)
 
 def need(db: Session, u: M.User, module: str, side: str):
     if not allowed(db, u, module, side): raise HTTPException(404, "Not available")
