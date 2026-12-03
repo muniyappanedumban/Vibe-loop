@@ -124,3 +124,22 @@ def plan_approved(c, r):
     try: return second(c, r)
     finally:
         with SessionLocal() as db: db.get(M.User, "u5").role = was; db.commit()
+
+
+# With TEST_HISTORY=<file>, every result is kept with the code it ran on; scripts/find_unreliable_tests.py reads it.
+_hist: dict = {}
+
+def _code() -> str | None:
+    """The commit, or None when tracked files are changed: those results can't be compared."""
+    import subprocess
+    git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True, cwd=os.path.dirname(__file__), timeout=60)
+    try: head, dirty = git("rev-parse", "HEAD"), git("status", "--porcelain", "-uno")
+    except (OSError, subprocess.TimeoutExpired): return None
+    return head.stdout.strip() if head.returncode == 0 == dirty.returncode and not dirty.stdout.strip() else None
+
+def pytest_runtest_logreport(report):
+    if not os.environ.get("TEST_HISTORY") or os.environ.get("PYTEST_XDIST_WORKER"): return  # with xdist the main process reports for all
+    if "code" not in _hist: _hist["code"] = _code()
+    if not _hist["code"] or report.skipped or not (report.when == "call" or report.failed): return
+    import json
+    with open(os.environ["TEST_HISTORY"], "a", encoding="utf-8") as f: f.write(json.dumps({"test": report.nodeid, "code": _hist["code"], "ok": report.passed}) + "\n")
