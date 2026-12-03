@@ -308,6 +308,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'Nearby', folder: '251-nearby' },
   { name: 'Orbit', folder: '252-orbit-map' },
   { name: 'GroupCall', folder: '253-group-call', query: 'convId=cv_weekend&media=audio&title=Weekend%20Plan&ring=1&callId=demo' },
+  { name: 'Passkeys', folder: '255-passkeys' },
   { name: 'Copyright', folder: '249-copyright' },
   { name: 'CopyrightReport', folder: '250-copyright-report' },
 ];

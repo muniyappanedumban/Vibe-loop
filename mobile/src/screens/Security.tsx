@@ -30,7 +30,7 @@ const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => e
 
 export function SecurityCenter({ navigation }: any) {
   const moTick = useMotion('both.r132_settings_security_tick'); const moEnter = useMotion('both.r132_screen_login_security_enter');   // R132 (OFF until the admin)
-  const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true);
+  const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true); const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   return (
     <Screen>
       <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Security.login_security", "Login & security")} sub={$t("app.screens.Security.keep_your_id_yours", "Keep your @ID yours")} /></Fx>
@@ -41,6 +41,7 @@ export function SecurityCenter({ navigation }: any) {
         <Row icon="clock" title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.sign_ins_new_devices_and_security_change", "Sign-ins, new devices and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
         <Row icon="link" title={$t("app.screens.Security.sign_in_email", "Sign-in email")} sub={$t("app.screens.Security.change_the_email_you_sign_in_with_codes_", "Change the email you sign in with (codes to old + new inbox)")} onPress={() => navigation.navigate('ChangeEmail')} />
         {pwOn ? <Row icon="lock" title={$t("app.screens.Security.password", "Password")} sub={$t("app.screens.Security.change_password", "Change the password you sign in with")} onPress={() => navigation.navigate('ChangePassword')} /> : null}
+        {keysOn ? <Row icon="lock" title={$t("app.screens.Passkeys.title", "Passkeys")} sub={$t("app.screens.Passkeys.sub", "Sign in with your device's own lock instead of a code")} onPress={() => navigation.navigate('Passkeys')} /> : null}
         <Row icon="chat" title={$t("app.screens.Security.phone_number", "Phone number")} sub={$t("app.screens.Security.add_or_change_the_mobile_number_you_sign", "Add or change the mobile number you sign in with (code by SMS to the new number)")} onPress={() => navigation.navigate('AddPhone')} />
         <Row icon="shield" title={$t("app.screens.Security.sign_in_another_device", "Sign in another device")} sub={$t("app.screens.Security.show_a_6_digit_code_or_approve_a_sign_in", "Show a 6-digit code, or approve a sign-in request — no SMS or email needed")} onPress={() => navigation.navigate('DeviceCode')} />
       </Card>

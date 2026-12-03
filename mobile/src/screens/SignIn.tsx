@@ -17,7 +17,9 @@ import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
-import { requestOtp, signIn, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove } from '../lib/sync';
+import { passkeysHere } from '../lib/passkeys';
+import { passkeyError } from '../lib/passkeyWire';
+import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove } from '../lib/sync';
 import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { useStore } from '../store/useStore';
 import { useConfig, useLimit, useAccess } from '../lib/config';
@@ -101,6 +103,12 @@ export default function SignIn({ navigation, route }: any) {
     try { const r: any = await signIn(ident.trim(), pw); setPw(''); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; } goHome(r); }
     catch (e: any) { setPw(''); show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const passkeyOn = useConfig(s => (s.cfg.features as any).passkeys === true) && passkeysHere();
+  const withPasskey = async () => {
+    if (busy) return; sess.setApiUrl(url); setBusy(true);
+    try { const r: any = await signInPasskey(); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; } goHome(r); }
+    catch (e: any) { const m = passkeyError(e); if (m) show(m, 'err'); } finally { setBusy(false); }
+  };
   const deviceCode = async () => {
     if (dHandle.trim().length < 2 || dCode.length !== 6) return;
     setBusy(true);
@@ -175,6 +183,7 @@ export default function SignIn({ navigation, route }: any) {
           </>)}</Ev>
           {refused ? <Ev motionKey="both.signin_error_shake" kind="wobble"><Text style={[T.body, { color: C.danger, marginBottom: S.sm }]} accessibilityLiveRegion="assertive">{refused}</Text></Ev> : null}
           <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : tab === 'up' ? 'Send codes' : 'Send login code'} icon="send" disabled={busy || wait > 0} onPress={send} />
+          {tab === 'in' && passkeyOn ? <Btn kind="ghost" icon="lock" title={$t("app.screens.SignIn.use_a_passkey", "Use a passkey")} disabled={busy} onPress={withPasskey} style={{ marginTop: 10 }} /> : null}
           {tab === 'in' ? <Pressable onPress={() => { setDHandle(ident.trim().startsWith('@') ? ident.trim() : ''); setStep('device'); }} accessibilityRole="button" style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.no_sms_or_email_use_my_other_device", "No SMS or email? Use my other device")}</Text></Pressable> : null}
           <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} {$t("app.screens.SignIn.up_to", "Up to")} {maxAcc} {$t("app.screens.SignIn.accounts_per_email", "accounts per email.")}</Text>
           {tab === 'in' ? <Pressable onPress={() => { setPw(''); setStep('password'); }} accessibilityRole="button" style={{ marginTop: 4, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.sign_in_with_a_password", "Sign in with a password")}</Text></Pressable> : null}

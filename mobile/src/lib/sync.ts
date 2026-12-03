@@ -81,6 +81,8 @@ export async function verifyOtp(identifier: string, code: string) { return login
 export async function verifyMfa(ticket: string, code: string) { return finishLogin(await call<any>('POST', '/auth/mfa/verify', { ticket, code: code.trim() })); }
 /** Password login (staff / seeded test users). */
 export async function signIn(email: string, password: string) { return loginStep(await call<any>('POST', '/auth/login', { email, password })); }
+/** Passkey (features.passkeys; browser only: lib/passkeys). */
+export async function signInPasskey() { return loginStep(await require('./passkeys').passkeyAnswer()); }
 export async function switchAccount(id: string) {
   await activateAccount(id); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
 }

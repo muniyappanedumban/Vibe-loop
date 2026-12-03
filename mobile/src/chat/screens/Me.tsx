@@ -112,6 +112,7 @@ export function ChangeHandle({ navigation }: any) {
 }
 
 export function ChatSecurity({ navigation }: any) {
+  const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee'); const said = deviceWords(e2eeFlag, useMyKey(e2eeFlag));
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -126,7 +127,7 @@ export function ChatSecurity({ navigation }: any) {
       <CCard style={{ marginTop: S.md }}>
         <CRow icon="key" title={$t("app.chat.screens.Me.login_method", "Login method")} sub={$t("app.chat.screens.Me.one_time_code_to_your_email_no_phone_num", "One-time code to your email · no phone number, no password")} />
         <CRow icon="lock" title={$t("app.chat.screens.Me.codes", "Codes")} sub="6 digits · 5 min expiry · locked after 5 wrong tries · rate limited" />
-        <CRow icon="user" title={$t("app.chat.screens.Me.passkeys", "Passkeys")} sub={$t("app.chat.screens.Me.not_ready_yet_planned_for_passwordless_d", "Not ready yet — planned for passwordless device sign-in")} />
+        {keysOn ? <CRow icon="user" title={$t("app.chat.screens.Me.passkeys", "Passkeys")} sub={$t("app.screens.Passkeys.sub", "Sign in with your device's own lock instead of a code")} onPress={() => navigation.navigate('Passkeys')} /> : null}
         <CRow icon="phone" title={$t("app.chat.screens.Me.this_device", "This device")} sub={$t("app.chat.screens.Me.session_token_kept_in_the_device_s_secur", "Session token kept in the device's secure storage")} />
       </CCard>
       <CBtn kind="coral" icon="close" title={$t("app.chat.screens.Me.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: S.lg }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />
