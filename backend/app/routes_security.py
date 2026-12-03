@@ -149,7 +149,8 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     if data.get("act") != "mfa": raise HTTPException(401, "Sign-in expired — start again")
     u = db.get(M.User, str(data["sub"]))
     from .routes_deactivate import refused
-    if not u or refused(u) or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
+    code = data.get("how") in ("email code", "phone code")      # a suspended person signs in with a code (routes_identity.resolve): that session opens appeals, standing, export and deletion only
+    if not u or refused(u) and not code or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     enforce("mfa_verify", u.id, client_ip(req))
     from .review_account import sign_in as _review; _review(db, u, str(data.get("how") or ""), data.get("tv", 0))      # this door makes its own session; the ticket's version is compared after the wait
     from . import signup_proof as SP
