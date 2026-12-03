@@ -20,6 +20,6 @@ test('R125 J10: every page footer and Help & support carry the block, read from 
   const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
   assert.match(src('App.tsx'), /<main id="main"[^>]*>\{body\}<Grievance \/><\/main>/);
   assert.match(src('support.tsx'), /<Grievance full \/>/);
-  assert.match(src('App.tsx'), /<SignIn \/><div className="page narrow"><Grievance \/><\/div>/);   // signed out too (vibeloop5)
+  assert.match(src('App.tsx'), /<SignIn \/><div className="page narrow"><Grievance signedOut \/><\/div>/);   // signed out too (vibeloop5)
   assert.match(src('grievance.tsx'), /'\/speakup\/grievance-officer'/);
 });
