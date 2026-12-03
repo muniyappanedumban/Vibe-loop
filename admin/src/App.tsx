@@ -524,12 +524,24 @@ function Users() {
   const r = useApi<ApiUser[]>('/admin/users' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
   const { run, busy } = useAct();
   const patch = (u: ApiUser, body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${u.id}`, { method: 'PATCH', body }), msg, r.reload);
-  const me = getUser();
+  const me = getUser(); const toast = useContext(ToastCtx);
+  const [sel, setSel] = useState<string[]>([]); const [why, setWhy] = useState('');
+  const can = (u: ApiUser) => u.id !== me?.id && ['creator', 'editor', 'viewer', 'fan'].includes(u.role);
+  const picked = (r.data ?? []).filter(u => sel.includes(u.id) && can(u));      // only what is on the screen
+  const bulk = (suspended: boolean) => { if (!confirm(`${suspended ? 'Suspend' : 'Restore'} ${picked.length} account${picked.length === 1 ? '' : 's'}?`)) return;
+    run(() => api<{ done: string[]; failed: Record<string, string> }>('/admin/users/suspend', { method: 'POST', body: { ids: picked.map(u => u.id), suspended, reason: why.trim() } }), undefined, x => {
+      const bad = Object.values(x.failed); toast(`${x.done.length} ${suspended ? 'suspended' : 'restored'}${bad.length ? `, ${bad.length} not changed: ${bad[0]}` : ''}`); setSel([]); setWhy(''); r.reload(); }); };
   const openId = hp('open');
   return <>{openId && <MemberDrawer id={openId} close={() => setHp('open', null)} />}<Card title={r.data ? `${r.data.length} accounts` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search name, handle, email" /></div>}>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading from API…</p> :
-    <table><thead><tr><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
+    <>{picked.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}><b>{picked.length} selected</b>
+      <input aria-label="Reason" placeholder="Reason (kept in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
+      <button className="btn sm danger" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
+      <button className="btn sm ghost" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
+      <button className="linkbtn" onClick={() => setSel([])}>Clear</button>{picked.length > 50 ? <small>At most 50 at once</small> : null}</div> : null}
+    <table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
+        <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
         <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
@@ -538,8 +550,8 @@ function Users() {
         <td className="muted">{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
         <td className="r">{u.id !== me?.id && <button disabled={busy} className={'btn sm ' + (u.suspended ? 'ghost' : 'danger')} onClick={() => patch(u, { suspended: !u.suspended }, `${u.handle} ${u.suspended ? 'unsuspended' : 'suspended'}`)}>{u.suspended ? 'Unsuspend' : 'Suspend'}</button>}</td>
       </tr>)}
-      {!r.data.length && <tr><td colSpan={7} className="empty">No accounts match “{q}”.</td></tr>}
-    </tbody></table>}
+      {!r.data.length && <tr><td colSpan={8} className="empty">No accounts match “{q}”.</td></tr>}
+    </tbody></table></>}
   </Card></>;
 }
 
@@ -748,7 +760,7 @@ function Abuse() {
   </>;
 }
 
-type AppealRow = { id: string; kind: string; target: string; reason: string; status: string; note: string; at: number; decidedAt: number | null; user: { id: string; handle: string; name: string; suspended: boolean }; content?: { text?: string; media?: string | null; mediaId?: string; kind?: string; status?: string; note?: string } };
+type AppealRow = { dueAt?: number; overdue?: boolean; id: string; kind: string; target: string; reason: string; status: string; note: string; at: number; decidedAt: number | null; user: { id: string; handle: string; name: string; suspended: boolean }; content?: { text?: string; media?: string | null; mediaId?: string; kind?: string; status?: string; note?: string } };
 function Appeals() {
   const [status, setStatus] = useState('open'); const r = useApi<AppealRow[]>('/admin/appeals?status=' + status); const { run, busy } = useAct();
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -758,7 +770,7 @@ function Appeals() {
     <p className="note">Members appeal from the app (Account standing). Reversing lifts the suspension or restriction, restores the post, or clears the file. The member is notified either way.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
       {r.data.map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
-        <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· {a.user.handle} · {ago(a.at)}</small>
+        <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· {a.user.handle} · {ago(a.at)}{a.status === 'open' && a.dueAt ? ` · answer by ${when(a.dueAt)}` : ''}</small> {a.overdue ? <Pill tone="red">{a.status === 'open' ? 'overdue' : 'answered late'}</Pill> : null}
           <p style={{ margin: '6px 0' }}>“{a.reason}”</p>
           {a.content?.text ? <small className="muted">Post: {a.content.text.slice(0, 200) || '(no text)'}</small> : null}
           {a.content?.mediaId ? <small className="muted">File {a.content.mediaId} · {a.content.kind} · {a.content.note}</small> : null}

@@ -144,3 +144,5 @@ def test_the_admins_reaction_list(client, riya, monkeypatch):
     real = UA.setting; assert react("fire") == 200
     monkeypatch.setattr(UA, "setting", lambda db, path, *a, **k: ["clap"] if path == "defaults.glow.reactions" else real(db, path, *a, **k))
     assert [react(k) for k in ("boom", "fire", "fire", "clap", "heart", "m42", "wow")] == [403, 200, 403, 200, 200, 200, 400]
+    old = {"defaults": {"glow": {"reactions": ["heart", "wow"]}}}      # saved when the setting did nothing
+    assert UA.get(old, "defaults.glow.reactions") == UA.REACTIONS and UA.validate(old) is None and UA.validate({"defaults": {"glow": {"reactions": ["gone"]}}})

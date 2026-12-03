@@ -432,9 +432,9 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
 def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.Appeal, M.User).join(M.User, M.User.id == M.Appeal.user_id).order_by(M.Appeal.at.asc() if status == "open" else M.Appeal.at.desc()).limit(200)
     if status != "all": q = q.where(M.Appeal.status == status)
-    out = []
+    out = []; due = ua(db, "safety.appealAnswerDays") * DAY
     for ap, usr in db.execute(q).all():
-        d = appeal_json(ap, usr)
+        d = {**appeal_json(ap, usr), "dueAt": ap.at + due, "overdue": (ap.decided_at or M.now_ms()) > ap.at + due}
         if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
         if ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): d["content"] = {"mediaId": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note}
         out.append(d)

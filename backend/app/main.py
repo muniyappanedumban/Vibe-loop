@@ -944,6 +944,21 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
     audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit()
     from .privacy_act import told_later; told_later(moved, u.id)
     return user_admin_json(u)
+class BulkSuspendIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=50); suspended: bool; reason: str = Field(min_length=5, max_length=300)
+@app.post("/admin/users/suspend")
+def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change"))):
+    """Up to 50 accounts at once, each by the same rules as one. Not staff, not oneself; not for staff limited to some states."""
+    from .staff_security import staff_zones
+    if staff_zones(db, a): raise HTTPException(403, "Your admin access covers some states only: change accounts one by one")
+    audit(db, a.handle, "admin.users_bulk", f"{'suspend' if b.suspended else 'restore'} {len(set(b.ids))}: {b.reason}"); db.commit()
+    done, failed = [], {}
+    for uid in dict.fromkeys(b.ids):
+        x = db.get(M.User, uid)
+        if not x or x.id == a.id or x.role in STAFF_ROLES: failed[uid] = "Staff accounts are changed one by one" if x else "Not found"; continue
+        if x.suspended == b.suspended: continue
+        try: admin_user(uid, {"suspended": b.suspended}, a, db, None); done.append(uid)
+        except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
+    return {"done": done, "failed": failed}
 @app.get("/admin/reports")
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     from .report_target import states

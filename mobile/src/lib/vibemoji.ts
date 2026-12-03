@@ -87,8 +87,9 @@ export function vibemojiSvg(id: number, uid = ''): string {
 /** Named reaction set (feature group "Vibe Expression"). */
 /** The picture of a reaction: a quick one by name, or any VibeMoji (m1 to m1000). */
 export const reactionMoji = (key: string): number => /^m\d+$/.test(key) ? Number(key.slice(1)) : REACTIONS.find(r => r.key === key)?.id ?? 7;
+const OLD = ['wow', 'sad', 'hundred', 'sparkle'];      // a list with one of these was saved when the setting did nothing (server: OLD_REACTIONS)
 /** The quick reactions the admin left on; the heart is the Like and always stays. */
-export const quickPicks = (on?: string[]) => REACTIONS.filter(r => r.key === 'heart' || !on || on.includes(r.key));
+export const quickPicks = (on?: string[]) => REACTIONS.filter(r => r.key === 'heart' || !on || on.includes(r.key) || on.some(k => OLD.includes(k)));
 export const REACTIONS = [
   { key: 'heart', label: 'Vibe Heart', id: 7 }, { key: 'fire', label: 'Heat Wave', id: 42 }, { key: 'laugh', label: 'Giggle Burst', id: 118 },
   { key: 'touch', label: 'Soft Spot', id: 203 }, { key: 'clap', label: 'Big Applause', id: 77 }, { key: 'boom', label: 'Mind Pop', id: 311 },
