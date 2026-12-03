@@ -26,7 +26,8 @@ SKIP = re.compile(r"^/(health|ws)")
 RING_MAX = 200
 _lock = Lock(); _local: dict[int, dict] = {}; _ring: deque = deque(maxlen=RING_MAX)
 SCRUB = [(re.compile(r"(?i)bearer\s+[\w\-.]+"), "Bearer ‹redacted›"), (re.compile(r"(?i)(token|code|password|secret|key)=[^&\s\"']+"), r"\1=‹redacted›"),
-         (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "‹email›"), (re.compile(r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+"), "‹jwt›")]
+         (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "‹email›"), (re.compile(r"Key \(([^)]*)\)=\([^)]*\)"), r"Key (\1)=‹value›"), (re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)"), "‹phone›"),      # Postgres repeats a value itself
+         (re.compile(r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+"), "‹jwt›")]
 SENTRY = False
 
 
@@ -135,7 +136,7 @@ def init_sentry():
     try:
         import sentry_sdk
         from .config import ENV
-        sentry_sdk.init(dsn=dsn, environment=ENV, release=os.environ.get("GIT_SHA") or None, send_default_pii=False,
+        sentry_sdk.init(dsn=dsn, environment=ENV, release=os.environ.get("GIT_SHA") or None, send_default_pii=False, include_local_variables=False, max_request_body_size="never",
                         traces_sample_rate=float(os.environ.get("SENTRY_TRACES", "0") or 0))
         SENTRY = True
     except Exception: SENTRY = False
