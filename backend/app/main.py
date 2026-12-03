@@ -816,15 +816,19 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
     if kind == "follow":
         from .private_account import is_private
         from .routes_v6 import follow_toggle
-        from .v2common import blocked_between
+        from .v2common import blocked_between, need_glow
         pend = db.scalars(select(M.FollowRequest).where(M.FollowRequest.from_id == u.id, M.FollowRequest.to_id == target, M.FollowRequest.status == "pending")).all()
         said = isinstance(b, dict) and b.get("on") is not None; private = is_private(db.get(M.User, target))
         if want and not e:
             if said and pend and private: db.commit(); return {"on": False, "state": "requested"}   # asked already
-            if not (pend and private) and blocked_between(db, u.id, target): raise HTTPException(403, "You can't follow this person")
+            if not (pend and private):      # an older app taking its request back always may
+                need_glow(db, u)
+                if blocked_between(db, u.id, target): raise HTTPException(403, "You can't follow this person")
             if (r := follow_toggle(db, u, target)) is not None: return r
         if (said and not want) or (want and not e):   # taken back, or not needed any more
             for r in pend: db.delete(r)
+    elif want and not e and kind in ("save", "join", "remind"):      # undoing any of them, and block and restrict, work with Glow off
+        from .v2common import need_glow; need_glow(db, u)
     if want == bool(e): db.commit()
     else:
         if e: db.delete(e)

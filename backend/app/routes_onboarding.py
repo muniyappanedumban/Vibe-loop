@@ -215,6 +215,8 @@ class FollowIn(BaseModel):
 def follow_many(b: FollowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u)
     from .routes_v6 import follow_toggle
+    from .v2common import glow_off
+    if glow_off(db, u): return {"results": {x[:40]: "skipped" for x in b.ids}, "following": 0, "requested": 0}      # nobody gets stuck in the first steps
     res = {}
     for t in dict.fromkeys(x[:40] for x in b.ids):
         x = db.get(M.User, t)

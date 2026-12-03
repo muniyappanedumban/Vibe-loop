@@ -258,3 +258,11 @@ def kill_on(db: Session, key: str) -> bool:
     return stop_row(db, key)
 
 LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid,movie,zoomin,softblur,portraitblur".split(","))
+
+def glow_off(db: Session, u: M.User) -> bool:
+    """Glow is switched off for this person, or stopped. For paths outside middleware.SOCIAL_PREFIXES that also do something in Glow."""
+    from .config_resolver import resolve
+    return resolve(db, u)["modules"].get("social") is not True or stop_row(db, "social")
+
+def need_glow(db: Session, u: M.User) -> None:      # 403, not 503: the app would send a 503 again and again
+    if glow_off(db, u): raise HTTPException(403, "Glow is switched off right now")
