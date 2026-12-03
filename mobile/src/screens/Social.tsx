@@ -11,6 +11,8 @@ import { canLike, canComment, controlsOn, COMMENTS_OFF } from '../lib/postIntera
 import { TopicsBar } from '../components/TopicsBar';
 import { autoMore, offerMore } from '../lib/topics';
 import { isDoubleTap, doubleTapReacts } from '../lib/doubleTap';
+import { pictureLabel } from '../lib/pictureLabel';
+import { useBlinkShot } from '../lib/useBlinkShot';
 import { MotionArt } from '../components/MotionArt';
 import { lensOf } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
@@ -32,6 +34,7 @@ import { AudioPost, SoundChip } from '../components/AudioPost';
 import { QuestionCard, LinkCard } from '../components/PostKinds';
 import { ProductTags } from '../components/ProductTags';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
+import { boostEnd, boostStart, dropBoosts, rememberBoosts } from '../lib/boostSeen';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, PRISM, R, S, T, VIVID, INK_ON_LIGHT } from '../theme/tokens';
@@ -235,7 +238,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
         <Pressable onPress={() => { const n = Date.now();
           if (isDoubleTap(n, lastTap.current)) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (canLike(p)) { if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = 0; return; }
-          lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); if (nvOn && onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(p, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (p as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
+          lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); if (nvOn && onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(p, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (p as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityLabel={pictureLabel(p as any, c.name)} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
           {p.media && p.media.length > 1 ? <View><Carousel items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />{burst ? <View style={s.burstSmall} pointerEvents="none"><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</View> :
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
@@ -364,12 +367,14 @@ export function Home({ navigation }: any) {
   const v2 = React.useRef(true);  // ranked keyset feed (/feed/v2); falls back to the offset /feed on older servers
   const tag = feed === 'Mood' ? mood : feed === 'Interests' ? interest : '';
   const key = `${feed}|${tag}|${feed === 'Topics' ? topicsRev : ''}`;
+  const keyNow = React.useRef(key); keyNow.current = key;
   const fetchTab = (cursor: string | number | null = null): void => {
+    if (!cursor) dropBoosts('feed');
     const tagQ = tag ? `&tag=${encodeURIComponent(tag)}` : '';
     const q = v2.current && feed !== 'Topics' ? `/feed/v2?mode=${MODE[feed]}${tagQ}${cursor ? `&cursor=${encodeURIComponent(String(cursor))}` : ''}` : `/feed?mode=${MODE[feed]}${tagQ}&cursor=${cursor ?? 0}`;
     setSrv(x => ({ ...x, key, loading: true, err: undefined, ...(cursor ? {} : { items: [] }) }));
-    apiCall<any>('GET', q).then(r => setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items, next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }))
-      .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
+    apiCall<any>('GET', q).then(r => { if (keyNow.current === key) rememberBoosts('feed', r.items, !cursor); setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items, next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }); })
+      .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
   };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
   const boxes = React.useRef<Record<string, { y: number; h: number }>>({}); const seen = React.useRef<Set<string>>(new Set());
@@ -455,7 +460,7 @@ export function Home({ navigation }: any) {
       {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
-    </Screen>{watch && nvOn ? <WatchFeed posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
+    </Screen>{watch && nvOn ? <WatchFeed list="feed" posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
       who={p => ({ name: creator(p.by, p.authors).name, tag: (p as any).boosted ? (p as any).boostLabel ?? 'Boosted' : undefined })} onClose={closeWatch} onOpen={id => { closeWatch(); navigation.navigate('PostDetail', { id }); }} /> : null}</View>
   );
 }
@@ -475,17 +480,17 @@ export function Motion({ navigation }: any) {
   const load = (cursor: string | null = null) => {
     if (!online()) return; setSrv(x => ({ ...x, loading: true }));
     apiCall<any>('GET', `/feed/v2?mode=${fmodeRef.current}&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
-      .then(r => setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })))
-      .catch(() => setSrv(x => ({ ...x, loading: false, failed: true })));
+      .then(r => { rememberBoosts('flicks', r.items, !cursor); setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })); })
+      .catch(() => { dropBoosts('flicks'); setSrv(x => ({ ...x, loading: false, failed: true })); });
   };
   // Pull: page 1 again. Keeps the current Flicks and says so when it fails (load() above swallows errors by design).
   const [pulling, setPulling] = useState(false); const [pullErr, setPullErr] = useState(false);
   const pull = async () => {
     if (!online()) return; const mode = fmodeRef.current; setPulling(true); setPullErr(false);
-    try { const r = await apiCall<any>('GET', `/feed/v2?mode=${mode}&kind=video`); if (fmodeRef.current === mode) { empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
+    try { const r = await apiCall<any>('GET', `/feed/v2?mode=${mode}&kind=video`); if (fmodeRef.current === mode) { rememberBoosts('flicks', r.items, true); empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
     catch { setPullErr(true); } finally { setPulling(false); }
   };
-  useEffect(() => { empties.current = 0; setSrv({ items: [], next: null, loading: false, failed: false }); load(); }, [fmode]);
+  useEffect(() => { empties.current = 0; dropBoosts('flicks'); setSrv({ items: [], next: null, loading: false, failed: false }); load(); }, [fmode]);
   // a page with no videos (older server without the kind filter) → keep paging, a few pages at most
   const empties = useRef(0);
   useEffect(() => { if (!srv.loading && srv.next && srv.items.length < 3 && empties.current < 4) { empties.current++; load(srv.next); } }, [srv.next, srv.loading]);
@@ -548,8 +553,9 @@ export const Sparks = withParams(SparksScreen, [], 'Blink', () => useSocial.getS
 function SparksScreen({ navigation, route }: any) {
   const st = useSocial(); const ins = useSafeAreaInsets();
   const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
-  const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null;
+  const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null; useBlinkShot(sp?.id, sp?.by === 'me');
   useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); }, [i]);
+  useEffect(() => { if (!sp) return; rememberBoosts('blink', [sp as any], true); boostStart(sp.id, 'blink'); return () => boostEnd(sp.id); }, [sp?.id]);   // a boosted Blink counts when it is seen
   useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();

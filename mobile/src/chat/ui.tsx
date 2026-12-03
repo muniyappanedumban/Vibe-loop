@@ -74,8 +74,9 @@ export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { n
     </View>
   );
 }
-export function CCard({ children, style, onPress }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void }) {
-  return onPress ? <PressScale onPress={onPress} scaleTo={0.98} style={[s.card, style]}>{children}</PressScale> : <View style={[s.card, style]}>{children}</View>;
+/** onLongPress goes to the card's own button: a Pressable around the card never gets the touch. */
+export function CCard({ children, style, onPress, onLongPress, hint }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void; onLongPress?: () => void; hint?: string }) {
+  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} scaleTo={0.98} style={[s.card, style]}>{children}</PressScale> : <View style={[s.card, style]}>{children}</View>;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
