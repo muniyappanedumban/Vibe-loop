@@ -97,7 +97,7 @@ def spark_screenshot(sid: str, u: M.User = Depends(current_user), db: Session = 
     import hashlib
     from .search_v3 import _insert_ignore
     if _insert_ignore(db, "shot_notice", hashlib.sha256(f"spark:{s.id}:{u.id}".encode()).hexdigest(), {"at": M.now_ms()}):
-        db.add(M.Notice(user_id=s.author_id, kind="blink", title=f"{u.name} took a screenshot of your Blink", body="", route="SparkViewer", params={"id": s.id}))
+        db.add(M.Notice(user_id=s.author_id, kind="blink", title=f"{u.name} took a screenshot of your Blink", body="", route="BlinkArchive"))
     db.commit(); return {"ok": True}
 
 @router.get("/sparks/{sid}/viewers")
