@@ -149,6 +149,13 @@ def test_advance_all_takes_only_what_is_due_in_steps(client, admin, monkeypatch)
     assert not {late, soon, far} & set(seen)      # told once, and in its days of grace
     db = SessionLocal(); db.get(S.SubLifecycle, late).grace_until = now - 1; db.commit(); db.close()
     with SessionLocal() as db: assert S.advance_all(db)["changed"].get(late) == "expired"
+    shift(soon, renews_at=now - 1000); shift(far, renews_at=now - 1000); monkeypatch.setattr(S, "AT_ONCE", 50)      # one that fails doesn't stop the one beside it
+    def bad(db, s, now=None):
+        if s.id == soon: raise ValueError("broken")
+        return real(db, s, now)
+    monkeypatch.setattr(S, "advance", bad)
+    with SessionLocal() as db: r = S.advance_all(db)["changed"]
+    assert r.get(far) == "past_due" and soon not in r and get(soon)[0] == "active" and get(far)[0] == "past_due"
 
 
 def test_durations_trials_and_no_auto_renew(client, riya, admin):

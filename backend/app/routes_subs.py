@@ -37,7 +37,7 @@ def period_to_ms(period: str | None) -> int:
     if m and m.group(2) and 1 <= int(m.group(2)) <= 1095: return int(m.group(2)) * DAY
     return 30 * DAY
 SUB_DEFAULTS = {"graceDays": 3, "renewalNoticeDays": 3, "allowPlanChange": True, "advanceEverySec": 300}
-AT_ONCE = 500
+AT_ONCE = 50      # few rows held at a time: a payment waits for them
 ADVANCE_LOCK = 0x5B5C0050  # pg advisory lock id: one worker advances subscriptions at a time
 
 
@@ -129,8 +129,13 @@ def advance_all(db: Session) -> dict | None:
         subs = db.scalars(select(S).where(S.id.in_(ids[i:i + AT_ONCE]), S.status.in_(("active", "past_due"))).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()
         keep = db.scalars(select(L).where(L.sub_id.in_([s.id for s in subs])).execution_options(populate_existing=True)).all()      # noqa: F841  held, so advance() finds them without asking
         before = {s.id: s.status for s in subs}
-        for s in subs: advance(db, s)
-        changed.update({s.id: s.status for s in subs if s.status != before[s.id]}); checked += len(subs); db.commit()
+        for s in subs:
+            sid = s.id
+            try:      # each on its own: one that always fails never holds the others up
+                with db.begin_nested(): advance(db, s)
+                if s.status != before[sid]: changed[sid] = s.status
+            except Exception: log.exception("subscription %s wasn't advanced", sid)
+        checked += len(subs); db.commit()
     db.commit()
     return {"checked": checked, "changed": changed}
 
