@@ -75,6 +75,6 @@ export function GameGilliDanda() {
     <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? `${m.scores[0] === m.scores[1] ? 'A tie' : `${names[m.scores[0] > m.scores[1] ? 0 : 1]} wins`} · ${m.scores[0]} – ${m.scores[1]} m` : word}</Text>
     {!m.over ? <Btn title={phase === 'ready' ? `${names[m.turn]}: ready` : phase === 'pop' ? 'Pop!' : phase === 'swing' ? 'Strike!' : '…'} disabled={phase === 'fly'} onPress={tap} style={{ marginTop: S.sm }} />
       : <Btn kind="ghost" title={$t("app.screens.games16.GilliDanda.play_again", "Play again")} onPress={() => { setM(matchNew()); setFly(null); setParty(false); }} style={{ marginTop: S.sm }} />}
-    <Celebrate show={party} emoji={['🏏', '🎉', '✨']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

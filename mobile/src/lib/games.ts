@@ -23,7 +23,7 @@ export const hunch = (secret: number, g: number) => (g === secret ? 'right' : g 
 
 // Pair Up: 8 pairs, seeded shuffle so a test (and a replay) is the same board.
 export function rng(seed: number) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
-export function memoryDeck(seed: number, faces = ['🌙', '🌶️', '🪁', '🎧', '🛺', '🥭', '🪔', '🏏']): string[] {
+export function memoryDeck(seed: number, faces = ['music', 'camera', 'star', 'heart', 'bolt', 'gift', 'book', 'globe']): string[] {
   const d = [...faces, ...faces]; const r = rng(seed);
   for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
   return d;

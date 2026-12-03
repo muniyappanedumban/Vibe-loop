@@ -1,5 +1,6 @@
 // R44 #8 in-chat mini-games console (OFF by default: features.chatGames must be exactly true).
 // Original games, plain RN Views only. Each game has a web route (?s=<route>) and testIDs `game-<id>` (root) and `game-<id>-board`.
+import { Icon, type IconName } from '../components/Icon';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -43,6 +44,7 @@ export function GameGuess() {
     </View><Btn title={$t("app.screens.Games.new_number", "New number")} kind="ghost" onPress={() => { setSecret(1 + Math.floor(Math.random() * 100)); setLo(1); setHi(100); setTries(0); setDone(false); }} /></View></Screen>;
 }
 
+const CARD: Record<string, string> = { music: '#5B6CFF', camera: '#0E7490', star: '#E0A100', heart: '#E5484D', bolt: '#C2410C', gift: '#30A46C', book: '#8E4EC6', globe: '#2B8CFF' };   // a shape and a colour each
 export function GameMemory() {
   const on = useOn(); const [seed, setSeed] = useState(() => Date.now() % 100000); const deck = useMemo(() => memoryDeck(seed), [seed]);
   const [open, setOpen] = useState<number[]>([]); const [found, setFound] = useState<number[]>([]); const [moves, setMoves] = useState(0);
@@ -58,7 +60,7 @@ export function GameMemory() {
   return <Screen><View testID="game-memory"><Header title={$t("app.screens.Games.pair_up", "Pair Up")} sub={won ? `All pairs in ${moves} moves` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} moves`} />
     <View testID="game-memory-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 296, alignSelf: 'center', marginVertical: 16 }}>
       {deck.map((f, i) => { const shown = open.includes(i) || found.includes(i); return <Pressable key={i} testID={`game-memory-card-${i}`} accessibilityRole="button" accessibilityLabel={shown ? f : 'Hidden card'} onPress={() => tap(i)} style={[cell, { width: 66, height: 66, backgroundColor: shown ? C.surface : C.violet }]}>
-        <Text style={{ fontSize: 28 }}>{shown ? f : ''}</Text></Pressable>; })}
+        {shown ? <Icon name={f as IconName} size={30} color={CARD[f]} /> : null}</Pressable>; })}
     </View><Btn title={$t("app.screens.Games.new_board", "New board")} kind="ghost" onPress={() => { stop(); setSeed(s => s + 1); setOpen([]); setFound([]); setMoves(0); }} /></View></Screen>;
 }
 

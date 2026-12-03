@@ -91,6 +91,6 @@ export function GameSnakes() {
       </View>
     </View>
     {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.MokshaPatam.play_again", "Play again")} onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}
-    <Celebrate show={party} emoji={['🪷', '✨', '🎉', '🪔']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

@@ -62,13 +62,13 @@ export function GameCarrom() {
     <Fx on={moPocket} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moQueen && s.queenBy != null} kind="stamp" changesOnly trigger={s.queenBy}><Fx on={moFoul} kind="wobble" changesOnly trigger={s.fouls[0] + s.fouls[1]}><Fx on={moTurn} kind="slide" changesOnly trigger={s.turn}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? `${names[s.winner]} wins!` : busy ? '…' : s.msg || `${names[s.turn]}: drag back from the board to aim, or use the buttons.`}</Text></Fx></Fx></Fx></Fx></Fx>
     {!busy && s.winner == null ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.sm }}>
-        <Chip label="◀ Move" onPress={() => setS(placeStriker(s, striker.x - 0.05))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move ▶")} onPress={() => setS(placeStriker(s, striker.x + 0.05))} />
+        <Chip label="← Move" onPress={() => setS(placeStriker(s, striker.x - 0.05))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move →")} onPress={() => setS(placeStriker(s, striker.x + 0.05))} />
         <Chip label="↺ Aim" onPress={() => setAngle(a => a - 0.08)} /><Chip label={$t("app.screens.games16.Carrom.aim", "Aim ↻")} onPress={() => setAngle(a => a + 0.08)} />
       </View>
       <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: S.sm }}>{[0.3, 0.6, 0.9].map(p => <Chip key={p} label={p < 0.5 ? 'Soft' : p < 0.8 ? 'Medium' : 'Hard'} active={Math.abs(power - p) < 0.15} onPress={() => setPower(p)} />)}</View>
       <Btn title={$t("app.screens.games16.Carrom.shoot", "Shoot")} onPress={fire} style={{ marginTop: S.sm }} />
     </> : null}
     {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Carrom.play_again", "Play again")} onPress={() => { setS(carromNew()); setParty(false); }} style={{ marginTop: S.md }} /> : null}
-    <Celebrate show={party} emoji={['👑', '🎉', '✨']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

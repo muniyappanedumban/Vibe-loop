@@ -99,6 +99,6 @@ export function GameChess() {
     {vsCpu ? (cpu?.status === 'open' ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.resign", "Resign")} disabled={busy} onPress={() => sendCpu({ resign: true })} style={{ marginTop: S.sm }} />
       : <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game_vs_computer", "New game vs the computer")} disabled={busy} onPress={startCpu} style={{ marginTop: S.sm }} />)
       : over || s.history.length ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game", "New game")} onPress={() => { setS(chessNew()); setSel(null); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
-    <Celebrate show={party} emoji={['♛', '🏆', '✨']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }
