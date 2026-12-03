@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
-from .ratelimit import client_ip, enforce
+from .ratelimit import client_ip, ip_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["auth"])
@@ -155,9 +155,9 @@ def remove(pid: str, req: Request, u: M.User = Depends(current_user), db: Sessio
 
 # ---------- signing in ----------
 @router.post("/auth/passkey/begin")
-def begin(req: Request, db: Session = Depends(get_db)):
+def begin(_=Depends(ip_limit("passkey")), db: Session = Depends(get_db)):
     """The same answer for everybody: no name is asked, the phone offers its own passkeys."""
-    rp, _ = _site(db, None); enforce("login", "passkey", client_ip(req))
+    rp, _ = _site(db, None)
     return {"challenge": challenge("in"), "rpId": rp, "timeout": TTL * 1000, "userVerification": "required", "allowCredentials": []}
 
 class FinishIn(BaseModel):
@@ -165,12 +165,11 @@ class FinishIn(BaseModel):
     authenticatorData: str = Field(max_length=4000); signature: str = Field(max_length=1400)
 
 @router.post("/auth/passkey/finish")
-def finish(b: FinishIn, req: Request, db: Session = Depends(get_db)):
+def finish(b: FinishIn, req: Request, _=Depends(ip_limit("passkey")), db: Session = Depends(get_db)):
     rp, origins = _site(db, None)
     try:
         uid = unb64(b.userHandle).decode()
         if not re.fullmatch(r"[\w-]{1,40}", uid, re.ASCII): raise ValueError("nobody")
-        enforce("login", "passkey:" + uid, client_ip(req))
         signed, mark, end = _client(b.clientDataJSON, "webauthn.get", "in", origins)
         d = unb64(b.authenticatorData); _, count = _device(d, rp); sig = unb64(b.signature)
         u = _hold(db, uid)
