@@ -678,7 +678,7 @@ def softlaunch_loop(stop, every_sec: int = 60):
         db = SessionLocal()
         try:
             promote_due(db)   # runs even with the switch off, so launches already started still open on time
-        except Exception: db.rollback()
+        except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("soft launches failed")
         finally: db.close()
 
 

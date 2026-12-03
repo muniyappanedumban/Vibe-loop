@@ -9,8 +9,6 @@
                      entries stay sealed until everyone has taken part or the week ends.
 """
 import logging
-import os
-import sys
 import threading
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -496,9 +494,7 @@ def b15_loop(stop: threading.Event, every_sec: int = 30):
         except Exception: log.exception("b15 tick failed"); db.rollback()
         finally: db.close()
 
-_STOP = threading.Event()
-if "pytest" not in sys.modules and not os.environ.get("VIBELOOP_NO_LOOPS"):
-    threading.Thread(target=b15_loop, args=(_STOP,), daemon=True, name="addons-b15").start()
+# started by main.start_loops, under the leader lock
 
 # =====================================================================
 # Staff

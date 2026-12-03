@@ -275,25 +275,17 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
     finally: db.close()
     while not stop.wait(every_sec):
         db = SessionLocal()
-        try:
-            n = purge_due(db)
-            if n: log.warning("erased %d accounts past their deletion date", n)
-            from .chat_privacy import sweep
-            sweep(db)        # R44 item 4: chat messages past their removal time (held chats are skipped)
-            from .chat_games import sweep as games_sweep; games_sweep(db)   # R44 item 8: open games past 24 h end
-            for _mod, _fn in (("game_play", "sweep"), ("ai_search", "sweep"), ("ai_feed", "sweep"), ("ai_suggest", "sweep"), ("local_ai", "sweep")):   # R77 stale match waits, R71 search marks: each on its own
-                try: getattr(__import__(f"app.{_mod}", fromlist=[_fn]), _fn)(db)
-                except Exception: log.exception("%s sweep failed", _mod); db.rollback()
+        def erase(db):
+            if (n := purge_due(db)): log.warning("erased %d accounts past their deletion date", n)
+        def moods(db):
             from .routes_chat import purge_moods
-            m = purge_moods(db)
-            if m: log.info("purged %d expired Moods", m)
-            from . import routes_orbit   # location shares that have to end although nobody calls
+            if (m := purge_moods(db)): log.info("purged %d expired Moods", m)
+        def places(db):      # location shares that have to end although nobody calls
+            from . import routes_orbit
             if (o := routes_orbit.sweep(db)): log.info("ended %d location shares", o)
-        except Exception: log.exception("purge loop failed"); db.rollback()
-        try: from .trust import sweep_all; sweep_all(db)      # R123: ID pictures, unused uploads, old consents, ended seals. On its own: never skipped because something above failed
-        except Exception: log.exception("the Trust & Seals clean-up failed"); db.rollback()
-        try: from .push import sweep_caps; sweep_caps(db)
-        except Exception: log.exception("the sweep of phones' channels failed"); db.rollback()
+        from . import jobs, ai_feed, ai_search, ai_suggest, chat_games, chat_privacy, game_play, local_ai, push, trust
+        try:      # each on its own: an erasure that fails never keeps a location shared, an ID picture or a message past its time
+            jobs.each(db, erase, chat_privacy.sweep, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, moods, places, trust.sweep_all, push.sweep_caps)
         finally: db.close()
 
 @router.get("/admin/privacy/purge-left")

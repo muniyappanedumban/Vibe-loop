@@ -7,7 +7,7 @@
   Kindness Streak  one kind note a day to a friend; streak per pair counts consecutive days with a note either way.
   Quiet Reply      away note with active hours; a 1:1 partner can fetch it while you're quiet.
 """
-import os, sys, threading, logging
+import threading, logging
 from datetime import datetime, timezone, timedelta
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -200,9 +200,7 @@ def b8_loop(stop: threading.Event, every_sec: int = 30):
         except Exception: log.exception("remind-them delivery failed"); db.rollback()
         finally: db.close()
 
-_STOP = threading.Event()
-if "pytest" not in sys.modules and not os.environ.get("VIBELOOP_NO_LOOPS"):
-    threading.Thread(target=b8_loop, args=(_STOP,), daemon=True, name="addons-b8").start()
+# started by main.start_loops, under the leader lock
 
 # =====================================================================
 # Meeting Notes

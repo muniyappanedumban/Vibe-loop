@@ -16,6 +16,11 @@ from sqlalchemy import text
 log = logging.getLogger("vibeloop.jobs")
 MODE = os.environ.get("WORKER_MODE", "all").strip().lower()
 _beats: dict[str, dict] = {}
+_expected: dict[str, float] = {}      # every job this version has, also where WORKER_MODE=off: one that never ran has no heartbeat to be late
+_elsewhere: set[str] = set()          # another process leads it
+_erred: set[str] = set()              # logged an error since its last wait()
+_told: dict[str, float] = {}
+_fails: dict[str, int] = {}             # runs in a row that logged an error
 _lock = threading.Lock()
 KEY = "vl:jobs:hb:"
 
@@ -26,8 +31,31 @@ def _redis():
     from .observability import _redis as r
     return r()
 
-def beat(name: str, interval: float):
-    d = {"at": time.time(), "interval": float(interval), "pid": os.getpid()}
+class _Errors(logging.Handler):
+    """Errors that a job logs reach the admin's error list (observability.capture), at most one every 10 minutes for each job, and the alert "Background job failing"."""
+    def emit(self, r: logging.LogRecord):
+        name = threading.current_thread().name
+        if name not in _expected: return
+        _erred.add(name)
+        if time.time() - _told.get(name, 0) < 600: return
+        _told[name] = time.time()
+        try:
+            import traceback
+            from .observability import capture
+            e = r.exc_info[1] if r.exc_info else None
+            capture("job", f"{name}: {r.getMessage()}" + (f" ({type(e).__name__}: {e})" if e else ""), "".join(traceback.format_exception(e)[-6:]) if e else "")
+        except Exception: pass
+
+_ERRORS = _Errors(level=logging.ERROR)
+
+def each(db, *steps):
+    """Several things in one job: one that fails doesn't stop the rest."""
+    for f in steps:
+        try: f(db)
+        except Exception: db.rollback(); log.exception("%s.%s failed", f.__module__, f.__name__)
+
+def beat(name: str, interval: float, fails: int = 0):
+    d = {"at": time.time(), "interval": float(interval), "pid": os.getpid(), "fails": fails}
     with _lock: _beats[name] = d
     r = _redis()
     if r:
@@ -43,24 +71,32 @@ def beats() -> dict[str, dict]:
                 if v: out[(k.decode() if isinstance(k, bytes) else k)[len(KEY):]] = json.loads(v)
         except Exception: pass
     now = time.time()
-    return {n: {**d, "ageSec": round(now - d["at"], 1), "stale": now - d["at"] > 3 * d["interval"] + 60} for n, d in out.items()}
+    out = {n: {**d, "ageSec": round(now - d["at"], 1), "stale": now - d["at"] > 3 * d["interval"] + 60} for n, d in out.items()}
+    for n, since in list(_expected.items()):
+        if n not in out and n not in _elsewhere and now - since > 300 and (r or MODE != "off"):
+            out[n] = {"at": 0, "interval": 60, "pid": None, "ageSec": round(now - since, 1), "stale": True, "never": True}
+    return out
 
 class _Beat:
     """Looks like threading.Event to the loop; records a heartbeat on every wait()."""
     def __init__(self, name: str, ev: threading.Event): self.name, self.ev = name, ev
     def wait(self, timeout=None):
-        beat(self.name, timeout or 60); return self.ev.wait(timeout)
+        _fails[self.name] = _fails.get(self.name, 0) + 1 if self.name in _erred else 0; _erred.discard(self.name)
+        beat(self.name, timeout or 60, _fails[self.name]); return self.ev.wait(timeout)
     def is_set(self): return self.ev.is_set()
     def set(self): self.ev.set()
 
 _lock_engine = None
 def _engine():
     """Leader locks are session advisory locks, which PgBouncer transaction pooling can't hold: use DATABASE_DIRECT_URL
-    (straight to Postgres) when set, else the normal engine."""
+    (straight to Postgres) when set, else DATABASE_URL. Always a pool of its own: more than 20 jobs each keep a connection, which requests would miss."""
     global _lock_engine
     if _lock_engine is None:
+        from .config import DATABASE_URL, PGBOUNCER
         url = os.environ.get("DATABASE_DIRECT_URL", "").strip()
-        if url:
+        if not url and PGBOUNCER: log.error("DATABASE_DIRECT_URL isn't set: behind PgBouncer a job may run twice or never")
+        url = url or DATABASE_URL
+        if not url.startswith("sqlite"):
             from sqlalchemy import create_engine
             # every leader loop keeps ONE connection for as long as it runs (the session lock lives on it), so this pool must
             # hold all loops at once: 2 + 10 starved the 13th loop onward on production (payorders, chatdue, postexpiry,
@@ -73,19 +109,19 @@ def _engine():
 
 def _run(name: str, fn, stop: threading.Event, args: tuple, leader: bool = True):
     engine = _engine()
-    if not leader:  # concurrent-safe loops (e.g. render claims jobs with SKIP LOCKED): every process runs one, heartbeats only
-        try: fn(_Beat(name, stop), *args)
-        except Exception: log.exception("job %s crashed", name)
-        return
-    while not stop.is_set():
+    while not leader and not stop.is_set():  # concurrent-safe loops (e.g. render claims jobs with SKIP LOCKED): every process runs one, heartbeats only
+        try: return fn(_Beat(name, stop), *args)
+        except Exception: log.exception("job %s crashed — retrying", name); stop.wait(30)
+    while leader and not stop.is_set():
         conn = None
         try:
             conn = engine.connect()
             if conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": _key(name)}).scalar():
-                conn.commit(); log.info("job %s: leader in pid %s", name, os.getpid())
+                conn.commit(); _elsewhere.discard(name); log.info("job %s: leader in pid %s", name, os.getpid())
                 beat(name, 60)
                 fn(_Beat(name, stop), *args)
                 return
+            _elsewhere.add(name)
         except Exception: log.exception("job %s crashed — retrying", name)
         finally:
             if conn is not None:
@@ -93,6 +129,9 @@ def _run(name: str, fn, stop: threading.Event, args: tuple, leader: bool = True)
                 except Exception: pass
         stop.wait(30)
 
-def start(name: str, fn, stop: threading.Event, *args, leader: bool = True):
-    if MODE == "off": return None
+def start(name: str, fn, stop: threading.Event, *args, leader: bool = True, everywhere: bool = False):
+    """everywhere: also in API processes with WORKER_MODE=off, because it saves what that process has in memory."""
+    _expected.setdefault(name, time.time()); root = logging.getLogger()
+    if _ERRORS not in root.handlers: root.addHandler(_ERRORS)
+    if MODE == "off" and not everywhere: return None
     t = threading.Thread(target=_run, args=(name, fn, stop, args, leader), daemon=True, name=name); t.start(); return t

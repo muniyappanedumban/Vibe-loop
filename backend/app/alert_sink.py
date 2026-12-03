@@ -37,6 +37,9 @@ def current_alerts(db: Session) -> list[dict]:
     stale = [n for n, b in jobs.beats().items() if b["stale"]]
     out.append({"key": "jobs_stale", "firing": bool(stale), "severity": "high", "title": "Background job stopped",
                 "detail": ", ".join(stale) or "all loops healthy", "runbook": "RELIABILITY_AND_DISASTER_RECOVERY §jobs"})
+    bad = [n for n, b in jobs.beats().items() if b.get("fails", 0) > 1]   # twice in a row; a single error is in the error list
+    out.append({"key": "jobs_failing", "firing": bool(bad), "severity": "high", "title": "Background job failing",
+                "detail": ", ".join(bad) or "no errors in the last runs", "runbook": "RELIABILITY_AND_DISASTER_RECOVERY §jobs"})
     out.append(_ledger_alert(db))
     from .trust import over_view_limit
     many = over_view_limit(db)

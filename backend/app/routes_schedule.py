@@ -131,7 +131,7 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         try: publish_due(db)
         except Exception: log.exception("scheduled-post publish failed"); db.rollback()
         try:
-            from . import planner, notes, notif_rules; planner.remind_due(db); notes.remind_due(db); notif_rules.digest_due(db); notif_rules.quiet_due(db)  # CAT10K M035/M036 task reminders + event alerts
+            from . import jobs, planner, notes, notif_rules; jobs.each(db, planner.remind_due, notes.remind_due, notif_rules.digest_due, notif_rules.quiet_due)  # CAT10K M035/M036 task reminders + event alerts
         except Exception: log.exception("planner reminders failed"); db.rollback()
         finally: db.close()
 
