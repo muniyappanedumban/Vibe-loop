@@ -507,8 +507,6 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
             if started >= ua(db, "spam.newAccountDmPerHour"):
                 db.add(M.SpamFlag(user_id=u.id, kind="new_account_burst", detail=f"{started} new chats in 1 h")); db.commit()
                 raise HTTPException(429, "New accounts can start only a few chats per hour — try again later")
-    from .safety_signals import first_message
-    first_message(db, u, c)
     n = ua(db, "spam.bulkSameText"); t = (text or "").strip()
     if n and len(t) >= 8:
         same = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.text == t, M.ChatMsg.at > now - 10 * 60_000, M.ChatMsg.conv_id != c.id))
@@ -517,6 +515,8 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
             if (same + 1) >= n * 3: incident(db, f"Mass messaging by {u.handle}", "medium", "spam", t[:200], u.id)
             db.commit()
             if restricted(u): assert_not_restricted(u)
+    from .safety_signals import first_message
+    first_message(db, u, c)      # last: the checks above commit their own flag and can refuse the message
 
 def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     now = M.now_ms(); score, why = 0, []

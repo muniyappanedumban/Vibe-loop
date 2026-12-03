@@ -58,6 +58,17 @@ def test_a_real_first_message_counts(client, people):
     for _ in range(2): r = client.post(f"/conv/{cid}/messages", json={"text": "hello"}, headers=h); assert r.status_code == 200, r.text
     (s, d), = flags(); assert s == "counting" and len(d.split()) == 1
 
+def test_a_message_refused_as_spam_does_not_count(client, people, monkeypatch):
+    """The same-text check commits its own flag and then refuses."""
+    from fastapi import HTTPException
+    from app import routes_trust as T
+    a, k1, k2, _ = people; was = T.ua; monkeypatch.setattr(T, "ua", lambda db, k: 1 if k == "spam.bulkSameText" else 0 if k == "spam.newAccountHours" else was(db, k))
+    with SessionLocal() as db:
+        c = M.Conv(members=[a, k1]); db.add(c); db.commit()
+        with pytest.raises(HTTPException): T.check_message(db, db.get(M.User, a), c, "the same words to everybody")
+        db.rollback()
+    assert flags() == []
+
 @pytest.mark.parametrize("on", [True, False])
 def test_new_accounts_alone_do_not_hide_a_post(client, admin, riya, people, on):
     cfg(client, admin, {"features": {"safetySignals": on}, "limits": {"autoHideReports": 2}})

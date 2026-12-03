@@ -26,6 +26,7 @@ def first_message(db: Session, u: M.User, c: M.Conv) -> None:
     if not other or not is_known_adult(u) or not is_minor(db.get(M.User, other)) or are_friends(db, u.id, other): return
     if not feature(db, u, "safetySignals") or not (limit := setting(db, "safety.minorContacts")): return
     db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))     # two first messages at once count as two
+    db.flush()      # the session doesn't by itself: what this transaction counted before is seen, and not read over
     now = M.now_ms(); since = now - DAYS * 24 * HOUR
     rows = db.scalars(select(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.kind == KIND).order_by(M.SpamFlag.id.desc()).execution_options(populate_existing=True)).all()
     if any(r.status != COUNTING and r.at > since for r in rows): return          # staff have it already, or cleared it this week
