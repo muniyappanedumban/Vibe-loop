@@ -14,7 +14,7 @@ Missing strings fall back to English. Brand names (name.*) stay in Latin script 
 | gu | Gujarati | Gujarati | 46 | machine | no | Machine-drafted; needs native review before production. |
 | hi | Hindi | Devanagari | 36 | machine | no | Machine-drafted; needs native review before production. |
 | kn | Kannada | Kannada | 46 | machine | no | Machine-drafted; needs native review before production. |
-| ks | Kashmiri | Perso-Arabic | 0 | — | no | No pack yet — needs a native translator |
+| ks | Kashmiri | Perso-Arabic | 10 | machine | no | Tab names only (transliterated, Perso-Arabic script). Action words need a native translator — they fall back to English. Right-to-left: the app layout is not RTL-mirrored yet. |
 | kok | Konkani | Devanagari | 46 | machine | no | Machine-drafted; needs native review before production. |
 | mai | Maithili | Devanagari | 46 | machine | no | Machine-drafted; needs native review before production. |
 | ml | Malayalam | Malayalam | 46 | machine | no | Machine-drafted; needs native review before production. |
@@ -25,7 +25,7 @@ Missing strings fall back to English. Brand names (name.*) stay in Latin script 
 | pa | Punjabi | Gurmukhi | 46 | machine | no | Machine-drafted; needs native review before production. |
 | sa | Sanskrit | Devanagari | 46 | machine | no | Machine-drafted; needs native review before production. |
 | sat | Santali | Ol Chiki | 0 | — | no | No pack yet — needs a native translator |
-| sd | Sindhi | Perso-Arabic | 0 | — | no | No pack yet — needs a native translator |
+| sd | Sindhi | Perso-Arabic | 10 | machine | no | Tab names only (transliterated, Perso-Arabic script). Action words need a native translator — they fall back to English. Right-to-left: the app layout is not RTL-mirrored yet. |
 | ta | Tamil | Tamil | 36 | machine | no | Machine-drafted; needs native review before production. |
 | te | Telugu | Telugu | 36 | machine | no | Machine-drafted; needs native review before production. |
 | ur | Urdu | Perso-Arabic | 46 | machine | no | Machine-drafted; needs native review before production. Right-to-left script: the app layout is not RTL-mirrored yet. |

@@ -281,9 +281,9 @@ def job_applications(jid: str, status: str | None = None, u: M.User = Depends(cu
     j = _my_job(db, u, jid)
     s = select(H.Application).where(H.Application.job_id == j.id)
     if status: s = s.where(H.Application.status == status)
-    from .leaving import leaving_ids
-    gone = leaving_ids(db) - {u.id}   # an applicant who is leaving is not shown to the employer (cancelling brings the application back)
-    return {"job": job_json(j, db, True), "items": [app_json(a, db, True) for a in db.scalars(s.order_by(H.Application.at)) if a.applicant_id not in gone]}
+    from .leaving import Leaving, pre
+    gone = Leaving(db, but=u.id)   # an applicant who is leaving is not shown to the employer (cancelling brings the application back)
+    return {"job": job_json(j, db, True), "items": [app_json(a, db, True) for a in pre(gone, db.scalars(s.order_by(H.Application.at)), "applicant_id") if a.applicant_id not in gone]}
 
 class StatusIn(BaseModel):
     status: str = Field(pattern="^(shortlisted|interview|offer|hired|rejected)$"); note: str = Field(default="", max_length=500)

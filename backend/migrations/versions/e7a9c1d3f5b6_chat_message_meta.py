@@ -1,5 +1,5 @@
 """chat_messages.meta: forwarded count and earlier texts (P02/P18). Nullable, no backfill; the small partial index (erasure) is built CONCURRENTLY.
-Run it BEFORE the new code starts. To go back: the old code first, then the downgrade, which deletes the stored earlier texts.
+Run it BEFORE the new code starts. The downgrade leaves the column: 47ba23e2a4e9, on the released line, owns it too and its code needs it.
 
 Revision ID: e7a9c1d3f5b6
 Revises: d6f8b0c2e4a5
@@ -28,5 +28,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
         with op.get_context().autocommit_block(): op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {IX}")
-        op.execute("SET LOCAL lock_timeout = '5s'")
-    op.drop_column("chat_messages", "meta")
+    else: op.drop_column("chat_messages", "meta")
