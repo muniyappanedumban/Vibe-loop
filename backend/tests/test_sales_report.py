@@ -3,7 +3,8 @@ from app import ledger as L, models as M, models_recon as R
 from app.db import SessionLocal
 
 
-def test_sales(client, admin, riya):
+def test_sales(client, admin, riya, monkeypatch):
+    from app import sales_report as S
     now = M.now_ms()
     with SessionLocal() as db:
         o = lambda i, u, **k: db.add(M.Order(**{"id": i, "user_id": u, "kind": "tip", "ref_id": "x", "amount": 10500, "provider": "razorpay", "status": "paid", "test_mode": False, "paid_at": now, **k}))
@@ -18,7 +19,13 @@ def test_sales(client, admin, riya):
     assert client.get("/admin/finance/sales", headers=riya).status_code == 403
     r = client.get("/admin/finance/sales", headers=admin).json(); t = r["byKind"][0]
     assert (t["kind"], t["orders"], t["collected"], t["refunded"], t["kept"]) == ("tip", 13, 13 * 10500, 10500, 500)
-    assert {x["state"]: x["orders"] for x in r["byState"]} == {"TN": 12, "Other": 1}
+    by = lambda: {x["state"]: x["orders"] for x in client.get("/admin/finance/sales", headers=admin).json()["byState"]}
+    assert by() == {"Other": 13}                                   # one buyer in KL: TN joins them, or TN's number would give theirs away
+    with SessionLocal() as db:
+        for i in tn[-3:]: db.get(M.User, i).state = "KA"
+        db.commit()
+    monkeypatch.setattr(S, "FEW", 2); assert by() == {"TN": 9, "Other": 4}      # KL 1 + KA 3
+    monkeypatch.setattr(S, "FEW", 1); assert by() == {"TN": 9, "KA": 3, "KL": 1}
     assert client.get("/admin/finance/sales?includeTest=true", headers=admin).json()["byKind"][0]["orders"] == 14
 
 
