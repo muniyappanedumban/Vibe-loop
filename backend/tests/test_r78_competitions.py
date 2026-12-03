@@ -1,5 +1,6 @@
 """R78: competitions OFF by default; staff create/open/start with a reason; a solo bracket of 2 played with REAL chess rules ends with the
 signed result moving the bracket on and verified badges; byes advance; passport visibility; nobody grants themselves a badge."""
+import pytest
 from app import config, competitions as C
 from app.config_resolver import BASE
 from app.db import SessionLocal
@@ -306,3 +307,41 @@ def test_a_football_competition_is_played_by_the_server(client, riya, admin, mon
     end = client.get(f"/games/{gid}", headers=riya).json(); assert end["status"] == "done" and end["state"]["result"]["sig"]
     m = client.get(f"/competitions/{c['id']}", headers=riya).json(); assert m["status"] == "done" and m["matches"][0]["winner"]
     assert tick(0, {"i": [999, 0, 0, 0, 0, 0]}).status_code == 409
+
+
+def test_a_football_match_runs_in_redis_and_survives_losing_it(client, riya, admin, monkeypatch):
+    """Two server processes and one Redis: one match. The database is written rarely, always for a goal; a lost Redis goes on from there."""
+    from app import chat_games as G, game_play as P
+    from app.cache import cache
+    from app.game_rules import football_ref as F
+
+    class Fake:                                                   # what the server uses of Redis
+        def __init__(self): self.d, self.down, self.first = {}, False, None
+        def get(self, k):
+            if self.down: raise ConnectionError
+            v = self.d.get(k)
+            if self.first: f, self.first = self.first, None; f()      # another process is faster between my reading and my writing
+            return v
+        def eval(self, lua, n, k, old, new):
+            old = old.encode() if isinstance(old, str) else old
+            if self.d.get(k, b"") != old: return 0
+            self.d[k] = new.encode(); return 1
+    r = Fake(); monkeypatch.setattr(cache, "url", "redis://test"); monkeypatch.setattr(cache, "r", r)
+    clock = [1_800_000_000_000]; monkeypatch.setattr("app.models.now_ms", lambda: clock[0]); saves = []; keep = P._keep; monkeypatch.setattr(P, "_keep", lambda db, g, st: (saves.append(st["ref"]["n"]), keep(db, g, st)))
+    with SessionLocal() as db:
+        g = G.M.GameSession(conv_id="comp:none:none", game="footballmatch", players=["usr_riya", "x"], state=F.start(["usr_riya", "x"], clock[0]), turn="x", created_by="usr_riya", expires_at=clock[0] + 10**9); db.add(g); db.commit(); gid = g.id
+    def say(who, k, a=0):
+        with SessionLocal() as db: return P._play(db, db.get(G.M.GameSession, gid), who, [k, 0, 0, a, 0, 0])
+    say("usr_riya", 1); say("x", 1); k = 1
+    for _ in range(100): k += 1; clock[0] += 100; say("usr_riya", k); say("x", k)
+    assert len(saves) <= 4, saves                                 # 202 messages in 10 seconds
+    r.first = lambda: say("x", 900); say("usr_riya", k + 1); ref = __import__("json").loads(r.d["vl:gm:" + gid])["ref"]; assert ref["did"] == [k + 1, 900]      # neither message is lost
+    was = r.d["vl:gm:" + gid]; st = __import__("json").loads(was); st["ref"].update(has=None, ball=[0.5, 0.01], v=[0, -1.0], air=0, freeze=0); st["ref"]["pl"][5] = [0.9, 0.3]; r.d["vl:gm:" + gid] = __import__("json").dumps(st).encode()
+    clock[0] += 100; say("usr_riya", k + 2)
+    with SessionLocal() as db: assert db.get(G.M.GameSession, gid).state["ref"]["score"] == [1, 0]                  # a goal is written at once
+    r.d.clear(); assert say("usr_riya", k + 3)[4:6] == [1, 0]                                                        # Redis forgot everything
+    r.down = True
+    with pytest.raises(G.HTTPException) as e: say("x", 901)
+    assert e.value.status_code == 503                             # waits; never a second copy
+    r.down = False; say("x", 902)
+    with SessionLocal() as db: g = db.get(G.M.GameSession, gid); P._save(db, g, F.start(["usr_riya", "x"], 0)); assert db.get(G.M.GameSession, gid).state["ref"]["score"] == [1, 0]; db.delete(g); db.commit()

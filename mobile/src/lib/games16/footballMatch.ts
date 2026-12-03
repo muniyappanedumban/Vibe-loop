@@ -269,11 +269,11 @@ export const FM_LIVE = {
 // ---- a competition: the server plays the match (backend game_rules/football_ref.py). This phone steers, and draws what the server says.
 /** The server's picture, turned round for seat 1. An older one, or anything malformed, changes nothing. heard: the server's time of the last one. */
 export function fmSee(s: FM, v: unknown, seat: number): FM {
-  if (!Array.isArray(v) || v.length !== 53 || !v.every(Number.isInteger) || v[0] < s.heard) return s;
+  if (!Array.isArray(v) || v.length !== 53 || !v.every(Number.isInteger) || (v[0] < s.heard && v[0] > s.heard - 3000)) return s;   // much older: the server went back a few seconds after a restart
   const pt = (n: number): P => ({ x: un(v[n]), y: un(v[n + 1]) }), all = Object.keys(FORMS) as Form[], t = un(v[0]);
   const seen: FM = { ...s, t, score: [v[4], v[5]], half: v[6], clock: un(v[7]), winner: v[8] < 0 ? null : v[8], has: v[9] < 0 ? null : v[9], last: v[10], freeze: t + un(v[13]), air: v[14] ? t + 0.1 : 0, ball: pt(15), v: pt(17),
     pl: Array.from({ length: 10 }, (_, i) => pt(19 + i * 2)), run: s.run, down: v.slice(39, 49).map((d: number) => (d ? t + 0.6 : 0)), form: [all[v[49]], all[v[50]]], plan: [PLANS[v[51]], PLANS[v[52]]] };
-  const n = seat ? { ...flip(seen), run: s.run } : seen, jump = s.heard < 0 || n.half !== s.half || n.score[0] + n.score[1] !== s.score[0] + s.score[1];   // a new kick-off: everybody is at once where they belong
+  const n = seat ? { ...flip(seen), run: s.run } : seen, jump = s.heard < 0 || v[0] < s.heard || n.half !== s.half || n.score[0] + n.score[1] !== s.score[0] + s.score[1];   // a new kick-off: everybody is at once where they belong
   const msg = n.winner != null ? (n.winner === 0 ? 'You win the match!' : 'They win the match.') : !v[1] ? 'Waiting for the other player.' : n.score[0] > s.score[0] ? 'GOAL!' : n.score[1] > s.score[1] ? 'They score.' : n.half !== s.half ? (n.half === 2 ? 'Second half.' : 'Extra time: the next goal wins.') : n.t < n.freeze && s.msg !== 'Waiting for the other player.' ? s.msg : '';
   return { ...n, me: v[11 + seat] - seat * 5, form: [s.form[0], n.form[1]], plan: [s.plan[0], n.plan[1]], heard: v[0], net: [...n.pl, n.ball], pl: jump ? n.pl : s.pl, ball: jump ? n.ball : s.ball, msg };
 }
