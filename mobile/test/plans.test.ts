@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canNote, dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../src/lib/plans';
+import { canNote, coming, dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../src/lib/plans';
 
 test('a date and time are read in the phone\'s own time, and back', () => {
   const at = whenOf('10/12/2026', '18:30')!; assert.equal(at, new Date(2026, 11, 10, 18, 30).getTime()); assert.equal(dateText(new Date(at)), '10/12/2026'); assert.equal(timeText(new Date(at)), '18:30'); assert.equal(whenOf('1-2-2027', '9.05'), new Date(2027, 1, 1, 9, 5).getTime());
@@ -29,3 +29,4 @@ test('only a plain message from an open chat can be saved to the notes', () => {
   assert.ok(!canNote(m, c, { on: true, ready: true, ids: ['c1'] })); assert.ok(!canNote(m, c, { on: true, ready: false, ids: [] }));
 });
 test('cards and stickers are codes, not words: they are not offered', () => assert.match(readFileSync('src/chat/screens/Chats.tsx', 'utf8'), /canNote\(sel, c, vaultNow\(\)\) && !parseToken\(sel\.text\) && !parseSticker\(sel\.text\) && !parseCustom\(sel\.text\)/));
+test('dates to share: the next ones first, never past or yearly ones', () => assert.deepEqual(coming([{ at: 9 }, { at: 3 }, { at: 7, yearly: true }, { at: 5 }], 4).map(e => e.at), [5, 9]));
