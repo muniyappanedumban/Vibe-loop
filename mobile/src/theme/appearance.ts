@@ -140,6 +140,7 @@ export const a11yPrefs = () => a11y;
 
 export function applyA11y(a: A11y = a11y) {
   const f = SCALE[a.text] ?? 1;
+  (globalThis as any).__fz = f === 1 ? undefined : (n: number, limit: number) => (n <= limit ? Math.round(n * f) : n);   // sizes written inline (scripts/babel-text-size.js)
   if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; t.fontSize = Math.round(t.fontSize * f); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
   if (a.contrast) {
     const dark = isDark();
