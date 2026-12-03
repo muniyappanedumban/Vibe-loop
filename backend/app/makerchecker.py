@@ -101,7 +101,8 @@ LOOK = {"payout.send": "Payouts: is it processing or paid? Then the provider's d
         "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?",
         "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
-        "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?"}
+        "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
+        "trust.retention": "Trust rules: are the keep times the ones asked for?"}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints
