@@ -8,12 +8,13 @@ const WHERE: Record<string, string[]> = {
   Security: ['hush.r72_hush_safety_privacy_two_step_enabled_shield'], LevelUp: ['both.r72_shared_lesson_progress_dots'],
   Orbit: ['hush.live_pin', 'hush.share_timer', 'hush.r72_orbit_location_sharing_share_ends_soon_ring'], PayoutDetails: ['both.r72_shared_bank_verified_tick'],
   Studio: ['glow.lens_pick', 'glow.schedule_post', 'glow.upload_progress', 'glow.publish'],
+  LiveRoom: ['glow.live_comments', 'glow.host_joins_guest', 'glow.end_of_live_summary', 'glow.r72_glow_live_live_ended_fade_card', 'glow.r72_glow_live_hearts_stream_right', 'glow.r72_glow_live_qa_question_card_slide', 'glow.r72_glow_live_split_screen_guest_slide'],
   OutboxScreen: ['both.r72_shared_outbox_retry_spin', 'both.r72_shared_outbox_cleared_fade'],
 };
 for (const [file, keys] of Object.entries(WHERE)) test(`${file}: its motions are played`, () => {
   const s = at(`../src/screens/${file}.tsx`);
   for (const k of keys) { const on = { motion: { places: { [k]: true } } };
-    assert.equal(s.split(`<Ev motionKey="${k}"`).length, 2, k);
+    assert.equal([...s.matchAll(/<Ev [^>]*?motionKey="([a-z0-9_.]+)"/g)].filter(m => m[1] === k).length, 1, k);
     assert.equal(placeAllowed(ROWS[k], {}, k, false), false, k); assert.equal(placeAllowed(ROWS[k], on, k, false), true, k); assert.equal(placeAllowed(ROWS[k], on, k, true), false, k); }
 });
 test('"All sent" moves only when something was waiting', () => assert.match(at('../src/screens/OutboxScreen.tsx'), /outbox_cleared_fade" kind="rise" when=\{had\.current\}/));
