@@ -42,6 +42,8 @@ def _finance(db: Session, a: M.User, switches: list[str]) -> None:
     """What Money settings asks for: the finance permission, then proof of identity (the owner too). perm() leaves the request on the session."""
     from .perms import money_step_up, user_perms
     if a.role != "owner" and "finance.write" not in user_perms(db, a): refuse(switches)
+    from .makerchecker import _executing
+    if _executing.get(): return      # an approved change: the person who approved it has just shown who they are
     req = db.info.get("staff_request")
     if req is None: refuse(switches)
     money_step_up(db, a, req)

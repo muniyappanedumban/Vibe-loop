@@ -2,7 +2,8 @@
 
 While it is ON, saving, publishing, rolling back or deleting a settings layer makes an approval request (makerchecker) instead. Only the DIFFERENCES are kept: who approves sees exactly
 them, other people's changes in the meantime stay, and if one of the same values was changed meanwhile nothing is saved. Who may change what (settings_guard) is asked of the person who
-asks; the second person needs config.write, or finance.write when money switches or fees change. One person's own settings ("user:" layers), emergency stops and holds never wait.
+asks, and again when it is approved; the second person needs config.write, or finance.write when money switches or fees change. Feature schedules wait too: they decide over the layers.
+Never waiting: one person's own settings ("user:" layers), and holds, modes and rollouts, which can only take away from what the settings allow (an emergency stop is instant).
   GET /admin/config-approvals      ON or OFF, what waits, and whether I may decide it. Decide: POST /admin/approvals/requests/{id}/approve | reject | cancel"""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -13,6 +14,7 @@ from .perms import perm
 
 router = APIRouter(tags=["config"])
 TARGET = "config.layer"
+SCHEDULES = "schedules"      # not a layer: the list of feature schedules, by key, with its order (the order decides between two)
 
 
 def diff(a, b, path: tuple = ()) -> list[dict]:
@@ -41,6 +43,9 @@ def apply(now, changes: list[dict]):
     return top.get("layer")
 
 
+def by_key(items: list) -> dict: return {"order": [s["key"] for s in items], "items": {s["key"]: s for s in items}}
+
+
 def gate(db: Session, a: M.User, layer: str, before, after, why: str = ""):
     """Call after settings_guard.check, before anything is written. None = go ahead, otherwise the 202 answer."""
     if not MC.needed(db, "settings"): return None
@@ -48,9 +53,10 @@ def gate(db: Session, a: M.User, layer: str, before, after, why: str = ""):
     if not changes: return None
     from . import settings_guard as SG
     base = layer == "base"
-    money = bool(SG._changed(before, after, "fees", base) or any(k.split(".")[-1] in SG.money_switches() for k in SG._changed(before, after, "features", base)))
+    if layer == SCHEDULES: money = any(s.get("feature") in SG.money_switches() for side in (before, after) for k, s in side["items"].items() if before["items"].get(k) != after["items"].get(k))
+    else: money = bool(SG._changed(before, after, "fees", base) or any(k.split(".")[-1] in SG.money_switches() for k in SG._changed(before, after, "features", base)))
     names = ", ".join(".".join(c["path"]) or "everything" for c in changes[:4]) + (f" and {len(changes) - 4} more" if len(changes) > 4 else "")
-    return MC.gate(db, a, "settings", TARGET, {"layer": layer, "changes": changes, "by": a.id, "money": money, "why": why}, 0, f"Settings {layer}: {names}" + (f" ({why})" if why else ""), always=True)
+    return MC.gate(db, a, "settings", TARGET, {"layer": layer, "changes": changes, "by": a.id, "money": money, "why": why}, 0, f"{'Feature schedules' if layer == SCHEDULES else f'Settings {layer}'}: {names}" + (f" ({why})" if why else ""), always=True)
 
 
 @MC.register(TARGET)
@@ -60,7 +66,11 @@ def _run(db: Session, p: dict, approver: M.User) -> dict:
     u = db.get(M.User, p["by"])
     if not u or u.suspended or (u.role != "owner" and "config.write" not in user_perms(db, u)): raise HTTPException(403, "Whoever asked for this can't change settings any more")
     SG.hold_settings(db)
+    if p["layer"] == SCHEDULES:
+        from . import feature_schedule as FS
+        x = apply(by_key(FS.items(db)), p["changes"]); return {"ok": True, "schedules": len(FS.save(db, u, [x["items"][k] for k in x["order"] if k in x["items"]]))}
     r = db.get(M.KV, ("config", p["layer"]), populate_existing=True); new = apply(r.value if r else None, p["changes"])
+    SG.check(db, u, p["layer"], r.value if r else None, new)      # they may have lost a permission since, or the settings below changed
     if new is None: return C.remove_layer(db, approver, p["layer"])
     d = db.get(M.KV, ("config_draft", p["layer"]))
     if d and (d.value or {}).get("override") == new: db.delete(d)      # it was this draft

@@ -18,7 +18,7 @@ export function SettingsApprovals() {
   return <div className="grid">
     <Card title="Settings changes need a second person">
       <Gate rs={[r]}>{() => <div className="row"><Toggle on={r.data!.on} disabled={busy} label="A second person approves settings changes" onClick={() => run(() => api('/admin/approvals/settings', { method: 'PUT', body: { appSettings: !r.data!.on } }), r.data!.on ? 'Off' : 'On')} />
-        <span className="small muted">Emergency stops and one person’s own settings never wait. Changing this switch needs the finance permission.</span></div>}</Gate>
+        <span className="small muted">Feature schedules wait too. Holds, modes and rollouts don’t: they can only take something away. One person’s own settings, zones, languages, translations and theme campaigns don’t wait either. Changing this switch needs the finance permission. Keep at least two people who can approve: with only one left, nobody can approve that person’s changes.</span></div>}</Gate>
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </Card>
     <Card title="Changes">
