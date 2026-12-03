@@ -208,7 +208,6 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promos', 'Promos'],
   ['appfamily', 'Our Apps'],
   ['uploads', 'Uploads'],
-  ['workdesk', 'Vibe Work Desk'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
   ['reviews', 'Reviews Desk'],
