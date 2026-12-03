@@ -21,6 +21,7 @@ import { LENSES, Media } from '../components/Lens';
 import { STRENGTHS, lensWith, recipeOf } from '../lib/recipe';
 import { MAX_BLINK, MAX_DROP, layerBody, type Layer } from '../lib/layers';
 import { LayerEditor } from '../components/LayerEditor';
+import { StyleLocks } from '../components/StyleLocks'; import { usable, type Lock } from '../lib/styleLockRule';
 import { CanvasText } from '../components/CanvasText';
 import { useLooksOn } from '../lib/config';
 import { MediaTray } from '../components/MediaTray';
@@ -121,6 +122,22 @@ export function NewPost({ navigation, route }: any) {
   const lenses = useMemo(() => (Array.isArray(glow?.lenses) ? LENSES.filter(l => l.key === 'none' || glow!.lenses.includes(l.key)) : LENSES), [glow?.lenses]);
   const hourOpts = [1, 6, 12, 24].filter(h => h <= blinkMax); const hoursOk = hourOpts.includes(hours) ? hours : (hourOpts[hourOpts.length - 1] ?? 1);
   const tags = useMemo(() => Array.from(new Set((text.match(/[#@][\w.]{2,30}/g) ?? []).map(t => t.toLowerCase()))).filter(t => (t.startsWith('#') ? hashOn : mentOn)), [text, hashOn, mentOn]);
+
+  // A cinema look, and a campaign's saved style (StyleLocks, features.creatorTools OFF)
+  const looksNow = LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)); const [styleColor, setStyleColor] = useState('');
+  const takeLook = (lk: typeof LOOKS[number]) => { const d = local?.duration || 15; setLook(lk.key); setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, speed: lk.speed, trimStart: 0, trimEnd: lk.maxSec ? Math.min(d, lk.maxSec) : d })); };
+  const styleNow: Lock = { lens, look: local?.kind === 'video' ? look ?? '' : '', font: capStyle ?? '', color: layers.find(l => l.kind === 'text')?.color ?? styleColor };
+  const takeStyle = (l: Lock) => {
+    const u = usable(l, { lenses: lenses.filter(x => offeredFor(x.key, local?.kind)).map(x => x.key), looks: local?.kind === 'video' ? looksNow.map(x => x.key) : [], fonts: ['pop', 'clean', 'neon'] });
+    const lk = looksNow.find(x => x.key === u.look);
+    // The person's own trim stays; a look with a longest length only shortens it. Without a look, the speed the last look set goes too.
+    const was = LOOKS.find(x => x.key === look); setLook(lk?.key ?? null);
+    if (lk) { setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, speed: lk.speed, trimEnd: lk.maxSec ? Math.min(v.trimEnd || local?.duration || lk.maxSec, v.trimStart + lk.maxSec) : v.trimEnd })); }
+    else if (was) setVEdit(v => (v.speed === was.speed ? { ...v, speed: 1 } : v));
+    if (u.lens) { setLens(u.lens); setPower(1); }
+    if (u.font) { const style = u.font as Caption['style']; setCapStyle(style); setVEdit(v => ({ ...v, captions: v.captions.map(c => ({ ...c, style })) })); }
+    if (u.color) { const color = u.color; setStyleColor(color); setCapColor(color); setLayers(a => a.map(x => (x.kind === 'text' ? { ...x, color } : x))); }
+  };
 
   // Text and stickers: on a Blink, or on a Drop with one photo (where its card draws them)
   const textOk = looks && (mode === 'story' ? true : mode === 'post' && darkroomOn && tray.items.length === 1 && local?.kind === 'image');
@@ -294,9 +311,8 @@ export function NewPost({ navigation, route }: any) {
               {/* Cinema looks (VibeCinema, STUDIO-022): genre templates = original lens + speed + trim in one tap. Single-clip only, so no transitions yet. */}
               <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Studio.cinema_looks", "CINEMA LOOKS")}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                {LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)).map(lk => <Chip key={lk.key} label={lk.name} active={look === lk.key} onPress={() => {
-                  const d = local.duration || 15; setLook(lk.key); setLens(lk.lens); setPower(1);
-                  setVEdit(v => ({ ...v, speed: lk.speed, trimStart: 0, trimEnd: lk.maxSec ? Math.min(d, lk.maxSec) : d }));
+                {looksNow.map(lk => <Chip key={lk.key} label={lk.name} active={look === lk.key} onPress={() => {
+                  takeLook(lk);
                   show(`${lk.name}: ${lk.hint}`);
                 }} />)}
               </View>
@@ -342,7 +358,8 @@ export function NewPost({ navigation, route }: any) {
           </ScrollView>
           {looks && lens !== 'none' && local && !(first && local.kind !== 'video' && !isNoEdit(first.edit)) ? <View style={{ marginTop: 10 }}><Text style={T.small}>{$t("app.screens.Studio.how_strong", "How strong")}</Text>
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>{STRENGTHS.map(n => <Chip key={n} label={`${Math.round(n * 100)}%`} active={power === n} onPress={() => setPower(n)} />)}</View></View> : null}
-          {textOk ? <LayerEditor list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
+          <StyleLocks now={styleNow} onUse={takeStyle} say={(m, bad) => show(m, bad ? 'err' : 'ok')} />
+          {textOk ? <LayerEditor color={styleColor || undefined} list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
           {drawOk ? <><Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Studio.drawing", "DRAWING")}</Text><DrawPad strokes={drawing} onChange={setDrawing} /></> : null}
           <NotReady feature="AR face lenses · coming soon" why="Face-tracking lenses need on-device face detection, which isn't in this app build yet. Nothing about your face ever leaves your phone. The lenses above are overlays saved with your post." />
         </>) : (

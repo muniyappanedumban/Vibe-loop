@@ -27,6 +27,8 @@ def test_creator_tools(client, riya, monkeypatch):
     assert client.get("/me/watermark", headers=riya).json()["text"] == "@riya"
     assert client.put("/me/style-locks", headers=riya, json={"locks": {"Diwali": {"color": "red"}}}).status_code == 400
     assert client.put("/me/style-locks", headers=riya, json={"locks": {"Diwali": {"lens": "warm", "color": "#FF8800"}}}).json()["locks"]["Diwali"]["lens"] == "warm"
+    assert set(client.put("/me/style-locks", headers=riya, json={"locks": {"दिवाली": {"lens": "warm"}, "தீபாவளி": {}}}).json()["locks"]) == {"दिवाली", "தீபாவளி"}   # vowel signs are part of a name
+    assert client.put("/me/style-locks", headers=riya, json={"locks": {"<b>x": {}}}).status_code == 400
     assert client.put("/me/intro-outro", headers=riya, json={"intros": [{"title": "x", "mediaUrl": "https://evil.example/a.mp4"}]}).status_code == 400
     assert client.put("/me/prompt-templates", headers=riya, json={"items": [{"title": "Hook", "text": "Start with a question about {topic}"}]}).json()["items"][0]["title"] == "Hook"
     assert len(client.get("/creator/templates/education", headers=riya).json()["items"]) == 5
