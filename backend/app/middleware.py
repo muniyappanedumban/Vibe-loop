@@ -43,7 +43,7 @@ def config_area(path: str):
     if _match(path, SOCIAL_PREFIXES): return "module", "social"
     return None
 
-ACCESS_EXEMPT = ("/admin", "/auth", "/app-config", "/status/public", "/health", "/healthz", "/ready", "/docs", "/openapi.json", "/media", "/pages")
+ACCESS_EXEMPT = ("/admin", "/auth", "/app-config", "/status/public", "/health", "/healthz", "/ready", "/docs", "/openapi.json", "/media", "/pages", "/apps/update")   # the last one: where to get the new version, asked by an app that is too old
 
 def _ver(v: str):
     try: return tuple(int(x) for x in v.strip().split(".")[:3])

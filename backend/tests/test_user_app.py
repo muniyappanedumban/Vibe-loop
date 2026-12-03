@@ -39,6 +39,7 @@ def test_maintenance_and_min_version(client, admin, riya):
     assert client.get("/admin/config/layers", headers=admin).status_code == 200
     put(client, admin, "base", {"access": {"minAppVersion": "2.0.0", "forceUpdate": True}})
     assert client.get("/conv", headers={**riya, "X-App-Version": "1.9.9"}).status_code == 426
+    assert client.get("/apps/update?version=1.9.9", headers={**riya, "X-App-Version": "1.9.9"}).status_code == 200      # the app that is too old asks where the new one is
     assert client.get("/conv", headers={**riya, "X-App-Version": "2.0.0"}).status_code == 200
 
 def test_group_size_and_windows(client, admin, riya):

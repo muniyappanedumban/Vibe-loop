@@ -31,6 +31,11 @@ export function SlowNetworkPill() {
 
 const STORE: Record<string, string> = { android: 'https://play.google.com/store/apps/details?id=app.vibeloop.mobile', ios: 'https://apps.apple.com/' };  // fallback for older servers
 type Upd = { updateAvailable: boolean; required: boolean; latest: string; url?: string; message?: string };
+/** The store page of this phone: what Admin → Our Apps says, else the one built in. */
+export async function openStore() {
+  const u: Upd | null = await require('../lib/api').call('GET', `/apps/update?platform=${Platform.OS === 'ios' ? 'ios' : 'android'}&version=${encodeURIComponent(APP_VERSION)}`, undefined, 3000).catch(() => null);
+  await Linking.openURL(/^https:\/\//.test(u?.url ?? '') ? u!.url! : STORE[Platform.OS] ?? STORE.android).catch(() => {});
+}
 /** Update note. Store links + latest/minimum versions come from Admin → Our Apps (server lane GET /apps/update);
  *  an older server without that endpoint falls back to access.latestAppVersion. "Later" is hidden when the update is required. */
 export function UpdateNote() {

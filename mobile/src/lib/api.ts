@@ -63,7 +63,8 @@ export async function forgetAccount(id: string) {
 export async function saveToken(t: string | null) { useSession.setState({ token: t }); }
 
 export class ApiError extends Error { constructor(public status: number, msg: string, public retryAfter?: number, public body?: any) { super(msg); } }
-export const APP_VERSION = '1.0.0';
+/** Goes up with every release, also in app.json and package.json (test/appVersion.test.ts): the server asks people to update, and limits a feature to newer apps, by it. */
+export const APP_VERSION = '1.1.0';
 /** Stable random id for this install (sent as x-device-id so the server can list devices and spot new ones). */
 let DEVICE_ID = '';
 // HTTP header values must be plain ASCII (Android's OkHttp rejects anything else), so strip the rest.
