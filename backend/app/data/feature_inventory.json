@@ -985,12 +985,6 @@
   "category": "core",
   "place": "Profile"
  },
- "appFeedback": {
-  "name": "How is VibeLoop for you?",
-  "purpose": "Asks for a mark now and then",
-  "category": "core",
-  "place": "Settings"
- },
  "appIcons": {
   "name": "App icons",
   "purpose": "Choose the app's icon",
@@ -1478,6 +1472,12 @@
   "purpose": "While typing",
   "category": "social",
   "place": "Messages"
+ },
+ "extensions": {
+  "name": "Extensions",
+  "purpose": "Where people switch extras on and off",
+  "category": "core",
+  "place": "Profile"
  },
  "fadeChat": {
   "name": "Disappearing messages",

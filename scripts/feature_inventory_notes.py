@@ -195,6 +195,7 @@ personas|Personas|Public, close-friends and work side of one profile
 postArchive|Post archive|Hide own posts without deleting them
 phoneColors|Own colours|Choose colours kept on this phone
 amoledTheme|Black appearance|A fully black look that saves battery
+extensions|Extensions|Where people switch extras on and off
 appIcons|App icons|Choose the app's icon
 tabEditor|Edit tabs|Move or hide the optional tabs
 short_id|Short ID|A five-character public ID
@@ -286,7 +287,6 @@ moodCircle|Who sees a Mood|Choose, hide and mute
 settingsSearch|Search settings|Find a setting by typing
 onboardingV2|Welcome steps|First steps for new people
 navV2|New tabs|The other set of tabs
-appFeedback|How is VibeLoop for you?|Asks for a mark now and then
 remarks|Remarks|Short notes from staff on a screen
 languagePacks|Other languages|Translated app, after a native speaker checked it
 rtlLayout|Right-to-left layout|For Urdu, Kashmiri and Sindhi
