@@ -4,7 +4,7 @@ updates: never a person, an address, a phone number or an e-mail. Search engines
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session, aliased
 from . import models as M, models_ads as A, public_site as S
 from .config_resolver import BASE, resolve
@@ -23,14 +23,14 @@ BASE["features"].setdefault("businessPages", True); META["businessPages"] = ("bu
 router = APIRouter(tags=["business"])
 GST = {code: gst for code, _, _, gst in STATES}; STATE = {gst: code for code, gst in GST.items()}
 UPD, ENQ, KEEP = "biz_update", "org_enquiry", 90 * 86_400_000      # routes_business_buzz, routes_company_enquiry
-ORG = aliased(M.KV); GSTIN = ORG.value[("legal", "gstin")].as_string()
+ORG = aliased(M.KV); AREA = func.substr(func.coalesce(ORG.value[("legal", "gstin")].as_string(), ORG.value[("legal", "area")].as_string()), 1, 2)      # no GSTIN is needed: the address names the state too
 NS = "biz_page"; NAMES = {c: n for c, n, *_ in STATES}
 
 def on(db: Session) -> bool: return resolve(db, None)["features"].get("publicSite.business") is True
 
 def businesses(uid: str):
     """Verified, not stopped, the owner's account is there, and no block between us."""
-    return (select(A.Advertiser, GSTIN).join(ORG, and_(ORG.ns == "org", ORG.key == A.Advertiser.id)).join(M.User, M.User.id == A.Advertiser.owner_id)
+    return (select(A.Advertiser, AREA).join(ORG, and_(ORG.ns == "org", ORG.key == A.Advertiser.id)).join(M.User, M.User.id == A.Advertiser.owner_id)
             .where(ORG.value[("verification", "status")].as_string() == "verified", A.Advertiser.status.not_in(("suspended", "rejected")), M.User.suspended == False, away_sql(A.Advertiser.owner_id, uid)))  # noqa: E712
 
 def need_pages(db: Session, u: M.User) -> None:
@@ -43,7 +43,7 @@ def one(db: Session, u: M.User, oid: str) -> A.Advertiser:
     if not r: raise HTTPException(404, "Company not found")
     return r[0]
 
-def card(a: A.Advertiser, gstin: str | None) -> dict: return {"id": a.id, "name": a.business_name, "category": a.category, "state": STATE.get((gstin or "")[:2])}
+def card(a: A.Advertiser, area: str | None) -> dict: return {"id": a.id, "name": a.business_name, "category": a.category, "state": STATE.get(area or "")}
 
 def live(now: int): return and_(M.KV.ns == UPD, kv_ms("at") > now - KEEP, or_(M.KV.value["validUntil"].as_string().is_(None), kv_ms("validUntil") > now))
 

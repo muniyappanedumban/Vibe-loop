@@ -124,6 +124,13 @@ class LegalIn(BaseModel):
     legalName: str = Field(min_length=2, max_length=160); address: Annotated[__import__("app.india_types", fromlist=["INAddress"]).INAddress, Field(min_length=10)]
     cin: str | None = Field(default=None, max_length=21); udyam: str | None = Field(default=None, max_length=19); gstin: str | None = Field(default=None, max_length=15)
 
+def _area(db: Session, address: str) -> str | None:
+    """The state a "line, city, State PIN" address is in, as its GST code: the state's name at the end, else the PIN."""
+    from .geo_india import STATES, GeoPin
+    at = re.sub(r"[\s,-]*[0-9]{6}$", "", address.lower())
+    if st := next((gst for _, name, _, gst in STATES if re.search(rf"(^|[\s,]){re.escape(name.lower())}$", at)), None): return st
+    pin = db.get(GeoPin, address[-6:]); return next((gst for code, _, _, gst in STATES if pin and code == pin.state_code), None)
+
 @router.put("/org/legal")
 def put_legal(b: LegalIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     adv, org, role = my_org(db, u, write=True); _need(role)
@@ -131,11 +138,10 @@ def put_legal(b: LegalIn, u: M.User = Depends(current_user), db: Session = Depen
     if cin and not CIN_RE.match(cin): raise HTTPException(400, "CIN must look like U72900TN2020PTC123456")
     if udyam and not UDYAM_RE.match(udyam): raise HTTPException(400, "Udyam number must look like UDYAM-TN-01-0000001")
     if gstin and not gstin_ok(gstin): raise HTTPException(400, "GSTIN is not valid (format or check digit)")
-    if not (cin or udyam or gstin): raise HTTPException(400, "Add at least one of CIN, Udyam or GSTIN")
-    legal = {"legalName": b.legalName.strip(), "address": b.address.strip(), "cin": cin, "udyam": udyam, "gstin": gstin}
-    if legal != org["legal"] and org["verification"].get("status") == "verified":
+    legal = {"legalName": b.legalName.strip(), "address": b.address.strip(), "cin": cin, "udyam": udyam, "gstin": gstin}      # none of the three is ever required
+    if legal != {k: v for k, v in org["legal"].items() if k != "area"} and org["verification"].get("status") == "verified":
         org["verification"] = {"status": "none", "note": "Legal details changed — verify again"}   # a verified badge never outlives the data it vouched for
-    org["legal"] = legal; _save(db, adv.id, org); _resync_seats(db, adv.id, org, adv.owner_id)
+    org["legal"] = {**legal, "area": _area(db, legal["address"])}; _save(db, adv.id, org); _resync_seats(db, adv.id, org, adv.owner_id)
     audit(db, u.handle, "org.legal", f"{adv.id} cin={bool(cin)} udyam={bool(udyam)} gstin={bool(gstin)}"); db.commit()
     return _view(db, adv, org, role)
 
@@ -154,7 +160,7 @@ def put_departments(b: DeptIn, u: M.User = Depends(current_user), db: Session = 
     return _view(db, adv, org, role)
 
 class VerifyIn(BaseModel):
-    evidence: list[str] = Field(min_length=1, max_length=8); note: str = Field(default="", max_length=1000)
+    evidence: list[str] = Field(default=[], max_length=8); note: str = Field(default="", max_length=1000)
     orderId: str | None = Field(default=None, max_length=40)   # the paid review order (price book), needed while fees.companyReviewFee is on
 
 FEE_CODE = "verification.company_verification_review"
@@ -213,6 +219,7 @@ def expiry_loop(stop, every_sec: float = 3600):
 def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     adv, org, role = my_org(db, u, write=True); _need(role, ("owner",))
     if not org["legal"]: raise HTTPException(400, "Add the legal details first")
+    if not b.evidence and len(b.note.strip()) < 10: raise HTTPException(400, "Add a file, or tell the reviewer what to check")      # any proof will do
     if org["verification"].get("status") == "pending": raise HTTPException(409, "Already being reviewed")
     from .routes_uploads import media_for
     for url in b.evidence:

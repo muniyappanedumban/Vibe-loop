@@ -72,3 +72,14 @@ def test_parallel_invites_respect_seat_limit(client, admin, riya):
     with cf.ThreadPoolExecutor(6) as ex:
         codes = list(ex.map(lambda h: client.post("/org/members", headers=riya, json={"handle": h, "role": "member"}).status_code, hs))
     assert codes.count(200) == 2 and set(codes) <= {200, 409}, codes     # owner + 2 invites = 3 seats
+
+def test_no_business_needs_gst_cin_or_udyam(client, admin, riya):
+    """Owner's rule: never mandatory. A shop with only an address gets verified, and is found in its state."""
+    biz(client, admin, riya); plain = {"legalName": "Riya Tailors", "address": "4 Car Street, Salem, Tamil Nadu 636001"}
+    o = client.put("/org/legal", headers=riya, json=plain); assert o.status_code == 200, o.text
+    assert client.post("/org/verify", headers=riya, json={"note": "hi"}).status_code == 400
+    assert client.post("/org/verify", headers=riya, json={"note": "The shop is next to the bus stand, ring the bell"}).status_code == 200
+    assert client.post(f"/admin/orgs/{o.json()['orgId']}/verify", headers=admin, json={"decision": "verified", "note": "Shop seen"}).status_code == 200
+    found = lambda st: [(x["name"], x["state"]) for x in client.get(f"/companies?state={st}", headers=riya).json()["items"]]
+    assert ("Shopkart", "TN") in found("TN") and not found("KL")
+    assert client.put("/org/legal", headers=riya, json=plain).json()["verification"]["status"] == "verified"      # the same details again

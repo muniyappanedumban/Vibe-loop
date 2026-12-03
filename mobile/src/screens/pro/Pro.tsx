@@ -101,10 +101,10 @@ export function ProVerify({ route }: any) {
     <Header title={org ? 'Verify your organisation' : 'Get verified'} sub="Reviewed by people, never bought" />
     {!org ? <Segmented options={[{ key: 'document', label: 'Document' }, { key: 'work_email', label: 'Work email' }, { key: 'portfolio', label: 'Portfolio' }]} value={kind} onChange={setKind as any} /> : null}
     <Field label="What should the reviewer check?" value={note} onChangeText={setNote} multiline maxLength={1000} />
-    <Text style={T.small}>{org ? 'Upload GST / CIN / Udyam certificate (images or PDF, up to 8).' : 'Upload proof (up to 5). Files stay private — only reviewers see them.'}</Text>
+    <Text style={T.small}>{org ? 'Any proof helps: a photo of your shop, a bill, your website or a certificate (images or PDF, up to 8). GST, CIN and Udyam papers are never required.' : 'Upload proof (up to 5). Files stay private — only reviewers see them.'}</Text>
     {files.map((f, i) => <Tag key={f} label={`File ${i + 1}`} />)}
     <Btn kind="ghost" small title="Add a file" onPress={add} disabled={files.length >= (org ? 8 : 5)} style={{ marginVertical: 8 }} />
-    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (org ? !files.length : note.trim().length < 10)} onPress={send} />
+    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (note.trim().length < 10 && !(org && files.length))} onPress={send} />
     {toast}
   </Screen>;
 }
@@ -130,7 +130,8 @@ export function BusinessRegister({ navigation }: any) {
       <Field label="CIN (optional)" value={l.cin} onChangeText={v => setL({ ...l, cin: v.toUpperCase() })} autoCapitalize="characters" maxLength={21} />
       <Field label="Udyam number (optional)" value={l.udyam} onChangeText={v => setL({ ...l, udyam: v.toUpperCase() })} autoCapitalize="characters" maxLength={19} />
       <Text style={T.small}>Numbers are checked for format and shown to reviewers only — your public page says just which ones were verified.</Text>
-      <Btn title="Save and verify" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.navigate('ProVerify', { org: true }))} style={{ marginTop: 8 }} />
+      <Btn title="Save" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.goBack())} style={{ marginTop: 8 }} />
+      <Btn kind="ghost" title="Save and get verified (optional)" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.navigate('ProVerify', { org: true }))} style={{ marginTop: 8 }} />
     </>}
     {toast}
   </Screen>;
