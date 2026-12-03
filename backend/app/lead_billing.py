@@ -146,14 +146,13 @@ def do_join(db: Session, f, u: M.User | None, want: bool) -> str | None:
 
 # ---------------------------------------------------------------- retention
 def retention_days(db: Session) -> int:
-    try:
-        from .retention_policy import days
-        return int(days(db, "leadFormsDays"))
-    except Exception: return 90
+    from .routes_retention import days
+    return days(db, "leadFormsDays")
 
 def on_close(db: Session, f) -> None:
     from .routes_leadforms import LeadResponse, DAY
-    db.execute(update(LeadResponse).where(LeadResponse.form_id == f.id).values(purge_at=M.now_ms() + retention_days(db) * DAY))
+    if n := retention_days(db):      # 0 = no period of its own: each answer keeps the one it was given with
+        db.execute(update(LeadResponse).where(LeadResponse.form_id == f.id).values(purge_at=M.now_ms() + n * DAY))
 
 def leads_loop(stop):
     from .db import SessionLocal

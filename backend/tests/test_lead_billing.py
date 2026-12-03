@@ -125,6 +125,14 @@ def test_close_sets_retention_from_close(client, admin, riya):
     with SessionLocal() as db: r = db.get(LeadResponse, rid); assert r.purge_at - M.now_ms() > 80 * 86_400_000   # 90 days from close
 
 
+@pytest.mark.parametrize("days,lo,hi", [(3, 2, 4), (0, 6, 8)])
+def test_close_uses_the_period_staff_saved(client, admin, riya, days, lo, hi):
+    with SessionLocal() as db: db.merge(M.KV(ns="privacy", key="retention", value={"leadFormsDays": days})); db.commit()
+    f, code = setup(client, admin, riya, retentionDays=7); rid = answer(client, code["web"], 1).json()["id"]
+    client.post(f"/lead-forms/{f['id']}/close", headers=riya)
+    with SessionLocal() as db: assert lo * 86_400_000 < db.get(LeadResponse, rid).purge_at - M.now_ms() < hi * 86_400_000      # 0: the answer keeps the form's own 7 days
+
+
 def test_concurrent_leads_never_overspend(client, admin, riya):
     """Review M1: two responses at the same moment against a balance for one lead → exactly one is charged and stored."""
     import threading
