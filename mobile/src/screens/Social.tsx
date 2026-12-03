@@ -328,10 +328,10 @@ function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; 
   const drawn = posts.filter(p => !isGone(blocked, p)); const row = (n: number) => (drawn[n] ?? drawn[drawn.length - 1] ?? posts[0])?.id; const promoAt = row(1), adAt = posts.length > 2 ? row(3) : null;
   const gy = React.useRef(0); const at = React.useRef<Record<string, { y: number; h: number }>>({});
   const push = () => { for (const [id, b] of Object.entries(at.current)) boxes.current[id] = { y: gy.current + b.y, h: b.h }; };
-  return <View onLayout={e => { gy.current = e.nativeEvent.layout.y; push(); }} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }} accessibilityRole="list">
+  return <View onLayout={e => { gy.current = e.nativeEvent.layout.y; push(); }} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'space-between' }} accessibilityRole="list">
     {posts.map((p, i) => { const c = creator(p.by, p.authors); const m0 = p.media?.[0] as any; const uri = mediaUri(p.mediaUrl ?? (typeof m0 === 'string' ? m0 : m0?.url) ?? null);
       return <React.Fragment key={p.id}>{i === cuAt ? <View style={{ width: '100%' }}>{catchUp}</View> : null}{isGone(blocked, p) ? null : <Pressable onLayout={e => { at.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }} onPress={() => navigation.navigate('PostDetail', { id: p.id })} accessibilityRole="button" accessibilityLabel={`${c.name}: ${p.text ?? ''}`}
-        style={{ width: '48.5%', aspectRatio: 1, borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface }}>
+        style={{ width: '47%', aspectRatio: 1, borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface }}>
         {uri ? <Media uri={uri} hue={p.hue} lens={lensOf(p)} h={400} /> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={5}>{p.text}</Text></View>}
         {uri ? <LinearGradient pointerEvents="none" colors={['rgba(5,8,26,0)', 'rgba(5,8,26,0.8)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 10, paddingTop: 28 }}>
           <Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{c.name}</Text>{p.text ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }} numberOfLines={1}>{p.text}</Text> : null}</LinearGradient> : null}
