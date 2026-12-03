@@ -101,7 +101,7 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
     for start, name, of in RECORDS:
         if path.startswith(start) and p.get(name):
             m, col = of(); out.add(db.scalar(select(getattr(m, col)).where(m.id == str(p[name])))); break
-    orders = {body.get("orderId")}      # a set, so an orderId in the body never takes the place of the record's own
+    orders = {body["orderId"]} if isinstance(body.get("orderId"), str) else set()      # a set, so an orderId in the body never takes the place of the record's own
     def refund(rid):
         from .models_recon import Refund
         orders.add(db.scalar(select(Refund.order_id).where(Refund.id == str(rid))))
