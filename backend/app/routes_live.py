@@ -81,8 +81,8 @@ def _live_json(v: M.LiveEvent, host: M.User | None = None) -> dict:
             "status": v.status, "audience": v.audience, "startedAt": v.started_at, "endedAt": v.ended_at, "peakViewers": v.peak_viewers, "at": v.at,
             "mode": "audio" if (v.room or "").startswith(AUDIO_PREFIX) else "video"}
 
-def _get(db: Session, lid: str) -> M.LiveEvent:
-    v = db.get(M.LiveEvent, lid)
+def _get(db: Session, lid: str, lock: bool = False) -> M.LiveEvent:
+    v = db.get(M.LiveEvent, lid, with_for_update=lock, populate_existing=lock)
     if not v or not v.room: raise HTTPException(404, "Live not found")
     return v
 
@@ -98,6 +98,26 @@ def _mod(db: Session, lid: str) -> dict:
     row = db.get(M.KV, ("live_mod", lid)); return dict(row.value or {}) if row else {}
 
 
+HOST_GONE_MS = 3 * 60_000      # the host's app says every 15 s that it is there
+
+def one_live(db: Session, u: M.User) -> None:
+    from sqlalchemy import text
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"live:{u.id}"})      # a double tap starts one
+    if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live. Open it from the list of lives to go on or to end it.")
+
+def sweep(db: Session) -> int:
+    """The host's phone died or lost the network: without this the live stayed "live" for ever, and the host could not start another."""
+    n, now = 0, now_ms()
+    for lid in db.scalars(select(M.LiveEvent.id).where(M.LiveEvent.status == "live", M.LiveEvent.room.is_not(None), M.LiveEvent.started_at < now - HOST_GONE_MS).order_by(M.LiveEvent.started_at).limit(200)).all():
+        b = db.get(M.KV, ("live_beat", lid))
+        if b and int((b.value or {}).get("at") or 0) >= now - HOST_GONE_MS: continue
+        v = _get(db, lid, lock=True)
+        if v.status == "live":
+            _finish(db, v, "ended"); n += 1; audit(db, "system", "live.host_gone", lid)
+            db.add(M.Notice(user_id=v.author_id, kind="live", title="Your live has ended", body="The connection to your phone was lost for a few minutes.", route="LiveRoom", params={"id": lid}))
+        db.commit()
+    return n
+
 class StartIn(BaseModel):
     title: str = Field(min_length=3, max_length=120); audience: Literal["everyone", "followers"] = "everyone"
     mode: Literal["video", "audio"] = "video"   # SOC-098 Audio Room: voice only, the host's token can't publish camera
@@ -109,7 +129,7 @@ def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = De
     from .adult import need_adult; need_adult(u, "Going live is for adults")
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u); cfg = _server(db)
-    if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live")
+    one_live(db, u)
     v = M.LiveEvent(id=nid("lv"), author_id=u.id, title=b.title.strip(), at=now_ms(), hue=(u.hue or 200), status="live", audience=b.audience, started_at=now_ms())
     v.room = f"{AUDIO_PREFIX if b.mode == 'audio' else 'live_'}{v.id}"; db.add(v); db.flush(); audit(db, u.handle, "live.start", v.id); db.commit()
     return {**_live_json(v), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=True)}
@@ -141,8 +161,11 @@ def report_viewers(lid: str, b: JoinIn, u: M.User = Depends(current_user), db: S
     """The host's app reports the participant count it sees; only the peak is kept (an operational number, not a payout basis)."""
     _on(db, u); v = _get(db, lid)
     if v.author_id != u.id: raise HTTPException(403, "Only the host can report viewers")
-    if b.viewers is not None and b.viewers > (v.peak_viewers or 0): v.peak_viewers = b.viewers; db.commit()
-    return {"peakViewers": v.peak_viewers}
+    if b.viewers is not None and b.viewers > (v.peak_viewers or 0): v.peak_viewers = b.viewers
+    if v.status == "live":
+        from .kvutil import kv_put
+        kv_put(db, "live_beat", v.id, {"at": now_ms()})
+    db.commit(); return {"peakViewers": v.peak_viewers, "status": v.status}      # the host hears here that staff stopped it
 
 class CommentIn(BaseModel): text: str = Field(min_length=1, max_length=300)
 
@@ -171,13 +194,14 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
 
 def _finish(db: Session, v: M.LiveEvent, status: str) -> bool:
     v.status = status; v.ended_at = now_ms()
+    if beat := db.get(M.KV, ("live_beat", v.id)): db.delete(beat)
     from .routes_integrations import get_config
     cfg = get_config(db, "livekit")
     return close_room(cfg, v.room) if cfg else False
 
 @router.post("/live/{lid}/end")
 def end(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); v = _get(db, lid)
+    _on(db, u); v = _get(db, lid, lock=True)      # a stop by staff at the same moment stays a stop
     if v.author_id != u.id: raise HTTPException(403, "Only the host can end this live")
     if v.status != "live": return _live_json(v)
     closed = _finish(db, v, "ended"); audit(db, u.handle, "live.end", v.id); db.commit()
@@ -188,7 +212,7 @@ class StopIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 @router.post("/admin/live/{lid}/stop")
 def emergency_stop(lid: str, b: StopIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     """Moderator emergency stop: ends the broadcast and closes the media room; the host is told why."""
-    v = _get(db, lid)
+    v = _get(db, lid, lock=True)
     if v.status != "live": raise HTTPException(409, "This live isn't running")
     closed = _finish(db, v, "stopped")
     db.add(M.Notice(user_id=v.author_id, kind="safety", title="Your live was stopped", body=b.reason.strip(), route="AccountStanding"))
@@ -246,8 +270,9 @@ def publish_replay(lid: str, b: ReplayIn, u: M.User = Depends(current_user), db:
     if (row := db.get(M.KV, ("live_replay", lid))): return {"postId": row.value["postId"]}
     mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(400, "Upload your recording of the live as a video first")
-    p = create_post(PostIn(kind="motion", text=f"Live replay · {v.title}", mediaUrl=b.mediaUrl, audience="public" if v.audience == "everyone" else "circle"), u, db)
-    db.add(M.KV(ns="live_replay", key=lid, value={"postId": p["id"]})); db.commit()
+    p = create_post(PostIn(id=f"rp_{lid}"[:40], kind="motion", text=f"Live replay · {v.title}", mediaUrl=b.mediaUrl, audience="public" if v.audience == "everyone" else "circle"), u, db)
+    from .kvutil import kv_put
+    kv_put(db, "live_replay", lid, {"postId": p["id"]}); db.commit()      # tapped twice: the same post
     return {"postId": p["id"]}
 
 @router.get("/live/{lid}/replay")

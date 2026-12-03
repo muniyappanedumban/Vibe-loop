@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -96,7 +97,7 @@ def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Sess
     if not ID_RE.match(did): raise HTTPException(400, "Invalid draft id")
     body, title = _clean(b.body)
     if b.kind == "studio": _studio(db, u, body)
-    d = db.get(Draft, did)
+    d = db.get(Draft, did, with_for_update=True)      # two devices at once: the second sees the first one's version
     if d and d.user_id != u.id: raise HTTPException(404, "Draft not found")
     if d and (d.kind == "studio") != (b.kind == "studio"): raise HTTPException(409, "This ID is already used")
     if d:
@@ -107,6 +108,8 @@ def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Sess
         n = db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == u.id, (Draft.kind == "studio") == (b.kind == "studio"))) or 0
         if n >= (mx := max_drafts(db, u)): raise HTTPException(409, f"You can keep up to {mx} drafts — publish or delete some first")
         d = Draft(id=did, user_id=u.id, kind=b.kind, body=body, title=title, device=b.device); db.add(d)
+        try: db.flush()
+        except IntegrityError: db.rollback(); return save_draft(did, b, u, db)      # saved on another device at this moment: now it is there
     db.commit(); return dj(d, db)
 
 

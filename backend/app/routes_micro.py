@@ -37,6 +37,7 @@ class VoteIn(BaseModel): option: int = Field(ge=0, le=3)
 def vote(pid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import viewable_post
     p = viewable_post(db, pid, u)
+    db.refresh(p, with_for_update={"key_share": True})      # one vote at a time: none is lost
     if not p.poll: raise HTTPException(400, "This post has no poll")
     if b.option >= len(p.poll["options"]): raise HTTPException(400, "Unknown option")
     if u.id in (p.poll.get("voters") or {}): raise HTTPException(409, "You already voted")

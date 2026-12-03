@@ -8,7 +8,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 
 type Live = { id: string; title: string; mode?: 'video' | 'audio'; hostId: string; host?: { handle: string; name: string }; status: string; audience: string; startedAt: number; peakViewers?: number; url?: string; token?: string };
 const lk = () => { try { return require('livekit-client'); } catch { return null; } };
@@ -44,32 +44,41 @@ export function LiveRoom({ navigation, route }: any) {
   const [msgs, setMsgs] = useState<{ id: number; text: string; by: string; at: number }[]>([]); const [txt, setTxt] = useState('');
   const [media, setMedia] = useState<'none' | 'connecting' | 'on' | 'unsupported'>('none'); const roomRef = useRef<any>(null); const box = useRef<any>(null);
   const after = useRef(0); const opened = useRef<number | null>(null);   // the newest comment when the room opened: only later ones move
-  const mine = v?.token && route?.params?.live;  // came from Go live
+  const me = useSession(s => s.activeId); const mine = !!v?.token && v.hostId === me;  // also when the host comes back to a live that is still on
+  const over = useRef(false), host = useRef(false);
   useEffect(() => {
-    let alive = true;
-    (async () => {
+    let alive = true, again: any = null;
+    const gone = (e: any) => { if (!alive || over.current) return; setErr(e?.status === 410 ? 'This live has ended.' : e?.message ?? 'Could not join'); try { roomRef.current?.disconnect(); } catch {} };
+    const said = (e: any) => [403, 404, 410].includes(e?.status);
+    const go = async (first: boolean) => {
       try {
-        const j: Live = route?.params?.live ?? await call<Live>('POST', `/live/${id}/join`);
-        if (!alive) return; setV(j);
+        const j: Live = (first && route?.params?.live) || await call<Live>('POST', `/live/${id}/join`);
+        if (!alive) return; setV(j); host.current = j.hostId === me;
         const L = Platform.OS === 'web' ? lk() : null;
         if (!L || !j.url || !j.token) { setMedia('unsupported'); return; }
-        setMedia('connecting');
+        setMedia('connecting'); box.current?.replaceChildren?.();
         const room = new L.Room(); roomRef.current = room;
         room.on(L.RoomEvent.TrackSubscribed, (track: any) => { if (box.current && track.kind !== 'data') box.current.appendChild(track.attach()); });
-        await room.connect(j.url, j.token);
-        const pub = route?.params?.live || (j as any).guest;
+        room.on(L.RoomEvent.Disconnected, () => { if (alive && !over.current && roomRef.current === room) { setMedia('connecting'); clearTimeout(again); again = setTimeout(() => go(false), 3000); } });   // the live goes on: back in, or told that it ended
+        await room.connect(j.url, j.token); if (!alive) { room.disconnect(); return; }
+        const pub = host.current || (j as any).guest;
         if (pub && j.mode === 'audio') await room.localParticipant.setMicrophoneEnabled(true);
         else if (pub) { await room.localParticipant.enableCameraAndMicrophone(); const t = room.localParticipant.getTrackPublications?.()[0]?.track; if (t && box.current) box.current.appendChild(t.attach()); }
         setMedia('on');
-      } catch (e: any) { setErr(e?.status === 410 ? 'This live has ended.' : e?.message ?? 'Could not join'); }
-    })();
+      } catch (e: any) { if (first || said(e)) gone(e); else if (alive && !over.current) { clearTimeout(again); again = setTimeout(() => go(false), 5000); } }
+    };
+    go(true);
     const poll = setInterval(() => { call<any[]>('GET', `/live/${id}/comments?after=${after.current}`).then(r => { if (opened.current === null) opened.current = r.length ? r[r.length - 1].at : 0; if (r.length) { after.current = r[r.length - 1].at; setMsgs(m => [...m, ...r].slice(-200)); } }).catch(() => {}); }, 3000);
-    const peak = setInterval(() => { const n = roomRef.current?.remoteParticipants?.size; if (mine && typeof n === 'number') call('POST', `/live/${id}/viewers`, { viewers: n }).catch(() => {}); }, 15000);
-    return () => { alive = false; clearInterval(poll); clearInterval(peak); try { roomRef.current?.disconnect(); } catch {} };
+    let n15 = 0;
+    const beat = () => { if (over.current) return;
+      if (host.current) call<any>('POST', `/live/${id}/viewers`, { viewers: roomRef.current?.remoteParticipants?.size }).then(r => { if (r?.status && r.status !== 'live') gone({ status: 410 }); }).catch(() => {});   // the server ends a live whose host isn't heard of for 3 minutes
+      else if (++n15 % 2 === 0) call('POST', `/live/${id}/join`).catch(e => { if (said(e)) gone(e); }); };
+    const peak = setInterval(beat, 15000);
+    return () => { alive = false; clearTimeout(again); clearInterval(poll); clearInterval(peak); try { roomRef.current?.disconnect(); } catch {} };
   }, [id]);
   const send = () => { const t = txt.trim(); if (!t) return; setTxt(''); call('POST', `/live/${id}/comments`, { text: t }).catch(e => { setTxt(now => now || t); show(e.message, 'err'); }); };
   const [ended, setEnded] = useState(false); const [rp, setRp] = useState<string | null>(null);
-  const end = () => call('POST', `/live/${id}/end`).then(() => { show('Live ended'); setEnded(true); }).catch(e => show(e.message, 'err'));
+  const end = () => { over.current = true; call('POST', `/live/${id}/end`).then(() => { show('Live ended'); setEnded(true); }).catch(e => { over.current = false; show(e.message, 'err'); }); };
   const replay = async () => {
     try {
       const { pickMedia } = require('../lib/media'); const { uploadMedia } = require('../lib/uploads');

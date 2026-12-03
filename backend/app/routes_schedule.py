@@ -21,6 +21,7 @@ router = APIRouter()
 from .perms import perm
 STAFF = perm("moderation")
 DAY = 86_400_000
+RETRY_MS = 5 * 60_000
 MIN_LEAD_MS = 60_000  # a scheduled time must be at least a minute ahead
 
 
@@ -108,8 +109,16 @@ def _words(db: Session, p: M.Post):
     from . import safety_words; safety_words.post(db, db.get(M.User, p.author_id), p)      # R127: public from now on
 
 
+def _opened(db: Session, p: M.Post):
+    """Everything a new post gets at once; the notice last, so one that failed isn't announced again and again."""
+    publish_files(db, p); _words(db, p)
+    if by := db.get(M.User, p.author_id):
+        from .social_notify import mentions; mentions(db, p.text, by, p, "in a Drop")      # the people it names hear of it now, not when it was planned
+    _notify(db, p)
+
+
 def _go_live(db: Session, p: M.Post):
-    p.at = M.now_ms(); p.publish_at = None; publish_files(db, p); _notify(db, p); _words(db, p)
+    p.at = M.now_ms(); p.publish_at = None; _opened(db, p)
 
 
 def publish_due(db: Session) -> int:
@@ -120,9 +129,15 @@ def publish_due(db: Session) -> int:
     ids = db.scalars(update(M.Post).where(M.Post.publish_at.is_not(None), M.Post.publish_at != ARCHIVED, M.Post.publish_at <= now, M.Post.hidden == False)  # noqa: E712
                      .values(publish_at=None).returning(M.Post.id)).all()
     if not ids: return 0
+    bad = 0
     for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids))):
-        publish_files(db, p); _notify(db, p); _words(db, p)
-    db.commit(); return len(ids)
+        pid = p.id
+        try:
+            with db.begin_nested(): _opened(db, p); db.flush()
+        except Exception:      # one broken post doesn't hold up everybody else's (or the feed that asked): it stays planned and is tried again
+            log.exception("scheduled post %s failed", pid); bad += 1
+            db.execute(update(M.Post).where(M.Post.id == pid).values(publish_at=now + RETRY_MS).execution_options(synchronize_session=False))
+    db.commit(); return len(ids) - bad
 
 
 def schedule_loop(stop: threading.Event, every_sec: int = 30):
@@ -130,6 +145,8 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         db = SessionLocal()
         try: publish_due(db)
         except Exception: log.exception("scheduled-post publish failed"); db.rollback()
+        try: from .routes_live import sweep; sweep(db)
+        except Exception: log.exception("lives without a host failed"); db.rollback()
         try:
             from . import planner, notes, notif_rules; planner.remind_due(db); notes.remind_due(db); notif_rules.digest_due(db); notif_rules.quiet_due(db)  # CAT10K M035/M036 task reminders + event alerts
         except Exception: log.exception("planner reminders failed"); db.rollback()
@@ -137,7 +154,7 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
 
 
 def _mine(db: Session, pid: str, u: M.User) -> M.Post:
-    p = db.get(M.Post, pid[:40])
+    p = db.get(M.Post, pid[:40], with_for_update={"key_share": True}, populate_existing=True)      # it may be going live at this moment
     if not p or p.author_id != u.id or p.hidden or p.publish_at is None or p.publish_at == ARCHIVED: raise HTTPException(404, "Scheduled post not found")
     return p
 
@@ -172,7 +189,7 @@ def publish_now(pid: str, u: M.User = Depends(current_user), db: Session = Depen
 def cancel_scheduled(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Cancel = discard the scheduled post (it was never seen by anyone)."""
     p = _mine(db, pid, u)
-    p.hidden = True; p.publish_at = None; audit(db, u.handle, "post.schedule_cancel", p.id); db.commit(); return {"ok": True}
+    from .routes_archive import taken_away; taken_away(db, p); p.publish_at = None; audit(db, u.handle, "post.schedule_cancel", p.id); db.commit(); return {"ok": True}
 
 
 @router.get("/admin/scheduled-posts")

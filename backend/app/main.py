@@ -712,7 +712,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
-    p.hidden = True; from .loop_battles import forget_post; forget_post(db, p.id); db.commit(); return {"ok": True}
+    from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id); db.commit(); return {"ok": True}
 STD_REACTIONS = ("heart", "fire", "laugh", "touch", "clap", "boom")
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")
@@ -722,12 +722,16 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     if not isinstance(key, str) or not (key in STD_REACTIONS or VMOJI_RE.match(key)): raise HTTPException(400, "Invalid")
     p = viewable_post(db, pid, u)
     from .interactions import need; need(db, u, "glowLikes", p)   # R44 items 6–7
-    ex = db.get(M.PostReaction, (u.id, pid))
-    if ex and ex.key == key: db.delete(ex)
-    elif ex: ex.key, ex.at = key, M.now_ms()
+    want = b.get("on")      # newer apps say what they mean; without it a tap is the opposite of what is there, which takes the like away when another phone gave it
+    ex = db.get(M.PostReaction, (u.id, pid), with_for_update=True)
+    if want is False or (want is None and ex and ex.key == key):
+        if ex and ex.key == key: db.delete(ex)
+    elif ex:
+        if ex.key != key: ex.key, ex.at = key, M.now_ms()
     else:
-        db.add(M.PostReaction(user_id=u.id, post_id=pid, key=key))
-        from .social_notify import post_reaction; post_reaction(db, u, p)   # Glow activity + push (first reaction only)
+        from sqlalchemy.dialects.postgresql import insert as _ins
+        new = db.execute(_ins(M.PostReaction).values(user_id=u.id, post_id=pid, key=key, at=M.now_ms()).on_conflict_do_nothing()).rowcount      # a double tap: one like
+        if new: from .social_notify import post_reaction; post_reaction(db, u, p)   # Glow activity + push (first reaction only)
     db.commit(); return post_json(db, p, u)
 @app.post("/posts/{pid}/comments")
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
@@ -791,7 +795,7 @@ def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(cur
     from .interactions import need; need(db, u, "glowShares")   # R44 item 7
     to = (b or {}).get("to", "external")
     if to not in ("chat", "external"): raise HTTPException(400, "to must be chat or external")
-    p.shares += 1; audit(db, u.handle, "post.share", f"{pid} {to}"); db.commit(); return post_json(db, p, u)
+    p.shares = M.Post.shares + 1; audit(db, u.handle, "post.share", f"{pid} {to}"); db.commit(); return post_json(db, p, u)
 def end_ties(db: Session, a: str, b: str):
     """A block ends the friendship, the follows and what was asked between the two, both ways. Taking the block off brings nothing back. Blocks from before this
     keep their rows: every reader asks for the block (v2common)."""

@@ -9,3 +9,5 @@ export const mustHangUp = (state: string) => ['calling', 'ringing', 'connected',
 let now: string | null = null;
 export const takeCall = (id: string) => { now = id; return () => { if (now === id) now = null; }; };
 export const inOneCall = () => now !== null;
+/** An offer while mine is still open (both came back at the same moment, or my offer was lost): one side's counts, and the other starts afresh. */
+export const onOffer = (signaling: string, iGoFirst: boolean): 'take' | 'mine' | 'fresh' => (signaling !== 'have-local-offer' ? 'take' : iGoFirst ? 'mine' : 'fresh');

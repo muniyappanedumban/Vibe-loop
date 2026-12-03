@@ -71,7 +71,7 @@ def gate_join(db: Session, c: GroupCall, u: M.User) -> dict | None:
     """group_calls join hook. None = go ahead; otherwise the frame to send back instead of joining."""
     if not enabled(db, u): return None
     d = state(db, c.id)
-    if u.id in d["removed"]: return {"type": "error", "code": "removed", "message": "The host removed you from this call", "for": "call.group.join"}
+    if u.id in d["removed"]: return {"type": "error", "code": "removed", "message": "The host removed you from this call", "for": "call.group.join", "ref": "call.group.join"}
     if d["lobby"] and not is_host(db, c, u.id) and u.id not in d["admitted"]:
         if u.id not in d["waiting"]:
             d["waiting"] = (d["waiting"] + [u.id])[-100:]; save(db, c.id, d); db.commit()

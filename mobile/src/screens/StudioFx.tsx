@@ -8,6 +8,7 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { postOnce } from '../lib/postOnce';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 
@@ -63,7 +64,7 @@ export function StudioFx({ navigation }: any) {
       await follow(String(j.id));
     } catch (e: any) { show(e?.status === 403 ? 'Video editing on the server is switched off' : e.message, 'err'); } finally { setBusy(''); }
   };
-  const post = () => call('POST', '/posts', { kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
+  const post = () => postOnce({ kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.StudioFx.studio_effects", "Studio effects")} sub={$t("app.screens.StudioFx.rendered_for_real_on_the_server", "Rendered for real on the server")} />
     <Card style={{ marginBottom: 10 }}>

@@ -116,7 +116,7 @@ def expire_due(db: Session) -> int:
     if not r or not r.value: return 0
     now = M.now_ms(); due = [k for k, v in r.value.items() if v <= now]
     for pid in due:
-        if (p := db.get(M.Post, pid)): p.hidden = True
+        if (p := db.get(M.Post, pid)): from .routes_archive import taken_away; taken_away(db, p)
     if due: r.value = {k: v for k, v in r.value.items() if k not in due}; audit(db, "system", "post.expired", f"{len(due)} drops")
     db.commit(); return len(due)
 
