@@ -80,9 +80,10 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     packs = [x["line"] for x in PB.pack_lines(db, o)]
     if packs and (not b.line or b.line in packs): SC.take_back(db, o.user_id, o.id, r.id, PB.credits_in(db, o, amount, b.line, remaining))      # a refused one leaves no refund either
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
+    credited = SC.paid_back(db, o, r)
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
-            "message": "Recorded. Return the money in the provider dashboard, then mark this refund processed with the provider refund id."}
+            "message": "Paid back in service credits. No money is sent." if credited else "Recorded. Return the money in the provider dashboard, then mark this refund processed with the provider refund id."}
 
 class RefundUpdate(BaseModel):
     status: Literal["processed", "failed"]

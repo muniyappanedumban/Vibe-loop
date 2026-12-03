@@ -37,3 +37,28 @@ def test_a_dispute_holds_the_unused_credits(client, riya, admin, sandbox, outcom
     assert refund(client, admin, oid).status_code == 409      # not while it is disputed
     with SessionLocal() as db: D.resolve(db, d, outcome, "test"); db.commit()
     assert bal() == {"available": was + left, "reserved": 0}
+
+
+def test_what_was_paid_with_credits_is_paid_back_in_credits(client, riya, admin, sandbox):
+    from app import price_book as PB
+    buy_pack(client, riya); was = bal()["available"]
+    def pay():
+        q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "jobs.individual_job_posting"}]}).json()
+        r = client.post(f"/pricing/quotes/{q['id']}/pay-credits", headers=riya); assert r.status_code == 200, r.text; return r.json()["orderId"]
+    oid = pay(); assert bal()["available"] == was - 500
+    r = refund(client, admin, oid); assert r.status_code == 200 and r.json()["status"] == "processed" and bal()["available"] == was
+    assert refund(client, admin, oid).status_code == 409 and client.post(f"/admin/money/refunds/{r.json()['id']}/send", headers=admin).status_code == 409      # once, and never as money
+    oid = pay()
+    with SessionLocal() as db:
+        for x in db.query(PB.OrderLine).filter(PB.OrderLine.order_id == oid): x.refundable = True
+        db.commit(); assert PB.refund_unreviewed(db, oid, "nobody could review it"); db.commit()
+    assert bal()["available"] == was
+
+
+def test_a_lost_dispute_about_used_credits_is_told_to_staff(client, riya, admin, sandbox):
+    from app import models as M
+    from app.pay_orders import NS
+    oid = buy_pack(client, riya)["orderId"]; use(bal()["available"], f"u:{oid}")
+    with SessionLocal() as db: d = D.open_dispute(db, "razorpay", "dsp_used", oid, 2500, "not mine", "test"); D.resolve(db, d, "lost", "test"); db.commit()
+    with SessionLocal() as db: assert any("already used" in x for x in db.get(M.KV, (NS, oid)).value["alerts"])
+    assert bal() == {"available": 0, "reserved": 0}

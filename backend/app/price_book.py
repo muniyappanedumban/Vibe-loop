@@ -647,7 +647,7 @@ def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
     amount = sum(x.amount for x in lines)
     if amount <= 0: return None
     r = RR.Refund(order_id=o.id, amount=min(amount, o.amount), reason=f"{UNREVIEWED}: {reason.strip()}"[:200], requested_by="system:price_book")
-    db.add(r); db.flush()
+    db.add(r); db.flush(); _SC.paid_back(db, o, r)
     audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {r.amount} unreviewed")
     return {"refundId": r.id, "amount": r.amount}
 
@@ -690,7 +690,7 @@ def _refund_line(db: Session, o: M.Order, x: dict):
     amount = min(x["amount"], o.amount - refunded_sum(db, o.id, LIVE))
     if amount <= 0: return
     r = RR.Refund(order_id=o.id, amount=amount, reason=_reason(x), requested_by="system:price_book"); db.add(r); db.flush()
-    db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund requested", body=f"{x['name']}: this media is no longer available. A refund of ₹{amount / 100:g} has been requested.", route="Payments"))
+    if not _SC.paid_back(db, o, r): db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund requested", body=f"{x['name']}: this media is no longer available. A refund of ₹{amount / 100:g} has been requested.", route="Payments"))
     audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {amount} {_reason(x)}"[:300])
 
 # A refund or chargeback takes back exactly the unlocks it paid back. Lines are named by staff, never guessed from an amount.
@@ -724,10 +724,15 @@ def _packs_disputed(db: Session, o: M.Order, d: dict, lines: list[str] | None):
     packs = pack_lines(db, o)
     if not packs: return
     took = min(d.get("amount") or o.amount, o.amount)
+    def lost(n: int):
+        held = SC.settle_disputed(db, o.user_id, d["id"], n); gone = min(n, sum(x["amount"] for x in packs)) - held - SC.refunded(db, o.user_id, o.id)
+        if gone > 0:
+            from .pay_orders import alert
+            alert(db, o, f"dispute {d['id']} was lost, but {gone} of the service credits it paid for are already used")
     if d["status"] == "won": SC.settle_disputed(db, o.user_id, d["id"], 0)
     elif d["status"] != "lost": SC.hold_disputed(db, o.user_id, o.id, d["id"], took)
-    elif lines is not None: SC.settle_disputed(db, o.user_id, d["id"], sum(x["amount"] for x in packs if x["line"] in lines))
-    elif only_packs(db, o) or took >= o.amount: SC.settle_disputed(db, o.user_id, d["id"], took)      # a lost part of a mixed order stays held until staff name its lines
+    elif lines is not None: lost(sum(x["amount"] for x in packs if x["line"] in lines))
+    elif only_packs(db, o) or took >= o.amount: lost(took)      # a lost part of a mixed order stays held until staff name its lines
 
 def on_refunded(db: Session, o: M.Order, r, full: bool):
     """routes_recon.finalize, refund processed: the named line, or every media line once the whole order is refunded."""

@@ -89,6 +89,8 @@ def _sum(db: Session, uid: str, oid: str, col) -> int:
 def _by_idem(db: Session, idem: str) -> ServiceCreditEntry | None: return db.scalar(select(ServiceCreditEntry).where(ServiceCreditEntry.idem == idem))
 
 def pack_left(db: Session, uid: str, oid: str) -> int: return _sum(db, uid, oid, ServiceCreditEntry.available)      # bought with this order, not yet taken back or held
+def refunded(db: Session, uid: str, oid: str) -> int:
+    return -int(db.scalar(select(func.coalesce(func.sum(ServiceCreditEntry.available), 0)).where(ServiceCreditEntry.user_id == uid, ServiceCreditEntry.ref == oid, ServiceCreditEntry.kind.in_(("refund", "restore")))) or 0)
 def disputed(db: Session, uid: str, oid: str) -> int: return _sum(db, uid, oid, ServiceCreditEntry.reserved)
 
 def take_back(db: Session, uid: str, oid: str, rid: str, n: int):
@@ -111,14 +113,28 @@ def refund_settled(db: Session, o: M.Order, rid: str, status: str):
             from .pay_orders import alert
             alert(db, o, f"refund {rid} was paid out, but {-e.available - n} of its service credits are already used")
 
+def paid_back(db: Session, o: M.Order, r) -> bool:
+    """A refund of an order paid with credits: they come back at once and no money moves. Every place that makes a refund asks this (else credits become cash)."""
+    if o.provider != "credits": return False
+    from .price_book import on_refunded
+    from .routes_recon import refunded_sum
+    db.flush(); _lock(db, o.user_id)
+    if not _entry(db, o.user_id, "restore", f"credited:{r.id}", available=r.amount, ref=o.id, note="paid with credits"): return True
+    r.status, r.processed_by, r.processed_at = "processed", "system:credits", M.now_ms(); db.flush()
+    if refunded_sum(db, o.id) >= o.amount: o.status = "refunded"
+    on_refunded(db, o, r, o.status == "refunded")
+    db.add(M.Notice(user_id=o.user_id, kind="payment", title="Credits returned", body=f"{r.amount} service credits are back on your account.", route="Payments"))
+    return True
+
 def hold_disputed(db: Session, uid: str, oid: str, did: str, n: int):
     _lock(db, uid); n = min(n, pack_left(db, uid, oid), balance(db, uid)["available"])
     if n > 0: _entry(db, uid, "reserve", f"hold:{did}", available=-n, reserved=n, ref=oid, note="disputed payment")
 
-def settle_disputed(db: Session, uid: str, did: str, took: int):
-    """took: what the bank took back. 0 = the dispute was won."""
+def settle_disputed(db: Session, uid: str, did: str, took: int) -> int:
+    """took: what the bank took back. 0 = the dispute was won. Returns how many credits were held."""
     _lock(db, uid); e = _by_idem(db, f"hold:{did}")
     if e: _entry(db, uid, "settle", f"settle:{did}", available=max(0, e.reserved - took), reserved=-e.reserved, ref=e.ref, note="dispute closed")
+    return e.reserved if e else 0
 
 def spend(db: Session, uid: str, amount: int, ref: str, note: str = "") -> ServiceCreditEntry:
     a = _lock(db, uid); _usable(a)
@@ -181,6 +197,7 @@ def pay_with_credits(qid: str, u: M.User = Depends(current_user), db: Session = 
     db.add(o); db.flush(); q.order_id = o.id
     db.add_all(PB.OrderLine(order_id=o.id, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"],
                             refundable=x["refundable"], status="paid") for x in q.lines)
+    db.flush(); PB.on_paid(db, o)      # a photo or video paid with credits opens too, or its credits come back
     audit(db, u.handle, "credits.spend", f"{o.id} {q.total}"); db.commit()
     return {"orderId": o.id, "status": "paid", "provider": "credits", **balance(db, u.id)}
 
