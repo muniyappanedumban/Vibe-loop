@@ -8,6 +8,7 @@ import { IN_STATES, stateForPin, stateName } from '../../lib/india';
 import { lexName } from '../../lib/lexicon';
 import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Ev } from '../../lib/motionEvent';
 import { switchModule } from '../../components/ModuleSwitch';
 import { CollapsibleSection } from '../../components/Collapsible';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
@@ -144,7 +145,7 @@ export function LanguageRegion() {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} />
+      <Ev motionKey="both.r132_screen_language_enter" kind="rise"><CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} /></Ev>
       <CCard>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{offeredLangs(cfg).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>

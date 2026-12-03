@@ -142,7 +142,7 @@ export function Trust({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_lock_block_shield_comment_guard", "Privacy Lock · Block Shield · Comment Guard")} />
+        <Ev motionKey="both.r132_screen_privacy_enter" kind="rise"><Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_lock_block_shield_comment_guard", "Privacy Lock · Block Shield · Comment Guard")} /></Ev>
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.Extras.private_account", "Private account")} sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}

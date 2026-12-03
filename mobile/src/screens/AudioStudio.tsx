@@ -6,6 +6,7 @@ import { t as $t } from '../lib/config';
 import { audio } from '../lib/sound';
 import { micHold } from '../lib/micHold';
 import React, { useEffect, useRef, useState } from 'react';
+import { Ev } from '../lib/motionEvent';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioRecorderState } from 'expo-audio';
 import { C } from '../theme/tokens';
@@ -29,7 +30,7 @@ export function AudioStudio() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} sub={$t("app.screens.AudioStudio.record_browse_sounds_post_audio", "Record, browse sounds, post audio")} />
+        <Ev motionKey="both.r132_screen_audio_library_enter" kind="rise"><Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} sub={$t("app.screens.AudioStudio.record_browse_sounds_post_audio", "Record, browse sounds, post audio")} /></Ev>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
           {feature('sounds') ? <Chip label={$t("app.screens.AudioStudio.sound_library", "Sound library")} icon="search" active={tab === 'library'} onPress={() => setTab('library')} /> : null}
           <Chip label={$t("app.screens.AudioStudio.record", "Record")} icon="mic" active={tab === 'record'} onPress={() => setTab('record')} />

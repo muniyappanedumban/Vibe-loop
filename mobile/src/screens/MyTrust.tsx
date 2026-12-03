@@ -57,7 +57,7 @@ export function MyTrustDoc({ navigation }: any) {
       if (!f) return; const id = await uploadTrustFile(f); if (useSession.getState().activeId === who) setD(x => ({ ...x, files: [...x.files, id].slice(0, 2) })); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
   const save = async () => { const p = docProblem(d); if (p) return show(p, 'err'); if (busy) return; setBusy('Saving…'); const who = account;
     try { await call('POST', '/me/trust/docs', docBody(d)); if (useSession.getState().activeId !== who) return; setD(empty); navigation.goBack(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
-  return <Screen><Header title="Add a document" sub="Encrypted. Never shown on your profile." />
+  return <Screen><Ev motionKey="both.r132_screen_doc_upload_enter" kind="rise"><Header title="Add a document" sub="Encrypted. Never shown on your profile." /></Ev>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{Object.entries(DOCS).map(([key, x]) => <Chip key={key} label={x.label} active={d.kind === key} onPress={() => setD({ ...empty, kind: key })} />)}</View>
     {k ? <Card>
       {d.kind === 'aadhaar' ? <><Text style={T.small}>{note || 'Use only the masked Aadhaar, with just the last 4 digits showing. Never type the full number.'}</Text>
@@ -82,7 +82,7 @@ export function MyTrustAsk({ navigation }: any) {
   const send = async () => { if (busy || !c?.noticeText) return; if (!kind || !pick.length) return show('Choose a seal and at least one document.', 'err'); if (kind === BUSINESS && !slab) return show('Choose where your business works.', 'err'); if (!ok) return show('Please read the notice and agree first.', 'err'); setBusy(true); const who = account;
     try { await call('POST', '/me/trust/checks', checkBody({ kind, slab, scope, docs: pick, notice: c.notice })); if (useSession.getState().activeId === who) navigation.goBack(); }
     catch (e: any) { if (e?.status === 402) show('This check has a fee, and payments aren’t open yet. Nothing was sent.', 'err'); else { show(e.message, 'err'); if (e?.status === 409) load(); } } finally { setBusy(false); } };
-  return <Screen><Header title="Ask for a seal" sub="A person on our team checks it" />
+  return <Screen><Ev motionKey="both.r132_screen_choose_seal_enter" kind="rise"><Header title="Ask for a seal" sub="A person on our team checks it" /></Ev>
     {!c ? <LoadState loading={!err} err={err} onRetry={load} /> : !offered.length ? <Text style={T.body}>No seals are open right now.</Text> : <>
       {offered.map(x => <Row key={x.kind} icon={kind === x.kind ? 'check' : 'shield'} title={x.label} onPress={() => { setKind(x.kind); setOk(false); }} right={<Ev motionKey="glow.r132_seals_seal_choose" kind="pop" when={kind === x.kind} trigger={kind === x.kind}><Seal kind={x.kind} size={28} /></Ev>} />)}
       {kind === BUSINESS ? <Card style={{ marginTop: S.sm }}><Text style={T.small}>One PAN, of the business or its owner, is enough. A small shop can use a shop photo and a bill instead. GSTIN, Udyam and company papers are never needed. Small and home businesses are welcome.</Text>

@@ -1,4 +1,4 @@
-// Twenty-four listed motions, each played by one real change, OFF by default and off under Reduce Motion.
+// Listed motions, each played by one real change, OFF by default and off under Reduce Motion.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { placeAllowed } from '../src/lib/motionAllow';
 const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -26,6 +26,11 @@ const PLAYS: [string, string, string][] = [
   ['chat/screens/People', 'hush.id_card', 'kind="pop"'],
   ['chat/screens/Parity', 'hush.call_log', 'kind="rise"'],
   ['chat/Wallpaper', 'both.wallpaper_pick', 'when={active} trigger={active}'],
+  ['screens/MyTrust', 'both.r132_screen_choose_seal_enter', 'kind="rise"'],
+  ['screens/MyTrust', 'both.r132_screen_doc_upload_enter', 'kind="rise"'],
+  ['screens/AudioStudio', 'both.r132_screen_audio_library_enter', 'kind="rise"'],
+  ['screens/Extras', 'both.r132_screen_privacy_enter', 'kind="rise"'],
+  ['chat/screens/Me', 'both.r132_screen_language_enter', 'kind="rise"'],
   ['components/BlockedPost', 'both.r132_safety_blocked_notice', 'kind="wobble"'],
 ];
 for (const [file, key, rule] of PLAYS) test(`${key} plays on its own event only`, () => {
