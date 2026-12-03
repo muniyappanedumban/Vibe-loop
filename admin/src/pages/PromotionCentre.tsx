@@ -77,7 +77,7 @@ function SettingsTab({ go }: { go: Go }) {
       <p className="note">Stops every promotion, in-app message, business ad, “From VibeLoop” promo and Spark Boost at once. Security announcements are never affected.</p>
       {d.killedAt
         ? <button className="btn" onClick={() => go(() => api('/admin/promotions/unkill', { method: 'POST' }), 'Resumed', s.reload)}>Resume promotions</button>
-        : <button className="btn danger" onClick={() => confirm('Stop all promotions and ads now?') && go(() => api('/admin/promotions/kill', { method: 'POST' }), 'Stopped', s.reload)}>Stop everything now</button>}
+        : <button className="btn danger" onClick={() => confirm('Stop all promotions and ads now?') && go(() => api('/admin/promotions/kill', { method: 'POST' }), 'Stopped', s.reload)}>Stop promotions and ads now</button>}
     </Card>
     <Card title="Switches">
       <div className="row"><Toggle on={d.enabled} label="Promotions on" onClick={() => put({ enabled: !d.enabled })} /><span>Promotions on (master switch)</span></div>
