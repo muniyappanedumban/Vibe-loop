@@ -2,7 +2,7 @@
 
 An admin page sends back the whole settings layer it loaded. An old page so undid other people's changes, also turning money ON again, and staff with
 only the "config" permission could switch money on. Every route that writes a layer, schedules a switch or lifts a stop asks here first.
-  hold(db)                     one save at a time: take it before reading what will be changed (kept until the commit)
+  hold_settings(db)                     one save at a time: take it before reading what will be changed (kept until the commit)
   tag(value)                   short hash of a layer's content; a page sends back the one it loaded (?was=), "none" when there was no layer
   check(db, a, layer, before, after, was)   409 settings_changed · 403 money_switch | staff_security | protects_people · 401 step_up_required"""
 import hashlib, json
@@ -26,7 +26,7 @@ def money_switches() -> set:
     from .routes_money import FLAGS
     return {*FLAGS, *(k for k, m in META.items() if m[0] == "money")}
 
-def hold(db: Session) -> None:
+def hold_settings(db: Session) -> None:
     from .kvutil import kv_lock
     kv_lock(db, "config_lock", "layers"); db.flush(); db.expire_all()      # what was read before the wait may be old by now
 
