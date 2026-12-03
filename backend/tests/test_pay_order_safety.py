@@ -22,6 +22,7 @@ class R:
 def rzp(client, admin):
     from app import resilience; resilience.reset()
     assert client.put("/admin/integrations", json={"razorpay": CFG}, headers=admin).status_code == 200
+    assert client.put("/admin/money/settings", json={"money": True}, headers=admin).status_code == 200      # a real gateway is asked only while money is on
     yield
     client.put("/admin/integrations", json={"razorpay": {k: "" for k in CFG}}, headers=admin); resilience.reset()
 
