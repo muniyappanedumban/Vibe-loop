@@ -122,6 +122,8 @@ FAQ = [
     ("Where can I get VibeLoop?", "VibeLoop is available for Android."),
 ]
 
+def _faq(c: dict) -> list: return [x for x in FAQ if c["play"] or x[0] != "Where can I get VibeLoop?"]      # only with a store link
+
 
 MARKETING_MAP = {"/": "/", "/glow": "/features", "/hush": "/features", "/features": "/features", "/safety": "/safety", "/about": "/about"}
 
@@ -227,7 +229,8 @@ def home(req: Request):
     if (r := marketing("/")): return r
     c = cfg(req)
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
-    faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
+    asked = _faq(c)
+    faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in asked)
     get = f'<a class="cta" href="{E(c["play"])}" rel="noopener">Get it on Google Play</a>' if c["play"] else ""
     body = f"""<section class="hero"><h1>Share your world. Talk in private.</h1><p>{E(DESC)}</p>{get}</section>
 <h2>Everything in one app</h2><div class="grid">{cards}</div><h2 id="faq">Questions</h2>{faq}
@@ -237,7 +240,7 @@ def home(req: Request):
            "potentialAction": {"@type": "SearchAction", "target": c["base"] + "/search?q={search_term_string}", "query-input": "required name=search_term_string"}},
           {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "VibeLoop", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#org"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
-          {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}]
+          {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in asked]}]
     return page(req, "VibeLoop: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)
 
 
@@ -271,7 +274,7 @@ def features(req: Request):
 def safety(req: Request):
     if (r := marketing("/safety")): return r
     pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "VibeLoop is for adults: you must be 18 or older to have an account.",
-           "No ads in Hush, calls or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
+           "No ads inside a conversation, a call or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
            "Grievance officer and Speak Up help desk with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
     body = "<h1>Safety and privacy</h1><div class='grid'>" + "".join(f"<article class='card'><p>{E(p)}</p></article>" for p in pts) + "</div>"
     return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, adults only, no ads in private chats, optional approximate location.", body, "/safety")
@@ -485,7 +488,7 @@ def llms(req: Request):
     """GEO: a short, factual summary for AI answer engines (llmstxt.org format)."""
     c = cfg(req)
     feats = "\n".join(f"- [{n}]({c['base']}/{m}): {d}" for n, m, d in FEATURES)
-    faq = "\n".join(f"- **{q}** {a}" for q, a in FAQ)
+    faq = "\n".join(f"- **{q}** {a}" for q, a in _faq(c))
     off = off_sections(req); keep = lambda t: "\n".join(l for l in t.split("\n") if not (m := re.search(r"\]\(" + re.escape(c["base"]) + r"(/[^)]*)\)", l)) or section_of(m[1]) not in off)
     return PlainTextResponse(keep(f"""# VibeLoop
 
