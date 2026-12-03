@@ -154,7 +154,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     from .routes_deactivate import refused
     code = data.get("how") in ("email code", "phone code")      # a suspended person signs in with a code (routes_identity.resolve): that session opens appeals, standing, export and deletion only
     if not u or refused(u) and not code or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
-    enforce("mfa_verify", u.id, client_ip(req))
+    enforce("mfa_verify", u.id, ip=client_ip(req))
     from .review_account import sign_in as _review; _review(db, u, str(data.get("how") or ""), data.get("tv", 0))      # this door makes its own session; the ticket's version is compared after the wait
     from . import signup_proof as SP
     if not u.verified:
@@ -208,7 +208,7 @@ def mfa_setup(authorization: str = Header(default=""), x_step_up: str = Header(d
 class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 @router.post("/me/2fa/enable")
 def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    enforce("mfa_verify", u.id, client_ip(req))
+    enforce("mfa_verify", u.id, ip=client_ip(req))
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
     if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")      # a setup begun before must not replace a working secret
@@ -225,7 +225,7 @@ def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: S
 
 @router.post("/me/2fa/disable")
 def mfa_disable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    enforce("mfa_verify", u.id, client_ip(req))
+    enforce("mfa_verify", u.id, ip=client_ip(req))
     if not u.totp_secret: return {"enabled": False}
     if not check_second_factor(db, u, b.code): raise HTTPException(400, f"Wrong code. {ONCE}")
     u.totp_secret = None; u.mfa_required = False
@@ -235,7 +235,7 @@ def mfa_disable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: 
 
 @router.post("/me/2fa/recovery-codes")
 def mfa_new_codes(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    enforce("mfa_verify", u.id, client_ip(req))
+    enforce("mfa_verify", u.id, ip=client_ip(req))
     if not u.totp_secret: raise HTTPException(400, "Two-factor is off")
     if not check_second_factor(db, u, b.code): raise HTTPException(400, f"Wrong code. {ONCE}")
     codes = new_recovery_codes(db, u); event(db, u, "recovery_codes_new", "", client_ip(req)); db.commit()

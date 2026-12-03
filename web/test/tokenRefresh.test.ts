@@ -53,8 +53,8 @@ test('no stored refresh token: sign out as before, once', async () => {
   assert.deepEqual(await after401(a.d, a.refresh, 'old', false, undefined, '/me'), { signedOut: true }); assert.equal(a.s.posts, 0);
 });
 
-test('the server cannot be reached, or fails: still signed in, the refresh token kept (vibeloop5 L1)', async () => {
-  for (const answer of [async () => { throw new Error('offline'); }, async () => ({ status: 503, data: null })]) {
+test('the server cannot be reached, fails or is busy: still signed in, the refresh token kept (vibeloop5 L1)', async () => {
+  for (const answer of [async () => { throw new Error('offline'); }, async () => ({ status: 503, data: null }), async () => ({ status: 429, data: { detail: 'Too many attempts' } })]) {
     const b = world(answer as () => Promise<{ status: number; data: unknown }>);
     assert.deepEqual(await after401(b.d, b.refresh, 'old', false, undefined, '/me'), { offline: true });
     assert.equal(b.s.signOuts, 0); assert.equal(b.s.token, 'old'); assert.equal(b.s.rt, 'rt-1');

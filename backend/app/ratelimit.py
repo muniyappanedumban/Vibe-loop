@@ -8,7 +8,7 @@ Backends (same interface: hit(key, limit, window_sec) -> None | retry_after_seco
                     error is logged — never fail-open for OTP/login brute force.
 
 Buckets: auth buckets (15 min windows, keyed by identifier + IP) and write buckets (per user AND per client IP)."""
-import logging, math, threading, time, uuid
+import ipaddress, logging, math, threading, time, uuid
 from collections import deque
 from fastapi import Depends, HTTPException, Request
 from .config import REDIS_URL, TRUST_PROXY
@@ -82,28 +82,38 @@ SlidingWindowLimiter = MemoryBackend  # backwards-compatible name
 # ---------- auth buckets: identifier + IP, 15-minute window ----------
 WINDOW = 15 * 60
 LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "hiring": 30, "device_code": 30, "handle_check": 30, "sound_clip": 30,
-          "refresh": 30, "refresh_ip": 6000,   # renewing a sign-in: per session; the code can't be guessed and a mobile network puts thousands behind one address
+          "refresh": 30,   # renewing a sign-in: per session; the code can't be guessed
           "session_end": 60, "session_end_one": 6}   # many phones share one address; a refused one is tried again later
+# The same 15 minutes for one network address. Indian mobile networks put thousands of people behind one, so these only stop a flood;
+# guessing is stopped by the limit per account above, by the tries per code and by ato.py.
+NET_LIMITS = {"otp_request": 100, "otp_verify": 300, "login": 300, "refresh": 6000, "register": 100, "mfa_verify": 300, "export": 100, "appeal": 100,
+              "handle_check": 1000, "session_end": 1000,
+              "recovery": 20, "pow": 100, "password": 300}      # only per address: an own count each
 
 def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
 
 # Daily caps on top of the 15-minute buckets (#137: OTP sends per phone/email/IP per day).
 DAILY = {"otp_send": 20, "contact_match": 5, "contact_match_ip": 2000}      # per IP high: mobile networks put many people behind one
-def enforce_daily(bucket: str, *keys: str):
-    limit = DAILY[bucket]
-    for k in keys:
-        if not k: continue
-        retry = limiter.hit(f"{bucket}:day:{k}", limit, 86_400)
-        if retry: _deny(retry)
+NET_DAILY = {"otp_send_sms": 500, "otp_send_email": 2000}      # a day; an SMS costs money
+def net(ip: str) -> str:
+    """The address that is counted. IPv6: the /64, because one phone can take any address inside its own."""
+    try: a = ipaddress.ip_address(ip)
+    except ValueError: return ip
+    if a.version == 4: return ip
+    return str(a.ipv4_mapped) if a.ipv4_mapped else str(ipaddress.ip_network((a, 64), strict=False))
 
-def enforce(bucket: str, *keys: str):
-    """Apply the bucket limit to each key (identifier, client IP). Raises 429 with Retry-After."""
-    limit = LIMITS[bucket]
+def enforce_daily(bucket: str, *keys: str, ip: str = ""):
+    """keys: people, numbers, addresses of mail. ip: the network address, with its own higher limit."""
     for k in keys:
-        if not k: continue
-        retry = limiter.hit(f"{bucket}:{k}", limit, WINDOW)
-        if retry: _deny(retry)
+        if k and (retry := limiter.hit(f"{bucket}:day:{k}", DAILY[bucket], 86_400)): _deny(retry)
+    if ip and (retry := limiter.hit(f"net:{bucket}:day:{net(ip)}", NET_DAILY[bucket], 86_400)): _deny(retry)
+
+def enforce(bucket: str, *keys: str, ip: str = ""):
+    """The bucket's limit for each key (an account, a number, a code), and its higher one for the network address. Raises 429 with Retry-After."""
+    for k in keys:
+        if k and (retry := limiter.hit(f"{bucket}:{k}", LIMITS[bucket], WINDOW)): _deny(retry)
+    if ip and (retry := limiter.hit(f"net:{bucket}:{net(ip)}", NET_LIMITS[bucket], WINDOW)): _deny(retry)
 
 # ---------- write buckets: (per-user limit, per-IP limit, window seconds) ----------
 # Per-IP limits are higher because many users can share one IP (carrier NAT, offices).

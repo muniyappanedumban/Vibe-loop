@@ -281,3 +281,15 @@ def test_non_media_files_download_as_attachment(client, riya):
     exe = client.post("/uploads", headers=riya, json={"filename": "x.exe", "size": 10}); assert exe.status_code == 415
     sid = client.post("/uploads", headers=riya, json={"filename": "fake.pdf", "size": 10}).json()["uploadId"]
     assert client.put(f"/uploads/{sid}/chunk?offset=0", headers={**riya, "Content-Type": "application/octet-stream"}, content=b"MZ\x90\x00binary").status_code == 415
+
+def test_browsers_may_send_every_header_the_clients_use(client):
+    """The admin panel, the Ads Manager and the web app are on other addresses than the API: a header that isn't allowed blocks the whole call."""
+    import pathlib, re
+    root = pathlib.Path(__file__).resolve().parents[2]; used = {"authorization", "content-type"}
+    for d in ("admin/src", "web/src", "mobile/src"):
+        for f in (root / d).rglob("*.ts*"):
+            used |= {h.lower() for h in re.findall(r"""headers\[['"](X-[A-Za-z0-9-]+)['"]\]|['"](x-[a-z0-9-]+)['"]\s*:(?!\s*['"])""", f.read_text(errors="ignore")) for h in h if h}
+    assert "x-step-up" in used and "x-chunk-sha256" in used, used
+    for h in sorted(used):
+        r = client.options("/me", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": h})
+        assert r.status_code == 200, h

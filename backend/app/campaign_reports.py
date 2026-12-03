@@ -72,17 +72,18 @@ def extended(db: Session, c: A.Campaign) -> dict:
             "breakdownNote": f"Distinct viewers by their account's current state, city, language and latest sign-in device. Groups under {K_MIN} viewers are shown as \"other\"."}
 
 def to_csv(r: dict) -> str:
-    f = io.StringIO(); w = csv.writer(f)
-    w.writerow(["campaign", r["id"], r["name"]]); w.writerow([])
-    w.writerow(["day", "impressions", "clicks", "views", "completions", "spend_paise"])
-    for d in r["byDay"]: w.writerow([d["day"], d["impressions"], d["clicks"], d["views"], d["completions"], d["spend"]])
-    w.writerow([]); w.writerow(["metric", "value"])
-    for k in ("reach", "impressions", "clicks", "ctr", "views", "completions", "completionRate", "refunded"): w.writerow([k, r.get(k)])
-    w.writerow(["invalid_total", r["invalid"]["total"]])
-    for k, v in r["invalid"]["byReason"].items(): w.writerow([f"invalid_{k}", v])
+    from .csv_safe import row
+    f = io.StringIO(); w = csv.writer(f); put = lambda r: w.writerow(row(r))      # names and towns are typed by people
+    put(["campaign", r["id"], r["name"]]); put([])
+    put(["day", "impressions", "clicks", "views", "completions", "spend_paise"])
+    for d in r["byDay"]: put([d["day"], d["impressions"], d["clicks"], d["views"], d["completions"], d["spend"]])
+    put([]); put(["metric", "value"])
+    for k in ("reach", "impressions", "clicks", "ctr", "views", "completions", "completionRate", "refunded"): put([k, r.get(k)])
+    put(["invalid_total", r["invalid"]["total"]])
+    for k, v in r["invalid"]["byReason"].items(): put([f"invalid_{k}", v])
     for dim, rows in r["breakdowns"].items():
-        w.writerow([]); w.writerow([dim, "viewers"])
-        for x in rows: w.writerow([x["key"], x["viewers"]])
+        put([]); put([dim, "viewers"])
+        for x in rows: put([x["key"], x["viewers"]])
     return f.getvalue()
 
 

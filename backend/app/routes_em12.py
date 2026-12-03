@@ -18,7 +18,7 @@ router = APIRouter()
 
 @router.get("/handles/check")
 def check_handle(req: Request, h: str = Query(min_length=1, max_length=40), db: Session = Depends(get_db)):
-    enforce("handle_check", req.client.host if req.client else "")
+    from .ratelimit import client_ip; enforce("handle_check", ip=client_ip(req))
     p = handle_problem(db, h)
     if p and p[1] == TAKEN and "handle" in __import__("app.signup_proof", fromlist=["begun_again"]).begun_again(db, req, h): p = None      # their own sign-up, left halfway
     return {"handle": "@" + bare_handle(h), "available": p is None, "reason": p[1] if p else None}

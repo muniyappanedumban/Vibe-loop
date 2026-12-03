@@ -95,7 +95,7 @@ class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pa
 @router.post("/me/email/change/start")
 def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .config import DEMO_OTP
-    enforce("otp_request", u.id, client_ip(req))
+    enforce("otp_request", u.id, ip=client_ip(req))
     new = b.newEmail.strip().lower(); now = M.now_ms()
     if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
     from .signup_proof import room
@@ -120,7 +120,7 @@ class ConfirmIn(BaseModel):
 
 @router.post("/me/email/change/confirm")
 def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    enforce("otp_verify", u.id, client_ip(req))
+    enforce("otp_verify", u.id, ip=client_ip(req))
     # the new address and this person first (as strip, the sign-up and own_email do), then the row: of two confirms with the same codes the second finds the change already made
     from .signup_proof import hold
     first = _kv(db, "email_change", u.id); to = first.value.get("newEmail") if first and isinstance(first.value, dict) else None
@@ -170,7 +170,7 @@ class RecoveryIn(BaseModel):
 
 @router.post("/account-recovery")
 def recovery_request(b: RecoveryIn, req: Request, db: Session = Depends(get_db)):
-    enforce("appeal", "recovery:" + client_ip(req))
+    enforce("recovery", ip=client_ip(req))
     from .v2common import find_by_handle
     from .routes_speakup import new_code
     u = find_by_handle(db, b.handle)

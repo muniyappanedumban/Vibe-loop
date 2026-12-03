@@ -158,7 +158,7 @@ def enter(b: TryIn, req: Request, u: M.User = Depends(current_user), db: Session
     """Called by the app's lock screen with the PIN that was typed. The answer is the same whatever happens."""
     _on(db, u)
     from .ratelimit import enforce, client_ip
-    enforce("mfa_verify", "duress:" + u.id, client_ip(req))
+    enforce("mfa_verify", "duress:" + u.id, ip=client_ip(req))
     row = db.get(M.KV, (NS, u.id)); v = (row.value or {}) if row else {}
     salt = bytes.fromhex(v["salt"]) if v.get("salt") else _DUMMY_SALT
     want = bytes.fromhex(v["hash"]) if v.get("hash") else b"\0" * 32

@@ -81,7 +81,7 @@ def end_by_code(b: EndIn, req: Request, db: Session = Depends(get_db)):
     proves and its push messages; it never renews, and token version, expiry, suspension and a planned deletion aren't asked: ending is always allowed."""
     from .ratelimit import enforce, client_ip
     sid, _, secret = b.endCode.partition("."); sid = sid[:40]
-    enforce("session_end", client_ip(req)); enforce("session_end_one", hashlib.sha256(sid.encode()).hexdigest())
+    enforce("session_end", ip=client_ip(req)); enforce("session_end_one", hashlib.sha256(sid.encode()).hexdigest())
     k = db.get(M.KV, (NS, sid)); who = str((k.value or {}).get("uid") or "") if k and isinstance(k.value, dict) else ""
     db.execute(select(M.User.id).where(M.User.id == who).with_for_update(read=True, key_share=True))   # the person first, as an erasure takes them; then their sign-in
     r = db.get(M.KV, (NS, sid), with_for_update=True, populate_existing=True); v = r.value if r and isinstance(r.value, dict) else {}
@@ -114,7 +114,7 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, sid), with_for_update=True)
     if not r: raise bad
     v = dict(r.value or {}); s = db.get(M.AuthSession, sid); u = db.get(M.User, v.get("uid", ""))
-    enforce("refresh", sid); enforce("refresh_ip", ip)      # not the limit of signing in: ten phones behind one address used it up for everybody there
+    enforce("refresh", sid, ip=ip)      # not the limit of signing in: ten phones behind one address used it up for everybody there
     def refused():
         """The same refusal for every reason. Only who proves to hold the CURRENT code of this very sign-in hears more: that the account is set to be deleted, and until when that can
         be cancelled (the phone keeps the unsent messages until then). "Deleted" is never said: nothing is left that could prove it."""

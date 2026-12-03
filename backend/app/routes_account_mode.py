@@ -103,7 +103,7 @@ def put_mode(b: ModeIn, req: Request, authorization: str = Header(default=""), u
         av = availability(db, u)[b.mode]
         if not av["ok"]: raise HTTPException(403, av["reason"])
         if RANK[b.mode] > RANK[cur["mode"]] or {b.mode, cur["mode"]} == {"professional", "organisation"}:
-            enforce("mfa_verify", u.id, client_ip(req))   # re-auth attempts are rate limited like 2FA
+            enforce("mfa_verify", u.id, ip=client_ip(req))   # re-auth attempts are rate limited like 2FA
             if not _fresh(db, u, authorization, b.password, b.totp):
                 from .routes_security import ONCE
                 raise HTTPException(401, "Confirm it's you: enter your password or authenticator code to switch to this account type" + (f". {ONCE}" if b.totp else ""))

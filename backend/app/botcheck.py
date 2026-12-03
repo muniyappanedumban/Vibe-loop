@@ -41,7 +41,7 @@ def leading_zero_bits(h: bytes) -> int:
 
 @router.get("/auth/challenge")
 def challenge(req: Request, db: Session = Depends(get_db)):
-    enforce("otp_request", "pow:" + client_ip(req))
+    enforce("pow", ip=client_ip(req))
     on, bits = _on(db)
     cid, salt, exp = secrets.token_hex(8), secrets.token_hex(8), int(time.time()) + TTL
     return {"required": on, "id": cid, "salt": salt, "bits": bits, "exp": exp, "sig": _sig(cid, salt, bits, exp), "expiresIn": TTL}
