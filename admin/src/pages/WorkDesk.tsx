@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { ApiError, api, useApi } from '../api';
+import { LoopSessionReview } from './LoopSessionReview';
 import { decisionBody, decisionProblem, isStale, questionLines, REASON_MAX, type HeldForm } from '../leadReview';
 
 type Org = { legal?: Record<string, string> | null; orgId: string; name: string; businessStatus: string; seats?: number; members: number; verification: { status?: string; at?: number; note?: string; evidence?: string[] } };
@@ -94,6 +95,6 @@ export function WorkDesk() {
         {forms && !forms.length ? <tr><td colSpan={5} className="muted small">Nothing waiting.</td></tr> : null}
       </tbody></table>
     </Card>
-    <Jobs />
+    <Jobs /><LoopSessionReview />
   </div>;
 }
