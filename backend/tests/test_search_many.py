@@ -34,3 +34,10 @@ def test_hidden_in_hush_is_for_friends(client, riya):
     assert "hd1" not in got(riya)
     with SessionLocal() as db: db.add(M.Friend(user_id="usr_riya", friend_id="hd1")); db.commit()
     assert "hd1" in got(riya) and "hd1" not in got(login(client, "u1@demo.vibeloop.app"))
+
+
+def test_the_website_finds_the_exact_name_among_many_who_did_not_choose_it(client):
+    yes = {"social": {"privacy": {"searchEngines": True}}}
+    _people(*((f"wb{i}", f"Kaveri {i}", {}) for i in range(80)), ("wb_yes", "Kaveri", yes))
+    h = client.get("/_site/search?q=kaveri").text
+    assert "/@wb_yes" in h and "/@wb1" not in h
