@@ -42,3 +42,17 @@ def test_notification_types(client, riya, expo):
     client.post("/push/token", headers=riya, json={"token": "ExponentPushToken[riya]", "platform": "android"})
     n = len(expo); push._send(uid(client, riya), "comment", "c", "b", {}); assert len(expo) == n        # comment pushes off
     push._send(uid(client, riya), "follow", "f", "b", {}); assert len(expo) == n + 1                    # others still on
+
+def test_a_delivered_push_still_counts(client, admin, riya, expo):
+    """About 20 seconds later "sent" becomes "delivered": the limits and the statistics must still see it."""
+    client.post("/push/token", headers=riya, json={"token": "ExponentPushToken[riya]", "platform": "android"}); me = uid(client, riya)
+    def after(send):
+        send()
+        with SessionLocal() as db: n = db.query(M.PushSend).filter_by(user_id=me, status="sent").update({"status": "delivered"}); db.commit(); return n
+    cfg(client, admin, {"limits": {"pushDailyCapSocial": 1}})
+    assert after(lambda: push._send(me, "comment", "a", "b", {})) == 1 and after(lambda: push._send(me, "comment", "a", "b", {})) == 0
+    cfg(client, admin, {"limits": {"pushDailyCapSocial": 0}})
+    assert client.put("/me/push-prefs", headers=riya, json={"budgetPerHour": 1}).status_code == 200
+    assert after(lambda: push._send(me, "message", "a", "b", {})) == 0      # the hour's one push went out already
+    d = client.get("/admin/push/stats", headers=admin).json(); assert d["last24h"]["sent"] >= 1 and d["last24h"]["delivered"] >= 1 and d["last24h"]["heldBack"] >= 1
+    assert [r["ok"] for r in d["recent"] if r["userId"] == me and r["status"] == "delivered"] == [True]
