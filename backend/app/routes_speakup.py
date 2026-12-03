@@ -28,9 +28,9 @@ TARGETS = ("user", "post", "message", "product", "hood", "none")
 #   visible(db, u, id) → bool                                   the reporter may only report what they can see (IDOR)
 #   remove(db, id)     → str | None                             "remove_content" action; None = not removable here
 REPORT_TARGETS: dict = {}
-def register_target(kind: str, info, visible, remove=None):
+def register_target(kind: str, info, visible, remove=None, others_only: bool = False):      # others_only: staff can't act on their own report about it
     assert 1 <= len(kind) <= 10 and kind not in TARGETS
-    REPORT_TARGETS[kind] = {"info": info, "visible": visible, "remove": remove}
+    REPORT_TARGETS[kind] = {"info": info, "visible": visible, "remove": remove, "others_only": others_only}
 def target_types() -> tuple: return TARGETS + tuple(REPORT_TARGETS)
 ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery") + ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback") + ("refund",)  # + EM-07 support categories; refund: payer refund requests (refund_requests.py)
 STATUSES = ("open", "reviewing", "actioned", "closed", "assigned", "waiting", "internal", "escalated", "reopened")  # EM-07 adds the last five
@@ -261,6 +261,9 @@ class TicketPatch(BaseModel):
     action: Literal["warn", "remove_content", "suspend_user"] | None = None; message: str = Field(default="", max_length=300)  # message → reporter (optional)
 
 def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
+    if (rt := REPORT_TARGETS.get(t.target_type)) and rt.get("others_only") and t.reporter_id == a.id:
+        audit(db, a.handle, "speakup.own_refused", f"{t.code} {action}"); db.commit()
+        raise HTTPException(403, "Somebody else has to act on a report you filed yourself")
     info = target_info(db, t)
     if not info: raise HTTPException(400, "This ticket has no actionable target")
     uid = info["userId"]
