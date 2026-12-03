@@ -21,12 +21,12 @@ def test_private_chats(client, riya, admin):
     assert any(a["action"] == "recovered" for a in client.get("/me/private", headers=riya).json()["audit"])
 
 def test_whatever_shows_the_words_or_files_asks_too(client, riya):
-    """The export, the media list, a group's files, the Memory Jar and voice notes ask as reading does. Without a PIN: as before."""
+    """The export, the media list, a group's files and whatever the chat's add-ons keep ask as reading does. Without a PIN: as before."""
     cid = "cv_pcgrp"
     with SessionLocal() as db: db.add(M.Conv(id=cid, title="Pin", group=True, members=["usr_riya", "u1"], created_by="usr_riya", state={"usr_riya": {"locked": True}})); db.commit()
-    paths = [f"/conv/{cid}/messages", f"/conv/{cid}/export.pdf", f"/conv/{cid}/media", f"/conv/{cid}/group/files", f"/addons/b8/convs/{cid}/jar", f"/addons/b8/convs/{cid}/jar/candidates", f"/addons/b14/convs/{cid}/voice-notes", "/me/hush-export"]
+    paths = [f"/conv/{cid}/messages", f"/conv/{cid}/export.pdf", f"/conv/{cid}/media", f"/conv/{cid}/group/files", f"/addons/b8/convs/{cid}/jar", f"/addons/b8/convs/{cid}/jar/candidates", f"/addons/b14/convs/{cid}/voice-notes", f"/addons/b7/convs/{cid}/chores", f"/addons/b8/convs/{cid}/notes", f"/conv/{cid}/group/extras", f"/conv/{cid}/planned", "/me/hush-export"]
     ask = lambda h: {p: client.get(p, headers=h).status_code for p in paths}   # noqa: E731
-    before = ask(riya); assert 423 not in before.values() and list(before.values()).count(200) >= 7, before
+    before = ask(riya); assert 423 not in before.values() and list(before.values()).count(200) >= 11, before
     code = client.put("/me/private", json={"pin": "4821"}, headers=riya).json()["recoveryCode"]
     try:
         assert set(ask(riya).values()) == {423}, ask(riya)

@@ -101,7 +101,8 @@ def _game_on(db: Session, u: M.User, game: str):
 
 def _conv(db: Session, cid: str, u: M.User) -> M.Conv:
     from .routes_chat import get_conv
-    return get_conv(db, cid, u)
+    from .private_chats import reading
+    c = get_conv(db, cid, u); reading(db, u, c); return c
 
 
 def game_json(g: M.GameSession, me: M.User) -> dict:

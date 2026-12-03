@@ -536,7 +536,8 @@ def report_to_admins(cid: str, b: GroupReportIn, u: M.User = Depends(current_use
 
 @router.get("/conv/{cid}/group/reports")
 def admin_reports(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = group(db, cid, u); need_admin(c, u)
+    from .private_chats import reading
+    c = group(db, cid, u); need_admin(c, u); reading(db, u, c)
     rows = [r for r in reversed(((c.state or {}).get(G) or {}).get("reports") or []) if not r.get("done")]
     msgs = {m.id: m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.id.in_([r["messageId"] for r in rows])))} if rows else {}
     out_rows = []

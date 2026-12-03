@@ -35,8 +35,12 @@ def is_locked(db, u, conv: M.Conv) -> bool: return active(db, u) and bool(((conv
 def unlocked(db, u, token: str) -> bool:
     c = cfg(u); un = c.get("unlock") or {}
     return bool(token) and un.get("until", 0) > now_ms() and secrets.compare_digest(un.get("hash", ""), _h(token))
-def guard(db, u, conv, token):
-    if is_locked(db, u, conv) and not unlocked(db, u, token): raise HTTPException(423, "This chat is locked")
+def shut(db, u, conv) -> bool:
+    from .v2common import UNLOCK
+    return is_locked(db, u, conv) and not unlocked(db, u, UNLOCK.get())
+def reading(db, u, conv):
+    """The ONE question before anything of a chat is shown or changed (its messages, files, notes, plans, polls, games): locked with the PIN, it needs the unlock."""
+    if shut(db, u, conv): raise HTTPException(423, "This chat is locked")
 def hide_entry(db, u, token) -> bool: return active(db, u) and cfg(u)["hideEntry"] and on(db, "hidden") and not unlocked(db, u, token)
 def search_locked(db, u, token) -> bool: return not active(db, u) or (on(db, "search") and unlocked(db, u, token))
 def no_preview(db, u, conv) -> bool: return is_locked(db, u, conv) and cfg(u)["privateNotif"] and on(db, "notif")

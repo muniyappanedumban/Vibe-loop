@@ -4,7 +4,7 @@ and curated slow mode + group reports (PR #428). Nothing here repeats those. Add
 keyword filter, timed mute, temporary restriction,
 private moderator notes and a moderation log. Extras live in kv ns "group_meta" (no migration)."""
 import copy, re, time
-from fastapi import APIRouter, Depends, HTTPException, Body, Header
+from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -43,7 +43,8 @@ def check_send(db, c: M.Conv, u: M.User, text: str | None, encrypted: bool):
 
 @router.get("/conv/{cid}/group/extras")
 def extras(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    RG = _g(); c = RG.group(db, cid, u); d = meta(db, cid); t = now_ms(); adm = RG.role(c, u.id) in ("owner", "admin")
+    from .private_chats import reading
+    RG = _g(); c = RG.group(db, cid, u); reading(db, u, c); d = meta(db, cid); t = now_ms(); adm = RG.role(c, u.id) in ("owner", "admin")
     out = {"labels": d["labels"] if on(db, 29, G["labels"]) else {}, "muted": {k: v for k, v in d["muted"].items() if v > t},
            "restricted": {k: v for k, v in d["restricted"].items() if v > t}}
     if adm: out |= {"keywords": d["keywords"], "notes": d["notes"] if on(db, 30, MOD["notes"]) else {}}
@@ -83,10 +84,10 @@ def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
     save(db, cid, d); db.commit(); return extras(cid, u, db)
 
 @router.get("/conv/{cid}/group/files")
-def files(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+def files(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = _g().group(db, cid, u); need(db, 29, G["files"])
     from .routes_chat import live_filter
-    from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)
+    from .private_chats import reading; reading(db, u, c)
     from .routes_media import signed_attachment
     # As the chat's own media list: nothing that is opened once (Zaps too), has faded, isn't sent yet, is encrypted, or was hidden by this person. Each of these links opens the file.
     hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])

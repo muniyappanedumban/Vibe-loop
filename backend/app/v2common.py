@@ -57,6 +57,7 @@ def ghost_now(u: M.User) -> bool:
 
 # v4: per-request viewer context (set by RequestContextMiddleware) → module-appropriate avatar + reciprocal last-seen
 from contextvars import ContextVar
+UNLOCK: ContextVar[str] = ContextVar("vl_chat_unlock", default="")  # the private-chat PIN's token (X-Private-Unlock) of the request being answered
 METHOD: ContextVar[str] = ContextVar("vl_method", default="GET")  # of the request being answered
 VIEWER: ContextVar[dict | None] = ContextVar("vl_viewer", default=None)  # {"id", "lsv"} of the signed-in caller
 MODULE: ContextVar[str] = ContextVar("vl_module", default="social")
