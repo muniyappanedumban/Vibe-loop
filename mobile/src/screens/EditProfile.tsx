@@ -1,4 +1,5 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
+import { HomeDistrict } from '../components/HomeDistrict';
 import { t as $t } from '../lib/config';
 import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
@@ -111,6 +112,7 @@ export function EditProfile({ navigation, route }: any) {
       <Card>
         <Text style={T.tiny}>{$t("app.screens.EditProfile.state_optional_for_local_hoods_promos_ta", "STATE (OPTIONAL · for local Hoods & promos · tap again to clear)")}</Text>
         <StatePicker value={f.state} onChange={state => setF({ ...f, state })} />
+        <HomeDistrict state={f.state ?? ''} />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="lastseen" index={6} title={$t("app.screens.EditProfile.last_seen", "Last seen")} summary={f.last_seen_visible ? 'On' : 'Off'}>
