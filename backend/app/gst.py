@@ -61,16 +61,15 @@ def keep_seller(db: Session, ref: str) -> None:
     db.execute(insert(M.KV).values(ns=SELLER_NS, key=ref[:80], value=seller_now(db)).on_conflict_do_nothing(index_elements=["ns", "key"]))
 
 
-def freeze_sellers(db: Session) -> int:
+def freeze_sellers(db: Session) -> None:
     """Before the seller changes: every document that has no seller written down yet gets today's seller (insert-ignore, in batches), so the
-    change never reprints an older invoice, credit note or receipt (vibeloop2 MED). Two INSERT … SELECT statements. Returns how many were written."""
+    change never reprints an older invoice, credit note or receipt (vibeloop2 MED). Two INSERT … SELECT statements."""
     import json
     from sqlalchemy import text
-    now = json.dumps(seller_now(db)); n = 0
+    now = json.dumps(seller_now(db))
     for q in ("SELECT left(ref, 80) FROM tax_snapshots", "SELECT left('adinv:' || advertiser_id || ':' || month, 80) FROM ad_invoices"):   # in SQL: no ref list in Python (vibeloop2 LOW)
-        n += db.execute(text(f"INSERT INTO kv (ns, key, value) SELECT :ns, k.r, CAST(:v AS JSON) FROM ({q}) AS k(r) ON CONFLICT (ns, key) DO NOTHING"),
-                        {"ns": SELLER_NS, "v": now}).rowcount or 0
-    return n
+        db.execute(text(f"INSERT INTO kv (ns, key, value) SELECT :ns, k.r, CAST(:v AS JSON) FROM ({q}) AS k(r) ON CONFLICT (ns, key) DO NOTHING"),
+                   {"ns": SELLER_NS, "v": now})
 
 
 def seller_for(db: Session, ref: str) -> dict:
