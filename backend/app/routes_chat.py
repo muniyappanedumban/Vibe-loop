@@ -391,11 +391,9 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
         sender = db.get(M.User, m.sender)
         from .realtime import feature
         if online and sender and feature(db, sender, "readReceipts"):
-            now = M.now_ms()
-            have = set(db.scalars(select(M.MessageReceipt.user_id).where(M.MessageReceipt.message_id == m.id)))
-            for i in online:
-                if i not in have: db.add(M.MessageReceipt(message_id=m.id, user_id=i, delivered_at=now))
-            db.commit()
+            from sqlalchemy.dialects.postgresql import insert
+            now = M.now_ms()      # a phone that fetches the chat right now writes the same row (receipts.mark_delivered_ids): that must not stop the message
+            db.execute(insert(M.MessageReceipt).values([{"message_id": m.id, "user_id": i, "delivered_at": now} for i in sorted(online)]).on_conflict_do_nothing()); db.commit()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(c.members or [""])))}; same: dict[str, tuple[dict, list]] = {}
     for i in c.members:
         if viewer := users.get(i):
