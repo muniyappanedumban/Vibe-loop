@@ -1,4 +1,5 @@
 import { inkOn } from '../../lib/contrast';
+import { confirm } from '../../lib/dialog';
 import { colourName } from '../../lib/colourName';
 import { TownJoin } from '../TownJoin';
 import { t as $t } from '../../lib/config';
@@ -247,6 +248,10 @@ export function TownRoom({ route, navigation }: any) {
   if (!t && shut) return <View style={{ flex: 1 }}><TownJoin id={id} code={code} show={show} onIn={open} />{toast}</View>;
   if (!t) return <CScreen><CHeader title={$t("app.chat.screens.People.town", "Town")} />{no ? <><Text style={ct.small} accessibilityRole="alert">{no}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={open} /></> : <Text style={ct.small}>{$t("app.chat.screens.People.loading", "Loading…")}</Text>}</CScreen>;
   const admin = t.role === 'owner' || t.role === 'admin'; const isMod = admin || t.role === 'moderator'; const msgs = ch ? st.townMsgs[`${id}/${ch}`] ?? [] : [];
+  const endCode = async () => {
+    if (!await confirm({ title: $t("app.chat.screens.People.end_code_ask", "End this invite code?"), message: $t("app.chat.screens.People.end_code_why", "Nobody can join with it any more. You can make a new one at any time."), ok: $t("app.chat.screens.People.end_code", "End this code"), destructive: true })) return;
+    call('POST', `/towns/${id}/invite`, { revoke: true }).then(() => chat.town(id)).then(() => show($t("app.chat.screens.People.code_ended", "The code has ended"))).catch((e: any) => show(e?.status ? e.message : $t("app.chat.screens.People.code_unsure", "We couldn’t confirm that the code was ended. It may still work: please try again."), true));
+  };
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} />
@@ -271,6 +276,7 @@ export function TownRoom({ route, navigation }: any) {
           {watchOn ? <HoodRules tid={id} t={t} show={show} /> : null}
           {require('../../lib/config').feature('regionalCommunities') ? <CRow icon="pin" title={$t("app.chat.screens.People.hood_region", "Hood region")} sub={$t("app.chat.screens.People.tag_a_state_so_people_nearby_can_find_th", "Tag a state so people nearby can find this Hood")} right={<CBtn small kind="ghost" title={$t("app.chat.screens.People.set", "Set")} onPress={() => navigation.navigate('RegionalHoods', { townId: id })} />} /> : null}
           <CRow icon="link" title={t.invite ? `Invite code: ${t.invite}` : 'No invite code yet'} sub={$t("app.chat.screens.People.rotating_revokes_the_old_code", "Rotating revokes the old code")} right={<CBtn small kind="ghost" title={t.invite ? 'Rotate' : 'Create'} onPress={() => chat.townInvite(id).then(() => show('Invite code updated')).catch(e => show(e.message, true))} />} />
+          {t.invite ? <CBtn small kind="ghost" title={$t("app.chat.screens.People.end_code", "End this code")} onPress={endCode} /> : null}
           <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.new_topic_room_name", "New topic room name")} value={newCh} onChangeText={setNewCh} /></View><CBtn small title={$t("app.chat.screens.People.add_room", "Add room")} kind="ink" style={{ height: 50 }} onPress={() => newCh.trim() && chat.townChannel(id, newCh.trim()).then(() => setNewCh('')).catch(e => show(e.message, true))} /></View>
         </CCard>) : null}
       {t.role && t.role !== 'owner' ? <CBtn kind="ghost" title={$t("app.chat.screens.People.leave_hood", "Leave Hood")} icon="close" style={{ marginTop: S.md }} onPress={() => chat.leaveTown(id).then(() => show('Left town')).catch(e => show(e.message, true))} /> : null}
