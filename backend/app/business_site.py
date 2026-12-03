@@ -32,6 +32,12 @@ def businesses(uid: str):
     return (select(A.Advertiser, GSTIN).join(ORG, and_(ORG.ns == "org", ORG.key == A.Advertiser.id)).join(M.User, M.User.id == A.Advertiser.owner_id)
             .where(ORG.value[("verification", "status")].as_string() == "verified", A.Advertiser.status.not_in(("suspended", "rejected")), M.User.suspended == False, away_sql(A.Advertiser.owner_id, uid)))  # noqa: E712
 
+def one(db: Session, u: M.User, oid: str) -> A.Advertiser:
+    """This business, if this person may see it: 404 otherwise, also across a block and while its owner is leaving."""
+    r = db.execute(businesses(u.id).where(A.Advertiser.id == oid)).first()
+    if not r: raise HTTPException(404, "Company not found")
+    return r[0]
+
 def card(a: A.Advertiser, gstin: str | None) -> dict: return {"id": a.id, "name": a.business_name, "category": a.category, "state": STATE.get((gstin or "")[:2])}
 
 def live(now: int): return and_(M.KV.ns == UPD, kv_ms("at") > now - KEEP, or_(M.KV.value["validUntil"].as_string().is_(None), kv_ms("validUntil") > now))

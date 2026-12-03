@@ -37,8 +37,14 @@ def test_trending_feedback_and_admin_stats(client, admin, riya):
     for email in ("riya@vibeloop.app", "u3@demo.vibeloop.app", "u4@demo.vibeloop.app", "u5@demo.vibeloop.app"):
         client.get("/search/v3?q=zoya", headers=login(client, email))
     client.get("/search/v3?q=nothingmatcheshere", headers=riya)
-    tr = client.get("/search/trending", headers=riya).json(); assert tr[0] == {"q": "zoya", "people": 4}
-    assert all(t["q"] != "nothingmatcheshere" for t in tr)  # zero-result queries never trend
+    # Everybody sees what trends: 50 people at least, with results, and never a private person's name (searched for by a whole school, say).
+    with SessionLocal() as db:
+        from app.search_ux import SearchLog
+        from app import models as M
+        name = db.get(M.User, "u3").name.lower(); db.get(M.User, "u3").verified = False
+        db.add_all([SearchLog(module="glow", q=q, who=f"p{i}", results=r) for q, n, r in (("monsoon recipes", 51, 3), ("too few", 49, 3), ("no results", 60, 0), (name, 60, 3), (f"{name} class 10", 60, 3), ("9876543210", 60, 3)) for i in range(n)]); db.commit()
+    assert client.get("/search/trending", headers=riya).json() == [{"q": "monsoon recipes", "people": 51}]
+    with SessionLocal() as db: db.query(SearchLog).filter(SearchLog.who.like("p%")).delete(); db.commit()
     assert client.post("/search/feedback", json={"q": "zoya", "kind": "wrong", "note": "expected the cafe"}, headers=riya).json()["ok"]
     st = client.get("/admin/search/stats", headers=admin).json()
     assert st["searches"] == 5 and st["zeroResultRate"] == 0.2 and st["zeroResultQueries"][0]["q"] == "nothingmatcheshere" and st["latencyMs"]["p50"] is not None

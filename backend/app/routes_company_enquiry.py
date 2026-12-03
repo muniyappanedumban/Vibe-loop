@@ -31,10 +31,10 @@ class StatusIn(BaseModel): status: str = Field(pattern="^(open|replied|closed)$"
 
 
 def _rows(db: Session, oid: str):
-    return db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{oid}:%"))).all()
+    return db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{oid}:", autoescape=True))).all()
 
 def prune(db: Session, oid: str | None = None) -> int:
-    q = select(M.KV).where(M.KV.ns == NS) if oid is None else select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{oid}:%"))
+    q = select(M.KV).where(M.KV.ns == NS) if oid is None else select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{oid}:", autoescape=True))
     old = [r for r in db.scalars(q) if (r.value or {}).get("at", 0) < M.now_ms() - KEEP_MS]
     for r in old: db.delete(r)
     return len(old)
@@ -42,18 +42,17 @@ def prune(db: Session, oid: str | None = None) -> int:
 
 @router.post("/companies/{oid}/enquiries")
 def send(oid: str, b: EnquiryIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from . import models_ads as A
+    from .adult import need_adult
+    from .business_site import one
+    from .routes_meetings import check_words
     from .routes_org import _org
-    from .routes_feed import blocked_ids
     from .routes_trust import assert_not_restricted
-    assert_not_restricted(u)
+    assert_not_restricted(u); need_adult(u, "Business enquiries are for adult accounts")
     enforce("appeal", "enquiry:" + u.id, ip=client_ip(req))
-    adv = db.get(A.Advertiser, oid); org = _org(db, oid) if adv else None
-    if not adv or org["verification"].get("status") != "verified" or adv.status == "suspended": raise HTTPException(404, "Company not found")
-    if u.suspended: raise HTTPException(403, "Not available while the account is restricted")
-    staff = [adv.owner_id, *org["members"]]
+    adv = one(db, u, oid); org = _org(db, oid)
     if adv.owner_id == u.id or u.id in org["members"]: raise HTTPException(400, "You're part of this organisation")
-    if adv.owner_id in blocked_ids(db, u): raise HTTPException(404, "Company not found")
+    check_words(b.subject, b.message)
+    db.get(M.User, u.id, with_for_update=True)      # several at once, one after the other: the limit below holds
     mine = [r for r in _rows(db, oid) if (r.value or {}).get("from") == u.id and r.value.get("status") == "open"]
     if len(mine) >= PER_SENDER_OPEN: raise HTTPException(429, "You already have open enquiries with this organisation — wait for a reply")
     eid = "enq_" + secrets.token_hex(5)
@@ -80,7 +79,9 @@ def inbox(status: str = "open", u: M.User = Depends(current_user), db: Session =
     adv, _, role = my_org(db, u); _need(role)
     if prune(db, adv.id): db.commit()
     items = [r.value for r in _rows(db, adv.id) if status == "all" or (r.value or {}).get("status") == status]
-    return {"items": [_view(db, v) for v in sorted(items, key=lambda x: -x["at"])]}
+    from .leaving import away_sql      # who left, is suspended or is blocked isn't shown
+    seen = set(db.scalars(select(M.User.id).where(M.User.id.in_({v["from"] for v in items}), M.User.suspended == False, away_sql(M.User.id, u.id)))) if items else set()  # noqa: E712
+    return {"items": [_view(db, v) for v in sorted(items, key=lambda x: -x["at"]) if v["from"] in seen]}
 
 
 @router.post("/org/enquiries/{eid}")
@@ -89,8 +90,8 @@ def set_status(eid: str, b: StatusIn, u: M.User = Depends(current_user), db: Ses
     adv, _, role = my_org(db, u); _need(role)
     r = db.get(M.KV, (NS, f"{adv.id}:{eid}"), with_for_update=True)
     if not r: raise HTTPException(404, "No such enquiry")
-    r.value = {**r.value, "status": b.status, "updatedAt": M.now_ms(), "updatedBy": u.handle}
-    if b.status == "replied":
+    was = r.value.get("status"); r.value = {**r.value, "status": b.status, "updatedAt": M.now_ms(), "updatedBy": u.handle}
+    if b.status == "replied" != was:      # told once
         db.add(M.Notice(user_id=r.value["from"], kind="system", title=f"{adv.business_name} replied to your enquiry", body=r.value["subject"][:120]))
     audit(db, u.handle, "org.enquiry_status", f"{eid} {b.status}"); db.commit()
     return _view(db, r.value)
