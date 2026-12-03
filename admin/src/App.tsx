@@ -234,7 +234,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   adspricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
-  adsdesk: 'finance.read',
+  adsdesk: 'finance.read|adreview.read',      // either one
   reach: 'marketing.read',
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
@@ -3059,7 +3059,7 @@ function Console() {
   useEffect(() => { const f = () => { health.reload(); ov.reload(); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [health.reload, ov.reload]);
   const me = getUser();
   const mp = useApi<MyPerms>('/admin/me/permissions');
-  const can = (k: string) => !PAGE_PERM[k] || !!mp.data?.perms.includes(PAGE_PERM[k]!);
+  const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(p => !!mp.data?.perms.includes(p));
   const pages = PAGES.filter(([k]) => can(k));
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
@@ -3084,7 +3084,7 @@ function Console() {
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <View /> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
+          : can(slug) ? <View /> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>

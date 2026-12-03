@@ -5,7 +5,7 @@ import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
-type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget: number; spent: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string };
+type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string };
 type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { url: string; kind: string }[]; status?: string; targeting: Record<string, unknown> };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
@@ -24,9 +24,10 @@ export function AdsDesk() {
   const totals = (all.data ?? []).reduce((a, c) => ({ spend: a.spend + (c.spent ?? 0), imp: a.imp + (c.impressions ?? 0), clicks: a.clicks + (c.clicks ?? 0), live: a.live + (c.status === 'active' ? 1 : 0), pending: a.pending + (c.status === 'pending' ? 1 : 0) }), { spend: 0, imp: 0, clicks: 0, live: 0, pending: 0 });
   const noteBox = (id: string) => <input aria-label="Note" placeholder="Note (needed to reject)" value={note[id] ?? ''} onChange={e => setNote(n => ({ ...n, [id]: e.target.value }))} style={{ minWidth: 160 }} />;
   const needNote = (id: string) => (note[id] ?? '').trim().length < 3;
+  const money = all.data?.[0]?.spent !== undefined;      // the server leaves money out for staff who only review ads
   return (
     <div className="grid">
-      <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
+      {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
         <div className="kpis">
           <Kpi label="Ad spend (all campaigns)" value={inr(totals.spend)} />
           <Kpi label="Impressions" value={totals.imp.toLocaleString('en-IN')} />
@@ -35,7 +36,7 @@ export function AdsDesk() {
           <Kpi label="Live / waiting" value={`${totals.live} / ${totals.pending}`} />
         </div>
         <p className="muted small">Spend is recognised as revenue when delivered (not at top-up). Monthly invoices: Finance → Refund Desk / invoices run.</p>
-      </Card>
+      </Card> : null}
       <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}
         {tab === 'campaigns' ? (<>
@@ -47,7 +48,7 @@ export function AdsDesk() {
                   <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill></td>
                   <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div>{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}</td>
                   <td className="small">{JSON.stringify(c.targeting ?? {})}<br />{(c.placements ?? []).join(', ')}</td>
-                  <td>{inr(c.spent)} / {inr(c.budget)}</td>
+                  <td>{c.budget === undefined ? '' : `${inr(c.spent)} / ${inr(c.budget)}`}</td>
                   <td className="small">{c.impressions} imp · {c.clicks} clicks{c.ctr != null ? ` · ${(c.ctr * 100).toFixed(2)}%` : ''}</td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     {c.status === 'pending' ? <>{noteBox(c.id)}
