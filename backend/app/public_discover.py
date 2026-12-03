@@ -12,6 +12,7 @@ from . import models as M, public_site as S
 from .adult import is_known_adult
 from .cache import cache
 from .db import get_db
+from .leaving import gone_for
 from .routes_onboarding import INTERESTS
 
 E, router, page, not_found = S.E, S.router, S.page, S.not_found
@@ -26,7 +27,7 @@ def discover_on(db: Session) -> bool: return on(db, "publicSite.discover")
 def embed_on(db: Session) -> bool: return on(db, "publicSite.embed")
 
 
-def shown(u: M.User | None) -> bool: return S._visible_user(u) and is_known_adult(u)
+def shown(u: M.User | None) -> bool: return not gone_for(None, u) and S._visible_user(u) and is_known_adult(u)      # gone_for: missing, suspended, erased or leaving
 
 
 def _ids(db: Session, key: str, q) -> list[str]:
