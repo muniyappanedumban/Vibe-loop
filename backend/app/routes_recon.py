@@ -8,7 +8,7 @@
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -48,6 +48,7 @@ class RefundIn(BaseModel):
     amount: int | None = Field(default=None, gt=0)  # None = full remaining amount
     reason: str = Field(default="", max_length=200)
     line: str | None = Field(default=None, max_length=120)  # "<sku code> <postId>:<item>": which media unlock this pays back
+    ticket: str | None = Field(default=None, max_length=40)  # the person's refund request this answers; closed together with the refund
 
 @router.get("/admin/money/orders/{oid}/media-lines")
 def order_media_lines(oid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -63,6 +64,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     o = locked(db, b.orderId)   # two requests at once: the second counts the first one's amount
     if not o: raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")
+    case = _RR.case_for(db, o, b.ticket) if b.ticket else None   # under the order's lock: one request is answered once
     remaining = o.amount - refunded_sum(db, o.id, LIVE)
     amount = b.amount or remaining
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
@@ -82,6 +84,8 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
     from .routes_advertisers import topup_refund; topup_refund(db, o, r, True, ask=True)
     credited = SC.paid_back(db, o, r)
+    case = case or (_RR.open_case(db, o) if amount == remaining else None)   # all of it paid back without opening the request: nothing is left to decide
+    if case: _RR.close(db, case, r, a.handle)
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
             "message": "Paid back in service credits. No money is sent." if credited else "Recorded. Return the money in the provider dashboard, then mark this refund processed with the provider refund id."}
@@ -113,8 +117,11 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             alert(db, o, "a refund completed on an order that was already charged back; the money may have gone back twice")
         if refunded_sum(db, o.id) >= o.amount and o.status == "paid":   # a chargeback stays a chargeback
             o.status = "refunded"
+            if (case := _RR.open_case(db, o)): _RR.close(db, case, r, by)   # refunds the server makes itself end here too
             if o.kind == "subscription":
-                for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
+                for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")):
+                    from .routes_subs import event
+                    s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by)
         if o.kind == "service":
             from . import price_book as PB; PB.on_refunded(db, o, r, o.status == "refunded")
         from .routes_earn import on_membership_back; on_membership_back(db, o)
@@ -278,15 +285,22 @@ def list_refunds(status: str | None = None, orderId: str | None = None, limit: i
 def _issue(kind: str, severity: str, order_id: str | None, detail: str) -> dict:
     return {"kind": kind, "severity": severity, "orderId": order_id, "detail": detail}
 
+MOST = 2000      # issues kept per run
+
 def ledger_check(db: Session) -> tuple[dict, list]:
     now = M.now_ms(); issues: list[dict] = []
-    orders = db.scalars(select(M.Order).where(~M.Order.note.startswith("demo"))).all()
-    processed: dict[str, int] = dict(db.execute(select(R.Refund.order_id, func.sum(R.Refund.amount)).where(R.Refund.status == "processed").group_by(R.Refund.order_id)).all())
+    # Only orders with something to say are read, the serious ones first; the database adds up the rest (there can be millions).
     from .models_ads import AdWalletEntry as W
-    taken = set(db.scalars(select(W.order_id).where(W.kind == "topup_back")))
-    subs = set(db.scalars(select(M.Subscription.order_id).where(M.Subscription.order_id.is_not(None))))
-    for o in orders:
-        ref = processed.get(o.id, 0)
+    O = M.Order; back = select(R.Refund.order_id, func.sum(R.Refund.amount).label("n")).where(R.Refund.status == "processed").group_by(R.Refund.order_id).subquery()
+    rf = func.coalesce(back.c.n, 0); done = O.status.in_(("paid", "refunded")); no_sub = and_(O.kind == "subscription", ~exists().where(M.Subscription.order_id == O.id))
+    in_wallet = and_(O.kind == "ad_topup", or_(rf > 0, O.status == "chargeback"), ~exists().where(W.order_id == O.id, W.kind == "topup_back"))
+    stale = and_(O.status == "created", O.at < now - STALE_MS); serious = or_(
+        and_(O.status.in_(("creating", "unknown")), O.at < now - 3_600_000), and_(done, or_(O.paid_at.is_(None), O.fee < 0, O.fee > O.amount, no_sub)), in_wallet,
+        rf > O.amount, and_(O.status == "refunded", rf < O.amount), and_(O.status == "paid", O.amount > 0, rf >= O.amount))
+    look = select(O, rf, no_sub, in_wallet).outerjoin(back, back.c.order_id == O.id).where(~O.note.startswith("demo"))
+    rows = db.execute(look.where(serious).order_by(O.at.desc()).limit(MOST)).all()
+    rows += db.execute(look.where(~serious, or_(stale, and_(done, O.test_mode.is_(True)))).order_by(O.at.desc()).limit(MOST - len(rows))).all() if len(rows) < MOST else []
+    for o, ref, lost, kept in rows:
         if o.status in ("creating", "unknown") and o.at < now - 3_600_000:
             issues.append(_issue("payment_unknown", "error", o.id, "The gateway never gave a clear answer: check it and use Recheck. The customer may have paid"))
         if o.status == "created" and o.at < now - STALE_MS:
@@ -294,9 +308,9 @@ def ledger_check(db: Session) -> tuple[dict, list]:
         if o.status in ("paid", "refunded"):
             if not o.paid_at: issues.append(_issue("paid_without_time", "warn", o.id, "Paid order has no paid_at"))
             if o.fee < 0 or o.fee > o.amount: issues.append(_issue("bad_fee", "error", o.id, f"Fee {o.fee} outside 0..{o.amount}"))
-            if o.kind == "subscription" and o.id not in subs: issues.append(_issue("subscription_missing", "error", o.id, "Paid subscription order has no subscription row"))
+            if lost: issues.append(_issue("subscription_missing", "error", o.id, "Paid subscription order has no subscription row"))
             if o.test_mode: issues.append(_issue("test_mode_paid", "info", o.id, "Paid in provider test mode — no real money"))
-        if o.kind == "ad_topup" and (ref or o.status == "chargeback") and o.id not in taken: issues.append(_issue("topup_refund_in_wallet", "error", o.id, "The money went back, but it is still in the ad wallet (from before this was taken out by itself)"))
+        if kept: issues.append(_issue("topup_refund_in_wallet", "error", o.id, "The money went back, but it is still in the ad wallet (from before this was taken out by itself)"))
         if ref > o.amount: issues.append(_issue("over_refunded", "error", o.id, f"Refunded {ref} > amount {o.amount}"))
         if o.status == "refunded" and ref < o.amount: issues.append(_issue("refund_status_mismatch", "error", o.id, f"Marked refunded but only {ref} of {o.amount} processed"))
         if o.status == "paid" and o.amount and ref >= o.amount: issues.append(_issue("refund_status_mismatch", "warn", o.id, "Fully refunded but still marked paid"))
@@ -305,12 +319,14 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     from . import journal
     issues += journal.integrity_issues(db)  # double-entry book: unbalanced entries, creator_payable vs sub-ledger
     tb = journal.trial_balance(db, include_test=True)
-    real = [o for o in orders if o.status in ("paid", "refunded") and not o.test_mode]
-    gross = sum(o.amount for o in real); refunds = sum(processed.get(o.id, 0) for o in real)
-    summary = {"orders": len(orders), "paidOrders": len(real), "gross": gross, "fees": sum(o.fee for o in real), "refunded": refunds,
+    count = db.scalar(select(func.count()).select_from(O).where(~O.note.startswith("demo"))) or 0
+    real, gross, fees, refunds = (int(x or 0) for x in db.execute(select(func.count(), func.sum(O.amount), func.sum(O.fee), func.sum(rf)).select_from(O).outerjoin(back, back.c.order_id == O.id)
+                                                                  .where(~O.note.startswith("demo"), done, O.test_mode.is_(False))).one())
+    summary = {"orders": count, "paidOrders": real, "gross": gross, "fees": fees, "refunded": refunds, "more": len(rows) >= MOST,
                "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.status == "requested")) or 0,
                "issues": len(issues), "errors": sum(1 for i in issues if i["severity"] == "error"), "currency": "INR",
-               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded."}
+               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded." + (" There are more issues than these: the counts are minimums." if len(rows) >= MOST else "")}
+    issues.sort(key=lambda i: ("error", "warn", "info").index(i["severity"]))      # a stored run keeps the first 2000
     return summary, issues
 
 def _save(db: Session, a: M.User, kind: str, summary: dict, issues: list) -> dict:

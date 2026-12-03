@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
 import { AdRefund } from './AdRefund';
 import { AdsControls } from './AdsControls';   // owner decision 28 Nov: every ad place on/off, Glow and Hush
+import { ReachStop } from './ReachStop';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string;
@@ -38,7 +39,7 @@ export function AdsDesk() {
   const money = all.data?.[0]?.spent !== undefined;      // the server leaves money out for staff who only review ads
   return (
     <div className="grid">
-      {money ? <AdsControls /> : null}
+      {money ? <><ReachStop /><AdsControls /></> : null}
       {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
         <div className="kpis">
           <Kpi label="Ad spend (all campaigns)" value={inr(totals.spend)} />

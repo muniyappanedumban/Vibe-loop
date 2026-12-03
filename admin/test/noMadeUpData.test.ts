@@ -14,5 +14,5 @@ test('no made-up staff, chart or flagged accounts', () => {
 test('only emergency stops are left on the Switchboard', () => assert.ok(DEFAULT_FLAGS.length && DEFAULT_FLAGS.every(f => f.kill)));
 test('the feature catalogue is out of the menu, the guides and the address bar', () => {
   assert.deepEqual([...HIDDEN_PAGES], ['features']);
-  assert.equal(app.match(/!HIDDEN_PAGES\.includes/g)?.length, 3);
+  assert.equal(app.match(/!HIDDEN_PAGES\.includes/g)?.length, 4);
 });

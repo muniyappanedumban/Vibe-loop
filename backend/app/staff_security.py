@@ -27,8 +27,10 @@ router = APIRouter()
 from .stepup import require_step_up as _stepup   # EM-19-031: re-confirm identity before role / scope / break-glass changes
 SCOPE_NS, BG_NS = "staff_scope", "breakglass"
 BG_MAX_MIN = 60
-HUSH_PATHS = ("/admin/chat", "/admin/conv", "/admin/calls", "/admin/e2ee", "/admin/hush", "/admin/channels", "/admin/towns", "/admin/moods")
-GLOW_PATHS = ("/admin/posts", "/admin/feed", "/admin/flicks", "/admin/blinks", "/admin/sparks", "/admin/glow", "/admin/sounds", "/admin/ranking", "/admin/trends")
+# The part after /admin/, whole: "feed" must not cover "feedback". Hush has no ads, business promotion or creator money, so those are Glow's. Both sides: promotions (they show in Hush too), competitions (chat games), worthit, reach (the emergency stop).
+HUSH_AREAS = set("chat chats chat-stats conv conversations calls e2ee hush channels towns moods orbit".split())
+GLOW_AREAS = set("""posts feed flicks blinks sparks glow sounds ranking trends scheduled-posts post-links live ads ad-campaigns advertisers boosts creators earn monetization
+ lead-forms leads store colorday moments cheers asks""".split())
 
 
 def _setting(db: Session, key: str):
@@ -244,10 +246,9 @@ def report_in_zones(zones: list[str]):
     return M.Report.target.in_(near) | M.Report.target.in_(select(M.Post.id).where(M.Post.author_id.in_(near)))
 
 def _module_of(path: str, query_module: str | None) -> str | None:
-    if query_module in ("hush", "glow"): return query_module
-    if path.startswith(HUSH_PATHS): return "hush"
-    if path.startswith(GLOW_PATHS): return "glow"
-    return None
+    """The side of the address; ?module= counts only where the address has none."""
+    area = (path.split("/") + ["", "", ""])[2] if path.startswith("/admin/") else ""
+    return "hush" if area in HUSH_AREAS else "glow" if area in GLOW_AREAS else query_module if query_module in ("hush", "glow") else None
 
 def _ip_ok(ip: str, allow: str) -> bool:
     nets = [x.strip() for x in (allow or "").split(",") if x.strip()]
@@ -306,8 +307,9 @@ def enforce_staff(db: Session, u: M.User, request: Request):
         raise HTTPException(403, "The admin console isn't available from this network")
     sc = scope(db, u.id)
     from .route_path import route_path
-    mod = _module_of(route_path(request.scope), request.query_params.get("module"))
-    if sc["modules"] and mod and mod not in sc["modules"]: raise HTTPException(403, f"Your admin access doesn't cover {mod.capitalize()}")
+    asked = request.query_params.get("module")
+    for mod in (_module_of(route_path(request.scope), asked), _module_of("", asked)):      # both the address and the query must be allowed
+        if sc["modules"] and mod and mod not in sc["modules"]: raise HTTPException(403, f"Your admin access doesn't cover {mod.capitalize()}")
     z = request.query_params.get("zone") or request.query_params.get("state")
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")
     if sc["zones"] and route_path(request.scope).startswith("/admin/kv/") and request.path_params.get("ns") not in SETTINGS_KV:

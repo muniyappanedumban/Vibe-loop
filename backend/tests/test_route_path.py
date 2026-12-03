@@ -22,8 +22,8 @@ def test_without_root_path(): s = scope("/admin/x"); s.pop("root_path"); assert 
 def test_the_action_of_a_staff_request(method, path, want, host): assert perms.action_of(Request(scope(path, method, host))) == want
 @pytest.mark.parametrize("host", [b"api.example.test", b"x/posts?"])
 def test_the_module_of_a_staff_request(host):
-    for names, mod in ((staff_security.HUSH_PATHS, "hush"), (staff_security.GLOW_PATHS, "glow")):
-        for p in names: assert staff_security._module_of(route_path(scope(p + "/x", host=host)), None) == mod, p
+    for names, mod in ((staff_security.HUSH_AREAS, "hush"), (staff_security.GLOW_AREAS, "glow")):
+        for p in names: assert staff_security._module_of(route_path(scope(f"/admin/{p}/x", host=host)), None) == mod, p
 @pytest.mark.parametrize("host", ["testserver", "x/posts?", "x/posts#"])
 def test_a_delete_in_the_admin_is_asked_about_whatever_the_host(client, admin, monkeypatch, host):
     """The guard itself: it must get past its path check. (Some servers refuse such a Host before the app: then it never gets here.)"""

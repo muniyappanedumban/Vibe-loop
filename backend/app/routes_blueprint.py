@@ -195,6 +195,11 @@ def _json(x: Layout) -> dict:
 class DraftIn(BaseModel):
     screen: str = Field(pattern=SCREEN_RX.pattern); platform: Literal["hush", "glow"]; spec: dict; note: str = Field(default="", max_length=200)
 
+@router.get("/admin/blueprint/components")
+def components(a: M.User = Depends(CFG)):
+    """What the visual editor offers: every block and its fields."""
+    return {k: {"glowOnly": k in GLOW_ONLY, "props": {p: {"type": t, "required": req, "extra": x} for p, (t, req, x) in v.items()}} for k, v in COMPONENTS.items()}
+
 @router.post("/admin/blueprint/validate")
 def validate(b: DraftIn, a: M.User = Depends(CFG)):
     return {"ok": True, "spec": validate_spec(b.spec, b.platform)}

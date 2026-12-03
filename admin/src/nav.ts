@@ -116,6 +116,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   slabs: 'Pricing & Finance',
   approvals: 'Pricing & Finance',
   txmon: 'Pricing & Finance',
+  taxdesk: 'Pricing & Finance',
   cashflow: 'Pricing & Finance',
   refunds: 'Pricing & Finance',
   disputes: 'Pricing & Finance',
@@ -167,6 +168,13 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   monetization: 'Pricing & Finance',
   motion: 'Design Studio',
   childsafety: 'Security & Staff',
+  safetytools: 'Security & Staff',
+  wordrules: 'Security & Staff',
+  openwork: 'Security & Staff',
+  accounttools: 'Security & Staff',
+  commission: 'Pricing & Finance',
+  systemcheck: 'Security & Staff',
+  breaches: 'Security & Staff',
 };
 
 /** Plain help per page (what it does). Shown in Admin Academy and behind each page's Help link. */
@@ -263,8 +271,9 @@ export const HELP: Record<string, string> = {  // one page per line
   slabs: 'Price tiers and slabs.',
   approvals: 'Maker-checker approvals for money changes.',
   txmon: 'Transaction monitor.',
+  taxdesk: 'GST details, the GST report and its file, and invoices for ads.',
   cashflow: 'Cash in and out.',
-  refunds: 'Refund requests.',
+  refunds: 'Approve or refuse refund requests, record refunds, and pause purchases, renewals, refund requests or receipts.',
   disputes: 'Payment disputes: find the order, close as won or lost.',
   recon: 'Payment reconciliation against the provider.',
   earn: 'Creator earnings and books.',
@@ -283,7 +292,7 @@ export const HELP: Record<string, string> = {  // one page per line
   speakup: 'Speak Up feedback tickets.',
   grievance: 'Grievance Officer desk (IT Rules).',
   appeals: 'User appeals against moderation decisions.',
-  plugs: 'Third-party integrations (scanner, SMS, payments): sandbox until owner sets live keys.',
+  plugs: 'Third-party integrations (scanner, SMS, payments): sandbox until owner sets live keys. Payment keys also need the finance permission; sign-in, code-sender, scanner and call-server keys also need the security permission.',
   allkeys: 'Inventory of every key and where it is configured.',
   uploads: 'Uploaded files overview.',
   roles: 'Staff roles and permissions.',
@@ -313,6 +322,13 @@ export const HELP: Record<string, string> = {  // one page per line
   monetization: 'Criteria a creator must meet before earning on Glow. 18+ is fixed; every change needs a reason.',
   motion: 'Motion places: per-area and per-place switches and artwork slots. Master switch and speed are in Theme Studio.',
   childsafety: 'Launch gate, cases, evidence hold and authority report records. Reports are filed by staff on the authority site.',
+  safetytools: 'Stop a live room, look at new accounts, list dangerous web addresses, and label posts and people.',
+  wordrules: 'Blocked links and words, the help assistant’s answers, support reasons, and limits for premieres and trails.',
+  openwork: 'Money problems, disputed ad charges, gifts, balance corrections, follower reviews, questions and undelivered messages.',
+  accounttools: 'Agreed documents, nominee, one-time password code, chats to keep, and the location gate.',
+  commission: 'What share of tips, memberships, gifts and sales a creator keeps.',
+  systemcheck: 'Crashes, failed requests, which switches one person has and why, and encryption of contact data.',
+  breaches: 'Personal-data breaches: tell the Data Protection Board within 72 hours and tell the affected people.',
 };
 
 export const groupOf = (slug: string): NavGroup => NAV_GROUP[slug] ?? 'Other';

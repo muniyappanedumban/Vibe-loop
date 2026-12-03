@@ -294,6 +294,7 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if s.status == "active" and M.now_ms() < s.renews_at - cfg["renewalNoticeDays"] * DAY: raise HTTPException(409, f"Renewal opens {fmt(s.renews_at - cfg['renewalNoticeDays'] * DAY)}")
     if lc.cancel_at_period_end: raise HTTPException(409, "Resume the subscription first")
     from .first_release import payments_closed; payments_closed()   # also before the page of an earlier renewal is given out again
+    from . import money_pauses; money_pauses.check(db, "renewals")
     def agreed(amount: int):
         if b.amount is not None and b.amount != amount: raise HTTPException(409, "The price has changed since you saw it. Nothing was ordered. Look at the new price and confirm it")
     if lc.renewal_order_id and (o := db.get(M.Order, lc.renewal_order_id)) and o.status == "created" and o.pay_url:

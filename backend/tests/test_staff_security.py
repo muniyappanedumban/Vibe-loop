@@ -45,6 +45,19 @@ def test_module_and_zone_scope(client, admin):
     assert client.get("/admin/users?module=glow", headers=h).status_code == 403
     assert client.get("/admin/users?module=hush", headers=h).status_code == 200
     assert client.get("/admin/users?state=KA", headers=h).status_code == 403
+    for p in ("ads/policy", "ads/policy?module=hush", "towns?module=glow"): assert client.get(f"/admin/{p}", headers=h).status_code == 403, p      # the query can't lift the address's side
+
+def test_hush_or_glow_goes_by_the_whole_area():
+    """/admin/feedback is not /admin/feed; ads and creator money belong to Glow. Every address the old rule knew still has its side."""
+    import app.main
+    from app.staff_security import _module_of as side
+    assert side("/admin/feedback", None) is None and side("/admin/users", None) is None and side("/admin/users", "glow") == "glow" and side("/admin/ads/policy", "hush") == "glow"
+    assert {side(f"/admin/{x}", None) for x in ("ads/policy", "earn/settings", "live", "advertisers")} == {"glow"}
+    old = {"hush": "chat conv calls e2ee hush channels towns moods".split(), "glow": "posts feed flicks blinks sparks glow sounds ranking trends".split()}
+    for p in app.main.app.openapi()["paths"]:
+        for k, starts in old.items():
+            if p.startswith(tuple(f"/admin/{s}" for s in starts)) and not p.startswith("/admin/feedback"): assert side(p, None) == k, p
+
 
 def test_break_glass(client, admin):
     h, _ = staff(client, "u1@demo.vibeloop.app", "security_admin")

@@ -116,6 +116,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     """Saves the order, THEN asks the gateway for a hosted link. 409 when the admin hasn't configured the provider.
     on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
+    from . import money_pauses; money_pauses.check_order(db, kind, note)
     if (currency or "").upper() != "INR":  # India-only (V2 §0.7 / spec §02): every new order is INR, integer paise
         raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
@@ -279,6 +280,7 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
         from .first_release import payments_closed
         from .ratelimit import client_ip, enforce_write
         CP.on(db, u); enforce_write("coupon", u.id, client_ip(req)); payments_closed()
+        from . import money_pauses; money_pauses.check(db, "purchases")      # before an earlier payment page is given out again
         if connect.global_state(db).get("emergencyOff"): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
         if (same := PO.replay(db, u, "subscription", p.id, None, pr["amount"], pr["currency"], CP.note(b.coupon.strip().upper()))): return same      # a retry gets its order, also when it has been paid
         if (o := CP.begun(db, u, b.coupon, p.id)): return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "amount": o.amount, "currency": o.currency, "testMode": o.test_mode, "reused": True, "message": "Continue the payment you already started."}
@@ -543,18 +545,17 @@ def put_countries(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session =
 @router.get("/admin/money/income")
 def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Real paid orders only (verified webhooks). Demo data is never counted."""
-    paid = db.scalars(select(M.Order).where(M.Order.status == "paid", ~M.Order.note.startswith("demo")).order_by(M.Order.paid_at)).all()  # v5: labelled demo orders never count
-    by_day: dict[str, dict] = {}
     import datetime as dt
-    for o in paid:
-        d = dt.datetime.fromtimestamp((o.paid_at or o.at) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
-        x = by_day.setdefault(d, {"day": d, "fees": 0, "subs": 0, "store": 0, "tips": 0, "adTopups": 0, "orders": 0})
-        x["fees"] += o.fee; x["orders"] += 1
-        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(o.kind, "store")] += o.amount
-    tot = {"fees": sum(o.fee for o in paid), "subs": sum(o.amount for o in paid if o.kind == "subscription"),
-           "store": sum(o.amount for o in paid if o.kind == "product"), "tips": sum(o.amount for o in paid if o.kind == "tip"), "ads": ad_revenue(db)}
+    day = ((func.coalesce(M.Order.paid_at, M.Order.at) + 19_800_000) // 86_400_000).label("day")      # India's day; added up by the database: there can be millions of orders
+    o = select(M.Order.kind, M.Order.amount, M.Order.fee, day).where(M.Order.status == "paid", ~M.Order.note.startswith("demo")).subquery()  # v5: labelled demo orders never count
+    by_day: dict[int, dict] = {}; sums: dict[str, int] = {}; fees = count = 0
+    for n, kind, orders, amount, fee in db.execute(select(o.c.day, o.c.kind, func.count(), func.sum(o.c.amount), func.sum(o.c.fee)).group_by(o.c.day, o.c.kind).order_by(o.c.day)):
+        x = by_day.setdefault(int(n), {"day": (dt.date(1970, 1, 1) + dt.timedelta(days=int(n))).isoformat(), "fees": 0, "subs": 0, "store": 0, "tips": 0, "adTopups": 0, "orders": 0})
+        x["fees"] += int(fee); x["orders"] += orders; fees += int(fee); count += orders; sums[kind] = sums.get(kind, 0) + int(amount)
+        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(kind, "store")] += int(amount)
+    tot = {"fees": fees, "subs": sums.get("subscription", 0), "store": sums.get("product", 0), "tips": sums.get("tip", 0), "ads": ad_revenue(db)}
     tot["platform"] = tot["fees"] + tot["subs"] + tot["ads"]
-    return {"currency": "INR", "paidOrders": len(paid), "totals": tot, "byDay": list(by_day.values()),
+    return {"currency": "INR", "paidOrders": count, "totals": tot, "byDay": list(by_day.values()),
             "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")))) or 0,
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,

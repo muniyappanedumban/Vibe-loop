@@ -82,7 +82,11 @@ def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: s
         if r is None: raise HTTPException(409, "Please try again")
     r.rating, r.text, r.updated_at = rating, text.strip(), M.now_ms()
     for k, v in kw.items(): setattr(r, k, v)
-    db.flush(); return r, new
+    db.flush()
+    owner = target if type_ == "vouch" else db.get(M.Post, target).author_id if type_ == "posted" else None
+    if r.status == "visible" and not (owner and is_private(db.get(M.User, owner))):      # public text: staff are told about a match, nothing is blocked (features.safetyWords OFF)
+        from . import safety_words; safety_words.look(db, u, "glow", r.text, f"review:{r.id}")
+    return r, new
 
 def summary(db: Session, u: M.User, type_: str, target: str) -> dict:
     """List, count and average come from the same rows: without whoever is blocked from u, either way, suspended or deleted (else the missing stars could be worked out)."""
@@ -161,15 +165,20 @@ def admin_reviews(type: Literal["vouch", "product", "partner"] | None = None, st
         out.append(d)
     return out
 
+def _told(db: Session, r: M.Review) -> None:
+    db.add(M.Notice(user_id=r.author_id, kind="system", title="Your review was taken down", body="Our team took it down, so others can't see it any more. If you think this is wrong, tell us.", route="SpeakUp"))
+
 class ReviewPatch(BaseModel): status: Literal["visible", "hidden"]
 @router.patch("/admin/reviews/{rid}")
 def admin_patch_review(rid: str, b: ReviewPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     r = db.get(M.Review, rid)
     if not r: raise HTTPException(404, "Review not found")
+    if (r.status, b.status) == ("visible", "hidden"): _told(db, r)
     r.status = b.status; audit(db, a.handle, "review.moderate", f"{rid} {b.status}"); db.commit(); return review_json(db, r, True)
 
 @router.delete("/admin/reviews/{rid}")
 def admin_delete_review(rid: str, a: M.User = Depends(perm("moderation.delete")), db: Session = Depends(get_db)):
     r = db.get(M.Review, rid)
     if not r: raise HTTPException(404, "Review not found")
+    if r.status == "visible": _told(db, r)      # a hidden one: they know already
     db.delete(r); audit(db, a.handle, "review.delete", f"{rid} {r.type} {r.target_id}"); db.commit(); return {"ok": True}

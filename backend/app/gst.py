@@ -144,6 +144,6 @@ def tax_of(db: Session, ref: str) -> int:
     return (t.cgst + t.sgst + t.igst) if t else 0
 
 def fy_of(ms: int) -> str:
-    d = dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc)
+    d = dt.datetime.fromtimestamp(ms / 1000 + 19_800, dt.timezone.utc)      # India's date
     y = d.year if d.month >= 4 else d.year - 1
     return f"{y}-{str(y + 1)[2:]}"

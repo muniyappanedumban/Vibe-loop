@@ -14,7 +14,7 @@ def fake_provider(monkeypatch):
 
 def this_month():
     import datetime as dt
-    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
+    return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=5, minutes=30)).strftime("%Y-%m")      # India's month
 
 def paid(db, **kw):
     o = M.Order(currency="INR", provider="razorpay", note="", status="created", test_mode=False, **kw); db.add(o); db.commit()
@@ -77,3 +77,19 @@ def test_settlement_books_gateway_fees_and_input_gst(client, admin):
     assert p["gatewayFees"] == 2000 and p["gatewayFeeTax"] == 360 and p["effectiveMdrBps"] == 200 and p["settled"] == 97640
     assert p["recognisedAfterFees"] == 20000 - 2000
     assert e["bank"] == 97640 and e["gstInputCredit"] == 360 and e["inClearing"] == 0 and r["trialBalanced"]
+
+
+def test_what_is_never_income(client, admin):
+    """Ad wallet money, a creator's share, GST, an agency's credit and test payments."""
+    m = this_month(); see = lambda: client.get(f"/admin/finance/position?from={m}&to={m}", headers=admin).json()["period"]["recognised"]["total"]  # noqa: E731
+    was = see()
+    with SessionLocal() as db:
+        J.post(db, "ad_topup", [("gateway_clearing", None, 500), ("advertiser_wallet", "adv_income", -500)], idem="inc:topup")
+        J.post(db, "adjustment", [("adjustments_expense", None, 700), ("advertiser_wallet", "adv_income", -700)], idem="inc:credit")
+        J.post(db, "platform_sale", [("gateway_clearing", None, 118), ("tax_payable", None, -18), ("creator_payable", "u2", -100)], idem="inc:gst")
+        J.post(db, "sale", [("gateway_clearing", None, 900), ("revenue_commission", None, -900)], idem="inc:test", test_mode=True); db.commit()
+    assert see() == was
+
+def test_india_months():
+    import datetime as dt
+    assert month_start("2026-04") == int(dt.datetime(2026, 3, 31, 18, 30, tzinfo=dt.timezone.utc).timestamp() * 1000)

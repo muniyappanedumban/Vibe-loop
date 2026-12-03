@@ -14,7 +14,8 @@ type Rule = { tags?: string[]; priority?: string | null; on?: boolean; departmen
 type Report = { file?: boolean; onlyNewest?: number | null; tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
   lowRatings: { id: string; ticket: string; stars: number; note: string; subject: string | null }[];
   agents: { agent: string; tickets: number; resolved: number; avgFirstResponseMs: number | null; avgResolutionMs: number | null; avgRating: number | null }[] };
-const STATUSES = ['open', 'assigned', 'reviewing', 'waiting', 'internal', 'escalated', 'actioned', 'closed', 'reopened'];
+const WORDS: Record<string, string> = { open: 'New', assigned: 'Assigned', reviewing: 'In progress', waiting: 'Waiting for the member', internal: 'Waiting for our team', escalated: 'Escalated', actioned: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
+const STATUSES = Object.keys(WORDS);
 const hrs = (ms: number | null) => ms == null ? '—' : `${Math.round(ms / 360000) / 10} h`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -41,12 +42,12 @@ function Queue({ go }: { go: Go }) {
   return <>
     <Card title="Queue" extra={<div className="row">
       <select value={dept} onChange={e => setDept(e.target.value)}><option value="">All departments</option>{depts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-      <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></div>}>
+      <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select></div>}>
       <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Assignee</th></tr></thead><tbody>
         {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
           <td>{t.ticket}<div className="muted small">{t.module} · {t.category}</div></td>
           <td>{t.personFirst ? <div><Pill tone="red">Person first</Pill></div> : null}{t.subject}{t.tags?.length ? <div className="muted small">{t.tags.join(' · ')}</div> : null}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
-          <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{t.status}</Pill></td><td>{t.assignee ?? '—'}</td></tr>)}
+          <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{WORDS[t.status] ?? t.status}</Pill></td><td>{t.assignee ?? '—'}</td></tr>)}
       </tbody></table>}</Gate>
     </Card>
     {open && <TicketView id={open} depts={depts.data ?? []} go={go} reload={q.reload} />}
@@ -70,7 +71,7 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
     {x.mergedInto && <p className="note">Merged into {x.mergedInto}.</p>}
     {x.rating && <p className="note">Rated {x.rating.stars}/5{x.rating.note ? ` — “${x.rating.note}”` : ''}</p>}
     <div className="row wrap">
-      <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select>
+      <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select>
       <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s}>{s}</option>)}</select>
       <select value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     </div>

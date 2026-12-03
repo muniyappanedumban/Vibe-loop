@@ -1,8 +1,10 @@
 """ADMIN-3 transaction monitor (finance). Read-only search over payment orders plus a health summary.
 Test-mode/sandbox orders are included by default on staging (that is all there is) and flagged per row.
 CSV export is audited; amounts are paise."""
-import csv, io
-from fastapi import APIRouter, Depends, Query
+import csv, datetime as dt, io, re
+from zoneinfo import ZoneInfo
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
@@ -66,6 +68,52 @@ def orders_csv(status: str | None = Filters["status"], provider: str | None = Fi
         r = row(o); w.writerow(safe(r[c] for c in cols))
     audit(db, a.handle, "money.orders.export", f"status={status} provider={provider} q={q}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="orders.csv"'})
+
+DAY, ROWS = 86_400_000, 50_000
+GONE = {"cancel_scheduled": "cancelled, runs to the end", "cancelled": "cancelled", "admin_cancel_now": "cancelled by staff", "resumed": "cancellation taken back"}
+
+@router.get("/admin/money/plans.csv")
+def plans_csv(by: Literal["plan", "region", "renewal", "cancellation"], frm: int = Query(alias="from", ge=0), to: int = Query(ge=0), testMode: bool = False,
+              a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """R67 section 16: subscription money as a file, by plan or by state (one row per currency), or the list of renewals or cancellations. Times are India time."""
+    from sqlalchemy import case
+    from .kvutil import kv_ms
+    from .models_recon import Refund
+    from .routes_subs import SubEvent
+    if not frm < to <= frm + 366 * DAY: raise HTTPException(400, "Choose up to one year")
+    O, S = M.Order, M.Subscription; paid = [O.kind == "subscription", O.paid_at >= frm, O.paid_at < to, O.test_mode == testMode, ~func.coalesce(O.note, "").startswith("demo")]; renewal = func.coalesce(O.note, "").like("renewal:%")
+    when = lambda ms: dt.datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d %H:%M")   # noqa: E731
+    money = lambda n: f"{int(n or 0) / 100:.2f}"   # noqa: E731
+    names = dict(db.execute(select(M.Plan.id, M.Plan.name)).all())
+    if by in ("plan", "region"):
+        back = select(Refund.order_id, func.sum(Refund.amount).label("amount")).where(Refund.status == "processed").group_by(Refund.order_id).subquery()
+        oid = M.KV.value["orderId"].as_string()      # what the bank took after a lost dispute; a refund of the same order is already left out of takenBack
+        bank = select(oid.label("order_id"), func.sum(func.coalesce(kv_ms("takenBack"), kv_ms("amount"), 0)).label("amount")).where(M.KV.ns == "disputes", M.KV.value["status"].as_string() == "lost").group_by(oid).subquery()
+        key = O.ref_id if by == "plan" else func.upper(func.coalesce(M.User.state, ""))
+        q = select(key, O.currency, func.sum(case((renewal, 0), else_=1)), func.sum(case((renewal, 1), else_=0)), func.sum(O.amount), func.sum(func.coalesce(back.c.amount, 0)), func.sum(func.coalesce(bank.c.amount, 0)))
+        q = q.select_from(O).outerjoin(M.User, M.User.id == O.user_id).outerjoin(back, back.c.order_id == O.id).outerjoin(bank, bank.c.order_id == O.id).where(*paid).group_by(key, O.currency).order_by(key, O.currency)
+        head = [by if by == "plan" else "state", "currency", "first payments", "renewals", "paid", "refunded", "lost disputes", "kept"]
+        rows = [[names.get(k, k) if by == "plan" else k or "not known", c, n, r, money(amt), money(b), money(x), money(amt - b - x)] for k, c, n, r, amt, b, x in db.execute(q)]
+    elif by == "renewal":
+        head = ["time", "person", "plan", "result", "currency", "amount", "order"]
+        q = select(O.paid_at, O.user_id, O.ref_id, O.currency, O.amount, O.id).where(*paid, renewal).order_by(O.paid_at.desc()).limit(ROWS + 1)
+        rows = [(t, [when(t), u, names.get(p, p), "paid", c, money(n), oid]) for t, u, p, c, n, oid in db.execute(q)]
+        rows += [(t, [when(t), u, names.get(p, p), "not paid", "", "", ""]) for t, u, p in _events(db, frm, to, ("past_due",), testMode, SubEvent.at, S.user_id, S.plan_id)]
+        rows = [r for _, r in sorted(rows, key=lambda x: -x[0])]
+    else:
+        head = ["time", "person", "plan", "what", "note"]
+        rows = [[when(t), u, names.get(p, p), GONE[k], d] for t, u, p, k, d in _events(db, frm, to, tuple(GONE), testMode, SubEvent.at, S.user_id, S.plan_id, SubEvent.kind, SubEvent.detail)]
+    if len(rows) > ROWS: raise HTTPException(400, "Too many rows. Choose a shorter time")      # never a file with some missing
+    buf = io.StringIO(); w = csv.writer(buf); w.writerow(head)
+    for r in rows: w.writerow([("'" + v) if isinstance(v, str) and v[:1] in "=+-@" and not re.fullmatch(r"-\d+\.\d\d", v) else v for v in r])
+    audit(db, a.handle, "money.plans.export", f"{by} {when(frm)} to {when(to)}{' test' if testMode else ''}: {len(rows)} rows"); db.commit()
+    return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="subscriptions-{by}.csv"'})
+
+def _events(db: Session, frm: int, to: int, kinds: tuple, test: bool, *cols):
+    """What happened to subscriptions. One whose payment isn't there (a free trial) counts as real."""
+    from .routes_subs import SubEvent
+    q = select(*cols).select_from(SubEvent).join(M.Subscription, M.Subscription.id == SubEvent.sub_id).outerjoin(M.Order, M.Order.id == M.Subscription.order_id)
+    return db.execute(q.where(SubEvent.at >= frm, SubEvent.at < to, SubEvent.kind.in_(kinds), func.coalesce(M.Order.test_mode, False) == test).order_by(SubEvent.at.desc()).limit(ROWS + 1)).all()
 
 @router.get("/admin/money/health")
 def health(hours: int = Query(24, ge=1, le=720), a: M.User = Depends(FIN), db: Session = Depends(get_db)):

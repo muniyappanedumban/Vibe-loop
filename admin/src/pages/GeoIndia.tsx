@@ -15,7 +15,7 @@ export function GeoIndia() {
   return (
     <div className="grid">
       {msg ? <p className="small">{msg}</p> : null}
-      <Card title="India locations" extra={t ? <span className="small muted">{t.districts} districts · {t.pincodes} PIN codes{t.demoRows ? ` · ${t.demoRows} demo rows` : ''}</span> : null}>
+      <Card title="India locations" extra={t ? <span className="small muted">{t.districts} districts · {t.pincodes} PIN codes{t.demoRows ? ` · ${t.demoRows} of them starter rows, until the full list is imported` : ''}</span> : null}>
         {!sum.data ? <p className="muted">{sum.error ?? 'Loading…'}</p> : (
           <table><thead><tr><th>State / UT</th><th>Code</th><th>GST</th><th>Districts</th><th>PIN codes</th></tr></thead>
             <tbody>{sum.data.states.map(s => <tr key={s.code}><td>{s.name} {s.kind === 'ut' ? <Pill tone="amber">UT</Pill> : null}</td><td>{s.code}</td><td>{s.gstCode}</td><td>{s.districts}</td><td>{s.pincodes}</td></tr>)}</tbody></table>)}
@@ -26,7 +26,7 @@ export function GeoIndia() {
         <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} />
         <div className="row mt">
           <button className="btn sm prism" disabled={csv.trim().length < 3} onClick={() => go(async () => { const r = await api<{ added: number; updated: number }>('/admin/geo/import', { method: 'POST', body: { kind, csv } }); setCsv(''); return `Imported: ${r.added} added, ${r.updated} updated`; })}>Import</button>
-          <button className="btn sm ghost" disabled={!t?.demoRows} onClick={() => go(async () => { if (!confirm('Remove all demo districts and PIN codes?')) return 'Cancelled'; await api('/admin/geo/demo/clear', { method: 'POST' }); return 'Demo rows removed'; })}>Remove demo rows</button>
+          <button className="btn sm ghost" disabled={!t?.demoRows} onClick={() => go(async () => { if (!confirm('Remove the starter districts and PIN codes?')) return 'Cancelled'; await api('/admin/geo/demo/clear', { method: 'POST' }); return 'Starter rows removed'; })}>Remove starter rows</button>
         </div>
       </Card>
       <Card title="PIN lookup">

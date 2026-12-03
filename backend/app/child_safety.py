@@ -48,7 +48,8 @@ def readiness(db: Session) -> dict:
         {"key": "agencyAccount", "label": "The reporting account with the authority (NCMEC / NCRP) is registered", "ok": bool(pol.get("agencyRegistered"))},
         {"key": "drill", "label": "A test case has been run end to end (hold + report recorded)", "ok": bool(pol.get("drillAt"))},
     ]
-    return {"launchReady": all(c["ok"] for c in checks), "checks": checks, "missing": [c["label"] for c in checks if not c["ok"]]}
+    return {"launchReady": all(c["ok"] for c in checks), "checks": checks, "missing": [c["label"] for c in checks if not c["ok"]],
+            "policy": {"contact": pol.get("contact") or "", "agencyRegistered": bool(pol.get("agencyRegistered"))}}
 
 
 @router.get("/admin/child-safety/readiness")
@@ -100,14 +101,14 @@ class Hold(BaseModel):
 
 @router.post("/admin/child-safety/cases/{cid}/hold")
 def hold(cid: str, b: Hold, a: M.User = Depends(STAFF), _s=Depends(require_step_up("admin_change")), db: Session = Depends(get_db)):
-    i = _get(db, cid); st = _kv(db, "childsafety", f"case:{cid}")
+    i = _get(db, cid); row = kv_lock(db, "childsafety", f"case:{cid}"); db.refresh(i); st = dict(row.value or {})      # two staff at once: both are kept
     until = M.now_ms() + HOLD_DAYS * 86400_000
     st["hold"] = {"by": a.handle, "at": M.now_ms(), "until": until, "reason": b.reason}
-    kv_put(db, "childsafety", f"case:{cid}", st)
+    row.value = st
     # Purge jobs check this list: media in a held case is not deleted until the hold ends.
     m = re.search(r"media=(\S+)", i.detail or "")
     if m:
-        row = kv_lock(db, "childsafety", "mediaHolds"); row.value = {**(row.value or {}), m.group(1): until}
+        held = kv_lock(db, "childsafety", "mediaHolds"); held.value = {**(held.value or {}), m.group(1): until}
     i.status = "investigating"; i.timeline = [*(i.timeline or []), {"at": M.now_ms(), "by": a.handle, "note": f"evidence hold {HOLD_DAYS} days"}]
     audit(db, a.handle, "childsafety.hold", f"{cid} · {b.reason}"); db.commit(); return _case(db, i)
 
@@ -126,10 +127,10 @@ class Report(BaseModel):
 @router.post("/admin/child-safety/cases/{cid}/report")
 def report(cid: str, b: Report, a: M.User = Depends(STAFF), _s=Depends(require_step_up("admin_change")), db: Session = Depends(get_db)):
     if b.agency not in AGENCIES: raise HTTPException(400, "Unknown agency")
-    i = _get(db, cid); st = _kv(db, "childsafety", f"case:{cid}")
+    i = _get(db, cid); row = kv_lock(db, "childsafety", f"case:{cid}"); db.refresh(i); st = dict(row.value or {})      # two staff at once: both are kept
     if not st.get("hold"): raise HTTPException(409, "Put the evidence on hold before recording the report")
     st["reports"] = [*st.get("reports", []), {"agency": b.agency, "reference": b.reference.strip(), "by": a.handle, "at": M.now_ms()}]
-    kv_put(db, "childsafety", f"case:{cid}", st)
+    row.value = st
     i.timeline = [*(i.timeline or []), {"at": M.now_ms(), "by": a.handle, "note": f"reported to {AGENCIES[b.agency]}"}]
     u = db.get(M.User, i.user_id) if i.user_id else None
     from .perms import STAFF_ROLES

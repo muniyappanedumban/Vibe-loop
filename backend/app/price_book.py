@@ -789,6 +789,7 @@ def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     o = db.get(M.Order, oid)
     if not o or o.user_id != u.id or o.kind != "service": raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, "A receipt is issued once the payment is confirmed")
+    from . import money_pauses; money_pauses.check(db, "receipts")
     from . import gst
     t = db.scalar(select(gst.TaxSnapshot).where(gst.TaxSnapshot.ref == o.id))
     s = gst.settings(db)

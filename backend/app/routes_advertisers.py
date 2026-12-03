@@ -109,13 +109,15 @@ def policy(db: Session) -> dict:
     p["fromPriceBook"] = src
     return p
 
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 def month_range(month: str | None) -> tuple[int, int, str]:
+    """A month in India (invoices, statements, GST): start, end (not included), label."""
     if month:
-        try: d = dt.datetime.strptime(month, "%Y-%m").replace(tzinfo=dt.timezone.utc)
+        try: d = dt.datetime.strptime(month, "%Y-%m").replace(tzinfo=IST)
         except ValueError: raise HTTPException(400, "month must be YYYY-MM")  # noqa: B904
     else:
-        n = dt.datetime.now(dt.timezone.utc); d = dt.datetime(n.year, n.month, 1, tzinfo=dt.timezone.utc)
-    nxt = dt.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=dt.timezone.utc)
+        n = dt.datetime.now(IST); d = dt.datetime(n.year, n.month, 1, tzinfo=IST)
+    nxt = dt.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=IST)
     return int(d.timestamp() * 1000), int(nxt.timestamp() * 1000), d.strftime("%Y-%m")
 
 def day(ms: int | None = None) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)

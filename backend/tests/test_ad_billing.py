@@ -147,3 +147,17 @@ def test_monthly_tax_invoice_numbering_journal_and_credit_note(client, admin, ri
     b = J.balances(db, include_test=True)
     assert b.get("tax_payable", 0) == 0 and J.trial_balance(db, include_test=True)["balanced"]
     db.close()
+
+
+def test_months_are_indias_and_nothing_is_billed_twice():
+    """Invoices made before the change cover UTC months: the next one starts where they stop."""
+    from app.routes_ad_billing import AdInvoice, _span
+    from app.routes_advertisers import month_range
+    H = 3_600_000; jan, feb, _ = month_range("2031-01"); assert jan == 1924972200000      # 1 January 2031, 00:00 in India
+    with SessionLocal() as db:
+        if r := db.get(M.KV, ("money", "adUtcMonths")): db.delete(r); db.flush()
+        db.execute(AdInvoice.__table__.delete()); assert _span(db, "2031-01") == (jan, feb)
+        db.get(M.KV, ("money", "adUtcMonths")).value = {"last": "2031-01"}; db.flush()
+        old, nxt = _span(db, "2031-01"), _span(db, "2031-02")
+        assert old == (jan + 5.5 * H, feb + 5.5 * H) and nxt[0] == old[1] and _span(db, "2031-03")[0] == nxt[1]
+        db.rollback()

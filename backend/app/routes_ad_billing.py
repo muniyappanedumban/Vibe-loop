@@ -81,10 +81,11 @@ def spendable(db: Session, adv_id: str) -> int:
     from .routes_advertisers import wallet
     return wallet(db, adv_id) + (profile(db, adv_id).credit_limit or 0)
 
+IST_MS = 19_800_000
 def month_spend(db: Session, adv_id: str, now: int) -> int:
     from .routes_advertisers import month_range
     import datetime as dt
-    start, end, _ = month_range(dt.datetime.fromtimestamp(now / 1000, dt.timezone.utc).strftime("%Y-%m"))
+    start, end, _ = month_range(dt.datetime.fromtimestamp((now + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m"))
     return -int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(
         A.AdWalletEntry.advertiser_id == adv_id, A.AdWalletEntry.kind == "spend", A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end)) or 0)
 
@@ -179,6 +180,7 @@ def my_invoice(iid: str, u: M.User = Depends(current_user), db: Session = Depend
     from .routes_advertisers import my_adv
     a = my_adv(db, u); i = db.get(AdInvoice, iid)
     if not i or i.advertiser_id != a.id: raise HTTPException(404, "Invoice not found")
+    from . import money_pauses; money_pauses.check(db, "receipts")
     return inv_json(i, db, full=True)
 
 
@@ -208,11 +210,21 @@ def _next_number(db: Session, fy: str, kind: str) -> tuple[int, str]:
     seq = int(db.scalar(select(func.coalesce(func.max(AdInvoice.seq), 0)).where(AdInvoice.fy == fy, AdInvoice.kind == kind)) or 0) + 1
     return seq, f"VL/{fy}/{'A' if kind == 'invoice' else 'C'}/{seq:06d}"
 
+def _span(db: Session, month: str) -> tuple[int, int]:
+    """The spend an invoice covers: a month in India. Invoices made before 3 Dec 2026 cover UTC months, which end 5:30 hours later: up to the newest of those months
+    the old limits stay, and the month after it starts where they stop, so no hour is billed twice or never."""
+    from .kvutil import kv_lock
+    from .routes_advertisers import month_range
+    r = db.get(M.KV, ("money", "adUtcMonths")) or kv_lock(db, "money", "adUtcMonths", {"last": db.scalar(select(func.max(AdInvoice.month))) or ""})
+    start, end, _ = month_range(month); last = r.value["last"]
+    if last and month <= last: return start + IST_MS, end + IST_MS
+    return (start + IST_MS if last and month_range(last)[1] == start else start), end
+
 def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | None:
     """One invoice (or credit note) per advertiser per month from net spend (spend − refunds booked that month)."""
     from .routes_advertisers import month_range
     if db.scalar(select(AdInvoice.id).where(AdInvoice.advertiser_id == adv.id, AdInvoice.month == month)): return None
-    start, end, _ = month_range(month)
+    start, end = _span(db, month)
     rows = db.execute(select(A.AdWalletEntry.kind, func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(
         A.AdWalletEntry.advertiser_id == adv.id, A.AdWalletEntry.kind.in_(("spend", "refund")), A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end
     ).group_by(A.AdWalletEntry.kind)).all()
@@ -222,7 +234,7 @@ def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | No
     s = gst.settings(db); bp = profile(db, adv.id)
     buyer_gstin = bp.gstin or (adv.tax_id.strip().upper() if gst.valid_gstin(adv.tax_id.strip().upper()) else "")
     kind = "invoice" if net > 0 else "credit_note"
-    fy = gst.fy_of(end - 1)
+    fy = gst.fy_of(month_range(month)[0])
     taxable, cgst, sgst, igst, pos, taxed = abs(net), 0, 0, 0, bp.state_code or s["stateCode"], False
     if gst.on(db):
         snap = gst.snapshot(db, "ad_spend", f"adinv:{adv.id}:{month}", net, adv.id, buyer_gstin=buyer_gstin or None, buyer_state=bp.state_code or None)
@@ -320,7 +332,7 @@ def gst_report_csv(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$")
     w.writerow(["date", "source", "ref", "party", "buyer_gstin", "place_of_supply", "gross", "taxable", "rate_pct", "cgst", "sgst", "igst", "test_mode"])
     import datetime as dt
     for x in gst.report(db, s, e, includeTest)["rows"]:
-        w.writerow([dt.datetime.fromtimestamp(x.at / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), x.source, x.ref, x.party_id or "", x.buyer_gstin or "",
+        w.writerow([dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), x.source, x.ref, x.party_id or "", x.buyer_gstin or "",
                     x.place_of_supply, *(f"{v / 100:.2f}" for v in (x.gross, x.taxable)), f"{x.rate_bps / 100:g}",
                     *(f"{v / 100:.2f}" for v in (x.cgst, x.sgst, x.igst)), "yes" if x.test_mode else "no"])
     audit(db, a.handle, "gst.export", f"{frm}..{to}"); db.commit()

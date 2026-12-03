@@ -28,3 +28,9 @@ def test_quota(client, admin, riya):
     client.put("/admin/asks/limits", json={"perDay": 2}, headers=admin)
     for i in range(2): assert client.post("/asks", json={"kind": "question", "text": f"Question number {i} about lenses"}, headers=riya).status_code == 200
     assert client.post("/asks", json={"kind": "question", "text": "One more question please"}, headers=riya).status_code == 429
+
+def test_staff_never_reopen_a_withdrawn_question(client, admin, riya):
+    _cfg(client, admin, communityQuestions=True)
+    aid = client.post("/asks", json={"kind": "question", "text": "Where do you buy your lenses?"}, headers=riya).json()["id"]
+    assert client.delete(f"/asks/{aid}", headers=riya).status_code == 200
+    assert [client.post(f"/admin/asks/{aid}/{a}", headers=admin).status_code for a in ("hide", "restore")] == [409, 409]

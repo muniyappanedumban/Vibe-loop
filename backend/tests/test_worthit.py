@@ -146,3 +146,10 @@ def test_erasure_takes_the_product_the_review_and_its_mark(w):
     put(w); i = rate(w, 0).json()["id"]
     with SessionLocal() as s: E.run(s, w[2]); s.commit(); assert s.get(M.KV, (W.NS, w[3])) is None and s.get(M.KV, (W.NS_REVIEW, i)) is not None
     with SessionLocal() as s: E.run(s, w[4][0][0]); s.commit(); assert s.get(M.KV, (W.NS_REVIEW, i)) is None
+
+def test_the_word_check_reads_only_public_reviews(w, monkeypatch):
+    from app import safety_words
+    seen = []; monkeypatch.setattr(safety_words, "look", lambda db, u, app, text, ref: seen.append(ref)); put(w)
+    edit(lambda s: (setattr(s.get(M.User, w[2]), "profile", {**A, "social_private": True}), s.add(M.Edge(user_id=w[4][0][0], kind="follow", target=w[2]))))
+    assert rate(w, 0).status_code == 200 and seen == []      # a private poster: only followers read it
+    edit(lambda s: setattr(s.get(M.User, w[2]), "profile", dict(A))); assert rate(w, 0).status_code == 200 and len(seen) == 1

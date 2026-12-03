@@ -27,6 +27,14 @@ import { StaffAccess } from './pages/StaffAccess';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
 import { SafetyDesk } from './pages/SafetyDesk';
+import { ChildSafety } from './pages/ChildSafety';
+import { Breaches } from './pages/Breaches';
+import { SafetyTools } from './pages/SafetyTools';
+import { WordRules } from './pages/WordRules';
+import { OpenWork } from './pages/OpenWork';
+import { AccountTools } from './pages/AccountTools';
+import { Commission } from './pages/Commission';
+import { SystemCheck } from './pages/SystemCheck';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
@@ -39,6 +47,7 @@ import { ModuleStats } from './pages/ModuleStats';
 import { CallsDesk } from './pages/CallsDesk';
 import { SafetyRules } from './pages/SafetyRules';
 import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
+import { TaxDesk } from './pages/TaxDesk';
 import { AccessDesk } from './pages/AccessDesk';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
@@ -61,6 +70,7 @@ import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { BadgeDesk } from './pages/BadgeDesk';
 import { MotionGraphics } from './pages/MotionGraphics';
+import { MoneyPauses, RefundRequests } from './pages/RefundRequests';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
 import { AppearancePage } from './pages/Appearance';
@@ -159,6 +169,14 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['trustdesk', 'Trust & Seals'],
   ['emergency', 'Emergency Info Access'],
   ['safetydesk', 'Safety Alerts & Rules'],
+  ['childsafety', 'Child Safety'],
+  ['safetytools', 'Live Rooms, Sign-ups & Labels'],
+  ['wordrules', 'Word Lists & Limits'],
+  ['openwork', 'Open Work'],
+  ['accounttools', 'Account Tools'],
+  ['commission', 'Creator Shares'],
+  ['systemcheck', 'App Quality & Switch Check'],
+  ['breaches', 'Personal-Data Breaches'],
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
   ['accessdesk', 'Access & Credits'],
@@ -213,6 +231,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['txmon', 'Tx Monitor'],
+  ['taxdesk', 'GST & invoices'],
   ['kyc', 'KYC Desk'],
   ['cashflow', 'Cashflow'],
   ['refunds', 'Refund Desk'],
@@ -265,6 +284,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   adspricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
+  taxdesk: 'finance.read',
   adsdesk: 'finance.read|adreview.read',      // either one
   promolinks: 'marketing.read',
   reach: 'marketing.read',
@@ -307,6 +327,9 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   mktplans: 'marketing.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
+  childsafety: 'moderation.read',
+  breaches: 'privacy.read',
+  commission: 'finance.read',
   professioncerts: 'trust_docs.read',
   publicwebsite: 'config.read',
   accessdesk: 'config.read',
@@ -446,7 +469,7 @@ const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.rep
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry }: { msg: string; retry?: () => void }) {
   return <Card className="apierr"><b>Couldn’t load data from the API</b><div className="errbox">{msg}</div>
-    <span className="muted small">API: <code>{API_URL}</code>. No fallback data is shown.</span>{retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
+    {retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
 }
 type Res<T> = { data: T | null; error: string | null; loading: boolean; reload: () => void };
 /** Render children only when every resource loaded; otherwise an error or loading state. */
@@ -520,7 +543,6 @@ function Login() {
         }}>Email me a sign-in code</button></div>}
       {viaCode && !ticket && <><label className="lbl" htmlFor="otp">Code from your email</label><input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="123456" /></>}
       <button className="btn prism" disabled={busy || !email || (viaCode ? otp.trim().length < 6 : !pw) || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
-      <p className="note">API: <code>{API_URL}</code> · session token is kept in this tab only.</p>
     </form><p className="madeby">{MADE_BY.crafted}</p></div>
   </div>;
 }
@@ -1571,7 +1593,7 @@ function ThemePhone({ t, mod, nav }: { t: ThemeMod; mod: string; nav: J[] }) {
     <div className="tp-head"><b>{mod === 'social' ? 'VibeLoop' : 'Chats'}</b><i style={{ background: ok('accent', '#888888') }} /></div>
     {[0, 1].map(i => <div key={i} className="tp-card" style={{ background: ok('surface', '#ffffff'), borderRadius: r, padding: gap }}>
       <span className="av" style={{ background: i ? ok(mod === 'social' ? 'tertiary' : 'accent', '#888888') : grad }} />
-      <div><b>{mod === 'social' ? ['Riya’s new Loop', 'Weekend vibes'][i] : ['Design crew', 'Amma'][i]}</b><small style={{ opacity: .65 }}>{mod === 'social' ? '2.4k reactions' : ['See you at 6!', 'Call me back'][i]}</small></div></div>)}
+      <div><b>{mod === 'social' ? ['A Loop', 'A Drop'][i] : ['A group', 'Name'][i]}</b><small style={{ opacity: .65 }}>{mod === 'social' ? 'Reactions' : 'A message'}</small></div></div>)}
     <button className="tp-btn" style={{ background: grad, borderRadius: r }}>{mod === 'social' ? 'Create' : 'New chat'}</button>
     <div className={'tp-nav ' + t.navStyle} style={{ background: t.navStyle === 'pill' ? ok('ink', '#000000') : ok('surface', '#ffffff'), borderRadius: t.navStyle === 'pill' ? 999 : 0 }}>
       {items.map((it, i) => <span key={it.key} className={i === 0 ? 'on' : ''} style={i === 0 ? (t.navStyle === 'pill' ? { background: grad, color: '#fff' } : { color: ok('primary', '#000000') }) : { color: t.navStyle === 'pill' ? 'rgba(255,255,255,.6)' : ok('ink', '#000000'), opacity: t.navStyle === 'pill' ? 1 : .55 }}>
@@ -2418,6 +2440,7 @@ function RefundsPage() {
   const mark = (id: string, st: 'processed' | 'failed') => run(() => api(`/admin/money/refunds/${id}`, { method: 'PUT', body: { status: st, providerRef: refs[id] ?? '' } }), st === 'processed' ? 'Marked processed' : 'Marked failed', r.reload);
   return <>
     <div className="banner">Recording a refund doesn't move money. Refund in the Razorpay/Cashfree dashboard first, then mark it processed with the provider's refund id.</div>
+    <RefundRequests changed={r.reload} />
     <DisputeReview />
     <Card title="New refund">
       <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => order(e.target.value)} onBlur={() => { if (orderId.trim()) findLines(); }} />
@@ -2435,6 +2458,7 @@ function RefundsPage() {
             {x.status === 'processing' && !x.providerRef && <div className="row end"><small className="muted">No clear answer. Only if the gateway lists it as failed, and always with a second person:</small><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Ask to mark it failed</button></div>}</td></tr>)}
       </tbody></table> : <p className="empty">No refunds yet.</p>}
     </Card>}</Gate>
+    <MoneyPauses />
   </>;
 }
 
@@ -2461,6 +2485,7 @@ function ReconPage() {
     </div>
     {open && <Card title={`${open.kind === 'ledger' ? 'Ledger check' : 'Settlement compare'} · ${when(open.at)}`} extra={<button className="btn sm ghost" onClick={() => setOpen(null)}>Close</button>}>
       <div className="kpis">{Object.entries(open.summary).filter(([, v]) => typeof v === 'number').map(([k, v]) => <Kpi key={k} label={k} value={['gross', 'fees', 'refunded', 'net'].includes(k) ? paise(v as number) : n0(v as number)} />)}</div>
+      {open.summary.note ? <p className="note">{String(open.summary.note)}</p> : null}
       {(open.issues ?? []).length ? <table><thead><tr><th>Severity</th><th>Issue</th><th>Order</th><th>Detail</th></tr></thead><tbody>{open.issues!.map((i, n) => <tr key={n}><td><Pill tone={sevTone[i.severity] ?? 'gray'}>{i.severity}</Pill></td><td><code>{i.kind}</code></td><td className="mono">{i.orderId ?? '—'}</td><td>{i.detail}</td></tr>)}</tbody></table>
         : <p className="empty">No issues — the books balance.</p>}
     </Card>}
@@ -2585,9 +2610,9 @@ function RenderPage() {
 /* ===================== Finance Centre (Mission Control) ===================== */
 type FinRow = { gross: number; fees: number; orders: number; refunded: number };
 type FinOverview = { currency: string; generatedAt: number; notes: string[];
-  revenue: { gross: number; net: number; platform: number; paidOrders: number; byKind: Record<string, FinRow>; byProvider: Record<string, { gross: number; orders: number }>; byMonth: (FinRow & { month: string })[] };
+  revenue: { gross: number; net: number; platform: number; paidOrders: number; tax: number; pending: { count: number; amount: number }; byKind: Record<string, FinRow>; byProvider: Record<string, { gross: number; orders: number }>; byMonth: (FinRow & { month: string })[] };
   commissions: { fees: number; effectiveRate: number; byKind: Record<string, { fees: number; rate: number }> };
-  refunds: { requested: { count: number; amount: number }; processed: { count: number; amount: number }; failed: { count: number; amount: number }; rate: number };
+  refunds: { requested: { count: number; amount: number }; processing: { count: number; amount: number }; processed: { count: number; amount: number }; failed: { count: number; amount: number }; rate: number };
   settlements: { providers: Record<string, { runId: string; at: number; by: string; rows: number; matched: number; issues: number; errors: number } | null>; ledgerCheck: { runId: string; at: number; issues: number; errors: number } | null; staleDays: number | null };
   liabilities: { creators: number; earned: number; paidOut: number; pendingPayouts: number; owed: number; overpaidCreators: number; top: { creatorId: string; handle: string; name: string; earned: number; paidOut: number; pendingPayout: number; owed: number; overpaid: boolean }[] } };
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -2604,9 +2629,12 @@ function FinancePage() {
             <tr><td><b>Total</b></td><td className="r num"><b>{paise(inc.data.total)}</b></td></tr></tbody></table>}</Card>
       <div className="kpis">
         <Kpi label="Gross paid volume" value={paise(d.revenue.gross)} sub={`${n0(d.revenue.paidOrders)} live orders`} />
+        <Kpi label="After refunds" value={paise(d.revenue.net)} sub="gross minus money paid back" />
+        <Kpi label="GST in the books" value={paise(d.revenue.tax)} sub="owed to the government, not income" />
+        <Kpi label="Started, not paid" value={paise(d.revenue.pending.amount)} sub={`${n0(d.revenue.pending.count)} in the last 7 days · not income`} />
         <Kpi label="Platform revenue" value={paise(d.revenue.platform)} sub="fees + platform plans" tone="good" />
         <Kpi label="Owed to creators" value={paise(d.liabilities.owed)} sub={`${n0(d.liabilities.creators)} creators · ${paise(d.liabilities.pendingPayouts)} in review`} tone={d.liabilities.overpaidCreators ? 'bad' : ''} />
-        <Kpi label="Refunded" value={paise(d.refunds.processed.amount)} sub={`${pct(d.refunds.rate)} of volume · ${d.refunds.requested.count} pending`} tone={d.refunds.rate > 0.05 ? 'bad' : ''} />
+        <Kpi label="Refunded" value={paise(d.refunds.processed.amount)} sub={`${pct(d.refunds.rate)} of volume · ${d.refunds.requested.count + d.refunds.processing.count} approved, not paid back yet`} tone={d.refunds.rate > 0.05 ? 'bad' : ''} />
       </div>
       <div className="grid g2-1">
         <Card title="Volume by month" extra={<button className="btn sm ghost" onClick={r.reload}>Refresh</button>}>
@@ -2829,12 +2857,14 @@ function useCfgSearch(t: string) {
   const tw = useApi<Town[]>(on ? '/admin/towns' : null);
   const tp = useApi<Record<string, Preset[]>>(on ? '/admin/theme/presets' : null);
   const ot = useApi<OtpRow[]>(on ? '/admin/otp' : null);
+  const rg = useApi<RegRow[]>(on ? '/admin/features/registry' : null); const mine = useContext(PermCtx)?.perms ?? [];
   const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
   if (!on) return [];
   const strings = new Map<string, string>();
   for (const [k, l] of Object.entries(lr.data?.layers ?? {})) for (const s of Object.keys(l.languages?.strings ?? {})) if (!strings.has(s)) strings.set(s, k.split(':')[1] ?? '');
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
+    ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && (!PAGE_PERM[k] || mine.includes(PAGE_PERM[k]!)) && has(title, HELP[k] ?? '', groupOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: `${groupOf(k)} · ${HELP[k] ?? ''}`, href: '#/' + k }))],
     ['Config layers', 'navigation', Object.keys(lr.data?.layers ?? {}).filter(k => has(k, Object.keys(lr.data!.layers[k]).join(' '))).map(k => ({ k, title: <code>{k}</code>, sub: Object.keys(lr.data!.layers[k]).join(', ') || 'empty', href: k.startsWith('lang:') ? '#/languages?lang=' + k.slice(5) : '#/navigation' + (k === 'base' ? '' : '?layer=' + k) }))],
     ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'themes', title: 'Themes & design', sub: 'Social and Chat colours, presets, nav style, radius, density', href: '#/themes' }] : []),
       ...Object.entries(tp.data ?? {}).flatMap(([m, ps]) => ps.filter(p => has(p.key, m + ' theme', p.primary)).map(p => ({ k: m + p.key, title: <span className="row"><span className="sw">{[p.primary, p.secondary, p.accent].map(x => <i key={x} style={{ background: x }} />)}</span>{cap(p.key)}</span>, sub: `${cap(m)} preset · ${p.navStyle} · ${p.primary}`, href: '#/themes' }))),
@@ -2844,7 +2874,7 @@ function useCfgSearch(t: string) {
     ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow / Hush per layer — moduleNames, module.social, module.chat', href: '#/navigation' }] : []],
     ['Screens', 'screens', SCREEN_KEYS.filter(k => has(k, SCREEN_DESC[k] ?? '')).slice(0, 10).map(k => ({ k, title: k, sub: `screens.${k}${SCREEN_DESC[k] ? ' · ' + SCREEN_DESC[k] : ''}`, href: '#/screens' }))],
     ['Live & reach', 'realtime', LIVE_PAGES.filter(x => has(...x)).map(([slug, title, sub]) => ({ k: slug, title, sub, href: '#/' + slug }))],
-    ['Feature switches', 'limits', FEATURE_KEYS.filter(k => has(k, FEATURE_DESC[k])).map(k => ({ k, title: <code>features.{k}</code>, sub: FEATURE_DESC[k], href: '#/limits' }))],
+    ['Feature switches', 'switchdesk', (rg.data ?? []).filter(x => has(x.key, FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? '')).slice(0, 20).map(x => ({ k: x.key, title: <code>{x.key}</code>, sub: FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? 'Feature switch', href: '#/switchdesk?q=' + encodeURIComponent(x.key) }))],
     ['Zones', 'zones', Object.entries(zs.data ?? {}).filter(([k, z]) => has(k, z.name, z.countries.join(' '))).map(([k, z]) => ({ k, title: `${k} · ${z.name}`, sub: z.countries.join(', ') || 'no countries', href: '#/zones' }))],
     ['Slabs', 'slabs', (sl.data ?? []).filter(s => has(s.key, s.name)).map(s => ({ k: s.key, title: s.name, sub: `slab:${s.key} · ${s.minFollowers}+ followers`, href: '#/slabs' }))],
     ['Language strings', 'languages', [...strings].filter(([s, l]) => has(s) || t === l).slice(0, 10).map(([s, l]) => ({ k: s, title: <code>{s}</code>, sub: `English: ${enFor(s)}`, href: '#/languages?lang=' + (t.length <= 3 && t === l ? l : l || 'ta') }))],
@@ -2954,6 +2984,14 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   trustdesk: TrustDesk,
   emergency: EmergencyDesk,
   safetydesk: SafetyDesk,
+  childsafety: ChildSafety,
+  safetytools: SafetyTools,
+  wordrules: WordRules,
+  openwork: OpenWork,
+  accounttools: AccountTools,
+  commission: Commission,
+  systemcheck: SystemCheck,
+  breaches: Breaches,
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
   accessdesk: AccessDesk,
@@ -2996,6 +3034,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   appearance: AppearancePage,
   trends: RegionalTrends,
   txmon: TxMonitor,
+  taxdesk: TaxDesk,
   uploadrights: UploadRights,
   uploads: UploadsPage,
   userapp: UserAppSettingsPage,

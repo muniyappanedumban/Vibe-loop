@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { RightsRules, type Rules } from './RightsRules';
 
 type Asset = { id: string; type: string; refId: string | null; title: string; rightsHolder: string; source: string; license: { name: string; version: string; url: string };
   permissions: Record<string, boolean>; status: string; reviewer: string | null; reason: string; createdBy: string; at: number };
@@ -15,7 +16,7 @@ const TEMPLATE = { type: 'sound', refId: '', title: '', rightsHolder: '', source
 export function RightsRegistry() {
   const { Card, Pill } = KIT;
   const [status, setStatus] = useState('PENDING_REVIEW'); const [msg, setMsg] = useState<string | null>(null); const [open, setOpen] = useState<string | null>(null);
-  const list = useApi<{ counts: Record<string, number>; assets: Asset[] }>(`/admin/rights/assets?status=${status}`);
+  const list = useApi<{ counts: Record<string, number>; assets: Asset[]; settings: Rules }>(`/admin/rights/assets?status=${status}`);
   const one = useApi<Full>(open ? `/admin/rights/assets/${open}` : null);
   const [form, setForm] = useState(JSON.stringify(TEMPLATE, null, 2)); const [reason, setReason] = useState('');
   const go = async (fn: () => Promise<string>) => { try { setMsg(await fn()); list.reload(); one.reload(); } catch (e) { setMsg((e as Error).message); } };
@@ -43,6 +44,7 @@ export function RightsRegistry() {
           <p className="small muted mt">History</p>
           <ol className="small">{one.data.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} · {h.action} · {h.by}</li>)}</ol>
         </Card>) : null}
+      {list.data ? <RightsRules rules={list.data.settings} reload={list.reload} /> : null}
       <Card title="File a rights record (JSON)">
         <textarea rows={14} style={{ width: '100%', fontFamily: 'monospace' }} value={form} onChange={e => setForm(e.target.value)} />
         <div className="row mt"><button className="btn sm prism" onClick={() => go(async () => {
