@@ -151,9 +151,12 @@ def process(db: Session, job_row: M.KV) -> str:
 def _process(db: Session, job_row: M.KV) -> str:
     """Render one job. Returns the final status."""
     job = dict(job_row.value); p = db.get(M.Post, job["postId"])
+    def now() -> M.Post | None:
+        """The post as it is by now, held until the commit: its author may have changed it while ffmpeg was working."""
+        db.flush(); return db.get(M.Post, job["postId"], populate_existing=True, with_for_update=True)
     def finish(status: str, error: str | None = None, **extra):
         job.update(status=status, error=error, at=M.now_ms(), **extra); job_row.value = job
-        if p: p.edit = {**(p.edit or {}), "render": status}
+        if status != "dropped" and (q := now()): q.edit = {**(q.edit or {}), "render": status}
         db.commit(); return status
     if not p or p.hidden: return finish("dropped", "Post removed")
     if not FFMPEG: return finish("skipped", "ffmpeg isn't installed on this server — edits apply at playback")
@@ -190,6 +193,12 @@ def _process(db: Session, job_row: M.KV) -> str:
     finally:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
+    q = now()
+    if not q or q.hidden or job["src"] not in (q.media_url, (q.edit or {}).get("source")):
+        for f in (tmp_vid, tmp_jpg):
+            try: os.remove(f)
+            except FileNotFoundError: pass
+        return finish("dropped", "The video was removed or replaced meanwhile")
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
     # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
     from .user_app import setting as _ua
