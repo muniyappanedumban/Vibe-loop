@@ -25,7 +25,8 @@ BUCKETS = (50, 100, 250, 500, 1000, 2500, 5000)
 SKIP = re.compile(r"^/(health|ws)")
 RING_MAX = 200
 _lock = Lock(); _local: dict[int, dict] = {}; _ring: deque = deque(maxlen=RING_MAX)
-SCRUB = [(re.compile(r"(?i)bearer\s+[\w\-.]+"), "Bearer ‹redacted›"), (re.compile(r"(?i)(token|code|password|secret|key)=[^&\s\"']+"), r"\1=‹redacted›"),
+SCRUB = [(re.compile(r"Failing row contains \(.*", re.S), "Failing row contains ‹row›"), (re.compile(r"input_value=.*?(?=, input_type=|\n|$)"), "input_value=‹value›"), (re.compile(r"(invalid input (?:syntax|value) for [^:]{1,40}): \"[^\"]*\""), r"\1: ‹value›"),
+         (re.compile(r"(?i)bearer\s+[\w\-.]+"), "Bearer ‹redacted›"), (re.compile(r"(?i)(token|code|password|secret|key)=[^&\s\"']+"), r"\1=‹redacted›"),
          (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "‹email›"), (re.compile(r"Key \(([^)]*)\)=\([^)]*\)"), r"Key (\1)=‹value›"), (re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)"), "‹phone›"),      # Postgres repeats a value itself
          (re.compile(r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+"), "‹jwt›")]
 SENTRY = False
@@ -108,6 +109,14 @@ def recent(n: int = 50) -> list[dict]:
     with _lock: return list(_ring)[:n]
 
 
+def _plain(scope) -> str:
+    """The address without what stands in it for one person (an id, an invite code): /invites/{code}."""
+    p = scope["path"]
+    for k, v in (scope.get("path_params") or {}).items():
+        if v not in (None, ""): p = p.replace(f"/{v}", f"/{{{k}}}")
+    return p
+
+
 class MetricsMiddleware:
     def __init__(self, app): self.app = app
 
@@ -122,7 +131,7 @@ class MetricsMiddleware:
             await self.app(scope, receive, wrapped)
         except Exception as e:
             rid = dict(scope.get("headers") or []).get(b"x-request-id", b"").decode("latin-1")[:32]
-            capture("api", f"{type(e).__name__}: {e}", "".join(traceback.format_exception(e)[-6:]), path=scope["path"], method=scope.get("method"), rid=rid)
+            capture("api", f"{type(e).__name__}: {e}", "".join(traceback.format_exception(e)[-6:]), path=_plain(scope), method=scope.get("method"), rid=rid)
             raise
         finally:
             try: record(st["code"], (time.perf_counter() - t0) * 1000)
@@ -250,16 +259,14 @@ def breakers(staff: M.User = Depends(perm("ops.read"))):
 @router.get("/admin/observability")
 def admin_observability(staff: M.User = Depends(perm("ops.read"))):
     from .db import SessionLocal
-    from . import routes_vitals as V
+    from .alert_sink import current_alerts
     rows = _series(60)
-    s = SessionLocal()
-    try: vit = {"push": V._push(s), "backups": V._backups()}
-    finally: s.close()
+    with SessionLocal() as s: now = current_alerts(s)      # the same list that is sent
     tot = sum(r.get("n", 0) for r in rows)
     return {"sentry": SENTRY, "release": os.environ.get("GIT_SHA") or None,
             "lastHour": {"requests": tot, "e5": sum(r.get("e5", 0) for r in rows), "e4": sum(r.get("e4", 0) for r in rows), "p95ms": p95(rows)},
             "series": [{"minute": r["minute"], "n": r.get("n", 0), "e5": r.get("e5", 0)} for r in rows],
-            "alerts": alerts(rows, vit), "errors": recent(50)}
+            "alerts": now, "errors": recent(50)}
 
 
 from . import alert_sink as _AS  # noqa: E402  ENT-09 /metrics + alert webhook

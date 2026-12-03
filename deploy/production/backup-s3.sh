@@ -4,13 +4,16 @@
 # Credentials for S3 come from the EC2 instance role (no keys on disk). Each dump gets a .sha256 next to it.
 set -eu
 apk add --no-cache aws-cli >/dev/null 2>&1 || true
+note() {   # Admin → Vitals and the alert "backup older than 26 h" read this
+  psql -qc "INSERT INTO kv (ns, key, value) VALUES ('ops', 'backup', json_build_object('at', extract(epoch from now())::bigint, 'name', '$1', 'bytes', $2)) ON CONFLICT (ns, key) DO UPDATE SET value = excluded.value"
+}
 while true; do
   ok=0
   ts=$(date -u +%Y%m%dT%H%M%SZ); f=/tmp/vibeloop-$ts.dump
   if pg_dump -Fc -f "$f"; then
     sha256sum "$f" | cut -d' ' -f1 > "$f.sha256"
     aws s3 cp "$f" "s3://$BACKUP_BUCKET/db/$(basename "$f")" --only-show-errors && aws s3 cp "$f.sha256" "s3://$BACKUP_BUCKET/db/$(basename "$f").sha256" --only-show-errors \
-      && ok=1 && echo "$(date -u +%FT%TZ) backup ok $(basename "$f")" || echo "$(date -u +%FT%TZ) backup UPLOAD FAILED" >&2
+      && ok=1 && { note "$(basename "$f")" "$(wc -c < "$f" | tr -d ' ')" || echo "backup is stored, but the note for the admin page failed" >&2; } && echo "$(date -u +%FT%TZ) backup ok $(basename "$f")" || echo "$(date -u +%FT%TZ) backup UPLOAD FAILED" >&2
   else echo "$(date -u +%FT%TZ) pg_dump FAILED" >&2; fi
   rm -f "$f" "$f.sha256"
   if [ "${ONCE:-0}" = 1 ]; then [ "$ok" = 1 ]; exit; fi
