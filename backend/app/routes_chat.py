@@ -436,6 +436,12 @@ def fade_at(c: M.Conv, base: int, exp: int | None, db: Session | None = None, u:
     fade = (base + sec * 1000) if sec else None
     return min(x for x in (exp, fade) if x) if (exp or fade) else None
 
+STICKER_RE = re.compile(r"\[\[(v|b):\d{1,4}\]\]|\[\[s:\d\.\d\.[^\]]+\]\]"); CARD_RE = re.compile(r"\[\[(mystery|timer|place|id):[\s\S]*\]\]")
+def notice_words(text: str | None) -> str:
+    """What a notice may say about a message: never a sticker's code, a Mystery Drop's secret or a place's coordinates."""
+    t = (text or "").strip()
+    return "Sent a sticker" if STICKER_RE.fullmatch(t) else "Sent a card" if CARD_RE.fullmatch(t) else (text or "New message")[:80]
+
 def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = False):
     """What a message that is delivered now sets off (at once, or at its planned time through chat_due.deliver)."""
     quiet = isinstance(m.ref, dict) and m.ref.get("silent") is True     # audit-A H8: no notice, no push; the chat and its unread count still show it
@@ -448,7 +454,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
     if not c.group:
         for t in c.members:
             if t != u.id and not quiet and not is_muted(my_state(c, t)):
-                body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
+                body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else notice_words(text))
                 if enc: body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
     if c.group and "@" in (text or "") and not enc:
@@ -460,7 +466,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
             from .leaving import Away
             away = Away(db, u).among({t.id for t in hit}) if hit else set()
             for t in hit:
-                if t.id not in away and not quiet and not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
+                if t.id not in away and not quiet and not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", notice_words(text), "ChatRoom", {"id": c.id})
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
 class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
