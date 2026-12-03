@@ -25,3 +25,17 @@ def test_taken_back_and_given_back(client, riya, admin, item, monkeypatch):
     assert item not in {p["id"] for p in client.get("/me/purchases", headers=b).json()}
     monkeypatch.setitem(R.BASE["features"], "storeRevoke", False); cache.clear()
     assert opens() == 403 and put(client, admin, item, False) == 200 and opens() == 200; cache.clear()
+
+def test_a_paid_item_needs_a_second_person(client, admin, item, monkeypatch):
+    from tests.test_makerchecker import finance_staff
+    monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(R.BASE["features"], "storeRevoke", True); cache.clear()
+    with SessionLocal() as db:
+        db.query(M.StoreClaim).filter_by(user_id="u4", product_id=item).delete(); o = M.Order(id=M.nid("ord"), user_id="u4", kind="product", ref_id=item, creator_id="usr_riya", amount=9900, provider="razorpay", test_mode=False, status="paid")
+        db.add(o); db.commit(); oid = o.id
+    b = login(client, "u4@demo.vibeloop.app"); opens = lambda: client.get(f"/store/products/{item}/access", headers=b).status_code   # noqa: E731
+    r = client.put("/admin/store/access", headers=admin, json={"productId": item, "userId": "u4", "revoked": True, "reason": "Passed the file on"}); q = r.json()["request"]
+    assert r.status_code == 202 and opens() == 200 and oid in q["summary"] and "99.00" in q["summary"]
+    assert client.post(f"/admin/approvals/requests/{q['id']}/approve", headers=admin, json={}).status_code == 403 and opens() == 200
+    r = client.post(f"/admin/approvals/requests/{q['id']}/approve", headers=finance_staff(client), json={}); assert r.status_code == 200 and r.json()["status"] == "executed" and opens() == 403, r.text
+    with SessionLocal() as db: assert "contact Support" in db.query(M.Notice).filter_by(user_id="u4", title="Access removed").order_by(M.Notice.at.desc()).first().body
+    assert put(client, admin, item, False) == 200 and opens() == 200; cache.clear()
