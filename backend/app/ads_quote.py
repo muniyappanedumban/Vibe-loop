@@ -37,7 +37,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if b.endAt <= b.startAt: problems.append("The end must be after the start")
     bad = [p for p in b.placements if p not in (pol.get("placements") or [])]
     if bad: problems.append("Not offered right now: " + ", ".join(sorted(set(bad))))
-    days = max(1, -(-(b.endAt - b.startAt) // DAY)) if b.endAt > b.startAt else 0
+    days = _dates(b.startAt, b.endAt) if b.endAt > b.startAt else 0
     # R82: the same price() the approval locks in (place rate for the targeted states + platform fees), so quote == charge.
     from .ad_pricing import price
     pr = price(pol, b.targeting)
