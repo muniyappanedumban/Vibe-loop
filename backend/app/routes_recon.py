@@ -80,6 +80,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     packs = [x["line"] for x in PB.pack_lines(db, o)]
     if packs and (not b.line or b.line in packs): SC.take_back(db, o.user_id, o.id, r.id, PB.credits_in(db, o, amount, b.line, remaining))      # a refused one leaves no refund either
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
+    from .routes_advertisers import topup_refund; topup_refund(db, o, r, True, ask=True)
     credited = SC.paid_back(db, o, r)
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
@@ -102,6 +103,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
     db.flush()
     if o and o.kind == "service":
         from . import service_credits as SC; SC.refund_settled(db, o, r.id, status)
+    if status == "failed":
+        from .routes_advertisers import topup_refund; topup_refund(db, o, r, False)
     if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
@@ -213,6 +216,7 @@ def _unsettle(db: Session, r: R.Refund, o: M.Order | None, ref: str | None, by: 
     until the gateway says one of the two; a person may call it failed only with the second one, as any unclear refund. The caller holds both rows."""
     from .pay_orders import alert
     r.status, r.processed_by, r.processed_at = "processing", None, None
+    from .routes_advertisers import topup_refund; topup_refund(db, o, r, True)
     if ref: r.provider_ref = str(ref)[:80]
     others = [i for i in db.scalars(select(R.Refund.id).where(R.Refund.order_id == r.order_id, R.Refund.id != r.id, R.Refund.status.in_(LIVE)).order_by(R.Refund.id))]
     if o: alert(db, o, f"refund {r.id}: the gateway said failed and then that it is on its way; it is held again and looked up" + (f"; there is also {', '.join(others)}" if others else ""))
