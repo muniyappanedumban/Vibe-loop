@@ -586,6 +586,9 @@ def review_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_us
     from .kvutil import kv_lock
     from .v2common import blocked_between
     if blocked_between(db, u.id, rv.id) or gone_for(u, rv): raise HTTPException(404, "Reviewer not found")
+    from .routes_feed import viewable_post
+    try: viewable_post(db, pid, rv)
+    except HTTPException: raise HTTPException(409, "They can't see this Drop. Change who can see it first.")
     _people(db, u.id, rv.id)
     row, items = _items(db, f"rev:{u.id}:{rv.id}")
     if any(x["postId"] == pid and x["status"] == "open" for x in items): raise HTTPException(409, "Already waiting for this reviewer")

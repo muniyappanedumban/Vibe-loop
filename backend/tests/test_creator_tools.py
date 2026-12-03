@@ -148,6 +148,8 @@ def test_own_things_can_be_taken_away_and_reviews_go_with_their_people(client, r
     assert client.get(f"/series/{s}", headers=fan).status_code == 404
     a = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Look at this"}).json()["id"]; b = client.post("/posts", headers=riya, json={"kind": "thought", "text": "It came from that"}).json()["id"]
     client.put(f"/posts/{b}/source", headers=riya, json={"fromPostId": a}); assert client.get(f"/posts/{a}/lineage", headers=riya).json()["reusedIn"] == [b]
+    q = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Only for me", "audience": "quiet"}).json()["id"]
+    assert client.post(f"/posts/{q}/review-request", headers=riya, json={"reviewer": me["handle"]}).status_code == 409      # they couldn't open it
     rid = client.post(f"/posts/{a}/review-request", headers=riya, json={"reviewer": me["handle"]}).json()["id"]
     assert [x["with"] for x in client.get("/me/reviews", headers=fan).json()["toMe"] if x["id"] == rid]
     with SessionLocal() as db: k = [x.key for x in db.query(M.KV).filter_by(ns="ctool") if x.key.startswith("rev:") and rid in str(x.value)]
