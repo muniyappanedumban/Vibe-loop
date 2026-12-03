@@ -84,7 +84,7 @@ def main():
     sec_name = "vibeloop/prod/app"
     try: sec = json.loads(sm.get_secret_value(SecretId=sec_name)["SecretString"])
     except sm.exceptions.ResourceNotFoundException:
-        sec = {k: pw() for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "TURN_SECRET", "METRICS_TOKEN", "DB_PASSWORD")}
+        sec = {k: pw() for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY", "PII_INDEX_KEY", "MEDIA_LINK_KEY", "HMAC_ROOT_KEY", "TURN_SECRET", "METRICS_TOKEN", "DB_PASSWORD")}
         sm.create_secret(Name=sec_name, SecretString=json.dumps(sec), Tags=tag(sec_name))
 
     # ---- RDS

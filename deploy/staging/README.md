@@ -32,8 +32,9 @@ docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.e
   'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h db -U vibeloop -d vibeloop -Fc -f /backups/vibeloop-predeploy-$(date -u +%Y%m%d-%H%M%S).dump'
 ```
 
-**Rollback:** `git reset --hard <previous sha>` on the server, then the same `docker compose ... up -d --build`.
-If a migration has to be undone, run `alembic downgrade <rev>` in the api container first.
+**Rollback:** `docker tag vibeloop-staging-api:previous vibeloop-staging-api:latest` on the server, then
+`SKIP_MIGRATE=1 docker compose ... up -d --no-build api`. The database stays as it is: the old code doesn't know the newer revisions, so without
+`SKIP_MIGRATE=1` it would not start. Don't downgrade a database people use; some downgrades delete data.
 
 ## 3. Staging APK (same as the `Staging APK` job)
 ```bash

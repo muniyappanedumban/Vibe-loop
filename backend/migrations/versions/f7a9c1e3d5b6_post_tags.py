@@ -17,19 +17,20 @@ BATCH = 5000
 
 
 def _norm(t):
-    s = str(t or "").strip().lstrip("#").lower()[:40]
+    s = str(t or "").replace("\x00", "").strip().lstrip("#").lower()[:40]      # a JSON column keeps a zero character, a text column refuses it
     return s if s and not s.startswith("@") else None
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")      # the foreign key locks posts: it gives up instead of holding up every post, and can be run again
     op.create_table("post_tags",
         sa.Column("tag", sa.String(40), nullable=False),
         sa.Column("post_id", sa.String(40), sa.ForeignKey("posts.id", ondelete="CASCADE"), nullable=False),
         sa.Column("author_id", sa.String(40), nullable=False),
         sa.Column("at", sa.BigInteger(), nullable=False),
-        sa.PrimaryKeyConstraint("tag", "post_id"))
-    op.create_index("ix_post_tags_tag_at", "post_tags", ["tag", "at"])
-    op.create_index("ix_post_tags_post", "post_tags", ["post_id"])
+        sa.PrimaryKeyConstraint("tag", "post_id"), if_not_exists=True)      # already there when the filling below was cut off
+    op.create_index("ix_post_tags_tag_at", "post_tags", ["tag", "at"], if_not_exists=True)
+    op.create_index("ix_post_tags_post", "post_tags", ["post_id"], if_not_exists=True)
     bind = op.get_bind(); pg = bind.dialect.name == "postgresql"
     ins = ("INSERT INTO post_tags (tag, post_id, author_id, at) VALUES (:tag, :post_id, :author_id, :at) ON CONFLICT DO NOTHING" if pg
            else "INSERT OR IGNORE INTO post_tags (tag, post_id, author_id, at) VALUES (:tag, :post_id, :author_id, :at)")

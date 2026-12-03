@@ -14,9 +14,16 @@ depends_on = None
 
 
 def upgrade() -> None:
-    if op.get_bind().dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")      # waiting for users would hold up every sign-in: it gives up instead, and can be run again
-    op.add_column("users", sa.Column("short_id", sa.String(5), nullable=True))
-    op.create_index("uq_users_short_id", "users", ["short_id"], unique=True, postgresql_where=sa.text("short_id IS NOT NULL"))
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("SET LOCAL lock_timeout = '5s'")      # waiting for users would hold up every sign-in: it gives up instead, and can be run again
+        op.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS short_id VARCHAR(5)")
+        with op.get_context().autocommit_block():      # reads all of users: outside the transaction, so nobody waits for it
+            if op.get_bind().exec_driver_sql("SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = 'uq_users_short_id' AND NOT i.indisvalid").first():
+                op.execute("DROP INDEX CONCURRENTLY IF EXISTS uq_users_short_id")
+            op.execute("CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS uq_users_short_id ON users (short_id) WHERE short_id IS NOT NULL")
+    else:
+        op.add_column("users", sa.Column("short_id", sa.String(5), nullable=True))
+        op.create_index("uq_users_short_id", "users", ["short_id"], unique=True, postgresql_where=sa.text("short_id IS NOT NULL"))
     op.create_table("retired_short_ids", sa.Column("short_id", sa.String(5), primary_key=True), sa.Column("user_id", sa.String(40), nullable=False),
                     sa.Column("reason", sa.String(300), nullable=False), sa.Column("at", sa.BigInteger(), nullable=False))
     op.create_table("emergency_info", sa.Column("user_id", sa.String(40), primary_key=True), sa.Column("data_enc", sa.Text(), nullable=False),

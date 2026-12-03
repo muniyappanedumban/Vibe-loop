@@ -20,12 +20,14 @@ INDEXES = (("ix_users_email_bidx", "users (email_bidx)"),
 
 
 def upgrade() -> None:
-    for name, typ in COLS: op.add_column("users", sa.Column(name, typ, nullable=True))
     bind = op.get_bind()
     if bind.dialect.name != "postgresql":
+        for name, typ in COLS: op.add_column("users", sa.Column(name, typ, nullable=True))
         op.create_index("ix_users_email_bidx", "users", ["email_bidx"])
         op.create_index("uq_users_phone_bidx", "users", ["phone_bidx"], unique=True)
         return
+    op.execute("SET LOCAL lock_timeout = '5s'")      # waiting for users would hold up every sign-in: it gives up instead, and can be run again
+    for name, typ in COLS: op.execute(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {name} {typ.compile(bind.dialect)}")      # already there when an index below was cut off
     with op.get_context().autocommit_block():
         for name, what in INDEXES:
             if bind.exec_driver_sql("SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = %s AND NOT i.indisvalid", (name,)).first():
@@ -41,4 +43,5 @@ def downgrade() -> None:
             for name, _ in reversed(INDEXES): op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")
     else:
         for name, _ in reversed(INDEXES): op.drop_index(name, table_name="users")
+    if bind.dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")
     for name, _ in reversed(COLS): op.drop_column("users", name)

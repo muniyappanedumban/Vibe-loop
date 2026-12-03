@@ -15,6 +15,12 @@ x-api-env: &api-env
   APPROVAL_SECRET: ${APPROVAL_SECRET:?set APPROVAL_SECRET}
   OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
   MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
+  MASTER_KEY_PREVIOUS: ${MASTER_KEY_PREVIOUS:-}   # only while MASTER_KEY is being changed (app/crypto_store.py)
+  PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}     # empty: no passkeys
+  PASSKEY_ORIGINS: ${PASSKEY_ORIGINS:-}
+  ANDROID_SHA256: ${ANDROID_SHA256:-}   # empty: links open the website, not the app
+  IOS_APP_IDS: ${IOS_APP_IDS:-}
+  ACCESS_TTL_MIN: ${ACCESS_TTL_MIN:-720}
   AI_HASH_KEY: ${AI_HASH_KEY:?set AI_HASH_KEY}   # >=32 chars, distinct from every other secret; prod refuses to start otherwise
   TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
   PII_INDEX_KEY: ${PII_INDEX_KEY:?set PII_INDEX_KEY}   # R113 email/phone blind index: >=32 chars, distinct, set once, never rotated
@@ -73,8 +79,10 @@ services:
     environment:
       <<: *api-env
       WORKER_MODE: "off"                # background jobs run only in the worker service
+      SKIP_MIGRATE: ${SKIP_MIGRATE:-0}  # 1 only for going back to older code (README, "Going back")
       WEB_CONCURRENCY: "2"              # t3.small (2 GB) also runs the worker
-    command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]
+    command: ["sh", "-c", "if [ \"$$SKIP_MIGRATE\" != 1 ] && [ ! -e /tmp/no-upgrade ]; then alembic upgrade head || exit 1; fi; exec gunicorn app.main:app -c gunicorn.conf.py"]
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/live',timeout=2).status==200 else 1)"], interval: 15s, timeout: 3s, retries: 3, start_period: 1200s }   # a long database upgrade is no failure (the image's own check gives up after about a minute)
     volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media"]
     depends_on: { redis: { condition: service_healthy } }
     restart: unless-stopped

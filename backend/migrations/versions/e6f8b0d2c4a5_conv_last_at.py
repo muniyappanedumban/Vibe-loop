@@ -19,7 +19,10 @@ BATCH = 5000
 
 
 def upgrade() -> None:
-    op.add_column("convs", sa.Column("last_at", sa.BigInteger(), nullable=True))
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("SET LOCAL lock_timeout = '5s'")      # waiting for convs would hold up every chat: it gives up instead, and can be run again
+        op.execute("ALTER TABLE convs ADD COLUMN IF NOT EXISTS last_at BIGINT")      # already there when the filling below was cut off
+    else: op.add_column("convs", sa.Column("last_at", sa.BigInteger(), nullable=True))
     # Backfill: last_at = the newest message of each chat, in id-ordered batches of BATCH chats, each its own transaction (short locks,
     # no long rewrite); chats with no message keep NULL (they sort by their creation time, which is right for them).
     bind = op.get_bind()
@@ -35,4 +38,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")
     op.drop_column("convs", "last_at")

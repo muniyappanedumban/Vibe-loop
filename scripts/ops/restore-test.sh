@@ -8,7 +8,7 @@ BACKUP_DIR="${BACKUP_DIR:-./backups}"
 DUMP="${1:-$(ls -1t "$BACKUP_DIR"/vibeloop-*.dump | head -1)}"
 [[ -f "$DUMP" ]] || { echo "no dump found"; exit 2; }
 sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | awk '{print $1}'; fi; }   # postgres image has sha256sum, macOS has shasum
-if [[ -f "$DUMP.sha256" ]]; then [[ "$(sha256_of "$DUMP")" == "$(tr -d '[:space:]' < "$DUMP.sha256")" ]] || { echo "CHECKSUM MISMATCH: $DUMP"; exit 3; }
+if [[ -f "$DUMP.sha256" ]]; then [[ "$(sha256_of "$DUMP")" == "$(awk 'NR==1{print $1}' "$DUMP.sha256")" ]] || { echo "CHECKSUM MISMATCH: $DUMP"; exit 3; }
 elif [[ "${ALLOW_NO_CHECKSUM:-0}" == "1" ]]; then echo "WARNING: no $DUMP.sha256, integrity NOT checked (ALLOW_NO_CHECKSUM=1)" >&2
 else echo "NO CHECKSUM FILE: $DUMP.sha256 missing; refusing (set ALLOW_NO_CHECKSUM=1 to override)"; exit 5; fi
 # This runs against real servers on purpose (the backup jobs), so any host is allowed. What it must never do is restore into, or drop, a
