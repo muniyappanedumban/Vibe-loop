@@ -38,6 +38,18 @@ def states(db: Session, targets: list[str]) -> dict[str, str]:
         out |= {t: "here" if i in have else "gone" for i, t in ids.items()}
     return out
 
+def owner(db: Session, target: str) -> str | None:
+    """Whose it is: a bare id is a person's or a post's."""
+    kind, sep, i = target.partition(":")
+    if not sep: return target if db.get(M.User, target) else getattr(db.get(M.Post, target), "author_id", None)
+    m = _kinds().get(kind); r = db.get(m, i) if m and (m.__table__.c.id.type.python_type is str) else None
+    if kind == "user": return r and r.id
+    if kind == "campaign" and r:
+        from .models_ads import Advertiser
+        r = db.get(Advertiser, r.advertiser_id)
+    if kind == "sticker" and r: r = db.get(M.Spark, r.spark_id)
+    return next((v for k in ("author_id", "owner_id", "user_id", "by") if (v := getattr(r, k, None))), None)
+
 def state(db: Session, target: str) -> str: return states(db, [target])[target]
 
 def general_ticket(db: Session, u: M.User, reason: str) -> M.Ticket:
