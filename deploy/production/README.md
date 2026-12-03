@@ -59,6 +59,7 @@ Without the same MASTER_KEY the stored provider keys can't be read; without the 
    planned messages, pushes and campaigns that went out already. Sending real payouts is off afterwards: compare with the provider first, then the owner allows it again.
    Add `--sign-out` if a stolen phone or account may have been signed out since the backup. Everybody then signs in again, which costs one code by SMS for each phone sign-in.
    With another number it changes nothing. The same step goes before the first start of any copy of the database that uses the same media bucket.
+   The list is renewed every minute. An account erased in the last minute before the restored time may come back without notice: after an RDS restore, look at the erasures of that minute in the old database, if it still opens.
    A backup from before this version knows no list: add `--list` with the name of the newest `leavers-….json` in the media bucket (under `S3_PREFIX`).
    Don't restore the media files to the same old time: the list lies with them, and an equally old list shows nothing. Keep the newest `leavers-….json`.
 5. Start: `docker compose ... up -d api worker`. Until step 4 is done the background jobs wait by themselves.

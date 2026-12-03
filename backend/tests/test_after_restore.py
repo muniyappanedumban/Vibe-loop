@@ -113,3 +113,9 @@ def test_a_real_backup_comes_back_with_the_script(db, tmp_path):
 def test_taken_back_after_the_restore(db):
     person(db, "ar_back"); R._write(L, M.now_ms(), {}, {"ar_back": M.now_ms() - 5}); back(db); assert go()["done"]
     db.expire_all(); assert db.get(M.User, "ar_back").settings["deleteAt"] > M.now_ms() + 6 * R.DAY      # time to take it back again
+
+
+def test_signing_everybody_out_also_when_nothing_else_is_to_do(db, riya):
+    live = lambda: db.query(M.AuthSession).filter(M.AuthSession.revoked_at.is_(None)).count()      # noqa: E731
+    R.save(db); assert live() and "signInsEnded" not in R.run(check=True, sign_out=True) and live()
+    db.rollback(); assert R.run(sign_out=True)["signInsEnded"] and not live()

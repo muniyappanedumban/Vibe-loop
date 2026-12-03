@@ -1,6 +1,6 @@
 """Coming back from a backup. A restored database has forgotten who was erased since, and would do again what the clock has done since.
 
-Outside the database (the private media bucket, or MEDIA_DIR) lies one small list, renewed every 10 minutes: ids of accounts erased in the last 60 days, ids and dates of those waiting for it. No names.
+Outside the database (the private media bucket, or MEDIA_DIR) lies one small list, renewed every minute: ids of accounts erased in the last 60 days, ids and dates of those waiting for it. No names.
 It belongs to one database, by a random number kept in both. A list newer than its database knows = the database is an older copy: no background job starts until this has run:
 
     python -m app.after_restore --check        what it would do
@@ -19,7 +19,7 @@ from .kvutil import kv_lock, kv_put
 log = logging.getLogger("vibeloop.restore")
 DAY = 86_400_000
 KEEP = 60 * DAY      # longer than the oldest backup there is (35 days and 7 of old versions)
-EVERY = 600          # seconds between two lists
+EVERY = 60          # seconds between two lists
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 waiting = False      # this process has seen that it runs on an older copy
 
@@ -75,7 +75,7 @@ def older(db: Session) -> dict | None:
 
 
 def save(db: Session) -> bool:
-    """Every 10 minutes, also when nothing changed: its time is what tells an older copy. Never from an older copy: it would write over what it has forgotten."""
+    """Every minute, also when nothing changed: its time is what tells an older copy. Never from an older copy: it would write over what it has forgotten."""
     if older(db): return False
     from .leaving import LIST
     k = _known(db); old = (read(k["list"]) if k.get("list") else None) or {}
@@ -197,8 +197,10 @@ def run(check: bool = False, sign_out: bool = False, accounts: int | None = None
         if name and not _known(db).get("list"): v = read(name)      # a backup from before the list existed; never the list of another database
         else: v = older(db)
         out["olderCopy"] = v is not None; out["keysDontFit"] = _keys_fit(db)
+        end = lambda: db.execute(update(M.AuthSession).where(M.AuthSession.revoked_at.is_(None)).values(revoked_at=M.now_ms()).execution_options(synchronize_session=False)).rowcount      # noqa: E731
         if v is None:
             k = _known(db)
+            if sign_out and not check: out["signInsEnded"] = end(); db.commit()
             if not k.get("list"): out["note"] = "This database knows no list. If it is a restored backup, name the list: --list"; return out
             out["note"] = "Nothing to do: this database is as new as its list."
             if not check: _own(db, read(k["list"]) or {}); out["note"] += " It has a list of its own now."      # a copy made while the other one stood still
@@ -219,7 +221,7 @@ def run(check: bool = False, sign_out: bool = False, accounts: int | None = None
         out["payoutsToCheck"] = len(db.scalars(select(M.Payout.id).where(M.Payout.status.not_in(("paid", "rejected", "failed"))).limit(10_000)).all())
         kv_put(db, "money", "livePayouts", {"on": False})      # a payout made since is unknown here and would be paid again: the owner allows it again after comparing with the provider
         out["livePayouts"] = "off, until the owner allows them again"
-        if sign_out: out["signInsEnded"] = bulk(update(M.AuthSession).where(M.AuthSession.revoked_at.is_(None)).values(revoked_at=now))
+        if sign_out: out["signInsEnded"] = end()
         out["backupFrom"] = since
         if check or n["failed"]:
             db.rollback(); out["done"] = False; return out      # an account that failed: run it again, the jobs keep waiting
