@@ -645,6 +645,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .user_app import video_limit
     vmax = video_limit(ucfg, b.videoType)      # the type's own longest length; refused when the admin turned it off
     publish_at = check_publish_at(db, u, b.publishAt) if b.publishAt is not None else None      # first: a scheduled post's files are published when it goes live, not now
+    wish = publish_at; voiced = voice_effects.check(db, u, b)
+    if voiced: publish_at = voice_effects.HOLD      # nobody else hears the original
     media = check_media_list(db, u, [m.url for m in b.media] if b.media else None, ua_get(ucfg, "limits.maxPhotosPerPost"), vmax, publish=publish_at is None)
     media = with_alts(db, u, media, b.media)
     if media: b.mediaUrl = media[0]["url"]; b.slides = len(media) if len(media) > 1 else b.slides
@@ -669,7 +671,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     data.pop('recipe', None)
     if (rec := look_recipe.check(db, u, b.recipe, b.lens, bool(mf) and b.kind in ('photo', 'carousel', 'motion'))): data['edit'] = {**(data.get('edit') or {}), look_recipe.EDIT_KEY: rec}
     data['media'] = media; data['publish_at'] = publish_at; data.pop('publishAt', None); ai_made = data.pop('aiMade', None)
-    if publish_at: data['at'] = publish_at
+    if publish_at: data['at'] = M.now_ms() if voiced else publish_at
+    if voiced: data['edit'] = {**data['edit'], 'goLive': wish}
     from .routes_uploads import check_video_length
     vfmt = data.pop('videoFormat', None)
     if vfmt is None: check_video_length(mf, vmax)
@@ -1108,7 +1111,7 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
-from . import voice_effects  # noqa: F401  its switch
+from . import voice_effects; app.include_router(voice_effects.router)
 from . import interest_list; app.include_router(interest_list.router)
 from . import pro_hub; app.include_router(pro_hub.router)
 from . import job_expire  # noqa: F401  its switch

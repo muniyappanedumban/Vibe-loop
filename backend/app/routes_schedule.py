@@ -153,14 +153,14 @@ class ReschedIn(BaseModel): publishAt: int = Field(ge=0)
 
 @router.patch("/posts/{pid}/schedule")
 def reschedule(pid: str, b: ReschedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    p = _mine(db, pid, u)
+    p = _mine(db, pid, u); from .voice_effects import not_waiting; not_waiting(p)
     p.publish_at = p.at = check_publish_at(db, u, b.publishAt)
     audit(db, u.handle, "post.reschedule", p.id); db.commit(); return post_json(db, p, u)
 
 
 @router.post("/posts/{pid}/publish-now")
 def publish_now(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    p = _mine(db, pid, u)
+    p = _mine(db, pid, u); from .voice_effects import not_waiting; not_waiting(p)
     _go_live(db, p); audit(db, u.handle, "post.publish_now", p.id); db.commit(); return post_json(db, p, u)
 
 
