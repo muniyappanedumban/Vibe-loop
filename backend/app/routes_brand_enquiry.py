@@ -38,8 +38,9 @@ def _open(db: Session, uid: str) -> dict:
 @router.get("/users/{uid}/enquiry-form")
 def form(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
+    from .v2common import blocked_between
     t = db.get(M.User, uid)
-    if gone_for(u, t): raise HTTPException(404, "Not found")
+    if gone_for(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
     o = _open(db, uid)
     return {"open": bool(o.get("on")) and not _teen(t), "note": o.get("note") or "", "budgets": list(BUDGETS), "name": t.name}
 
