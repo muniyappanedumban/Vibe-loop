@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
-import { REASONS, REASON_TEXT, canApprove, canView, minutesLeft, normId, requestProblem, type Req } from '../breakGlass';
+import { REASONS, REASON_TEXT, canApprove, canView, maySeeInfo, minutesLeft, normId, requestProblem, type Req } from '../breakGlass';
 
 type View = { contacts: { name: string; relation: string; phone: string }[]; bloodGroup?: string | null; medicalNotes?: string | null; city?: string | null; watermark: string; expiresAt: number };
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-');
@@ -14,6 +14,8 @@ export function EmergencyDesk() {
   const [items, setItems] = useState<Req[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ userShortId: '', reason: 'risk_to_life', proofRef: '', note: '' }); const [why, setWhy] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<{ id: string; v: View } | null>(null); const [now, setNow] = useState(Date.now());
+  const [role, setRole] = useState<string | undefined>();
+  useEffect(() => { api<{ role: string }>('/admin/me/permissions').then(r => setRole(r.role), () => {}); }, []);
   const load = useCallback(async () => { try { setItems((await api<{ items: Req[] }>('/admin/emergency/requests')).items); } catch (e) { setItems([]); setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, []);
@@ -26,7 +28,7 @@ export function EmergencyDesk() {
   const view = (r: Req) => run(async () => setOpen({ id: r.id, v: await api<View>(`/admin/emergency/requests/${encodeURIComponent(r.id)}/view`) }), 'Opened. This is logged and the person is being told.');
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    <Card title="Ask to open emergency info">
+    {maySeeInfo(role) ? <Card title="Ask to open emergency info">
       <p className="muted small">Only for a risk to life, a missing person, child safety or a medical emergency. Police and court requests go through Legal orders, not here. A second person approves; the person is told when it is opened.</p>
       <div className="row">
         <input aria-label="VibeLoop ID" placeholder="VibeLoop ID (5 characters)" maxLength={9} value={f.userShortId} onChange={e => setF({ ...f, userShortId: e.target.value })} />
@@ -34,7 +36,7 @@ export function EmergencyDesk() {
         <input aria-label="Proof reference" placeholder="Proof (ticket, call or case no.)" maxLength={80} value={f.proofRef} onChange={e => setF({ ...f, proofRef: e.target.value })} />
         <input aria-label="Note" placeholder="Note (optional, 300)" maxLength={300} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} />
         <button className="btn sm" disabled={busy} onClick={ask}>Ask</button></div>
-    </Card>
+    </Card> : <p className="small muted">Only a super admin or the owner can ask to open emergency info.</p>}
     <Card title={`Requests · ${items?.length ?? '…'}`}>
       <table className="tbl"><thead><tr><th>ID</th><th>Reason</th><th>Proof</th><th>Status</th><th>When</th><th>Action</th></tr></thead><tbody>
         {(items ?? []).map(r => <tr key={r.id}><td><code>{r.userShortId}</code></td><td>{REASON_TEXT[r.reason] ?? r.reason}</td><td>{r.proofRef}</td>

@@ -17,7 +17,11 @@ export function requestProblem(b: { userShortId: string; reason: string; proofRe
   return null;
 }
 
+/** The consent notice promises two senior staff: the one who asks is senior too (the server refuses anyone else). */
+export const maySeeInfo = (role: string | undefined) => role === 'super_admin' || role === 'owner';
+
 /** Who may do what with a request (the server checks the same; this only hides buttons). */
 export const canApprove = (r: Req) => r.status === 'pending' && !r.mine && r.canDecide !== false;
-export const canView = (r: Req, now: number) => r.status === 'approved' && !!r.mine && !!r.approvedUntil && now < r.approvedUntil;
+/** "viewed": opened already; it may be read again until the 15 minutes end. */
+export const canView = (r: Req, now: number) => (r.status === 'approved' || r.status === 'viewed') && !!r.mine && !!r.approvedUntil && now < r.approvedUntil;
 export const minutesLeft = (r: Req, now: number) => (r.approvedUntil ? Math.max(0, Math.ceil((r.approvedUntil - now) / 60_000)) : 0);
