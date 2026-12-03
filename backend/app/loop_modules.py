@@ -27,11 +27,13 @@ FUNCTIONS: dict[str, dict] = {m: {**{k: v for k, v in _SESSION.items() if not (m
 
 # Modules on shared posts (loop_posts.py)
 POST_TYPES = {"helpLoop": {"need": "Needs help", "offer": "Offers help"}, "loopMarket": {"sell": "For sale", "swap": "To swap", "give": "To give away"},
-              "findBack": {"lost": "Lost", "found": "Found"}, "reuseLoop": {"give": "To collect", "take": "Collects"}}
+              "findBack": {"lost": "Lost", "found": "Found"}, "reuseLoop": {"give": "To collect", "take": "Collects"}, "loopServices": {"need": "Service needed"}}
+QUOTES = ("loopServices",)      # only verified professionals and organisations answer, with a price
 POST_MODULES = tuple(POST_TYPES)
 KINDS |= {"helpLoop": {"tech": "Phones and computers", "study": "Study", "home": "At home", "errand": "Errands", "advice": "Advice"},
           "loopMarket": {"home": "Home", "books": "Books", "phones": "Phones and computers", "clothes": "Clothes", "sport": "Sports", "other": "Other"},
           "findBack": {"phone": "Phone", "bag": "Bag", "keys": "Keys", "papers": "Documents", "pet": "Pet", "other": "Other"},
-          "reuseLoop": {"paper": "Paper", "plastic": "Plastic", "metal": "Metal", "glass": "Glass", "ewaste": "Electronics", "cloth": "Clothes", "furniture": "Furniture"}}
+          "reuseLoop": {"paper": "Paper", "plastic": "Plastic", "metal": "Metal", "glass": "Glass", "ewaste": "Electronics", "cloth": "Clothes", "furniture": "Furniture"},
+          "loopServices": {"repair": "Repairs", "clean": "Cleaning", "tutor": "Tutoring", "beauty": "Beauty", "move": "Moving", "tech": "Phones and computers", "event": "Events"}}
 FUNCTIONS |= {m: {"photos": "Photos", "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval",
                   **{f"kind_{k}": v for k, v in KINDS[m].items()}} for m in POST_MODULES}

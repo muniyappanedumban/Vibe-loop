@@ -65,3 +65,10 @@ def test_posts_end_by_themselves(client, riya, admin):
     rule(client, admin, "reuseLoop", "anyHost", "noReview", "kind_paper"); pid = client.post("/loop-posts", headers=riya, json=body(module="reuseLoop", type="give", kind="paper", price=None, title="Old newspapers")).json()["id"]
     with SessionLocal() as db:
         assert P.tidy(db) == 0; db.get(P.LoopPost, pid).expires_at = 1; db.commit(); assert P.tidy(db) == 1 and db.get(P.LoopPost, pid).status == "closed"
+
+def test_only_verified_professionals_quote_for_a_service(client, riya, admin, u1):
+    rule(client, admin, "loopServices", "anyHost", "noReview", "kind_repair")
+    pid = client.post("/loop-posts", headers=riya, json=body(module="loopServices", type="need", kind="repair", price=None, title="Fan repair")).json()["id"]; url = f"/loop-posts/{pid}/reply"
+    assert client.post(url, headers=u1, json={"text": "I can do it", "amount": 300}).status_code == 403
+    with SessionLocal() as db: db.add(M.KV(ns="pro_verify", key="u1", value={"status": "verified"})); db.commit()
+    assert client.post(url, headers=u1, json={"text": "I can do it"}).status_code == 400 and client.post(url, headers=u1, json={"text": "I can do it", "amount": 300}).json()["my"]["amount"] == 300

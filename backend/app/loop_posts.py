@@ -1,5 +1,5 @@
 """R155 shared posts: publish or share → replies → choose one → chat → both confirm. One flow for the modules in POST_MODULES (HelpLoop, LoopMarket, FindBack,
-ReuseLoop); switches, people, places, plans and functions come from feature_center, like the shared sessions (loop_sessions.py).
+ReuseLoop, Loop Services); switches, people, places, plans and functions come from feature_center, like the shared sessions (loop_sessions.py).
 
   Hush: only who it is shared with. Glow: everybody who may use the module; staff approve first unless the admin lifts that.
   Adults only. An area, never an address; no phone numbers, links or serial numbers in public words. VibeLoop takes no payment: a price is what the owner asks for.
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
 from .feature_center import PLATFORM_OK, limit, may
-from .loop_modules import KINDS, MODULES, POST_MODULES, POST_TYPES
+from .loop_modules import KINDS, MODULES, POST_MODULES, POST_TYPES, QUOTES
 from .loop_sessions import STAFF, StaffIn, adult, done, hidden
 from .ratelimit import write_limit
 from .security import audit, current_user
@@ -84,7 +84,7 @@ def line(p: LoopPost) -> dict:
 def show(db: Session, p: LoopPost, me: M.User) -> dict:
     from .v2common import user_json
     mine = p.owner_id == me.id; r = db.get(LoopReply, (p.id, me.id))
-    out = line(p) | {"about": p.about, "isOwner": mine, "owner": user_json(db.get(M.User, p.owner_id)),
+    out = line(p) | {"about": p.about, "isOwner": mine, "quotes": p.module in QUOTES, "owner": user_json(db.get(M.User, p.owner_id)),
                      "my": {"status": r.status, "text": r.text, "amount": r.amount, "confirmed": r.confirmed} if r else None}
     if mine:
         rs = replies(db, p.id, "sent", "chosen"); gone = hidden(db, me, [x.user_id for x in rs])
@@ -187,7 +187,11 @@ def reply(pid: str, b: ReplyIn, u: M.User = Depends(write_limit("comment")), db:
     if p.owner_id == u.id: raise HTTPException(400, "This is your own post")
     if p.status != "open" or p.expires_at <= M.now_ms(): raise HTTPException(409, "This isn't taking replies")
     if r and r.status != "shared": raise HTTPException(409, "You already replied")
-    if b.amount is not None and p.price is None: raise HTTPException(400, "This has no price to make an offer on")
+    if p.module in QUOTES:
+        from .routes_services import _verified_provider
+        if not _verified_provider(db, u): raise HTTPException(403, "Only verified professionals and organisations can answer this")
+        if b.amount is None: raise HTTPException(400, "Add your price")
+    elif b.amount is not None and p.price is None: raise HTTPException(400, "This has no price to make an offer on")
     if len(replies(db, pid, "sent")) >= REPLIES_MAX: raise HTTPException(409, "This has enough replies")
     if r: r.status, r.text, r.amount, r.at = "sent", b.text.strip(), b.amount, M.now_ms()
     else: db.add(LoopReply(post_id=pid, user_id=u.id, status="sent", text=b.text.strip(), amount=b.amount))

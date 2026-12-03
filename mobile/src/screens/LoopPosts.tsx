@@ -15,13 +15,13 @@ import { mediaUri } from './Studio';
 
 type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };
-type Post = Line & { about: string; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
+type Post = Line & { about: string; quotes: boolean; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
 type Options = { name: string; sides: Side[]; types: Record<string, string>; kinds: Record<string, string>; adult: boolean; photos: boolean; reviewed: boolean; mayPublish: boolean };
 type List = { items: Line[]; next: string | null };
 
 const K = 'app.screens.LoopPosts.';
 const Photo = ({ url, h = 220, label }: { url: string; h?: number; label: string }) => <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line, marginBottom: 10 }} resizeMode="cover" accessibilityLabel={label} />;
-export const POST_MODULES: Record<string, string> = { helpLoop: 'HelpLoop', loopMarket: 'LoopMarket', findBack: 'FindBack', reuseLoop: 'ReuseLoop' };
+export const POST_MODULES: Record<string, string> = { helpLoop: 'HelpLoop', loopMarket: 'LoopMarket', findBack: 'FindBack', reuseLoop: 'ReuseLoop', loopServices: 'Loop Services' };
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const statusName = (s: Line['status']) => ({ review: $t(K + 'review', 'Waiting for approval'), open: $t(K + 'open', 'Open'), agreed: $t(K + 'agreed', 'Agreed'), done: $t(K + 'done', 'Done'), closed: $t(K + 'closed', 'Closed') })[s];
 const line = (p: Line) => [p.typeName, p.kind, p.area, p.price ? inr(p.price) : '', p.status === 'open' ? '' : statusName(p.status)].filter(Boolean).join(' · ');
@@ -119,8 +119,9 @@ export function LoopPost({ navigation, route }: any) {
     </Card>
     {!p.isOwner && !replied && p.status === 'open' ? <Card style={{ marginTop: S.md }}>
       <Field label={$t(K + 'reply', 'Your reply')} value={text} onChangeText={setText} maxLength={300} multiline />
-      {p.price ? <Field label={$t(K + 'offer', 'Your offer in rupees (optional)')} value={amount} onChangeText={v => setAmount(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} /> : null}
-      <Btn title={$t(K + 'send', 'Send')} disabled={busy || text.trim().length < 2} onPress={() => run(() => post('reply', { text: text.trim(), amount: Number(amount) || null }), $t(K + 'replied', 'Reply sent'))} /></Card> : null}
+      {p.quotes ? <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'pros', 'Only verified professionals and organisations can answer.')}</Text> : null}
+      {p.price || p.quotes ? <Field label={p.quotes ? $t(K + 'quote', 'Your price in rupees') : $t(K + 'offer', 'Your offer in rupees (optional)')} value={amount} onChangeText={v => setAmount(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} /> : null}
+      <Btn title={$t(K + 'send', 'Send')} disabled={busy || text.trim().length < 2 || (p.quotes && !Number(amount))} onPress={() => run(() => post('reply', { text: text.trim(), amount: Number(amount) || null }), $t(K + 'replied', 'Reply sent'))} /></Card> : null}
     {replied && active ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{p.my!.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{p.my!.status === 'chosen' ? $t(K + 'chosen', 'You were chosen') : p.my!.status === 'passed' ? $t(K + 'passed', 'Somebody else was asked') : $t(K + 'waiting', 'The owner has not answered yet')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {p.my!.status === 'chosen' ? <><Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(p.owner.id)} />
