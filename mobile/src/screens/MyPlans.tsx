@@ -27,11 +27,12 @@ export function MyPlans() {
     const mine = ++turn.current, who = scope(); setErr(null); if (!on || !online()) return;
     call<{ items: any[] }>('GET', PATH[tab]).then(r => { if (mine === turn.current && same(who)) setItems(r.items ?? []); }).catch(e => { if (mine === turn.current && same(who)) setErr(e.message); });
   }, [tab, on, me]);
+  const again = useRef(load); again.current = load;   // after a save: the list that is open now, not the one it was saved from
   useEffect(() => { setItems(null); setEdit(null); setSure(null); load(); }, [load]);
   /** Resolves true when it was saved, so a form empties only then. */
   const run = async (method: string, path: string, body?: any) => {
     if (busy) return false; setBusy(true); const who = scope();
-    try { await call(method, path, body); if (same(who)) { setSure(null); load(); } return true; } catch (e: any) { if (same(who)) show(e.message, 'err'); return false; } finally { setBusy(false); }
+    try { await call(method, path, body); if (same(who)) { setSure(null); again.current(); } return true; } catch (e: any) { if (same(who)) show(e.message, 'err'); return false; } finally { setBusy(false); }
   };
   const remove = (id: string, go: () => void) => sure === id
     ? <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small kind="danger" disabled={busy} title={$t("app.screens.MyPlans.yes_remove", "Yes, remove")} onPress={go} /><Btn small kind="ghost" title={$t("app.screens.MyPlans.keep", "Keep")} onPress={() => setSure(null)} /></View>
@@ -66,7 +67,7 @@ export function MyPlans() {
           <Text style={[T.h3, t.done && { textDecorationLine: 'line-through' }]}>{t.title}</Text>
           {t.due ? <Text style={T.small}>{new Date(t.due).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}</Text> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind={t.done ? 'ghost' : 'lime'} disabled={busy} title={t.done ? $t("app.screens.MyPlans.not_done", "Not done") : $t("app.screens.MyPlans.done", "Done")} onPress={() => run('PATCH', `/me/planner/tasks/${t.owner ?? me}/${t.id}`, { done: !t.done })} />
-            {isMine(t, me) ? remove(t.id, () => run('PATCH', `/me/planner/tasks/${me}/${t.id}`, { archived: true })) : null}</View>
+            {isMine(t, me) ? remove(t.id, () => run('DELETE', `/me/planner/tasks/${t.id}`)) : null}</View>
         </Card>) : null}
       </>}
     </Screen>{toast}</View>

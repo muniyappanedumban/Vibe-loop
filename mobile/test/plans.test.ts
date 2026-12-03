@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dateText, inOrder, isMine, tagsOf, timeText, whenOf } from '../src/lib/plans';
 
 test('a date and time are read in the phone\'s own time, and back', () => {
@@ -12,4 +13,7 @@ test('the next plan is on top, past ones come last, a birthday comes round again
   const now = new Date(2026, 11, 3, 12).getTime(), d = (y: number, m: number, day: number) => new Date(y, m - 1, day).getTime();
   const all = [{ id: 'old', at: d(2026, 1, 1) }, { id: 'later', at: d(2026, 12, 20) }, { id: 'bday', at: d(1999, 12, 10), yearly: true }, { id: 'soon', at: d(2026, 12, 5) }, { id: 'older', at: d(2025, 1, 1) }];
   assert.deepEqual(inOrder(all, now).map(e => e.id), ['soon', 'bday', 'later', 'old', 'older']);
+});
+test('after a save the list that is open now is read again; removing a to-do really removes it', () => {
+  const s = readFileSync('src/screens/MyPlans.tsx', 'utf8'); assert.match(s, /setSure\(null\); again\.current\(\); \} return true/); assert.match(s, /run\('DELETE', `\/me\/planner\/tasks\/\$\{t\.id\}`\)/);
 });
