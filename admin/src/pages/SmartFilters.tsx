@@ -6,7 +6,7 @@
       languages, font, animation, default style, plans. Every action needs a reason and is audited by the server.
    Places and times are placeholders ({city}, {time}, …) the phone fills from what the person chose; the server refuses coordinates. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../api';
+import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';
 
 type Layer = Record<string, unknown>;
@@ -36,7 +36,7 @@ export function SmartFilters() {
     try { const l = await api<{ layers: Record<string, Layer> }>('/admin/config/layers'); setBase(l.layers.base ?? {}); setList(await api<List>('/admin/smart-filters/templates')); setErr(null); }
     catch (e) { setErr((e as Error).message); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load]); useSettingsChanged(load);
   const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(done); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const saveBase = (next: Layer, done: string) => run(() => api('/admin/config/base', { method: 'PUT', body: next }), done);
   const ok = reason.trim().length >= 5;

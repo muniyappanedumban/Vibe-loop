@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError } from '../api';
+import { was } from '../settingsTag';
 import { CALLS, SCOPES, choiceOf, withChoice, type Choice, type Layer } from '../callSwitches';
 
 type Layers = { layers: Record<string, Layer> };
@@ -15,7 +16,7 @@ export function CallsDesk() {
   const set = async (scope: string, key: string, c: Choice) => { setBusy(true); setMsg(null);
     try {
       const now = (await api<Layers>('/admin/config/layers')).layers[scope]; const next = withChoice(now, key, c);   // read again: another admin's change stays
-      if (next) await api(`/admin/config/${encodeURIComponent(scope)}`, { method: 'PUT', body: next }); else if (now) await api(`/admin/config/${encodeURIComponent(scope)}`, { method: 'DELETE' });
+      if (next) await api(`/admin/config/${encodeURIComponent(scope)}`, { method: 'PUT', body: next }); else if (now) await api(`/admin/config/${encodeURIComponent(scope)}` + was(now), { method: 'DELETE' });
       setMsg('Saved');
     } catch (e) { setMsg((e as Error).message); } finally { await load(); setBusy(false); } };
   return <Card title="Calls: who can start one">

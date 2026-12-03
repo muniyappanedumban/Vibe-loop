@@ -73,6 +73,7 @@ import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
 import { NEXT, showsIntro } from './pageIntro';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
+import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
 import { BiPage } from './pages/BiPage';
@@ -1373,9 +1374,9 @@ function useLayerEditor() {
   const eff = withLabels(cfgMerge(inherited, draft));
   const upd = (f: (d: J) => void) => setDraft((d: J) => { const n = clone(d); f(n); return n; });
   const dirty = JSON.stringify(draft) !== savedStr;
-  const save = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: draft }).catch(e => { setErr((e as Error).message); throw e; }),
+  const save = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: tagLike(draft, lr.data?.layers[layer]) }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { setErr(null); toast(`Saved layer ${layer} · config v${r.version}`); lr.reload(); });
-  const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
+  const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}` + was(lr.data?.layers[layer]), { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { toast(`Deleted layer ${layer} · config v${r.version}`); lr.reload(); });
   return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
 }

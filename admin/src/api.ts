@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { CHANGED, keepTags, withWas } from './settingsTag';
 import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
@@ -73,7 +74,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
-    res = await fetch(API_URL + path, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+    res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
   } catch {
     throw new ApiError(`Cannot reach the VibeLoop API at ${API_URL}. Is the backend running?`, 0);
   }
@@ -91,6 +92,9 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
+    const own = d && typeof d === 'object' ? d as { code?: string; message?: string } : null;
+    if (res.status === 409 && own?.code === 'settings_changed') { dispatchEvent(new Event('vl-settings')); throw new ApiError(CHANGED, 409); }   // never sent again by itself
+    if (own?.code === 'money_switch' && own.message) throw new ApiError(own.message, res.status);
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path)) {
@@ -113,7 +117,12 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const r = (data as { request?: { id?: string; summary?: string } }).request;
     throw new ApprovalPending(`Sent for approval — a second finance admin must approve it in Approvals${r?.summary ? ` (${r.summary})` : ''}.`, r?.id ?? '');
   }
+  keepTags(path, data);
   return data as T;
+}
+/** Somebody else saved the settings first: load them again. */
+export function useSettingsChanged(reload: () => void) {
+  useEffect(() => { addEventListener('vl-settings', reload); return () => removeEventListener('vl-settings', reload); }, [reload]);
 }
 /** Thrown for HTTP 202 maker-checker responses (not a failure: the request is waiting in the Approvals inbox). */
 export class ApprovalPending extends Error { requestId: string; constructor(msg: string, id: string) { super(msg); this.name = 'ApprovalPending'; this.requestId = id; } }
@@ -158,6 +167,7 @@ export function useApi<T>(path: string | null) {
     return () => { live = false; };
   }, [path, n]);
   const reload = useCallback(() => setN(x => x + 1), []);
+  useSettingsChanged(useCallback(() => { if (path === '/admin/config/layers') reload(); }, [path, reload]));
   return { data, error, loading, reload };
 }
 

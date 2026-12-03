@@ -3,7 +3,8 @@
    People get their own switch only where the admin offers it (the server's two layers: screen_protect.offered / chat_privacy).
    Every value lives in the base config layer, so each save is versioned, audited and can be rolled back (shown below). */
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, useSettingsChanged } from '../api';
+import { was } from '../settingsTag';
 import { KIT } from '../App';
 
 type Layer = Record<string, unknown>;
@@ -43,7 +44,7 @@ export function PrivacyControls() {
       setHolds(await api<Hold[]>('/admin/conv/holds').catch(() => null)); setErr(null);
     } catch (e) { setErr((e as Error).message); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load]); useSettingsChanged(load);
   const value = (p: string) => { const own = get(base, p); return own === undefined ? get(resolved, p) : own; };
   const save = async (next: Layer, done: string) => {
     setBusy(true); setMsg(null);
@@ -51,7 +52,7 @@ export function PrivacyControls() {
   };
   const undo = async (v: number) => {
     setBusy(true); setMsg(null);
-    try { await api(`/admin/config/base/rollback/${v}`, { method: 'POST' }); setMsg(`Put back the change v${v}`); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    try { await api(`/admin/config/base/rollback/${v}` + was(base), { method: 'POST' }); setMsg(`Put back the change v${v}`); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   if (!base) return <Card title="Privacy controls"><p className="muted">{err ?? 'Loading…'}</p></Card>;
   const lo = (value('limits.fadeMinSec') as number) ?? OPTIONS[0]; const hi = (value('limits.fadeMaxSec') as number) ?? OPTIONS[2];
