@@ -13,10 +13,12 @@ export function AskWindow() {
   const [q, setQ] = useState<Q | null>(null); const [v, setV] = useState(''); const box = useRef<HTMLDialogElement>(null); const open = useRef<Q | null>(null);
   useEffect(() => { show = x => { open.current = x; setV(x.initial ?? ''); setQ(x); }; return () => { show = null; open.current?.done(null); open.current = null; }; }, []);
   useEffect(() => { if (q && box.current && !box.current.open) box.current.showModal(); }, [q]);
+  // Somebody who went to another page (Back in the browser) answered no.
+  useEffect(() => { if (!q) return; const away = () => { if (open.current !== q) return; open.current = null; box.current?.close(); setQ(null); q.done(null); }; window.addEventListener('hashchange', away); return () => window.removeEventListener('hashchange', away); }, [q]);
   if (!q) return null;
   const end = (a: string | null) => { if (open.current !== q) return; open.current = null; box.current?.close(); setQ(null); q.done(a); };
   return <dialog ref={box} className="card ask" aria-labelledby="ask-h" onCancel={e => { e.preventDefault(); end(null); }}>
     <form onSubmit={e => { e.preventDefault(); end(v); }}><p id="ask-h">{q.text}</p>
       {q.initial !== null ? <input autoFocus aria-labelledby="ask-h" value={v} onChange={e => setV(e.target.value)} /> : null}
-      <div className="row end mt">{q.only ? null : <button type="button" className="btn ghost" onClick={() => end(null)}>Cancel</button>}<button type="submit" className="btn prism" autoFocus={q.initial === null}>{q.only || q.initial !== null ? 'OK' : 'Yes'}</button></div></form></dialog>;
+      <div className="row end mt">{q.only ? null : <button type="button" className="btn ghost" autoFocus={q.initial === null} onClick={() => end(null)}>Cancel</button>}<button type="submit" className="btn prism" autoFocus={q.only}>{q.only || q.initial !== null ? 'OK' : 'Yes'}</button></div></form></dialog>;
 }

@@ -21,7 +21,7 @@ function Limits({ can }: { can: boolean }) {
   return <Gate rs={[r]}>{() => { const s = r.data!; return <div className="mt">
     {([['enabled', 'Check by itself'], ['autoHoldOnHigh', 'Hold a creator’s payouts at once on a high flag'], ['adClickCheck', 'Check ad clicks once a day']] as const).map(([k, l]) =>
       <div key={k} className="row" style={{ marginBottom: 8 }}><Toggle label={l} on={!!s[k]} disabled={busy || !can} onClick={() => put({ [k]: !s[k] })} /><span className="small">{l}</span></div>)}
-    <table className="mt"><tbody>{LIMITS.map(([k, l, u]) => <tr key={k}><td><label htmlFor={`risk-${k}`}>{l}</label></td>
+    <table className="mt stack"><tbody>{LIMITS.map(([k, l, u]) => <tr key={k}><td><label htmlFor={`risk-${k}`}>{l}</label></td>
       <td className="r"><input id={`risk-${k}`} type="number" min={0} step="any" style={{ width: 120 }} disabled={!can} value={edit[k] ?? shown(Number(s[k]), u)} onChange={e => setEdit({ ...edit, [k]: e.target.value })} /></td></tr>)}</tbody></table>
     <button className="btn sm" disabled={busy || !can || !Object.keys(edit).length} onClick={() => put(Object.fromEntries(LIMITS.filter(([k]) => k in edit).map(([k, , u]) => [k, kept(edit[k], u)])))}>Save limits</button>
     {msg ? <span className="small" role="status"> {msg}</span> : null}</div>; }}</Gate>;

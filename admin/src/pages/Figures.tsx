@@ -15,7 +15,7 @@ function Got<T>({ r, children }: { r: R<T>; children: (d: T) => React.ReactNode 
   const { ApiErr } = KIT;
   return r.data ? <>{children(r.data)}</> : r.error === 'Not found' ? <p className="empty">Switched off. Turn it on in Feature Control to see figures.</p> : r.error ? <ApiErr msg={r.error} retry={r.reload} /> : <p className="muted" role="status">Loading…</p>;
 }
-const Pick = ({ v, set, opts, unit }: { v: number; set: (x: number) => void; opts: number[]; unit: string }) => <div className="row">{opts.map(x => <button key={x} aria-pressed={v === x} className={'btn sm ' + (v === x ? 'ink' : 'ghost')} onClick={() => set(x)}>{x} {unit}</button>)}</div>;
+const Pick = ({ v, set, opts, unit }: { v: number; set: (x: number) => void; opts: number[]; unit: string }) => <div className="row">{opts.map(x => <button key={x} aria-pressed={v === x} className={'btn sm ' + (v === x ? 'ink' : 'ghost')} onClick={() => set(x)}>{x} {x === 1 ? unit.slice(0, -1) : unit}</button>)}</div>;
 
 type Week = { week: string; size: number | string; d1?: number | null; d7?: number | null; d30?: number | null };
 type Feed = { enough: boolean; atLeast: number; views?: number; viewers?: number | string; avgWatchSec?: number; completionPercent?: number; bySource?: Record<string, number | string>; notInterested: Record<string, number | string> };
