@@ -28,6 +28,7 @@ import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
 import { comfortChanged } from '../lib/comfortSync';
 import { ComfortSyncRow } from '../components/ComfortSyncRow';
+import { SettingsBackupRow } from './SettingsBackup';
 import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
@@ -313,6 +314,7 @@ export function SettingsHub({ navigation }: any) {
       <MotionCard />
       <Card><SettingsSearchToggle /></Card>
       <AccessibilityCard />
+      <SettingsBackupRow navigation={navigation} />
       <TabEditor />
       </CollapsibleSection>
       {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From VibeLoop")}><Card>
