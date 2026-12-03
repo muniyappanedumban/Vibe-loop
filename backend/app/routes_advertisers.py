@@ -162,11 +162,12 @@ def set_kind(b: KindIn, u: M.User = Depends(current_user), db: Session = Depends
     db.merge(M.KV(ns="adv_kind", key=a.id, value={"kind": b.kind})); audit(db, u.handle, "advertiser.kind", f"{a.id} {b.kind}"); db.commit()
     return adv_json(a, db)
 
-def cmp_json(c: A.Campaign) -> dict:
+def cmp_json(c: A.Campaign, staff: bool = False) -> dict:
+    from . import ad_numbers as NUM
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
             "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting, "zone": ZN.label(c.targeting or {}),
             "placements": c.placements, "status": c.status, "reviewNote": c.review_note, "spent": c.spent, "remaining": max(0, c.budget - c.spent),
-            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at}
+            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at, **({} if staff else NUM.of(c))}
 
 
 # ================= business =================
@@ -410,12 +411,14 @@ def my_campaigns(resp: Response, limit: int = Query(200, ge=1, le=200), before: 
                  u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .paging import page
     a = my_adv(db, u)
-    return [cmp_json(c) for c in page(db, select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status != "archived"), A.Campaign.at, A.Campaign.id, limit, before, resp)]   # R80 paging (vibeloop2) + archived kept out (vibeloop5 R90)
+    from .ad_numbers import load
+    return [cmp_json(c) for c in load(db, page(db, select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status != "archived"), A.Campaign.at, A.Campaign.id, limit, before, resp))]   # R80 paging (vibeloop2) + archived kept out (vibeloop5 R90)
 
 @router.get("/business/campaigns/archived")
 def my_archived(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u)
-    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status == "archived").order_by(A.Campaign.at.desc()).limit(200))]
+    from .ad_numbers import load
+    return [cmp_json(c) for c in load(db, db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status == "archived").order_by(A.Campaign.at.desc()).limit(200)).all())]
 
 def report(db: Session, c: A.Campaign) -> dict:
     reach = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression")) or 0
@@ -431,17 +434,19 @@ def report(db: Session, c: A.Campaign) -> dict:
     extra = {"appInstalls": _AI.funnel(db, c)} if c.objective == "app_installs" else {}
     from . import ad_outcomes as AO
     if AO.on(db): extra["outcomes"] = AO.outcomes(db, c.id)
-    return {**cmp_json(c), **CR.extended(db, c), **extra, "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
+    return {**cmp_json(c, True), **CR.extended(db, c), **extra, "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
             "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
 @router.get("/business/campaigns/{cid}/report")
 def my_report(cid: str, window: Literal["1h", "24h", "7d", "all"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _, c = owned_campaign(db, u, cid); r = report(db, c)
-    return {**r, **CR.window_report(db, c, window)} if window else r   # R62: ?window adds the time-window figures (same shape plus window fields)
+    from . import ad_numbers as NUM
+    _, c = owned_campaign(db, u, cid); r = NUM.quiet(db, c, report(db, c))
+    return {**r, **NUM.window(db, CR.window_report(db, c, window))} if window else r   # R62: ?window adds the time-window figures (same shape plus window fields)
 
 @router.get("/business/campaigns/{cid}/report.csv")
 def my_report_csv(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _, c = owned_campaign(db, u, cid); return _csv(report(db, c))
+    from .ad_numbers import quiet
+    _, c = owned_campaign(db, u, cid); return _csv(quiet(db, c, report(db, c)))
 
 def _csv(r: dict):
     from fastapi.responses import Response
@@ -658,6 +663,8 @@ def set_bid(cid: str, b: BidIn, u: M.User = Depends(current_user), db: Session =
 def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import ads_auction as AU
     _, c = owned_campaign(db, u, cid); bd = AU.bid_of(db, c); cfg = AU.settings(policy(db)); p_ctr, p_view = AU.rates(db, c.id, cfg)
+    from . import ad_numbers as NUM
+    if NUM.on(db): p_ctr, p_view = cfg["ctrPrior"], cfg["viewPrior"]      # the measured ones say what few people did
     return {"campaignId": c.id, "bidType": bd.bid_type, "maxBid": bd.max_bid, "freqCapPerDay": bd.freq_cap_per_day or cfg["defaultFreqCapPerDay"],
             "pacing": bd.pacing, "estimatedCtr": round(p_ctr, 4), "estimatedViewRate": round(p_view, 4), "floorCpm": cfg["floorCpm"],
             "effectiveCpm": round(AU.ecpm(bd, p_ctr, p_view)), "bidMin": {t: v for t, v in bid_minimums(db).items()}}
@@ -735,7 +742,7 @@ def list_campaigns(status: str | None = None, a: M.User = Depends(MOD), db: Sess
     q = select(A.Campaign).order_by(A.Campaign.at.desc()).limit(500)
     if status: q = q.where(A.Campaign.status == status)
     rows = db.scalars(q).all(); advs = {x.id: x for x in db.scalars(select(A.Advertiser).where(A.Advertiser.id.in_([c.advertiser_id for c in rows] or [""])))}
-    return [{**cmp_json(c), "advertiser": advs[c.advertiser_id].business_name if c.advertiser_id in advs else ""} for c in rows]
+    return [{**cmp_json(c, True), "advertiser": advs[c.advertiser_id].business_name if c.advertiser_id in advs else ""} for c in rows]
 
 @router.get("/admin/campaigns/{cid}/report")
 def admin_report(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
@@ -769,7 +776,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))
-    WZ.record(db, c, b.action, a.handle, b.note, staff=True); audit(db, a.handle, f"campaign.{b.action}", f"{cid} {b.note}"); db.commit(); return cmp_json(c)
+    WZ.record(db, c, b.action, a.handle, b.note, staff=True); audit(db, a.handle, f"campaign.{b.action}", f"{cid} {b.note}"); db.commit(); return cmp_json(c, True)
 
 class RefundIn(BaseModel):
     amount: int = Field(ge=1); reason: str = Field(min_length=3, max_length=200); idempotencyKey: str = Field(min_length=8, max_length=80)

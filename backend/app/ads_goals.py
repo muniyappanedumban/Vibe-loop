@@ -69,7 +69,8 @@ def results(db: Session, c) -> dict:
 @router.get("/business/campaigns/{cid}/results")
 def get_results(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import owned_campaign
-    _, c = owned_campaign(db, u, cid); return results(db, c)
+    from .ad_numbers import result
+    _, c = owned_campaign(db, u, cid); return result(db, c, results(db, c))
 
 
 @router.get("/business/packages")

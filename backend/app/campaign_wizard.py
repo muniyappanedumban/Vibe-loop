@@ -107,7 +107,7 @@ REVIEW = {"approve", "reject", "request_changes"}   # legacy entries without "ro
 def record(db: Session, c: A.Campaign, action: str, by: str, note: str = "", staff: bool = False):
     from .routes_advertisers import cmp_json
     r = db.get(M.KV, ("adCampaignVersions", c.id)); cur = list((r.value if r else None) or [])
-    snap = {k: v for k, v in cmp_json(c).items() if k in ("name", "objective", "pricing", "budget", "dailyCap", "startAt", "endAt", "targeting", "placements", "creative", "status")}
+    snap = {k: v for k, v in cmp_json(c, True).items() if k in ("name", "objective", "pricing", "budget", "dailyCap", "startAt", "endAt", "targeting", "placements", "creative", "status")}
     cur.append({"n": len(cur) + 1, "action": action, "by": by, "note": note[:300], "role": "staff" if staff else "team", "at": M.now_ms(), "snapshot": snap})
     db.merge(M.KV(ns="adCampaignVersions", key=c.id, value=cur[-MAX_VERSIONS:]))
 

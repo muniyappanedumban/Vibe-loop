@@ -7,7 +7,7 @@ Counted people: never the author, never someone blocked either way, leaving or e
 Cost: everything is counted in SQL (fixed number of queries), cached per post / per person (10 min; audience once a day).
 Switches (OFF): features.creatorAnalytics (insights, growth), features.audienceGrowth (quality, review request). No new table."""
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import and_, func, or_, select, union
+from sqlalchemy import and_, false, func, or_, select, union
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -50,7 +50,7 @@ def _people_ok(db: Session, author: M.User, col):
 
 
 def _viewers(db: Session, author: M.User, pids, since: int | None = None, until: int | None = None):
-    """(organic, paid) subqueries of (viewer, at) for these posts."""
+    """(organic, paid, few) : subqueries of (viewer, at) for these posts. few: an ad campaign reached fewer people than its advertiser may read (ad_numbers), and they're in neither."""
     from .models_signals import PostView
     from . import models_ads as A
     o = select(PostView.viewer_id.label("v"), PostView.first_at.label("at"), PostView.source.label("src")).where(PostView.post_id.in_(pids), _people_ok(db, author, PostView.viewer_id))
@@ -62,7 +62,14 @@ def _viewers(db: Session, author: M.User, pids, since: int | None = None, until:
     except ImportError: pass
     if since is not None: o = o.where(PostView.first_at >= since); parts = [p.where(p.selected_columns.at >= since) for p in parts]
     if until is not None: o = o.where(PostView.first_at <= until); parts = [p.where(p.selected_columns.at <= until) for p in parts]
-    return o.subquery(), union(*parts).subquery()
+    from . import ad_numbers as NUM
+    few = NUM.on(db) and 0 < _count(db, parts[0].subquery()) < NUM.SG.FLOOR
+    if few: parts[0] = parts[0].where(false())      # left out everywhere: a total that held them, minus the organic ones, would be them
+    return o.subquery(), union(*parts).subquery(), few
+
+def _paid(n: int, few: bool):
+    from .ad_numbers import FEW as HIDDEN
+    return HIDDEN if few else k(n)
 
 
 def _count(db: Session, sq, where=None) -> int:
@@ -85,7 +92,7 @@ def _insights(db: Session, u: M.User, p: M.Post) -> dict:
     for label, mins in WINDOWS:
         end = t0 + mins * 60_000
         if now < end: out.append({"label": label, "reached": False}); continue
-        o, pd = _viewers(db, u, [p.id], until=end)
+        o, pd, few = _viewers(db, u, [p.id], until=end)
         both = union(select(o.c.v), select(pd.c.v)).subquery()
         tot = _count(db, both)
         if prev is not None and 0 < tot - prev < K:      # differencing guard: a window that adds fewer than 5 people repeats the previous one
@@ -102,7 +109,7 @@ def _insights(db: Session, u: M.User, p: M.Post) -> dict:
         st = dict(db.execute(select(M.User.state, func.count()).where(M.User.id.in_(select(both.c.v))).group_by(M.User.state)).all())
         shown = {s: k(n) for s, n in st.items() if s and n >= K}
         out.append({"label": label, "reached": True,
-                    "organic": {"reach": k(_count(db, o))}, "paid": {"reach": k(_count(db, pd))},
+                    "organic": {"reach": k(_count(db, o))}, "paid": {"reach": _paid(_count(db, pd), few)},
                     "total": {"reach": k(tot), "engagement": k(eng), "saves": k(saves)},
                     "followsAfterView": k(fav), "sources": {s or "other": k(n) for s, n in src.items()},
                     "states": shown})          # only states with 5+ people, each coarse; no "other" remainder (it would be exact)
@@ -126,13 +133,13 @@ def _growth(db: Session, u: M.User, days: int) -> dict:
     per: dict[str, int] = {}
     for at in db.scalars(select(M.Edge.at).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= since, _people_ok(db, u, M.Edge.user_id)).limit(50_000)):
         per[_day(at)] = per.get(_day(at), 0) + 1
-    o7, p7 = _viewers(db, u, mine, since=now - 7 * DAY)
-    o, pd = _viewers(db, u, mine, since=since)
+    o7, p7, _ = _viewers(db, u, mine, since=now - 7 * DAY)
+    o, pd, few = _viewers(db, u, mine, since=since)
     both = union(select(o.c.v), select(pd.c.v)).subquery(); only_paid = select(pd.c.v).except_(select(o.c.v)).subquery()
     top = [pid for pid, _ in db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(mine), M.PostReaction.at >= since)
                                         .group_by(M.PostReaction.post_id).order_by(func.count().desc()).limit(5)).all()]
     return {"days": days, "followers": [{"day": d, "net": k(n)} for d, n in sorted(per.items())], "reach7d": k(_count(db, union(select(o7.c.v), select(p7.c.v)).subquery())),
-            "topPosts": top, "organicVsPaid": {"organic": k(_count(db, o)), "paid": k(_count(db, only_paid)), "total": k(_count(db, both))},
+            "topPosts": top, "organicVsPaid": {"organic": k(_count(db, o)), "paid": _paid(_count(db, only_paid), few), "total": k(_count(db, both))},
             "method": "New followers per India day (unfollows aren't recorded, so 'net' = new). Coarse counts (multiples of 5; under 5 = 'fewer than 5'). "
                       "Paid = people reached only by boosts or sponsored posts."}
 
