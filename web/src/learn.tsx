@@ -30,13 +30,14 @@ function Article({ slug }: { slug: string }) {
   const q = useLoad(() => api<{ title: string; summary?: string; body?: string; updatedAt?: number }>(`/support/help/${encodeURIComponent(slug)}?module=glow&platform=web`), [slug]);
   return (
     <section data-mscreen="Article" className="page narrow">
-      <p><a href="#/learn" className="back-link"><Icon name="back" size={14} /> All guides</a></p>
+      <p className="noprint"><a href="#/learn" className="back-link"><Icon name="back" size={14} /> All guides</a></p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={6} label="Loading guide" /> : <article className="card">
         <h1>{q.data.title}</h1>
         {q.data.summary ? <p className="muted">{q.data.summary}</p> : null}
         {(() => { const ps = paragraphs(q.data.body); const out: ReactNode[] = []; let list: string[] = [];
           const flush = () => { if (list.length) { out.push(<ul key={`l${out.length}`} className="list">{list.map((t, i) => <li key={i}>{t}</li>)}</ul>); list = []; } };
           ps.forEach(p => { if (p.kind === 'li') list.push(p.text); else { flush(); out.push(<p key={`p${out.length}`}>{p.text}</p>); } }); flush(); return out; })()}
+        <button className="btn noprint" onClick={() => window.print()}>Print / save as PDF</button>
       </article>}
     </section>
   );

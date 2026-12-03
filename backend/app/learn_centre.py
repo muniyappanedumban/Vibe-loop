@@ -94,6 +94,10 @@ STARTER = [  # (slug, category, title, summary, body) — plain text, no promise
      "Do: be clear about what you sell and its price where it matters; use your own photos and music you have the rights to.\nDon't: make claims you can't back up, imitate VibeLoop or another brand, or target anything sensitive. Restricted categories are for adults only and are reviewed case by case."),
     ("ads-organic-paid", "ads-guide", "Organic and paid", "How a boost or an ad adds to what you already reach.",
      "Organic reach is the people who see your posts on their own. Paid reach is the people an ad or a boost added. Your reports keep the two apart and count a person once in the total."),
+    ("ads-how-chosen", "ads-guide", "How ads are chosen", "Why one ad is shown and another is not.",
+     "When there is room for an ad, the campaigns that fit compete for it. A campaign fits when it is approved and running, has budget left, the person is in its places and audience, and they haven't seen it too often that day.\nVibeLoop compares your bid and how people respond to the ad: whether they watch or click, and whether they report it. A better ad can win against a higher bid.\nThe winner pays only what was needed to win, never more than its own bid.\nYour budget is spread over the day unless you choose to spend it as soon as possible. Ads are never shown inside a chat or a call."),
+    ("ads-leads", "ads-guide", "Getting and handling leads", "From the form to the first call.",
+     "Ask only what you need: every extra question loses people. A form can ask for name, phone, email, city, state, PIN code and up to ten questions of your own. It can't ask for Aadhaar, PAN, bank details, passwords, caste, religion or health.\nSay clearly who gets the answers and why. People agree to exactly that, so use the answers for nothing else.\nContact people soon, while they remember your form, and set the status of each lead so nobody is called twice.\nAnswers are kept for a limited time, and people are told how long. Keep downloaded lists safe, and delete them in time too."),
 ]
 
 
