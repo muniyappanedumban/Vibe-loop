@@ -5,6 +5,7 @@
 import { AppState } from 'react-native';
 import { call, online } from './api';
 import { onLeave } from './accountScope';
+import { boostEnd, boostStart } from './boostSeen';
 
 export type ViewSource = 'feed' | 'flicks' | 'profile' | 'search' | 'share' | 'other';
 type Item = { postId: string; watchMs: number; completed: boolean; source: ViewSource };
@@ -21,12 +22,14 @@ function add(postId: string, source: ViewSource, ms: number, completed = false) 
 
 /** Call when a post becomes visible. Safe to call repeatedly. */
 export function viewStart(postId: string, source: ViewSource) {
+  boostStart(postId);
   if (disabled || !online()) return;
   if (!open.has(postId)) open.set(postId, { since: Date.now(), source });
   ensureTimer();
 }
 /** Call when a post leaves the screen (completed = a video played to the end). */
 export function viewEnd(postId: string, completed = false) {
+  boostEnd(postId);
   const o = open.get(postId); if (!o) { if (completed) add(postId, 'other', 0, true); return; }
   open.delete(postId); add(postId, o.source, Date.now() - o.since, completed);
 }

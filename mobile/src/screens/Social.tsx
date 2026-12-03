@@ -33,6 +33,7 @@ import { AudioPost, SoundChip } from '../components/AudioPost';
 import { QuestionCard, LinkCard } from '../components/PostKinds';
 import { ProductTags } from '../components/ProductTags';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
+import { boostEnd, boostStart, rememberBoosts } from '../lib/boostSeen';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, PRISM, R, S, T, VIVID, INK_ON_LIGHT } from '../theme/tokens';
@@ -368,7 +369,7 @@ export function Home({ navigation }: any) {
     const tagQ = tag ? `&tag=${encodeURIComponent(tag)}` : '';
     const q = v2.current && feed !== 'Topics' ? `/feed/v2?mode=${MODE[feed]}${tagQ}${cursor ? `&cursor=${encodeURIComponent(String(cursor))}` : ''}` : `/feed?mode=${MODE[feed]}${tagQ}&cursor=${cursor ?? 0}`;
     setSrv(x => ({ ...x, key, loading: true, err: undefined, ...(cursor ? {} : { items: [] }) }));
-    apiCall<any>('GET', q).then(r => setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items, next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }))
+    apiCall<any>('GET', q).then(r => { rememberBoosts(r.items); setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items, next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }); })
       .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
   };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
@@ -474,14 +475,14 @@ export function Motion({ navigation }: any) {
   const load = (cursor: string | null = null) => {
     if (!online()) return; setSrv(x => ({ ...x, loading: true }));
     apiCall<any>('GET', `/feed/v2?mode=${fmodeRef.current}&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
-      .then(r => setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })))
+      .then(r => { rememberBoosts(r.items); setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })); })
       .catch(() => setSrv(x => ({ ...x, loading: false, failed: true })));
   };
   // Pull: page 1 again. Keeps the current Flicks and says so when it fails (load() above swallows errors by design).
   const [pulling, setPulling] = useState(false); const [pullErr, setPullErr] = useState(false);
   const pull = async () => {
     if (!online()) return; const mode = fmodeRef.current; setPulling(true); setPullErr(false);
-    try { const r = await apiCall<any>('GET', `/feed/v2?mode=${mode}&kind=video`); if (fmodeRef.current === mode) { empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
+    try { const r = await apiCall<any>('GET', `/feed/v2?mode=${mode}&kind=video`); rememberBoosts(r.items); if (fmodeRef.current === mode) { empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
     catch { setPullErr(true); } finally { setPulling(false); }
   };
   useEffect(() => { empties.current = 0; setSrv({ items: [], next: null, loading: false, failed: false }); load(); }, [fmode]);
@@ -549,6 +550,7 @@ function SparksScreen({ navigation, route }: any) {
   const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
   const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null;
   useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); }, [i]);
+  useEffect(() => { if (!sp) return; rememberBoosts([sp as any]); boostStart(sp.id); return () => boostEnd(sp.id); }, [sp?.id]);   // a boosted Blink counts when it is seen
   useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();

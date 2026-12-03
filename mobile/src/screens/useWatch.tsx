@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { creator, useSocial, type Post } from '../store/useSocial';
 import { useViewerOn } from '../components/MediaViewer';
 import { WatchFeed } from '../components/WatchFeed';
+import { rememberBoosts } from '../lib/boostSeen';
 import { call, online } from '../lib/api';
 import { mediaUri } from './Studio';
 import { feedList } from '../lib/postActions';
@@ -27,7 +28,7 @@ export function useDropWatch(navigation: any, p: Post | null) {
   const load = () => {
     if (!online()) return; const g = gen.current, cursor = f.next; setF(x => ({ ...x, loading: true, failed: false, started: true }));
     call<any>('GET', `/feed/v2?mode=foryou&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
-      .then(r => { if (g === gen.current) setF(x => ({ ...x, items: [...x.items, ...r.items.filter((q: any) => !x.items.some(y => y.id === q.id))], next: r.next ?? null, loading: false })); })
+      .then(r => { rememberBoosts(r.items); if (g === gen.current) setF(x => ({ ...x, items: [...x.items, ...r.items.filter((q: any) => !x.items.some(y => y.id === q.id))], next: r.next ?? null, loading: false })); })
       .catch(() => { if (g === gen.current) setF(x => ({ ...x, loading: false, failed: true })); });
   };
   const alone = !p || p.scheduled || p.audience !== 'public';   // a scheduled, Circle or Quiet Drop opens by itself
