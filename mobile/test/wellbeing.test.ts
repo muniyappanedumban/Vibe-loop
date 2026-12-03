@@ -9,3 +9,4 @@ test('strict switch, dropped on a switch of account, forgotten with the account,
   const s = readFileSync('src/lib/wellbeingNudge.ts', 'utf8'); assert.match(s, /wellbeing === true/); assert.ok((s.match(/same\(who\)/g) ?? []).length >= 3); assert.match(s, /onLeave\(/); assert.match(s, /onForgetAccount\(/);
   const a = readFileSync('App.tsx', 'utf8'); assert.match(a, /startWellbeingNudges\(\)/); assert.match(a, /<WellbeingNudge \/>/);
 });
+test('the reminder never covers a call, sign-in or a payment (curated 040)', () => assert.match(readFileSync('src/components/WellbeingNudge.tsx', 'utf8'), /if \(!text \|\| quiet\(\)\) return null;/));
