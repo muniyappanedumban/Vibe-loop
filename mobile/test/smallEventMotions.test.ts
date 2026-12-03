@@ -1,4 +1,4 @@
-// Eight listed motions, each played by one real change, OFF by default and off under Reduce Motion.
+// Twenty listed motions, each played by one real change, OFF by default and off under Reduce Motion.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { placeAllowed } from '../src/lib/motionAllow';
 const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -12,6 +12,18 @@ const PLAYS: [string, string, string][] = [
   ['screens/extras/B14', 'hush.vote_results', 'when={p.closed} trigger={p.closed}'],
   ['chat/ChatSafety', 'both.r132_safety_report_sent', "when={sent === 'sent'} trigger={sent}"],
   ['chat/screens/HushSettings', 'both.storage_cleanup', 'trigger={cleared}'],
+  ['screens/MyTrust', 'glow.r132_trust_check_approved', "when={c.status === 'approved'} trigger={c.status}"],
+  ['screens/MyTrust', 'glow.r132_trust_check_rejected_refund', "when={c.status === 'refused'} trigger={c.status}"],
+  ['screens/MyTrust', 'glow.r132_trust_vault_doc_verified', "when={x.status === 'accepted'} trigger={x.status}"],
+  ['screens/MyTrust', 'glow.r132_trust_vault_doc_again', "when={x.status === 'reupload'} trigger={x.status}"],
+  ['screens/MyTrust', 'glow.r132_trust_vault_doc_review', "when={x.status === 'in_review'} trigger={x.status}"],
+  ['screens/MyTrust', 'glow.r132_trust_vault_doc_add', "when={d.files.length > 0} trigger={d.files.length}"],
+  ['screens/MyTrust', 'glow.r132_seals_seal_choose', "trigger={kind === x.kind}"],
+  ['screens/MyTrust', 'glow.r132_trust_trustcheck_step', "trigger={slab === k}"],
+  ['screens/MyTrust', 'glow.r132_seals_seal_where_shows', "trigger={scope === k}"],
+  ['screens/MyTrust', 'glow.r132_trust_eligibility_pass', "when={needs.every(n => n.have)}"],
+  ['screens/MyTrust', 'glow.r132_trust_vault_consent', "when={ok} trigger={ok}"],
+  ['components/BlockedPost', 'both.r132_safety_blocked_notice', 'kind="wobble"'],
 ];
 for (const [file, key, rule] of PLAYS) test(`${key} plays on its own event only`, () => {
   const s = at(`../src/${file}.tsx`); const tag = s.split(`<Ev motionKey="${key}"`);
