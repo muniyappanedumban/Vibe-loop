@@ -119,7 +119,7 @@ def test_nobody_decides_by_the_address_again():
             if p.name == "route_path.py": continue
             of, key = (n.value, n.slice) if isinstance(n, ast.Subscript) else (n.func.value, n.args[0]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and n.args else (None, None)
             if isinstance(key, ast.Constant) and key.value == "path" and getattr(of, "attr", getattr(of, "id", "")) == "scope": raw[p.name] += 1
-    assert url == [] and raw == {"middleware.py": 2, "observability.py": 2, "api_version.py": 3}, (url, raw)   # api_version: the outermost /v1 prefix strip (Mac line), so every check below sees the plain path
+    assert url == [] and raw == {"middleware.py": 2, "observability.py": 2}, (url, raw)
 
 def test_the_body_limit_behind_a_root_path(client):
     """Through the real app: a photo of 2 MB to /media is under the media cap, also when a proxy adds /api (it was measured against the 1 MB cap of other routes)."""
