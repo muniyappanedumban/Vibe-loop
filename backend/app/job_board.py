@@ -64,6 +64,17 @@ def _clean(*texts: str | None):
         if abuse({"text": t}).get("score", 0) >= 0.8: raise HTTPException(422, "Please rephrase: this text looks abusive.")
 
 
+FEE = _re.compile(r"(?i)\b(?:registration|processing|training|security|joining|application|interview|uniform|document(?:ation)?|placement|onboarding)\s+(?:fees?|charges?|deposits?)\b")
+NO_FEE = _re.compile(r"(?i)\b(?:no|without|zero|free of|(?:never|not|don't|do not|won't)(?:\s+(?:ask|charge|take|collect|pay|want|need)(?:\s+for)?)?)\s+(?:(?:an?|any|the)\s+)?(?:\w+\s+(?:fees?|charges?|deposits?)\s*(?:,|or|and|/)\s*)*$")
+
+
+def _no_fee(*texts: str | None):
+    """Who applies never pays (the owner's hiring rule; R114 port of routes_hiring): a job that asks for a fee or a deposit isn't posted. "No registration fee" may stand there."""
+    for t in texts:
+        for m in FEE.finditer(t or ""):
+            if not NO_FEE.search(t[:m.start()]): raise HTTPException(422, "People who apply must never pay. Please take out the fee or deposit.")
+
+
 def _adult_writer(u: M.User):
     """Posting and applying: adults only for now (child/adolescent labour limits; no teen-suitable flag yet), not while restricted."""
     from .adult import is_minor
@@ -113,7 +124,7 @@ class JobPatch(BaseModel):
 
 @router.post("/jobs")
 def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)
+    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay); _no_fee(b.title, b.body, b.pay)
     from .user_app import limit
     most = limit(db, "limits.jobsOpenPerPerson", 20, 1, 500)          # R96: admin key
     if db.scalar(select(func.count()).select_from(M.JobPost).where(M.JobPost.owner_id == u.id, M.JobPost.status == "open")) >= most:
@@ -173,7 +184,7 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 @router.patch("/jobs/{jid}")
 def edit(jid: str, b: JobPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)   # every edit, so a restricted account can't reopen a post
+    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay); _no_fee(b.title, b.body, b.pay)   # every edit, so a restricted account can't reopen a post
     j = db.get(M.JobPost, jid, with_for_update=True)
     if not j or j.owner_id != u.id: raise HTTPException(404, "Job not found")
     if j.status == "held": raise HTTPException(409, "This job is on hold by moderators")

@@ -12,7 +12,7 @@ CATEGORY = {"harassment": "harassment", "impersonation": "impersonation", "spam"
 def _kinds() -> dict:
     from .models_ads import Campaign
     from .routes_blink_stickers import BlinkSticker
-    return {"status": M.Status, "sticker": BlinkSticker, "campaign": Campaign, "post": M.Post, "user": M.User, "comment": M.Comment, "spark": M.Spark, "review": M.Review}
+    return {"status": M.Status, "sticker": BlinkSticker, "campaign": Campaign, "post": M.Post, "user": M.User, "comment": M.Comment, "spark": M.Spark, "review": M.Review, "job": M.JobPost}
 
 def well_formed(target) -> str:
     """The target as it is kept, or 400: empty, undefined, null."""

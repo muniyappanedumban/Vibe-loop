@@ -27,7 +27,7 @@ DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "d
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
     "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
     "tempGroupsDays": ("Temporary groups (after they close)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
-    "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Hiring (#396)", "GET /admin/hiring/jobs"),
+    "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Jobs", "POST /jobs"),
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
 }
 LIMITS = (0, 3650)
@@ -89,6 +89,9 @@ def _targets(db: Session, p: dict, now: int):
     if p["searchHistoryDays"]:
         cut = now - p["searchHistoryDays"] * DAY
         out.append(("searchHistory", text("SELECT count(*) FROM search_history WHERE at < :c").bindparams(c=cut), text("DELETE FROM search_history WHERE at < :c").bindparams(c=cut)))
+    if p["cvAfterJobCloseDays"]:      # applications to a job that closed that long ago, with the note and the contact details; the applicant's own file stays theirs
+        J, A = M.JobPost, M.JobApplication; w = A.job_id.in_(select(J.id).where(J.status == "closed", J.closed_at < now - p["cvAfterJobCloseDays"] * DAY))
+        out.append(("jobApplications", select(func.count()).select_from(A).where(w), delete(A).where(w).execution_options(synchronize_session=False)))
     if p["safetyAlertsDays"]:      # whoever they are about, an erased account too; an open one waits for staff
         from .safety_rules import closed_before
         w = closed_before(now - p["safetyAlertsDays"] * DAY)
