@@ -3,14 +3,14 @@ changes. The indexes are built CONCURRENTLY outside the transaction; one left ha
 The table is filled after the deploy by app.indic_search.fill().
 
 Revision ID: c4e6f8a0b2d5
-Revises: f0a2b4c6d8e1 (ID from vibeloop1. Goes after b2d4f6a8c0e3, the kv indexes, once that one is in the base)
+Revises: a1c3e5d7f9b2 (ID from vibeloop1. Goes after b2d4f6a8c0e3, the kv indexes, once that one is in the base)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'c4e6f8a0b2d5'
-down_revision: Union[str, Sequence[str], None] = 'f0a2b4c6d8e1'
+down_revision: Union[str, Sequence[str], None] = 'a1c3e5d7f9b2'
 branch_labels = None
 depends_on = None
 
