@@ -8,13 +8,14 @@ import { inTurn, saver } from '../lib/saver';
 import { Btn, Chip, Row, Toggle } from './UI';
 
 type Kind = { kind: string; label: string; on: boolean; locked: boolean; categoryOn: boolean };
+/** Also shown to anyone who has one turned off, so it can always be turned on again. */
 export function NotifTypes() {
   const on = useConfig(s => (s.cfg.features as any).notifTypes === true); const [open, setOpen] = useState(false);
   const [d, setD] = useState<{ categories: Record<string, Kind[]> } | null>(null); const [no, setNo] = useState('');
   const load = () => call<any>('GET', '/me/notification-types');
   const keep = useRef(inTurn(saver<any>({ set: r => { setD(r); setNo(''); }, load, fail: e => setNo(e.message) }))).current;
-  useEffect(() => { if (on && open && online()) load().then(r => { setD(r); setNo(''); }).catch(e => setNo(e.message)); }, [on, open]);
-  if (!on) return null;
+  useEffect(() => { if ((open || !on) && online()) load().then(r => { setD(r); setNo(''); }).catch(e => setNo(e.message)); }, [on, open]);
+  if (!on && !open && !(d && Object.values(d.categories).flat().some(k => !k.on && !k.locked))) return null;
   return <View style={{ marginTop: 8 }}>
     <Btn small kind="ghost" title={open ? $t("app.components.PersonRules.hide", "Hide the list") : $t("app.components.PersonRules.choose", "Choose one by one")} onPress={() => setOpen(!open)} />
     {open && d ? Object.values(d.categories).flat().map(k => <Row key={k.kind} title={k.label}

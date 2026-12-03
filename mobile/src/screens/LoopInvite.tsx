@@ -18,7 +18,7 @@ export function InviteCard({ id, invite, onClose }: { id: string; invite?: Invit
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const run = async (how: 'POST' | 'DELETE') => {
     const mine = scope(); setBusy(true); setErr(null);
-    try { const r = await call<any>(how, `/loops/${encodeURIComponent(id)}/invite`); if (same(mine)) put(id, how === 'POST' ? r : undefined); }
+    try { const r = await call<any>(how, `/loops/${encodeURIComponent(id)}/invite`); if (same(mine)) { put(id, how === 'POST' ? r : undefined); if (how === 'DELETE') onClose(); } }
     catch (e: any) { if (same(mine)) setErr(e?.message ?? $t("app.screens.LoopInvite.failed", "That didn't work. Try again.")); } finally { setBusy(false); }
   };
   const ok = invite && !invite.used && invite.expiresAt > Date.now();
@@ -33,7 +33,7 @@ export function InviteCard({ id, invite, onClose }: { id: string; invite?: Invit
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
       {ok ? <Btn small icon="link" title={$t("app.screens.LoopInvite.share", "Share")} onPress={() => { Share.share({ message: `${$t("app.screens.LoopInvite.message", "Join my Loop on VibeLoop: open Loop Lab, choose 'I have an invite code' and enter")} ${invite.code}` }).catch(() => {}); }} /> : null}
       <Btn small kind="ghost" disabled={busy} title={$t("app.screens.LoopInvite.another", "New code")} onPress={() => run('POST')} />
-      {ok ? <Btn small kind="ghost" disabled={busy} title={$t("app.screens.LoopInvite.take_back", "Take it back")} onPress={() => run('DELETE').then(onClose)} /> : null}
+      {ok ? <Btn small kind="ghost" disabled={busy} title={$t("app.screens.LoopInvite.take_back", "Take it back")} onPress={() => run('DELETE')} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.LoopInvite.close", "Close")} onPress={onClose} />
     </View>
   </Card>;
@@ -53,7 +53,7 @@ export function JoinLoop({ navigation }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.LoopInvite.join_title", "Join a Loop")} sub={$t("app.screens.LoopInvite.join_sub", "With the code its creator gave you")} />
     <Field label={$t("app.screens.LoopInvite.code", "Invite code")} value={code} maxLength={60} autoCapitalize="characters" autoCorrect={false} editable={!busy} onChangeText={x => { setCode(x); setLook(null); }} />
-    {look ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{look.title}</Text><Text style={[T.small, { marginTop: 4 }]}>{look.by.name} · @{look.by.handle} · {look.members} {$t("app.screens.LoopInvite.members", "members")}</Text>
+    {look ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{look.title}</Text><Text style={[T.small, { marginTop: 4 }]}>{look.by.name} · {look.by.handle} · {look.members} {$t("app.screens.LoopInvite.members", "members")}</Text>
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LoopInvite.means", "The creator and members will see your name.")}</Text></Card> : null}
     <Btn disabled={busy || code.replace(/[^a-z0-9]/gi, '').length < 10} onPress={() => go(look ? 'join' : 'look')}
       title={look ? (look.joined ? $t("app.screens.LoopInvite.open", "Open the Loop") : $t("app.screens.LoopInvite.join", "Join")) : $t("app.screens.LoopInvite.next", "Continue")} />
