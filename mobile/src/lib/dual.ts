@@ -1,0 +1,20 @@
+// Dual camera (features.dualCamera, OFF): a photo from the back camera, then one from the front, shown as one picture.
+// Both are ordinary photos of the Drop; canvas.dual only says how to show them. The pair goes to Create through memory,
+// once (as liveShot.ts does), never through the route, where a link could name any file.
+export type Pair = [string, string];
+let waiting: Pair | null = null;
+export const handPair = (p: Pair) => { waiting = p; };
+export const takePair = (): Pair | null => { const p = waiting; waiting = null; return p; };
+
+/** Still exactly the two photos that were taken, in that order? Anything added, removed, replaced or moved makes it an ordinary Drop. */
+export const stillPair = (pair: Pair | null, items: { file: { uri: string } }[]): boolean => !!pair && items.length === 2 && items[0].file.uri === pair[0] && items[1].file.uri === pair[1];
+
+/** A viewer shows it as one picture only when it is two photos. */
+export const isDual = (canvas: any, media?: { kind: string }[] | null): boolean => canvas?.dual === true && media?.length === 2 && media.every(m => m.kind === 'image');
+
+/** Resolves when the turned camera says it is ready, or after `max` ms: not every phone says so. */
+export class CameraReady {
+  private done: (() => void) | null = null;
+  ready() { this.done?.(); }
+  wait(max = 1500): Promise<void> { return new Promise(r => { const t = setTimeout(() => { this.done = null; r(); }, max); this.done = () => { clearTimeout(t); this.done = null; r(); }; }); }
+}
