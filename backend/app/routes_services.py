@@ -52,8 +52,9 @@ def put_mine(items: list[ServiceIn], u: M.User = Depends(current_user), db: Sess
 def theirs(handle: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import find_by_handle
     t = find_by_handle(db, handle)
+    from .adult import is_known_adult
     from .routes_meetings import _hidden
-    if not t or t.suspended or not _verified_provider(db, t) or (t.id != u.id and _hidden(db, u, [t.id])): raise HTTPException(404, "No services")      # as the booking
+    if not t or t.suspended or not _verified_provider(db, t) or (t.id != u.id and (not is_known_adult(t) or _hidden(db, u, [t.id]))): raise HTTPException(404, "No services")      # as the booking
     return {"provider": {"handle": t.handle, "name": t.name, "verified": True}, "items": [i for i in _list(db, t.id) if i.get("active")]}
 
 class BookIn(BaseModel): startsAt: int; note: str = Field(default="", max_length=500)
