@@ -6,8 +6,8 @@
 // Said openly to players: the computer can mis-aim slightly, like a person (a small seeded scatter), nothing else is random.
 export type Who = 0 | 1;                         // 0 = you, 1 = computer
 export type Shot = 'clear' | 'drop' | 'smash' | 'drive';
-export type Flight = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; by: Who; kind: Shot; z0: number; cleared?: boolean };
-export type Bad = { idleFrom?: number; t: number; me: { x: number; y: number }; cpu: { x: number; y: number }; sh: Flight | null; score: [number, number];
+export type Flight = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; by: Who; kind: Shot; z0: number; cleared?: boolean; dead?: boolean };   // dead: it will hit the net, so nobody can return it
+export type Bad = { friend?: boolean; idleFrom?: number; t: number; me: { x: number; y: number }; cpu: { x: number; y: number }; sh: Flight | null; score: [number, number];
   server: Who; winner: Who | null; msg: string; seed: number; cpuReadyAt: number; rally: number; last: string | null };
 
 export const NET_Y = 0.5, NET_H = 0.42;              // net height in the same unit as z (shuttle height)
@@ -36,7 +36,7 @@ export function shuttle(s: Bad): { x: number; y: number; z: number } | null {
 }
 
 export function reach(s: Bad, who: Who): boolean {
-  const p = shuttle(s); const f = s.sh; if (!p || !f || f.by === who) return false;
+  const p = shuttle(s); const f = s.sh; if (!p || !f || f.by === who || f.dead) return false;
   const pl = who === 0 ? s.me : s.cpu; const own = who === 0 ? p.y > NET_Y : p.y < NET_Y;
   return own && Math.hypot(p.x - pl.x, p.y - pl.y) <= REACH && p.z >= HIT_Z[0] && p.z <= HIT_Z[1];
 }
@@ -70,7 +70,7 @@ function point(s: Bad, to: Who, why: string) {
   if ((a >= POINTS || b >= POINTS) && Math.abs(a - b) >= 2) s.winner = a > b ? 0 : 1;
   if (a === CAP || b === CAP) s.winner = a === CAP ? 0 : 1;
   s.me = { x: 0.5, y: 0.82 }; s.cpu = { x: 0.5, y: 0.18 }; s.idleFrom = s.t;
-  s.msg = s.winner != null ? (s.winner === 0 ? 'You win the match!' : 'The computer wins the match.') : `${why} ${to === 0 ? 'Your point.' : 'Computer’s point.'}`;
+  s.msg = s.winner != null ? (s.winner === 0 ? 'You win the match!' : s.friend ? 'They win the match.' : 'The computer wins the match.') : `${why} ${to === 0 ? 'Your point.' : s.friend ? 'Their point.' : 'Computer’s point.'}`;
 }
 
 export function inCourt(x: number, y: number) { return x >= 0 && x <= 1 && y >= 0 && y <= 1; }
@@ -84,9 +84,10 @@ export function step(s0: Bad, dt: number, move = 0, fwd = 0): Bad {
   // you have 4 s to serve; then a low serve goes automatically (no stalling). The computer serves at once.
   if (!s.sh && s.server === 0 && s.t - (s.idleFrom ?? 0) > 4) { launch(s, 0, 'drop', 0.5, 1.0); return s; }
   // the computer reads and chases every shot
-  if (!s.sh && s.server === 1) { launch(s, 1, rnd(s) < 0.5 ? 'drop' : 'clear', s.me.x < 0.5 ? 0.9 : 0.1, 1.0); return s; }
+  if (!s.sh && s.server === 1 && !s.friend) { launch(s, 1, rnd(s) < 0.5 ? 'drop' : 'clear', s.me.x < 0.5 ? 0.9 : 0.1, 1.0); return s; }
   const f = s.sh;
-  if (f && f.by === 0 && s.t >= s.cpuReadyAt) {
+  if (s.friend) { /* the other phone moves its own player */ }
+  else if (f && f.by === 0 && s.t >= s.cpuReadyAt) {
     // go to where the shuttle will be hittable on its way down (a point near the landing spot)
     const gx = f.tx, gy = clamp(f.ty - 0.04, 0.04, NET_Y - 0.06);
     const dx = gx - s.cpu.x, dy = gy - s.cpu.y, d = Math.hypot(dx, dy), m = Math.min(d, SPEED.cpu * dt);
@@ -108,10 +109,12 @@ export function step(s0: Bad, dt: number, move = 0, fwd = 0): Bad {
     const k = (NET_Y - g.y0) / (g.ty - g.y0);
     if (k > 0 && k < 1 && s.t - g.t0 >= k * g.T && !g.cleared) {
       const zNet = g.z0 * (1 - k) + 4 * g.h * k * (1 - k);
+      if (zNet < NET_H && s.friend && g.by === 1) return s;      // their fault: their phone gives up the point
       if (zNet < NET_H) { point(s, g.by === 0 ? 1 : 0, 'Into the net.'); return s; }
       s.sh = { ...g, cleared: true };
     }
     if (s.t - g.t0 >= g.T) {                                    // landed
+      if (s.friend && g.by === 0) return s;                     // on their side: their phone says whether they missed it
       const out = !inCourt(g.tx, g.ty);
       const winner: Who = out ? (g.by === 0 ? 1 : 0) : g.by;
       point(s, winner, out ? 'Out.' : 'It landed in.');
@@ -129,4 +132,23 @@ export function simulate(you: (s: Bad) => { move: number; fwd: number; shot: Sho
     const a = you(s); if (a.shot) s = hit(s, a.shot, a.aim); s = step(s, dt, a.move, a.fwd);
   }
   return s;
+}
+
+// ---- two phones (useGameLink): each phone runs its own half and whoever loses a point gives it up. Whole numbers only, in thousandths.
+const KINDS: Shot[] = ['clear', 'drop', 'smash', 'drive']; const th = (v: number) => Math.round(v * 1000);
+/** What the other phone must hear about: my shot, or a point I lost. Null: nothing. */
+export function badEvent(a: Bad, b: Bad): number[] | null {
+  const shot = b.sh && b.sh.by === 0 && (!a.sh || a.sh.by !== 0 || a.sh.t0 !== b.sh.t0) ? b.sh : null;
+  if (!shot && b.score[1] === a.score[1]) return null;
+  return [...b.score, b.server, b.winner ?? -1, ...(shot ? [KINDS.indexOf(shot.kind), th(shot.x0), th(shot.y0), th(shot.tx), th(shot.ty), th(shot.T), th(shot.h), th(shot.z0)] : [])];
+}
+/** The other phone's event on my court: everything turned round, the flight starting now. Anything malformed changes nothing. */
+export function badApply(s: Bad, v: number[]): Bad {
+  if ((v.length !== 4 && v.length !== 12) || !v.every(Number.isFinite)) return s;
+  const flip = (w: number) => (w === 0 || w === 1 ? ((1 - w) as Who) : null); const server = flip(v[2]); if (server == null) return s;
+  const n: Bad = { ...s, score: [v[1], v[0]], server, winner: flip(v[3]), sh: null };
+  if (v.length === 4) return { ...n, me: { x: 0.5, y: 0.82 }, cpu: { x: 0.5, y: 0.18 }, rally: 0, idleFrom: s.t, msg: n.winner === 0 ? 'You win the match!' : 'Your point.' };
+  const [k, x0, y0, tx, ty, T, h, z0] = v.slice(4).map(x => x / 1000); const kind = KINDS[Math.round(k * 1000)]; if (!kind || T < 0.3 || T > 3) return s;
+  const f: Flight = { x0: 1 - x0, y0: 1 - y0, tx: 1 - tx, ty: 1 - ty, t0: s.t, T, h, z0, by: 1, kind }; const q = (NET_Y - f.y0) / (f.ty - f.y0);
+  return { ...n, sh: { ...f, dead: f.z0 * (1 - q) + 4 * f.h * q * (1 - q) < NET_H }, cpu: { x: f.x0, y: f.y0 }, last: kind, rally: s.rally + 1, msg: '' };
 }
