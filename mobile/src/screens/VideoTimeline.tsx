@@ -33,13 +33,13 @@ export function VideoTimeline({ route }: any) {
         <View style={{ width: W, height: 30, backgroundColor: C.surface, borderRadius: 6 }}>
           {onTrack(h.now, t).map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${TRACK_NAMES[t]} ${x.label}, ${x.start} to ${x.end} seconds${x.locked ? ', locked' : ''}${x.hidden ? ', hidden' : ''}`} onPress={() => setSel(x.id)}
             style={{ position: 'absolute', left: x.start * SEC, width: Math.max(8, (x.end - x.start) * SEC), top: 2, bottom: 2, borderRadius: 6, backgroundColor: COL[t], opacity: x.hidden ? 0.35 : 1, borderWidth: sel === x.id ? 2 : 0, borderColor: C.ink, justifyContent: 'center', paddingHorizontal: 4 }}>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{x.locked ? '🔒 ' : ''}{x.label}</Text></Pressable>)}
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{x.locked ? 'Locked · ' : ''}{x.label}</Text></Pressable>)}
         </View></View>)}
     </View></ScrollView>
     {e ? <View style={{ gap: S.sm, marginBottom: S.md }}>
       <Text style={T.h3}>{TRACK_NAMES[e.track]} · {e.label} · {e.start}s–{e.end}s</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        <Chip label="◀ 1s" onPress={() => setH(move(h, e.id, -1))} /><Chip label="1s ▶" onPress={() => setH(move(h, e.id, 1))} />
+        <Chip label="1s earlier" onPress={() => setH(move(h, e.id, -1))} /><Chip label="1s later" onPress={() => setH(move(h, e.id, 1))} />
         <Chip label={$t("app.screens.VideoTimeline.shorter", "Shorter")} onPress={() => setH(resize(h, e.id, 'end', e.end - 1))} /><Chip label={$t("app.screens.VideoTimeline.longer", "Longer")} onPress={() => setH(resize(h, e.id, 'end', e.end + 1))} />
         <Chip label={e.hidden ? 'Show' : 'Hide'} active={!!e.hidden} onPress={() => setH(setHidden(h, e.id, !e.hidden))} />
         <Chip label={e.locked ? 'Unlock' : 'Lock'} active={!!e.locked} onPress={() => setH(setLocked(h, e.id, !e.locked))} />

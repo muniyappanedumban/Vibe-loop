@@ -6,8 +6,8 @@ export const chatWords = (s: Said) => (reallySealed(s)
   ? 'Text is sealed when it can be; a lock on the message shows it.'
   : s.on && !s.group && s.server && !s.key ? 'This device has no encryption key, so this chat isn’t end-to-end encrypted here.' : 'This chat isn’t end-to-end encrypted.');
 /** The lock on a message: it came sealed AND this device really opened it. */
-export const CANT_OPEN = '🔒 Can’t decrypt on this device';
-export const hasLock = (enc: unknown, plain: string | null | undefined) => !!enc && typeof plain === 'string' && plain !== CANT_OPEN;
+export const CANT_OPEN = 'Can’t decrypt on this device';
+export const hasLock = (enc: unknown, plain: string | null | undefined) => !!enc && typeof plain === 'string' && !plain.endsWith(CANT_OPEN);   // messages saved earlier have a lock sign in front
 export const deviceWords = (on: boolean, key: string | null) => (!on
   ? { title: 'End-to-end encryption: off', body: 'Messages aren’t end-to-end encrypted. They’re protected on the way (HTTPS) and stored on VibeLoop’s server.' }
   : !key

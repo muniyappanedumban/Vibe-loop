@@ -67,7 +67,7 @@ export function MembersJoinCard({ creatorId, show }: { creatorId: string; show: 
   useEffect(() => { let live = true; setXs(null); if (on) call<TierRow[]>('GET', `/creators/${creatorId}/tiers`).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   const j = on ? joinToSee(features, xs) : null; if (!j) return null;
   return <Card style={{ marginBottom: S.sm }}>
-    <Text style={T.h3}>{$t("app.r105.locked_title", "🔒 Members-only posts")}</Text>
+    <Text style={T.h3}>{$t("app.r105.locked_title", "Members-only posts")}</Text>
     <Text style={[T.small, { marginBottom: 8 }]}>{`${j.count} ${j.count === 1 ? $t("app.r105.post", "post") : $t("app.r105.posts", "posts")} · ${j.upgrade ? $t("app.r105.upgrade_to_see", "upgrade to see them") : $t("app.r105.join_to_see", "join to see them")}`}</Text>
     {j.offer.map(t => <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{t.name} · {rupees(t.price)}</Text>
       {money ? <><RefundRule creatorId={creatorId} /><Btn small title={j.upgrade ? $t("app.r105.upgrade", "Upgrade") : $t("app.r105.join", "Join")} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></> : null}</View>)}
