@@ -16,6 +16,7 @@ import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
 import { RefundRule } from '../components/RefundRule';
+import { PlanBuy } from '../components/PlanBuy';
 
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
@@ -143,7 +144,7 @@ export function BackstagePass({ navigation }: any) {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
-          <Btn kind="lime" title={$t("app.screens.Money2.get_the_pass", "Get the pass")} style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id }, show)} />
+          <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
         </LinearGradient>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
       <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>

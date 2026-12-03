@@ -7,6 +7,7 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Tag, Thumb, Section, Field, Row, SyntheticTag, Btn, useToast, IconBtn } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
+import { topicsOf } from '../lib/brainMap';
 import { loopScore } from '../lib/score';
 import { ago } from '../lib/util';
 
@@ -60,28 +61,24 @@ export function Memory() {
   const [txt, setTxt] = useState('');
   const { toast, show } = useToast();
   const scored = st.loops.map(l => ({ l, sc: loopScore(l) })).filter(x => x.sc !== null);
-  const nodes = [
-    { x: 150, y: 110, r: 34, label: 'You', c: C.ink },
-    { x: 60, y: 50, r: 22, label: 'Comedy', c: C.violet }, { x: 250, y: 55, r: 24, label: 'Travel', c: '#14B88D' },
-    { x: 55, y: 180, r: 18, label: 'Cold open', c: C.pink }, { x: 245, y: 180, r: 19, label: 'Numbers-first', c: C.tangerine }, { x: 150, y: 210, r: 14, label: '<35s', c: '#6B6785' },
-  ];
+  const topics = topicsOf(st.loops); const colors = [C.violet, '#14B88D', C.pink, C.tangerine, '#6B6785'];
+  const nodes = [{ x: 150, y: 110, r: 34, label: 'You', c: C.ink }, ...topics.map((t, i) => ({ ...t, c: colors[i] }))];
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Library.brain_map", "Brain Map")} sub={$t("app.screens.Library.what_works_uniquely_for_you", "What works — uniquely for you")} />
-        <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
+        {topics.length ? <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
           <Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
-            <Line x1={60} y1={50} x2={55} y2={180} stroke="rgba(200,244,90,0.4)" strokeWidth={2} strokeDasharray="4 4" />
-            <Line x1={250} y1={55} x2={245} y2={180} stroke="rgba(200,244,90,0.4)" strokeWidth={2} strokeDasharray="4 4" />
             {nodes.map(n => (<React.Fragment key={n.label}>
               <Circle cx={n.x} cy={n.y} r={n.r + 6} fill={n.c} opacity={0.25} />
               <Circle cx={n.x} cy={n.y} r={n.r} fill={n.label === 'You' ? C.lime : n.c} />
               <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fill={n.label === 'You' ? C.ink : '#fff'} textAnchor="middle">{n.label}</SText>
             </React.Fragment>))}
           </Svg>
-        </LinearGradient>
-        <Section title={$t("app.screens.Library.loop_score_trend", "Loop Score trend")}>
+        </LinearGradient> : (
+          <Card><Text style={T.h3}>{$t("app.screens.Library.your_map_starts_with_a_loop", "Your map starts with a Loop")}</Text><Text style={T.small}>{$t("app.screens.Library.make_a_loop_and_its_topic_shows_here", "Make a Loop and its topic shows here.")}</Text></Card>)}
+        {scored.length ? <Section title={$t("app.screens.Library.loop_score_trend", "Loop Score trend")}>
           <Card>
             <Svg width="100%" height={90} viewBox="0 0 300 90">
               <Path d={scored.map((x, i) => `${i ? 'L' : 'M'}${20 + i * (260 / Math.max(1, scored.length - 1))} ${80 - (x.sc! / 100) * 70}`).join(' ')} stroke={C.violet} strokeWidth={3} fill="none" strokeLinecap="round" />
@@ -89,8 +86,8 @@ export function Memory() {
             </Svg>
             <Text style={T.small}>{scored.length} {$t("app.screens.Library.scored_loops_confidence", "scored Loops · confidence:")} {scored.length < 5 ? 'low (few data points)' : 'medium'}</Text>
           </Card>
-        </Section>
-        <Section title={$t("app.screens.Library.insights_you_can_correct", "Insights you can correct")}>
+        </Section> : null}
+        {st.insights.length ? <Section title={$t("app.screens.Library.insights_you_can_correct", "Insights you can correct")}>
           {st.insights.map(i => (
             <Card key={i.id} style={{ marginBottom: 10 }}>
               {edit === i.id ? (<>
@@ -106,7 +103,7 @@ export function Memory() {
               </>)}
             </Card>
           ))}
-        </Section>
+        </Section> : null}
         <Section title={$t("app.screens.Library.content_dna", "Content DNA")}>
           {st.loops.slice(0, 3).map(l => (
             <Card key={l.id} style={{ marginBottom: 10 }}>

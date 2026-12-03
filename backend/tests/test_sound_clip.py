@@ -32,7 +32,9 @@ def test_off_by_default_and_each_person_can_turn_it_off(client, admin, riya):
     assert client.patch("/me/profile", headers=riya, json={"sound_clips": False}).json()["sound_clips"] is False
     r = client.post("/sounds/clip", headers=riya, json=body); assert r.status_code == 403 and "You turned" in r.text
     client.patch("/me/profile", headers=riya, json={"sound_clips": True})
-    assert client.post("/sounds/clip", headers=riya, json=body).status_code == 200
+    r = client.post("/sounds/clip", headers=riya, json=body); assert r.status_code == 200
+    j = r.json(); assert client.get(j["view"]).status_code == 200      # the owner hears it before saving it: a player sends no sign-in
+    assert "?" in j["view"] and client.get(j["mediaUrl"]).status_code != 200
 
 
 def test_admin_off_wins(client, admin, riya):

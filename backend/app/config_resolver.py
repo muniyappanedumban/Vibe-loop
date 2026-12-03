@@ -141,6 +141,8 @@ for _k in ("trust", "trustVault", "realmark", "trustcheck", "sealsGlow", "sealsH
 BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
 BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
 BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
+BASE["features"].setdefault("viewOnceMark", False)  # the viewer's own name, faint across view-once photos and videos
+BASE["features"].setdefault("callRelay", False)  # people may hide their network address in calls (needs a TURN relay)
 BASE["features"].setdefault("dualCamera", False)  # M15 front and back camera in one picture
 BASE["features"]["groupCallRooms"] = False  # #298 group-call lobby / host controls / screen share / SFU above 6 — off by default
 BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed

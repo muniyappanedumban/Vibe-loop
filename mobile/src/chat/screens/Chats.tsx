@@ -99,7 +99,7 @@ export function SignInNeeded({ navigation }: any) {
     <CScreen><CTop title={$t("app.chat.screens.Chats.hush", "Hush")} />
       <CCard style={{ alignItems: 'center', gap: 10, paddingVertical: 30 }}>
         <BubbleMoji id={42} size={72} /><Text style={ct.h3}>{$t("app.chat.screens.Chats.hush_needs_your_id", "Hush needs your @ID")}</Text>
-        <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.screens.Chats.messages_live_on_the_server_so_friends_c", "Messages live on the server so friends can reach you. Offline demo covers Glow (social) only.")}</Text>
+        <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.screens.Chats.sign_in_to_see_your_chats", "Sign in to see your chats.")}</Text>
         <CBtn title={$t("app.chat.screens.Chats.sign_in_with_otp", "Sign in with OTP")} icon="key" onPress={() => navigation.navigate('SignIn')} />
       </CCard>
     </CScreen>

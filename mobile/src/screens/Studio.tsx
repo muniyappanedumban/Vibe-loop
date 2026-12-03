@@ -281,7 +281,7 @@ export function NewPost({ navigation, route }: any) {
             {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} {$t("app.screens.Studio.items", "items →")} {tray.items.length} {$t("app.screens.Studio.blinks_posted_in_this_order", "Blinks, posted in this order")}</Text> : null}
             {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
           </View>
-          {!isOnline && local ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Studio.offline_demo_the_photo_stays_on_this_dev", "Offline demo: the photo stays on this device and isn't uploaded.")}</Text> : null}
+          {!isOnline && local ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Studio.sign_in_to_upload_this_photo", "Sign in to upload this photo.")}</Text> : null}
           {local?.kind === 'video' ? (
             <Card style={{ marginTop: 12 }}>
               <Text style={T.h3}>{$t("app.screens.Studio.auto_edit", "Auto Edit")}</Text>
@@ -319,7 +319,7 @@ export function NewPost({ navigation, route }: any) {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   <Chip label={$t("app.screens.Studio.reduce_background_noise", "Reduce background noise")} active={!!vEdit.denoise} onPress={() => setVEdit(v => ({ ...v, denoise: !v.denoise }))} />
                   <Chip label={$t("app.screens.Studio.even_out_the_volume", "Even out the volume")} active={vEdit.loudness === 'auto'} onPress={() => setVEdit(v => ({ ...v, loudness: v.loudness === 'auto' ? 'off' : 'auto' }))} />
-                </View><Text style={T.small}>{$t("app.screens.Studio.done_on_our_server_when_the_video_is_mad", "Done on our server when the video is made. Nothing is sent anywhere else.")}</Text></> : null}
+                </View><Text style={T.small}>{$t("app.screens.Studio.done_on_our_servers", "Done on our servers when the video is made. Nothing is sent to anyone else.")}</Text></> : null}
               <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Studio.captions", "CAPTIONS")}</Text>
               <Field placeholder={$t("app.screens.Studio.caption_text_shows_on_the_video", "Caption text (shows on the video)")} value={capText} onChangeText={setCapText} maxLength={80} />
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
@@ -344,12 +344,11 @@ export function NewPost({ navigation, route }: any) {
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>{STRENGTHS.map(n => <Chip key={n} label={`${Math.round(n * 100)}%`} active={power === n} onPress={() => setPower(n)} />)}</View></View> : null}
           {textOk ? <LayerEditor list={layers} onChange={setLayers} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} onError={m => show(m, 'err')} /> : null}
           {drawOk ? <><Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Studio.drawing", "DRAWING")}</Text><DrawPad strokes={drawing} onChange={setDrawing} /></> : null}
-          <NotReady feature="AR face lenses · coming soon" why="Face-tracking lenses need on-device face detection, which isn't in this app build yet. Nothing about your face ever leaves your phone. The lenses above are overlays saved with your post." />
         </>) : (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>{BGS.map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, bg === b && { borderColor: C.lime, borderWidth: 3 }]} />)}</View>
         )}
 
-        <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={setText} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @aanya.eats'} maxLength={mode === 'story' ? 200 : 2200} /></View>
+        <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={setText} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={mode === 'story' ? 200 : 2200} /></View>
         {tags.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4, marginBottom: 10 }}>{tags.map(t => <Tag key={t} label={t} color={t.startsWith('@') ? C.pink : C.violet} bg={t.startsWith('@') ? C.pinkSoft : C.violetSoft} />)}</View> : null}
 
         <Card>
@@ -363,7 +362,7 @@ export function NewPost({ navigation, route }: any) {
             <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.mini_vote_optional_poll", "MINI VOTE (OPTIONAL POLL)")}</Text>
             <Field placeholder={$t("app.screens.Studio.question_e_g_dosa_or_idli", "Question (e.g. Dosa or idli?)")} value={pollQ} onChangeText={setPollQ} maxLength={80} />
             <Field placeholder={$t("app.screens.Studio.options_comma_separated_2_4", "Options, comma separated (2–4)")} value={pollO} onChangeText={setPollO} />
-            <Field label={$t("app.screens.Studio.collab_drop_co_creator_id", "Collab Drop — co-creator @ID")} placeholder="@aanya.eats" value={collab} onChangeText={t => setCollab(t.trim().toLowerCase())} autoCapitalize="none" />
+            <Field label={$t("app.screens.Studio.collab_drop_co_creator_id", "Collab Drop — co-creator @ID")} placeholder="@name" value={collab} onChangeText={t => setCollab(t.trim().toLowerCase())} autoCapitalize="none" />
             <ProductTagPicker value={shopTags} onChange={setShopTags} />
             {soundsOn ? (<>
               <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.sound", "SOUND")}</Text>

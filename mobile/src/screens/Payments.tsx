@@ -77,7 +77,7 @@ export function PaymentResult({ route, navigation }: any) {
           <Text style={T.h1}>{inr(o.amount)}</Text>
           <Text style={T.small}>{o.label}{o.testMode ? ' · test mode, no real money' : ''}</Text>
         </View>
-        {o.status === 'pending' && o.statusNote ? <Text style={[T.small, { textAlign: 'center' }]}>{o.statusNote}</Text> : o.status === 'pending' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.we_confirm_a_payment_only_when_the_payme", "We confirm a payment only when the payment provider tells our server. This usually takes a few seconds. If you closed the payment page, you can reopen it — you won’t be charged twice.")}</Text> : null}
+        {o.status === 'pending' && o.statusNote ? <Text style={[T.small, { textAlign: 'center' }]}>{o.statusNote}</Text> : o.status === 'pending' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.waiting_for_the_payment_provider_this_us", "Waiting for the payment provider. This usually takes a few seconds. If you closed the payment page, you can reopen it — you won’t be charged twice.")}</Text> : null}
         {o.status === 'failed' || o.status === 'expired' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.nothing_was_charged_for_this_attempt_if_", "Nothing was charged for this attempt. If money left your account, it is returned by your bank automatically — or contact support with the reference below.")}</Text> : null}
       </Card>
       <View style={{ gap: 8, marginTop: 4 }}>

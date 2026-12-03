@@ -24,7 +24,7 @@ export async function registerPush(): Promise<PushState> {
     const perm = await Notifications.requestPermissionsAsync(); if (!perm.granted) return { ok: false, message: 'Notifications are off for VibeLoop in system settings' };
     let token: string | null = null; let provider = 'expo';
     try { token = (await Notifications.getExpoPushTokenAsync()).data; } catch { try { token = (await Notifications.getDevicePushTokenAsync()).data as string; provider = 'fcm'; } catch {} }
-    if (!token) return { ok: false, message: 'This build has no push credentials (Firebase/EAS project) yet — notifications will start once they are added' };
+    if (!token) return { ok: false, message: 'Notifications can’t be turned on in this version of the app.' };
     await AsyncStorage.setItem(OWN, token).catch(() => {});
     await call('POST', '/push/token', { token, platform: Platform.OS, provider });
     return { ok: true, message: 'Push notifications are on' };

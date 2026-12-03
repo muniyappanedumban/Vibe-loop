@@ -13,8 +13,9 @@ import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/
 import { Icon } from '../components/Icon';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { call } from '../lib/api';
-import { feature, useLimit, LimitKey } from '../lib/config';
+import { feature, useConfig, useLimit, LimitKey } from '../lib/config';
 import { uploadMedia } from '../lib/uploads';
+import { SoundFromFile } from '../components/SoundFromFile';
 import { useSoundPick, PickedSound } from '../store/useSoundPick';
 
 type Sound = PickedSound & { genre: string; source: 'library' | 'original'; uses: number; by?: { handle: string } | null; usesInWindow?: number; trend?: 'new' | 'up' | 'steady' | 'down' };
@@ -98,7 +99,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
   const [mic] = useState(() => micHold({ begin: audio.beginRecording, end: audio.endRecording })); const release = mic.release; useEffect(() => { mic.enter(); return mic.leave; }, [mic]);
   const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
-  const [clip, setClip] = useState<{ uri: string; sec: number } | null>(null);
+  const [clip, setClip] = useState<{ uri: string; sec: number; url?: string } | null>(null); const fromFile = useConfig(x => (x.cfg.features as any).soundClips === true);   // url: already on the server
   const [title, setTitle] = useState(''); const [decl, setDecl] = useState<Decl>(NO_DECL); const [caption, setCaption] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const start = async () => {
     try {
@@ -115,7 +116,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
     } catch (e: any) { release(); show(e?.message ?? 'Recording failed', 'err'); }
   };
   useEffect(() => { if (state.isRecording && (state.durationMillis || 0) / 1000 >= maxSec) stop(); }, [state.durationMillis]);  // admin limit
-  const upload = async () => (await uploadMedia(clip!.uri, 'audio/mp4', `sound-${Date.now()}.m4a`)).url;
+  const upload = async () => clip!.url ?? (await uploadMedia(clip!.uri, 'audio/mp4', `sound-${Date.now()}.m4a`)).url;
   const saveSound = async () => {
     if (!title.trim()) return show('Give your sound a name', 'err');
     setBusy('sound');
@@ -148,6 +149,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
           <Icon name={state.isRecording ? 'pause' : 'mic'} size={30} color="#fff" />
         </Pressable>
       </Card>
+      {fromFile ? <SoundFromFile maxSec={maxSec} disabled={state.isRecording || !!busy} onClip={setClip} /> : null}
       {clip ? (
         <View style={{ marginTop: 14, gap: 12 }}>
           <Card><AudioPlayer url={clip.uri} title={$t("app.screens.AudioStudio.your_recording", "Your recording")} durationSec={clip.sec} /></Card>

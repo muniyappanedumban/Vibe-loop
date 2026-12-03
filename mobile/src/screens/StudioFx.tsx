@@ -65,7 +65,7 @@ export function StudioFx({ navigation }: any) {
   };
   const post = () => call('POST', '/posts', { kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
   return (<View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.StudioFx.studio_effects", "Studio effects")} sub={$t("app.screens.StudioFx.rendered_for_real_on_the_server", "Rendered for real on the server")} />
+    <Header title={$t("app.screens.StudioFx.studio_effects", "Studio effects")} />
     <Card style={{ marginBottom: 10 }}>
       {OPS.map(([k, t, d]) => <Chip key={k} label={t} active={op === k} onPress={() => { setOp(k); setSrc(null); setOut(null); }} />)}
       <Text style={[T.small, { marginTop: 6 }]}>{OPS.find(o => o[0] === op)![2]}</Text>

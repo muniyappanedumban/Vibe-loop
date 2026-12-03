@@ -135,7 +135,7 @@ export function NotReady({ feature, why, fallback, always, featureKey }: { featu
     <View style={st.notReady}>
       <Icon name="flag" size={18} color={C.tangerine} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '700', color: C.ink, fontSize: 13 }}>{feature} — not ready yet</Text>
+        <Text style={{ fontWeight: '700', color: C.ink, fontSize: 13 }}>{always ? feature : `${feature} — not ready yet`}</Text>
         <Text style={[T.small, { marginTop: 2 }]}>{why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>
         {remark ? <Text style={[T.small, { marginTop: 4, color: C.ink }]}>{remark}</Text> : null}
       </View>
