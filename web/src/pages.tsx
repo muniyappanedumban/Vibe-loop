@@ -920,7 +920,7 @@ export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Adve
   return (
     <section data-mscreen="PaymentResult" className="page narrow">
       <div className="card" role="status" aria-live="polite">
-        {status === 'paid' ? <><h1>Payment confirmed</h1><p>{rupees(adv.walletHistory?.find(e => e.orderId === order)?.amount ?? q.data?.amount)} {credited ? 'was added to your ad wallet.' : 'is confirmed; your wallet updates in a moment.'}</p>
+        {status === 'paid' ? <><h1>Payment confirmed</h1><p>{rupees(adv.walletHistory?.find(e => e.orderId === order && e.kind === 'topup')?.amount ?? q.data?.amount)} {credited ? 'was added to your ad wallet.' : 'is confirmed; your wallet updates in a moment.'}</p>
             {!credited && <button className="btn" onClick={again}>Refresh wallet</button>}</>
           : status === 'failed' || status === 'expired' || status === 'cancelled' ? <><h1>Payment {status === 'failed' ? 'failed' : status}</h1><p>Nothing was charged for this attempt. If money left your account, your bank returns it automatically — or contact support with the reference below.</p>
             <div className="row"><button className="btn btn--primary" onClick={() => go('/billing')}>Try again</button></div></>

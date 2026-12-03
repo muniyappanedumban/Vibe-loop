@@ -179,10 +179,10 @@ def pay(aid: str, b: PayIn, u: M.User = Depends(current_user), db: Session = Dep
     x, br = _app(db, aid)
     if br.owner_id != u.id: raise HTTPException(404, "Application not found")
     if x.status != "verified": raise HTTPException(409, "Verify the work before paying")
-    if x.order_id and (o := db.get(M.Order, x.order_id)) and o.status in ("created", "paid"): raise HTTPException(409, "A payment is already open for this work")
+    if x.order_id and (o := db.get(M.Order, x.order_id)) and o.status in ("creating", "unknown", "created", "paid"): raise HTTPException(409, "A payment is already open for this work")
     from .routes_money import create_order
-    r = create_order(db, u, kind="brief", ref_id=x.id, creator_id=x.creator_id, amount=br.fee, currency="INR", provider=b.provider, description=f"Paid partnership: {br.title}"[:120])
-    x2 = db.get(Application, aid); x2.order_id = r["orderId"]; db.commit(); return r
+    def link(o): x.order_id = o.id   # in the order's own transaction: a lost answer or a second tap can't open a second payment
+    return create_order(db, u, kind="brief", ref_id=x.id, creator_id=x.creator_id, amount=br.fee, currency="INR", provider=b.provider, description=f"Paid partnership: {br.title}"[:120], on_created=link)
 
 @router.post("/applications/{aid}/{action}")
 def decide(aid: str, action: Literal["accept", "reject", "verify", "request_fix"], b: NoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

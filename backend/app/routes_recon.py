@@ -80,6 +80,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     packs = [x["line"] for x in PB.pack_lines(db, o)]
     if packs and (not b.line or b.line in packs): SC.take_back(db, o.user_id, o.id, r.id, PB.credits_in(db, o, amount, b.line, remaining))      # a refused one leaves no refund either
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
+    from .routes_advertisers import topup_refund; topup_refund(db, o, r, True, ask=True)
     credited = SC.paid_back(db, o, r)
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
@@ -102,6 +103,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
     db.flush()
     if o and o.kind == "service":
         from . import service_credits as SC; SC.refund_settled(db, o, r.id, status)
+    if status == "failed":
+        from .routes_advertisers import topup_refund; topup_refund(db, o, r, False)
     if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
@@ -213,6 +216,7 @@ def _unsettle(db: Session, r: R.Refund, o: M.Order | None, ref: str | None, by: 
     until the gateway says one of the two; a person may call it failed only with the second one, as any unclear refund. The caller holds both rows."""
     from .pay_orders import alert
     r.status, r.processed_by, r.processed_at = "processing", None, None
+    from .routes_advertisers import topup_refund; topup_refund(db, o, r, True)
     if ref: r.provider_ref = str(ref)[:80]
     others = [i for i in db.scalars(select(R.Refund.id).where(R.Refund.order_id == r.order_id, R.Refund.id != r.id, R.Refund.status.in_(LIVE)).order_by(R.Refund.id))]
     if o: alert(db, o, f"refund {r.id}: the gateway said failed and then that it is on its way; it is held again and looked up" + (f"; there is also {', '.join(others)}" if others else ""))
@@ -278,6 +282,8 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     now = M.now_ms(); issues: list[dict] = []
     orders = db.scalars(select(M.Order).where(~M.Order.note.startswith("demo"))).all()
     processed: dict[str, int] = dict(db.execute(select(R.Refund.order_id, func.sum(R.Refund.amount)).where(R.Refund.status == "processed").group_by(R.Refund.order_id)).all())
+    from .models_ads import AdWalletEntry as W
+    taken = set(db.scalars(select(W.order_id).where(W.kind == "topup_back")))
     subs = set(db.scalars(select(M.Subscription.order_id).where(M.Subscription.order_id.is_not(None))))
     for o in orders:
         ref = processed.get(o.id, 0)
@@ -290,6 +296,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
             if o.fee < 0 or o.fee > o.amount: issues.append(_issue("bad_fee", "error", o.id, f"Fee {o.fee} outside 0..{o.amount}"))
             if o.kind == "subscription" and o.id not in subs: issues.append(_issue("subscription_missing", "error", o.id, "Paid subscription order has no subscription row"))
             if o.test_mode: issues.append(_issue("test_mode_paid", "info", o.id, "Paid in provider test mode — no real money"))
+        if o.kind == "ad_topup" and (ref or o.status == "chargeback") and o.id not in taken: issues.append(_issue("topup_refund_in_wallet", "error", o.id, "The money went back, but it is still in the ad wallet (from before this was taken out by itself)"))
         if ref > o.amount: issues.append(_issue("over_refunded", "error", o.id, f"Refunded {ref} > amount {o.amount}"))
         if o.status == "refunded" and ref < o.amount: issues.append(_issue("refund_status_mismatch", "error", o.id, f"Marked refunded but only {ref} of {o.amount} processed"))
         if o.status == "paid" and o.amount and ref >= o.amount: issues.append(_issue("refund_status_mismatch", "warn", o.id, "Fully refunded but still marked paid"))

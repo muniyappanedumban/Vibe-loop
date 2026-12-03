@@ -89,8 +89,8 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
         from . import models_ads as A
         for w in db.scalars(select(A.AdWalletEntry)):
             if w.kind == "topup": n["adTopups"] += bool(J.post(db, "ad_topup", [("gateway_clearing", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adtopup:{w.order_id}", ref=w.order_id or "", memo="backfill"))
-            elif w.kind == "spend": n["adSpend"] += bool(J.post(db, "ad_spend", [("advertiser_wallet", w.advertiser_id, -w.amount), ("revenue_ads", None, w.amount)], idem="adspend:" + ("ev:" + w.idem.split(":", 1)[1] if w.idem.startswith("spend:") else w.idem), ref=w.campaign_id or "", memo="backfill"))
-            elif w.kind == "refund": n["adRefunds"] += bool(J.post(db, "ad_refund", [("revenue_ads", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=w.idem, ref=w.campaign_id or "", memo="backfill"))
+            elif w.kind == "spend": n["adSpend"] += bool(J.post(db, "ad_spend", [("advertiser_wallet", w.advertiser_id, -w.amount), ("revenue_ads", None, w.amount)], idem=w.idem if w.idem.startswith("lead:") else "adspend:" + ("ev:" + w.idem.split(":", 1)[1] if w.idem.startswith("spend:") else w.idem), ref=w.campaign_id or "", memo="backfill"))
+            elif w.kind == "refund": n["adRefunds"] += bool(J.post(db, "ad_refund", [("revenue_ads", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adrefund:{w.idem}" if w.idem.startswith("refund:") else w.idem, ref=w.campaign_id or "", memo="backfill"))
     except ImportError:
         pass
     audit(db, a.handle, "journal.backfill", str(n)); db.commit()

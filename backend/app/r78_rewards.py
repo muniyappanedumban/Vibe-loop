@@ -160,7 +160,7 @@ def grant(b: Grant, a: M.User = Depends(perm("finance.write")), db: Session = De
     row = db.get(M.KV, ("r78grant", key), populate_existing=True)
     if row: return row.value                                                      # once per winner and reward
     if r.get("stock") is not None:
-        cat = db.get(M.KV, ("r78", "catalog"), with_for_update=True); items = cat.value["items"]
+        cat = db.get(M.KV, ("r78", "catalog"), with_for_update=True, populate_existing=True); items = cat.value["items"]
         it = next(x for x in items if x["id"] == r["id"])
         if it["stock"] <= 0: raise HTTPException(409, "Out of stock")
         cat.value = {"items": [{**x, "stock": x["stock"] - 1} if x["id"] == r["id"] else x for x in items]}
