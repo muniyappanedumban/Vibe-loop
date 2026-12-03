@@ -153,8 +153,8 @@ def mix_graph(base: str, k: int, music: tuple[float, float] | None, voice: float
         parts.append(f"[{i}:a]atrim=start={music[1]},asetpts=PTS-STARTPTS,volume={music[0]}{fade},{fmt}[mu]"); mu = "[mu]"; i += 1
     if voice is not None:
         parts.append(f"[{i}:a]volume={voice},{fmt}[vo]"); vo = "[vo]"
-    if mu and vo and duck:  # music dips while the voice speaks
-        parts.append("[vo]asplit=2[vo1][vosc]"); parts.append("[mu][vosc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[mud]")
+    if mu and vo and duck:  # music dips while the voice speaks; padded, because the filter ends with its shorter input and the music would stop with the voice
+        parts.append("[vo]asplit=2[vo1][v2];[v2]apad[vosc]"); parts.append("[mu][vosc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[mud]")
         mu, vo = "[mud]", "[vo1]"
     if keep:
         if own != 1.0: parts.append(f"{base}volume={own}[own]"); base = "[own]"

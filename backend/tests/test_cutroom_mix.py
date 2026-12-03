@@ -74,3 +74,7 @@ def test_short_music_never_cuts_the_video_and_fades(client, riya, admin, tmp_pat
         out = str(tmp_path / "o.mp4"); subprocess.run(cutroom.build_cmd(ins, out, 1.0, audio_, mix), check=True, timeout=120)
         assert 7.5 < cutroom.seconds(out) < 8.6
         if mix: assert level(out, 0, 0.3) < level(out, 2.2, 0.3) - 6
+    voice = str(tmp_path / "v.m4a"); subprocess.run([FF, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=1", "-c:a", "aac", voice], check=True)
+    mix = {"music": {"path": song, "volume": 1.0, "startSec": 0}, "voice": {"path": voice, "volume": 1.0}, "keepOriginal": True, "duck": True}
+    out = str(tmp_path / "d.mp4"); subprocess.run(cutroom.build_cmd(ins, out, 1.0, None, mix), check=True, timeout=120)
+    assert level(out, 3.5, 0.5) > -50      # the music goes on after the voice has ended
