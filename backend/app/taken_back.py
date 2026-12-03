@@ -4,7 +4,7 @@ An appeal that succeeds puts the rows back. What was deleted, or changed by some
   kv taken_rows / <day + case>:<n>:<people>        one row each; with the people it names in the key, so it goes when one of them is erased"""
 import json, secrets
 from contextlib import contextmanager
-from sqlalchemy import JSON, event, inspect, null, select
+from sqlalchemy import JSON, delete, event, inspect, null, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import Base
@@ -112,13 +112,16 @@ def undo(db: Session, uid: str, case: str) -> bool:
         except Exception:      # noqa: BLE001      what it belonged to is gone
             continue
     if it:
-        h = db.get(M.KV, (NS, uid)); h.value = {"items": [x for x in h.value["items"] if x["id"] != case]}
+        from .kvutil import kv_lock
+        h = kv_lock(db, NS, uid, {"items": []}); h.value = {"items": [x for x in h.value["items"] if x["id"] != case]}
     return done
 
 def sweep(db: Session) -> int:
     """Once a day: what is older than 180 days. Caller commits."""
-    old = list(db.scalars(select(M.KV).where(M.KV.ns == ROWS, M.KV.key < str(M.now_ms() // DAY - KEEP_DAYS)).limit(5000)))
-    for uid in {p for k in old for p in k.key.split(":")[2:]}:
-        if (h := db.get(M.KV, (NS, uid))): h.value = {"items": items(db, uid)}
-    for k in old: db.delete(k)
-    return len(old)
+    from .kvutil import kv_lock
+    n = 0
+    while (old := list(db.scalars(select(M.KV.key).where(M.KV.ns == ROWS, M.KV.key < str(M.now_ms() // DAY - KEEP_DAYS)).order_by(M.KV.key).limit(2000)))):
+        for uid in sorted({p for k in old for p in k.split(":")[2:]}):      # always in the same order: two at once can't wait for each other
+            if db.get(M.KV, (NS, uid)): h = kv_lock(db, NS, uid, {"items": []}); h.value = {"items": items(db, uid)}
+        db.execute(delete(M.KV).where(M.KV.ns == ROWS, M.KV.key.in_(old))); n += len(old)
+    return n

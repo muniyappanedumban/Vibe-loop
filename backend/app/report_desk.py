@@ -16,13 +16,13 @@ LIVE = ("open", "reviewing", "assigned", "waiting", "internal", "escalated", "re
 # ---------- who may decide ----------
 def may_decide(db: Session, a: M.User, t: M.Ticket, about: str | None):
     """Speak Up is answered by support. Its reports are decided by moderators too when safety.moderatorsSpeakUp is ON (OFF until the owner says yes)."""
-    from .perms import user_perms
+    from .perms import perm, user_perms
     from .routes_speakup import CATEGORIES
     from .user_app import setting
     if a.role == "owner": return
-    mine = user_perms(db, a)
-    if "support.write" not in mine:
-        if "moderation.write" not in mine or not setting(db, "safety.moderatorsSpeakUp"): raise HTTPException(403, "Requires permission: support.write")
+    mine = user_perms(db, a); mod = "support.write" not in mine and "moderation.write" in mine and setting(db, "safety.moderatorsSpeakUp")
+    perm("moderation" if mod else "support")(db.info["staff_request"], a, db)      # with the role's own limits
+    if mod:
         if t.category not in CATEGORIES + ("legal_order",): raise HTTPException(403, "The support team answers this one")
     if about == a.id: raise HTTPException(403, "Somebody else has to handle a report about you")
 
@@ -112,7 +112,7 @@ def give_back(db: Session, p: M.Post):
     if db.scalar(select(C.id).where(C.post_id == p.id, C.status.in_(("taken_down", "countered"))).limit(1)): raise HTTPException(409, "It is down after a copyright notice. Answer that first.")
     p.hidden = False; kept(db, p)
 
-CHILDREN = re.compile(r"child|minor|under.?age|under.?18|kid|teen|porn|csam|csae|pocso|grooming", re.I)      # whoever it is about isn't told: it could warn somebody who is being looked into
+CHILDREN = re.compile(r"child|minor|under.?age|under.?18|\bkids?\b|\bteen|porn|csam|csae|pocso|grooming", re.I)      # whoever it is about isn't told: it could warn somebody who is being looked into
 
 def hidden_by_reports(db: Session, p: M.Post):
     p.hidden = True; db.merge(M.KV(ns=NS, key=p.id, value={"auto": M.now_ms()}))
@@ -155,7 +155,7 @@ def decide(db: Session, a: M.User, r: M.Report, status: str, code: str) -> str:
     if x is not None and whose(db, kind, x) == a.id and a.role != "owner": raise HTTPException(403, "Somebody else has to handle a report about you")
     rows = [r] if status == "escalated" else [r, *db.scalars(select(M.Report).where(M.Report.target.in_(same_target(r.target)), M.Report.status.in_(("open", "escalated")), M.Report.id != r.id).limit(5000))]
     for q in rows: q.status, q.reason_code = status, code
-    if status == "removed": done, note = remove(db, a, kind, x, r.target, any(CHILDREN.search(f"{q.reason} {code}") for q in rows)) if kind or ":" not in r.target and r.target != "general" else (False, "Nothing was taken down: it has its own page.")
+    if status == "removed": done, note = remove(db, a, kind, x, r.target, bool(CHILDREN.search(code))) if kind or ":" not in r.target and r.target != "general" else (False, "Nothing was taken down: it has its own page.")
     elif status == "approved" and kind == "post" and x: kept(db, x)
     if status != "escalated" and r.target != "general":
         who = {q.reporter_id for q in rows} - {whose(db, kind, x)}

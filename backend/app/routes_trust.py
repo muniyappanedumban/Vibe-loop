@@ -478,7 +478,9 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
             from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
         elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): give_back(db, p)
-        elif ap.kind == "item": from .taken_back import undo; undo(db, u.id, ap.target)
+        elif ap.kind == "item":
+            from .taken_back import undo
+            if not undo(db, u.id, ap.target): raise HTTPException(409, "Nothing is left to bring back.")
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
         elif ap.kind in ("campaign", "creative"):
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal
