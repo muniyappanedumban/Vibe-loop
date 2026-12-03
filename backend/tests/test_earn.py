@@ -89,6 +89,13 @@ def test_memberships_join_renew_cancel_expire(client, admin, riya):
     assert client.get("/me/earn/tiers", headers=riya).json()[0]["members"] == 1
     db = SessionLocal(); e = db.query(L.LedgerEntry).filter_by(order_id=o["orderId"], account="creator").one(); db.close()
     assert e.kind == "membership" and e.net == 9900 * 85 // 100
+    # Staff pause new members: who is one renews, nobody else joins; applying again doesn't end the pause
+    new = login(client, "fan2@demo.vibeloop.app"); stop = lambda on: client.post("/admin/earn/creators/usr_riya/members", json={"paused": on, "reason": "too many complaints"}, headers=admin).status_code  # noqa: E731
+    assert stop(True) == 200 and client.get("/creators/usr_riya/tiers", headers=new).json() == [] and client.get("/creators/usr_riya/tiers", headers=fan).json()[0]["joined"]
+    assert client.post("/earn/memberships/join", json={"tierId": t["id"]}, headers=new).status_code == 403 and client.post("/earn/memberships/join", json={"tierId": t["id"]}, headers=fan).status_code == 200
+    approve(client, admin, riya, "usr_riya", "memberships"); row = next(c for c in client.get("/admin/earn/creators", headers=admin).json() if c["creatorId"] == "usr_riya")
+    assert row["pausedNew"] is True and row["members"] == 1 and "pausedNew" not in row["features"]
+    assert client.get("/admin/earn/members", headers=admin).json()["paused"] == 1 and stop(False) == 200 and client.get("/creators/usr_riya/tiers", headers=new).json()
     m = client.post(f"/me/memberships/{mine[0]['id']}/cancel", headers=fan).json()
     assert m["status"] == "cancelled"
     db = SessionLocal(); mm = db.get(E.Membership, mine[0]["id"]); mm.renews_at = M.now_ms() - 1; db.commit(); db.close()
