@@ -1,4 +1,4 @@
-/* R78 competitions (competitions.py, features.competitions OFF). Only the games two phones can play against each other in the app. */
+/* R78 competitions (competitions.py, features.competitions OFF). Only the games of skill two phones can play against each other: the server refuses the dice games. */
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { KIT } from '../App';
@@ -10,7 +10,7 @@ type Match = { id: string; round: number; a: Side; b: Side; winner: Side; state:
 const STATE: Record<string, string> = { decided: 'Decided', playing: 'Being played', waiting: 'Waiting for players', empty: 'Nobody reached it', needs_staff: 'You decide: these two can\'t play each other' };
 const NEXT: Record<string, [string, string][]> = { draft: [['open', 'Open entries'], ['cancel', 'Cancel it']], open: [['start', 'Start'], ['cancel', 'Cancel it']], running: [['cancel', 'Cancel it']] };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const GAMES = [['chess', 'Chess'], ['ludo', 'Ludo'], ['carrom', 'Carrom']];
+const GAMES = [['chess', 'Chess'], ['carrom', 'Carrom']];
 const EMPTY = { game: 'chess', title: '', kind: 'solo', teamMin: '2', teamMax: '5', entryMax: '64', startsAt: '', adultsOnly: true };
 
 export function Competitions() {

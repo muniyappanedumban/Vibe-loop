@@ -54,6 +54,8 @@ def test_a_ludo_match_between_two_phones(client, riya, admin, monkeypatch):
     """The server rolls; only the person whose turn it is plays; the last piece home moves the bracket on."""
     from tests.conftest import login
     _on(monkeypatch); monkeypatch.setitem(BASE["features"], "game_ludo", True); two = login(client, "u2@demo.vibeloop.app")
+    for g in ("ludo", "mokshapatam"): assert client.post("/admin/competitions", headers=admin, json={"game": g, "title": "Dice Cup", "reason": "weekly cup"}).status_code == 422      # dice: no competitions
+    monkeypatch.setattr(C, "GAMES", {"ludo"})                        # the match itself works, for when it is allowed
     r = client.post("/admin/competitions", headers=admin, json={"game": "ludo", "title": "Ludo Cup", "reason": "weekly cup"}); assert r.status_code == 200, r.text; cid = r.json()["id"]
     client.post(f"/admin/competitions/{cid}/open", headers=admin, json={"reason": "entries open"})
     for h in (riya, two): assert client.post(f"/competitions/{cid}/entries", headers=h, json={}).status_code == 200
