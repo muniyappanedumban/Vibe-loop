@@ -246,9 +246,11 @@ setInterval(() => { if (useOutbox.getState().online) retryIfStale(); }, 15_000);
 
 // Back online after a dropped connection: whatever arrived, changed or was deleted in the gap was never pushed to us.
 let wasLive = false;
-onEvent('presence', ev => { if (!ev.online && useChat.getState().statuses.some(x => x.audience === 'ghost')) useChat.setState(s => ({ statuses: s.statuses.filter(x => x.audience !== 'ghost' || typeof x.by === 'string' || x.by.id !== ev.userId) })); });   // MO7: a Ghost Mood goes when its author does
+const ghostsGone = (id?: string) => { if (useChat.getState().statuses.some(x => x.audience === 'ghost')) useChat.setState(s => ({ statuses: s.statuses.filter(x => x.audience !== 'ghost' || typeof x.by === 'string' || x.by.id === useSession.getState().activeId || (!!id && x.by.id !== id)) })); };
+onEvent('presence', ev => { if (!ev.online) ghostsGone(ev.userId); });   // MO7: a Ghost Mood goes when its author does, or when we can't hear that any more
 useRealtime.subscribe((s, p) => {
   if (s.status === p.status) return;
+  if (p.status === 'live') ghostsGone();
   if (s.status === 'live') { if (wasLive) { sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }
 });
 // Without the socket, polling covers only the newest page. Older loaded pages are re-read one at a time (chatSync.sweep), never in the background.

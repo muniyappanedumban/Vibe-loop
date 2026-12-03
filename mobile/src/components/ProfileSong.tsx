@@ -1,6 +1,7 @@
 // Audit A/P4 a song on the Glow profile (features.profileSong, OFF). Visitors press play; it never starts by itself and nothing is downloaded before that.
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { t as $t, useConfig } from '../lib/config';
 import { call, online, useSession } from '../lib/api';
 import { AudioPlayer } from './AudioPlayer';
@@ -13,7 +14,7 @@ const name = (s: Song) => [s.title, s.artist].filter(Boolean).join(' · ');
 
 export function ProfileSong({ song }: { song?: Song | null }) {
   const on = useOn(); const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [song?.id]);
+  const focused = useIsFocused(); useEffect(() => setOpen(false), [song?.id, focused]);   // another screen on top stops it
   if (!on || !song) return null;
   return <View style={{ marginTop: S.sm, alignItems: open ? 'stretch' : 'flex-start' }}>{open ? <AudioPlayer start url={song.url} title={song.title} sub={song.artist} durationSec={song.durationSec} />
     : <Btn small kind="ghost" icon="play" title={name(song)} onPress={() => setOpen(true)} />}</View>;
