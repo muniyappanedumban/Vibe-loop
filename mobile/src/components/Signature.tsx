@@ -35,11 +35,11 @@ function Dial({ left, right, value, onChange }: { left: string; right: string; v
   );
 }
 export function FeedDial({ onChanged }: { onChanged: () => void }) {
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(''); const saved = React.useRef<any>(null);   // what the server has: a refused change goes back to it
   const on = useFeature('feedDial'); const [open, setOpen] = useState(false); const [d, setD] = useState<{ friends: number; hype: number; boosts?: boolean } | null>(null);
-  useEffect(() => { if (on && open && !d && online()) call<any>('GET', '/me/feed-dial').then(setD).catch(() => {}); }, [open]);
+  useEffect(() => { if (on && open && !d && online()) call<any>('GET', '/me/feed-dial').then(r => { saved.current = r; setD(r); }).catch(() => {}); }, [open]);
   if (!on || !online()) return null;
-  const save = (next: { friends: number; hype: number; boosts?: boolean }) => { const before = d; setD(next); setErr(''); call('PUT', '/me/feed-dial', next).then(onChanged).catch(e => { setD(x => (x === next ? before : x)); setErr(e?.message ?? 'Not saved. Please try again.'); }); };
+  const save = (next: { friends: number; hype: number; boosts?: boolean }) => { setD(next); setErr(''); call('PUT', '/me/feed-dial', next).then(() => { saved.current = next; onChanged(); }).catch(e => { setD(x => (x === next ? saved.current : x)); setErr(e?.message ?? 'Not saved. Please try again.'); }); };
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
