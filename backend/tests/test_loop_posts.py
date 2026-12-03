@@ -27,6 +27,10 @@ def test_from_posting_to_done(client, riya, admin, u1, u3):
     assert go(u1, "reply", {"text": "I'd like them", "amount": 350}).status_code == 200 and go(u1, "reply", {"text": "again"}).status_code == 409
     assert go(u3, "reply", {"text": "Me too"}).status_code == 200
     assert "replies" not in client.get(f"/loop-posts/{pid}", headers=u3).json()      # offers are for the owner
+    rep = lambda h: client.post("/speakup", headers=h, json={"category": "harassment", "targetType": "loop_reply", "targetId": f"{pid}:u3", "details": "rude"}).status_code      # noqa: E731
+    from app.routes_speakup import REPORT_TARGETS
+    assert rep(u1) == 404 and rep(riya) == 200      # only who reads the reply can report it; staff empty its words
+    with SessionLocal() as db: assert REPORT_TARGETS["loop_reply"]["remove"](db, f"{pid}:u3") and db.get(P.LoopReply, (pid, "u3")).text == ""
     assert go(u1, "choose", {"userId": "u1"}).status_code == 403
     r = go(riya, "choose", {"userId": "u1"}).json(); assert r["status"] == "agreed" and r["convId"]
     assert client.get("/loop-posts?module=loopMarket&side=glow", headers=u3).json()["items"] == [] and go(riya, "choose", {"userId": "u3"}).status_code == 409

@@ -343,6 +343,14 @@ def _report_target():
         if p and p.status in ACTIVE: stop(db, p); done(db)
         return f"removed post:{i}" if p else None
     register_target("loop_post", others_only=True, info=info, visible=visible, remove=remove)
+    def reply(db, i): pid, _, uid = i.partition(":"); return db.get(LoopReply, (pid, uid))
+    def r_info(db, i): r = reply(db, i); return r and {"label": r.text[:80], "userId": r.user_id, "status": r.status}
+    def r_visible(db, u, i):      # only who owns the post reads what was answered
+        r = reply(db, i); p = r and db.get(LoopPost, r.post_id); return bool(p and p.owner_id == u.id and p.module not in VOTES and r.status in ("sent", "chosen"))
+    def r_remove(db, i):
+        if not (r := reply(db, i)): return None
+        r.text = ""; db.commit(); return f"removed reply:{i}"
+    register_target("loop_reply", others_only=True, info=r_info, visible=r_visible, remove=r_remove)
     def c_info(db, i): x = db.get(LoopComment, i); return x and {"label": x.text[:80], "userId": x.user_id}
     def c_visible(db, u, i):
         x = db.get(LoopComment, i)
