@@ -7,7 +7,9 @@ import { useNavigation } from '@react-navigation/native';
 import { useSession } from '../lib/api';
 import { useStore } from '../store/useStore';
 import { useChat } from '../chat/useChat';
-import { useVaultForCounts } from '../chat/vault';
+import { useVaultForCounts, vaultNow } from '../chat/vault';
+import { spotHidden } from '../lib/vaultRules';
+import { chatOfMessage } from './VaultGate';
 import { glowUnread, hushBadge } from '../lib/counts';
 import { Icon } from './Icon';
 import { ChatIcon } from '../chat/ChatIcon';
@@ -29,7 +31,7 @@ export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: s
   try { const st = nav.getState?.(); const top = st?.routes?.[st.index ?? 0]; const from = useSession.getState().module;
     if (top && !['Main', 'ChatMain'].includes(top.name)) lastSpot[CHAT_STACK.has(top.name) ? 'chat' : from] = { screen: top.name, params: top.params }; } catch {}
   useSession.getState().setModule(m);
-  const root = m === 'chat' ? 'ChatMain' : 'Main'; const target = then ?? (require('../lib/config').feature('hopBack') ? lastSpot[m] : undefined);
+  const root = m === 'chat' ? 'ChatMain' : 'Main'; const target = then ?? (require('../lib/config').feature('hopBack') && !spotHidden(vaultNow(), lastSpot[m], chatOfMessage) ? lastSpot[m] : undefined);
   // notices may name a tab of the module (Friends, Chats…) or an old route alias: tabs open inside the tab navigator, not as a stack screen
   const scr = target ? (ROUTE_ALIAS[target.screen] ?? target.screen) : null;
   if (target && scr && TAB_NAMES.has(scr)) return nav.reset({ index: 0, routes: [{ name: root, params: { screen: scr, params: target.params } }] });
