@@ -22,9 +22,10 @@ router = APIRouter()
 
 
 def _csv(rows: list[list], head: list[str], name: str) -> Response:
+    from .csv_safe import row
     buf = io.StringIO(); w = csv.writer(buf); w.writerow(head)
     for r in rows:  # spreadsheet formula injection guard
-        w.writerow([("'" + str(v)) if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v for v in r])
+        w.writerow(row(r))
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
 

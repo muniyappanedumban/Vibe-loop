@@ -338,12 +338,13 @@ def export_csv(fid: str, req: Request, u: M.User = Depends(current_user), db: Se
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     buf = io.StringIO(); w = csv.writer(buf); w.writerow(["received_ist", "source", "status", "marketing_opt_in", *cols])
     import datetime as dt
+    from .csv_safe import row
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); n = 0
     for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
         a = json.loads(decrypt(r.answers) or "{}")
         # spreadsheet formula injection guard
         w.writerow([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
-                    *[("'" + v if (v := str(a.get(c, ""))) [:1] in ("=", "+", "-", "@") else v) for c in cols]]); n += 1
+                    *row(str(a.get(c, "")) for c in cols)]); n += 1
     audit(db, u.handle, "leadform.export", f"{f.id} {n}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{f.id}.csv"'})
 
