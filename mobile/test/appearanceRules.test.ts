@@ -35,3 +35,10 @@ test('split off: both modules start with Glow\'s mode, even when the admin defau
   assert.deepEqual(startPair({ social: 'light', chat: 'system' }, false), { social: 'light', chat: 'light' });
   assert.deepEqual(startPair({ social: 'light', chat: 'system' }, true), { social: 'light', chat: 'system' });
 });
+test('a saved choice the admin switched off is only set aside, and the released app\'s pure black is kept', async () => {
+  const { inForce } = await import('../src/theme/appearanceRules.ts'); const { readFileSync } = await import('node:fs');
+  assert.equal(inForce('schedule', ['light', 'dark']), null); assert.equal(inForce('schedule', ['light', 'schedule']), 'schedule'); assert.equal(inForce('schedule'), 'schedule');
+  assert.equal(inForce('black', ['light']), 'black'); assert.equal(inForce('pink'), null);
+  const s = readFileSync(new URL('../src/theme/appearance.ts', import.meta.url), 'utf8'); const sync = s.slice(s.indexOf('function syncAppearanceDefaults'), s.indexOf('export function applyAppearance'));
+  assert.doesNotMatch(sync, /removeItem|KEYS\./); assert.match(s, /'vl\.amoled'/);
+});
