@@ -52,8 +52,9 @@ export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOut
 /** Other per-account local state registers its clean-up here (no import cycle: the store imports api, not the other way). */
 const forgetHooks: ((account: string) => void)[] = [];
 export const onForgetAccount = (fn: (account: string) => void) => { if (!forgetHooks.includes(fn)) forgetHooks.push(fn); };
-export async function forgetAccount(id: string) {
-  await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id);
+/** keep: the server ended the sign-in, not the person. What wasn't sent yet waits for this account to sign in again (lib/outbox KEEP_MS). */
+export async function forgetAccount(id: string, keep = false) {
+  await secure.set(id, null); await secure.set('rt.' + id, null); if (!keep) purgeOutbox?.(id);
   { const k = searchKeys(id); await AsyncStorage.multiRemove([k.favs, k.recent]).catch(() => {}); }
   for (const f of forgetHooks) { try { f(id); } catch { /* one failing clean-up never stops the others */ } }      // settings-search lists of this account (every way out: sign-out, everywhere, remove, expired)
   const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
@@ -99,7 +100,7 @@ async function renewNow(activeId: string): Promise<RefreshOutcome> {
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return { why: 'none' };
       const d = await r.json().catch(() => ({}));
-      if (refreshRefused(r.status)) { await forgetAccount(activeId); return { why: 'refused' }; }
+      if (refreshRefused(r.status)) { await forgetAccount(activeId, true); return { why: 'refused' }; }
       if (!r.ok || !d.token) { notBefore.set(activeId, Date.now() + refreshPause(r.status, r.headers.get('retry-after'))); return { why: 'offline' }; }
       notBefore.delete(activeId);
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);

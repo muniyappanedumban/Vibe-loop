@@ -9,6 +9,7 @@ import { call, useSession, ApiError, registerOutboxPurge } from './api';
 import { nextDelay } from './retryPolicy';
 import { waitsForEarlier } from './outOrder';
 import { blinkChoice } from './blinkAudience';
+import { staleUnsent } from './unsentRules';
 import { uploadResumable, UploadFile, UploadState, UploadPaused, fileSize } from './uploads';
 
 export type OutKind = 'msg' | 'post' | 'spark';
@@ -18,6 +19,9 @@ type S = { items: OutItem[]; online: boolean };
 export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items }) as any }));
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
 registerOutboxPurge(account => set(s => ({ items: s.items.filter(i => i.account !== account) })));
+// The server ended a sign-in: its unsent things wait here, seen and sent by that account only, and are deleted when it doesn't come back.
+const tidy = () => { if (!useOutbox.persist.hasHydrated() || !useSession.persist.hasHydrated()) return; const { items } = useOutbox.getState(); const here = useSession.getState().accounts.map(a => a.id); const old = staleUnsent(items, here, Date.now()); if (old.length) set(s => ({ items: s.items.filter(i => !old.includes(i.id)) })); };
+useOutbox.persist.onFinishHydration(tidy); useSession.persist.onFinishHydration(tidy); tidy();
 const patch = (id: string, p: Partial<OutItem>) => set(s => ({ items: s.items.map(i => (i.id === id ? { ...i, ...p } : i)) }));
 
 /** `owner`: whose item it is, when that was known earlier than now (a send that failed after an account switch is still its author's). */

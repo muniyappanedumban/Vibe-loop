@@ -1,4 +1,5 @@
 import { CommentRules } from '../components/PersonRules';
+import { maySignOut } from '../lib/maySignOut';
 import { useGet } from '../lib/useGet';
 import { ownTotals } from '../lib/ownTotals';
 import { stateName } from '../lib/india';
@@ -409,7 +410,7 @@ function SyncCard({ navigation }: any) {
       <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
-        <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />
+        <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) { if (!(await maySignOut())) return; await signOut(); } navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />
       </View>
     </Card>
   );

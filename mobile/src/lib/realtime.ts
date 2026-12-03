@@ -5,7 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { useSession, online, cover } from './api';
 import { feature } from './config';
 import { onLeave } from './accountScope';
-import { needFullResync, seqFrame, sinceParam, type SeqState } from './rtSeq';
+import { needFullResync, ownResync, seqFrame, sinceParam, type SeqState } from './rtSeq';
 import { inCall, onCallsOver } from './guard';
 
 type Handler = (ev: any) => void;
@@ -32,12 +32,12 @@ export function connectRealtime() {
   try { ws = new WebSocket(url); } catch { return schedule(); }
   const mine = ws;   // a closed socket can still deliver what was on its way: it was another account's
   ws.onopen = () => { if (ws !== mine) return; opened = Date.now(); useRealtime.setState({ status: 'live' }); clearInterval(pinger); pinger = setInterval(() => rtSend({ type: 'ping' }), 25_000);
-    clearTimeout(helloTimer); reloaded = false; helloTimer = setTimeout(() => { if (ws === mine && !reloaded) { reloaded = true; emit('reconnected', { full: true }); } }, 5000); };   // no word from the server: as if nothing was replayed
+    clearTimeout(helloTimer); reloaded = false; helloTimer = setTimeout(() => { if (ws === mine) emit('reconnected', { full: true }); }, 5000); };   // no word from the server: as if nothing was replayed
   ws.onmessage = e => {
     if (ws !== mine) return;
     let ev: any; try { ev = JSON.parse(String(e.data)); } catch { return; }
     const r = seqFrame(seq, useSession.getState().activeId, ev); seq = r.st; if (r.drop) return;
-    if (ev.type === 'hello') { clearTimeout(helloTimer); reloaded = needFullResync(askedSince, ev); emit('reconnected', { full: reloaded }); }
+    if (ev.type === 'hello') { clearTimeout(helloTimer); const full = needFullResync(askedSince, ev); reloaded = ownResync(askedSince, ev); emit('reconnected', { full }); }
     if (ev.type === 'resync' && reloaded) { reloaded = false; return; }   // the one that comes with hello: read anew already
     if (ev.type === 'typing') useRealtime.setState(s => ({ typing: { ...s.typing, [ev.convId]: { ...(s.typing[ev.convId] ?? {}), [ev.userId]: ev.on ? Date.now() : 0 } } }));
     if (ev.type === 'presence') useRealtime.setState(s => ({ presence: { ...s.presence, [ev.userId]: { online: !!ev.online, lastSeen: ev.lastSeen ?? null } } }));

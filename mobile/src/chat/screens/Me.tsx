@@ -1,4 +1,5 @@
 import { useMyBusiness } from '../../screens/BusinessPage';
+import { maySignOut } from '../../lib/maySignOut';
 import { dropPhoneKey } from '../../lib/phoneKeys';
 import { t as $t } from '../../lib/config';
 import { linkKey } from '../../lib/linkKey';
@@ -60,7 +61,7 @@ export function ChatMe({ navigation }: any) {
           <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
-              <Pressable accessibilityRole="button" onPress={() => forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Account removed from this device'))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => maySignOut(a.id).then(ok => ok && forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Account removed from this device')))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} /></Fx>))}
         <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= maxAcc ? `Account limit reached (${maxAcc})` : 'Add another account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
@@ -92,7 +93,7 @@ export function ChatMe({ navigation }: any) {
       {/* vlq #374: Hush Me groups (config menus.meSections, module chat) instead of one long MORE list */}
       </CollapsibleSection>
       <HushSections navigation={navigation} />
-      <CBtn kind="ghost" icon="close" title={$t("app.chat.screens.Me.sign_out_of_this_account", "Sign out of this account")} style={{ marginTop: S.lg }} onPress={() => signOut().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] }))} />
+      <CBtn kind="ghost" icon="close" title={$t("app.chat.screens.Me.sign_out_of_this_account", "Sign out of this account")} style={{ marginTop: S.lg }} onPress={() => maySignOut().then(ok => ok && signOut().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })))} />
     </CScreen>{toast}</View>
   );
 }
@@ -132,7 +133,7 @@ export function ChatSecurity({ navigation }: any) {
         {keysOn ? <CRow icon="user" title={$t("app.chat.screens.Me.passkeys", "Passkeys")} sub={$t("app.screens.Passkeys.sub", "Sign in with your device's own lock instead of a code")} onPress={() => navigation.navigate('Passkeys')} /> : null}
         <CRow icon="phone" title={$t("app.chat.screens.Me.this_device", "This device")} sub={$t("app.chat.screens.Me.your_sign_in_is_kept_in_this_phone_s_sec", "Your sign-in is kept in this phone's secure storage")} />
       </CCard>
-      <CBtn kind="coral" icon="close" title={$t("app.chat.screens.Me.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: S.lg }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />
+      <CBtn kind="coral" icon="close" title={$t("app.chat.screens.Me.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: S.lg }} onPress={() => maySignOut().then(ok => ok && signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] }))).catch(e => show(e.message, true))} />
     </CScreen>{toast}</View>
   );
 }
@@ -209,7 +210,7 @@ export function Accounts({ navigation }: any) {
       {sess.accounts.map(a => (
         <CCard key={a.id} style={{ marginBottom: S.sm }}>
           <CRow title={a.name} sub={a.handle} right={a.id === sess.activeId ? <ChatIcon name="check" size={22} color={CC.teal} /> : <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); loadConfig(); navigation.reset({ index: 0, routes: [{ name: sess.module === 'chat' ? 'ChatMain' : 'Main' }] }); }).catch(e => show(e.message, true))} />} />
-          {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Removed'))} /> : null}
+          {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => maySignOut(a.id).then(ok => ok && forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Removed')))} /> : null}
         </CCard>))}
       {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts", "No signed-in accounts.")}</Text> : null}
       <BusinessRow navigation={navigation} />

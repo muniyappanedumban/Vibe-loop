@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sinceParam, seqFrame, needFullResync, type SeqState } from '../src/lib/rtSeq.ts';
+import { sinceParam, seqFrame, needFullResync, ownResync, type SeqState } from '../src/lib/rtSeq.ts';
 const A = 'acctA', B = 'acctB';
 test('since only for the same account and only after a seq was seen', () => {
   assert.equal(sinceParam({ account: null, last: null }, A), '');
@@ -51,4 +51,10 @@ test('R3: one full reload per connect (hello replay=false, then the resync frame
 test('L1: after a resync, an in-flight frame up to its seq is dropped (already in the reload)', () => {
   let st: SeqState = { account: A, last: 3 }; st = seqFrame(st, A, { type: 'resync', seq: 10 }).st;
   assert.equal(seqFrame(st, A, { type: 'message.new', seq: 9 }).drop, true); assert.equal(seqFrame(st, A, { type: 'message.new', seq: 11 }).drop, false);
+});
+test('a first connection (no since) has no resync of its own: the next one is a real loss and is followed', () => {
+  assert.equal(ownResync(false, { type: 'hello', epoch: 'e1' }), false);
+  assert.equal(ownResync(true, { type: 'hello', replay: true }), false);
+  assert.equal(ownResync(true, { type: 'hello', replay: false }), true);
+  assert.match(readFileSync('src/lib/realtime.ts', 'utf8'), /reloaded = ownResync\(askedSince, ev\)/);
 });

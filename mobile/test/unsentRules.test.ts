@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { KEEP_MS, staleUnsent, unsentOf } from '../src/lib/unsentRules.ts';
+const now = 100 * 86_400_000; const it = (id: string, account: string, age: number) => ({ id, account, at: now - age });
+test('only old things of an account that is gone are deleted', () => {
+  const all = [it('a', 'here', KEEP_MS * 2), it('b', 'gone', KEEP_MS + 1), it('c', 'gone', KEEP_MS), it('d', 'none', KEEP_MS * 2)];
+  assert.deepEqual(staleUnsent(all, ['here'], now), ['b']); assert.equal(unsentOf(all, 'gone'), 2); assert.equal(unsentOf(all, null), 0);
+});
+test('the server ending a sign-in keeps the unsent things; every sign-out button asks first', () => {
+  const api = readFileSync('src/lib/api.ts', 'utf8');
+  assert.match(api, /forgetAccount\(activeId, true\)/); assert.match(api, /if \(!keep\) purgeOutbox/);
+  for (const f of ['src/chat/screens/Me.tsx', 'src/chat/screens/HushSettings.tsx', 'src/screens/Extras.tsx'])
+    for (const line of readFileSync(f, 'utf8').split('\n').filter(l => /onPress=.*(signOut\(|signOutEverywhere\(|forgetAccount\()/.test(l))) assert.match(line, /maySignOut\(/, `${f}: ${line.trim().slice(0, 90)}`);
+});

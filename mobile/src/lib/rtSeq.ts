@@ -25,3 +25,5 @@ export function seqFrame(st: SeqState, account: string | null, ev: any): { st: S
 }
 /** After a reconnect: a full reload is needed unless we asked with since and the server replayed. */
 export const needFullResync = (askedSince: boolean, hello: any) => !(askedSince && hello?.type === 'hello' && hello.replay === true);
+/** Does a resync frame of its own follow this hello? Only when we asked with since and the server couldn't replay. Any other resync means something was lost: it is read anew. */
+export const ownResync = (askedSince: boolean, hello: any) => askedSince && hello?.replay === false;
