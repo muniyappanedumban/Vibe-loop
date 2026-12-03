@@ -1,5 +1,6 @@
 /admin/academy/lessons/{lid}
 /admin/academy/lessons/{lid}/check
+/admin/access/policies/{feature}
 /admin/addons/b10/cards/{cid}
 /admin/addons/b10/countdowns/{cid}
 /admin/addons/b10/polls/{qid}
@@ -136,6 +137,9 @@
 /admin/labels/{kind}/{tid}
 /admin/lead-forms/{fid}/review
 /admin/live/{lid}/stop
+/admin/marketing/plans/{pid}
+/admin/marketing/plans/{pid}/spend
+/admin/marketing/plans/{pid}/{action}
 /admin/media/{mid}/rescan
 /admin/media/{mid}/scan
 /admin/money/exceptions/{key}

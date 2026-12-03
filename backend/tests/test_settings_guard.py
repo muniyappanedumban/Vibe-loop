@@ -51,7 +51,7 @@ def test_config_staff_still_save_the_rest(client, admin):
     money(client, admin, True); h = as_role(client, "ops_admin"); r = put(client, h, feats(base(client, h), blog=False)); assert r.status_code == 200, r.text
     assert base(client, admin)["features"]["money"] is True and base(client, admin)["features"]["blog"] is False
 
-FINANCE_KEYS = ["money", "subscriptions", "store", "tips", "ads", "platformFees", "payouts", "paidLoops", "earn"]
+FINANCE_KEYS = ["money", "subscriptions", "store", "tips", "ads", "platformFees", "payouts", "paidLoops", "earn", "wallet"]
 @pytest.mark.parametrize("key", FINANCE_KEYS)
 def test_each_money_switch_is_locked(client, admin, key):
     from app.settings_guard import money_switches

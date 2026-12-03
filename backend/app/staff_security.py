@@ -93,6 +93,7 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/wallet/entries/", "eid", lambda: (__import__("app.wallet", fromlist=["WalletEntry"]).WalletEntry, "user_id")),
            ("/admin/channels/", "cid", lambda: (__import__("app.models_channels", fromlist=["HushChannel"]).HushChannel, "owner_id")),
            ("/admin/child-safety/cases/", "cid", lambda: (M.Incident, "user_id")),
+           ("/admin/access/requests/", "rid", lambda: (__import__("app.access_requests", fromlist=["AccessRequest"]).AccessRequest, "user_id")),
            ("/admin/access/grants/", "gid", lambda: (__import__("app.access", fromlist=["AccessGrant"]).AccessGrant, "subject_id")),
            ("/admin/appeals/", "aid", lambda: (M.Appeal, "user_id")), ("/admin/privacy/", "rid", lambda: (M.PrivacyRequest, "user_id")))
 SETTINGS_KV = ("flag", "kill", "settings", "emoji", "feature", "reserved")      # no people in these (the ones PUT /admin/kv takes)
