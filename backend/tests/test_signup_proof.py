@@ -423,5 +423,6 @@ def test_closing_the_app_before_the_codes_doesnt_cost_the_id_or_the_number(clien
     b = dict(birthDate="1995-01-01", name="N", email=mail, phone=n)
     assert post(client, "/auth/register", HIM, handle=h, **b).status_code == 409 and post(client, "/auth/register", HIM, handle=h + "2", **b).status_code == 409
     again = register(client, email=mail, phone=n, handle=h)
+    assert verify(client, email=mail, emailCode=first["email"]["demoCode"]).status_code == 400      # the code of the sign-up left behind finishes nothing
     done = verify(client, email=mail, emailCode=again["email"]["demoCode"], phoneCode=again["phone"]["demoCode"]); assert done.status_code == 200 and done.json()["done"] is True, done.text
     assert ok(ME) is False and post(client, "/auth/register", handle=h, **b).status_code == 409      # finished: taken, also on the same phone
