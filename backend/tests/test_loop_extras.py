@@ -97,7 +97,10 @@ def test_loop_gift_and_thumbnails(client, riya, monkeypatch):
     g = login(client, "fan9@demo.vibeloop.app"); gh = client.get("/me", headers=g).json()["handle"]
     assert client.post(f"/loops/{lid}/gift", headers=riya, json={"handle": gh, "hours": 5}).status_code == 400
     assert client.post(f"/loops/{lid}/gift", headers=riya, json={"handle": gh, "hours": 24}).json()["offered"] is True
+    offers = lambda who: [(o["id"], o["hours"], o["from"]["handle"]) for o in client.get("/me/loop-offers", headers=who).json()["items"]]
+    assert offers(g) == [(lid, 24, client.get("/me", headers=riya).json()["handle"])] and offers(riya) == []   # only the person offered it sees it
     assert client.get(f"/loops/{lid}", headers=g).status_code == 404 and client.post(f"/loops/{lid}/gift/accept", headers=g).json()["joined"] is True   # an offer is no membership
+    assert offers(g) == []   # answered
     assert client.get(f"/loops/{lid}", headers=g).status_code == 200
     db = SessionLocal(); x = db.get(M.Loop, lid); x.members = [({**m, "giftUntil": 1} if m.get("giftUntil") else m) for m in x.members]; db.commit(); db.close()
     assert client.get(f"/loops/{lid}", headers=g).status_code == 404                                    # expired → gone
@@ -116,3 +119,29 @@ def test_loop_gift_and_thumbnails(client, riya, monkeypatch):
         assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 0}).status_code == 409
         assert client.get(f"/loops/{lid}/thumbnails", headers=riya).json()["test"]["votes"] == [0, 1]
         assert "votes" not in client.get(f"/loops/{lid}/thumbnails", headers=fan).json()["test"]
+
+
+def test_text_another_person_reads_follows_the_safety_rules(client, riya, monkeypatch):
+    """Questions, answers, thank-yous, notes and reactions are refused like a post; a private note isn't looked at."""
+    from fastapi import HTTPException
+    from app import safety_rules
+    from tests.test_api import join
+    monkeypatch.setitem(BASE["features"], "loopExtras", True); lid = _loop(client, riya)["id"]; join(lid, "m0"); fan = login(client, "fan0@demo.vibeloop.app")
+    q = client.post(f"/loops/{lid}/questions", headers=fan, json={"version": "A", "text": "Is it final?"}).json()
+    def no(db, u, app, text, *a, **k):
+        if "BADWORD" in (text or ""): raise HTTPException(403, "blocked")
+    monkeypatch.setattr(safety_rules, "check", no); bad = "BADWORD here"
+    for who, path, body in ((fan, "questions", {"version": "A", "text": bad}), (riya, f"questions/{q['id']}/answer", {"text": bad}), (riya, "thanks", {"memberIds": ["m0"], "message": bad}),
+                            (fan, "reactions", {"version": "A", "kind": "share", "text": bad}), (riya, "resend", {"version": "A", "draft": {"title": bad}}), (fan, "leave", {"reason": "other", "note": bad})):
+        assert client.post(f"/loops/{lid}/{path}", headers=who, json=body).status_code == 403, path
+    assert client.put(f"/loops/{lid}/my-note", headers=fan, json={"text": bad}).status_code == 200
+
+
+def test_a_kudos_given_is_remembered(client, riya, monkeypatch):
+    from tests.test_api import join
+    monkeypatch.setitem(BASE["features"], "loopExtras", True); lid = _loop(client, riya)["id"]; join(lid, "m0"); fan = login(client, "fan0@demo.vibeloop.app")
+    client.post(f"/loops/{lid}/reactions", headers=fan, json={"version": "A", "kind": "share", "text": "great"})
+    rid = client.get(f"/loops/{lid}", headers=riya).json()["reactions"][0]["id"]
+    assert client.get(f"/loops/{lid}/highlights", headers=riya).json()["kudos"] == []
+    assert client.post(f"/loops/{lid}/kudos", headers=riya, json={"reactionId": rid}).status_code == 200
+    assert client.get(f"/loops/{lid}/highlights", headers=riya).json()["kudos"] == [rid]

@@ -1,6 +1,7 @@
 import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
 import { ReleaseNotes } from '../components/LoopRelease';
+import { LoopOffers, useLoopExtras } from '../components/LoopOffers';
 import React, { useEffect, useState } from 'react';
 import { canReact, newestFirst } from '../lib/loopReact';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -23,7 +24,7 @@ const STATUS: Record<string, { label: string; color: string; bg: string }> = {
 
 export function LoopsScreen({ navigation }: any) {
   const narrow = useWindowDimensions().width < 360; // small phones: slimmer cover + ring so the title keeps room
-  const loops = useStore(s => s.loops); const battlesOn = useConfig(s => (s.cfg as any)?.features?.loopBattles === true);
+  const extras = useLoopExtras(); const loops = useStore(s => s.loops); const battlesOn = useConfig(s => (s.cfg as any)?.features?.loopBattles === true);
   const [f, setF] = useState<'all' | 'testing' | 'released' | 'archived'>('all');
   const list = loops.filter(l => f === 'all' || l.status === f);
   return (
@@ -32,6 +33,7 @@ export function LoopsScreen({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         {(['all', 'testing', 'released', 'archived'] as const).map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}
         {battlesOn ? <Chip icon="bolt" label={$t("app.screens.Loops.loop_battles", "Loop Battles")} onPress={() => navigation.navigate('LoopBattles')} /> : null}
+        {extras ? <Chip icon="users" label={$t("app.screens.Loops.open_loops", "Open Loops")} onPress={() => navigation.navigate('OpenLoops')} /> : null}
       </View>
       <View style={{ marginTop: S.lg, gap: 12 }}>
         {list.map(l => {
@@ -112,7 +114,7 @@ export function LoopDetail({ navigation, route }: any) {
   const l = st.loops.find(x => x.id === id);
   const [ver, setVer] = useState<'A' | 'B' | undefined>(undefined);
   const [note, setNote] = useState('');
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const extras = useLoopExtras();
   if (!l) return online() ? <FanReact navigation={navigation} route={route} /> : <Screen><Header title={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;   // one I'm a member of isn't in my own list
   const sc = loopScore(l, ver); const b = breakdown(l, ver); const h = loopHealth(l); const sen = sentiment(l);
   const left = Math.max(0, l.openedAt + l.windowHours * HOUR - Date.now());
@@ -141,6 +143,7 @@ export function LoopDetail({ navigation, route }: any) {
           </View>
         </LinearGradient>
         <ReleaseNotes loopId={l.id} />
+        {extras && !l.demo ? <Btn kind="ghost" icon="users" title={$t("app.screens.Loops.loop_tools", "Report, questions and members")} style={{ marginTop: S.lg }} onPress={() => navigation.navigate('LoopTools', { id: l.id })} /> : null}
 
         {l.drafts.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: S.lg }}>
@@ -213,7 +216,7 @@ export function LoopDetail({ navigation, route }: any) {
 
 export function FanReact({ navigation, route }: any) {
   const id = route?.params?.id ?? 'l1';
-  const st = useStore(); const live = online(); const me = useSession(x => x.activeId);
+  const st = useStore(); const live = online(); const me = useSession(x => x.activeId); const extras = useLoopExtras();
   const [got, setGot] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
   useEffect(() => { let on = true; setGot(null); setErr(null); setKind(null); setText(''); setAnon(false); if (live) call<any>('GET', `/loops/${id}`).then(r => on && setGot(r)).catch(e => on && setErr(e.message)); return () => { on = false; }; }, [id, live, me, n]);
   const l = live ? got : st.loops.find(x => x.id === id);   // a Loop I'm only a member of never goes into my own list
@@ -223,7 +226,7 @@ export function FanReact({ navigation, route }: any) {
   const [anon, setAnon] = useState(false);
   const [as, setAs] = useState(10);
   const { toast, show } = useToast();
-  if (!l) return <Screen><Header title={$t("app.screens.Loops.loop", "Loop")} />{err ? <LoadError msg={err} onRetry={() => setN(n + 1)} /> : <Text style={T.small}>{live ? 'Loading…' : 'Loop not found'}</Text>}</Screen>;
+  if (!l) return <Screen><Header title={$t("app.screens.Loops.loop", "Loop")} />{err ? <><LoopOffers only={id} onJoin={() => setN(x => x + 1)} /><LoadError msg={err} onRetry={() => setN(n + 1)} /></> : <Text style={T.small}>{live ? 'Loading…' : 'Loop not found'}</Text>}</Screen>;
   const may = live ? canReact(l, me, ver) : 'yes';
   const mine = live ? (may === 'notMember' ? null : me) : undefined;   // signed in: only for oneself, and only as a member. undefined: the demo
   const d = l.drafts.find((x: any) => x.version === ver) ?? l.drafts[0];
@@ -272,6 +275,7 @@ export function FanReact({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <Toggle value={anon} onChange={setAnon} label={$t("app.screens.Loops.anonymous", "Anonymous")} /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.send_anonymously", "Send anonymously")}</Text>
         </View>
+        {extras && mine ? <Btn small kind="ghost" title={$t("app.screens.Loops.member_tools", "My note, questions, leave")} style={{ marginBottom: 14 }} onPress={() => navigation.navigate('LoopTools', { id: l.id })} /> : null}
         {mine === null ? <Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.this_is_what_your_members_see_they_react", "This is what your members see. They react in their own app: nobody can react for them.")}</Text> : may !== 'yes' ? <Text style={{ color: '#fff', fontWeight: '700' }}>{may === 'done' ? 'You already reacted to this version.' : 'This Loop is locked: reactions are closed.'}</Text> : <Btn title={busy ? 'Sending…' : 'Send reaction'} icon="send" kind="lime" disabled={busy} onPress={submit} />}
         {mine && may === 'yes' ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>{$t("app.screens.Loops.anonymous_your_name_and_picture_aren_t_s", "Anonymous: your name and picture aren’t shown. The creator gets a notice when it arrives, and the creator and members can see when two anonymous reactions are from the same person. In a small Loop they may still guess.")}</Text> : null}
         {mine === undefined ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>{$t("app.screens.Loops.testing_mode_you_re_recording_reactions_", "Testing mode: you're recording reactions on behalf of Loop members (server-verified when signed in). Low-effort replies (1–2 characters) do not count toward the score.")}</Text> : null}

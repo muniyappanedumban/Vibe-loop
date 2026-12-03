@@ -472,6 +472,7 @@ def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Sessi
     if l.status != "testing": raise HTTPException(409, "This Loop is locked — reactions are closed.")
     if b.kind not in ("share", "skip", "work", "forme") or b.version not in [d["version"] for d in l.drafts]: raise HTTPException(400, "Invalid reaction")
     if db.scalar(select(M.Reaction).where(M.Reaction.loop_id == l.id, M.Reaction.member_id == member, M.Reaction.version == b.version)): raise HTTPException(409, "You already reacted to this version.")
+    from .safety_rules import check as _safety; _safety(db, u, "glow", b.text)      # the creator reads it
     r = M.Reaction(loop_id=l.id, member_id=member, version=b.version, kind=b.kind, text=b.text[:500], anonymous=b.anonymous); db.add(r)
     if not l.silent: db.add(M.Notice(user_id=l.owner_id, kind="reaction", title=f"New reaction on Version {b.version}", body="Anonymous" if b.anonymous else f"“{b.text}”" if b.text else "Reaction without text", route="LoopDetail", params={"id": l.id}))
     db.commit(); return {**loop_json(db, l, viewer=u.id), **NOT_FOR_MEMBERS}
