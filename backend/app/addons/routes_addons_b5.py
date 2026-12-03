@@ -246,7 +246,7 @@ def office_book(sid: str, u: M.User = Depends(current_user), db: Session = Depen
 @router.post("/addons/b5/office/{sid}/release")
 def office_release(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_OFFICE, "Creator Office Hours")
-    s = db.get(OfficeSlot, sid)
+    s = db.get(OfficeSlot, sid, with_for_update=True, populate_existing=True)
     if not s or s.booked_by != u.id or s.status != "booked": raise HTTPException(404, "Booking not found")
     s.booked_by = None; s.status = "open"; db.commit()
     push_always(s.creator_id, "Office hours slot freed", "A booking was given up: the slot is open again", "OfficeHours")
@@ -255,7 +255,7 @@ def office_release(sid: str, u: M.User = Depends(current_user), db: Session = De
 @router.post("/addons/b5/office/{sid}/cancel")
 def office_cancel(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_OFFICE, "Creator Office Hours")
-    s = db.get(OfficeSlot, sid)
+    s = db.get(OfficeSlot, sid, with_for_update=True, populate_existing=True)
     if not s or s.creator_id != u.id: raise HTTPException(404, "Slot not found")
     if s.status == "cancelled": raise HTTPException(409, "Already cancelled")
     if s.booked_by: push_always(s.booked_by, "Office hours cancelled", "A slot you booked was cancelled", "OfficeHours")

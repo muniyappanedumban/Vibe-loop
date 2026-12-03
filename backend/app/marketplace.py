@@ -69,9 +69,9 @@ def aj(x: Application, db: Session) -> dict:
     return {"id": x.id, "briefId": x.brief_id, "creator": {"id": x.creator_id, "handle": c.handle if c else None}, "pitch": x.pitch, "status": x.status,
             "postId": x.post_id, "orderId": x.order_id, "note": x.note, "at": x.at, "updatedAt": x.updated_at}
 
-def _brief(db: Session, bid: str) -> Brief:
-    b = db.get(Brief, bid, with_for_update=True)
-    if not b or b.status == "removed": raise HTTPException(404, "Brief not found")
+def _brief(db: Session, bid: str, removed: bool = False) -> Brief:
+    b = db.get(Brief, bid, with_for_update=True, populate_existing=True)
+    if not b or (b.status == "removed" and not removed): raise HTTPException(404, "Brief not found")
     return b
 
 def _mine(db: Session, u: M.User, bid: str) -> Brief:
@@ -80,9 +80,16 @@ def _mine(db: Session, u: M.User, bid: str) -> Brief:
     return b
 
 def _app(db: Session, aid: str) -> tuple[Application, Brief]:
-    x = db.get(Application, aid, with_for_update=True)
+    """The brief's lock first, like everything that closes a brief. Work that was delivered goes on to its end when staff removed the brief."""
+    x = db.get(Application, aid)
     if not x: raise HTTPException(404, "Application not found")
-    return x, _brief(db, x.brief_id)
+    b = _brief(db, x.brief_id, removed=True)
+    return db.get(Application, aid, with_for_update=True, populate_existing=True), b
+
+def _away(db: Session, u: M.User, other: str) -> bool:
+    from .leaving import gone_for
+    from .v2common import blocked_between
+    return u.id != other and (gone_for(u, db.get(M.User, other)) or blocked_between(db, u.id, other))
 
 def _set(x: Application, status: str, note: str = ""): x.status, x.note, x.updated_at = status, note.strip()[:300], M.now_ms()
 
@@ -108,8 +115,9 @@ def create(b: BriefIn, u: M.User = Depends(current_user), db: Session = Depends(
 
 @router.get("/briefs")
 def open_briefs(limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    now = M.now_ms()
-    return [bj(b, db, u) for b in db.scalars(select(Brief).where(Brief.status == "open", Brief.deadline > now).order_by(Brief.at.desc()).limit(limit))]
+    from .leaving import Away, pre
+    now, away = M.now_ms(), Away(db, u.id)
+    return [bj(b, db, u) for b in pre(away, db.scalars(select(Brief).where(Brief.status == "open", Brief.deadline > now).order_by(Brief.at.desc()).limit(limit)), "owner_id") if b.owner_id not in away]
 
 @router.get("/briefs/mine")
 def my_briefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -132,6 +140,7 @@ def apply(bid: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session =
     br = _brief(db, bid)
     if br.status != "open" or br.deadline <= M.now_ms(): raise HTTPException(409, "This brief isn't taking applications")
     if br.owner_id == u.id: raise HTTPException(400, "That's your own brief")
+    if _away(db, u, br.owner_id): raise HTTPException(404, "Brief not found")
     if (u.profile or {}).get("teen") or u.suspended: raise HTTPException(403, "Paid partnerships aren't available on this account")
     if db.scalar(select(Application.id).where(Application.brief_id == bid, Application.creator_id == u.id)): raise HTTPException(409, "You already applied")
     x = Application(brief_id=bid, creator_id=u.id, pitch=b.pitch.strip()); db.add(x); db.flush()
@@ -152,7 +161,9 @@ def withdraw(aid: str, u: M.User = Depends(current_user), db: Session = Depends(
     x, b = _app(db, aid)
     if x.creator_id != u.id: raise HTTPException(404, "Application not found")
     if x.status not in ("applied", "accepted"): raise HTTPException(409, f"Can't withdraw once {x.status}")
-    _set(x, "withdrawn"); db.commit(); return aj(x, db)
+    was = x.status; _set(x, "withdrawn")
+    if not _away(db, u, b.owner_id): _notice(db, b.owner_id, f"{'Pulled out' if was == 'accepted' else 'Application withdrawn'}: {b.title}", f"@{u.handle.lstrip('@')}" + (" · the place is free again" if was == "accepted" else ""))
+    db.commit(); return aj(x, db)
 
 def _check_post(db: Session, pid: str | None, creator_id: str):
     p = db.get(M.Post, pid or "")
@@ -199,12 +210,16 @@ def decide(aid: str, action: Literal["accept", "reject", "verify", "request_fix"
     elif action == "verify":
         if x.status != "delivered": raise HTTPException(409, "Nothing delivered to verify")
         _check_post(db, x.post_id, x.creator_id)  # still live, public and disclosed at the moment of verification
-        _set(x, "verified", b.note); _notice(db, x.creator_id, f"Work verified: {br.title}", "The business pays you next.")
+        _set(x, "verified", b.note); _notice(db, x.creator_id, f"Work verified: {br.title}", "The business pays you next." if _pay_open(db, x.creator_id) else "Payments aren't open yet. Nothing has been paid so far.")
     else:
         if x.status != "delivered": raise HTTPException(409, "Nothing delivered")
         if len(b.note.strip()) < 5: raise HTTPException(400, "Say what needs fixing")
         _set(x, "fix", b.note); _notice(db, x.creator_id, f"Changes requested: {br.title}", b.note)
     audit(db, u.handle, f"brief.{action}", f"{x.id} {b.note}"[:300]); db.commit(); return aj(x, db)
+
+def _pay_open(db: Session, uid: str) -> bool:
+    from .routes_money import feature_on
+    return feature_on(db, db.get(M.User, uid), "money")
 
 def on_paid(db: Session, o: M.Order):
     """routes_money.mark_paid (verified webhook only): the application becomes paid; the ledger already booked the split."""
@@ -245,7 +260,7 @@ class RemoveIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/briefs/{bid}/remove")
 def admin_remove(bid: str, b: RemoveIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    br = db.get(Brief, bid)
+    br = db.get(Brief, bid, with_for_update=True, populate_existing=True)
     if not br: raise HTTPException(404, "Brief not found")
     br.status, br.note = "removed", b.reason.strip()
     for x in db.scalars(select(Application).where(Application.brief_id == bid, Application.status.in_(("applied", "accepted")))):

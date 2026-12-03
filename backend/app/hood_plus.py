@@ -160,11 +160,11 @@ class RsvpIn(BaseModel): answer: Literal["yes", "maybe", "no", "clear"]
 def rsvp(tid: str, eid: str, b: RsvpIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, _ = _town(db, tid, u); r = _get_event(db, t, eid)
     if _end(r.value) <= M.now_ms(): raise HTTPException(409, "This event is over")
-    k = db.get(M.KV, ("hoodrsvp", f"{eid}:{u.id}"), with_for_update=True)
     if b.answer == "clear":
-        if k: db.delete(k)
-    elif k: k.value = {"a": b.answer, "at": M.now_ms()}
-    else: db.add(M.KV(ns="hoodrsvp", key=f"{eid}:{u.id}", value={"a": b.answer, "at": M.now_ms()}))
+        if k := db.get(M.KV, ("hoodrsvp", f"{eid}:{u.id}"), with_for_update=True): db.delete(k)
+    else:
+        from .kvutil import kv_put
+        kv_put(db, "hoodrsvp", f"{eid}:{u.id}", {"a": b.answer, "at": M.now_ms()})      # a double tap is one answer
     db.commit(); return _event_json(db, r, u, set())
 
 

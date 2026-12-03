@@ -288,11 +288,13 @@ def _slot_state(db: Session, s: dict) -> str:
 @router.post("/me/coaching/slots")
 def add_slot(b: SlotIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.startAt < M.now_ms() + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")
-    slots = _get(db, f"slots:{u.id}") or []
-    if len(slots) >= 100: raise HTTPException(400, "Up to 100 slots")
+    from .kvutil import kv_lock
+    r = kv_lock(db, NS, f"slots:{u.id}", []); now = M.now_ms()      # a booking holds its slot in the same list
+    slots = [s for s in (r.value or []) if s["startAt"] > now or s.get("orderId")]      # a past one nobody booked doesn't count
+    if sum(s["startAt"] > now for s in slots) >= 100: raise HTTPException(400, "Up to 100 slots")
     end = b.startAt + b.minutes * 60_000
     if any(s["startAt"] < end and b.startAt < s["startAt"] + s["minutes"] * 60_000 for s in slots): raise HTTPException(409, "Overlaps another slot")
-    s = {"id": M.nid("slot"), **b.model_dump()}; _put(db, f"slots:{u.id}", [*slots, s]); db.commit()
+    s = {"id": M.nid("slot"), **b.model_dump()}; r.value = [*slots, s]; db.commit()
     return s
 
 

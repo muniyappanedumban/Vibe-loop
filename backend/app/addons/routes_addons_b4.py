@@ -593,6 +593,7 @@ def meetup_create(b: MeetupIn, u: M.User = Depends(current_user), db: Session = 
 def meetup_rsvp(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
     m = open_meetup(db, mid, u)
+    db.refresh(m, with_for_update=True)      # the last place goes to one person
     if m.status != "open" or m.starts_at <= M.now_ms(): raise HTTPException(409, "This meetup isn't taking RSVPs")
     if m.host_id == u.id: raise HTTPException(400, "You're the host")
     if db.scalar(select(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.user_id == u.id)): raise HTTPException(409, "You've already RSVP'd")
@@ -605,7 +606,7 @@ def meetup_rsvp(mid: str, u: M.User = Depends(current_user), db: Session = Depen
 @router.delete("/addons/b4/meetups/{mid}/rsvp")
 def meetup_leave(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
-    m = db.get(B4Meetup, mid)   # also across a block: one who was coming may always say no
+    m = db.get(B4Meetup, mid, with_for_update=True, populate_existing=True)   # also across a block: one who was coming may always say no
     if not m: raise HTTPException(404, "Meetup not found")
     r = db.scalar(select(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.user_id == u.id))
     if not r: raise HTTPException(404, "You haven't RSVP'd")
@@ -622,7 +623,7 @@ def meetup_leave(mid: str, u: M.User = Depends(current_user), db: Session = Depe
 @router.post("/addons/b4/meetups/{mid}/cancel")
 def meetup_cancel(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
-    m = db.get(B4Meetup, mid)
+    m = db.get(B4Meetup, mid, with_for_update=True, populate_existing=True)
     if not m or m.host_id != u.id: raise HTTPException(403, "Only the host can cancel this meetup")
     if m.status == "cancelled": raise HTTPException(409, "Already cancelled")
     m.status = "cancelled"; db.commit()
