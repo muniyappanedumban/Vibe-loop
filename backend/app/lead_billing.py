@@ -247,9 +247,10 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(CFG), db: Session = De
     db.merge(M.KV(ns="leads", key="settings", value=s)); audit(db, a.id, "leads.settings", f"{json.dumps({k: v for k, v in b.items() if k != 'reason'})[:200]} ({reason})"); db.commit()
     return get_settings(a, db)
 
-def dispute_text(note: str) -> str:
-    """What the business said when it disputed the lead. The rest of the note is the business's own and staff don't see it."""
-    return (note or "").rpartition("[dispute] ")[2].partition("\n[staff ")[0].strip()[:500] if "[dispute] " in (note or "") else ""
+def dispute_text(r) -> str:
+    """Why the business disputed the lead. Older disputes only have it in the business's own note: its first line and nothing after it."""
+    if r.dispute is not None: return r.dispute
+    return (r.note or "").rpartition("[dispute] ")[2].split("\n")[0].strip()[:500] if "[dispute] " in (r.note or "") else ""
 
 @router.get("/admin/leads/disputes")
 def disputes(after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -259,7 +260,7 @@ def disputes(after: str | None = Query(None, max_length=80), limit: int = Query(
     rows, nxt = oldest(db, select(LeadResponse).where(LeadResponse.status == "disputed", LeadResponse.purge_at > M.now_ms()), LeadResponse.at, LeadResponse.id, limit, after)
     forms = {f.id: (f.name, h) for f, h in db.execute(select(LeadForm, M.User.handle).join(M.User, M.User.id == LeadForm.owner_id).where(LeadForm.id.in_({r.form_id for r in rows})))} if rows else {}
     paid = billing_of(db, [r.id for r in rows])
-    return {"items": [{"id": r.id, "form": forms.get(r.form_id, ("", None))[0], "owner": forms.get(r.form_id, ("", None))[1], "at": r.at, "why": dispute_text(r.note), **paid[r.id]} for r in rows], "next": nxt}
+    return {"items": [{"id": r.id, "form": forms.get(r.form_id, ("", None))[0], "owner": forms.get(r.form_id, ("", None))[1], "at": r.at, "why": dispute_text(r), **paid[r.id]} for r in rows], "next": nxt}
 
 @router.post("/admin/leads/responses/{rid}/resolve")
 def resolve_dispute(rid: str, b: dict = Body(...), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
