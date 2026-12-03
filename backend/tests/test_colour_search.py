@@ -17,7 +17,8 @@ def on(client, dated, monkeypatch):
 def post(pid, colour=None, **k):
     with SessionLocal() as db:
         db.add(M.Post(**{"id": pid, "author_id": "u1", "kind": "photo", "text": "x", "media_url": f"/media/{pid}.png", "media_kind": "image", "at": M.now_ms(), **k}))
-        if colour: db.add(M.KV(ns=C.NS, key=f"{colour}:{pid}", value=True))
+        db.flush()
+        if colour and (r := db.get(C.PostColour, pid)): r.colour, r.pending = colour, False
         db.commit()
 def find(c, h, colour="red", **k): return c.get("/search/colour", params={"c": colour, **k}, headers=h)
 def ids(r): assert r.status_code == 200, r.text; return [x["id"] for x in r.json()["items"]]
@@ -54,11 +55,35 @@ def test_the_job_reads_the_photo_once(client, on, monkeypatch):
     import pathlib, tempfile
     f = pathlib.Path(tempfile.mkdtemp()) / "a.png"; subprocess.run([R.FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=0x1E5ADC:s=64x64", "-frames:v", "1", str(f)], check=True)
     monkeypatch.setattr(R, "path_of", lambda url: str(f) if "p_new" in url else None); monkeypatch.setattr(R, "release", lambda p: None)
-    post("p_new"); post("p_gone"); post("p_circle", audience="circle")
+    post("p_new"); post("p_gone"); post("p_text", kind="thought", media_url=None, media_kind=None)
     with SessionLocal() as db:
-        assert C.run_once(db, 500) >= 2 and C.run_once(db, 500) == 0
-        keys = set(db.scalars(M.KV.__table__.select().with_only_columns(M.KV.key).where(M.KV.ns == C.NS)))
-    assert {"done:p_new", "blue:p_new", "done:p_gone"} <= keys and not any(k.endswith("p_circle") for k in keys)
+        assert C.run_once(db, 500) >= 2 and db.get(C.PostColour, "p_text") is None
+        assert [(r.colour, r.pending) for r in (db.get(C.PostColour, i) for i in ("p_new", "p_gone"))] == [("blue", False), (None, False)]
+        p = db.get(M.Post, "p_new"); p.text = "other words"; db.commit(); db.expire_all(); assert db.get(C.PostColour, "p_new").colour == "blue"
+        p.media_url = "/media/p_new2.png"; db.commit(); db.expire_all(); assert db.get(C.PostColour, "p_new").pending      # another photo: looked at again
+        p.media_url = None; p.media_kind = None; db.commit(); db.expire_all(); assert db.get(C.PostColour, "p_new") is None    # as erasure empties it
+
+def test_older_photos_are_queued_in_small_steps(client, on, monkeypatch):
+    monkeypatch.setattr(R, "FFMPEG", "x"); monkeypatch.setattr(C, "colour_of", lambda url: "red"); t = M.now_ms()
+    for i in range(5): post(f"p_o{i}", at=t - 1000 * i)
+    with SessionLocal() as db:
+        db.query(C.PostColour).delete(); db.commit(); left = lambda: db.query(C.PostColour).filter(C.PostColour.post_id.like("p_o%")).count()  # noqa: E731
+        C.run_once(db, 2); assert left() == 2
+        C.run_once(db, 2); assert left() == 2 and not db.get(C.PostColour, "p_o0").pending      # first what waits, then the next step back
+        for _ in range(60): C.run_once(db, 2)
+        assert left() == 5
+
+@pytest.mark.parametrize("why", ["private account", "blocked", "deleted", "leaving"])
+def test_the_same_people_are_left_out_as_in_post_search(client, riya, on, why):
+    post("p_x", "red", author_id="u3"); assert ids(find(client, riya)) == ["p_x"]
+    with SessionLocal() as db:
+        x = db.get(M.User, "u3"); db.query(M.Edge).filter_by(user_id="usr_riya", kind="follow", target="u3").delete()
+        if why == "private account": x.social = {**(x.social or {}), "privacy": {**((x.social or {}).get("privacy") or {}), "privateAccount": True}}
+        if why == "blocked": db.add(M.Edge(user_id="usr_riya", kind="block", target="u3"))
+        if why == "deleted": db.get(M.Post, "p_x").hidden = True
+        if why == "leaving": x.settings = {**(x.settings or {}), "deactivated": True, "deleteAt": M.now_ms() + 10**8}
+        db.commit()
+    assert ids(find(client, riya)) == []
 
 def test_by_mood(client, riya, on):
     with SessionLocal() as db: db.query(M.Post).update({M.Post.mood: "Other"}); db.commit()
