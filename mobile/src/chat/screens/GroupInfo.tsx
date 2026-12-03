@@ -17,11 +17,12 @@ import { outsiderRows } from '../../lib/roomOutsiders';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
-  onlyAdminsPost: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean ; visibility?: 'private' | 'public'; category?: string | null };
+  onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean ; visibility?: 'private' | 'public'; category?: string | null };
 
 function GroupInfoScreen({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
+  const teamOn = useConfig(x => (x.cfg.features as any).teamSpaces === true);   // R132 screen 55 (OFF); the server refuses the photo
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [rules, setRules] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
   const load = () => { if (!online()) { setErr('Group info needs a connection.'); return; } setErr(null);
@@ -43,6 +44,7 @@ function GroupInfoScreen({ navigation, route }: any) {
         <CInput label={$t("app.chat.screens.GroupInfo.what_s_this_group_for", "What's this group for?")} value={purpose} onChangeText={setPurpose} maxLength={300} multiline />
         <CInput label={$t("app.chat.screens.GroupInfo.house_rules_shown_to_new_members", "House rules (shown to new members)")} value={rules} onChangeText={setRules} maxLength={1000} multiline />
         <CToggle label={$t("app.chat.screens.GroupInfo.only_admins_can_post", "Only admins can post")} value={g.onlyAdminsPost} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsPost: v }))} />
+        {teamOn && g.onlyAdminsMedia !== undefined ? <CToggle label={$t("app.chat.screens.GroupInfo.only_captains_share_media", "Only admins (captains) can share photos and videos")} value={g.onlyAdminsMedia} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsMedia: v }))} /> : null}
         <CToggle label={$t("app.chat.screens.GroupInfo.only_admins_can_add_people", "Only admins can add people")} value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
         {g.slowModeSec !== undefined ? <><Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.GroupInfo.slow_mode_members_wait_between_messages_", "Slow mode — members wait between messages (admins never wait)")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{([[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']] as const).map(([sec, l]) =>
@@ -57,6 +59,7 @@ function GroupInfoScreen({ navigation, route }: any) {
           {g.visibility === 'public' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{CATEGORIES.map(c => <CChip key={c} label={catLabel(c)} active={g.category === c} onPress={() => act(() => call('PUT', `/conv/${id}/visibility`, { visibility: 'public', category: c }))} />)}</View> : null}
         </View> : null}
       </CCard> : g.purpose || g.rules ? <CCard style={{ marginBottom: 10 }}>{g.purpose ? <Text style={ct.small}>{g.purpose}</Text> : null}{g.rules ? <><Text style={[ct.h3, { marginTop: 6 }]}>{$t("app.chat.screens.GroupInfo.house_rules", "House rules")}</Text><Text style={ct.small}>{g.rules}</Text></> : null}</CCard> : null}
+      {!admin && teamOn && g.onlyAdminsMedia ? <Text style={[ct.small, { marginBottom: 10 }]}>{$t("app.chat.screens.GroupInfo.captains_share_media", "Only captains can share photos and videos here.")}</Text> : null}
       {admin && g.visibility === 'public' ? <GroupBans cid={id} /> : null}
       {admin ? <GroupReports id={id} count={g.openReports ?? 0} /> : null}
       </CollapsibleSection>
