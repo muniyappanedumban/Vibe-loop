@@ -132,6 +132,14 @@ def test_a_zone_limit_covers_records_and_people_named_in_the_body(client, admin)
     read = lambda path: str(client.get(path, headers=h).json().get("detail"))  # noqa: E731
     with SessionLocal() as db: db.merge(M.KV(ns="disputes", key="z_far", value={"orderId": orders[far]})); db.commit()
     for path in (f"/admin/case-files/person/{far}/x.jpg", f"/admin/ledger/creators/{far}", "/admin/money/disputes/z_far"): assert "this person's state" in read(path), path
+    r = client.post("/admin/money/disputes/z_far/resolve", headers=h, json={"outcome": "lost", "orderId": orders[near]}); assert "this person's state" in str(r.json()), r.text      # a near order in the body doesn't hide the far one
+    from app.makerchecker import ApprovalRequest
+    with SessionLocal() as db:
+        rows = [ApprovalRequest(action="refund", target="refund.create", payload={"orderId": orders[w]}, requested_by="usr_other", requested_handle="o") for w in (far, near)]
+        db.add_all(rows); db.commit(); ids = [x.id for x in rows]
+    decide = [str(client.post(f"/admin/approvals/requests/{i}/reject", headers=h, json={"note": "not this one"}).json()) for i in ids]
+    assert "this person's state" in decide[0] and "this person's state" not in decide[1]
+    assert "people everywhere" in read("/admin/kv/disputes") and "people everywhere" not in str(client.get("/admin/kv/settings", headers=h).json())
     with SessionLocal() as db: t = M.Ticket(code="ZSUSPEND", reporter_id=near, category="other", target_type="user", target_id=far); db.add(t); db.commit(); tid = t.id
     say = lambda body: str(client.patch(f"/admin/speakup/{tid}", headers=h, json=body).json().get("detail"))  # noqa: E731
     assert "this person's state" in say({"action": "suspend_user"}) and "this person's state" not in say({"status": "reviewing"})

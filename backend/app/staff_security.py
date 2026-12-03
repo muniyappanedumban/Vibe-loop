@@ -82,11 +82,13 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/case-files/person/", "cid", lambda: (M.User, "id")), ("/admin/case-files/ticket/", "cid", lambda: (M.Ticket, "reporter_id")),
            ("/admin/case-files/org/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
            ("/admin/advertisers/", "aid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")), ("/admin/orgs/", "oid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
+           ("/admin/leads/responses/", "rid", lambda: (__import__("app.routes_leadforms", fromlist=["LeadResponse"]).LeadResponse, "user_id")),
            ("/admin/ledger/creators/", "cid", lambda: (M.User, "id")), ("/admin/earn/creators/", "cid", lambda: (M.User, "id")), ("/admin/books/statements/", "cid", lambda: (M.User, "id")),
            ("/admin/onetap/orders/", "oid", lambda: (__import__("app.models_onetap", fromlist=["OneTapOrder"]).OneTapOrder, "user_id")), ("/admin/subscriptions/", "sid", lambda: (M.Subscription, "user_id")),
            ("/admin/support/tickets/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/speakup/", "tid", lambda: (M.Ticket, "reporter_id")),
            ("/admin/money/refund-requests/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/money/orders/", "oid", lambda: (M.Order, "user_id")),
            ("/admin/appeals/", "aid", lambda: (M.Appeal, "user_id")), ("/admin/privacy/", "rid", lambda: (M.PrivacyRequest, "user_id")))
+SETTINGS_KV = ("flag", "kill", "settings", "emoji", "feature", "reserved")      # no people in these (the ones PUT /admin/kv takes)
 BODY_PEOPLE = ("userId", "user_id", "uid", "creatorId")
 
 def people_named(db: Session, request: Request, path: str) -> set[str]:
@@ -99,16 +101,28 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
     for start, name, of in RECORDS:
         if path.startswith(start) and p.get(name):
             m, col = of(); out.add(db.scalar(select(getattr(m, col)).where(m.id == str(p[name])))); break
-    order = body.get("orderId")
-    if path.startswith("/admin/money/refunds/") and p.get("rid"):
+    orders = {body.get("orderId")}      # a set, so an orderId in the body never takes the place of the record's own
+    def refund(rid):
         from .models_recon import Refund
-        order = db.scalar(select(Refund.order_id).where(Refund.id == str(p["rid"])))
-    if path.startswith("/admin/money/disputes/") and p.get("did") and (d := db.get(M.KV, ("disputes", str(p["did"])))): order = order or (d.value or {}).get("orderId")
+        orders.add(db.scalar(select(Refund.order_id).where(Refund.id == str(rid))))
+    if path.startswith("/admin/money/refunds/") and p.get("rid"): refund(p["rid"])
+    if path.startswith("/admin/money/disputes/") and p.get("did") and (d := db.get(M.KV, ("disputes", str(p["did"])))): orders.add((d.value or {}).get("orderId"))
     if path.startswith("/admin/speakup/") and body.get("action") == "suspend_user" and (t := db.get(M.Ticket, str(p.get("tid") or ""))):
         from .routes_speakup import target_info
         out.add((target_info(db, t) or {}).get("userId"))      # the action hits the reported person, not only the reporter
-    if path.startswith("/admin/support/tickets/") and isinstance(body.get("other"), str): out.add(db.scalar(select(M.Ticket.reporter_id).where(M.Ticket.id == body["other"])))
-    if isinstance(order, str): out.add(db.scalar(select(M.Order.user_id).where(M.Order.id == order)))
+    if path.startswith("/admin/support/tickets/"):
+        for k in ("other", "into"):
+            if isinstance(body.get(k), str): out.add(db.scalar(select(M.Ticket.reporter_id).where(M.Ticket.id == body[k])))
+    if path.startswith("/admin/approvals/requests/") and p.get("rid"):      # what a second person is asked to approve is about somebody too
+        from .makerchecker import ApprovalRequest
+        r = db.get(ApprovalRequest, str(p["rid"])); w = r.payload if r and isinstance(r.payload, dict) else {}
+        out |= {w.get(k) for k in BODY_PEOPLE if isinstance(w.get(k), str)}; orders.add(w.get("orderId"))
+        if r and r.target.startswith("payout."): out.add(db.scalar(select(M.Payout.creator_id).where(M.Payout.id == str(w.get("pid")))))
+        if r and r.target.startswith("refund.") and w.get("rid"): refund(w["rid"])
+        if r and r.target == "ads.credit":
+            from .models_ads import Advertiser
+            out.add(db.scalar(select(Advertiser.owner_id).where(Advertiser.id == str(w.get("aid")))))
+    if orders := {o for o in orders if isinstance(o, str)}: out |= set(db.scalars(select(M.Order.user_id).where(M.Order.id.in_(orders))))
     return out - {None, ""}
 
 def report_in_zones(zones: list[str]):
@@ -147,6 +161,8 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     if sc["modules"] and mod and mod not in sc["modules"]: raise HTTPException(403, f"Your admin access doesn't cover {mod.capitalize()}")
     z = request.query_params.get("zone") or request.query_params.get("state")
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")
+    if sc["zones"] and route_path(request.scope).startswith("/admin/kv/") and request.path_params.get("ns") not in SETTINGS_KV:
+        raise HTTPException(403, "Your admin access covers some states only, and these records are about people everywhere")
     if sc["zones"]:
         for who in people_named(db, request, route_path(request.scope)) - {u.id}:
             if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")

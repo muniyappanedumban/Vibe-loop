@@ -131,7 +131,6 @@
 /admin/kv/{ns}/{key}
 /admin/labels/{kind}/{tid}
 /admin/lead-forms/{fid}/review
-/admin/leads/responses/{rid}/resolve
 /admin/live/{lid}/stop
 /admin/media/{mid}/rescan
 /admin/media/{mid}/scan
