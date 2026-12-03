@@ -23,6 +23,7 @@ export const POINTS = 21, CAP = 30;
 const SHOT: Record<Shot, { T: number; h: number; deep: number }> = {
   clear: { T: 1.25, h: 3.2, deep: 0.92 }, drop: { T: 0.95, h: 1.05, deep: 0.62 }, smash: { T: 0.42, h: 0.6, deep: 0.82 }, drive: { T: 0.7, h: 0.75, deep: 0.8 } };
 
+const mil = (v: number) => Math.round(v * 1000) / 1000;
 const rnd = (s: Bad) => { s.seed = (s.seed * 1103515245 + 12345) % 2147483648; return s.seed / 2147483648; };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -51,10 +52,10 @@ function near(s: Bad, who: Who, pl: { x: number; y: number }): boolean {
 }
 
 function launch(s: Bad, by: Who, kind: Shot, aimX: number, fromZ: number) {
-  const pl = by === 0 ? s.me : s.cpu; const c = SHOT[kind];
+  const at = by === 0 ? s.me : s.cpu, pl = { x: mil(at.x), y: mil(at.y) }; const c = SHOT[kind]; fromZ = mil(fromZ);   // thousandths, as they are sent: every phone and the referee see one flight
   const depth = c.deep * 0.5;                                   // distance past the net
   const ty = by === 0 ? NET_Y - depth : NET_Y + depth;
-  s.sh = { x0: pl.x, y0: pl.y, tx: clamp(aimX, 0.02, 0.98), ty, t0: s.t, T: c.T, h: kind === 'smash' ? Math.min(c.h, fromZ) : c.h, by, kind, z0: fromZ };
+  s.sh = { x0: pl.x, y0: pl.y, tx: mil(clamp(aimX, 0.02, 0.98)), ty, t0: s.t, T: c.T, h: kind === 'smash' ? Math.min(c.h, fromZ) : c.h, by, kind, z0: fromZ };
   s.last = kind; s.rally += 1;
   if (by === 0) s.cpuReadyAt = s.t + CPU_REACT;
 }
@@ -167,7 +168,7 @@ export function openX(s: Bad, by: Who): number {
 }
 function pairHit(s: Bad, i: number, kind: Shot, aimX: number, z: number) {
   const by = side(i), m = man(s, i); launch(s, by, kind, 0.5, z);
-  const f = s.sh!; f.x0 = m.x; f.y0 = m.y; f.tx = clamp(aimX, -0.1, 1.1);
+  const f = s.sh!; f.x0 = mil(m.x); f.y0 = mil(m.y); f.tx = mil(clamp(aimX, -0.1, 1.1));
   const d = (k: number) => Math.hypot(man(s, k).x - f.tx, man(s, k).y - f.ty); const [a, b] = by === 0 ? [2, 3] : [0, 1];
   f.to = d(a) <= d(b) ? a : b; f.who = i; s.cpuReadyAt = s.t + CPU_REACT;
 }
@@ -224,8 +225,11 @@ export function badApply(s: Bad, v: number[]): Bad {
   const f: Flight = { x0: 1 - x0, y0: 1 - y0, tx: 1 - tx, ty: 1 - ty, t0: s.t, T, h, z0, by: 1, kind }; const q = (NET_Y - f.y0) / (f.ty - f.y0);
   return { ...n, sh: { ...f, dead: f.z0 * (1 - q) + 4 * f.h * q * (1 - q) < NET_H }, cpu: { x: f.x0, y: f.y0 }, last: kind, rally: s.rally + 1, msg: '' };
 }
+/** The referee of a competition refused my shot: I lose the rally. */
+export const badLose = (s0: Bad): Bad => { const s = copy(s0); if (s.winner == null) point(s, 1, 'That shot didn’t count.'); return s; };
 /** For useLiveGame. */
 export const BAD_LIVE = {
+  lose: badLose,
   start: (iServe: boolean): Bad => ({ ...badNew(), friend: true, server: iServe ? 0 : 1, msg: iServe ? 'Your serve: pick a shot.' : 'They serve.' }), event: badEvent, apply: badApply,
   stand: (s: Bad) => [th(s.me.x), th(s.me.y)], at: (s: Bad, p: number[]): Bad => (p.length === 2 ? { ...s, cpu: { x: 1 - p[0] / 1000, y: 1 - p[1] / 1000 } } : s),
 };

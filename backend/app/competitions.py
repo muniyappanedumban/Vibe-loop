@@ -28,7 +28,7 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["competitions"])
 STAFF = perm("config")
-GAMES = {"chess", "carrom"}     # games of skill only. Ludo and Moksha Patam use dice: not for competitions until the owner's lawyer has answered
+GAMES = {"chess", "carrom", "badminton"}     # games of skill only. Ludo and Moksha Patam use dice: not for competitions until the owner's lawyer has answered
 BASE["features"].setdefault("competitions", False)
 BASE["features"].setdefault("gamingPassport", False)   # one name with vibeloop5's r78_rewards KEYS
 PREFIX = "comp:"
@@ -121,7 +121,7 @@ class CompIn(BaseModel):
 @router.post("/admin/competitions")
 def create(b: CompIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from . import chat_games as G
-    if b.game not in GAMES or b.game not in G.REG or not G.judged(b.game): raise HTTPException(422, "Pick chess or carrom")
+    if b.game not in GAMES or b.game not in G.REG or not (G.judged(b.game) or b.game in G.REFEREES): raise HTTPException(422, "Pick chess, carrom or badminton")
     if b.kind == "solo" and (b.teamMin, b.teamMax) != (1, 1): raise HTTPException(422, "A solo competition has teams of one")
     if b.teamMin > b.teamMax: raise HTTPException(422, "teamMin is more than teamMax")
     c = Competition(game=b.game, title=" ".join(b.title.split()), kind=b.kind, team_min=b.teamMin, team_max=b.teamMax, entry_max=b.entryMax,
@@ -221,7 +221,7 @@ def _settle(db: Session, c: Competition, m: "CompetitionMatch"):
     if a and b:
         if _blocked_pair(db, a, b): m.result_sig = STAFF_SIG; return
         players = [a.captain_id, b.captain_id]
-        g = M.GameSession(conv_id=f"{PREFIX}{c.id}:{m.id}"[:40], game=c.game, players=players, state=G.new_state(c.game, players), turn=players[0],
+        g = M.GameSession(conv_id=f"{PREFIX}{c.id}:{m.id}"[:40], game=c.game, players=players, state=G.REFEREES[c.game].start(players, M.now_ms()) if c.game in G.REFEREES else G.new_state(c.game, players), turn=players[0],
                           created_by=players[0], expires_at=M.now_ms() + 7 * 86_400_000)
         db.add(g); db.flush(); m.session_id = g.id
     elif a or b: _advance(db, c, m, (a or b).id, "bye")
@@ -260,7 +260,7 @@ def on_result(db: Session, g: M.GameSession):
     from . import chat_games as G
     cid, _, mid = g.conv_id[len(PREFIX):].partition(":")
     c = db.get(Competition, cid, with_for_update=True); m = db.get(CompetitionMatch, mid, with_for_update=True)
-    if not c or not m or c.status != "running" or m.winner_entry or m.session_id != g.id or not G.judged(g.game): return
+    if not c or not m or c.status != "running" or m.winner_entry or m.session_id != g.id or not (G.judged(g.game) or G.refereed(g)): return
     res = dict((g.state or {}).get("result") or {}); sig = res.pop("sig", None)
     if not sig or not G._GR.verify_result(g.id, g.version, res, sig): return       # not the server's own result: nothing moves
     a, b = _entry(db, m.a_entry), _entry(db, m.b_entry)

@@ -74,6 +74,16 @@ except ImportError:
 def judged(game: str) -> bool: return game in RULES
 
 
+# Played live between two phones; in a competition every shot and point passes a referee first (game_play.tick).
+try:
+    from .game_rules import badminton_ref as _BR
+    REFEREES = {"badminton": _BR}
+except ImportError: REFEREES = {}
+
+
+def refereed(g) -> bool: return g.game in REFEREES and g.conv_id.startswith("comp:")
+
+
 def play(game: str) -> str: return (REG.get(game) or {}).get("play", "turn")   # realtime → live ticks allowed (a judged one still moves in turns)   # R77: "realtime" games take ticks, no turn order
 
 
@@ -306,6 +316,7 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
     _on(db, u); g = _get(db, gid, u, lock=True); _game_on(db, u, g.game)
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id not in g.players: raise HTTPException(403, "Join the game first")
+    if refereed(g): raise HTTPException(409, "The server keeps the score of this match")
     if b.version != g.version: raise HTTPException(409, "Someone moved first — here's the game now")
     if g.turn != u.id and (play(g.game) == "turn" or judged(g.game)): raise HTTPException(409, "It's not your turn")
     words = [] if judged(g.game) else [b.move] if isinstance(b.move, str) else [v for v in b.move.values() if isinstance(v, str)] if isinstance(b.move, dict) else []

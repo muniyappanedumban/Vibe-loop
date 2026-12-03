@@ -113,3 +113,21 @@ test('four phones: one serves, the court is the same for everybody, and bad mess
   for (const bad of [[], [1], v.map((x, i) => (i === 7 ? 1 : x)), v.map((x, i) => (i === 10 ? 9 : x)), v.map(() => NaN)]) assert.equal(L.apply(s[2], bad), s[2]);
   assert.equal(L.at(s[1], [9, 1, 1]), s[1]);
 });
+
+// ---- a competition: the server's referee (backend/app/game_rules/badminton_ref.py) reads what two honest phones send. badminton_rallies.json is
+// what this test plays, and the server's test judges the same file; run with WRITE=1 after a rules change.
+import { BAD_LIVE } from '../src/lib/games16/badminton.ts';
+import { readFileSync, writeFileSync } from 'node:fs';
+test('a whole match between two phones is the one the referee is tested with', () => {
+  const L = BAD_LIVE, ph = [0, 1].map(i => ({ s: L.start(i === 0), n: 0 })); const out: [number, number, number[]][] = []; const late: [number, number, number, number[]][] = []; let r = 5; const rnd = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let k = 0, t = 0; k < 60 * 3600 && ph.some(p => p.s.winner == null); k++, t = k / 60) {
+    for (let q = late.length - 1; q >= 0; q--) if (late[q][0] <= t) { const [, j, n, v] = late.splice(q, 1)[0]; ph[j].n = n; ph[j].s = L.apply(ph[j].s, v); }
+    ph.forEach((p, i) => { const s = p.s; if (s.winner != null) return; const f = s.sh, b = shuttle(s); const go = (d: number) => (Math.abs(d) > 0.012 ? Math.sign(d) : 0); const mine = f && f.by === 1;
+      const shot = !f ? (myServe(s) && s.t - (s.idleFrom ?? 0) > 0.5 ? 'clear' as const : null) : mine && reach(s, 0) && Math.sin(p.n * 37.1 + i) < 0.85 ? (b!.z > 1.3 && rnd() < 0.4 ? 'smash' as const : (['clear', 'drop', 'drive'] as const)[Math.floor(rnd() * 3)]) : null;
+      const did = (a: Bad, c: Bad) => { p.s = c; const v = L.event(a, c); if (v) { p.n++; out.push([Math.round(t * 1000) + 40, i, v]); late.push([t + 0.08, 1 - i, p.n, v]); } };
+      if (shot) did(s, hit(s, shot, s.cpu.x < 0.5 ? 0.9 : 0.1)); const now = p.s; did(now, step(now, 1 / 60, mine ? go(f!.tx - s.me.x) : go(0.5 - s.me.x), mine ? go(Math.max(0.57, f!.ty) - s.me.y) : go(0.78 - s.me.y))); });
+  }
+  const file = new URL('../../backend/tests/badminton_rallies.json', import.meta.url); if (process.env.WRITE) writeFileSync(file, JSON.stringify(out) + '\n');
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), out); assert.notEqual(ph[0].s.winner, null); assert.notEqual(ph[0].s.winner, ph[1].s.winner); assert.ok(Math.min(...ph[0].s.score) > 2); console.log('referee match', ph[0].s.score, out.length, 'events');
+});
+test('a refused shot costs the rally', () => { const s = hit(BAD_LIVE.start(true), 'clear', 0.5), n = BAD_LIVE.lose(s); assert.deepEqual([n.score, n.sh, n.server], [[0, 1], null, 1]); assert.equal(BAD_LIVE.event(s, n)!.length, 4); });

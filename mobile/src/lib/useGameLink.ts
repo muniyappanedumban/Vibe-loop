@@ -9,10 +9,12 @@ import { onEvent } from './realtime';
 export type Live = { n: number; v: number[] };
 /** Where the talk between the phones stands: kept on this phone so that a restart goes on from there. */
 export type Talk = { n: number; held: Live | null };
-export function useGameLink(id: string | undefined, on: boolean, from: MutableRefObject<Talk>, got: (m: Live) => void, at: (p: number[]) => void, others = 1) {
+export function useGameLink(id: string | undefined, on: boolean, from: MutableRefObject<Talk>, got: (m: Live) => void, at: (p: number[]) => void, others = 1, refused?: (m: Live) => void) {
   const seq = useRef(0), heard = useRef<Record<string, number>>({}); const [here, setHere] = useState(true);
-  const cb = useRef({ got, at }); cb.current = { got, at };
-  const post = useCallback((m: object) => { if (id) call('POST', `/games/${encodeURIComponent(id)}/tick`, { seq: ++seq.current, m }).catch(() => {}); }, [id]);
+  const cb = useRef({ got, at, refused }); cb.current = { got, at, refused };
+  const post = useCallback((m: object) => { if (id) call('POST', `/games/${encodeURIComponent(id)}/tick`, { seq: ++seq.current, m }).catch(e => {
+    if (e?.status === 422 && from.current.held && (m as Live).n === from.current.n) cb.current.refused?.(from.current.held);   // a competition's referee: that can't have happened
+  }); }, [id]);
   useEffect(() => {
     if (!id || !on) return; const began = Date.now(); heard.current = {}; seq.current = 0;
     const off = onEvent('game.tick', (ev: any) => {
@@ -31,26 +33,29 @@ export function useGameLink(id: string | undefined, on: boolean, from: MutableRe
 }
 
 /** How a game takes part in live play. Pure functions of the game's own rules file. */
-export type LiveRules<G> = { seats?: number; start: (iServe: boolean, seat: number) => G; event: (before: G, after: G) => number[] | null; apply: (g: G, v: number[]) => G; stand: (g: G) => number[]; at: (g: G, p: number[]) => G };
+export type LiveRules<G> = { lose?: (g: G) => G; seats?: number; start: (iServe: boolean, seat: number) => G; event: (before: G, after: G) => number[] | null; apply: (g: G, v: number[]) => G; stand: (g: G) => number[]; at: (g: G, p: number[]) => G };
 /** A whole live match on this phone: `put` takes every change on my side. The phone that loses the match ends it on the server. */
 export function useLiveGame<G extends { winner: number | null }>(id: string | undefined, on: boolean, navigation: any, pick: LiveRules<G> | ((game?: string) => LiveRules<G>), cur: MutableRefObject<G>, show: (g: G) => void, won: () => void) {
   const me = useSession(s => s.activeId); const { g, msg, load, send } = useMatch<any>(id, navigation); const rules = typeof pick === 'function' ? pick(g?.game) : pick, seats = rules.seats ?? 2, side = (who: string | null) => Math.floor((g?.players.indexOf(who ?? '') ?? -1) / (seats / 2));
   const open = !!id && g?.status === 'open' && g.players.length === seats; const first = g?.players[0];
-  const [ready, setReady] = useState(false); const playing = open && ready; const talk = useRef<Talk>({ n: 0, held: null }); const key = `vl_live_${me}_${id}`;
+  const [ready, setReady] = useState(false); const playing = open && ready; const talk = useRef<Talk>({ n: 0, held: null }), gaveUp = useRef(0), judged = /^comp:/.test(g?.convId ?? ''); const key = `vl_live_${me}_${id}`;
   const set = (n: G) => { cur.current = n; show(n); };
   const keep = () => { AsyncStorage.setItem(key, JSON.stringify({ talk: talk.current, g: cur.current })).catch(() => {}); };
-  const link = useGameLink(id, on && playing, talk, m => { const was = cur.current.winner; set(rules.apply(cur.current, m.v)); keep(); if (was == null && cur.current.winner === 0) won(); }, p => { cur.current = rules.at(cur.current, p); }, seats - 1);
+  const link = useGameLink(id, on && playing, talk, m => { const was = cur.current.winner; set(rules.apply(cur.current, m.v)); keep(); if (was == null && cur.current.winner === 0) won(); }, p => { cur.current = rules.at(cur.current, p); }, seats - 1, m => {   // the refused event never reached anybody: in its place I give up the rally
+    if (!rules.lose || gaveUp.current === m.n) return; gaveUp.current = m.n; talk.current = { n: m.n - 1, held: null }; const was = cur.current, n = rules.lose(was); set(n); const ev = rules.event(was, n); if (ev) { link.send(ev); keep(); }
+  });
   useEffect(() => {   // a match left half way goes on where this phone was
-    if (!open) return; let live = true; setReady(false); talk.current = { n: 0, held: null };
+    if (!open) return; let live = true; setReady(false); gaveUp.current = 0; talk.current = { n: 0, held: null };
     AsyncStorage.getItem(key).then(r => (r ? JSON.parse(r) : null)).catch(() => null).then(old => { if (!live) return; if (old?.g && old.talk) talk.current = old.talk; set(old?.g ?? rules.start(first === me, g!.players.indexOf(me ?? ''))); setReady(true); });
     return () => { live = false; };
   }, [open, first, key]);
   useEffect(() => { if (id && g && g.status !== 'open') AsyncStorage.removeItem(key).catch(() => {}); }, [g?.status, key]);
+  // judged: the server ends a competition match itself
   const tell = useRef(send); tell.current = send;
-  useEffect(() => { if (!playing) return; const t = setInterval(() => { if (cur.current.winner === 1) tell.current({ end: true }); }, 3000); return () => clearInterval(t); }, [playing]);   // until the server has it
+  useEffect(() => { if (!playing) return; const t = setInterval(() => { if (cur.current.winner === 1 && !judged) tell.current({ end: true }); }, 3000); return () => clearInterval(t); }, [playing, judged]);   // until the server has it
   useEffect(() => { if (!playing) return; let was = '', at = 0; const t = setInterval(() => { const p = rules.stand(cur.current); if (p.join() !== was || Date.now() - at > 3000) { was = p.join(); at = Date.now(); link.stand(p); } }, 200); return () => clearInterval(t); }, [playing]);
-  const put = (n: G) => { const was = cur.current; set(n); if (!playing) return; const ev = rules.event(was, n); if (ev) { link.send(ev); keep(); } if (n.winner === 1 && was.winner == null) send({ end: true }); };
-  const end = g?.state?.log?.slice(-1)[0]; const lost: string | null = end?.m?.end ? end.by : null;
+  const put = (n: G) => { const was = cur.current; set(n); if (!playing) return; const ev = rules.event(was, n); if (ev) { link.send(ev); keep(); } if (n.winner === 1 && was.winner == null && !judged) send({ end: true }); };
+  const end = g?.state?.log?.slice(-1)[0]; const champ = g?.state?.result?.winner; const lost: string | null = champ ? g!.players.find(p => p !== champ) ?? null : end?.m?.end ? end.by : null;
   const bad = g && g.status !== 'open' ? null : msg;   // a finished match shows its result, also when the partner's phone ended it first
   /** Shown instead of the board while there is nothing to play. */
   const notice = (other: string) => (!id || playing ? null : bad ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : side(lost) === side(me) ? `${other} wins the match.` : 'You win the match!'));
