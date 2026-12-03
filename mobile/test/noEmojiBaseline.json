@@ -3,14 +3,9 @@
  "chat/screens/Channels.tsx": 6,
  "components/BlinkStickers.tsx": 6,
  "components/CanvasText.tsx": 1,
- "lib/encryptionWords.ts": 1,
- "lib/games5/content.ts": 23,
+ "lib/games5/content.ts": 25,
  "lib/motion.tsx": 1,
- "screens/Extras.tsx": 3,
  "screens/LiveRoom.tsx": 5,
- "screens/Memberships.tsx": 1,
- "screens/Micro.tsx": 2,
  "screens/PosterMaker.tsx": 40,
- "screens/VideoTimeline.tsx": 3,
  "screens/extras/B6.tsx": 5
 }
