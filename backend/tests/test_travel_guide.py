@@ -42,3 +42,9 @@ def test_a_day_plan_fills_only_empty_days(client, riya, on):
     d = go().json()["days"]; assert [i["title"] for i in d[0]["items"]] == ["Meet at the station"] and {i["title"] for i in d[1]["items"]} == {"Sunset View", "Old Museum", "Tea Corner"}
     assert [i["time"] for i in d[1]["items"]] == sorted(i["time"] for i in d[1]["items"]) and go().status_code == 409
     client.delete(p, headers=riya)
+
+
+def test_every_travel_switch_works_per_section():
+    from app.feature_registry import PAIRED
+    from app.travel import KEYS
+    assert set(KEYS) <= PAIRED      # a key that isn't there stays closed for everybody, whatever staff choose
