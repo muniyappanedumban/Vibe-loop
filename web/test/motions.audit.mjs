@@ -21,7 +21,7 @@ async function stub(p, motion) {
     if (path === '/business/invoices') return j({ invoices: [{ id: 'i1', number: 'VL/2026-27/A/000001', kind: 'invoice', gross: 118000, at: now, month: '2026-11', taxInvoice: true }] });
     if (path === '/business/invoices/i1') return j({ id: 'i1', number: 'VL/2026-27/A/000001', kind: 'invoice', taxInvoice: true, seller: { legalName: 'VibeLoop' }, buyer: { name: 'Demo' }, lines: [{ description: 'Ad spend', taxable: 100000, rateBps: 1800 }], cgst: 9000, sgst: 9000, igst: 0, gross: 118000, at: now });
     if (path === '/business/billing' && stepup) return j({ detail: { code: 'step_up_required', scope: 'money', methods: ['password'], message: 'Confirm it is you' } }, 401);
-    if (path === '/business/billing') return j({ spendable: 250000, gstin: '', stateCode: 'TN', creditLimit: 0, topups: [] });
+    if (path === '/business/billing') return j({ spendable: 250000, gstin: '', stateCode: 'TN', creditLimit: 500000, creditTermsDays: 30, topups: [] });
     if (path === '/speakup/mine') return j([{ id: 't1', ticket: 'VL-1', status: 'open', subject: 'Help', category: 'ads_billing', at: now, updatedAt: now }]);
     if (path === '/support/tickets/t1') return j({ id: 't1', ticket: 'VL-1', status: 'open', subject: 'Help', category: 'ads_billing', at: now, updatedAt: now, updates: [], conversation: [{ at: now, from: 'user', text: 'Hi there team' }] });
     if (path === '/support/help/home') return j({ categories: [{ id: 'ads-learn', name: 'Learn', articles: [{ slug: 'a1', title: 'A guide' }] }] });

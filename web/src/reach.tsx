@@ -9,6 +9,7 @@ import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
 import { formState } from './formState';
+import { ask } from './ask';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
@@ -36,7 +37,7 @@ export function Audiences() {
       <p className="muted">Saved targeting you can reuse. Based only on what people chose (interests, region, language) — never messages, health or other sensitive data, and never people under 18 for restricted categories.</p>
       <Gate q={q}>{rows => rows.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">Targeting</th><th scope="col" /></tr></thead>
           <tbody>{rows.map(r => <tr key={r.id}><td>{r.name}</td><td className="small"><code>{JSON.stringify(r.targeting)}</code></td>
-            <td><button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(`Delete audience “${r.name}”?`)) a.run(async () => { await api(`/business/audiences/${r.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button></td></tr>)}</tbody></table></div>
+            <td><button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(`Delete audience “${r.name}”?`, 'Delete')) a.run(async () => { await api(`/business/audiences/${r.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button></td></tr>)}</tbody></table></div>
           : <Empty title="No saved audiences">In the campaign wizard, set targeting and choose “Save as audience”.</Empty>}</Gate>
       <FormError err={a.err} />
     </section>
@@ -95,7 +96,7 @@ function FormInbox({ id }: { id: string }) {
       <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
         <button className="btn" onClick={() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`).catch(() => undefined)}>Export CSV</button>
-        <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Close this form? People can no longer answer.')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
+        <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask('Close this form? People can no longer answer.', 'Close form')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
       {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
       <FormError err={a.err} />
       <FormCounts id={id} seen={q.data?.length ?? 0} />

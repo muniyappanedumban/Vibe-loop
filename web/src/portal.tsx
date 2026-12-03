@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { api, num, type Campaign, type Creative } from './api';
 import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { ageRows, appealReady, appealText, armText, canStart, latestAppeal, mayChange, needsWork, portalOn, refusedRows, rolesFor, verdict, type Appeal, type Invalid, type Months, type PORTAL, type Reach, type Test } from './portalModel';
+import { ask } from './ask';
 
 export function usePortal(k: keyof typeof PORTAL): boolean {
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
@@ -77,5 +78,5 @@ export function MemberRole({ mine, m, done }: { mine: string; m: { userId: strin
   if (!on || !mayChange(mine, m.role)) return <>{m.role.replace(/_/g, ' ')}</>;
   return <><select aria-label={`Role of ${who}`} value={m.role} disabled={a.busy} onChange={e => { const role = e.target.value; a.run(async () => { await api(`/org/members/${m.userId}`, { method: 'PUT', body: { role } }); done(); }); }}>
     {rolesFor(mine).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-    <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(`Remove ${who} from your team?`)) a.run(async () => { await api(`/org/members/${m.userId}`, { method: 'DELETE' }); done(); }); }}>Remove</button><FormError err={a.err} /></>;
+    <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(`Remove ${who} from your team?`, 'Remove')) a.run(async () => { await api(`/org/members/${m.userId}`, { method: 'DELETE' }); done(); }); }}>Remove</button><FormError err={a.err} /></>;
 }

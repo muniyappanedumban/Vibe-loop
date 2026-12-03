@@ -36,6 +36,7 @@ import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type So
 import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
+import { ask, askText } from './ask';
 
 const SUPPORT = 'support@dendo.store';
 
@@ -145,7 +146,7 @@ function Brands() {
           <button className="btn btn--link" onClick={() => setEdit(null)}>Cancel</button></span>
           : <><b>{b.name}</b> {b.verified ? <span className="pill pill--ok">verified by VibeLoop</span> : null} <Status s={b.status} />
             {b.status !== 'archived' && <> <button className="btn btn--link" onClick={() => setEdit({ id: b.id, name: b.name })}>Rename</button>
-              <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(`Archive brand “${b.name}”? Running campaigns keep their records.`)) a.run(async () => { await api(`/business/brands/${b.id}/archive`, { method: 'POST' }); q.reload(); }); }}>Archive</button></>}</>}
+              <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(`Archive brand “${b.name}”? Running campaigns keep their records.`, 'Archive')) a.run(async () => { await api(`/business/brands/${b.id}/archive`, { method: 'POST' }); q.reload(); }); }}>Archive</button></>}</>}
       </li>)}</ul> : <p className="small">No extra brands yet — ads show your business name.</p>}</>}</Gate>
       <form className="row" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/business/brands', { method: 'POST', body: { name: name.trim() } }); setName(''); q.reload(); }); }}>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="New brand name" aria-label="New brand name" minLength={2} maxLength={120} required />
@@ -284,7 +285,7 @@ function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget
   const all = rows.length > 0 && picked.length === rows.length;
   const bulk = async (action: Bulk, verb: string) => {
     const ok = picked.filter(c => bulkAllowed(action, c.status, canArchive)), skip = picked.length - ok.length;
-    if (!ok.length || !window.confirm(`${verb} ${ok.length} ${ok.length === 1 ? 'campaign' : 'campaigns'}?${skip ? ` ${skip} selected can’t be ${verb.toLowerCase()}d in their status and are left as they are.` : ''}`)) return;
+    if (!ok.length || !await ask(`${verb} ${ok.length} ${ok.length === 1 ? 'campaign' : 'campaigns'}?${skip ? ` ${skip} selected can’t be ${verb.toLowerCase()}d in their status and are left as they are.` : ''}`, verb)) return;
     setBusy(true); const out: RowResult[] = [];
     for (const c of ok) { try { await CAMPAIGN_ACTION[action](c.id); out.push({ name: c.name, ok: true, msg: `${verb}d` }); }
       catch (e) { out.push({ name: c.name, ok: false, msg: e instanceof Error ? e.message : String(e) }); } }
@@ -321,7 +322,7 @@ function BudgetCell({ c, minBudget, onSaved }: { c: Campaign; minBudget?: number
   const save = async () => {
     if (v === start) return;
     const p = budgetProblem(v, minBudget, c.dailyCap); if (p) { setErr(p); return; }
-    if (c.status !== 'draft' && !window.confirm(`Change the budget to ${rupees(Math.round(Number(v) * 100))}? The campaign goes back to draft and needs submitting again.`)) return;
+    if (c.status !== 'draft' && !await ask(`Change the budget to ${rupees(Math.round(Number(v) * 100))}? The campaign goes back to draft and needs submitting again.`, 'Change budget')) return;
     setBusy(true); setErr(null);
     try { await api(`/business/campaigns/${c.id}`, { method: 'PUT', body: withBudget(c, Math.round(Number(v) * 100)) }); onSaved(); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
@@ -460,7 +461,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
     // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
     if (existing && (budget !== existing.budget || (cap ?? null) !== (existing.dailyCap ?? null))) {
       const diff = budget - existing.budget;
-      if (!window.confirm(`Budget ${rupees(existing.budget)} → ${rupees(budget)} (${diff >= 0 ? '+' : '−'}${rupees(Math.abs(diff))})${(cap ?? null) !== (existing.dailyCap ?? null) ? `, daily cap ${rupees(existing.dailyCap)} → ${rupees(cap)}` : ''}.\n\nNothing is charged now. When you resubmit, the new budget must be available in your wallet, and you're only charged for real delivery. Continue?`)) return;
+      if (!await ask(`Budget ${rupees(existing.budget)} → ${rupees(budget)} (${diff >= 0 ? '+' : '−'}${rupees(Math.abs(diff))})${(cap ?? null) !== (existing.dailyCap ?? null) ? `, daily cap ${rupees(existing.dailyCap)} → ${rupees(cap)}` : ''}.\n\nNothing is charged now. When you resubmit, the new budget must be available in your wallet, and you're only charged for real delivery.`, 'Continue')) return;
     }
     const c = existing ? await api<Campaign>(`/business/campaigns/${existing.id}`, { method: 'PUT', body: body() }) : await api<Campaign>('/business/campaigns', { method: 'POST', body: body() });
     try { localStorage.removeItem(key); } catch { /* blocked */ }      // saved on the server now
@@ -503,7 +504,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'No estimate right now.' }))}>Estimate audience</button>
-            <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
+            <button type="button" className="btn btn--link" onClick={async () => { const name = await askText('Name this audience', 'Save audience'); if (name && name.length >= 2) api('/business/audiences', { method: 'POST', body: { name, targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
           </div>
           {est ? <div role="status">
             {est.audience && bucketStep(est.audience) ? <div key={bucketStep(est.audience)} className="gauge" role="meter" aria-label="Audience size" aria-valuemin={1} aria-valuemax={BUCKETS.length} aria-valuenow={bucketStep(est.audience)!} aria-valuetext={est.audience.bucket}>
@@ -578,7 +579,7 @@ export function CampaignDetail({ id }: { id: string }) {
             {c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}
             {canArchive(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('archive')}>Archive</button>}
             {c.status === 'archived' && <button className="btn" disabled={a.busy} onClick={() => act('unarchive')}>Bring back</button>}
-            {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={() => { if (window.confirm('Stop this campaign for good? Unspent budget stays in your wallet.')) act('cancel'); }}>Stop</button>}
+            {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={async () => { if (await ask('Stop this campaign for good? Unspent budget stays in your wallet.', 'Stop campaign')) act('cancel'); }}>Stop</button>}
           </div>
         </div>
         <FormError err={a.err} />
@@ -697,7 +698,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
           {cr.status === 'rejected' && <AppealBox kind="creative" id={cr.id} />}
           <div className="row">
             {['draft', 'rejected', 'changes'].includes(cr.status) && <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { await api(`/business/creatives/${cr.id}/submit`, { method: 'POST' }); q.reload(); })}>Submit for review</button>}
-            <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Delete this creative?')) a.run(async () => { await api(`/business/creatives/${cr.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button>
+            <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask('Delete this creative?', 'Delete')) a.run(async () => { await api(`/business/creatives/${cr.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button>
           </div>
         </article>))}</div>
     ) : <Empty title="No creatives">Without creatives the campaign shows your post or profile as-is.</Empty>}</Gate>
@@ -1032,7 +1033,7 @@ function Devices({ signOut }: { signOut: () => void }) {
   const q = useLoad(() => api<{ items: Ses[] }>('/me/sessions').then(r => sortSessions(r.items)).catch(e => { if (e instanceof ApiError && [403, 404, 405].includes(e.status)) return null; throw e; }), []);
   const a = useAction();
   if (q.data === null && !q.loading && !q.error) return null;
-  const end = (x: Ses) => { if (!window.confirm(x.current ? 'Sign out this browser?' : `Sign out ${deviceName(x)}?`)) return;
+  const end = async (x: Ses) => { if (!await ask(x.current ? 'Sign out this browser?' : `Sign out ${deviceName(x)}?`, 'Sign out')) return;
     a.run(async () => { const r = await api<{ signedOutSelf?: boolean }>(`/me/sessions/${encodeURIComponent(x.id)}`, { method: 'DELETE' }); if (endsHere(r, x)) signOut(); else q.reload(); }); };
   return (
     <div className="card" aria-labelledby="devices-title"><h2 id="devices-title">Signed-in devices</h2>
@@ -1041,7 +1042,7 @@ function Devices({ signOut }: { signOut: () => void }) {
         <ul className="list">{xs.map(x => <li key={x.id} className="row"><div className="grow"><b>{deviceName(x)}</b>{x.current ? <> <span className="pill pill--ok">This browser</span></> : null}
           <div className="muted small">Last used {when(x.lastSeen ?? x.createdAt)}{x.ip ? ` · ${x.ip}` : ''}</div></div>
           <button className="btn" disabled={a.busy} onClick={() => end(x)}>Sign out</button></li>)}</ul>
-        {xs.length > 1 && <button className="btn" disabled={a.busy} onClick={() => { if (window.confirm('Sign out every other device? This browser stays signed in.')) a.run(async () => { await api('/me/sessions/revoke-others', { method: 'POST' }); q.reload(); }); }}>Sign out all other devices</button>}
+        {xs.length > 1 && <button className="btn" disabled={a.busy} onClick={async () => { if (await ask('Sign out every other device? This browser stays signed in.', 'Sign out')) a.run(async () => { await api('/me/sessions/revoke-others', { method: 'POST' }); q.reload(); }); }}>Sign out all other devices</button>}
       </> : <Empty title="No other devices">Only this browser is signed in.</Empty>}</Gate>
       <FormError err={a.err} />
     </div>

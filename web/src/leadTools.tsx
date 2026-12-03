@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, num } from './api';
 import { FormError, Gate, useAction, useLoad } from './ui';
 import { beingChecked, canReport, deleteAsk, funnelText, ownNote, placeName, places, reasonOk, STEPS, type Funnel } from './leadInbox';
+import { ask } from './ask';
 
 /** `seen`: how many answers the list shows; a change reads the counts again. */
 export function FormCounts({ id, seen }: { id: string; seen: number }) {
@@ -35,6 +36,6 @@ export function LeadTools({ form, r, done }: { form: string; r: Lead; done: () =
       <button type="button" className="btn btn--link" onClick={() => setOpen('')}>Cancel</button></form>
     : <div className="row"><button className="btn btn--link" onClick={() => show('note')}>{mine ? 'Edit note' : 'Add note'}</button>
       {canReport(r) && <button className="btn btn--link" onClick={() => show('report')}>Not a real enquiry?</button>}
-      <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(deleteAsk(r))) a.run(async () => { await api(url, { method: 'DELETE' }); done(); }); }}>Delete</button></div>}
+      <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(deleteAsk(r), 'Delete')) a.run(async () => { await api(url, { method: 'DELETE' }); done(); }); }}>Delete</button></div>}
     <FormError err={a.err} /></>;
 }
