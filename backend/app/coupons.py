@@ -65,7 +65,8 @@ def ask(b: AskIn, req: Request, u: M.User = Depends(current_user), db: Session =
     on(db, u); gate(db, u, "subscriptions"); enforce_write("coupon", u.id, client_ip(req))      # codes can't be guessed in bulk
     p = db.get(M.Plan, b.planId); pr = price_for(db, p.prices or {}, country_of(u)) if p and p.active else None
     if not pr: raise HTTPException(404, "Plan not found")
-    pr = area_price(db, u, p.id, pr); now, _ = price(db, u, b.code, p.id, pr["amount"])
+    pr = area_price(db, u, p.id, pr); o = begun(db, u, b.code, p.id)      # left the payment page and came back: their own code still counts
+    now = o.amount if o else price(db, u, b.code, p.id, pr["amount"])[0]
     return {"amount": now, "was": pr["amount"], "currency": pr["currency"], "note": "For the first period. After that the plan costs its own price."}
 
 
