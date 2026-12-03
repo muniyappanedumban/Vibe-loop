@@ -72,6 +72,7 @@ META["chatSafety"] = ("hush", "vibeloop4", "normal", [])   # P11
 META["quietKeyboard"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
 META["moodSearch"] = ("glow", "vibeloop4", "normal", ["safeSearch"])
 META["vaultTap"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
+META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses"])
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])

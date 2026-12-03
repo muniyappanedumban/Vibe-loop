@@ -1,4 +1,5 @@
 import { layoutFor, avatarLook } from '../theme/designLook';
+import { GlowMoods } from '../components/GlowMoods';
 import { Seals } from '../components/Seals';
 import { design } from '../theme/designs';
 import { isGone } from '../lib/gone';
@@ -449,6 +450,7 @@ export function Home({ navigation }: any) {
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />
       <SparkRow navigation={navigation} />
+      <GlowMoods navigation={navigation} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.lg }}>{tabs.map(f => <Chip key={f} label={f} active={feed === f} onPress={() => setFeed(f)} />)}</ScrollView>
       {feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
       {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{moods.map(m => <Chip key={m.key} label={m.label} icon="smile" active={mood === m.key} onPress={() => setMood(m.key)} />)}</ScrollView> : null}

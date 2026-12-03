@@ -20,6 +20,7 @@ import { AcademyLessons } from './pages/AcademyLessons';
 import { EarnSwitches } from './pages/EarnSwitches';
 import { FeatureSchedules } from './pages/FeatureSchedules';
 import { GlowDiscovery } from './pages/GlowDiscovery';
+import { Moods } from './pages/Moods';
 import { WorkDesk } from './pages/WorkDesk';
 import { StaffAccess } from './pages/StaffAccess';
 import { TrustDesk } from './pages/TrustDesk';
@@ -137,6 +138,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['switches', 'All Switches'],
   ['schedules', 'Scheduled Switches'],
   ['discovery', 'Glow Discovery Limits'],
+  ['moods', 'Moods'],
   ['workdesk', 'Work Desk'],
   ['trustdesk', 'Trust & Seals'],
   ['emergency', 'Emergency Info Access'],
@@ -273,6 +275,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   switches: 'config.read',
   schedules: 'config.read',
   discovery: 'config.read',
+  moods: 'config.read|moderation.read',
   workdesk: 'moderation.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
@@ -2995,6 +2998,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   internships: Internships,
   schedules: FeatureSchedules,
   discovery: GlowDiscovery,
+  moods: Moods,
   workdesk: WorkDesk,
   staffaccess: StaffAccess,
   trustdesk: TrustDesk,
@@ -3067,7 +3071,7 @@ function Console() {
   useEffect(() => { const f = () => { health.reload(); ov.reload(); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [health.reload, ov.reload]);
   const me = getUser();
   const mp = useApi<MyPerms>('/admin/me/permissions');
-  const can = (k: string) => !PAGE_PERM[k] || !!mp.data?.perms.includes(PAGE_PERM[k]!);
+  const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
   const pages = PAGES.filter(([k]) => can(k));
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
@@ -3092,7 +3096,7 @@ function Console() {
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <View /> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
+          : can(slug) ? <View /> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>
@@ -3445,4 +3449,4 @@ GUIDES.push(
 );
 
 /** Shared editor kit for pages in ./pages (read at render time, so the circular import is safe). */
-export const KIT = { useLayerEditor, LayerBar, Gate, ApiErr, Card, Kpi, Bar, Pill, Toggle, Search, cfgMerge, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC };
+export const KIT = { useLayerEditor, LayerBar, Gate, ApiErr, Card, Kpi, Bar, Pill, Toggle, Search, cfgMerge, useSettings, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC };

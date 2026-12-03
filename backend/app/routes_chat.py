@@ -881,7 +881,14 @@ def mood_ttl(db: Session, u) -> int:
 def purge_moods(db: Session) -> int:
     """Delete Moods older than the longest allowed lifetime (72 h). Run hourly by the purge loop."""
     from sqlalchemy import delete
-    n = db.execute(delete(M.Status).where(M.Status.at < M.now_ms() - MOOD_MAX_HOURS * 3600_000)).rowcount or 0
+    from .moods import one_by_one, remove
+    old = M.Status.at < M.now_ms() - MOOD_MAX_HOURS * 3600_000; n = 0
+    for sid in list(db.scalars(select(M.Status.id).where(old, one_by_one()))):      # with a file, or reported: one by one; one that fails doesn't keep the others
+        try:
+            if s := db.get(M.Status, sid): remove(db, s); db.commit(); n += 1
+        except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("an expired Mood wasn't removed")
+    db.execute(delete(M.KV).where(M.KV.ns == "mood_exp", M.KV.key.in_(select(M.Status.id).where(old, ~one_by_one()))).execution_options(synchronize_session=False))
+    n += db.execute(delete(M.Status).where(old, ~one_by_one()).execution_options(synchronize_session=False)).rowcount or 0
     db.commit(); return n
 
 def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
@@ -897,7 +904,7 @@ def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
 
 def status_json(db: Session, s: M.Status, me: M.User) -> dict:
     return {"id": s.id, "by": me_id(s.user_id, me), "user": user_json(db.get(M.User, s.user_id)), "kind": s.kind, "text": s.text, "moji": s.moji,
-            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, me)), "media": status_media(db, s, me)}
+            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, me)), "media": status_media(db, s, me), **__import__("app.moods", fromlist=["extra"]).extra(db, s, me)}
 
 def status_media(db: Session, s: M.Status, me: M.User) -> dict | None:
     """Mood media is private: only viewers the audience allows get an expiring signed URL (same scheme as chat attachments)."""
@@ -924,6 +931,8 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     if b.id and (ex := db.get(M.Status, b.id)):
         if ex.user_id != u.id: raise HTTPException(409, "Id in use")
         return status_json(db, ex, u)
+    from . import moods
+    moods.check_post(db, u, b.kind)
     if b.kind == "text" and not (b.text or "").strip(): raise HTTPException(400, "Write something")
     if b.kind == "mood" and b.moji is None: raise HTTPException(400, "Pick a mood")
     media = None
@@ -937,7 +946,7 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
             if not (mf.mime or "").startswith("audio/"): raise HTTPException(400, "A voice Mood must be audio")
             if mf.duration_sec and mf.duration_sec > 60.5: raise HTTPException(400, "Voice Moods must be 60 seconds or shorter")
         elif mf.kind != ("image" if b.kind == "photo" else "video"): raise HTTPException(400, f"That upload isn't a {b.kind}")
-        if mf.kind == "video" and mf.duration_sec and mf.duration_sec > 60.5: raise HTTPException(400, "Mood videos must be 60 seconds or shorter")
+        moods.check_file(db, u, mf)
         if mf.public: raise HTTPException(400, "That file is already public — upload it fresh for a Mood")
         vault_media(db, mf, u)  # private: served only via signed links handed to allowed viewers
         media = {"url": b.attachment.url, "kind": mf.kind, "mime": mf.mime, "size": mf.size, "durationSec": mf.duration_sec}
@@ -956,11 +965,11 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     s = M.Status(id=b.id or M.nid("st"), user_id=u.id, kind=b.kind, text=(b.text or "").strip(), moji=b.moji, bg=b.bg, audience=b.audience, media=media,
                  audience_ids=aud_ids, hide_ids=hide_ids); db.add(s)
     from .moments import set_mood_hours
-    set_mood_hours(db, s.id, b.hours, mood_ttl(db, u)); db.commit()
+    ttl = mood_ttl(db, u); set_mood_hours(db, s.id, moods.hours_for(u, b.hours, ttl), ttl); db.commit()
     return status_json(db, s, u)
 
 @router.get("/status")
-def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_status(limit: int = Query(100, ge=1), place: Literal["hush", "glow"] = "hush", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Last 24 h, newest first, ≤100. Visibility is resolved with two batched lookups (friend rows + blocks), not per status."""
     limit = min(limit, 100)
     fr = {f.user_id: f.close for f in db.scalars(select(M.Friend).where(M.Friend.friend_id == u.id))}  # author → am I close
@@ -981,10 +990,25 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
         if s.audience == "selected": return u.id in (s.audience_ids or [])
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))
     q = select(M.Status).where(M.Status.at > M.now_ms() - mood_ttl(db, u), or_(M.Status.audience == "public", M.Status.user_id.in_(set(fr) | {u.id})))
+    if place == "glow":      # only Moods for everyone, by people who chose to show theirs there
+        from .glow_visible import Viewer
+        from .moods import chose_glow, in_glow
+        from .realtime import feature
+        if not feature(db, u, "moodGlow"): return []
+        V = Viewer(db, u); q = q.where(M.Status.audience == "public", M.Status.user_id != u.id, M.Status.user_id.in_(chose_glow()), V.authors(M.Status.user_id)); ok_ = ok
+        def ok(s: M.Status) -> bool: return ok_(s) and in_glow(db, s, V)
     rows = [s for s in db.scalars(q.order_by(M.Status.at.desc()).limit(limit * 3)) if ok(s)][:limit]
     if rows: db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all()
     rows.sort(key=lambda s: s.user_id != u.id)
     return [status_json(db, s, u) for s in rows]
+
+@router.get("/status/{sid}/mood")
+def one_status(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """One Mood, with a fresh link to its file. Ended, deleted, hidden or not for me: the same answer."""
+    from .moments import mood_life_ms
+    s = db.get(M.Status, sid)
+    if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, "This Mood has ended")
+    return status_json(db, s, u)
 
 class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/status/{sid}/reply")
@@ -993,6 +1017,8 @@ def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
     from .moments import mood_life_ms
     if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
     if s.user_id == u.id: raise HTTPException(400, "That's your own Vibe")
+    from .moods import need
+    need(db, s, u, "reply")
     c = open_dm(db, u, db.get(M.User, s.user_id)); check_can_send(db, c, u)
     snippet = s.text[:60] if s.text else {"photo": "photo", "video": "video"}.get(s.kind, "mood")
     m = add_message(db, c, u, "text", f"Replied to your Vibe “{snippet}”: {b.text.strip()}"); db.commit(); publish_msg(db, c, m)
@@ -1002,7 +1028,8 @@ def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
 def delete_status(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = db.get(M.Status, sid)
     if not s or s.user_id != u.id: raise HTTPException(404, "Vibe not found")
-    db.delete(s); db.commit(); return {"ok": True}
+    from .moods import remove
+    remove(db, s, u.handle); db.commit(); return {"ok": True}
 
 # ---------- towns ----------
 def membership(db: Session, t: M.Town, u: M.User) -> M.TownMember | None: return db.get(M.TownMember, (t.id, u.id))
