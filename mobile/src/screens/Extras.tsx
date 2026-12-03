@@ -1,5 +1,6 @@
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
 import { MyPlansRow } from './MyPlans';
+import { Ev } from '../lib/motionEvent';
 import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
 import { block, restrict } from '../lib/blocked';   // R114 port: wanted state, after the server's yes
@@ -199,7 +200,7 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
   return (
     <Card style={{ marginBottom: 12 }}>
       {toast}
-      <Row icon="bolt" title={$t("app.screens.Extras.vibe_lite_data_saver", "Vibe Lite (data saver)")} sub={$t("app.screens.Extras.smaller_uploads_720p_no_auto_download_of", "Smaller uploads (720p), no auto-download of chat media on mobile data, videos don't autoplay. Off puts your settings back.")} right={<Toggle value={l.on} onChange={v => { if (!l.busy) l.set(v).then(e => show(e ?? (v ? 'Vibe Lite on' : 'Vibe Lite off — settings restored'), e ? 'err' : 'ok')); }} label={$t("app.screens.Extras.vibe_lite", "Vibe Lite")} />} />
+      <Ev motionKey="both.data_saver" kind="pop" trigger={l.on}><Row icon="bolt" title={$t("app.screens.Extras.vibe_lite_data_saver", "Vibe Lite (data saver)")} sub={$t("app.screens.Extras.smaller_uploads_720p_no_auto_download_of", "Smaller uploads (720p), no auto-download of chat media on mobile data, videos don't autoplay. Off puts your settings back.")} right={<Toggle value={l.on} onChange={v => { if (!l.busy) l.set(v).then(e => show(e ?? (v ? 'Vibe Lite on' : 'Vibe Lite off — settings restored'), e ? 'err' : 'ok')); }} label={$t("app.screens.Extras.vibe_lite", "Vibe Lite")} />} /></Ev>
     </Card>
   );
 }
@@ -260,7 +261,7 @@ function AppearanceCard() {
       </View> : null}
       {a?.keyboard?.enabled === true && Platform.OS === 'ios' ? <>
         <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Extras.keyboard", "Keyboard")}</Text>
-        <Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} />
+        <Ev motionKey="both.keyboard_look" kind="pop" trigger={kb}><Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} /></Ev>
       </> : null}
       {a?.wallpapers?.enabled === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
       <ThemeStudio />
