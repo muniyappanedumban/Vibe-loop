@@ -32,7 +32,7 @@ export function SettingsBackup() {
     if (p1 !== p2) return show('The two passphrases are different', 'err');
     run('Locking the file…', async () => {
       const text = await makePrefsFile(p1); const dir = await Directory.pickDirectoryAsync();
-      dir.createFile(`vibeloop-settings-${new Date().toISOString().slice(0, 10)}.vlsettings`, 'application/octet-stream').write(text);
+      dir.createFile(`vibeloop-settings-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.vlsettings`, 'application/octet-stream').write(text);
       setP1(''); setP2(''); show('Saved. Keep your passphrase safe: we can’t recover it.');
     });
   };

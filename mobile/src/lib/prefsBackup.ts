@@ -12,10 +12,11 @@ import { useMojiFavs } from './mojiFavs';
 import { useTabPrefs } from './tabPrefs';
 import { useThemeFavs } from './themeFavs';
 import { useUploadQuality } from './uploadQuality';
+import { useVibeLite } from './vibeLite';
 import { a11yPrefs, appearanceChosen, keyboardChoice, restartToApply, setA11y, setAppearance, setKeyboardLook } from '../theme/appearance';
 import { loadDesign, setDesign } from '../theme/designs';
 import { useHomeWallpaper } from '../theme/homeWallpaper';
-import { cleanPrefs, FORMAT, joinMojis, joinThemes, MAX_FILE, Prefs } from './prefsBackupRule';
+import { APP, cleanPrefs, FORMAT, joinMojis, joinThemes, MAX_FILE, Prefs } from './prefsBackupRule';
 
 export const prefsBackupOn = () => (useConfig.getState().cfg.features as any)?.prefsBackup === true;
 const NOT_THIS = 'This is not a VibeLoop settings backup';
@@ -33,8 +34,8 @@ export const looks = {
 export async function gatherPrefs(): Promise<Prefs> {
   const id = useSession.getState().activeId ?? ''; const l = await looks.get(); const c = useComfort.getState(), t = useTabPrefs.getState();
   return cleanPrefs({
-    madeAt: Date.now(), comfort: { text: l.text, contrast: l.contrast, plain: c.plain, buzz: c.buzz, motion: myPicks() }, modes: l.modes, keyboard: l.keyboard, design: l.design, wallpaper: l.wallpaper,
-    tabs: { order: t.order, hidden: t.hidden }, upload: useUploadQuality.getState().q, themes: useThemeFavs.getState().by[id], mojis: useMojiFavs.getState().by[id],
+    app: APP, madeAt: Date.now(), comfort: { text: l.text, contrast: l.contrast, plain: c.plain, buzz: c.buzz, motion: myPicks() }, modes: l.modes, keyboard: l.keyboard, design: l.design, wallpaper: l.wallpaper,
+    tabs: { order: t.order, hidden: t.hidden }, upload: useVibeLite.getState().on ? null : useUploadQuality.getState().q, themes: useThemeFavs.getState().by[id], mojis: useMojiFavs.getState().by[id],
   })!;
 }
 export const makePrefsFile = async (pass: string): Promise<string> => lockFile(FORMAT, await gatherPrefs(), pass);
@@ -48,7 +49,7 @@ export async function applyPrefs(p: Prefs, mine: Scope): Promise<void> {
   if (!prefsBackupOn()) throw new Error('VibeLoop has switched this off');
   if (!id || !same(mine)) throw new Error('You changed account. Open the file again.');
   if (inCall()) throw new Error('Finish your call first: the app restarts to apply the settings.');
-  useTabPrefs.getState().set(p.tabs); useUploadQuality.getState().set(p.upload);
+  useTabPrefs.getState().set(p.tabs); if (p.upload && !useVibeLite.getState().on) useUploadQuality.getState().set(p.upload);   // Vibe Lite lowers it for a while and puts the person's own back
   useThemeFavs.setState(s => ({ by: { ...s.by, [id]: joinThemes(s.by[id] ?? [], p.themes) } }));
   useMojiFavs.setState(s => ({ by: { ...s.by, [id]: joinMojis(s.by[id] ?? [], p.mojis) } }));
   if (p.comfort) {
