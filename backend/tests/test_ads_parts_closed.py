@@ -7,13 +7,13 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 
 PARTS = [("adworks.measure", "get", "/business/measure"), ("adworks.measure", "post", "/business/measure/keys"), 
-         ("adworks.abTests", "post", "/business/experiments"), ("adworks.audienceReport", "get", "/business/campaigns/c1/audience")]
+         ("adworks.teamRoles", "put", "/org/members/u9"), ("adworks.abTests", "post", "/business/experiments"), ("adworks.audienceReport", "get", "/business/campaigns/c1/audience")]
 
 @pytest.mark.parametrize("key,method,path", PARTS, ids=[p[2].split("?")[0] for p in PARTS])
 def test_a_part_of_the_ads_manager_opens_only_with_its_switch(client, riya, monkeypatch, key, method, path):
     monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0)
     for k in ("adsManager", "adNumbersFloor"): monkeypatch.setitem(BASE["features"], k, True)
-    ask = lambda: getattr(client, method)(path, headers=riya, **({"json": {}} if method == "post" else {}))  # noqa: E731
+    ask = lambda: getattr(client, method)(path, headers=riya, **({"json": {}} if method != "get" else {}))  # noqa: E731
     monkeypatch.setitem(BASE["features"], key, False); cache.clear(); r = ask(); assert r.status_code == 403 and r.json()["feature"] == key
     monkeypatch.setitem(BASE["features"], key, True); cache.clear(); assert "feature" not in ask().text
     cache.clear()
