@@ -258,6 +258,22 @@ def _ip_ok(ip: str, allow: str) -> bool:
         except ValueError: continue
     return False
 
+# Pages with people's private words, papers or contacts: reading the area isn't enough, one of these is needed, and each opening is logged.
+# The auditor role sees everything and changes nothing, so it may read them too.
+PRIVATE_READS = [(re.compile("/admin/(?:" + p + ")/?"), need) for p, need in (
+    (r"cheers/reports|stickers/[^/]+/responses|addons/b15/cards|addons/b9/confessions|addons/b3/(?:ask|pulse/reports)", ("moderation.write",)),      # anonymous people's names, UPI IDs
+    (r"case-files/person/.+", ("moderation.write", "users.write")), (r"child-safety/cases", ("moderation.write", "security.write")),
+    (r"users/[^/]+/nominee|guardian-consent", ("privacy.write",)),
+    (r"speakup(?:/(?!queue/?$|report/?$|canned/?$)[^/]+)?|support/tickets/[^/]+/view", ("support.write", "moderation.write")))]
+
+def private_read(db: Session, u: M.User, path: str) -> None:
+    need = next((n for rx, n in PRIVATE_READS if rx.fullmatch(path)), None)
+    if not need: return
+    from .perms import user_perms
+    from .security import audit
+    if u.role != "auditor" and not set(need) & user_perms(db, u): raise HTTPException(403, f"Requires permission: {' or '.join(need)}")
+    audit(db, u.handle, "staff.private_read", path[:200]); db.commit()
+
 def enforce_staff(db: Session, u: M.User, request: Request):
     hours = int(_setting(db, "security.staffSessionHours") or 12)
     if not proved_within(request.headers.get("authorization", ""), hours * 3600):   # no proof time (older session, e-mail change, device sign-in): sign in, the owner too
@@ -283,6 +299,7 @@ def enforce_staff(db: Session, u: M.User, request: Request):
             if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")
         if request.method in ("GET", "HEAD"): narrow(db, sc["zones"])      # after the questions above: they must see the other people's records
     if request.method not in ("GET", "HEAD") and (path := route_path(request.scope)).startswith("/admin/"): not_about_yourself(db, u, request, path)
+    elif request.method == "GET": private_read(db, u, route_path(request.scope))
 
 
 def break_glass_active(db: Session, u: M.User) -> bool:
