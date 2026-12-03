@@ -3,7 +3,7 @@ The copy is made when somebody first asks for it, and kept for 7 days. The Drop 
 KV wmcopy/<media id> = {owner, src, kind, text, status: queued | running | done | failed, url, tries, at}. Not here: private originals and paid high resolution (payments are off)."""
 import json, logging, os, secrets, subprocess
 from fastapi import HTTPException
-from sqlalchemy import or_, and_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -13,7 +13,15 @@ from .kvutil import kv_lock, kv_ms
 
 BASE["features"].setdefault("burnedWatermark", False); META["burnedWatermark"] = ("glow", "vibeloop2", "normal", ["mediaDownloads"])
 NS, KEEP, STUCK, TRIES, TALL = "wmcopy", 7 * 86_400_000, 15 * 60_000, 3, 1280
-log = logging.getLogger("vibeloop.wm_copy")
+log = logging.getLogger("vibeloop.wm_copy"); NOTE = "watermark copy"
+
+def own_files():
+    """For what a person's uploads take up: a copy made for other people's downloads isn't one."""
+    return func.coalesce(M.MediaFile.scan_note, "") != NOTE
+
+def clean(db: Session, mid: str) -> bool:
+    """The original is there and may be shown NOW: a copy has no fingerprint of its own, so a block never finds it."""
+    return db.scalar(select(M.MediaFile.scan_status).where(M.MediaFile.id == mid)) == "clean"
 
 def link(db: Session, u: M.User, author: M.User | None, m: dict) -> str | None:
     """The address of the watermarked copy; None: the label only (switch off, or the admin has no watermark). Not there yet: 503 and try again."""
@@ -24,6 +32,7 @@ def link(db: Session, u: M.User, author: M.User | None, m: dict) -> str | None:
     mid, kind, text = media_id({"url": m["url"]}), m.get("kind") or "image", f"{author.handle} · VibeLoop"[:60]
     if not mid or kind not in ("image", "video"): raise HTTPException(409, "This media can't be downloaded")
     r = kv_lock(db, NS, mid); v = r.value or {}
+    if not clean(db, mid): _drop(db, v); db.delete(r); db.commit(); raise HTTPException(409, "This media can't be downloaded")
     if v.get("text") == text and v.get("status") == "done" and db.get(M.MediaFile, v["url"].split("/")[-1].split(".")[0]): r.value = {**v, "at": M.now_ms()}; return v["url"]
     if v.get("text") == text and v.get("status") == "failed" and v["at"] > M.now_ms() - 3_600_000: db.rollback(); raise HTTPException(409, "This media can't be prepared for download")
     if v.get("text") != text or v.get("status") not in ("queued", "running"):
@@ -75,11 +84,11 @@ def process(db: Session, key: str) -> str:
     tmp = os.path.join(media_dir(), f"wm-{secrets.token_hex(6)}.{ext}"); new = None
     try:
         a = db.get(M.User, v["owner"]); w = watermark_for(db, a, "brand"); src = path_of(v["src"])
-        if not src or w["mark"] == "none": raise RuntimeError("no source, or no watermark any more")
+        if not src or w["mark"] == "none" or not clean(db, key): raise RuntimeError("no source, not shown any more, or no watermark any more")
         db.commit()      # nothing is held while ffmpeg works
-        burn(src, tmp, v["kind"], v["text"], w); sf = db.get(M.MediaFile, key)
-        if not sf: raise RuntimeError("the original is gone")
-        f, new = _new_media(db, v["owner"], tmp, v["kind"], mime, ext, sf); f.public = False; db.flush()      # only by a signed download link
+        burn(src, tmp, v["kind"], v["text"], w); sf = db.get(M.MediaFile, key, populate_existing=True)
+        if not sf or sf.scan_status != "clean": raise RuntimeError("the original is gone or blocked")
+        f, new = _new_media(db, v["owner"], tmp, v["kind"], mime, ext, sf); f.public, f.scan_note = False, NOTE; db.flush()      # only by a signed download link
         v |= {"status": "done", "url": new}
     except Exception as e:
         db.rollback(); log.warning("watermark copy of %s: %s", key, e); v["tries"] += 1; v["status"] = "failed" if v["tries"] >= TRIES else "queued"
@@ -108,8 +117,9 @@ def run_pending(limit: int = 2) -> int:
     return n
 
 def sweep() -> int:
-    """Copies nobody asked for in 7 days."""
+    """Copies nobody asked for in 7 days, and those whose original is gone or may not be shown any more."""
     with SessionLocal() as db:
-        rows = db.scalars(select(M.KV).where(M.KV.ns == NS, kv_ms("at") < M.now_ms() - KEEP).limit(200).with_for_update(skip_locked=True)).all()
+        ok = select(M.MediaFile.id).where(M.MediaFile.id == M.KV.key, M.MediaFile.scan_status == "clean").exists()
+        rows = db.scalars(select(M.KV).where(M.KV.ns == NS, or_(kv_ms("at") < M.now_ms() - KEEP, ~ok)).limit(200).with_for_update(skip_locked=True)).all()
         for r in rows: _drop(db, r.value); db.delete(r)
         db.commit(); return len(rows)

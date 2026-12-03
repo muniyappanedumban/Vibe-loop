@@ -33,7 +33,7 @@ def caps(db: Session, u: M.User, mode: str | None = None) -> dict:
     big = int(setting(db, "limits.uploadMaxBytes", u, mode) or 0)
     file_cap = big if big > 0 else min(HARD_MAX, int(setting(db, "limits.uploadMaxProMB" if pro else "limits.uploadMaxMB", u)) * MB)
     quota = int(setting(db, "limits.storageQuotaProGB" if pro else "limits.storageQuotaGB", u)) * GB
-    used = int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, M.MediaFile.scan_status != "blocked")) or 0)
+    used = int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, M.MediaFile.scan_status != "blocked", __import__("app.wm_copy", fromlist=["own_files"]).own_files())) or 0)
     reserved = int(db.scalar(select(func.coalesce(func.sum(M.UploadSession.size), 0)).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False)) or 0)  # noqa: E712
     return {"tier": "verified_professional" if pro else "general", "fileCap": file_cap, "quota": quota, "used": used, "reserved": reserved,
             "available": max(0, quota - used - reserved)}

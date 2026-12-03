@@ -13,7 +13,7 @@ def post(client, riya, monkeypatch):
     monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); [monkeypatch.setitem(R.BASE["features"], k, True) for k in ("mediaDownloads", "burnedWatermark")]; cache.clear()
     path = os.path.join(render.media_dir(), MID + ".png"); subprocess.run([render.FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:size=600x400", "-frames:v", "1", path], check=True)
     with SessionLocal() as db:
-        db.query(M.KV).filter(M.KV.ns == W.NS).delete(); db.merge(M.MediaFile(id=MID, owner_id="usr_riya", mime="image/png", size=1, kind="image", public=True, scan_status="clean"))
+        db.query(M.KV).filter(M.KV.ns == W.NS).delete(); db.query(M.MediaFile).filter_by(scan_note=W.NOTE).delete(); db.merge(M.MediaFile(id=MID, owner_id="usr_riya", mime="image/png", size=1, kind="image", public=True, scan_status="clean"))
         p = M.Post(author_id="usr_riya", kind="photo", text="wm", hue=1, media=[{"url": f"/media/{MID}.png", "kind": "image"}]); db.add(p); db.commit(); pid = p.id
     client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=riya); yield pid
     cache.clear(); os.path.exists(path) and os.remove(path)
@@ -45,3 +45,30 @@ def test_unused_copies_go_after_7_days(client, admin, post):
     get(client, admin, post); W.run_pending(); f = os.path.join(render.media_dir(), row()["url"].split("/")[-1]); assert W.sweep() == 0 and os.path.exists(f)
     with SessionLocal() as db: r = db.get(M.KV, (W.NS, MID)); r.value = {**r.value, "at": 1}; db.commit()
     assert W.sweep() == 1 and not os.path.exists(f)
+
+def set_original(status):
+    with SessionLocal() as db:
+        f = db.get(M.MediaFile, MID)
+        if status: f.scan_status = status
+        else: db.delete(f)
+        db.commit()
+
+def test_a_blocked_original_takes_its_copy_with_it(client, admin, post):
+    get(client, admin, post); W.run_pending(); f = os.path.join(render.media_dir(), row()["url"].split("/")[-1]); assert get(client, admin, post).status_code == 200
+    set_original("blocked"); assert get(client, admin, post).status_code == 409 and not os.path.exists(f)
+
+def test_blocked_while_it_is_made(client, admin, post, monkeypatch):
+    get(client, admin, post); real = W.burn
+    def burn(*a): real(*a); set_original("blocked")
+    monkeypatch.setattr(W, "burn", burn); W.run_pending(5); assert not row().get("url")
+    with SessionLocal() as db: assert db.query(M.MediaFile).filter_by(scan_note=W.NOTE).count() == 0
+
+@pytest.mark.parametrize("status", ["blocked", None])
+def test_the_clean_up_takes_it_when_the_original_is_blocked_or_gone(client, admin, post, status):
+    get(client, admin, post); W.run_pending(); f = os.path.join(render.media_dir(), row()["url"].split("/")[-1]); set_original(status); assert W.sweep() == 1 and not os.path.exists(f)
+
+def test_a_copy_takes_none_of_the_authors_space(client, admin, post):
+    from app.transfer_limits import caps
+    def used():
+        with SessionLocal() as db: return caps(db, db.get(M.User, "usr_riya"))["used"]
+    before = used(); get(client, admin, post); W.run_pending(); assert row()["status"] == "done" and used() == before
