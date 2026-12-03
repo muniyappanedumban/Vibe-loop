@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { AccessRequests } from './AccessRequests';
+import { PointsCard } from './PointsCard';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, stateOf, type Credit, type Grant } from '../accessGrants';
 
@@ -57,6 +58,7 @@ export function AccessDesk() {
       {items && !items.length ? <tr><td colSpan={7} className="muted small">No access rules.</td></tr> : null}</tbody></table></div>
     </Card>
     <AccessRequests />
+    <PointsCard />
     <Card title="Wallet credits">
       <p className="muted small">Not cash: they can't be withdrawn or sent to anyone. Points are separate. Larger changes wait for a second finance person.</p>
       <div className="row"><input aria-label="Whose credits" placeholder="Person id" value={c.uid} onChange={e => edit({ uid: e.target.value })} />{sel('Add or take', c.kind, [['credit', 'Add'], ['debit', 'Take away']], k => edit({ kind: k as Credit['kind'] }))}
