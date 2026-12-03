@@ -54,8 +54,10 @@ class _Stop(Exception):
 
 def site_gate(req: Request, db: Session = Depends(get_db)):
     """Runs before every public page, in the worker threads like the page itself (never on the event loop)."""
-    s = req.state.site = SS.current(db); path = req.url.path[len("/_site"):] or "/"; sec = section_of(path)
-    if path in ALWAYS or sec == "legal": return
+    path = req.url.path[len("/_site"):] or "/"; sec = section_of(path)
+    if path in ALWAYS: return      # before any read: these work while the database is down
+    s = req.state.site = SS.current(db)
+    if sec == "legal": return
     if not s["enabled"]:
         raise _Stop(HTMLResponse(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VibeLoop</title></head>'
                                  f'<body style="font:18px/1.6 system-ui,sans-serif;max-width:520px;margin:20vh auto;padding:0 20px;text-align:center"><h1>VibeLoop</h1><p>{E(s["message"])}</p></body></html>',
@@ -189,6 +191,12 @@ def _visible_user(u: M.User | None) -> bool:
     from .private_account import is_private
     from .adult import is_minor
     return not (is_private(u) or p.get("hidden") or is_minor(u))   # a teen mark, or young by the date of birth
+
+
+def chose_search():
+    """The same choice as indexable_user, for a query: the database leaves out everybody who never made it."""
+    from sqlalchemy import JSON, cast
+    return cast(M.User.social, JSON)["privacy"]["searchEngines"].as_string().in_(("true", "1"))
 
 
 def indexable_user(u: M.User | None) -> bool:
@@ -447,7 +455,7 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         for p in _pages(db, ("faq", "guide", "blog", "news", "page")):
             base = "blog" if p.kind in ("blog", "news") else "legal" if p.kind == "page" else "help"
             urls.append((f"{c['base']}/{base}/{p.slug}", p.updated_at, "monthly"))
-        users = [u for u in db.scalars(select(M.User).where(M.User.suspended == False).limit(20000)) if indexable_user(u)]  # noqa: E712
+        users = [u for u in db.scalars(select(M.User).where(M.User.suspended == False, chose_search()).order_by(M.User.id).limit(20000)) if indexable_user(u)]  # noqa: E712
         for u in users[:5000]: urls.append((f"{c['base']}/@{u.handle.lstrip('@')}", None, "daily"))
         ids = [u.id for u in users] or [""]
         for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712

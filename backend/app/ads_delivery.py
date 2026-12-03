@@ -1,7 +1,8 @@
 """Why an ad did or did not show (R114 port of e8454ee5f). features.adsDelivery, OFF: nothing is counted and the route answers 404.
 Every real auction says what happened to each campaign in it: won, outranked, the person had seen it enough, the day's budget was being spread,
-or the bid was under the minimum. Real counts per IST day, never estimated; no person is stored.
-  GET /business/campaigns/{cid}/delivery?days=7 → {days, totals, auctions, winRate, tips}
+or the bid was under the minimum. Real counts per IST day, never estimated; no person is stored. Shown only as totals of a week or more, in tens, from 50 auctions up:
+a day's exact count for an ad aimed at a tiny area would show when somebody was online.
+  GET /business/campaigns/{cid}/delivery?days=7 → {totals, auctions, winRate, tips}; auctions null = too few to show
 Counts wait in memory and are written once a minute by each process (KV "addeliv", key "<campaign>:<YYYYMMDD>"), kept 90 days."""
 import threading, time
 from collections import defaultdict
@@ -16,13 +17,14 @@ from .security import current_user
 
 router = APIRouter(tags=["ads"])
 OUTCOMES = ("won", "outranked", "freqCapped", "pacedOut", "belowFloor")
-IST = timezone(timedelta(hours=5, minutes=30)); KEEP_DAYS = 90
+IST = timezone(timedelta(hours=5, minutes=30)); KEEP_DAYS = 90; FLOOR = 50
 _buf: dict[tuple[str, str], dict[str, int]] = defaultdict(lambda: dict.fromkeys(OUTCOMES, 0)); _lock = threading.Lock()
 
 
 def on(db: Session) -> bool:
-    from .config_resolver import BASE, layers
-    return bool(((layers(db).get("base") or {}).get("features") or {}).get("adsDelivery", BASE["features"].get("adsDelivery", False)))
+    """Asked on every ad request, so from the cached config (never the config rows)."""
+    from .config_resolver import resolve
+    return resolve(db, None)["features"].get("adsDelivery") is True
 
 
 def _day(ms: int | None = None, back: int = 0) -> str:
@@ -67,6 +69,8 @@ def flush_loop(stop: threading.Event, every_sec: float = 60.0):
             if purged != _day(): purge(db); purged = _day()
         except Exception: db.rollback()
         finally: db.close()
+    if _buf:      # the last minute, when the server stops
+        with SessionLocal() as db: flush(db)
 
 
 def tips(t: dict) -> list[str]:
@@ -80,12 +84,12 @@ def tips(t: dict) -> list[str]:
 
 
 @router.get("/business/campaigns/{cid}/delivery")
-def delivery(cid: str, days: int = Query(7, ge=1, le=KEEP_DAYS), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def delivery(cid: str, days: int = Query(7, ge=7, le=KEEP_DAYS), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not available")
     from .routes_advertisers import owned_campaign
     owned_campaign(db, u, cid)
-    wanted = [_day(back=i) for i in range(days - 1, -1, -1)]
-    rows = {r.key: r.value or {} for r in db.scalars(select(M.KV).where(M.KV.ns == "addeliv", M.KV.key.in_([f"{cid}:{d}" for d in wanted])))}
-    out = [{"date": f"{d[:4]}-{d[4:6]}-{d[6:]}", **{k: int(rows.get(f"{cid}:{d}", {}).get(k, 0)) for k in OUTCOMES}} for d in wanted]
-    tot = {k: sum(r[k] for r in out) for k in OUTCOMES}; n = sum(tot.values())
-    return {"days": out, "totals": tot, "auctions": n, "winRate": round(tot["won"] / n, 3) if n else None, "tips": tips(tot), "note": "Real auction results, up to a minute old."}
+    rows = db.scalars(select(M.KV.value).where(M.KV.ns == "addeliv", M.KV.key.in_([f"{cid}:{_day(back=i)}" for i in range(days)]))).all()
+    raw = {k: sum(int((r or {}).get(k, 0)) for r in rows) for k in OUTCOMES}
+    if 0 < sum(raw.values()) < FLOOR: return {"totals": None, "auctions": None, "winRate": None, "tips": ["Too few auctions so far to show numbers. Check again in a few days."], "note": ""}
+    tot = {k: (v + 5) // 10 * 10 for k, v in raw.items()}; n = sum(tot.values())
+    return {"totals": tot, "auctions": n, "winRate": round(tot["won"] / n, 2) if n else None, "tips": tips(tot), "note": f"Real auction results of the last {days} days, rounded to tens."}

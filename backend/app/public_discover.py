@@ -6,7 +6,7 @@ because it puts their Drop on websites they don't know. A Hood is listed only wh
 For many visitors: the heavy part (which Drops) is worked out once in 5 minutes for everybody; who may be seen is checked fresh on every visit."""
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import JSON, cast, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M, public_site as S
 from .adult import is_known_adult
@@ -99,7 +99,7 @@ def category(name: str, req: Request, db: Session = Depends(get_db)):
 def communities(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     rows = db.execute(select(M.Town, M.User).join(M.User, M.User.id == M.Town.owner_id).where(M.Town.open.is_(True), M.Town.approval.is_(False), M.Town.suspended.is_(False),
-        cast(M.User.social, JSON)["privacy"]["searchEngines"].as_string().in_(("true", "1"))).order_by(M.Town.name, M.Town.id).limit(60)).all()
+        S.chose_search()).order_by(M.Town.name, M.Town.id).limit(60)).all()
     cards = "".join(f'<div class="card"><b>{E(t.name)}</b><p class="muted">{E((t.about or "")[:140])}</p></div>' for t, u in rows if S.indexable_user(u) and shown(u))
     return _show(req, "communities", "/communities", "Communities", "Open Hoods that anyone can join in the VibeLoop app.", cards, "No open Hoods yet.")
 

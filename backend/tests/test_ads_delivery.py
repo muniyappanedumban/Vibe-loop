@@ -29,9 +29,11 @@ def test_off_counts_nothing_then_won_and_outranked_and_never_the_preview(client,
     client.get("/admin/ads/auction/preview?userId=u5&place=feed", headers=admin); assert not D._buf
     assert client.get("/ads/slot?place=feed", headers=viewer).json()["ad"]["campaignId"] == hi["id"]
     assert flush() == 2 and flush() == 0
-    d = client.get(f"/business/campaigns/{hi['id']}/delivery?days=1", headers=riya).json(); assert d["totals"]["won"] == 1 and d["winRate"] == 1.0
-    d = client.get(f"/business/campaigns/{lo['id']}/delivery?days=3", headers=bob).json()
-    assert d["totals"]["outranked"] == 1 and d["totals"]["won"] == 0 and len(d["days"]) == 3 and "ranked higher" in d["tips"][0]
+    d = client.get(f"/business/campaigns/{hi['id']}/delivery", headers=riya).json(); assert d["auctions"] is None and d["totals"] is None and "Too few" in d["tips"][0]      # one auction would show one person
+    assert client.get(f"/business/campaigns/{hi['id']}/delivery?days=1", headers=riya).status_code == 422      # never a single day
+    for _ in range(63): D.record({hi["id"]: "won", lo["id"]: "outranked"})
+    flush(); d = client.get(f"/business/campaigns/{hi['id']}/delivery", headers=riya).json(); assert d["totals"]["won"] == 60 and d["auctions"] == 60 and d["winRate"] == 1.0 and "days" not in d
+    d = client.get(f"/business/campaigns/{lo['id']}/delivery", headers=bob).json(); assert d["totals"]["outranked"] == 60 and d["totals"]["won"] == 0 and "ranked higher" in d["tips"][0]
     assert client.get(f"/business/campaigns/{hi['id']}/delivery", headers=bob).status_code == 404      # not theirs
 
 
