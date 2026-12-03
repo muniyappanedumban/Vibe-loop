@@ -251,7 +251,9 @@ def test_the_owner_comes_back_with_a_code_and_changes_the_password(client, publi
     assert change(client, {"Authorization": "Bearer " + r.json()["token"]}).status_code == 200 and answer(client, "admin@vibeloop.app", NEW).status_code == 200
 
 def test_anybody_else_comes_back_with_a_reset_code(client, admin, published):
-    r = issue(client, admin); assert r.status_code == 200, r.text
+    assert issue(client, admin).status_code == 403                    # the owner can't confirm with the published one either
+    with SessionLocal() as db: db.get(M.User, "usr_admin").password_hash = hash_password("Another1pass"); db.commit()
+    r = issue(client, admin, pw="Another1pass"); assert r.status_code == 200, r.text
     assert use(client, r.json()["code"]).status_code == 200 and answer(client, "riya@vibeloop.app", NEW).status_code == 200
 
 def test_a_sign_in_code_is_mailed_by_a_mail_server_alone(client, monkeypatch):
@@ -260,3 +262,17 @@ def test_a_sign_in_code_is_mailed_by_a_mail_server_alone(client, monkeypatch):
     got = []; monkeypatch.setattr(smtp, "config", lambda db: {"fromEmail": "a@b.co"}); limiter.reset()
     monkeypatch.setattr(smtp, "send_email_otp", lambda cfg, *, to, name, code, **k: got.append((to, code)) or {"ok": True, "message": "sent"})
     assert client.post("/auth/otp/request", json={"identifier": "admin@vibeloop.app"}).status_code == 200 and [t for t, _ in got] == ["admin@vibeloop.app"]
+
+def test_it_confirms_nothing_for_somebody_already_signed_in(client, admin, published):
+    from app.stepup import STEP_SCOPES
+    limiter.reset(); r = client.post("/me/step-up", json={"scope": sorted(STEP_SCOPES)[0], "password": seed.DEMO_PASSWORD}, headers=admin)
+    assert r.status_code == 403 and "published" in r.text
+
+def test_the_start_warns_until_the_password_is_changed_and_never_stops(client, caplog, monkeypatch):
+    from app import seed_password as SP, set_password as CMD
+    with SessionLocal() as db: assert CMD.unchanged(db) == 1
+    caplog.set_level("WARNING", "vibeloop"); CMD._warn()
+    assert "ACTION NEEDED: 1 demo staff" in caplog.text and "vibeloop.staff" not in caplog.text and seed.DEMO_PASSWORD not in caplog.text
+    with SessionLocal() as db: CMD.set_password(db, "@vibeloop.staff", SP.generate()); assert CMD.unchanged(db) == 0
+    monkeypatch.setattr(CMD, "unchanged", lambda db: 1 / 0); CMD._warn()      # an error is only said
+    assert "didn't run: ZeroDivisionError" in caplog.text

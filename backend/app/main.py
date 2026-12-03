@@ -97,6 +97,7 @@ async def lifespan(_app):
     import logging as _lg
     _lg.getLogger("vibeloop").warning("VibeLoop API starting: ENV=%s demo_otp=%s cors=%s rate_limiter=%s", ENV, DEMO_OTP, "*" if "*" in _co else f"{len(_co)} origins",
                                       __import__("app.ratelimit", fromlist=["limiter"]).limiter.name)
+    from .set_password import warn_at_start; warn_at_start()
     from .routes_uploads import cleanup_abandoned
     n = cleanup_abandoned()  # abandoned resumable uploads (> 24 h)
     if n: import logging; logging.getLogger("vibeloop").warning("removed %d abandoned upload sessions", n)

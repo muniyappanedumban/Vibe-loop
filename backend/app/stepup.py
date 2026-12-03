@@ -114,6 +114,8 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: 
     _suspended_only_export(u, b.scope)
     enforce("mfa_verify", "stepup:" + u.id, client_ip(req))
     ok, how = False, ""
+    from .security import retired
+    if b.password and retired(b.password): raise HTTPException(403, "This password was published, so it confirms nothing. Use a code instead, and choose a new password.")
     if b.password and u.password_hash: ok, how = verify_password(b.password, u.password_hash), "password"
     elif b.totp and u.totp_secret:
         from .routes_security import use_totp
