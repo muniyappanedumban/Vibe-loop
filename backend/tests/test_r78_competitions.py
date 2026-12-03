@@ -22,7 +22,7 @@ def test_a_bracket_played_with_real_chess(client, riya, admin, monkeypatch):
     if "chess" not in G.RULES: return
     _on(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
     assert client.post("/admin/competitions", headers=riya, json={"game": "chess", "title": "Cup", "reason": "weekly cup"}).status_code == 403
-    for g in ("football", "cricket"):   # judged, but timed on the phone: never for a prize
+    for g in ("football", "cricket", "carrom"):   # judged, but timed or reported by the phone: never for a prize
         assert client.post("/admin/competitions", headers=admin, json={"game": g, "title": "Cup", "reason": "weekly cup"}).status_code == 422
     c = client.post("/admin/competitions", headers=admin, json={"game": "chess", "title": "Chennai Chess Cup", "entryMax": 8, "reason": "first weekly cup"}).json()
     assert client.post(f"/competitions/{c['id']}/entries", headers=riya, json={}).status_code == 404          # still a draft

@@ -205,17 +205,23 @@ def _ask_votes(db: Session, uid: str):
 def _games(db: Session, uid: str):
     """Every game row that names them goes or is scrubbed, also one they left before (vibeloop5): games live 24 h, ≤ 3 per chat, so this scan
     of the recent ones is small; older finished rows are removed by expiry too."""
-    from sqlalchemy import delete
+    import json
+    from sqlalchemy import Text, cast, delete, or_
+    from .chat_games import left
+    named = lambda col: cast(col, Text).contains(f'"{uid}"', autoescape=True)   # noqa: E731
     db.execute(delete(M.GameSession).where(M.GameSession.created_by == uid))
-    for g in db.scalars(select(M.GameSession).where(M.GameSession.expires_at > M.now_ms() - 7 * 86_400_000).with_for_update()):
-        if uid not in (g.players or []) and not any(x.get("by") == uid for x in ((g.state or {}).get("log") or [])): continue
+    for g in db.scalars(select(M.GameSession).where(M.GameSession.expires_at > M.now_ms() - 7 * 86_400_000, or_(named(M.GameSession.players), named(M.GameSession.state))).order_by(M.GameSession.id).with_for_update()):
         st = dict(g.state or {})
         st["log"] = [{"by": "gone", "m": {}, "at": x.get("at")} if x.get("by") == uid else x for x in (st.get("log") or [])]
         st["words"] = [{**w, "by": "gone"} if w.get("by") == uid else w for w in (st.get("words") or [])]
         for k in ("winner",): st.pop(k, None) if st.get(k) == uid else None
         if (st.get("claim") or {}).get("by") == uid or (st.get("claim") or {}).get("winner") == uid: st.pop("claim", None)
-        g.players = [p for p in (g.players or []) if p != uid]; g.state = st
-        if g.turn == uid: g.turn = g.players[0] if g.players else None
+        was = uid in (g.players or []); g.players = [p for p in (g.players or []) if p != uid]; g.state = st
+        if was and g.status == "open": g.version += 1; left(g, uid)
+        elif g.turn == uid: g.turn = g.players[0] if g.players else None
+        if f'"{uid}"' in (raw := json.dumps(g.state)):      # a judged game names its players all over its state (seats, scores, result): the seat stays, the person doesn't
+            seat = ((g.state or {}).get("players") or [uid]).index(uid) if uid in ((g.state or {}).get("players") or [uid]) else 0
+            g.state = json.loads(raw.replace(f'"{uid}"', f'"gone{seat}"'))
 
 
 def _earlier_texts(db: Session, uid: str):
