@@ -119,6 +119,8 @@ def test_a_big_adjustment_needs_a_second_person(client, admin, monkeypatch):
     assert r.status_code == 202 and r.json()["approvalRequired"]
     with SessionLocal() as db: assert W.balance(db, "u1") == 0
     assert client.post("/admin/wallet/u1/adjust", headers=admin, json={"kind": "credit", "amount": 500, "reason": "small goodwill", "idemKey": "small-0001"}).status_code == 200
+    r = client.post("/admin/wallet/u1/adjust", headers=admin, json={"kind": "credit", "amount": 1, "reason": "one more step", "idemKey": "small-0002"}); assert r.status_code == 202      # the same in small steps
+    assert client.post("/admin/wallet/u1/adjust", headers=admin, json={"kind": "credit", "amount": 500, "reason": "small goodwill", "idemKey": "small-0001"}).status_code == 200      # a retry asks nobody
 
 
 def test_a_paid_grant_shows_the_price_books_price(client, riya, admin, monkeypatch):

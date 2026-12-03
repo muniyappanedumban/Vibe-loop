@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { SendConfirm } from './PayoutSend';
+import { ApprovalRules } from './ApprovalRules';
 
 type Req = { id: string; action: string; target: string; payload: unknown; amount: number | null; summary: string; status: string;
   requestedBy: string; decidedBy: string | null; note: string; result: unknown; at: number; decidedAt: number | null; mine: boolean; look?: string; stuck?: boolean };
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const inr = (n: number | null) => (n == null ? '—' : `₹${(n / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
-const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', payout_paid: 'Send payout', adjustment: 'Ledger adjustment', commission: 'Commission rule', credit_line: 'Credit line', tax: 'Tax settings', policy: 'Safety policy change', settings: 'Approval settings' };
+const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', payout_paid: 'Send payout', adjustment: 'Ledger adjustment', commission: 'Commission rule', credit_line: 'Credit line', tax: 'Tax settings', policy: 'Safety policy change', publish: 'Goes out to many people', hold_end: 'End of a payout hold', fee: 'Fees and money switches', settings: 'Approval settings' };
 
 export function Approvals() {
   const { Card, Pill } = KIT;
@@ -53,6 +54,7 @@ export function Approvals() {
                   </div>)}</td>
               </tr>))}</tbody></table>)}
       </Card>
+      <ApprovalRules />
     </div>
   );
 }

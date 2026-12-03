@@ -198,7 +198,7 @@ def d_ad_clicks(db, cfg, now):
 
 def d_coupons(db, cfg, now):
     """A code counts once per person, so the way round it is more accounts. Families share phones: couponAccounts decides how many are too many.
-    One flag per person and code, for whoever paid in the last day."""
+    One flag per person and code, for whoever paid in the last day; another when the accounts have doubled."""
     if not cfg["couponCheck"]: return []
     from sqlalchemy.orm import aliased
     from .coupons import note
@@ -210,7 +210,7 @@ def d_coupons(db, cfg, now):
                       .group_by(M.Order.user_id, M.Order.note, M.AuthSession.device_id).having(func.count(func.distinct(O.user_id)) >= cfg["couponAccounts"])).all()
     most: dict = {}
     for uid, n, c in rows: most[uid, n] = max(c, most.get((uid, n), 0))      # several shared devices: the one with the most accounts
-    return [flag(db, "coupon_abuse", "medium", "user", uid, {"coupon": n.removeprefix(note("")), "accountsOnDevice": c}, cfg, key=n) for (uid, n), c in most.items()]
+    return [flag(db, "coupon_abuse", "medium", "user", uid, {"coupon": n.removeprefix(note("")), "accountsOnDevice": c}, cfg, key=f"{n}:{c.bit_length()}") for (uid, n), c in most.items()]
 
 DETECTORS = [d_velocity, d_refunds, d_circular, d_shared_device, d_spike, d_fake_engagement, d_ad_clicks, d_coupons]
 
@@ -318,6 +318,11 @@ def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Dep
 @router.get("/admin/risk/settings")
 def get_settings(a: M.User = Depends(RISK), db: Session = Depends(get_db)): return settings(db)
 
+def _looser(was: dict, now: dict) -> dict:
+    """What would be found or held less often than today."""
+    def less(k, v): return was[k] and not v if isinstance(v, bool) else v < was[k] if k in ("newAccountDays", "fakeEngagementWindowH") else v > was[k]
+    return {k: v for k, v in now.items() if k in DEFAULTS and less(k, v)}
+
 @router.put("/admin/risk/settings")
 def put_settings(b: dict, a: M.User = Depends(RISK), db: Session = Depends(get_db)):
     s = settings(db)
@@ -329,5 +334,13 @@ def put_settings(b: dict, a: M.User = Depends(RISK), db: Session = Depends(get_d
             if not isinstance(v, (int, float)) or not 0 < v <= 1: raise HTTPException(400, f"{k} must be between 0 and 1")
         elif not isinstance(v, int) or v < 1: raise HTTPException(400, f"{k} must be a positive whole number")
         s[k] = v
+    if s["couponAccounts"] < 2: raise HTTPException(400, "couponAccounts must be at least 2: one person may use a code once")
     if s["scanEveryMin"] < 5: raise HTTPException(400, "scanEveryMin must be at least 5")
+    was = settings(db)
+    if (new := _looser(was, s)):
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "risk.settings", {k: v for k, v in s.items() if k in DEFAULTS and v != was.get(k)}, 0, f"Weaker fraud checks: {', '.join(f'{k}={v}' for k, v in new.items())}")): return g
     db.merge(M.KV(ns="risk", key="settings", value=s)); audit(db, a.handle, "risk.settings", str(b)); db.commit(); return s
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("risk.settings")(lambda db, p, ap: put_settings(p, ap, db))

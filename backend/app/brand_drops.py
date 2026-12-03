@@ -76,6 +76,8 @@ def _out(d: dict, b: Brand, now: int) -> dict:
 def create(bid: str, x: DropIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     b = _brand(db, bid, a); rows = _list(db, bid); now = M.now_ms()
     if len(rows) >= 200: raise HTTPException(400, "This brand has 200 drops — archive old ones first")
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "publish", "drops.add", {"bid": bid, "x": x.model_dump(), "by": a.id}, 0, f"brand drop of {b.name}: {x.title}")): return g
     _media_ok(db, x.mediaUrl, a.id)
     d = {"id": M.nid("drop"), **x.model_dump(), "launchAt": max(x.launchAt or now, now), "by": a.handle, "at": now}
     _save(db, bid, [d, *rows]); audit(db, a.handle, "brand.drop", f"{bid} {d['id']} {x.title[:60]}"); db.commit()
@@ -88,10 +90,19 @@ def edit(bid: str, did: str, x: DropIn, a: M.User = Depends(MKT), db: Session = 
     d = next((r for r in rows if r["id"] == did), None)
     if not d: raise HTTPException(404, "Drop not found")
     if d.get("archived"): raise HTTPException(409, "Archived drops can't be edited")
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "publish", "drops.edit", {"bid": bid, "did": did, "x": x.model_dump(), "by": a.id}, 0, f"change brand drop of {b.name}: {x.title}")): return g
     _media_ok(db, x.mediaUrl, a.id)
     d.update({**x.model_dump(), "launchAt": d["launchAt"] if x.launchAt is None else max(x.launchAt, now), "editedBy": a.handle, "editedAt": now})
     _save(db, bid, rows); audit(db, a.handle, "brand.drop_edit", f"{bid} {did}"); db.commit()
     return _out(d, b, now)
+
+
+def _register():
+    from . import makerchecker as MC
+    MC.register("drops.add")(lambda db, p, ap: create(p["bid"], DropIn(**p["x"]), MC.asker(db, p, "marketing.write"), db))
+    MC.register("drops.edit")(lambda db, p, ap: edit(p["bid"], p["did"], DropIn(**p["x"]), MC.asker(db, p, "marketing.write"), db))
+_register()
 
 
 @router.post("/admin/brands/{bid}/drops/{did}/archive")

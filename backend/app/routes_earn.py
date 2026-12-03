@@ -392,7 +392,13 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
             if not isinstance(v, int) or not 1 <= v <= 10: raise HTTPException(400, "maxTiersPerCreator must be 1–10")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
+    now = earn_settings(db)
+    if now["requireApproval"] and not s["requireApproval"]:
+        from . import makerchecker as MC
+        if (r := MC.gate(db, a, "policy", "earn.settings", b, 0, "Creators may earn without approval")): return r
     db.merge(M.KV(ns="earn", key="settings", value=s)); audit(db, a.handle, "earn.settings", str(s)); db.commit(); return s
+
+_MC.register("earn.settings")(lambda db, p, ap: put_settings(p, ap, db))
 
 class GiftItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=40); icon: str = Field(min_length=1, max_length=16); price: int = Field(ge=100, le=10_000_000)

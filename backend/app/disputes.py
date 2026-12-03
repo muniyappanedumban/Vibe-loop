@@ -329,7 +329,14 @@ def resolve_manual(did: str, b: ResolveIn, a: M.User = Depends(FIN), db: Session
     d = dict(r.value)   # order first, then what is stored now
     if d["status"] == "open" and b.outcome == "won" and d.get("outcome") == "lost":
         if not b.bankSaidLost: raise HTTPException(409, "The bank decided this one as lost. Closing it as won needs your explicit confirmation of that")
+    _check_lines(db, d, b.lines)
+    if d["status"] == "open" and b.outcome != d.get("outcome"):      # a person's word instead of the bank's: won ends the payout hold, lost takes the creator's money back
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "disputes.resolve", {"did": did, **b.model_dump()}, d["amount"] or b.amount or 0, f"close dispute {did} as {b.outcome} without the bank's decision: {b.note}")): return g
+    if d["status"] == "open" and b.outcome == "won" and d.get("outcome") == "lost":
         _log(d, a.handle, "closed as won although the bank said lost"); audit(db, a.handle, "dispute.won_against_bank", did)
     if d["status"] == "open" and b.outcome == "lost": _entered(d, b.amount, o, a.handle)
-    _check_lines(db, d, b.lines)
     d = resolve(db, d, b.outcome, a.handle, b.note, b.lines); r.value = dict(d); db.commit(); return _json(d)
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("disputes.resolve")(lambda db, p, ap: resolve_manual(p["did"], ResolveIn(**{k: v for k, v in p.items() if k != "did"}), ap, db))

@@ -114,6 +114,9 @@ def admin_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.post("/admin/promos")
 def admin_create(b: PromoIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     t = b.target.out(); check_target(t)
+    if b.active:
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "publish", "promos.add", {"b": b.model_dump(), "by": a.id}, 0, f"promo: {b.title}")): return g
     p = M.Promo(title=b.title.strip(), body=b.body.strip(), kind=b.kind, media_url=b.mediaUrl, url=b.url, cta=b.cta, placement=list(dict.fromkeys(b.placement)),
                 target=t, start_at=b.startAt, end_at=b.endAt, active=b.active, priority=b.priority, by=a.handle)
     if p.active: from .media_publish import goes_live; goes_live(db, p.media_url, a.id)
@@ -124,6 +127,9 @@ def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session
     p = db.get(M.Promo, pid)
     if not p: raise HTTPException(404, "Promo not found")
     d = b.model_dump(exclude_unset=True, by_alias=False)
+    if d.get("active") or (d.get("active") is None and p.active):
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "publish", "promos.edit", {"pid": pid, "b": d, "by": a.id}, 0, f"change promo: {b.title or p.title}")): return g
     m = {"mediaUrl": "media_url", "startAt": "start_at", "endAt": "end_at"}
     for k, v in d.items():
         if k == "target": t = b.target.out(); check_target(t); p.target = t
@@ -134,6 +140,12 @@ def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session
     if p.start_at and p.end_at and p.end_at <= p.start_at: raise HTTPException(400, "endAt must be after startAt")
     if p.active: from .media_publish import goes_live; goes_live(db, p.media_url, a.id)
     audit(db, a.handle, "promo.update", f"{p.id} {','.join(d)}"); db.commit(); return promo_json(p, True)
+
+def _register():
+    from . import makerchecker as MC
+    MC.register("promos.add")(lambda db, p, ap: admin_create(PromoIn(**p["b"]), MC.asker(db, p, "marketing.write"), db))
+    MC.register("promos.edit")(lambda db, p, ap: admin_patch(p["pid"], PromoPatch(**p["b"]), MC.asker(db, p, "marketing.write"), db))
+_register()
 
 @router.delete("/admin/promos/{pid}")
 def admin_delete(pid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

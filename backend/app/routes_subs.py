@@ -375,6 +375,9 @@ class AdminActIn(BaseModel):
 def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s = db.get(M.Subscription, sid)
     if not s: raise HTTPException(404, "Subscription not found")
+    if b.action == "extend" and b.days:
+        from . import makerchecker as MC      # free time on a paid plan is money given away
+        if (g := MC.gate(db, a, "policy", "subs.extend", {"sid": sid, **b.model_dump()}, 0, f"extend plan {s.plan_id} of {s.user_id} by {b.days} days for free: {b.reason}")): return g
     lc = life(db, s)
     if b.action == "cancel_now":
         if s.status in ("expired", "cancelled"): raise HTTPException(409, f"Already {s.status}")
@@ -391,6 +394,10 @@ def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session 
     event(db, s, f"admin_{b.action}", f"{b.days}d {b.reason}" if b.action == "extend" else b.reason, a.handle)
     audit(db, a.handle, f"subscription.{b.action}", f"{sid} {b.reason}"); db.commit()
     return sub_json(db, s)
+
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("subs.extend")(lambda db, p, ap: admin_action(p["sid"], AdminActIn(**{k: v for k, v in p.items() if k != "sid"}), ap, db))
 
 
 # ---------------- per-feature entitlements (social spec §19, vlq #336) ----------------

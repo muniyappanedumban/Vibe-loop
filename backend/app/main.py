@@ -1116,7 +1116,10 @@ def _aud(v) -> str:
     return v
 @app.post("/admin/announcements")
 def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
-    x = M.Announcement(title=text_field(b.get("title"), "title", 200, True), body=text_field(b.get("body"), "body", 5000, True), audience=_aud(b.get("audience", "all")), by=a.handle); db.add(x)
+    b = {"title": text_field(b.get("title"), "title", 200, True), "body": text_field(b.get("body"), "body", 5000, True), "audience": _aud(b.get("audience", "all"))}
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "publish", "announce.send", {**b, "by": a.id}, 0, f"announcement to {b['audience']}: {b['title']}")): return g
+    x = M.Announcement(**b, by=a.handle); db.add(x)
     # Fan-out insert in one statement (INSERT … SELECT) instead of one ORM object per user. At very large scale this belongs in a job queue.
     from sqlalchemy import insert, literal
     db.flush()
@@ -1124,6 +1127,8 @@ def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depe
                  literal(False), literal(M.now_ms()), literal("social")).where(announcement_audience(x.audience))
     db.execute(insert(M.Notice).from_select(["id", "user_id", "kind", "title", "body", "read", "at", "module"], ins))
     audit(db, a.handle, "announcement.broadcast", x.title); db.commit(); return {"id": x.id}
+from . import makerchecker as _MCK  # noqa: E402
+_MCK.register("announce.send")(lambda db, p, ap: ann_create(p, _MCK.asker(db, p, "content.write"), db))
 @app.get("/admin/search")
 def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
     like = f"%{q}%"

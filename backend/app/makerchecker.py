@@ -12,7 +12,9 @@ approval request that a *different* finance staff member must approve (then it e
   fee             the platform fee (feePercent), switching platform fees on/off, and the publishing / payouts / AI-generation
                   switches (owner R29 + vibeloop1, 1 Dec) when feeSwitches is on
   policy          loosening a safety policy outside money: resuming promotions after the kill switch, switching on
-                  non-skippable promotions, switching off media-rights enforcement or upload review (always, when enabled)
+                  non-skippable promotions, switching off media-rights enforcement or upload review (always, when enabled);
+                  also extending a plan for free, loosening earning, KYC or fraud settings, closing a dispute the bank hasn't decided
+  publish         what reaches many people at once: announcements, house ads, promos, brand drops, when publicPosts is on (OFF)
 Requests expire after expiryHours. Nobody — owner included — approves their own request. Everything is audited.
 Default is OFF so a fresh install with one owner keeps working; turn it on once a second finance staff account exists."""
 import contextvars
@@ -25,8 +27,8 @@ from . import models as M
 from .security import audit
 
 DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True,
-            "feeSwitches": True, "expiryHours": 72}
-ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "fee", "policy", "hold_end")
+            "feeSwitches": True, "publicPosts": False, "expiryHours": 72}
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "fee", "policy", "hold_end", "publish")
 FEE_SWITCHES = ("publishing", "payouts", "ai_generation")   # the three staging switches of the owner's 29 Nov answer (row 681)
 _executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
 
@@ -67,6 +69,7 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "credit_line": return amount > 0
     if action == "tax": return bool(s["taxSettings"])
     if action == "fee": return bool(s["feeSwitches"])
+    if action == "publish": return bool(s["publicPosts"])
     if action == "policy": return True  # no per-policy opt-out: with maker-checker on, loosening a safety policy always needs a second person
     return False
 
@@ -80,6 +83,13 @@ def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amou
     return JSONResponse(status_code=202, content={"approvalRequired": True, "request": req_json(r),
                                                   "message": "Sent for approval — a different finance staff member must approve it."})
 
+def asker(db: Session, p: dict, need: str) -> M.User:
+    """Content goes out in the name of who asked for it, with their own pictures: they must still be allowed to."""
+    from .perms import user_perms
+    u = db.get(M.User, p.get("by") or "")
+    if not u or u.suspended or need not in user_perms(db, u): raise HTTPException(409, "Whoever asked for this may no longer do it. Nothing was published")
+    return u
+
 def stop_off(db: Session, who: M.User, target: str, payload: dict, summary: str) -> JSONResponse | None:
     """Owner decision 50: putting an emergency stop ON is one person, at once. Taking it OFF is the owner, or two people, also while maker-checker is off."""
     return None if who.role == "owner" else gate(db, who, "policy", target, payload, 0, summary, always=True)
@@ -92,6 +102,10 @@ def req_json(r: ApprovalRequest) -> dict:
 
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
 LOOK = {"store_access": "Store: can the buyer still open the item? Then nothing was taken back.", "earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
+        "subs.extend": "Subscriptions: does the plan end later, as asked?", "earn.settings": "Creator earning: are the settings the ones asked for?", "kyc.settings": "Payout details: is the check off?",
+        "risk.settings": "Fraud flags: are the limits the ones asked for?", "disputes.resolve": "Disputes: is it closed as asked?", "announce.send": "Announcements: was it sent? Never send it twice.",
+        "announce.gated": "Promotion Centre: is the announcement there?", "announce.rules": "Promotion Centre: are the announcement's rules the ones asked for?", "house.ads": "Boosts: are the ads the ones asked for?",
+        "promos.add": "Promos: is it there?", "promos.edit": "Promos: is it changed?", "drops.add": "Brand drops: is it there?", "drops.edit": "Brand drops: is it changed?",
         "payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
         "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
         "refund.fail_unclear": "Refund Desk: is this refund failed? If not, what does the gateway list for it?", "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
@@ -198,6 +212,7 @@ class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 def approver_perm(r: "ApprovalRequest") -> str:
     """Who may decide a request: finance for money; resuming publishing or AI generation is an ops/safety call (vibeloop2)."""
     if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
+    if r.action == "publish": return "marketing.write" if r.target in ("house.ads", "promos.add", "promos.edit", "drops.add", "drops.edit") else "content.write"
     return "finance.write"
 
 def _may_decide(db: Session, rid: str, a: M.User, request: Request):
@@ -255,7 +270,7 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
     approval from a different finance staff member."""
     s = settings(db); new = dict(s)
     for k, v in b.items():
-        if k in ("enabled", "commissionRules", "taxSettings", "feeSwitches"):
+        if k in ("enabled", "commissionRules", "taxSettings", "feeSwitches", "publicPosts"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k in ("adjustmentAbove", "refundAbove", "payoutAbove"):
             if not isinstance(v, int) or not 0 <= v <= 1_000_000_000: raise HTTPException(400, f"{k} is in paise (0–₹1,00,00,000)")
@@ -265,7 +280,7 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
         new[k] = v
     loosening = s["enabled"] and (not new["enabled"] or (s["commissionRules"] and not new["commissionRules"])
                                    or (s["taxSettings"] and not new["taxSettings"])
-                                   or (s["feeSwitches"] and not new["feeSwitches"])
+                                   or (s["feeSwitches"] and not new["feeSwitches"]) or (s["publicPosts"] and not new["publicPosts"])
                                    or any(new[k] > s[k] for k in ("adjustmentAbove", "refundAbove", "payoutAbove")))
     if loosening and not _executing.get():
         g = gate(db, a, "commission", "makerchecker.settings", b, 0, f"loosen maker-checker: {b}")

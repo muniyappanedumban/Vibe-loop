@@ -121,6 +121,9 @@ def list_rules(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.post("/admin/announcements/gated")
 def create_gated(b: GatedIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     _check(db, a, b, None)
+    if b.active and b.priority != "security":      # a safety notice never waits
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "publish", "announce.gated", {"b": b.model_dump(), "by": a.id}, 0, f"announcement people see on opening the app: {b.title}")): return g
     an = M.Announcement(title=b.title.strip(), body=b.body.strip(), audience="rules", by=a.handle); db.add(an); db.flush()
     r = AnnouncementRule(announcement_id=an.id, version=0); db.add(r); _apply(db, r, b, a)
     audit(db, a.handle, "announcement.gated", f"{an.id} {an.title} {b.priority} ack={b.requireAck} once={b.once}"[:300]); db.commit()
@@ -133,6 +136,9 @@ def put_rules(aid: str, b: RulesEdit, a: M.User = Depends(STAFF), db: Session = 
     if not an: raise HTTPException(404, "Announcement not found")
     r = db.get(AnnouncementRule, aid, with_for_update=True)
     _check(db, a, b, r)
+    if b.active and b.priority != "security":
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "publish", "announce.rules", {"aid": aid, "seen": r.version if r else 0, "b": b.model_dump(), "by": a.id}, 0, f"change announcement: {b.title or an.title}")): return g
     if not r: r = AnnouncementRule(announcement_id=aid, version=0); db.add(r)
     if b.title is not None: an.title = b.title.strip()
     if b.body is not None: an.body = b.body.strip()
@@ -218,3 +224,13 @@ def ack(aid: str, b: AckIn, req: Request, u: M.User = Depends(current_user), db:
     try: db.commit()
     except IntegrityError: db.rollback()  # already recorded
     return {"ok": True, "counted": True}
+
+
+def _register():
+    from . import makerchecker as MC
+    def rules(db, p, ap):
+        r = db.get(AnnouncementRule, p["aid"])
+        if (r.version if r else 0) != p["seen"]: raise HTTPException(409, "It was changed meanwhile. Nothing was published")
+        return put_rules(p["aid"], RulesEdit(**p["b"]), MC.asker(db, p, "content.write"), db)
+    MC.register("announce.gated")(lambda db, p, ap: create_gated(GatedIn(**p["b"]), MC.asker(db, p, "content.write"), db)); MC.register("announce.rules")(rules)
+_register()
