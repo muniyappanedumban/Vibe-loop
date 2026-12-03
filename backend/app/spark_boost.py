@@ -270,14 +270,14 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
     return t
 
 def boost_json(db: Session, b: SparkBoost) -> dict:
-    paid = select(BoostImpression.viewer_id).where(BoostImpression.boost_id == b.id)      # counted in the database: a viral post has millions of viewers
+    # counted in the database: a viral post has millions of viewers
     if b.target_kind == "post":
         from .models_signals import PostView
         who, seen = PostView.viewer_id, PostView.post_id == b.target_id
     else:
         who, seen = M.SparkView.viewer_id, M.SparkView.spark_id == b.target_id
     reach = db.scalar(select(func.count(func.distinct(BoostImpression.viewer_id))).where(BoostImpression.boost_id == b.id)) or 0
-    organic = db.scalar(select(func.count(func.distinct(who))).where(seen, who.not_in(paid))) or 0
+    organic = db.scalar(select(func.count(func.distinct(who))).where(seen, ~select(BoostImpression.id).where(BoostImpression.boost_id == b.id, BoostImpression.viewer_id == who).exists())) or 0
     return {"id": b.id, "targetKind": b.target_kind, "targetId": b.target_id, "kind": b.kind, "label": "Boosted", "status": b.status,
             "multiplier": b.multiplier_bps / 10000, "budget": b.budget, "spent": b.spent, "maxImpressions": b.max_impressions,
             "paid": {"impressions": b.impressions, "reach": reach}, "organic": {"reach": organic},
