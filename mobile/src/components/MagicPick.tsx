@@ -31,9 +31,10 @@ export function MagicPick({ mode, list, onChange, before, max, teenPublic, place
   };
   const w = words(), g = groupName(); const still = before.current.some(l => list.includes(l)); const auto = autoFill(sf?.switches ?? {});
   const fill = { name, city: place.split(',')[0]?.trim() || null, now: Date.now(), auto };
+  const groups = GROUPS.map(x => <Chip key={x} label={g[x]} active={group === x} onPress={() => setGroup(x)} />);   // in the camera (dark) they stay on one line, so the words on the photo stay free
   return <View style={{ marginTop: 12, marginBottom: 10 }}>
     <Text style={[T.tiny, { marginBottom: 6 }, dark && { color: '#FFFFFF' }]}>{$t("app.components.MagicPick.title", "MAGIC LOOKS")}</Text>
-    {own ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{GROUPS.map(x => <Chip key={x} label={g[x]} active={group === x} onPress={() => setGroup(x)} />)}</View>
+    {own ? <>{dark ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{groups}</ScrollView> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{groups}</View>}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 8 }}>
         {MAGIC.filter(x => x.group === group).map(x => <Chip key={x.key} label={w[x.key]} active={still && on === x.key} onPress={() => put(x.key, magicLayers(x, w[x.key], teenPublic ? null : place), x.lens)} />)}
       </ScrollView></> : null}

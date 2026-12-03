@@ -45,8 +45,9 @@ export function templateLayer(t: SfTemplate, lang: string, f: Fill, teenPublic: 
 export const townOnly = (v: string) => v.replace(/[^\p{L}\p{M} .,\-'’‌‍]/gu, '');
 /** A Zap: the person's own words take the place of the look's words; the town goes above them, because the words may take two lines. Both stand in the part of the photo that the camera's buttons leave free, also on a small phone. */
 export function snapLayers(list: Layer[], words: string, town: string): Layer[] {
-  const w = words.trim(), p = town.trim(), shown = list.map(l => (l.kind === 'text' ? { ...l, y: 0.32 } : l)), look = shown.find(l => l.kind === 'text'), scale = w.length > 20 ? 0.85 : 1.2;   // long words are smaller, so a small phone doesn't cut them off
-  return [...(w ? shown.filter(l => l.kind !== 'text') : shown), ...(w ? [{ ...(look ?? { kind: 'text' as const, x: 0.5, y: 0.32 }), scale, tag: undefined, value: w }] : []),
+  const w = words.trim(), p = town.trim(), fit = (v: string, scale: number) => Math.min(scale, v.length > 20 ? 0.85 : 1.2);   // long words are smaller, so a small phone doesn't cut them off
+  const shown = list.map(l => (l.kind === 'text' ? { ...l, y: 0.32, scale: fit(l.value, l.scale ?? 1) } : l)), look = list.find(l => l.kind === 'text');
+  return [...(w ? shown.filter(l => l.kind !== 'text') : shown), ...(w ? [{ ...(look ?? { kind: 'text' as const, x: 0.5 }), y: 0.32, scale: fit(w, look?.scale ?? 1.2), tag: undefined, value: w }] : []),
     ...(p && placeOk(p) ? [{ kind: 'text' as const, value: p, x: 0.5, y: 0.27, scale: 0.7, tag: 'place' as const }] : [])];
 }
 /** Only what was chosen; nothing chosen sends no field at all (an older server never sees it). */
