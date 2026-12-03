@@ -90,6 +90,37 @@ def _copied_names(db: Session, uid: str):
     for s in db.scalars(select(BlinkSticker).where(BlinkSticker.kind == "mention", cast(BlinkSticker.config, String).contains(uid, autoescape=True))):
         if isinstance(s.config, dict) and s.config.get("userId") == uid: s.config = {**s.config, "handle": "", "name": "Deleted account"}
 
+def _named_by_others(db: Session, uid: str):
+    """R114 port of e995d7c24, what was missing: a Drop's collaborator (asked or accepted) and the names a creator shows as supporters. Each row is taken and read again."""
+    from sqlalchemy import String, cast
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "collab", M.KV.value["partner"].as_string() == uid))):
+        k = db.get(M.KV, ("collab", key), with_for_update=True, populate_existing=True)
+        if not k or not isinstance(k.value, dict) or k.value.get("partner") != uid: continue
+        if p := db.get(M.Post, key, with_for_update=True, populate_existing=True): p.collab = None
+        db.delete(k)
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "creator", M.KV.key.startswith("credits:", autoescape=True), cast(M.KV.value, String).contains(uid, autoescape=True)))):
+        k = db.get(M.KV, ("creator", key), with_for_update=True, populate_existing=True)
+        if k and isinstance(k.value, dict) and uid in k.value: k.value = {i: n for i, n in k.value.items() if i != uid}
+
+def _typed_handle(db: Session, uid: str):
+    """Where only the @ID stands, which the erasure still knows (a retry after it changed finds nothing more): the newest friends in others' LifeReels, a tag, a collaborator from before there were requests.
+    Whole, whatever the case. Free text (captions, comments) keeps what its writer typed."""
+    from sqlalchemy import String, cast, func
+    u = db.get(M.User, uid); h = (u.handle if u else "").lstrip("@").lower()
+    if not h or h.startswith("deleted_"): return
+    same = lambda x: isinstance(x, str) and x.startswith("@") and x[1:].lower() == h  # noqa: E731
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "lifereel", func.lower(cast(M.KV.value, String)).contains("@" + h, autoescape=True)))):
+        k = db.get(M.KV, ("lifereel", key), with_for_update=True, populate_existing=True); v = k.value if k and isinstance(k.value, dict) else {}
+        d = v.get("data") if isinstance(v.get("data"), dict) else {}; f = d.get("friends") if isinstance(d.get("friends"), dict) else {}
+        if not isinstance(f.get("newest"), list): continue
+        now = [x for x in f["newest"] if not (isinstance(x, dict) and same(x.get("handle")))]
+        if now != f["newest"]: k.value = {**v, "data": {**d, "friends": {**f, "newest": now}}}
+    for i in sorted(db.scalars(select(M.Post.id).where(func.lower(cast(M.Post.tags, String)).contains("@" + h, autoescape=True) | (func.lower(func.ltrim(M.Post.collab, "@")) == h)))):
+        p = db.get(M.Post, i, with_for_update=True, populate_existing=True)
+        if not p: continue
+        if (p.collab or "").lstrip("@").lower() == h: p.collab = None
+        if isinstance(p.tags, list) and any(same(x) for x in p.tags): p.tags = [x for x in p.tags if not same(x)]
+
 def _conversions(db: Session, uid: str):
     from .routes_ad_measure import forget
     forget(db, uid)
@@ -203,6 +234,8 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("competition teams", lambda: __import__("app.competitions", fromlist=["erase"]).erase(db, uid)))   # R78: off every team; empty teams → walkovers
     steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
     steps.append(("copied names", lambda: _copied_names(db, uid)))
+    steps.append(("named by others", lambda: _named_by_others(db, uid)))
+    steps.append(("typed @ID", lambda: _typed_handle(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
