@@ -302,7 +302,7 @@ def _there(db: Session, u: M.User, ids: list[str]) -> dict[str, tuple[str, bool,
 @router.post("/me/lifereel/share")
 def share(b: ShareIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    mine_n = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel")) if (k.value or {}).get("owner") == u.id and (k.value or {}).get("expiresAt", 0) >= M.now_ms()]      # expired ones take no place
+    mine_n = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel", M.KV.value["owner"].as_string() == u.id)) if (k.value or {}).get("owner") == u.id and (k.value or {}).get("expiresAt", 0) >= M.now_ms()]      # expired ones take no place
     if len(mine_n) >= 20: raise HTTPException(409, "You have 20 shared LifeReels. Delete one first.")
     sid = "lr_" + secrets.token_urlsafe(12)
     data = _filter(build(db, u, b.period, shared=True), list(b.sections))
@@ -314,7 +314,7 @@ def share(b: ShareIn, u: M.User = Depends(current_user), db: Session = Depends(g
 
 @router.get("/me/lifereel/shares")
 def my_shares(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel")) if (k.value or {}).get("owner") == u.id]
+    rows = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel", M.KV.value["owner"].as_string() == u.id)) if (k.value or {}).get("owner") == u.id]
     there = _there(db, u, [c["message"] for k in rows for c in _cards(k.value)])
     return [{"id": k.key, "audience": k.value["audience"], "sections": k.value["sections"], "period": k.value["data"]["period"],
              "createdAt": k.value["createdAt"], "expiresAt": k.value["expiresAt"], "expired": k.value["expiresAt"] < M.now_ms(),

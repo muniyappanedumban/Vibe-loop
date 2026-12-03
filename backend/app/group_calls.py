@@ -83,6 +83,32 @@ def active_for(db: Session, conv_id: str) -> GroupCall | None:
     return None
 
 
+def left_group(db: Session, conv_id: str, uid: str) -> None:
+    """Somebody left the group or was removed from it (routes_groups._drop): they leave its live call too, in the same commit. The call's row is
+    locked as in a join, so a join at the same moment is either seen here or finds them gone from the group."""
+    from .session_end import after_commit
+    for c in db.scalars(select(GroupCall).where(GroupCall.conv_id == conv_id, GroupCall.ended_at.is_(None)).with_for_update().execution_options(populate_existing=True)):
+        ids = [p["id"] for p in (c.participants or []) if not p.get("leftAt")]
+        if uid not in ids: continue
+        _set(c, uid, leftAt=now_ms()); _end_if_empty(db, c)
+        after_commit(db, _tell_left, c.id, conv_id, uid, [i for i in ids if i != uid])
+
+
+def _tell_left(call_id: str, conv_id: str, uid: str, others: list[str]) -> None:
+    """After the commit: their app closes the call, the others close their connection to them, and the media server (bigger calls) drops them."""
+    from .db import SessionLocal
+    from .realtime import publish
+    from .group_call_rooms import sfu_ready, _room
+    with SessionLocal() as db:
+        c = db.get(GroupCall, call_id)
+        publish([uid], {"type": "call.group.removed", "callId": call_id})
+        publish(_seen_by(db, uid, others), {"type": "call.group.left", "callId": call_id, "userId": uid})
+        if c and c.ended_at is not None and (conv := db.get(M.Conv, conv_id)): publish(list(conv.members), {"type": "call.group.ended", "callId": call_id, "convId": conv_id})
+        if c and sfu_ready(db):
+            from .routes_live import remove_participant, _server
+            remove_participant(_server(db), _room(c), uid)
+
+
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, publish, err, hub
     from .calls import ENDS, may_start

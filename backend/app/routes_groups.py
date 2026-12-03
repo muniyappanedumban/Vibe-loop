@@ -191,6 +191,9 @@ def _drop(c: M.Conv, uid: str):
     st = {k: dict(v) for k, v in (c.state or {}).items() if k != uid}; st[G] = g
     c.state = st; c.members = [i for i in c.members if i != uid]
     db = Session.object_session(c)
+    if db:
+        from .group_calls import left_group
+        left_group(db, c.id, uid)      # V2 audit B/15: out of the group is out of its live call
     for rid in (g.get("rooms") or []):  # HGV2-11: leaving a group also leaves its rooms
         r = db.get(M.Conv, rid) if db else None
         if r and uid in r.members: _drop(r, uid)
