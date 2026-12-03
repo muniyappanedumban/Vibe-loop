@@ -50,6 +50,7 @@ import { privateDeps } from '../lib/privateDeps';
 import { signOut, refresh } from '../lib/sync';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AssessmentsRow } from './Assessments';
 
 export function Emoji({ route }: any) {
   const ins = useSafeAreaInsets();
@@ -378,6 +379,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('PostArchive') ? <Row icon="eye" tint={C.violet} title={$t("app.screens.Extras.archive", "Archive")} sub={$t("app.screens.Extras.drops_only_you_can_see", "Drops only you can see")} onPress={() => navigation.navigate('PostArchive')} /> : null}
         {keep('PrivacyCheckup') ? <Row icon="shield" tint={C.violet} title={$t("app.screens.Extras.privacy_safety_checkup", "Privacy & safety checkup")} sub={$t("app.screens.Extras.quick_checks_for_glow_and_hush_one_tap_t", "Quick checks for Glow and Hush, one tap to fix")} onPress={() => navigation.navigate('PrivacyCheckup')} /> : null}
         {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}
+        <AssessmentsRow on={feats.assessments === true} navigation={navigation} />
         {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title={$t("app.screens.Extras.collab_requests", "Collab requests")} sub={$t("app.screens.Extras.drops_you_were_tagged_on_as_a_collaborat", "Drops you were tagged on as a collaborator")} onPress={() => navigation.navigate('CollabRequests')} /> : null}
         {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title={$t("app.screens.Extras.about_vibeloop", "About VibeLoop")} sub={$t("app.screens.Extras.version_who_makes_it", "Version, who makes it")} onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
       </Card>
