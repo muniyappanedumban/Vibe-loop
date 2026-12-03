@@ -322,7 +322,7 @@ def ask_inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def ask_box(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "askBox", "Ask Box")
     t = find_user(db, ref)
-    if blocked_between(db, u.id, t.id): raise HTTPException(404, "User not found")
+    if blocked_between(db, u.id, t.id) or not may_meet(db, u, t): raise HTTPException(404, "User not found")
     rows = db.scalars(select(AskQuestion).where(AskQuestion.owner_id == t.id, AskQuestion.answer.isnot(None)).order_by(AskQuestion.answered_at.desc()).limit(100)).all()
     return {"owner": user_json(t), "answered": [q_json(db, q, u) for q in rows]}
 
@@ -427,7 +427,7 @@ def goal_list(user: str | None = None, u: M.User = Depends(current_user), db: Se
     need(db, u, "goalLadder", "Goal Ladder")
     if user:
         t = find_user(db, user)
-        if blocked_between(db, u.id, t.id): raise HTTPException(404, "User not found")
+        if blocked_between(db, u.id, t.id) or not may_meet(db, u, t): raise HTTPException(404, "User not found")
         rows = db.scalars(select(Goal).where(Goal.user_id == t.id).order_by(Goal.at.desc()).limit(50)).all()
         return {"goals": [goal_json(db, g, u) for g in rows]}
     mine = db.scalars(select(Goal).where(Goal.user_id == u.id).order_by(Goal.at.desc()).limit(50)).all()
