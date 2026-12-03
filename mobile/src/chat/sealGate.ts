@@ -17,6 +17,7 @@ export function chatOf(c: C): Chat {
 export const dmWith = (convs: { id: string; group: boolean; e2ee?: boolean; members: { id: string }[] }[], uid: string): C => convs.find(c => !c.group && c.members[0]?.id === uid) ?? { id: '', group: false, e2ee: true };
 /** Which encryption a chat's words use here; null = none. */
 export const sealBy = (c: C): 'v3' | 'box' | null => (chatOf(c).sealed !== true ? null : (useConfig.getState().cfg.features as any).sealed === true && sealedSupported() ? 'v3' : 'box');
+export const KEY_CHANGED = 'Their security code changed. It happens with a new phone, but also when someone tries to read your messages. Send anyway?';
 export const OLD_PLAIN = 'This chat is encrypted now and this message isn’t, so it wasn’t sent. Write it again in the chat.';
 /** What chat.send() was given. Anything not known to be something else is words. */
 export function outKind(b: { kind?: string; viewOnce?: boolean; poll?: unknown; attachment?: unknown }, file?: unknown): Out {
@@ -24,8 +25,8 @@ export function outKind(b: { kind?: string; viewOnce?: boolean; poll?: unknown; 
   if (b.kind === 'contact') return 'share'; return file || b.attachment ? 'file' : 'text';
 }
 /** Replaced in tests. */
-export const asker = { ask: (words: string): Promise<boolean> => Platform.OS === 'web' ? Promise.resolve(!!(globalThis as any).confirm?.(words))
-  : new Promise(r => Alert.alert('Not encrypted', words, [{ text: 'Cancel', style: 'cancel', onPress: () => r(false) }, { text: 'Send', onPress: () => r(true) }], { cancelable: true, onDismiss: () => r(false) })) };
+export const asker = { ask: (words: string, title = 'Not encrypted'): Promise<boolean> => Platform.OS === 'web' ? Promise.resolve(!!(globalThis as any).confirm?.(words))
+  : new Promise(r => Alert.alert(title, words, [{ text: 'Cancel', style: 'cancel', onPress: () => r(false) }, { text: 'Send', onPress: () => r(true) }], { cancelable: true, onDismiss: () => r(false) })) };
 /** Returns when it may go as it is; otherwise throws words for the person, and nothing was sent. `told`: they already said yes to this very message. */
 export async function mayGoPlain(c: C, kind: Out, told = false): Promise<void> {
   const w = wayOut(kind, chatOf(c), 'ready', told); if (w.how === 'plain') return;

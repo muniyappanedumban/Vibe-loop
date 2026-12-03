@@ -7,7 +7,7 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
-import { enqueue, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
+import { enqueue, flush, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
 import { UploadFile } from '../lib/uploads';
 import { feature } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
@@ -215,8 +215,16 @@ useChat.subscribe(st => {
     AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses, towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
   }, 800);
 });
-// Words waiting in the queue for a chat that is encrypted by now are kept and explained, not sent. (A chat this phone hasn't loaded: the server decides.)
-outGate.no = it => { if (it.kind !== 'msg' || it.file || it.body?.enc || outKind(it.body ?? {}) !== 'text') return null; const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`); const s = c && chatOf(c).sealed; return !c || s === false ? null : s === true ? OLD_PLAIN : CHAT_UNKNOWN; };
+// Words waiting in the queue for a chat that is encrypted by now are kept and explained, not sent. (A chat that isn't in the loaded list: the server refuses it.)
+let asking = false;
+outGate.no = it => {
+  if (it.kind !== 'msg' || it.file || it.body?.enc || !['text', 'viewonce'].includes(outKind(it.body ?? {}))) return null;
+  if (!get().convsOf) {   // after a restart: the chat list first, then the queue
+    if (!asking) { asking = true; chat.refreshConvs().then(() => { if (get().convsOf) flush(); }).catch(() => {}).finally(() => { asking = false; }); }
+    return '';
+  }
+  const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return !c || s === false ? null : s === true ? OLD_PLAIN : CHAT_UNKNOWN;
+};
 // When the outbox delivers a message, refresh that chat.
 onSent(it => { if (it.path === '/status') chat.loadStatuses().catch(() => {}); if (it.kind === 'msg') { const conv = it.path.split('/')[2]; chat.openConv(conv).catch(() => {}); chat.refreshConvs().catch(() => {}); } });
 

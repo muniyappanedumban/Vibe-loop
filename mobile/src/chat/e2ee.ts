@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { call, useSession } from '../lib/api';
 import { feature } from '../lib/config';
+import { asker, KEY_CHANGED } from './sealGate';
 import { pinDiff } from './keyPins';
 import { onLeave, same, scope } from '../lib/accountScope';
 
@@ -56,18 +57,25 @@ async function trusted(userId: string): Promise<Set<string>> {
   return new Set([...cur, ...(await pinned(userId))]);
 }
 
-/** Seal text to every device of the peer and every device of mine. keyChanged = the peer published a key not seen before. */
+/** Keys this person has agreed to send to. Apart from the pins, which also grow when a message is opened. None kept yet: the pins so far. */
+const AGREED = (userId: string) => `${KEY(useSession.getState().activeId ?? 'anon')}.agreed.${userId.replace(/[^\w.-]/g, '_')}`;
+async function agreed(userId: string): Promise<string[]> { const v = await store.get(AGREED(userId)); if (!v) return pinned(userId); try { const a = JSON.parse(v); if (Array.isArray(a)) return a; } catch {} throw new Error('The keys couldn’t be checked. Nothing was sent. Please try again.'); }
+/** Seal text to every device of the peer and every device of mine. A key of theirs not agreed to before: asked first, and a No sends nothing. keyChanged = they were asked and said yes. */
 export async function encryptFor(userId: string, text: string): Promise<{ enc: Enc; keyChanged: boolean }> {
   const at = scope(); if (!mine) await ensureKeys(); still(at); if (!mine) throw new Error('Encryption is off');
   const me = useSession.getState().activeId;
+  const known = await agreed(userId); const place = AGREED(userId); still(at);
   const peer = await deviceKeys(userId, true);
   if (!peer.keys.length) throw new Error('They haven’t set up encryption yet');
+  const diff = pinDiff(known, peer.keys); still(at);
+  if (diff.changed && !(await asker.ask(KEY_CHANGED, 'Security code changed'))) throw new Error('Not sent. Their security code changed.');
+  still(at); await store.set(place, JSON.stringify([...new Set([...known, ...diff.fresh])]));
   let own: string[] = []; if (me) { try { own = (await deviceKeys(me)).keys; } catch {} }
   still(at); const myPk = encodeBase64(mine.publicKey);
   const nonce = nacl.randomBytes(nacl.box.nonceLength); const msg = decodeUTF8(text);
   const boxes: Record<string, string> = {};
   for (const pk of [...new Set([myPk, ...peer.keys, ...own])].slice(0, 10)) boxes[pk] = encodeBase64(nacl.box(msg, nonce, decodeBase64(pk), mine.secretKey));
-  return { enc: { v: 2, nonce: encodeBase64(nonce), boxes, senderKey: myPk }, keyChanged: peer.changed };
+  return { enc: { v: 2, nonce: encodeBase64(nonce), boxes, senderKey: myPk }, keyChanged: diff.changed };
 }
 /** Decrypt a message. The claimed senderKey must be a key the sender published (or we pinned) — never trusted from the payload alone. */
 export async function decrypt(enc: Enc, otherUserId: string, fromMe: boolean): Promise<string | null> {
