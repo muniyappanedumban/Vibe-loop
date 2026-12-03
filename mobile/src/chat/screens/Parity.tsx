@@ -7,7 +7,7 @@ import { holdCall } from '../../lib/guard';
 import React, { useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../../lib/holds';
 import { Mo } from '../../lib/motionKit';
-import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions } from 'react-native';
+import { Keyboard, View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions } from 'react-native';
 import { withVault } from '../../components/VaultGate';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CAvatar, CNotReady, useCToast, ct, when } from '../ui';
 import { useVaultView } from '../vault';
@@ -230,7 +230,9 @@ function LiveCameraScreen({ navigation, route }: any) {
   };
   const mc = useMomentsConfig(); const [showSec, setShowSec] = useState<number | null>(null); const [replay, setReplay] = useState<'once' | 'one' | 'many'>('once');
   // R150: the look, words and town go with the Zap (features.snapLooks) and are drawn when it is opened
-  const looks = useLooksOn(); const lookOn = useConfig(s => (s.cfg.features as any).snapLooks === true) && looks && !!convId && feature('snaps'); const [picked, setPicked] = useState<Layer[]>([]); const before = useRef<Layer[]>([]); const [words, setWords] = useState(''); const [typing, setTyping] = useState(false); const [town, setTown] = useState('');
+  const looks = useLooksOn(); const lookOn = useConfig(s => (s.cfg.features as any).snapLooks === true) && looks && !!convId && feature('snaps'); const [picked, setPicked] = useState<Layer[]>([]); const before = useRef<Layer[]>([]); const [words, setWords] = useState(''); const [typing, setTyping] = useState(false);
+  useEffect(() => { const k = Keyboard.addListener('keyboardDidHide', () => Keyboard.dismiss()); return () => k.remove(); }, []);   // Android's Back key closes the keyboard but leaves the field focused: the rows would stay hidden
+  const [town, setTown] = useState('');
   const onIt = lookOn ? snapLayers(picked, words, town) : []; const look = lookOn ? snapLook(lens, onIt) : {};
   if (!Cam) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Live Lens")} /><CNotReady what="Camera works in the mobile app" why="This browser has no camera access. Open VibeLoop on Android or iOS, or use a browser that allows the camera (https)." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Live Lens")} /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>{$t("app.chat.screens.Parity.allow_the_camera", "Allow the camera")}</Text><CBtn title={$t("app.chat.screens.Parity.allow_camera", "Allow camera")} onPress={ask} /></CCard></CScreen>;
