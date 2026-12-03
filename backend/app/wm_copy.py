@@ -24,7 +24,7 @@ def clean(db: Session, mid: str) -> bool:
     return db.scalar(select(M.MediaFile.scan_status).where(M.MediaFile.id == mid)) == "clean"
 
 def link(db: Session, u: M.User, author: M.User | None, m: dict) -> str | None:
-    """The address of the watermarked copy; None: the label only (switch off, or the admin has no watermark). Not there yet: 503 and try again."""
+    """The address of the watermarked copy; None: the label only (switch off, or the admin has no watermark). Not there yet: 409 and try again."""
     from .entitlements import watermark_for
     from .media_rights import media_id
     from .realtime import feature
@@ -37,7 +37,7 @@ def link(db: Session, u: M.User, author: M.User | None, m: dict) -> str | None:
     if v.get("text") == text and v.get("status") == "failed" and v["at"] > M.now_ms() - 3_600_000: db.rollback(); raise HTTPException(409, "This media can't be prepared for download")
     if v.get("text") != text or v.get("status") not in ("queued", "running"):
         _drop(db, v); r.value = {"owner": author.id, "src": m["url"], "kind": kind, "text": text, "status": "queued", "tries": 0, "at": M.now_ms()}
-    db.commit(); raise HTTPException(503, "Your download is being prepared. Try again in a moment", headers={"Retry-After": "5"})
+    db.commit(); raise HTTPException(409, "Your download is being prepared. Try again in a moment")      # never 503 + Retry-After: the app takes that for maintenance
 
 def _drop(db: Session, v: dict) -> None:
     """An old copy: its row here, its file after the commit's own rules (storage.erase keeps what it can't delete yet)."""

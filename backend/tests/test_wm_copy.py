@@ -26,7 +26,7 @@ def test_off_the_label_only(client, admin, post, monkeypatch):
     monkeypatch.setitem(R.BASE["features"], "burnedWatermark", False); cache.clear(); r = get(client, admin, post).json(); assert r["burnedIn"] is False and MID in r["url"] and r["watermark"]
 
 def test_made_once_and_served(client, admin, riya, post):
-    r = get(client, admin, post); assert r.status_code == 503 and r.headers["retry-after"] == "5" and get(client, admin, post).status_code == 503
+    r = get(client, admin, post); assert r.status_code == 409 and "being prepared" in r.json()["detail"] and "retry-after" not in r.headers and get(client, admin, post).status_code == 409
     assert W.run_pending() == 1 and W.run_pending() == 0; r = get(client, admin, post).json(); assert r["burnedIn"] is True and MID not in r["url"]
     f = client.get(r["url"]); assert f.status_code == 200 and f.headers["content-type"] == "image/jpeg" and client.get(r["url"].split("?")[0]).status_code in (401, 403, 404)      # only by its signed link
     assert MID in get(client, riya, post).json()["url"]      # the author's own media: as it is
@@ -35,7 +35,7 @@ def test_made_once_and_served(client, admin, riya, post):
 def test_a_new_name_makes_a_new_copy(client, admin, post):
     get(client, admin, post); W.run_pending(); old = row()["url"].split("/")[-1]
     with SessionLocal() as db: r = db.get(M.KV, (W.NS, MID)); r.value = {**r.value, "text": "@before · VibeLoop"}; db.commit()
-    assert get(client, admin, post).status_code == 503 and not os.path.exists(os.path.join(render.media_dir(), old)); W.run_pending(); assert get(client, admin, post).json()["burnedIn"]
+    assert "being prepared" in get(client, admin, post).json()["detail"] and not os.path.exists(os.path.join(render.media_dir(), old)); W.run_pending(); assert get(client, admin, post).json()["burnedIn"]
 
 def test_a_broken_file_stops_after_three_tries(client, admin, post):
     get(client, admin, post); open(os.path.join(render.media_dir(), MID + ".png"), "w").close()
