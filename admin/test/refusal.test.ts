@@ -6,6 +6,7 @@ test('a refusal is told in the server\'s own words', () => {
   assert.equal(refusal('Already approved', 409), 'Already approved');
   assert.equal(refusal({ code: 'not_ready', message: 'Their checks aren\'t complete any more' }, 409), 'Their checks aren\'t complete any more');
 });
+test('a list of plain texts stays as it is', () => assert.equal(refusal(['too short', 'no date'], 400), 'too short; no date'));
 test('a field that does not fit is named', () => {
   assert.equal(refusal([{ loc: ['body', 'sendAt'], msg: 'Input should be a valid integer' }], 422), 'send at: Input should be a valid integer');
   assert.equal(refusal([{ loc: ['body'], msg: 'Value error, choose one' }], 422), 'choose one');
