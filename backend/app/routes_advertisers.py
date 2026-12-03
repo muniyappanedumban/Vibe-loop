@@ -227,7 +227,7 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
 def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u)
     hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50))
-    return {**adv_json(a, db), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": e.note, "at": e.at} for e in hist],
+    return {**adv_json(a, db), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": "" if e.kind == "topup_back" else e.note, "at": e.at} for e in hist],
             "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "goalsOff": policy(db).get("goalsOff") or [], "radius": radius_policy(db)}}   # the web shows radius only when enabled
 
 class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] | None = None
@@ -263,14 +263,18 @@ def topup_refund(db: Session, o: M.Order | None, r, live: bool, ask: bool = Fals
     """Asked for: the money leaves the ad wallet at once, so it can't be spent while it goes back. Failed: it returns."""
     if o and o.kind == "ad_topup": _topup_back(db, o, r.id, r.amount if live else 0, unused_only=ask)
 
-def topup_returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
-    """The money did go back (refund or lost dispute): wallet and books follow, together never for more than the top-up. Spent already: the wallet goes below zero and nothing more runs."""
-    from . import journal, models_recon as R
-    from .pay_orders import alert
-    gone = int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).where(R.Refund.order_id == o.id, R.Refund.status == "processed", R.Refund.id != rid)) or 0) \
+def topup_gone(db: Session, o: M.Order, rid: str = "") -> int:
+    """Paise of this top-up that went back already, by refunds and lost disputes other than `rid`."""
+    from . import models_recon as R
+    return int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).where(R.Refund.order_id == o.id, R.Refund.status == "processed", R.Refund.id != rid)) or 0) \
         - int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.order_id == o.id, A.AdWalletEntry.kind == "topup_back", A.AdWalletEntry.note.like("refund cb\\_%", escape="\\"),
                                                                                          A.AdWalletEntry.note != f"refund {rid}")) or 0)
-    n = max(0, min(amount, o.amount - gone))
+
+def topup_returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
+    """The money did go back (refund or lost dispute): wallet and books follow, together never for more than the top-up. Spent already: the wallet goes below zero and nothing more runs."""
+    from . import journal
+    from .pay_orders import alert
+    n = max(0, min(amount, o.amount - topup_gone(db, o, rid)))
     if amount > n: alert(db, o, f"{amount - n} paise of {rid} went back beyond the top-up ({o.amount}); they are not in the books. Decide with the accountant")
     _topup_back(db, o, rid, n)
     if n: journal.post(db, "refund", [("gateway_clearing", None, -n), ("advertiser_wallet", o.ref_id, n)], idem=f"refund:{rid}", ref=rid, memo=f"ad wallet top-up {o.id}", currency=o.currency, test_mode=o.test_mode)
@@ -898,6 +902,9 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))
     WZ.record(db, c, b.action, a.handle, b.note, staff=True); audit(db, a.handle, f"campaign.{b.action}", f"{cid} {b.note}"); db.commit(); return cmp_json(c, True)
 
+def refunded_of(db: Session, cid: str) -> int:
+    return int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == cid, A.AdWalletEntry.kind == "refund")) or 0)
+
 class RefundIn(BaseModel):
     amount: int = Field(ge=1); reason: str = Field(min_length=3, max_length=200); idempotencyKey: str = Field(min_length=8, max_length=80)
 
@@ -906,7 +913,7 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     """Return spend to the advertiser's wallet (e.g. invalid traffic). Reverses the recognised ad revenue."""
     c = db.get(A.Campaign, cid, with_for_update=True, populate_existing=True)   # two refunds at once: the second counts the first
     if not c: raise HTTPException(404, "Campaign not found")
-    already = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == cid, A.AdWalletEntry.kind == "refund")) or 0)
+    already = refunded_of(db, cid)
     if b.amount > c.spent - already: raise HTTPException(400, f"Refund exceeds what was spent (refundable ₹{(c.spent - already) / 100:g})")
     e = wallet_add(db, c.advertiser_id, "refund", b.amount, idem=f"adrefund:{b.idempotencyKey}", campaign_id=cid, note=b.reason)
     if not e: return {"duplicate": True}
@@ -930,6 +937,7 @@ def invoice(aid: str, month: str | None = Query(None, max_length=7), a: M.User =
     opening = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == aid, A.AdWalletEntry.at < start)) or 0)
     return {"advertiser": adv_json(x, db), "month": label, "currency": "INR", "opening": opening,
             "topups": sum(e.amount for e in rows if e.kind == "topup"), "spendByCampaign": spend, "spend": sum(spend.values()),
+            "topupsReturned": -sum(e.amount for e in rows if e.kind == "topup_back"),
             "refunds": sum(e.amount for e in rows if e.kind == "refund"), "closing": opening + sum(e.amount for e in rows),
             "note": "Prepaid wallet statement. Tax invoices (GST) are issued by finance from these figures."}
 

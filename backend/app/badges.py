@@ -33,6 +33,10 @@ def sku(t: str) -> str:
 def _kv(db, ns, key, default):
     r = db.get(M.KV, (ns, key)); return dict(r.value) if r else default
 
+def _request(db: Session, k: str) -> dict:
+    """Read under its lock: withdrawing and deciding take turns, so a review is never both approved and refunded."""
+    r = db.get(M.KV, ("badgeReq", k), with_for_update=True, populate_existing=True); return dict(r.value) if r else {}
+
 def types(db: Session) -> dict:
     cfg = _kv(db, "badgeTypes", "all", {})
     return {t: {"label": (cfg.get(t) or {}).get("label") or lbl, "enabled": bool((cfg.get(t) or {}).get("enabled")), "sku": sku(t)} for t, lbl in TYPES.items()}
@@ -86,7 +90,7 @@ def _close_unreviewed(db: Session, k: str, cur: dict, status: str, reason: str):
 
 @router.post("/me/badges/{t}/withdraw")
 def withdraw(t: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _type(db, t, need_on=False); k = f"{u.id}:{t}"; cur = _kv(db, "badgeReq", k, {})
+    _type(db, t, need_on=False); k = f"{u.id}:{t}"; cur = _request(db, k)
     if cur.get("status") != "pending": raise HTTPException(409, "Nothing to withdraw")
     _close_unreviewed(db, k, cur, "withdrawn", "withdrawn before review"); audit(db, u.handle, "badge.withdraw", t); db.commit()
     return {"type": t, "status": "withdrawn"}
@@ -125,7 +129,7 @@ class DecideIn(BaseModel):
 
 @router.post("/admin/badges/requests/{t}/{uid}")
 def decide(t: str, uid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    _type(db, t, need_on=False); k = f"{uid}:{t}"; cur = _kv(db, "badgeReq", k, {})
+    _type(db, t, need_on=False); k = f"{uid}:{t}"; cur = _request(db, k)
     if cur.get("status") != "pending": raise HTTPException(409, "Not pending")
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")

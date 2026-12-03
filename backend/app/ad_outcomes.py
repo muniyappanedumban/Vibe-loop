@@ -93,13 +93,15 @@ def list_events(cid: str, after: str | None = Query(None, max_length=80), limit:
 class DisputeIn(BaseModel): reason: str = Field(min_length=10, max_length=300)
 
 def _refund(db: Session, e: AdBillingEvent, why: str, by: str) -> None:
-    from .routes_advertisers import wallet_add
+    from .routes_advertisers import refunded_of, wallet_add
     if e.status == "refunded": return
-    if wallet_add(db, e.advertiser_id, "refund", e.amount, idem=f"refund:{e.id}", campaign_id=e.campaign_id, note=f"{e.kind} {e.ref}: {why[:80]}"):   # once, whatever the row says
+    c = db.get(A.Campaign, e.campaign_id, with_for_update=True, populate_existing=True)   # staff may have refunded the campaign: together never more than it spent
+    n = min(e.amount, max(0, c.spent - refunded_of(db, c.id))) if c else e.amount
+    if n and wallet_add(db, e.advertiser_id, "refund", n, idem=f"refund:{e.id}", campaign_id=e.campaign_id, note=f"{e.kind} {e.ref}: {why[:80]}"):   # once, whatever the row says
         # vibeloop5 MED-1: the books follow the money, as the admin campaign refund does; c.spent is left alone (refunds count via wallet entries)
         from . import ledger as L, journal
-        L._add(db, account="platform", creator_id=None, kind="refund", gross=-e.amount, commission=-e.amount, net=-e.amount, status="booked", idem=f"refund:{e.id}", note=f"campaign {e.campaign_id}: {e.kind} {e.ref}")
-        journal.on_ad_refund(db, e.advertiser_id, e.amount, f"refund:{e.id}", e.campaign_id, why[:120])
+        L._add(db, account="platform", creator_id=None, kind="refund", gross=-n, commission=-n, net=-n, status="booked", idem=f"refund:{e.id}", note=f"campaign {e.campaign_id}: {e.kind} {e.ref}")
+        journal.on_ad_refund(db, e.advertiser_id, n, f"refund:{e.id}", e.campaign_id, why[:120])
     e.status, e.reason, e.decided_by, e.decided_at = "refunded", why[:300], by, M.now_ms()
 
 @router.post("/business/campaigns/{cid}/billing-events/{eid}/dispute")
@@ -108,6 +110,7 @@ def dispute(cid: str, eid: str, b: DisputeIn, u: M.User = Depends(current_user),
     from .routes_advertisers import owned_campaign
     from .config_resolver import resolve
     _, c = owned_campaign(db, u, cid)
+    db.get(A.Campaign, c.id, with_for_update=True)   # the campaign before its charge, as in bill()
     e = db.scalar(select(AdBillingEvent).where(AdBillingEvent.id == eid, AdBillingEvent.campaign_id == c.id).with_for_update())
     if not e: raise HTTPException(404, "Not found")
     if e.status != "billed": raise HTTPException(409, f"Already {e.status}")
@@ -131,6 +134,7 @@ class DecideIn(BaseModel): action: Literal["refund", "keep"]; reason: str = Fiel
 
 @router.post("/admin/ads/billing-events/{eid}/decide")
 def decide(eid: str, b: DecideIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    if cid := db.scalar(select(AdBillingEvent.campaign_id).where(AdBillingEvent.id == eid)): db.get(A.Campaign, cid, with_for_update=True)   # as in dispute()
     e = db.scalar(select(AdBillingEvent).where(AdBillingEvent.id == eid).with_for_update())
     if not e: raise HTTPException(404, "Not found")
     if e.status != "disputed": raise HTTPException(409, f"Only a disputed charge can be decided (this one is {e.status})")

@@ -649,9 +649,10 @@ def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
     if not o or o.status != "paid": return None
     if db.scalar(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.reason.like(UNREVIEWED + "%"))): return None
     lines = list(db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.refundable.is_(True), OrderLine.status == "paid", OrderLine.code.not_like("credit_packs.%"))))
-    amount = sum(x.amount for x in lines)
+    from .routes_recon import LIVE, refunded_sum
+    amount = min(sum(x.amount for x in lines), o.amount - refunded_sum(db, o.id, LIVE))   # what other refunds of the order left
     if amount <= 0: return None
-    r = RR.Refund(order_id=o.id, amount=min(amount, o.amount), reason=f"{UNREVIEWED}: {reason.strip()}"[:200], requested_by="system:price_book")
+    r = RR.Refund(order_id=o.id, amount=amount, reason=f"{UNREVIEWED}: {reason.strip()}"[:200], requested_by="system:price_book")
     db.add(r); db.flush(); _SC.paid_back(db, o, r)
     audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {r.amount} unreviewed")
     return {"refundId": r.id, "amount": r.amount}

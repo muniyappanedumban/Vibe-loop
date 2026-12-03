@@ -282,6 +282,8 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     now = M.now_ms(); issues: list[dict] = []
     orders = db.scalars(select(M.Order).where(~M.Order.note.startswith("demo"))).all()
     processed: dict[str, int] = dict(db.execute(select(R.Refund.order_id, func.sum(R.Refund.amount)).where(R.Refund.status == "processed").group_by(R.Refund.order_id)).all())
+    from .models_ads import AdWalletEntry as W
+    taken = set(db.scalars(select(W.order_id).where(W.kind == "topup_back")))
     subs = set(db.scalars(select(M.Subscription.order_id).where(M.Subscription.order_id.is_not(None))))
     for o in orders:
         ref = processed.get(o.id, 0)
@@ -294,6 +296,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
             if o.fee < 0 or o.fee > o.amount: issues.append(_issue("bad_fee", "error", o.id, f"Fee {o.fee} outside 0..{o.amount}"))
             if o.kind == "subscription" and o.id not in subs: issues.append(_issue("subscription_missing", "error", o.id, "Paid subscription order has no subscription row"))
             if o.test_mode: issues.append(_issue("test_mode_paid", "info", o.id, "Paid in provider test mode — no real money"))
+        if o.kind == "ad_topup" and (ref or o.status == "chargeback") and o.id not in taken: issues.append(_issue("topup_refund_in_wallet", "error", o.id, "The money went back, but it is still in the ad wallet (from before this was taken out by itself)"))
         if ref > o.amount: issues.append(_issue("over_refunded", "error", o.id, f"Refunded {ref} > amount {o.amount}"))
         if o.status == "refunded" and ref < o.amount: issues.append(_issue("refund_status_mismatch", "error", o.id, f"Marked refunded but only {ref} of {o.amount} processed"))
         if o.status == "paid" and o.amount and ref >= o.amount: issues.append(_issue("refund_status_mismatch", "warn", o.id, "Fully refunded but still marked paid"))

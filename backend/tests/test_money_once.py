@@ -85,3 +85,25 @@ def test_backfill_books_nothing_that_is_booked(client, admin, topup):
         J.post(db, "lead_spend", [("advertiser_wallet", aid, 500), ("revenue_ads", None, -500)], idem="lead:mo1")
         J.on_ad_refund(db, aid, 300, "refund:mo2", "c", "test"); db.commit()
     n = client.post("/admin/journal/backfill", headers=admin).json(); assert n["adSpend"] == 0 and n["adRefunds"] == 0
+
+
+def test_an_outcome_is_not_refunded_after_its_campaign_was(client, admin, topup):
+    from app import ad_outcomes as AO
+    aid, _ = topup
+    with SessionLocal() as db:
+        db.add(A.Campaign(id="mo_o", type="profile_promotion", advertiser_id=aid, name="c", status="completed", pricing="cpm", budget=10000, spent=10000, start_at=1, end_at=2, placements=["feed"]))
+        db.add(AO.AdBillingEvent(id="mo_e", advertiser_id=aid, campaign_id="mo_o", kind="lead", ref="l", dedup_key="lead:mo", amount=6000, status="disputed")); db.commit()
+    assert client.post("/admin/campaigns/mo_o/refund", json={"amount": 9000, "reason": "invalid traffic", "idempotencyKey": "mo-outcome"}, headers=admin).status_code == 200
+    assert client.post("/admin/ads/billing-events/mo_e/decide", json={"action": "refund", "reason": "not a lead"}, headers=admin).json()["status"] == "refunded"
+    with SessionLocal() as db: assert db.scalar(select(func.sum(A.AdWalletEntry.amount)).where(A.AdWalletEntry.campaign_id == "mo_o", A.AdWalletEntry.kind == "refund")) == 10000
+
+def test_an_unreviewed_fee_returns_only_what_is_left(client):
+    with SessionLocal() as db:
+        o = M.Order(user_id="u4", kind="service", ref_id="q", amount=4900, provider="razorpay", status="paid"); db.add(o); db.flush()
+        db.add(PB.OrderLine(order_id=o.id, code="verification.organisation_review", name="Review", unit_price=4900, qty=1, amount=4900, refundable=True, status="paid")); db.add(R.Refund(order_id=o.id, amount=2000, reason="part", requested_by="x")); db.commit()
+        assert PB.refund_unreviewed(db, o.id, "nobody looked")["amount"] == 2900
+
+def test_an_old_refund_still_in_the_ad_wallet_is_listed(client, admin, topup):
+    _, oid = topup
+    with SessionLocal() as db: db.add(R.Refund(order_id=oid, amount=1000, reason="old", requested_by="x", status="processed")); db.commit()
+    assert [i for i in client.post("/admin/money/reconcile", headers=admin).json()["issues"] if i["kind"] == "topup_refund_in_wallet"]
