@@ -49,9 +49,10 @@ function Summary() {
 }
 function Rows({ q }: { q: string }) {
   const { Gate } = KIT; const r = useApi<Report>(`/admin/gst/report?${q}`);
+  const head = (t: string) => <tr key={t}><th colSpan={6} scope="colgroup">{t}</th></tr>;
   const line = (k: string, s: Sum) => <tr key={k}><td>{k}</td><td className="num">{s.count}</td><td className="num">{rs(s.taxable)}</td><td className="num">{rs(s.cgst)}</td><td className="num">{rs(s.sgst)}</td><td className="num">{rs(s.igst)}</td></tr>;
-  return <Gate rs={[r]}>{() => !r.data!.totals.count ? <p className="muted">No GST was recorded in these months.</p> : <div className="tablewrap"><table><thead><tr><th>From</th><th>Entries</th><th>Before tax</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>
-    {Object.entries(r.data!.bySource).map(([k, s]) => line(word(k), s))}{Object.entries(r.data!.byPlaceOfSupply).map(([k, s]) => line(`State code ${k}`, s))}{line('Total', r.data!.totals)}</tbody></table></div>}</Gate>;
+  return <Gate rs={[r]}>{() => !r.data!.totals.count ? <p className="muted">No GST was recorded in these months.</p> : <div className="tablewrap"><table><thead><tr><th /><th>Entries</th><th>Before tax</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>
+    {head('By source')}{Object.entries(r.data!.bySource).map(([k, s]) => line(word(k), s))}{head('The same, by state')}{Object.entries(r.data!.byPlaceOfSupply).map(([k, s]) => line(`State code ${k}`, s))}{line('Total', r.data!.totals)}</tbody></table><p className="muted small">GST on ads counts in the month its invoice was made.</p></div>}</Gate>;
 }
 
 function Invoices() {
@@ -60,12 +61,12 @@ function Invoices() {
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const make = () => run(async () => { const d = await api<{ issued: Inv[] }>(`/admin/ads/invoices/run?month=${month}`, { method: 'POST' }); setSure(false); setMsg(d.issued.length ? `${d.issued.length} made` : 'Nothing was missing'); r.reload(); });
   return <Card title="Invoices for ads" extra={<label className="small">Month <input type="month" value={month} onChange={e => { setMonth(e.target.value); setSure(false); setOpen(null); }} /></label>}>
-    {month && month < thisMonth() ? <div className="row">{sure ? <><span className="small">Invoices can't be deleted afterwards.</span><button className="btn sm" disabled={busy} onClick={make}>Make them</button><button className="btn sm ghost" onClick={() => setSure(false)}>Cancel</button></> : <button className="btn sm ghost" onClick={() => setSure(true)}>Make missing invoices</button>}</div> : null}
+    {month && month < thisMonth() ? <div className="row">{sure ? <><span className="small">They get today's GST details and rate, and can't be deleted afterwards.</span><button className="btn sm" disabled={busy} onClick={make}>Make them</button><button className="btn sm ghost" onClick={() => setSure(false)}>Cancel</button></> : <button className="btn sm ghost" onClick={() => setSure(true)}>Make missing invoices</button>}</div> : null}
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Gate rs={[r]}>{() => !r.data!.invoices.length ? <p className="muted">No invoices{month ? ' for this month' : ' yet'}.</p> : <div className="tablewrap"><table><thead><tr><th>Number</th><th>Month</th><th>Date</th><th>Before tax</th><th>GST</th><th>Total</th><th /></tr></thead><tbody>
       {r.data!.invoices.map(i => <tr key={i.id}><td>{i.number}<div className="muted small">{i.kind === 'credit_note' ? 'Credit note' : i.taxInvoice ? 'Tax invoice' : 'Invoice without GST'}</div>{open?.id === i.id ? <div className="small">{[open.buyer.name, open.buyer.address, open.buyer.gstin].filter(Boolean).join(' · ') || 'No buyer details'}</div> : null}</td>
         <td>{i.month}</td><td>{day(i.at)}</td><td className="num">{rs(i.taxable)}</td><td className="num">{rs(i.tax)}</td><td className="num">{rs(i.gross)}</td>
-        <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => open?.id === i.id ? setOpen(null) : run(async () => setOpen(await api<Full>(`/admin/ads/invoices/${i.id}`)))}>{open?.id === i.id ? 'Close' : 'Buyer'}</button></td></tr>)}</tbody></table></div>}</Gate></Card>;
+        <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => open?.id === i.id ? setOpen(null) : run(async () => setOpen(await api<Full>(`/admin/ads/invoices/${i.id}`)))}>{open?.id === i.id ? 'Close' : 'Buyer'}</button></td></tr>)}</tbody></table>{r.data!.invoices.length >= 500 ? <p className="muted small">Only the newest 500 are shown. Choose a month to see the others.</p> : null}</div>}</Gate></Card>;
 }
 
 export function TaxDesk() { return <div className="grid"><Details /><Summary /><Invoices /></div>; }
