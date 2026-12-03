@@ -57,6 +57,7 @@ import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
+import { AddonDesk } from './pages/AddonDesk';
 import { DisputesPage } from './pages/Disputes';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
@@ -123,6 +124,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['scan', 'Scan Queue'],
   ['incidents', 'Incidents'],
   ['extras', 'Extras'],
+  ['addondesk', 'Add-ons desk'],
   ['revenue', 'Revenue Pulse'],
   ['analytics', 'Pulse Analytics'],
   ['bi', 'Business Intel'],
@@ -278,6 +280,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   scan: 'moderation.read',
   incidents: 'moderation.read',
   extras: 'moderation.read',
+  addondesk: 'moderation.read',
   revenue: 'finance.read',
   announcements: 'content.read',
   promocentre: 'marketing.read',
@@ -2905,6 +2908,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   earn: EarnBooksPage,
   emoji: Emoji,
   extras: Extras,
+  addondesk: AddonDesk,
   features: Features,
   feedsearch: FeedSearch,
   finance: FinancePage,
