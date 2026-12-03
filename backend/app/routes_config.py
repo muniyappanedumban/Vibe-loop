@@ -84,7 +84,7 @@ def _snapshot(db: Session, layer_key: str, before, after, a: M.User, v: int, act
     for k in keys[:-HIST_KEEP]: db.delete(db.get(M.KV, (HIST_NS, k)))
 
 # Saved copies may be older than the rule that keeps a secret out of the settings, so they are hidden when read. The stored copy stays whole: a rollback uses it.
-SECRET = re.compile(r"(secret|passw(or)?d|credential|(private|api|access|auth|server)_?(key|token)|^token)s?$", re.I)
+SECRET = re.compile(r"(secret|passw(or)?d|credential|(private|api|access|auth|server|secret|signing|encryption|master|refresh|bot|bearer)_?(key|token)|^token)s?$", re.I)
 def hide_secrets(v):
     if isinstance(v, list): return [hide_secrets(x) for x in v]
     if not isinstance(v, dict): return v

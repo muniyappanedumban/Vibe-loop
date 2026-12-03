@@ -35,13 +35,13 @@ def test_history_hides_secrets_in_old_copies(client, admin):
     """R67: a copy saved before a value was kept out of the settings must not show it now. Switches and the app's own words stay readable."""
     from app.db import SessionLocal
     from app import models as M
-    old = {"rtc": {"iceServers": [{"urls": ["turn:x"], "credential": "s3cret-turn"}]}, "features": {"accessToken": True}, "x": {"apiKey": "k-123", "client_secret": ["k-456"]},
+    old = {"rtc": {"iceServers": [{"urls": ["turn:x"], "credential": "s3cret-turn"}]}, "features": {"accessToken": True}, "x": {"apiKey": "k-123", "client_secret": ["k-456"], "secretKey": "k-789", "publicKey": "pk-1"},
            "languages": {"strings": {"password": "Password"}}}
     with SessionLocal() as db:
         db.merge(M.KV(ns="config_hist", key="country:QY:1", value={"layer": "country:QY", "version": 1, "action": "put", "before": None, "after": old, "by": "@t", "at": 1})); db.commit()
     try:
         r = client.get("/admin/config/country:QY/history", headers=admin); x = r.json()[0]["after"]
-        assert not any(s in r.text for s in ("s3cret-turn", "k-123", "k-456")) and x["rtc"]["iceServers"][0]["urls"] == ["turn:x"]
+        assert not any(s in r.text for s in ("s3cret-turn", "k-123", "k-456", "k-789")) and x["rtc"]["iceServers"][0]["urls"] == ["turn:x"] and x["x"]["publicKey"] == "pk-1"
         assert x["features"]["accessToken"] is True and x["languages"]["strings"]["password"] == "Password" and r.json()[0]["before"] is None
         with SessionLocal() as db: assert db.get(M.KV, ("config_hist", "country:QY:1")).value["after"] == old      # a rollback still has all of it
     finally:
