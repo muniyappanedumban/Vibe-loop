@@ -24,6 +24,10 @@ from .v2common import user_json, blocked_between, prof
 
 router = APIRouter()
 
+def interest_names(db) -> list[str]:
+    from .interest_list import names
+    return names(db)
+
 STEPS = ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"]
 INTERESTS = ["Food", "Travel", "Comedy", "Music", "Art", "Finance", "Tech", "Sports", "Fitness", "Fashion",
              "Gaming", "Movies", "Books", "Education", "Nature", "Life"]
@@ -98,7 +102,7 @@ def _preset_of(u: M.User) -> str | None:
 def get_onboarding(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); s = u.social or {}; ob = s.get("onboarding") or {}
     return {"steps": _steps(db, u), "step": ob.get("step"), "done": bool(ob.get("doneAt")), "doneAt": ob.get("doneAt"),
-            "vibe": s.get("vibe"), "interests": s.get("interests") or [], "catalog": INTERESTS, "preset": _preset_of(u),
+            "vibe": s.get("vibe"), "interests": s.get("interests") or [], "catalog": interest_names(db), "preset": _preset_of(u),
             "quiz": [{"id": q["id"], "q": q["q"], "options": [{"id": o["id"], "label": o["label"]} for o in q["options"]]} for q in QUIZ],
             "presets": [{"id": k, "label": v["label"], "blurb": v["blurb"]} for k, v in PRESETS.items()]}
 
@@ -118,7 +122,7 @@ def quiz(b: QuizIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if len(picked) < 3: raise HTTPException(400, "Answer at least 3 questions")
     votes = Counter(o["vibe"] for o in picked if "vibe" in o)
     key = votes.most_common(1)[0][0] if votes else "chill"
-    ints = [i for i, _ in Counter(i for o in picked for i in o.get("interests", [])).most_common(6)]
+    offered = set(interest_names(db)); ints = [i for i, _ in Counter(i for o in picked for i in o.get("interests", []) if i in offered).most_common(6)]
     dial = {"friends": next((o["friends"] for o in picked if "friends" in o), 0.5), "hype": next((o["hype"] for o in picked if "hype" in o), 0.5)}
     vibe = {"key": key, "title": VIBES[key][0], "blurb": VIBES[key][1]}
     _social(u, vibe=vibe, vibeQuiz={"answers": b.answers, "at": M.now_ms()}); db.commit()
@@ -131,15 +135,15 @@ class InterestsIn(BaseModel):
 @router.put("/me/interests")
 def put_interests(b: InterestsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
-    canon = {i.lower(): i for i in INTERESTS}
+    canon = {i.lower(): i for i in [*((u.social or {}).get("interests") or []), *interest_names(db)]}      # what they have already stays theirs, also when staff took it off the list
     bad = [i for i in b.interests if i.lower() not in canon]
     if bad: raise HTTPException(400, f"Unknown interest: {', '.join(bad[:3])}")
     out = list(dict.fromkeys(canon[i.lower()] for i in b.interests))
     _social(u, interests=out); db.commit(); return {"interests": out}
 
 @router.get("/me/interests")
-def get_interests(u: M.User = Depends(current_user)):
-    return {"interests": (u.social or {}).get("interests") or [], "catalog": INTERESTS}
+def get_interests(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"interests": (u.social or {}).get("interests") or [], "catalog": interest_names(db)}
 
 
 class PresetIn(BaseModel):
