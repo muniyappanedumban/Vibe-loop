@@ -19,6 +19,7 @@ from ..adult import is_known_adult, may_meet, need_adult
 from ..security import current_user, require, audit
 from ..v2common import user_json
 from ..leaving import blocked_between
+from ..follow_only import Personal, personal_hidden
 
 router = APIRouter()
 from ..perms import perm
@@ -170,8 +171,7 @@ def photo_get(week: str | None = Query(None, pattern=r"^\d{4}-W\d{2}$"), u: M.Us
     entries = db.scalars(select(B4PhotoEntry).where(B4PhotoEntry.week == wk)).all()
     votes = dict(db.execute(select(B4PhotoVote.entry_id, func.count()).where(B4PhotoVote.week == wk).group_by(B4PhotoVote.entry_id)).all())
     mine = set(db.scalars(select(B4PhotoVote.entry_id).where(B4PhotoVote.week == wk, B4PhotoVote.user_id == u.id)))
-    from ..leaving import Away as blocked_ids   # asked about the people in hand
-    blocked = blocked_ids(db, u)
+    blocked = Personal(db, u)
     rows = sorted([e for e in entries if e.user_id not in blocked], key=lambda e: (-votes.get(e.id, 0), e.at))
     cap = on(db, u, "addons.glow.photoVotesPerWeek")
     return {"week": wk, "current": wk == cur, "theme": {"title": th.title, "hint": th.hint} if th else None,
@@ -211,7 +211,7 @@ def photo_vote(eid: str, u: M.User = Depends(current_user), db: Session = Depend
     if not e: raise HTTPException(404, "Entry not found")
     if e.week != week_of(): raise HTTPException(409, "Voting for that week has closed")
     if e.user_id == u.id: raise HTTPException(400, "You can't vote for your own photo")
-    if blocked_between(db, u.id, e.user_id): raise HTTPException(403, "You can't vote on this entry")
+    if personal_hidden(db, u.id, e.user_id): raise HTTPException(403, "You can't vote on this entry")
     v = db.scalar(select(B4PhotoVote).where(B4PhotoVote.entry_id == eid, B4PhotoVote.user_id == u.id))
     if v: db.delete(v); voted = False
     else:
@@ -435,15 +435,14 @@ def recipe_list(tab: str = Query("all", pattern=r"^(all|mine|saved)$"), q: str |
     if tab == "mine": s = s.where(B4Recipe.user_id == u.id)
     if tab == "saved": s = s.where(B4Recipe.id.in_(select(B4RecipeSave.recipe_id).where(B4RecipeSave.user_id == u.id)))
     if q and q.strip(): s = s.where(B4Recipe.title.ilike(f"%{q.strip()}%"))
-    from ..leaving import Away as blocked_ids   # asked about the people in hand
-    blocked = blocked_ids(db, u)
+    blocked = Personal(db, u)
     return [recipe_json(db, r, u) for r in db.scalars(s.order_by(B4Recipe.at.desc()).limit(60)) if r.user_id not in blocked]
 
 @router.get("/addons/b4/recipes/{rid}")
 def recipe_get(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.recipeBox", "Recipe Box")
     r = db.get(B4Recipe, rid)
-    if not r or blocked_between(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
+    if not r or personal_hidden(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
     return recipe_json(db, r, u, True)
 
 class RecipeIn(BaseModel):
@@ -469,7 +468,7 @@ def recipe_delete(rid: str, u: M.User = Depends(current_user), db: Session = Dep
 def recipe_save(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.recipeBox", "Recipe Box")
     r = db.get(B4Recipe, rid)
-    if not r or blocked_between(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
+    if not r or personal_hidden(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
     if r.user_id == u.id: raise HTTPException(400, "It's already in your box")
     if s := db.get(B4RecipeSave, (rid, u.id)): db.delete(s)
     else: db.add(B4RecipeSave(recipe_id=rid, user_id=u.id))
@@ -479,7 +478,7 @@ def recipe_save(rid: str, u: M.User = Depends(current_user), db: Session = Depen
 def recipe_cooked(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.recipeBox", "Recipe Box")
     r = db.get(B4Recipe, rid)
-    if not r or blocked_between(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
+    if not r or personal_hidden(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
     if db.scalar(select(B4RecipeCook).where(B4RecipeCook.recipe_id == rid, B4RecipeCook.user_id == u.id, B4RecipeCook.at > M.now_ms() - DAY)):
         raise HTTPException(429, "You already logged this one today")
     db.add(B4RecipeCook(recipe_id=rid, user_id=u.id)); db.commit()
