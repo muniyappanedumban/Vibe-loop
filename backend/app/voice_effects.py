@@ -3,6 +3,7 @@ Made once, when the video is rendered; the length stays the same. It is fun, not
 Nobody else hears the original (vibeloop5): the post waits like a scheduled one (publish_at = HOLD) until it is rendered, its own file is never made public, and only the rendered one is shown. If the render
 fails it keeps waiting; the author is told and may publish it without the effect (POST /posts/{id}/voice-off)."""
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -60,9 +61,10 @@ def voice_off(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_trust import assert_not_restricted
     from .v2common import publishing_open
     publishing_open(db); assert_not_restricted(u)
-    job = db.get(M.KV, (R.NS, pid[:40]), with_for_update=True, populate_existing=True); p = db.get(M.Post, pid[:40], populate_existing=True)
+    job = db.scalar(select(M.KV).where(M.KV.ns == R.NS, M.KV.key == pid[:40]).with_for_update(skip_locked=True).execution_options(populate_existing=True))      # the worker keeps it locked for the whole render: never wait for it
+    p = db.get(M.Post, pid[:40], populate_existing=True)
     if not p or p.author_id != u.id or p.hidden or not waiting(p): raise HTTPException(404, "Post not found")
-    if job and job.value.get("status") in ("queued", "running"): raise HTTPException(409, "The voice effect is still being made")
+    if not job or job.value.get("status") in ("queued", "running"): raise HTTPException(409, "The voice effect is still being made")
     e = dict(p.edit); wish = e.pop("goLive", None); e.pop("voice"); p.edit = e; release(p, wish); R.enqueue(db, p, u)
     audit(db, u.handle, "post.voice_off", p.id); db.commit()
     from .serial import post_json

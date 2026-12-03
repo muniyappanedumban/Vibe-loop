@@ -168,7 +168,9 @@ def publish_now(pid: str, u: M.User = Depends(current_user), db: Session = Depen
 def cancel_scheduled(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Cancel = discard the scheduled post (it was never seen by anyone)."""
     p = _mine(db, pid, u)
-    p.hidden = True; p.publish_at = None; audit(db, u.handle, "post.schedule_cancel", p.id); db.commit(); return {"ok": True}
+    from .voice_effects import waiting
+    if not waiting(p): p.publish_at = None      # one that waits for its voice effect keeps waiting, also if staff show it again
+    p.hidden = True; audit(db, u.handle, "post.schedule_cancel", p.id); db.commit(); return {"ok": True}
 
 
 @router.get("/admin/scheduled-posts")

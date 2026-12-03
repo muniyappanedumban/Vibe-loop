@@ -84,3 +84,20 @@ def test_refused_when_it_cannot_be_made(client, riya, ready, clip, monkeypatch):
     assert client.post("/posts", headers=riya, json={"kind": "motion", "text": "x", "mediaUrl": url}).status_code == 200 and new(mediaUrl=url) == 400      # others can open this one already
     with monkeypatch.context() as m: m.setattr(R, "FFMPEG", None); assert new() == 403
     monkeypatch.setitem(V.BASE["features"], "voiceEffects", False); __import__("app.cache", fromlist=["cache"]).cache.clear(); assert new() == 403
+
+def test_cancelled_and_shown_again_by_staff_it_still_waits(client, riya, ready):
+    from app import models as M
+    from app.db import SessionLocal
+    pid, src = ready; assert client.delete(f"/posts/{pid}/schedule", headers=riya).status_code == 200; R.run_pending()
+    with SessionLocal() as db: db.get(M.Post, pid).hidden = False; db.commit()      # an appeal or a copyright notice was reversed
+    assert not seen(client, pid) and closed(src)
+
+def test_publishing_without_the_effect_never_waits_for_the_worker(client, riya, ready):
+    import time
+    from app import models as M
+    from app.db import SessionLocal, engine
+    if engine.dialect.name != "postgresql": pytest.skip("row locks need Postgres")
+    pid, _ = ready
+    with SessionLocal() as db:
+        db.get(M.KV, (R.NS, pid), with_for_update=True); t = time.monotonic()
+        assert client.post(f"/posts/{pid}/voice-off", headers=riya).status_code == 409 and time.monotonic() - t < 5; db.rollback()
