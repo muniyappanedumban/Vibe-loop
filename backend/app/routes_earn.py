@@ -21,7 +21,9 @@ router.include_router(_CD.router)
 FIN = perm("finance")
 DAY = 86_400_000
 PERIOD = 30 * DAY
-EARN_DEFAULTS = {"gifts": True, "memberships": False, "requireApproval": True, "maxGiftSpendPerDay": 500000, "maxTiersPerCreator": 3}
+EARN_DEFAULTS = {"gifts": True, "memberships": False, "requireApproval": True, "maxGiftSpendPerDay": 500000, "maxTiersPerCreator": 3,
+                 "tierMin": 1000, "tierMax": 10_000_000}      # what a creator may charge a month, in paise (R132): a change waits for a second finance person
+TIER_LIMITS = ("tierMin", "tierMax")
 
 
 def earn_settings(db: Session) -> dict:
@@ -161,6 +163,13 @@ def my_tiers(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     cnt = dict(db.execute(select(E.Membership.tier_id, func.count()).where(E.Membership.creator_id == u.id, E.Membership.status == "active").group_by(E.Membership.tier_id)).all())
     return [tier_json(t, cnt.get(t.id, 0)) for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == u.id).order_by(E.MembershipTier.price))]
 
+def tier_price(s: dict, price: int) -> None:
+    if not s["tierMin"] <= price <= s["tierMax"]: raise HTTPException(400, f"A membership costs ₹{s['tierMin'] / 100:g} to ₹{s['tierMax'] / 100:g} a month")
+
+@router.get("/earn/tier-limits")
+def tier_limits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = earn_settings(db); return {k: s[k] for k in TIER_LIMITS}
+
 @router.post("/me/earn/tiers")
 def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
@@ -170,6 +179,7 @@ def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depe
     from .trust import start_activity; start_activity(db, u, "paid_communities")
     if (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")
+    tier_price(s, b.price)
     t = E.MembershipTier(creator_id=u.id, name=b.name.strip(), price=b.price, perks=[p.strip()[:80] for p in b.perks if p.strip()], active=b.active)
     db.add(t); audit(db, u.handle, "tier.create", f"{t.name} {t.price}"); db.commit(); return tier_json(t)
 
@@ -182,6 +192,7 @@ def edit_tier(tid: str, b: TierIn, u: M.User = Depends(current_user), db: Sessio
     if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
     if b.active and not t.active and (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")   # re-activating can't get round the cap
+    if b.price != t.price or (b.active and not t.active): tier_price(s, b.price)      # an older price outside the limits stays until it is changed or put on sale again
     before = f"{t.name} {t.price} {'on' if t.active else 'off'}"
     t.name, t.perks, t.active = b.name.strip(), [p.strip()[:80] for p in b.perks if p.strip()], b.active
     t.price = b.price  # existing members keep paying what they joined at until they renew
@@ -290,9 +301,28 @@ def my_tips(direction: Literal["sent", "received"] = "received", u: M.User = Dep
 @router.get("/admin/earn/settings")
 def get_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return earn_settings(db)
 
+def check_limits(s: dict) -> dict:
+    lo, hi = s["tierMin"], s["tierMax"]
+    if any(type(x) is not int for x in (lo, hi)) or not 1000 <= lo <= hi <= 10_000_000: raise HTTPException(400, "Price limits are in paise: ₹10 to ₹1,00,000, the lowest first")
+    return {"tierMin": lo, "tierMax": hi}
+
+def set_limits(db: Session, p: dict, by: M.User) -> dict:
+    """Onto the settings as they are now: whatever else changed while this waited stays."""
+    from .kvutil import kv_lock
+    r = kv_lock(db, "earn", "settings"); r.value = {**(r.value or {}), **check_limits(p)}
+    audit(db, by.handle, "earn.tier_limits", f"{p['tierMin']}-{p['tierMax']}"); db.commit(); return earn_settings(db)
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("earn.tierLimits")(set_limits)
+
 @router.put("/admin/earn/settings")
 def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s = earn_settings(db)
+    if set(b) & set(TIER_LIMITS):
+        if set(b) - set(TIER_LIMITS): raise HTTPException(400, "Change the price limits on their own: they wait for a second person")
+        new = check_limits({**s, **b}); from . import makerchecker as MC
+        if (r := MC.gate(db, a, "fee", "earn.tierLimits", new, summary=f"Membership price limits: ₹{new['tierMin'] / 100:g} to ₹{new['tierMax'] / 100:g}", always=True)): return r
+        return set_limits(db, new, a)
     for k, v in b.items():
         if k in ("gifts", "memberships", "requireApproval"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
