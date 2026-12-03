@@ -25,7 +25,7 @@ export function dressed<T extends Theme | null>(t: T): T {
 }
 export const design = () => current;
 export async function loadDesign() { try { const v = await AsyncStorage.getItem(KEY); choice = v === 'current' || DESIGN_NAMES.includes(v as DesignName) ? v as DesignName | 'current' : null; } catch {} return choice; }
-export async function setDesign(n: DesignName | 'current') { if (n === (current ?? 'current')) return; await AsyncStorage.setItem(KEY, n); choice = n; reload(); }
+export async function setDesign(n: DesignName | 'current', restart = true) { if (n === (current ?? 'current')) return; await AsyncStorage.setItem(KEY, n); choice = n; if (restart) reload(); }
 function reload() {
   const { Platform, DevSettings } = require('react-native');
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
