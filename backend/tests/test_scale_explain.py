@@ -50,3 +50,20 @@ def test_the_check_can_fail(client):
         c.execute(text("SET LOCAL enable_seqscan = off"))
         plan = "\n".join(r[0] for r in c.execute(text("EXPLAIN SELECT id FROM posts WHERE kind = 'thought' AND hidden = true")))
     assert "Seq Scan on posts" in plan and "ix_posts" not in plan, plan
+
+
+@pytest.mark.parametrize("field,value", [("owner", "u1"), ("status", "queued")])
+def test_studio_jobs_use_their_partial_indexes_with_the_apps_own_parameters(client, field, value):
+    """The app's real statement, planned without knowing the parameter values (the worst case: a prepared statement's generic plan)."""
+    from sqlalchemy import select
+    from app import models as M, studio_jobs as SJ
+    from app.kvutil import kv_ms
+    q = select(M.KV).where(*SJ._where(field, value)).order_by(kv_ms("at").desc()).limit(100).compile(dialect=engine.dialect)
+    names = list(q.params); sql = str(q) % {n: f"${i + 1}" for i, n in enumerate(names)}
+    vals = ", ".join(str(v) if isinstance(v, int) else "'" + v + "'" for v in q.params.values())
+    with engine.connect() as c:
+        c.exec_driver_sql("SET LOCAL enable_seqscan = off"); c.exec_driver_sql("SET LOCAL plan_cache_mode = force_generic_plan")
+        c.exec_driver_sql("PREPARE vl_studio AS " + sql)
+        try: plan = "\n".join(r[0] for r in c.exec_driver_sql(f"EXPLAIN EXECUTE vl_studio({vals})"))
+        finally: c.exec_driver_sql("DEALLOCATE vl_studio")
+    assert f"ix_kv_studiojob_{field}" in plan, plan

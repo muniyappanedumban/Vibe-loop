@@ -74,3 +74,25 @@ def test_hand_raise_and_call_chat(client, riya):
         w4.send_json({"type": "call.group.chat", "callId": cid, "text": "sneaky"})   # rung but not in the call
         assert recv_until(w4, "error")["code"] == "bad_state"
         for w in (w1, r): w.send_json({"type": "call.group.leave", "callId": cid}); recv_until(w, "call.group.left")
+
+
+def test_removed_from_the_group_is_out_of_its_live_call(client, riya):
+    """Audit B/15: their app is told, the others drop the connection, nothing is relayed to them, and they can't come back in."""
+    a1, a4 = u(client, "u1"), u(client, "u4")
+    with SessionLocal() as db: c = db.get(M.Conv, "cv_weekend"); members, state, by = list(c.members), dict(c.state or {}), c.created_by
+    with SessionLocal() as db:
+        c = db.get(M.Conv, "cv_weekend"); c.state = {**(c.state or {}), "_g": {"owner": "usr_riya", "admins": []}}; db.commit()
+    try:
+        with _ws(client, riya) as r, _ws(client, a1) as w1, _ws(client, a4) as w4:
+            r.send_json({"type": "call.group.start", "convId": "cv_weekend", "media": "audio"}); cid = recv_until(r, "call.group.state")["callId"]
+            for w in (w1, w4): w.send_json({"type": "call.group.join", "callId": cid}); recv_until(w, "call.group.state")
+            assert client.delete("/conv/cv_weekend/members/u1", headers=riya).status_code == 200
+            assert recv_until(w1, "call.group.removed")["callId"] == cid
+            assert recv_until(w4, "call.group.left")["userId"] == "u1"
+            r.send_json({"type": "call.group.signal", "callId": cid, "to": "u1", "kind": "ice", "candidate": {}}); assert recv_until(r, "error")["code"] == "not_found"
+            w1.send_json({"type": "call.group.join", "callId": cid}); assert recv_until(w1, "error")["code"] == "not_found"
+            assert {p["id"] for p in client.get("/calls/group/active?convId=cv_weekend", headers=riya).json()["call"]["participants"]} == {"usr_riya", "u4"}
+            assert client.post("/conv/cv_weekend/leave", headers=a4).status_code == 200; assert recv_until(r, "call.group.left")["userId"] == "u4"      # leaving the group too
+            r.send_json({"type": "call.group.leave", "callId": cid}); recv_until(r, "call.group.left")
+    finally:
+        with SessionLocal() as db: c = db.get(M.Conv, "cv_weekend"); c.members, c.state, c.created_by = members, state, by; db.commit()

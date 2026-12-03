@@ -27,7 +27,6 @@ from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
 from . import models as M
 from . import models_ads as A
-from .config import JWT_SECRET
 from .security import current_user, audit
 
 from .ratelimit import ip_limit as _ip_limit   # security O3
@@ -72,10 +71,11 @@ def _save_keys(db: Session, adv_id: str, v: dict): db.merge(M.KV(ns="adMeasure",
 
 def _sha(s: str) -> str: return hashlib.sha256(s.encode()).hexdigest()
 
-def _box(adv_id: str):
-    """Each advertiser has a key of its own: what one was given is noise for every other."""
+def _box(adv_id: str, legacy: bool = False):
+    """Each advertiser has a key of its own: what one was given is noise for every other. legacy: the old JWT-derived key (rollover only)."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    return AESGCM(hmac.new(JWT_SECRET.encode(), b"adclick:v1:" + adv_id.encode(), hashlib.sha256).digest())
+    from .hmac_keys import subkey, legacy_secret
+    return AESGCM(hmac.new(legacy_secret(), b"adclick:v1:" + adv_id.encode(), hashlib.sha256).digest() if legacy else subkey("ads.clickbox:" + adv_id))
 
 def click_id(uid: str, cid: str, at: int, adv_id: str) -> str:
     """What the advertiser's website gets: sealed and different each time, so it says neither who it is nor that two clicks are the same person. Good for the click window."""
@@ -86,10 +86,18 @@ def parse_click(v: str | None, adv_id: str | None = None) -> tuple[str, str, int
     """(person, campaign, time); None for what is forged, another advertiser's, or older than the click window. Ids from before (readable, signed) still count until theirs is over."""
     try:
         if (v or "").startswith("v2."):
-            raw = base64.urlsafe_b64decode(v[3:] + "=" * (-len(v[3:]) % 4)); uid, cid, at = _box(adv_id or "").decrypt(raw[:12], raw[12:], b"vlclid").decode().split("|")
+            raw = base64.urlsafe_b64decode(v[3:] + "=" * (-len(v[3:]) % 4))
+            from .hmac_keys import legacy_ok
+            try: plain = _box(adv_id or "").decrypt(raw[:12], raw[12:], b"vlclid")
+            except Exception:
+                if not legacy_ok(): raise
+                plain = _box(adv_id or "", legacy=True).decrypt(raw[:12], raw[12:], b"vlclid")
+            uid, cid, at = plain.decode().split("|")
         else:
             uid, cid, at, mac = (v or "").split(".")
-            if not hmac.compare_digest(mac, hmac.new(JWT_SECRET.encode(), f"vlclid:{uid}.{cid}.{at}".encode(), hashlib.sha256).hexdigest()[:20]): return None
+            from .hmac_keys import mac as _mac, legacy_ok, legacy_secret
+            msg = f"vlclid:{uid}.{cid}.{at}".encode()
+            if not (hmac.compare_digest(mac, _mac("ads.click", msg, 20)) or (legacy_ok() and hmac.compare_digest(mac, hmac.new(legacy_secret(), msg, hashlib.sha256).hexdigest()[:20]))): return None
         at = int(at); return (uid, cid, at) if M.now_ms() - CLICK_WINDOW <= at <= M.now_ms() + 300_000 else None
     except Exception: return None
 
@@ -190,7 +198,8 @@ class AppEventIn(BaseModel):
 def _app_event(u: M.User, eid: str) -> str:
     """The key that makes an event count once per person. It names nobody: keyed with the server's secret, so nobody can work it out from a list of accounts.
     After the server's secret is changed an event from before it can be counted once more."""
-    key = hmac.new(JWT_SECRET.encode(), b"adconv:v1", hashlib.sha256).digest()   # a key of its own, not the one that signs sign-ins
+    from .hmac_keys import subkey
+    key = subkey("ads.convdedupe")   # its own sub-key of HMAC_ROOT_KEY (rollover: an event from before the switch may count once more, as the note says)
     return "app:-:" + hmac.new(key, f"{u.id}:{eid}".encode(), hashlib.sha256).hexdigest()[:40]
 
 def own_rows(uid: str):

@@ -1,0 +1,63 @@
+"""R142: the Studio FFmpeg engine. Runs only where STUDIO_FFMPEG points at a binary (the owner's LGPL build); skipped elsewhere."""
+import os, subprocess
+import pytest
+from app import models as M, studio_jobs as SJ, studio_ffmpeg as SF
+from app.config_resolver import BASE
+from app.db import SessionLocal
+
+FF = os.environ.get("STUDIO_FFMPEG") or os.path.expanduser("~/Desktop/vibeloop/models/ffmpeg-lgpl/bin/ffmpeg")
+pytestmark = pytest.mark.skipif(not os.path.isfile(FF), reason="no FFmpeg binary here")
+
+
+@pytest.fixture(autouse=True)
+def engine(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    monkeypatch.setenv("STUDIO_FFMPEG", FF); SF.encoders.cache_clear()
+    monkeypatch.setitem(BASE["features"], "studioJobs", True); monkeypatch.setitem(BASE, "exports", {"hdPaid": False, "uhdPaid": False})
+    monkeypatch.setitem(SJ.ENGINE, "fn", SF.run); monkeypatch.setitem(SJ.ENGINE, "name", "ffmpeg"); cache.clear()
+
+
+def clip(sec=4):
+    from app.render import media_dir
+    mid = M.nid("m")[:20].replace("_", ""); path = os.path.join(media_dir(), f"{mid}.mp4")
+    subprocess.run([FF, "-hide_banner", "-y", "-f", "lavfi", "-i", f"testsrc=size=640x360:rate=25:duration={sec}", "-f", "lavfi", "-i", f"sine=duration={sec}",
+                    "-c:v", "mpeg4", "-c:a", "aac", "-shortest", path], capture_output=True, check=True, timeout=60)
+    with SessionLocal() as db: db.add(M.MediaFile(id=mid, owner_id="usr_riya", mime="video/mp4", size=os.path.getsize(path), kind="video", duration_sec=sec, public=False, scan_status="clean")); db.commit()
+    return f"/media/{mid}.mp4"
+
+
+def test_formats_come_from_the_binary():
+    assert SF.can_make("mp4", "video") and SF.can_make("aac", "audio") and SF.can_make("wav", "audio")
+    assert not SF.can_make("webm", "video")                      # no VP8/VP9 encoder in the LGPL build
+    if "libmp3lame" not in SF.encoders(FF): assert not SF.can_make("mp3", "audio")
+
+
+def test_export_cut_and_convert_make_real_files(client, riya):
+    src = clip()
+    jobs = [client.post("/studio/jobs", headers=riya, json=b).json()["id"] for b in (
+        {"type": "export", "src": src, "quality": "480p", "format": "mp4"},
+        {"type": "cut_video", "src": src, "start": 1, "end": 3, "format": "mp4", "quality": "480p"},
+        {"type": "convert_audio", "src": src, "format": "aac", "bitrate": 128})]
+    assert client.post("/studio/jobs", headers=riya, json={"type": "export", "src": src, "quality": "480p", "format": "webm"}).status_code == 400
+    with SessionLocal() as db: SJ.run_once(db, limit=10)
+    from app.render import media_dir
+    for jid in jobs:
+        j = client.get(f"/studio/jobs/{jid}", headers=riya).json(); assert j["status"] == "done", j
+        out = os.path.join(media_dir(), j["out"].split("/")[-1]); assert os.path.getsize(out) > 1000
+        with SessionLocal() as db: mf = db.get(M.MediaFile, j["out"][7:].split(".")[0]); assert mf.owner_id == "usr_riya" and not mf.public
+    probe = subprocess.run([os.path.join(os.path.dirname(FF), "ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                            os.path.join(media_dir(), client.get(f"/studio/jobs/{jobs[1]}", headers=riya).json()["out"].split("/")[-1])], capture_output=True, text=True).stdout
+    assert 1.5 <= float(probe.strip()) <= 2.6                         # the cut is the asked 2 seconds
+
+
+def test_a_playlist_dressed_as_a_video_is_never_followed():
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        real = os.path.join(d, "other.ts"); bad = os.path.join(d, "x.mp4"); out = os.path.join(d, "out.mp4")
+        subprocess.run([FF, "-hide_banner", "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25:duration=1", "-c:v", "mpeg4", "-f", "mpegts", real], capture_output=True, check=True, timeout=60)
+        open(bad, "w").write(f"#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n{real}\n#EXT-X-ENDLIST\n")
+        job = {"type": "export", "params": {"format": "mp4", "quality": "480p"}}
+        r = subprocess.run(SF._cmd(FF, bad, out, job), capture_output=True, text=True, timeout=60)
+        assert r.returncode != 0 and not (os.path.exists(out) and os.path.getsize(out)), r.stderr[-300:]

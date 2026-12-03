@@ -81,7 +81,7 @@ SlidingWindowLimiter = MemoryBackend  # backwards-compatible name
 
 # ---------- auth buckets: identifier + IP, 15-minute window ----------
 WINDOW = 15 * 60
-LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "device_code": 30, "handle_check": 30,
+LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "device_code": 30, "handle_check": 30, "sound_clip": 30,
           "session_end": 60, "session_end_one": 6}   # many phones share one address; a refused one is tried again later
 
 def _deny(retry: int):
@@ -118,6 +118,7 @@ WRITE_LIMITS = {
     "game_move":      (80, 800, 60),      # R77 turn moves (vs computer: each one costs a search)
     "game_match":     (30, 300, 600),     # R77 matchmaking requests
     "search_click":   (30, 300, 86400),   # R71 search clicks: 30 a day per person count at most
+    "report_repeat":  (120, 1200, 3600),  # the same report sent again (POST /speakup with an id): not a new one, still not an open door
     "report":         (20, 200, 3600),
     "ad_estimate":    (10, 100, 600),     # R113: a reach estimate can count many accounts (vibeloop2 MED); cached 10 min per targeting
     "assistant":      (60, 600, 3600),
@@ -132,6 +133,10 @@ WRITE_LIMITS = {
     "promo_event":    (300, 30000, 3600),
     "fee_quote":      (60, 600, 3600),     # GET /money/fee-quote: rates may be per creator; no bulk reading of every creator's rate  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
     "link_preview":   (30, 300, 60),       # GET /link-preview: each miss fetches a page (cached a day after)
+    "sealed_keys":    (20, 200, 3600),     # R23 (b): POST /keys/upload (device keys, one-time keys): a phone tops up a few times an hour
+    "sealed_query":   (120, 1200, 600),    # R23 (b): POST /keys/query (device lists of people one shares a chat with)
+    "sealed_claim":   (120, 1200, 3600),   # R23 (b): POST /keys/claim (plus the per-device 5 an hour inside)
+    "sealed_send":    (120, 1200, 60),     # R23 (b): PUT /sendToDevice (key shares to group members' devices)
     "chat_export":    (3, 30, 3600),     # R21 chat PDF export: 3 per person per hour  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
 }
 
@@ -158,7 +163,7 @@ def rate_range(bucket: str) -> tuple[tuple[int, int], tuple[int, int]]:
     per person d/10 .. d*10, per IP d/10 .. d*100 (shared IPs). Reports and game ticks never go below the default: reporting harm is never made harder, and live games need their tick rate."""
     if bucket == "react" or bucket == "edge": return (10, 100_000), (100, 10_000_000)      # as set when these keys were made (vibeloop8)
     pu, pi, _ = WRITE_LIMITS[bucket]
-    keep = bucket in ("report", "game_tick")      # never below the default: reporting harm; live games need ~20 ticks a second (vibeloop5)
+    keep = bucket in ("report", "report_repeat", "game_tick")      # never below the default: reporting harm; live games need ~20 ticks a second (vibeloop5)
     return ((pu if keep else max(1, pu // 10), pu * 10), (pi if keep else max(1, pi // 10), pi * 100))
 
 

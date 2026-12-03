@@ -63,7 +63,8 @@ def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
             to = f"{bare_handle(identifier)[:1] or 'x'}***@{FAKE_DOMAINS[hsh[0] % len(FAKE_DOMAINS)]}"
     db.commit()
     if u: deliver(db, u, code, mail)
-    return sent_shape(to, code)
+    from .demo_codes import shown
+    return sent_shape(to, shown(db, u, code))
 
 def deliver(db: Session, u: M.User, code: str, to: str | None = None):
     """Email the code via MSG91 when the admin configured + enabled it; otherwise the demo code path (DEMO_OTP) is all there is."""
@@ -226,6 +227,7 @@ class ProfilePatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60); social_bio: str | None = Field(default=None, max_length=300)
     chat_bio: str | None = Field(default=None, max_length=140); hidden: bool | None = None
     who_can_message: Literal["everyone", "friends", "nobody"] | None = None; ghost_hours: bool | None = None; focus_social_muted: bool | None = None
+    sound_clips: bool | None = None      # my own switch for cropping sounds (Soundlab)
     social_private: bool | None = None; chat_read_receipts: bool | None = None; mood: int | None = Field(default=None, ge=0, le=10000)
     country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$"); lang: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
     # v4

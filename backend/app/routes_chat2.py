@@ -65,7 +65,7 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
             item["links"] = URL_RE.findall(m.text or "")[:5]; item["text"] = (m.text or "")[:200]
             if not item["links"]: continue
         else:
-            item["attachment"] = signed_attachment({k: (m.attachment or {}).get(k) for k in ("url", "name", "size", "mime", "kind", "durationSec")}); item["caption"] = (m.text or "")[:200]
+            item["attachment"] = signed_attachment({k: (m.attachment or {}).get(k) for k in ("url", "name", "size", "mime", "kind", "durationSec")}, db=db, viewer=u.id, conv=c); item["caption"] = (m.text or "")[:200]
         out.append(item)
     # the cursor is the last row looked at, shown or not; nextId is for apps that page by (at, id)
     return {"items": out, "next": rows[-1].at if more else None, "nextId": rows[-1].id if more else None}

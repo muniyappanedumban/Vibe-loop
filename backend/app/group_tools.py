@@ -92,7 +92,7 @@ def files(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.attachment.is_not(None), M.ChatMsg.enc.is_(None),  # noqa: E712
                                               M.ChatMsg.kind.not_in(("snap", "viewonce")), live_filter(now_ms()))
                       .order_by(M.ChatMsg.at.desc()).limit(200)).all()
-    return {"items": [{"messageId": m.id, "sender": m.sender, "at": m.at, "attachment": signed_attachment(m.attachment)} for m in rows
+    return {"items": [{"messageId": m.id, "sender": m.sender, "at": m.at, "attachment": signed_attachment(m.attachment, db=db, viewer=u.id, conv=c)} for m in rows
                       if m.id not in hidden and not (m.attachment or {}).get("viewOnce")]}
 
 @router.get("/conv/{cid}/group/modlog")

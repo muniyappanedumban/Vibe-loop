@@ -1,5 +1,5 @@
 import time, uuid
-from sqlalchemy import LargeBinary, Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
+from sqlalchemy import event, text as sql_text, LargeBinary, Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 from .user_json import Clean
@@ -14,12 +14,14 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    short_id: Mapped[str | None] = mapped_column(String(5), nullable=True)   # R138 A: the 5-character public ID (short_id.py); NULL until features.short_id
     # R113 (pii.py): email/phone encrypted at rest + a keyed blind index for exact lookups. Written with every change of email/phone (dual
     # write); read only while security.piiEncrypted is on. The plain columns stay until the owner says otherwise (never dropped by code).
     email_enc: Mapped[str | None] = mapped_column(Text, nullable=True); email_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     phone_enc: Mapped[str | None] = mapped_column(Text, nullable=True); phone_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True)
     __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),
-                      Index("uq_users_phone_bidx", "phone_bidx", unique=True, postgresql_where=text("phone_bidx IS NOT NULL")))
+                      Index("uq_users_phone_bidx", "phone_bidx", unique=True, postgresql_where=text("phone_bidx IS NOT NULL")),
+                      Index("uq_users_short_id", "short_id", unique=True, postgresql_where=text("short_id IS NOT NULL")))
     handle: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(300))
@@ -349,7 +351,14 @@ class ChatMsg(Base):
     opened_by: Mapped[list] = mapped_column(JSON, default=list)
     attachment: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v4 kind=file {url,name,size,mime,kind}
     enc: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v6 E2EE {v,nonce,box,senderKey} — opaque, never logged
-    __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"),)
+    # P02/P18: {"fwd": how often it was passed on (a count, never by whom), "hist": the last 5 earlier texts [{t, at}]}; goes with the text (_no_meta)
+    meta: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"), Index("ix_chat_messages_meta_sender", "sender", postgresql_where=sql_text("meta IS NOT NULL")))
+
+@event.listens_for(ChatMsg.deleted, "set")
+def _no_meta(m, value, old, initiator):
+    """Whoever takes a message away (its writer, a group admin, staff) takes its earlier texts too."""
+    if value: m.meta = None
 
 class Status(Base):
     __tablename__ = "statuses"
@@ -636,6 +645,8 @@ def _trgm(table, name: str, expr: str):
     ).execute_if(dialect="postgresql"))
 _trgm(User.__table__, "ix_users_handle_trgm", "lower(handle)"); _trgm(User.__table__, "ix_users_name_trgm", "lower(name)")
 _trgm(Post.__table__, "ix_posts_text_trgm", "lower(text)"); _trgm(Town.__table__, "ix_towns_name_trgm", "lower(name)")
+for _f in ("owner", "status"):   # Studio jobs (migration d6f8b0c2e4a5)
+    event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_studiojob_{_f} ON kv ((value ->> '{_f}')) WHERE ns = 'studiojob'").execute_if(dialect="postgresql"))
 
 def has_member(col, uid: str):
     """SQL filter: JSON member list contains uid (uses the GIN index above)."""

@@ -90,10 +90,10 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
     t = AC.today()
     by_state = dict(db.execute(select(M.User.state, func.count(func.distinct(AC.ActiveDay.user_id))).join(M.User, M.User.id == AC.ActiveDay.user_id)
                                .where(AC.ActiveDay.day >= AC.day_add(t, -days + 1)).group_by(M.User.state)).all())
-    other = sum(n for s, n in by_state.items() if n < K_MIN or not s)
+    from .small_groups import folded   # R114 port (7739831b9): one rule for every place that counts people by place
     people = {"activeToday": AC.distinct_between(db, t, t), "activeInWindow": AC.distinct_between(db, AC.day_add(t, -days + 1), t),
               "verified": "see /admin/bi/overview (verified accounts, EM-22-007)",
-              "byState": {**{s: n for s, n in by_state.items() if s and n >= K_MIN}, **({"other": other} if other else {})}}
+              "byState": folded(by_state)}
     hush_people = db.scalar(select(func.count(func.distinct(M.ChatMsg.sender))).where(M.ChatMsg.at >= since, M.ChatMsg.at <= M.now_ms())) or 0
     glow_people = db.scalar(select(func.count(func.distinct(M.Post.author_id))).where(M.Post.at >= since)) or 0
     ev = _sum_kv(db, "events", dl); ss = _sum_kv(db, "sessions", dl)

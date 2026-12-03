@@ -13,7 +13,7 @@ the server never sees private keys or plaintext. Admin switch: features.sealed (
 import json
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, BigInteger, Boolean, Integer, ForeignKey, JSON, Index, UniqueConstraint, select, update, func, or_
+from sqlalchemy import event, String, Text, BigInteger, Boolean, Integer, ForeignKey, JSON, Index, UniqueConstraint, select, update, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
@@ -98,7 +98,7 @@ class UploadIn(BaseModel):
     device_keys: dict | None = None; one_time_keys: dict[str, dict | str] = Field(default_factory=dict); fallback_keys: dict[str, dict | str] = Field(default_factory=dict)
 
 @router.post("/keys/upload")
-def upload(b: UploadIn, u: M.User = Depends(write_limit("ping")), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+def upload(b: UploadIn, u: M.User = Depends(write_limit("sealed_keys")), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     _on(db, u); dev = _device(sid)
     if len(b.one_time_keys) > MAX_OTK_PER_UPLOAD: raise HTTPException(400, f"At most {MAX_OTK_PER_UPLOAD} one-time keys per upload")
     d = db.get(SealedDevice, (u.id, dev))
@@ -135,7 +135,7 @@ def _counts(db: Session, uid: str, dev: str) -> dict:
 class QueryIn(BaseModel): device_keys: dict[str, list[str]] = Field(default_factory=dict)
 
 @router.post("/keys/query")
-def query(b: QueryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def query(b: QueryIn, u: M.User = Depends(write_limit("sealed_query")), db: Session = Depends(get_db)):
     _on(db, u); allowed = _peers(db, u); out: dict[str, dict] = {}
     for m, devs in list(b.device_keys.items())[:200]:
         uid = un_mx(m)
@@ -149,7 +149,7 @@ def query(b: QueryIn, u: M.User = Depends(current_user), db: Session = Depends(g
 class ClaimIn(BaseModel): one_time_keys: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 @router.post("/keys/claim")
-def claim(b: ClaimIn, u: M.User = Depends(write_limit("ping")), db: Session = Depends(get_db)):
+def claim(b: ClaimIn, u: M.User = Depends(write_limit("sealed_claim")), db: Session = Depends(get_db)):
     _on(db, u); allowed = _peers(db, u); out: dict[str, dict] = {}
     for m, devs in list(b.one_time_keys.items())[:50]:
         uid = un_mx(m)
@@ -169,7 +169,7 @@ def claim(b: ClaimIn, u: M.User = Depends(write_limit("ping")), db: Session = De
 class ToDeviceIn(BaseModel): messages: dict[str, dict[str, dict]]
 
 @router.put("/sendToDevice/{evtype}/{txn}")
-def send_to_device(evtype: str, txn: str, b: ToDeviceIn, u: M.User = Depends(write_limit("message")), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+def send_to_device(evtype: str, txn: str, b: ToDeviceIn, u: M.User = Depends(write_limit("sealed_send")), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     _on(db, u); dev = _device(sid); allowed = _peers(db, u)
     if len(evtype) > 80 or len(txn) > 100: raise HTTPException(400, "Bad event type or transaction id")
     if len(json.dumps(b.messages)) > MAX_TO_DEVICE_BYTES: raise HTTPException(413, "Too much in one request")
@@ -217,3 +217,25 @@ def forget_device(db: Session, uid: str, dev: str):
         db.execute(t.__table__.delete().where(t.user_id == uid, t.device_id == dev))
     d = db.get(SealedDevice, (uid, dev))
     if d: db.delete(d); db.add(SealedDeviceChange(user_id=uid))
+
+
+MEMBER_CHANGE_FANOUT = 2000   # R23 (a): one device-list change row per member still in the group, at most this many per removal
+
+@event.listens_for(Session, "before_flush")
+def _member_left(session: Session, ctx, instances):
+    """R23 (a), per vibeloop4's design: when someone leaves or is removed from a group, every member who stays (and the one who went) sees a device-list
+    change at their next /sync, so their apps start a new group session that the one who went never receives. Only while features.sealed is ON."""
+    from sqlalchemy import inspect as sa_inspect
+    gone_by_conv = []
+    for c in list(session.dirty):
+        if not isinstance(c, M.Conv): continue
+        h = sa_inspect(c).attrs.members.history
+        if not h.has_changes(): continue
+        before = set(h.deleted[0] if h.deleted else []) if h.deleted else set(); now = set(c.members or [])
+        if gone := before - now: gone_by_conv.append((now, gone))
+    if not gone_by_conv: return
+    from .realtime import feature
+    with session.no_autoflush:
+        if not feature(session, None, "sealed"): return
+        for now, gone in gone_by_conv:
+            for uid in sorted(now | gone)[:MEMBER_CHANGE_FANOUT]: session.add(SealedDeviceChange(user_id=uid))

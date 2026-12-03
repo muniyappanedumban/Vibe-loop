@@ -1,4 +1,5 @@
 """Hush Control Room settings are enforced server-side."""
+import pytest
 from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
@@ -18,6 +19,20 @@ def test_typing_hidden(client, riya):
         for _ in range(5):
             e = rws.receive_json(); assert e["type"] != "typing"
             if e["type"] == "pong": break
+
+@pytest.mark.parametrize("visible", [False, True])
+def test_typing_hidden_seen_up_to_a_canary(client, riya, visible):
+    """R114 port (e245263a1), added beside test_typing_hidden: events are sent by another thread, so a pong says nothing about them; a marker delivered the
+    same way does. Visible: the same steps do send it, so the test would see it."""
+    from tests.sock_tools import recv, up_to_canary
+    set_hush("u1", typingVisible=visible); a1 = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws:
+        assert recv(rws)["type"] == "hello"
+        with client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
+            assert recv(ws)["type"] == "hello"
+            ws.send_json({"type": "typing", "convId": "cv_u1", "on": True}); ws.send_json({"type": "ping"})
+            while recv(ws)["type"] != "pong": pass      # its typing frame is over
+        assert [e["type"] for e in up_to_canary(rws, "usr_riya") if e["type"] == "typing"] == (["typing"] if visible else [])
 
 def test_who_can_call(client, riya):
     a1 = u(client, "u1")

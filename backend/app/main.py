@@ -70,6 +70,24 @@ def start_loops(stop):
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
+    from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
+    def _studio_loop(stop):
+        from .db import SessionLocal
+        from . import studio_jobs as SJ
+        while not stop.wait(5):
+            try:
+                with SessionLocal() as db: SJ.run_once(db)
+            except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+    from .studio_ffmpeg import install as _ffi; _ffi()     # R142: the FFmpeg engine when STUDIO_FFMPEG points at the binary
+    jobs.start("studiojobs", _studio_loop, stop, leader=False)
+    def _adloc_loop(stop):
+        from .db import SessionLocal
+        from .ad_location import sweep
+        while not stop.wait(3600):
+            try:
+                with SessionLocal() as db: sweep(db)
+            except Exception: import logging; logging.getLogger("vibeloop").exception("ad location sweep")
+    jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -147,6 +165,7 @@ from . import routes_town_region; app.include_router(routes_town_region.router) 
 app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
+from . import ai_stop as _ai_stop; app.include_router(_ai_stop.router)  # a person's own AI switch
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
 from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
 from . import gst_series as _gst_series; app.include_router(_gst_series.router)  # R82 GST number series (OFF)
@@ -178,7 +197,7 @@ for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_f
 from . import routes_pages, routes_reviews, routes_speakup
 for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.router)
 from . import session_end  # noqa: F401,E402  its commit listeners must be there before any request: adding one while another thread commits breaks that commit
-from . import v2common, realtime, push, security_push, calls, routes_v6  # v6 realtime parity
+from . import v2common, realtime, push, security_push, vault_privacy, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)
@@ -363,7 +382,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
                         "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
-                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id]) if s.id in boosted else {}), **_looks.get(s.id, {})} for s in sparks],
+                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id], u, "blink", SB.by_seen(db, u)) if s.id in boosted else {}), **_looks.get(s.id, {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": _lives_for(db, u, hide, N),
@@ -595,6 +614,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .v2common import publishing_open; publishing_open(db)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    from .safety_rules import check as _safety; _safety(db, u, "flicks" if (b.kind or "") in ("motion", "flick") else "glow", b.text, [], "post")   # R132: locked rules (OFF until switched on)
     from .user_app import setting as _setting                      # R96: caption and hashtag counts are admin keys (the model keeps the ceilings)
     _tm, _gm = _setting(db, "limits.postTextMax", u), _setting(db, "limits.postTagsMax", u)
     if _tm is not None and len(b.text or "") > int(_tm): raise HTTPException(422, f"A caption is at most {int(_tm)} characters")
@@ -735,6 +755,8 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
     if not held and not restricted and u.id != p.author_id:
+        from .private_account import guarded; held = guarded(db, author, u)      # audit C4: people who don't follow them, new accounts
+    if not held and not restricted and u.id != p.author_id:
         from . import ai_spam; held = ai_spam.should_hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
     if media_url:
         from .routes_media import mark_public
@@ -790,9 +812,16 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
                 from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
         if kind == "join": db.execute(update(M.Tribe).where(M.Tribe.id == target).values(members=M.Tribe.members + (1 if want else -1)))
         if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if want else 'off'}", target)
-        if kind == "block" and want: end_ties(db, u.id, target)
+        if kind == "block" and want:
+            from . import realtime as _rt
+            shown = _rt.presence_shown(db, u.id, target)   # asked before end_ties removes the friendship
+            end_ties(db, u.id, target)
         db.commit()
         if kind == "block" and want:
+            if shown:
+                try: _rt.hide_presence_from(u.id, target)   # R114 port (351c3ae45): an ordinary "offline" to the other side
+                except Exception:   # the block itself is saved
+                    import logging as _lg; _lg.getLogger("vibeloop").exception("presence after a block failed")
             from .calls import end_between   # a live 1:1 call between the two ends for both (restacked 776390f8)
             try: end_between(db, u.id, target)
             except Exception:   # the block itself stands
@@ -885,7 +914,9 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
     if "suspended" in b:
         from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
         s = dict(u.settings or {}); was = u.suspended or "suspendedAt" in s; u.suspended = bool(b["suspended"])
-        if u.suspended: s["suspendedAt"] = M.now_ms()
+        if u.suspended:
+            s["suspendedAt"] = M.now_ms()
+            from .routes_orbit import end_for; end_for(db, u.id)
         else: s.pop("suspendedAt", None)
         u.settings = s
         if was and not u.suspended:
@@ -1053,6 +1084,14 @@ from . import recon_exceptions; app.include_router(recon_exceptions.router)  # r
 from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
 from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
+from . import ad_location; app.include_router(ad_location.router)  # R144 location for ads, opt-in (OFF)
+from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
+from . import access, wallet; app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
+from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
+from . import safety_rules; app.include_router(safety_rules.router)  # R132 safety rules, alerts, actions (features.safetyRules, OFF)
+from . import message_info; app.include_router(message_info.router)  # R114 port: message info (features.messageInfo, OFF)
+from . import trusted_devices; app.include_router(trusted_devices.router)  # R114 port: CAT10K M027 trusted devices (checkup = Vibe Shield)
+from . import geo_india_ready; app.include_router(geo_india_ready.router)  # R114 port: two staff declare the place list ready (location_gate asks it)
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
 from . import post_tags as _post_tags  # noqa: F401  R104: post_tags table + its flush hook (kept with posts.tags)
@@ -1075,6 +1114,7 @@ from . import media_scope  # noqa: F401  piece two: its before_flush listener na
 from . import media_cases; app.include_router(media_cases.router)  # evidence and proofs: each through its own case, never by a link
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)
 from . import routes_signals; app.include_router(routes_signals.router)  # Pulse Signals: post views + watch time (features.watchEvents)
+from . import sound_clip; app.include_router(sound_clip.router)  # Soundlab: crop songs, video to audio (OFF); before /sounds/{id}
 from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundboard: sound catalogue, sound pages, Sound Library (features.sounds)
 from . import routes_recovery; app.include_router(routes_recovery.router)  # email change + staff-assisted account recovery
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
@@ -1156,3 +1196,4 @@ from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
 from . import legal_settings; app.include_router(legal_settings.router)  # R111a legal.businessName (one admin setting for the registered business name; vibeloop3)
 from . import trust as _trust; app.include_router(_trust.router)  # R123 Trust & Seals server (features.trust, OFF; design .coord/R123_DESIGN_vibeloop8.md)
+from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow

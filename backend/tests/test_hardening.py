@@ -132,9 +132,9 @@ def test_production_config_guard():
     from app.config import production_problems
     good = {"DATABASE_URL": "postgresql+psycopg://db/vl", "JWT_SECRET": "j" * 40, "APPROVAL_SECRET": "a" * 40, "OTP_SECRET": "o" * 40,
             "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://app.example.com", "DEMO_OTP": "0", "AI_HASH_KEY": "h" * 40,
-            "PII_INDEX_KEY": "p" * 40}   # + AI_HASH_KEY (R104, CE) + PII_INDEX_KEY (R113, CE)
+            "PII_INDEX_KEY": "p" * 40, "MEDIA_LINK_KEY": "k" * 40, "HMAC_ROOT_KEY": "r" * 40}   # + AI_HASH_KEY (R104, CE) + PII_INDEX_KEY (R113, CE)
     assert production_problems(good) == []
-    for k in ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS", "AI_HASH_KEY", "PII_INDEX_KEY"):
+    for k in ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS", "AI_HASH_KEY", "PII_INDEX_KEY", "MEDIA_LINK_KEY", "HMAC_ROOT_KEY"):
         assert any(k in p for p in production_problems({**good, k: ""})), k
     assert any("DEMO_OTP" in p for p in production_problems({**good, "DEMO_OTP": "1"}))
     assert any("DEMO_OTP" in p for p in production_problems({k: v for k, v in good.items() if k != "DEMO_OTP"}))
@@ -148,6 +148,18 @@ def test_production_config_guard():
     for same in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY"):         # the email/phone index key is its own (R113)
         assert any("PII_INDEX_KEY must differ" in p for p in production_problems({**good, "PII_INDEX_KEY": good[same]})), same
     assert any("PII_INDEX_KEY must be at least" in p for p in production_problems({**good, "PII_INDEX_KEY": "short"}))
+    for same in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY"):         # the media-link key is its own too
+        assert any("MEDIA_LINK_KEY must differ" in p for p in production_problems({**good, "MEDIA_LINK_KEY": good[same]})), same
+    assert any("MEDIA_LINK_KEY must be at least" in p for p in production_problems({**good, "MEDIA_LINK_KEY": "short"}))
+
+
+def test_media_links_use_their_own_key(monkeypatch):
+    """R23 LOW-1: every media link signature changes with MEDIA_LINK_KEY and never with JWT_SECRET."""
+    from app import config, routes_media as RM, media_rights as MR, media_scope as MS
+    sigs = lambda: (RM._media_sig("a.png", 9), RM._grp_sig("a.png", "u", "c", 9), RM._scan_sig("a.png", 9), RM._snap_sig("a.png", 9), MR.dl_sig("a.png", 9), MS._sig("a.png", "u", 9))
+    s1 = sigs()
+    monkeypatch.setattr(config, "JWT_SECRET", "rotated" * 6); assert sigs() == s1
+    monkeypatch.setattr(config, "MEDIA_LINK_KEY", "other" * 8); assert all(a != b for a, b in zip(sigs(), s1))
 
 
 def test_ai_hashes_use_their_own_key(monkeypatch):

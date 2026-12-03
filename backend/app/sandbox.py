@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .config import SANDBOX_MONEY, PUBLIC_API_URL, JWT_SECRET
+from .config import SANDBOX_MONEY, PUBLIC_API_URL
 from .security import audit
 
 from .ratelimit import ip_limit as _ip_limit   # security O3
@@ -40,7 +40,8 @@ def remember_base(request: Request):
 def base_url() -> str: return PUBLIC_API_URL or _req_base.get()
 
 def sig(order_id: str) -> str:
-    return hmac.new(JWT_SECRET.encode(), f"sandbox:{order_id}".encode(), hashlib.sha256).hexdigest()[:24]
+    from .hmac_keys import mac
+    return mac("sandbox", f"sandbox:{order_id}".encode(), 24)
 
 def link(order_id: str) -> dict:
     return {"ref": f"sbx_{order_id}", "url": f"{base_url()}/sandbox/pay/{order_id}?t={sig(order_id)}"}

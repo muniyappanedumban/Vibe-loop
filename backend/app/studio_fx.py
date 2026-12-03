@@ -144,6 +144,8 @@ def build_cmd(op: str, v: dict, inp: dict, out: str) -> list[str]:
 def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
+    from .ai_stop import refuse
+    refuse(db)
     op = b.get("op"); v = {"op": op, "height": int(b.get("height") or 720)}
     if op == "audiogram":
         _mf(db, b.get("audioUrl"), u, ("audio",)); v["audioUrl"] = b["audioUrl"]
@@ -218,6 +220,8 @@ def _run(jid: str):
         try: r = db.get(M.KV, (NS, jid)); v = dict(r.value) if r else {}
         finally: db.close()
         if not v: return
+        from .ai_stop import hold, now_stopped
+        if now_stopped(): hold(NS, jid); return
         if not render.FFMPEG: _set(jid, status="skipped", error="Video editing isn't installed on this server"); return
         _set(jid, status="running"); paths, tmp = [], None
         try:
@@ -290,6 +294,8 @@ def beats_of(path: str, rate: int = 8000, win: float = 0.05) -> dict:
 def beats(audioUrl: str = Query(..., max_length=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
+    from .ai_stop import refuse
+    refuse(db)
     _mf(db, audioUrl, u, ("audio", "video"))
     from .render import path_of, release, FFMPEG
     if not FFMPEG: raise HTTPException(503, "Audio analysis isn't installed on this server")

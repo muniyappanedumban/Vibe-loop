@@ -66,6 +66,7 @@ NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthi
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
+META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
 META["silentMessages"] = ("core", "vibeloop2", "normal", [])
 META["membersPosts"] = ("core", "vibeloop2", "normal", [])
 META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone blind-index lookups (pii.py); OFF until the backfill is verified
@@ -78,6 +79,21 @@ META.update({"trust": ("core", "vibeloop8", "normal", []), **{k: ("core", "vibel
 META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the post author's like on a comment shows as a heart to all
 META.update({"quietHoldDeliver": ("core", "vibeloop8", "normal", ["push"])})   # R72: quiet-hours pushes delivered after the window as one summary   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
+META.update({"groupMediaLinks": ("hush", "vibeloop2", "normal", [])})   # R23 (c) member-bound group media links
+META.update({"location_consent": ("glow", "vibeloop2", "normal", []), "location_precise": ("glow", "vibeloop2", "normal", ["location_consent"])})   # R144
+META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
+META.update({"access_v2": ("core", "vibeloop2", "normal", []), "wallet": ("money", "vibeloop2", "normal", [])})   # R136
+META.update({"teamSpaces": ("hush", "vibeloop2", "normal", [])})   # R132 screen 55
+META.update({"groupOwnerAccept": ("hush", "vibeloop2", "normal", [])})
+META.update({"commentFilters": ("glow", "vibeloop2", "normal", [])})
+META.update({"roomTemplates": ("hush", "vibeloop2", "normal", [])})
+META.update({"boostSeen": ("glow", "vibeloop2", "normal", [])})
+META.update({"soundClips": ("glow", "vibeloop2", "normal", [])})   # Soundlab (ONE LIST 639)
+META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
+META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules
+META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too
+META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port: message info
+META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks in /app-config
 META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
 META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 English only until native review
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice

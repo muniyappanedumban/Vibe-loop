@@ -114,6 +114,7 @@ def _mine(db: Session, pid: str, u: M.User) -> M.Post:
 @router.post("/posts/{pid}/suggest")
 def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); p = _mine(db, pid, u)
+    from .ai_stop import refuse; refuse(db)   # R114 ai_stop port: the emergency stop refuses a new video/AI job before anything is written
     j = db.get(M.KV, (NS, p.id))
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"]}
     from . import render as R

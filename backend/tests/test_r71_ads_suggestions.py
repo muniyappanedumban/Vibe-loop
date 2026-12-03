@@ -5,7 +5,8 @@ from app.config_resolver import BASE
 from tests.test_ad_creatives import setup, fake_provider  # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated")
 
-def test_off_by_default_and_own_campaign_only(client, admin, riya, monkeypatch):
+def test_off_when_switched_off_and_own_campaign_only(client, admin, riya, monkeypatch):
+    import app.config_resolver as _CR; [monkeypatch.setitem(_CR.BASE["features"], _k, False) for _k in ("adworks.ai",)]   # R112 put these ON in BASE; this test checks the switch when OFF
     a, cp = setup(client, admin, riya)
     assert client.get(f"/business/campaigns/{cp['id']}/suggestions", headers=riya).json() == {"enabled": False, "items": []}
     b = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}   # the admin turns it on, as on All Switches

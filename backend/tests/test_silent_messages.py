@@ -6,7 +6,8 @@ from app.db import SessionLocal
 from tests.test_v6 import u, expo  # noqa: F401
 
 
-def test_off_by_default(client, riya):
+def test_off_when_switched_off(client, riya, monkeypatch):
+    import app.config_resolver as _CR; [monkeypatch.setitem(_CR.BASE["features"], _k, False) for _k in ("silentMessages",)]   # R112 put these ON in BASE; this test checks the switch when OFF
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": "quiet", "silent": True}).status_code == 403
 
 

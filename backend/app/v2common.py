@@ -11,7 +11,7 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$")
 MAX_ACCOUNTS_PER_EMAIL = 5
 DAY = 86_400_000
 PROFILE_DEFAULTS = {"chat_bio": "", "hidden": False, "who_can_message": "everyone", "ghost_hours": False, "focus_social_muted": False,
-                    "social_private": False, "chat_read_receipts": True, "mood": None, "country": None, "lang": None}
+                    "social_private": False, "chat_read_receipts": True, "sound_clips": True, "mood": None, "country": None, "lang": None}
 
 def bare_handle(raw: str) -> str: return (raw or "").strip().lstrip("@").lower()
 
@@ -71,7 +71,37 @@ def last_seen_for(u: M.User) -> int | None:
     v = VIEWER.get()
     if not v: return None
     if v["id"] == u.id: return u.last_seen_at
-    return u.last_seen_at if (u.last_seen_visible is not False and v.get("lsv", True)) else None
+    if u.last_seen_visible is False or not v.get("lsv", True): return None
+    if u.id in _viewer_blocks(u, v) or _hides_seen_from(u, v): return None   # R114 port (351c3ae45, f5bfbfa82)
+    return u.last_seen_at
+
+
+def _hides_seen_from(u: M.User, v: dict) -> bool:
+    """CAT10K M026 hideLastSeenFrom in lists too (it applied only to the live event)."""
+    if v["id"] not in (((u.settings or {}).get("privacyRules") or {}).get("hideLastSeenFrom") or []): return False
+    if "seen_rule_on" not in v:
+        from sqlalchemy.orm import object_session
+        from . import privacy_rules as PR
+        db = object_session(u)
+        if db is None: return True
+        with db.no_autoflush: v["seen_rule_on"] = PR.on(db, "lastseen", 4)
+    return v["seen_rule_on"]
+
+
+def _viewer_blocks(u: M.User, v: dict) -> set[str]:
+    """Blocks either way of the request's viewer, loaded once per request (v is that request's viewer dict): a list costs one query."""
+    if "blocks" not in v:
+        from sqlalchemy.orm import object_session
+        db = object_session(u)
+        if db is None: return {u.id}   # can't check: show nothing
+        with db.no_autoflush: v["blocks"] = blocked_ids(db, v["id"])
+    return v["blocks"]
+
+
+def blocked_ids(db, uid) -> set[str]:
+    """Both directions, one query: people uid blocked and people who blocked uid."""
+    uid = uid if isinstance(uid, str) else uid.id
+    return {t if a == uid else a for a, t in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(M.Edge.user_id == uid, M.Edge.target == uid)))}
 
 def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")
@@ -99,6 +129,10 @@ def glow_photo(u: M.User, friends: set | None = None) -> str | None:
     if u.avatar_social: return u.avatar_social
     return u.avatar_chat if u.avatar_chat and photo_visible(u, friends) else None
 
+def short_shown(u: M.User) -> str | None:
+    if getattr(u, "short_id", None) is None: return None      # most accounts today: nothing is asked
+    from .short_id import shown; return shown(u)
+
 def photo_friends(db: Session, users: list) -> set:
     """Which of these "friends only" Hush photos the viewer may see: one query, and none when nobody on the list needs it."""
     v = VIEWER.get()
@@ -110,9 +144,9 @@ def user_json(u: M.User) -> dict:
     p = prof(u)
     if u.avatar_chat and not photo_visible(u):
         return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
-                "avatar": u.avatar_social if MODULE.get() != "chat" else None, "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
+                "avatar": u.avatar_social if MODULE.get() != "chat" else None, "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": short_shown(u)}
     return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
-            "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
+            "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": short_shown(u)}   # R138: only while features.short_id is ON
 
 # Blocking someone leaves the friendship and the follows where they are, so whoever asks for them asks for the block too, here.
 def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None and not blocked_between(db, a, b)

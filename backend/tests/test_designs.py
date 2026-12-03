@@ -3,7 +3,17 @@ from app import config_resolver as R
 from app import designs as D
 
 
-def _theme(layer, campaign=None): return R.resolve_with({"base": layer}, "IN", "GLOBAL", "starter", "en", campaign=campaign)
+OFF = dict.fromkeys(D.NAMES, False)   # R112: BASE has every design ON; these tests start from all off, as before
+
+
+def _theme(layer, campaign=None):
+    layer = {**layer, "designs": {**OFF, **layer.get("designs", {})}}
+    return R.resolve_with({"base": layer}, "IN", "GLOBAL", "starter", "en", campaign=campaign)
+
+
+def test_r112_every_design_can_be_picked_but_todays_look_stays():
+    d = R.resolve_with({}, "IN", "GLOBAL", "starter", "en")["theme"]["designs"]
+    assert list(d["looks"]) == list(D.NAMES) and d["default"] == "current" and d["userChoice"] is True
 
 
 def test_off_by_default_and_the_theme_is_unchanged():
@@ -34,7 +44,7 @@ def test_switching_changes_the_hash_so_phones_apply_it():
 
 
 def test_a_zone_can_differ():
-    ls = {"base": {"designs": {"stage": True, "aura": True}}, "zone:IN-ALL": {"designs": {"aura": False}}}
+    ls = {"base": {"designs": {**OFF, "stage": True, "aura": True}}, "zone:IN-ALL": {"designs": {"aura": False}}}
     assert list(R.resolve_with(ls, "IN", "IN-ALL", "starter", "en")["theme"]["designs"]["looks"]) == ["stage"]
 
 
@@ -69,11 +79,12 @@ def test_shared_values_are_not_changed_by_resolving():
 def test_admin_saves_it_and_the_app_gets_it(client, admin):
     cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
     assert client.put("/admin/config/base", headers=admin, json={**cur, "designs": {"comic": True}}).status_code == 400
+    before = client.get("/app-config").json()["theme"].get("designs")   # R112: the BASE designs (all on, today's look the default)
     try:
-        assert client.put("/admin/config/base", headers=admin, json={**cur, "designs": {"stage": True, "aura": True, "default": "aura"}}).status_code == 200
+        assert client.put("/admin/config/base", headers=admin, json={**cur, "designs": {**OFF, "stage": True, "aura": True, "default": "aura"}}).status_code == 200
         d = client.get("/app-config").json()["theme"]["designs"]; assert d["default"] == "aura" and set(d["looks"]) == {"stage", "aura"}
     finally: assert client.put("/admin/config/base", headers=admin, json=cur).status_code == 200
-    assert "designs" not in client.get("/app-config").json()["theme"]
+    assert client.get("/app-config").json()["theme"].get("designs") == before
 
 
 def test_people_and_strangers_cannot_switch(client):

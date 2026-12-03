@@ -2,8 +2,35 @@
 
 publish(user_ids, event) is safe from sync request handlers (threadpool) and from async code: each socket remembers
 the event loop it lives on and sends are scheduled there without waiting. With REDIS_URL set, events go through the
-Redis channel "vl:rt" and every process delivers to its own sockets (one subscriber thread per process)."""
-import asyncio, json, logging, threading, time, uuid
+Redis channel "vl:rt" and every process delivers to its own sockets (one subscriber thread per process).
+
+No event goes to a socket, and no frame from one is handled, without asking the database whether its sign-in still counts (ended(), the rules of security.signed_in):
+ - a delivery: deliver_local() only puts it into this process's queue and never asks the database or waits for anything slow (with Redis, publish() itself still waits for Redis, as
+   before, without a timeout of its own). It is often called inside a commit, where a query would need a second connection, and nothing in it may fail a request whose data is saved.
+   ONE thread per process takes what is waiting (up to BATCH), asks ONE query for all the sockets it concerns (one more per 1000 people) and puts each event into the sockets' own
+   queues. A process without a socket of these people asks nothing. With Redis every process does this for its own sockets.
+ - a socket's own queue keeps the order and is limited (OUT_MAX, OUT_CHARS); one task sends from it. An event that was checked more than MAX_AGE seconds ago is asked about again
+   first (one query per socket), and a send may take SEND_SEC. Over a limit: 1013.
+ - a frame (a ping too): one query; one more before an answer that isn't a pong, because handling it takes time. Answers go through the same queue.
+ - a new socket: once more after it is listed, before hello (and the replay, ONE LIST 138) and "online".
+ - a socket that says and gets nothing: the re-check, every RECHECK_SEC plus its query, plus up to RECHECK_SPREAD_SEC and 10 seconds for the close itself. Nothing is sent once it is
+   marked dead. Today's app pings every 25 seconds.
+Online and offline: ONE thread per process makes what was said about a person equal to what is true now (Hub.settle), one after the other, never two for a person at once.
+If the database can't answer, or a limit is reached, the sockets are closed with 1013 (try again later), so the app connects again instead of missing events without knowing. That
+closes healthy sockets too.
+What is left:
+ - an event that was checked less than MAX_AGE ago can still go out, and what the server or the network already has can't be taken back. A frame whose sign-in ends while it is handled
+   still has its effect; only its answer is held back;
+ - without a check: "too many frames" (a fixed text), and a pong's second one;
+ - the token itself isn't verified again: a changed key ends open sockets only at their expiry;
+ - with Redis, OTHER processes can take a dead socket's person for online until "offline" is written or the mark ages out (PRESENCE_TTL). In between a call there may go without a push;
+ - whoever connects again after 1013 may have missed notices and calls: the replay (?since=) gives back the lasting frames still in its buffer, nothing else;
+ - calls that are already connected, and LiveKit rooms, don't go through here.
+An open socket says 4403 whenever the account is suspended, so for an erased one too (an erasure suspends). At connecting the token version is asked first: an erased account, and any
+suspension that raised it, gets 4401 there.
+R114 port (8f33124e3 52fc81b38 992a88243 ae0ec65da 29e9cbf8a d1e9e29b0 e245263a1) onto the newer hub: seq/replay, decoy-session hiding and the block filters are kept; a socket's
+replay and its live events share its own queue, and an event whose seq the replay already gave is dropped (Conn.floor)."""
+import asyncio, json, logging, queue, threading, time, uuid
 from .perms import perm
 from collections import deque, Counter
 import jwt
@@ -11,7 +38,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
-from .config import REDIS_URL
+from .config import REDIS_URL, JWT_LEEWAY_SEC
 from .db import SessionLocal, get_db
 from . import models as M
 from .security import decode_access, require
@@ -25,9 +52,24 @@ FRAMES_PER_SEC = 30
 PRESENCE_KEY = "vl:on:"   # hash per user: node id → last heartbeat (unix s); shared across processes when REDIS_URL is set
 PRESENCE_TTL = 90
 
+WAITING_MAX, WAITING_CHARS, BATCH = 10_000, 32_000_000, 500      # what may wait in this process (events, characters); how many are checked together
+OUT_MAX, OUT_CHARS, SEND_SEC, MAX_AGE = 1_000, 4_000_000, 10, 3      # per socket: events and characters that may wait; seconds a send may take; seconds a check counts
+STATE_RETRY = 5      # seconds until an online/offline that failed is tried again
+TRY_LATER = 1013
+
+def _text(evt: dict) -> str: return json.dumps(evt, separators=(",", ":"), ensure_ascii=False)      # as Starlette's send_json
+def pack(uids, evt: dict, seqs: dict | None = None) -> tuple[list, str, float, dict, dict]:
+    """(people, the text without seq, when it was put, the event, each person's seq). The text is written here, so what isn't JSON is found at once."""
+    return list(set(uids)), _text(evt), time.monotonic(), evt, dict(seqs or {})
+
 class Conn:
-    __slots__ = ("ws", "loop", "user_id", "pending", "sid", "hide")
-    def __init__(self, ws, loop, user_id, sid=None): self.ws, self.loop, self.user_id, self.pending, self.sid, self.hide = ws, loop, user_id, None, sid, frozenset()
+    __slots__ = ("ws", "loop", "user_id", "tv", "sid", "exp", "dead", "ghost", "code", "lock", "out", "chars", "busy", "asked", "hide", "floor")
+    def __init__(self, ws, loop, user_id, claims: dict | str | None = None):
+        if isinstance(claims, str): claims = {"sid": claims}      # the older form: Conn(ws, loop, uid, sid)
+        c = claims or {}; self.ws, self.loop, self.user_id = ws, loop, user_id
+        self.tv, self.sid, self.exp, self.dead = c.get("tv", 0), c.get("sid"), c.get("exp"), False; self.ghost = False; self.code = 4401      # code: what it is closed with once it is dead
+        self.lock = threading.Lock(); self.out = deque(); self.chars = 0; self.busy = False; self.asked = 0.0      # its queue of (text, when it was checked, seq); busy: a task sends from it
+        self.hide = frozenset(); self.floor = 0      # hide: chats a decoy session never hears about; floor: seqs up to this one were given by the replay already
 
 # ---- replay after reconnect (ONE LIST 138) ----
 # Every lasting frame for a person gets `seq`, that person's increasing number. A socket opened with ?since=<last seq>
@@ -39,7 +81,7 @@ local f = cjson.decode(ARGV[1]); f['seq'] = n
 redis.call('RPUSH', KEYS[2], cjson.encode(f)); redis.call('LTRIM', KEYS[2], -tonumber(ARGV[2]), -1)
 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3])); redis.call('EXPIRE', KEYS[1], 2592000)
 return n"""
-_pub_lock = threading.Lock()   # within one process, numbers are handed out and published in the same order
+_pub_lock = threading.Lock()   # within one process, numbers are handed out and published (put in the queue) in the same order
 
 def epoch() -> str:
     """Which numbering a seq belongs to (vibeloop3 R2). Without Redis each process counts on its own, so the process id is
@@ -70,6 +112,11 @@ class Hub:
         self.events = deque(maxlen=200_000)  # (ts, type) — honest in-process counters for the admin monitor
         self.redis = None; self.sub_started = False
         self.seqs: dict[str, int] = {}; self.bufs: dict[str, deque] = {}   # in-process replay (no REDIS_URL)
+        self.waiting = queue.Queue(WAITING_MAX); self.sender: threading.Thread | None = None
+        self.size_lock = threading.Lock(); self.chars = 0      # characters in self.waiting
+        # online/offline: todo = people to look at; said = who was said to be online (and whether as a ghost); added = who connected since the last "offline"
+        self.state_lock = threading.Lock(); self.todo: dict[str, None] = {}; self.wake = threading.Event(); self.stater: threading.Thread | None = None
+        self.said: dict[str, bool] = {}; self.added: dict[str, bool] = {}
 
     def stamp(self, uids, evt: dict) -> dict[str, int]:
         """Give each person the next seq for a lasting frame and keep the frame for replay. With REDIS_URL the numbers and the
@@ -107,21 +154,23 @@ class Hub:
 
     def add(self, c: Conn) -> bool:
         with self.lock:
-            s = self.conns.setdefault(c.user_id, set()); first = not s; s.add(c); return first
+            s = self.conns.setdefault(c.user_id, set()); first = all(x.dead for x in s); s.add(c); self.added[c.user_id] = c.ghost; return first      # dead ones aren't online: the new one is the first
     def remove(self, c: Conn) -> bool:
         with self.lock:
-            s = self.conns.get(c.user_id, set()); s.discard(c)
+            s = self.conns.get(c.user_id, set())
+            if c not in s: return False        # taken out already: whoever did that has said "offline"
+            s.discard(c)
             if not s: self.conns.pop(c.user_id, None); return True
             return False
     def online_local(self, uid: str) -> bool:
-        with self.lock: return bool(self.conns.get(uid))
+        with self.lock: return any(not c.dead for c in self.conns.get(uid, ()))      # a dead one gets nothing: a call must go out as a push
     def online(self, uid: str) -> bool:
         """Connected to this process, or (REDIS_URL) to any process whose heartbeat is fresh. Redis down → local answer."""
         if self.online_local(uid): return True
         if not REDIS_URL: return False
         try:
             cut = time.time() - PRESENCE_TTL
-            return any(float(v) > cut for v in self._redis().hvals(PRESENCE_KEY + uid))
+            return any(float(v) > cut for k, v in self._redis().hgetall(PRESENCE_KEY + uid).items() if (k.decode() if isinstance(k, bytes) else k) != NODE)      # this process was asked above; its own mark may be a dead socket's
         except Exception as e:
             log.warning("realtime presence lookup failed (%s)", type(e).__name__); return False
 
@@ -138,7 +187,7 @@ class Hub:
         """Refresh this node's presence fields so a crashed node's users age out within PRESENCE_TTL seconds."""
         while True:
             time.sleep(PRESENCE_TTL / 3)
-            with self.lock: uids = list(self.conns)
+            with self.lock: uids = [u for u, s in self.conns.items() if any(not c.dead for c in s)]
             try:
                 p, now = self._redis().pipeline(transaction=False), time.time()
                 for i, u in enumerate(uids, 1):
@@ -159,27 +208,138 @@ class Hub:
             for c in self.conns.get(uid, ()):
                 if c.sid == sid: c.hide = h
 
+    def _to(self, uids) -> list[Conn]:
+        with self.lock: return [c for u in set(uids) for c in self.conns.get(u, ()) if not c.dead]
+
     def deliver_local(self, uids, evt: dict, seqs: dict | None = None):
-        seqs = seqs or {}
-        from .duress import conv_of
-        cid = conv_of(evt)
+        """Asks no database, waits for nothing slow and never raises: it runs inside commits and in the Redis subscriber."""
+        to = []
+        try:
+            self.events.append((time.time(), evt.get("type", "?")))
+            if not (to := self._to(uids)): return
+            try: item = pack(uids, evt, seqs)
+            except (TypeError, ValueError): log.exception("ALARM realtime: an event can't be written as JSON and is dropped"); return
+            if not self._put_waiting(item):
+                log.error("ALARM realtime: too much waits to be delivered (%s); sockets are closed to connect again", self.waiting.qsize())
+                for c in to: _close(c, TRY_LATER)
+            if not self._start_sender(): self._give_up()
+        except Exception:
+            log.exception("ALARM realtime: a delivery failed; its sockets are closed to connect again")
+            for c in to: _close(c, TRY_LATER)
+
+    def _put_waiting(self, item) -> bool:
+        n = len(item[1])
+        with self.size_lock:
+            if self.chars + n > WAITING_CHARS: return False
+            try: self.waiting.put_nowait(item)
+            except queue.Full: return False
+            self.chars += n; return True
+
+    def _took(self, item):
+        with self.size_lock: self.chars -= len(item[1])
+        return item
+
+    def _give_up(self):
+        """Nobody can send what waits: these sockets connect again, instead of waiting without knowing."""
+        uids = set()
+        try:
+            while True: uids.update(self._took(self.waiting.get_nowait())[0])
+        except queue.Empty: pass
+        for c in self._to(uids): _close(c, TRY_LATER)
+
+    def _thread(self, name: str, run, label: str) -> bool:
+        """Is this thread running? One that has died, or couldn't be started before, is started (again). False: it can't be. Never raises.
+        It takes hub.lock: nobody may call it, nor _close or note(), while holding that lock."""
         with self.lock:
-            targets = []
-            for u in set(uids):
-                for c in self.conns.get(u, ()):
-                    if cid and cid in c.hide: continue      # a decoy session never hears about the hidden chats
-                    e = {**evt, "seq": seqs[u]} if u in seqs else evt
-                    if c.pending is not None: c.pending.append(e)      # this socket is still being replayed to: keep order
-                    else: targets.append((c, e))
-        self.events.append((time.time(), evt.get("type", "?")))
-        for c, e in targets:
+            t = getattr(self, name)
+            if t is not None and t.is_alive(): return True
+            if t is not None: log.error("ALARM the realtime %s thread had died; starting a new one", label)
+            try: t = threading.Thread(target=run, daemon=True, name="vl-rt-" + label); t.start(); setattr(self, name, t); return True
+            except Exception as e: setattr(self, name, None); log.error("ALARM the realtime %s thread can't be started (%s)", label, type(e).__name__); return False
+
+    def _start_sender(self) -> bool: return self._thread("sender", self._send_all, "send")
+
+    def _send_all(self):
+        while True:
+            batch = [self._took(self.waiting.get())]
             try:
-                coro = c.ws.send_json(e)
-                try: running = asyncio.get_running_loop()
-                except RuntimeError: running = None
-                if running is c.loop: c.loop.create_task(coro)
-                else: asyncio.run_coroutine_threadsafe(coro, c.loop)
-            except Exception: pass  # socket going away — its reader loop cleans up
+                while len(batch) < BATCH: batch.append(self._took(self.waiting.get_nowait()))
+            except queue.Empty: pass
+            try: self.deliver(batch)
+            except Exception:
+                log.exception("ALARM realtime: a batch of deliveries failed; its sockets are closed to connect again")
+                for c in {c for uids, *_ in batch for c in self._to(uids)}: _close(c, TRY_LATER)      # some may have got part of it
+            start_recheck()      # one that has died is replaced here too, not only at a new socket
+
+    def deliver(self, batch: list[tuple]):
+        """Asks after the batch was taken, so an end that was committed before one of its events was published is seen. Then hands them on, in order.
+        A decoy session's socket gets nothing about its hidden chats; a lasting frame carries the person's seq."""
+        from .duress import conv_of
+        to = []
+        for uids, text, _, evt, seqs in batch:
+            cid = conv_of(evt)
+            to.append((text, evt, seqs, [c for c in self._to(uids) if not (cid and cid in c.hide)]))
+        conns = list({c for *_, cs in to for c in cs})
+        if not conns: return
+        bad = None; asked = 0.0
+        for wait in (0.2, 0):
+            asked = time.monotonic()      # before the query: what it doesn't see yet must not count as seen
+            try:
+                with SessionLocal() as db: bad = ended(db, conns)
+                break
+            except Exception as e:
+                log.warning("realtime: sign-ins could not be checked before sending (%s)", type(e).__name__); time.sleep(wait)
+        if bad is None:      # not checked: not sent
+            for c in conns: _take_out(c, TRY_LATER)
+            return
+        for c, code in bad: c.code = code; c.dead = True
+        for text, evt, seqs, cs in to:
+            own: dict[str, str] = {}
+            for c in cs:
+                n = seqs.get(c.user_id)
+                if n is None: put(c, text, asked)
+                else:
+                    if c.user_id not in own: own[c.user_id] = _text({**evt, "seq": n})
+                    put(c, own[c.user_id], asked, n)
+        for c, code in bad: _take_out(c, code)
+
+    # ---- online and offline
+    def note(self, uid: str):
+        """Something about this person's sockets changed. Once per person, however often it is said; it only wakes the thread."""
+        with self.state_lock: self.todo[uid] = None
+        self._thread("stater", self._settle_all, "state"); self.wake.set()      # if it can't be started: the next note or re-check tries again, and nobody is forgotten
+
+    def _settle_all(self):
+        again: set[str] = set()
+        while True:
+            self.wake.wait(STATE_RETRY if again else None)      # or until what failed is tried again
+            self.wake.clear()
+            with self.state_lock: todo = list({**self.todo, **dict.fromkeys(again)}); self.todo.clear()
+            again = set()
+            for uid in todo:
+                try:
+                    if not self.settle(uid): again.add(uid)
+                except Exception as e: log.warning("realtime: online/offline failed, tried again in %s s (%s)", STATE_RETRY, type(e).__name__); again.add(uid)
+
+    def settle(self, uid: str) -> bool:
+        """Says what is true, and looks again afterwards: whoever came or went meanwhile. No lock is held while Redis or the database is asked. False: it keeps changing, later again."""
+        for _ in range(5):
+            with self.lock:
+                live = next((c for c in self.conns.get(uid, ()) if not c.dead), None)
+                if live is None: was = self.said.get(uid, self.added.get(uid))      # also when "online" was never said: harmless, and a mark from before is cleared
+                elif uid in self.said: self.added.pop(uid, None); return True
+            if live is not None:
+                _came_online(uid, live.ghost)
+                with self.lock: self.said[uid] = live.ghost; self.added.pop(uid, None)
+            elif was is None: return True
+            else:
+                with self.lock: self.added.pop(uid, None)      # whoever connects from here on is put there again
+                try: _went_offline(uid, was)
+                except Exception:
+                    with self.lock: self.added.setdefault(uid, was)
+                    raise
+                with self.lock: self.said.pop(uid, None)
+        return False
 
     def publish(self, uids, evt: dict):
         uids = [u for u in set(uids or []) if u]
@@ -216,7 +376,8 @@ class Hub:
         now = time.time(); conns, users = self.count()
         recent = [(t, k) for t, k in list(self.events) if t > now - 3600]
         per = Counter(int((now - t) // 60) for t, _ in recent)
-        return {"connections": conns, "users": users, "eventsLastMinute": per.get(0, 0),
+        with self.waiting.mutex: n, oldest = len(self.waiting.queue), self.waiting.queue[0][2] if self.waiting.queue else None
+        return {"connections": conns, "users": users, "waiting": n, "waitingChars": self.chars, "waitingOldestSec": round(time.monotonic() - oldest, 1) if oldest else 0, "eventsLastMinute": per.get(0, 0),
                 "eventsPerMinute": [{"minute": -i, "count": per.get(i, 0)} for i in range(59, -1, -1)],
                 "byType": dict(Counter(k for _, k in recent)), "redis": bool(REDIS_URL), "node": NODE,
                 "note": "Counts are for this API process only" + (" (events fan out via Redis; presence is shared)." if REDIS_URL else "; with several processes set REDIS_URL.")}
@@ -243,6 +404,130 @@ def _flush_notices(session):
 @event.listens_for(Session, "after_rollback")
 def _drop(session): session.info.pop("vl_notices", None)
 
+# ---------- open sockets are asked again ----------
+RECHECK_SEC, RECHECK_SPREAD_SEC, RECHECK_ALARM = 60, 10, 3
+recheck_failed = 0      # checks that failed in a row
+_recheck: threading.Thread | None = None
+
+def ended(db: Session, conns: list[Conn], now: float | None = None) -> list[tuple[Conn, int]]:
+    """Which of these sockets may not stay open, and the close code. One query for up to 1000 people; the same rules as security.signed_in."""
+    now = now or time.time(); out = []
+    uids = list({c.user_id for c in conns})
+    for i in range(0, len(uids), 1000):
+        part = set(uids[i:i + 1000]); mine = [c for c in conns if c.user_id in part]
+        sids = {str(c.sid) for c in mine if c.sid}
+        rows = db.execute(select(M.User.id, M.User.token_version, M.User.suspended, M.User.settings, M.AuthSession.id, M.AuthSession.revoked_at)
+                          .outerjoin(M.AuthSession, (M.AuthSession.user_id == M.User.id) & M.AuthSession.id.in_(sids or {""})).where(M.User.id.in_(part))).all()
+        users = {r[0]: r for r in rows}; live = {(r[0], r[4]) for r in rows if r[4] and not r[5]}
+        for c in mine:
+            u = users.get(c.user_id)
+            if u and u[2]: out.append((c, 4403))
+            elif not u or (u[1] or 0) != c.tv or not isinstance(u[3] or {}, dict) or (u[3] or {}).get("deletedAt") or (c.sid and (c.user_id, str(c.sid)) not in live) or not c.exp or c.exp + JWT_LEEWAY_SEC <= now: out.append((c, 4401))
+    return out
+
+def over(c: Conn) -> int | None:
+    """Before a frame is handled or answered (in a worker thread): the close code if this socket may not go on. Not checked: not handled."""
+    if c.dead: return c.code
+    try:
+        with SessionLocal() as db: bad = ended(db, [c])
+    except Exception as e: log.warning("realtime: a sign-in could not be checked before a frame (%s)", type(e).__name__); return TRY_LATER
+    return bad[0][1] if bad else None
+
+def put(c: Conn, text: str, asked: float, seq: int | None = None):
+    """Into the socket's own queue; its task sends them in order. From any thread, never waits. A seq the replay already gave is dropped."""
+    with c.lock:
+        if c.dead or (seq is not None and seq <= c.floor): return
+        full = len(c.out) >= OUT_MAX or c.chars + len(text) > OUT_CHARS
+        if not full: c.out.append((text, asked, seq)); c.chars += len(text)
+        start = not full and not c.busy
+        if start: c.busy = True
+    if full: log.warning("realtime: a socket doesn't take its events fast enough; closed"); _close(c, TRY_LATER)
+    elif start: _start_out(c)
+
+def _start_out(c: Conn):
+    coro = _out(c)
+    try: asyncio.run_coroutine_threadsafe(coro, c.loop)
+    except Exception:      # a loop that is gone: its socket is too
+        coro.close()
+        with c.lock: c.busy = False
+        _close(c, TRY_LATER)
+
+async def _out(c: Conn):
+    """The only one that sends events and answers to this socket. c.busy is ours until the queue is empty or the socket is dead."""
+    try:
+        while True:
+            with c.lock:
+                if c.dead: c.out.clear(); c.chars = 0
+                if not c.out: c.busy = False; return
+                text, asked, _ = c.out.popleft(); c.chars -= len(text)
+            if time.monotonic() - max(asked, c.asked) > MAX_AGE:
+                now = time.monotonic(); code = await run_in_threadpool(over, c)
+                if code: _take_out(c, code); continue
+                c.asked = now
+            if c.dead:
+                with c.lock: c.out.clear(); c.chars = 0
+                continue
+            await asyncio.wait_for(c.ws.send_text(text), SEND_SEC)
+    except asyncio.CancelledError:      # what still waits stays until the next put() starts a task, or the socket is closed
+        with c.lock: c.busy = False
+        raise
+    except Exception:      # too slow, or going away
+        with c.lock: c.busy = False; c.out.clear(); c.chars = 0
+        _close(c, TRY_LATER)
+
+def _close(c: Conn, code: int):
+    """Says so, schedules the close and has "offline" said (no database here). Not online from here on, so a call goes out as a push."""
+    c.code = code; c.dead = True; coro = _close_later(c, code)
+    try: asyncio.run_coroutine_threadsafe(coro, c.loop)
+    except Exception: coro.close()      # the re-check takes it out of the list
+    hub.note(c.user_id)
+
+def _take_out(c: Conn, code: int):
+    _close(c, code); hub.remove(c)
+
+def recheck_once() -> int:
+    """A check that fails closes nobody: it is logged, tried again in a minute, and an alarm line is written from the third in a row on."""
+    global recheck_failed
+    if not hub.waiting.empty() and not hub._start_sender(): hub._give_up()
+    with hub.state_lock: left = next(iter(hub.todo), None)
+    if left: hub.note(left)      # its thread couldn't be started before, or has died
+    with hub.lock: every = [c for s in hub.conns.values() for c in s]
+    for c in every:
+        if c.dead: _take_out(c, c.code)       # left over from a round that broke off
+    conns = [c for c in every if not c.dead]
+    if not conns: return 0
+    try:
+        with SessionLocal() as db: bad = ended(db, conns)
+    except Exception as e:
+        recheck_failed += 1
+        log.log(logging.ERROR if recheck_failed >= RECHECK_ALARM else logging.WARNING, "%sopen sockets could not be re-checked, %s time(s) in a row (%s)",
+                "ALARM " if recheck_failed >= RECHECK_ALARM else "", recheck_failed, type(e).__name__)
+        return -1
+    recheck_failed = 0
+    for c, code in bad: c.code = code; c.dead = True
+    for c, code in bad: _take_out(c, code)      # from here on nothing is sent to it and nothing it sends is handled
+    return len(bad)
+
+async def _close_later(c: Conn, code: int):
+    import random
+    await asyncio.sleep(random.uniform(0, RECHECK_SPREAD_SEC))
+    try: await asyncio.wait_for(c.ws.close(code=code), 10)
+    except Exception: pass
+
+def start_recheck() -> bool:
+    """Asked at every new socket and after every batch of deliveries: a thread that has died is replaced. False: it can't be started. Never raises."""
+    global _recheck
+    def run():
+        while True:
+            time.sleep(RECHECK_SEC)
+            try: recheck_once()
+            except Exception: log.exception("ALARM socket re-check stopped for a round")
+    with hub.lock:
+        if _recheck is not None and _recheck.is_alive(): return True
+        if _recheck is not None: log.error("ALARM the socket re-check thread had died; starting a new one")
+        try: t = threading.Thread(target=run, daemon=True, name="vl-rt-recheck"); t.start(); _recheck = t; return True
+        except Exception as e: _recheck = None; log.error("ALARM the socket re-check thread can't be started (%s)", type(e).__name__); return False
+
 # ---------- socket ----------
 def feature(db: Session, u: M.User | None, flag: str, side: str | None = None) -> bool:
     """side: "glow" or "hush" for a switch that has one per section (feature_registry.PAIRED). Resolved per user; cached on the session (one request / one frame) so loops don't re-resolve the config."""
@@ -254,18 +539,22 @@ def feature(db: Session, u: M.User | None, flag: str, side: str | None = None) -
 
 def _auth(token: str):
     """→ (user_id, ghost, close_code|None)"""
+    return _auth_claims(token)[:3]
+
+def _auth_claims(token: str):
+    """→ (user_id, ghost, close_code|None, the claims that were checked)"""
     try: data = decode_access(token or "")
-    except jwt.PyJWTError: return None, False, 4401
+    except jwt.PyJWTError: return None, False, 4401, {}
     db = SessionLocal()
     try:
         u = db.get(M.User, str(data["sub"]))
-        if not u or data.get("tv", 0) != (u.token_version or 0): return None, False, 4401
-        if u.suspended: return None, False, 4403
+        if not u or data.get("tv", 0) != (u.token_version or 0): return None, False, 4401, {}
+        if u.suspended: return None, False, 4403, {}
         from .security import signed_in
-        if signed_in(db, f"Bearer {token}") is None: return None, False, 4401   # this device was signed out, or the account is deleted
-        if not feature(db, u, "realtime"): return None, False, 4403
+        if signed_in(db, f"Bearer {token}") is None: return None, False, 4401, {}   # this device was signed out, or the account is deleted
+        if not feature(db, u, "realtime"): return None, False, 4403, {}
         from .v2common import prof
-        return u.id, bool(prof(u)["ghost_hours"]), None
+        return u.id, bool(prof(u)["ghost_hours"]), None, data
     finally: db.close()
 
 def _sid_of(token: str) -> str | None:
@@ -279,6 +568,7 @@ def presence_targets(uid: str) -> list[str]:
     finally: db.close()
 
 def _presence(uid: str, online: bool):
+    """One session at a time, and none while it publishes: two at once could use up the pool."""
     db = SessionLocal()
     try:
         u = db.get(M.User, uid)
@@ -287,10 +577,31 @@ def _presence(uid: str, online: bool):
         from . import privacy_rules as PR  # CAT10K M026: per-contact exceptions for online / last seen
         no_online, no_seen = PR.hidden_presence(db, u)
         seen = u.last_seen_at if u.last_seen_visible is not False else None
-        for t in presence_targets(uid):
-            if t in no_online: continue
-            hub.publish([t], {"type": "presence", "userId": uid, "online": online, "lastSeen": None if t in no_seen else seen})
+        from .v2common import blocked_ids
+        blocked = blocked_ids(db, uid)   # R114 port (722cb000d): blocks from before end_ties kept their friendship rows; presence stops across them both ways
     finally: db.close()
+    for t in presence_targets(uid):
+        if t in no_online or t in blocked: continue
+        hub.publish([t], {"type": "presence", "userId": uid, "online": online, "lastSeen": None if t in no_seen else seen})
+
+def presence_shown(db, uid: str, other: str) -> bool:
+    """Was `other` being shown uid's online state just now? (friends, uid online, not a ghost, not hidden from them). Asked BEFORE a block ends the friendship."""
+    u = db.get(M.User, uid)
+    if not u or not db.get(M.Friend, (uid, other)) or not hub.online(uid): return False
+    from .v2common import prof
+    from . import privacy_rules as PR
+    return not (prof(u)["ghost_hours"] or other in PR.hidden_presence(db, u)[0])
+
+
+def hide_presence_from(uid: str, other: str):
+    """After a block (R114 port of 722cb000d): the other side's open sockets get an ordinary "offline", the same event as anyone going offline with last
+    seen hidden, so it says nothing about a block. The caller asks presence_shown first."""
+    hub.publish([other], {"type": "presence", "userId": uid, "online": False, "lastSeen": None})
+
+
+def _came_online(uid: str, ghost: bool):
+    hub.mark(uid, True)
+    if not ghost: _presence(uid, True)
 
 def _went_offline(uid: str, ghost: bool):
     hub.mark(uid, False)
@@ -303,40 +614,41 @@ def _hidden_for(uid: str, sid: str) -> frozenset:
     try: return frozenset(hidden_convs(db, uid, sid))
     finally: db.close()
 
+def _first_frames(c: Conn, uid: str, ep: str, since: int | None) -> tuple[list[tuple[str, int | None]], int]:
+    """(hello, and with ?since= the replay or a resync, as (text, seq)), the highest seq they cover. In a worker thread."""
+    if since is None: return [(_text({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep}), None)], 0
+    frames, cur = (None, hub.missed(uid, 0)[1]) if since < 0 else hub.missed(uid, since)
+    out = [(_text({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep, "seq": cur, "replay": frames is not None}), None)]
+    if frames is None: out.append((_text({"type": "resync", "seq": cur}), None))
+    else:
+        from .duress import conv_of
+        out += [(_text(f), f["seq"]) for f in frames if not (c.hide and conv_of(f) in c.hide)]      # a replay to a decoy session skips the hidden chats too
+    return out, (cur if frames is None else (frames[-1]["seq"] if frames else since))
+
 @router.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
-    uid, ghost, code = await run_in_threadpool(_auth, ws.query_params.get("token", ""))
+    token = ws.query_params.get("token", "")
+    uid, ghost, code, claims = await run_in_threadpool(_auth_claims, token)
     await ws.accept()
     if code: await ws.close(code=code); return
+    if not start_recheck(): await ws.close(code=TRY_LATER); return      # silent sockets couldn't be found
     hub.start_subscriber()
-    sid = await run_in_threadpool(_sid_of, ws.query_params.get("token", ""))
-    c = Conn(ws, asyncio.get_running_loop(), uid, sid)
-    if sid: c.hide = await run_in_threadpool(_hidden_for, uid, sid)   # set before the socket joins the hub: no frame about a hidden chat can slip in first
+    c = Conn(ws, asyncio.get_running_loop(), uid, claims); c.ghost = ghost; c.busy = True      # busy: events wait in its queue until hello (and the replay) is out
+    if c.sid: c.hide = await run_in_threadpool(_hidden_for, uid, c.sid)   # set before the socket joins the hub: no frame about a hidden chat can slip in first
     ep = await run_in_threadpool(epoch)
     since = parse_since(ws.query_params.get("since", ""), ep)
-    if since is not None: c.pending = []     # live frames wait until the missed ones are out, so the order holds
-    first = hub.add(c)
-    if first and REDIS_URL: await run_in_threadpool(hub.mark, uid, True)
-    if c.pending is None:
-        await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep})
-    else:
-        frames, cur = (None, (await run_in_threadpool(hub.missed, uid, 0))[1]) if since < 0 else await run_in_threadpool(hub.missed, uid, since)
-        await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep, "seq": cur, "replay": frames is not None})
-        if frames is None: await ws.send_json({"type": "resync", "seq": cur})
-        else:
-            from .duress import conv_of
-            for f in frames:
-                if not (c.hide and conv_of(f) in c.hide): await ws.send_json(f)      # a replay to a decoy session skips the hidden chats too
-        last = cur if frames is None else (frames[-1]["seq"] if frames else since)
-        while True:                                          # drain what came in meanwhile, then go live
-            with hub.lock: queued, c.pending = c.pending, ([] if c.pending else None)
-            if not queued: break
-            for f in queued:
-                if "seq" not in f or f["seq"] > last:
-                    await ws.send_json(f); last = f.get("seq", last)
-    if first and not ghost: await run_in_threadpool(_presence, uid, True)
     window, n, strikes = int(time.time()), 0, 0
+    hub.add(c)
     try:
+        asked = time.monotonic(); code = await run_in_threadpool(over, c)      # it may have ended between the first check and add()
+        if code or c.dead:
+            c.code = code or c.code; c.dead = True; await ws.close(code=c.code); return
+        first, last = await run_in_threadpool(_first_frames, c, uid, ep, since)
+        with c.lock:      # what came in meanwhile stays behind them, less what the replay already gave
+            if since is not None: c.floor = last; live = [x for x in c.out if x[2] is None or x[2] > last]
+            else: live = list(c.out)
+            c.out = deque([(t, asked, s) for t, s in first] + live); c.chars = sum(len(x[0]) for x in c.out)
+        _start_out(c); hub.note(uid)
         while True:
             raw = await ws.receive_text()
             if len(raw) > MAX_FRAME: await ws.close(code=1009); break
@@ -346,20 +658,32 @@ async def ws_endpoint(ws: WebSocket):
             if n > FRAMES_PER_SEC:
                 strikes += 1
                 if strikes > 5: await ws.close(code=4408); break
-                await ws.send_json({"type": "error", "code": "slow_down", "message": "Too many frames"}); continue
-            try: msg = json.loads(raw); assert isinstance(msg, dict) and isinstance(msg.get("type"), str)
-            except Exception: await ws.send_json({"type": "error", "code": "bad_frame", "message": "Send JSON objects with a type"}); continue
-            reply = await run_in_threadpool(handle, uid, msg)
-            if reply: await ws.send_json(reply)
+                put(c, _text({"type": "error", "code": "slow_down", "message": "Too many frames"}), time.monotonic()); continue
+            code, reply, asked = await run_in_threadpool(frame, c, raw)
+            if not code and c.dead: code = c.code      # ended meanwhile
+            if code: c.code = code; c.dead = True; await ws.close(code=code); break
+            if reply: put(c, _text(reply), asked)
     except WebSocketDisconnect: pass
-    except RuntimeError: pass
+    except Exception as e:      # closed from another side already, or something broke: never left open without a word
+        if not c.dead: log.warning("realtime: a socket ended unexpectedly (%s)", type(e).__name__)
+        try: await ws.close(code=c.code if c.dead else TRY_LATER)
+        except Exception: pass
     finally:
-        last = hub.remove(c)
-        # Fire-and-forget on a worker thread, NOT awaited: if this task is being cancelled (client vanished, server
-        # shutting down) an await here could be cancelled before "offline" is published, leaving the user stuck online.
-        if last: asyncio.get_running_loop().run_in_executor(None, _went_offline, uid, ghost)
+        c.dead = True; hub.remove(c); hub.note(uid)      # never awaited: this task may be being cancelled. The state thread says "offline", if it is true
 
 def err(code: str, message: str, ref: str | None = None) -> dict: return {"type": "error", "code": code, "message": message, "ref": ref}
+
+def frame(c: Conn, raw: str) -> tuple[int | None, dict | None, float]:
+    """→ (close code, answer, when it was checked). Asked before anything of the frame is looked at, and again before an answer that isn't a pong."""
+    asked = time.monotonic()
+    if code := over(c): return code, None, asked
+    try: msg = json.loads(raw); assert isinstance(msg, dict) and isinstance(msg.get("type"), str)
+    except Exception: return None, {"type": "error", "code": "bad_frame", "message": "Send JSON objects with a type"}, asked
+    reply = handle(c.user_id, msg)
+    if reply and reply.get("type") != "pong":
+        asked = time.monotonic()
+        if code := over(c): return code, None, asked
+    return None, reply, asked
 
 def handle(uid: str, msg: dict) -> dict | None:
     """One client frame (runs in a worker thread with its own DB session)."""
@@ -380,7 +704,9 @@ def handle(uid: str, msg: dict) -> dict | None:
             if (((u.settings or {}).get("hush") or {}).get("typingVisible")) is False: return None  # Hush: typing hidden
             from . import privacy_rules as PR
             if PR.typing_off(db, u, c.id): return None  # CAT10K M026: typing hidden in this chat
-            hub.publish([m for m in c.members if m != uid], {"type": "typing", "convId": c.id, "userId": uid, "on": bool(msg.get("on"))}); return None
+            from .v2common import blocked_ids
+            blocked = blocked_ids(db, uid)   # R114 port (57e88ad39): typing never reaches someone blocked either way
+            hub.publish([m for m in c.members if m != uid and m not in blocked], {"type": "typing", "convId": c.id, "userId": uid, "on": bool(msg.get("on"))}); return None
         if t in ("read", "delivered"):
             from . import receipts
             from fastapi import HTTPException

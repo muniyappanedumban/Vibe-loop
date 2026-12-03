@@ -144,6 +144,57 @@ def put_departments(b: DeptIn, u: M.User = Depends(current_user), db: Session = 
 
 class VerifyIn(BaseModel):
     evidence: list[str] = Field(min_length=1, max_length=8); note: str = Field(default="", max_length=1000)
+    orderId: str | None = Field(default=None, max_length=40)   # the paid review order (price book), needed while fees.companyReviewFee is on
+
+FEE_CODE = "verification.company_verification_review"
+REVIEW_SLA_DAYS = 14
+
+def _locked(db: Session, oid: str) -> dict:
+    """The workspace as it is now, its row held: a decision, a withdrawal and the expiry never write over each other."""
+    lock(db, oid)
+    return _org(db, oid)
+
+def _paid_review_order(db: Session, u: M.User, oid: str | None) -> str:
+    """One paid review order buys one review, whatever came of it."""
+    from .price_book import OrderLine
+    from .models_recon import Refund
+    o = db.scalar(select(M.Order).where(M.Order.id == (oid or "")).with_for_update())
+    if not o or o.user_id != u.id or o.status != "paid": raise HTTPException(402, "Pay the company review fee first")
+    if not db.scalar(select(OrderLine.id).where(OrderLine.order_id == o.id, OrderLine.code == FEE_CODE, OrderLine.status == "paid")):
+        raise HTTPException(402, "That order doesn't include the company verification review")
+    if any(o.id in ((r.value or {}).get("reviewOrders") or []) for r in db.scalars(select(M.KV).where(M.KV.ns == "org"))):
+        raise HTTPException(409, "That payment was already used for a review")
+    if db.scalar(select(Refund.id).where(Refund.order_id == o.id, Refund.status != "failed").limit(1)): raise HTTPException(409, "That payment is being refunded")
+    return o.id
+
+def close_unreviewed(db: Session, oid: str, org: dict, reason: str, by: str) -> dict | None:
+    """A pending request closed WITHOUT a review: the fee, if one was paid, is asked back (finance returns it). Never for verified or rejected:
+    payment buys no approval. The caller holds the workspace (_locked) and commits."""
+    from .price_book import refund_unreviewed
+    v = org["verification"]; refund = refund_unreviewed(db, v["orderId"], reason) if v.get("orderId") else None
+    org["verification"] = {**v, "status": "closed_unreviewed", "decidedAt": M.now_ms(), "decidedBy": by, "note": reason, "refund": refund}
+    _save(db, oid, org); return refund
+
+def expire_unreviewed(db: Session, now: int | None = None) -> int:
+    """Paid requests nobody reviewed in time close, with the fee asked back. Free ones wait as before."""
+    now = now or M.now_ms(); n = 0
+    late = lambda org: (v := org.get("verification") or {}).get("status") == "pending" and v.get("orderId") and now - int(v.get("at") or now) > REVIEW_SLA_DAYS * 86_400_000
+    for oid in [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == "org")) if late(r.value or {})]:
+        org = _locked(db, oid)
+        if not late(org): db.commit(); continue      # decided or withdrawn meanwhile
+        refund = close_unreviewed(db, oid, org, f"not reviewed within {REVIEW_SLA_DAYS} days", "system")
+        if adv := db.get(A.Advertiser, oid):
+            db.add(M.Notice(user_id=adv.owner_id, kind="business", title="Verification not reviewed", body=f"We couldn't review your request within {REVIEW_SLA_DAYS} days." + (" Your review fee is being refunded." if refund else ""), route="Business"))
+        audit(db, "system", "org.verify_expired", f"{oid} refund={refund and refund['refundId']}"); db.commit(); n += 1
+    return n
+
+def expiry_loop(stop, every_sec: float = 3600):
+    import logging
+    from .db import SessionLocal
+    while not stop.wait(every_sec):
+        with SessionLocal() as db:
+            try: expire_unreviewed(db)
+            except Exception: db.rollback(); logging.getLogger("vibeloop").exception("org review expiry failed")
 
 @router.post("/org/verify")
 def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -154,9 +205,22 @@ def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session =
     for url in b.evidence:
         mf = media_for(db, url)
         if not mf or mf.owner_id != u.id or mf.public: raise HTTPException(400, "Evidence must be your own private uploads")
-    org["verification"] = {"status": "pending", "evidence": b.evidence, "note": b.note, "at": M.now_ms()}
+    from .user_app import setting
+    org = _locked(db, adv.id)
+    if org["verification"].get("status") == "pending": raise HTTPException(409, "Already being reviewed")      # asked again: two requests at once
+    order = _paid_review_order(db, u, b.orderId) if setting(db, "fees.companyReviewFee", u) else None
+    org["verification"] = {"status": "pending", "evidence": b.evidence, "note": b.note, "at": M.now_ms(), **({"orderId": order} if order else {})}
+    if order: org["reviewOrders"] = [*(org.get("reviewOrders") or []), order]
     _save(db, adv.id, org); audit(db, u.handle, "org.verify_request", adv.id); db.commit()
     return _view(db, adv, org, role)
+
+@router.post("/org/verify/withdraw")
+def withdraw_verify(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    adv, _, role = my_org(db, u, write=True); _need(role, ("owner",)); org = _locked(db, adv.id)
+    if org["verification"].get("status") != "pending": raise HTTPException(409, "No request is waiting for review")
+    refund = close_unreviewed(db, adv.id, org, "withdrawn before review", u.handle)
+    audit(db, u.handle, "org.verify_withdraw", f"{adv.id} refund={refund and refund['refundId']}"); db.commit()
+    return {**_view(db, adv, org, role), "refund": refund}
 
 
 class MemberIn(BaseModel):
@@ -252,7 +316,7 @@ def admin_orgs(status: str = "pending", a: M.User = Depends(STAFF), db: Session 
     return {"items": sorted(out, key=lambda x: x["verification"].get("at") or 0)}
 
 class DecideIn(BaseModel):
-    decision: str = Field(pattern="^(verified|rejected)$"); note: str = Field(min_length=3, max_length=500)
+    decision: str = Field(pattern="^(verified|rejected|unable)$"); note: str = Field(min_length=3, max_length=500)
 
 @router.post("/admin/orgs/{oid}/verify")
 def admin_verify(oid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -261,6 +325,11 @@ def admin_verify(oid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session 
     org = _org(db, oid)
     if not adv or org["verification"].get("status") != "pending": raise HTTPException(404, "No pending request")
     if adv.owner_id == a.id or a.id in org["members"]: raise HTTPException(403, "You can't verify your own organisation")
+    if b.decision == "unable":      # no review was done
+        refund = close_unreviewed(db, oid, org, f"staff unable to review: {b.note}", a.handle)
+        db.add(M.Notice(user_id=adv.owner_id, kind="business", title="Verification couldn't be reviewed", body=b.note + (" Your review fee is being refunded." if refund else ""), route="Business"))
+        audit(db, a.handle, "admin.org_verify", f"{oid} unable refund={refund and refund['refundId']}"); db.commit()
+        return {"orgId": oid, "status": "closed_unreviewed", "refund": refund}
     org["verification"] = {**org["verification"], "status": b.decision, "decidedAt": M.now_ms(), "decidedBy": a.handle, "note": b.note}
     _save(db, oid, org); _resync_seats(db, oid, org, adv.owner_id)
     db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Organisation {b.decision}", body=b.note, route="Business"))

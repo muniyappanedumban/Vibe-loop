@@ -30,3 +30,18 @@ def test_the_pool_is_bigger_than_the_number_of_leader_loops_the_app_starts(monke
     monkeypatch.setattr(jobs, "_lock_engine", None)
     eng = jobs._engine(); cap = eng.pool.size() + eng.pool._max_overflow
     assert {"payorders", "chatdue", "postexpiry", "mediascope"} <= set(seen) and cap >= len(seen) + 5, (len(seen), cap)
+
+
+def test_a_crashed_loop_ends_its_database_session(monkeypatch):
+    """vibeloop8: close() only hands the connection back to the pool, and the advisory lock stays on it."""
+    import threading
+    did = []; stop = threading.Event()
+    class C:
+        def execute(self, *a, **k): return type("R", (), {"scalar": lambda s: True})()
+        def commit(self): pass
+        def invalidate(self): did.append("invalidate")
+        def close(self): did.append("close"); stop.set()
+    monkeypatch.setattr(jobs, "_engine", lambda: type("E", (), {"connect": lambda s: C()})()); monkeypatch.setattr(jobs, "beat", lambda *a, **k: None)
+    def crash(*a): raise RuntimeError("x")
+    jobs._run("t", crash, stop, ())
+    assert did == ["invalidate", "close"]

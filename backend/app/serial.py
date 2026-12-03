@@ -11,8 +11,8 @@ def reactor(r: M.Reaction) -> str:
     differs from Loop to Loop, isn't the label of anything they said with their name, and can't be worked out from the member list without the server's key."""
     if not r.anonymous: return r.member_id
     import hashlib, hmac
-    from .config import JWT_SECRET
-    return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
+    from .hmac_keys import mac
+    return "anon_" + mac("serial.anon", f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), 16)
 
 def said_at(l: M.Loop, r: M.Reaction) -> int:
     """An anonymous one has no time of its own: only whether it fell into the counted window (the app's score asks that)."""
@@ -196,7 +196,7 @@ def _refused(u: M.User) -> bool:
     return refused(u)
 
 def user_admin_json(u: M.User) -> dict:
-    return {"id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
+    return {"shortId": __import__("app.v2common", fromlist=["x"]).short_shown(u), "id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
             "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at}
 
 

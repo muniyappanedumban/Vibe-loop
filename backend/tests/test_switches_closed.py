@@ -72,7 +72,10 @@ def test_a_missing_key_takes_the_registrys_default():
 
 def test_the_new_sections_are_off_and_need_their_parent():
     f = app()
-    for k in FR.NEW_OFF: assert F[k] is False and f[k] is False, k
+    from app.config_resolver import R112_ON
+    for k in FR.NEW_OFF:
+        if k in R112_ON: assert F[k] is True and f[k] is True, k; continue   # R112 (owner, 4 Dec): switched ON in the code defaults
+        assert F[k] is False and f[k] is False, k
     assert app({"worthitBest": True})["worthitBest"] is False and app({"worthitBest": True, "worthit": True})["worthitBest"] is True
     assert app({"worthit": True, "worthitReviews": True, "reviews": False})["worthitReviews"] is False
     assert set(FR.APP_ONLY_ON) <= {k for k in F if F[k] is True}

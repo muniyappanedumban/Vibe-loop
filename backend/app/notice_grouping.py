@@ -30,7 +30,7 @@ def _settings(session: Session, uid: str) -> tuple[bool, int]:
 
 
 def group_key(n: M.Notice) -> tuple:
-    p = n.params or {}
+    p = n.params if isinstance(n.params, dict) else {}
     return (n.user_id, n.kind, n.route or "", str(p.get("id") or p.get("postId") or p.get("from") or ""))
 
 
@@ -54,7 +54,7 @@ def _collapse(session: Session, flush_context, instances):
                                         M.Notice.at > now - window * 60_000).order_by(M.Notice.at.desc()).limit(20))
             prev = next((x for x in session.scalars(q) if x is not n and x not in session.new and group_key(x) == key), None)
         if prev is None: continue
-        p = dict(prev.params or {})
+        p = dict(prev.params) if isinstance(prev.params, dict) else {}
         actors = [a for a in (p.get("_actors") or [_actor(prev.title)]) if a]
         a = _actor(n.title)
         if a and a not in actors: actors = [a] + actors

@@ -230,6 +230,8 @@ def run_pending(limit: int = 5) -> int:
     for _ in range(limit):
         db = SessionLocal()
         try:
+            from .ai_stop import stopped
+            if stopped(db): db.rollback(); break     # waiting jobs keep their place
             row = take_job(db)
             if not row: db.rollback(); break
             process(db, row); n += 1
@@ -253,6 +255,7 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
             from . import captions; captions.run_pending()  # #98 auto captions share the render worker
             from . import video_ops; video_ops.run_pending()  # R49 automatic edit suggestions share it too
             ticks += 1
+            if ticks % 10 == 0: from .ai_stop import resume_all; resume_all()
             if ticks % 100 == 0:
                 db = SessionLocal()
                 try: requeue_stale(db)
