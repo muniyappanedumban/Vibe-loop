@@ -1,5 +1,6 @@
 """One person's page never reads everybody's kv rows: every filter of kvutil.kv_by / kv_ms_col uses its partial index, also when the planner doesn't know the values."""
 import importlib.util
+import json
 import pathlib
 import pytest
 from sqlalchemy import select
@@ -51,3 +52,17 @@ def test_keys_that_start_with_an_id(client):
     with engine.connect() as c:
         c.exec_driver_sql("SET LOCAL enable_seqscan = off"); p = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + q.replace(":", "\\:"))))
     assert "usr_riya:" in p and "~>=~" in p, p
+
+
+def test_a_seat_on_a_plan(client):
+    from app.plan_extras import seat_rows
+    with SessionLocal() as db: db.add_all([M.KV(ns="plans", key="seats:kvt_a", value=["usr_riya", "u9"]), M.KV(ns="plans", key="seats:kvt_b", value=["u9"]), M.KV(ns="plans", key="kvt_other", value={"usr_riya": 1})]); db.commit()
+    try:
+        with SessionLocal() as db: assert list(db.scalars(seat_rows("usr_riya"))) == ["seats:kvt_a"] and list(db.scalars(seat_rows("usr_ri"))) == []
+        with engine.connect() as c:
+            c.exec_driver_sql("SET LOCAL enable_seqscan = off"); c.exec_driver_sql("SET LOCAL enable_indexscan = off")
+            q = seat_rows("u1").compile(dialect=engine.dialect); esc = q.escaped_bind_names or {}
+            vals = {esc.get(k, k): json.dumps(v) if isinstance(v, list) else v for k, v in q.params.items()}
+            assert "ix_kv_plans_seats" in "\n".join(r[0] for r in c.exec_driver_sql("EXPLAIN " + q.string, vals))
+    finally:
+        with SessionLocal() as db: db.query(M.KV).filter(M.KV.key.in_(("seats:kvt_a", "seats:kvt_b", "kvt_other"))).delete(); db.commit()
