@@ -42,15 +42,18 @@ export async function deriveKey(pass: string, salt: Uint8Array, rounds = ROUNDS)
 export type BackupConv = { id: string; title: string; group: boolean; messages: { from: string; at: number; kind: string; text: string }[] };
 export type Backup = { app: 'vibeloop-hush'; v: 1; madeAt: number; convs: BackupConv[] };
 
-export async function lock(data: Backup, pass: string): Promise<string> {
+/** Locks any small file with a passphrase; `format` names the kind of file. */
+export async function lockFile(format: string, data: unknown, pass: string): Promise<string> {
   if (pass.length < MIN_PASS) throw new Error(`Use a passphrase of at least ${MIN_PASS} characters`);
   const salt = nacl.randomBytes(16), nonce = nacl.randomBytes(24), key = await deriveKey(pass, salt);
   const box = nacl.secretbox(decodeUTF8(JSON.stringify(data)), nonce, key);
-  return JSON.stringify({ format: 'vibeloop-hush-backup', v: 1, kdf: { alg: 'pbkdf2-sha512', rounds: ROUNDS, salt: encodeBase64(salt) }, nonce: encodeBase64(nonce), box: encodeBase64(box) });
+  return JSON.stringify({ format, v: 1, kdf: { alg: 'pbkdf2-sha512', rounds: ROUNDS, salt: encodeBase64(salt) }, nonce: encodeBase64(nonce), box: encodeBase64(box) });
 }
-export async function unlock(file: string, pass: string): Promise<Backup> {
-  let f: any; try { f = JSON.parse(file); } catch { throw new Error('This is not a Hush backup file'); }
-  if (f?.format !== 'vibeloop-hush-backup' || f.v !== 1) throw new Error('This is not a Hush backup file');
+export async function lock(data: Backup, pass: string): Promise<string> { return lockFile('vibeloop-hush-backup', data, pass); }
+export async function unlock(file: string, pass: string): Promise<Backup> { return unlockFile('vibeloop-hush-backup', 'This is not a Hush backup file', file, pass); }
+export async function unlockFile(format: string, notThis: string, file: string, pass: string): Promise<any> {
+  let f: any; try { f = JSON.parse(file); } catch { throw new Error(notThis); }
+  if (f?.format !== format || f.v !== 1) throw new Error(notThis);
   const rounds = Number(f.kdf?.rounds);
   if (f.kdf?.alg !== 'pbkdf2-sha512' || !Number.isInteger(rounds) || rounds < MIN_ROUNDS || rounds > MAX_ROUNDS) throw new Error('This backup file uses settings this app won\'t open');
   const key = await deriveKey(pass, decodeBase64(f.kdf.salt), rounds);

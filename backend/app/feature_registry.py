@@ -98,6 +98,7 @@ META["adsDelivery"] = ("glow", "vibeloop3", "normal", ["adsManager"])     # R114
 META["leadFormReview"] = ("core", "vibeloop8", "normal", ["leadForms"])
 META["adsOutcomeBilling"] = ("core", "vibeloop8", "normal", ["adsManager"])   # R135 §8
 META.update({"trust": ("core", "vibeloop8", "normal", []), **{k: ("core", "vibeloop8", "normal", ["trust"]) for k in ("trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans")}})   # R123   # R114: new/edited lead forms wait for staff review
+META.update({"quietDays": ("hush", "vibeloop2", "normal", ["push"]), "pushBundles": ("glow", "vibeloop2", "normal", ["push"])})   # audit E/039, E/036, OFF
 META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
 META.update({"mineSearch": ("glow", "vibeloop4", "normal", [])})   # E/085, OFF
 META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans, OFF
@@ -141,6 +142,7 @@ META.update({"importantDigest": ("hush", "vibeloop6", "normal", [])})   # curate
 META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
 META.update({"focusRing": ("core", "vibeloop6", "normal", [])})   # curated 045
 META.update({"comfortSync": ("core", "vibeloop6", "normal", [])})   # curated P19
+META.update({"prefsBackup": ("core", "vibeloop4", "normal", [])})   # curated 020
 META.update({"supportRules": ("core", "vibeloop6", "normal", [])})   # R67 support ticket rules (staff)
 META.update({"personBilling": ("money", "vibeloop6", "normal", [])})   # R67 one person's billing (staff)
 META.update({"creatorFees": ("money", "vibeloop6", "money", ["money"])})   # R137 creator fees card in Earn

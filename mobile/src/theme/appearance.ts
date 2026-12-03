@@ -38,6 +38,8 @@ export async function loadAppearance(): Promise<Record<Mod, AppearanceMode>> {
 }
 export const appearanceMode = (m: Mod = 'social') => cur[m];
 export const appearanceModes = () => ({ ...cur });
+/** null: never chosen, the admin's defaults apply. */
+export const appearanceChosen = () => (chosen.social || chosen.chat ? { ...cur } : null);
 export const isDark = (m: AppearanceMode | Mod = 'social') => { const v = ok(m) ? m : cur[m as Mod]; return darkNow(v as any, Appearance.getColorScheme() === 'dark', v === 'schedule' && inDarkHours()); };
 export const keyboardLook = (m: Mod): 'light' | 'dark' | 'default' => kb === 'auto' ? (isDark(m) ? 'dark' : 'light') : kb;
 export const keyboardChoice = () => kb;
@@ -118,12 +120,12 @@ export async function resetAppearance() {
   reloadApp();
 }
 /** Save the choice (one mode for both, or per module) and reload once. A single mode also keeps today's KEY so older code paths read it. */
-export async function setAppearance(m: AppearanceMode | Partial<Record<Mod, AppearanceMode>>) {
+export async function setAppearance(m: AppearanceMode | Partial<Record<Mod, AppearanceMode>>, restart = true) {
   const next = ok(m) ? { social: m, chat: m } : (applyChoice(cur as any, m as any, split) as Record<Mod, AppearanceMode>);
   if (next.social === cur.social && next.chat === cur.chat) return;
   cur = next; chosen = { social: true, chat: true };
   await Promise.all([AsyncStorage.setItem(KEYS.social, cur.social), AsyncStorage.setItem(KEYS.chat, cur.chat), cur.social === cur.chat ? AsyncStorage.setItem(KEY, cur.social) : AsyncStorage.removeItem(KEY)]);
-  reloadApp();
+  if (restart) reloadApp();
 }
 
 // ---- Accessibility: text size + high contrast (EM-18-022 / EM-18-024). Same pattern as Dark: applied before the app
@@ -156,9 +158,9 @@ export function applyA11y(a: A11y = a11y) {
   }
 }
 
-export async function setA11y(next: A11y) {
+export async function setA11y(next: A11y, restart = true) {
   if (next.text === a11y.text && next.contrast === a11y.contrast) return; a11y = next;
-  await AsyncStorage.setItem(A11Y_KEY, JSON.stringify(next));
+  await AsyncStorage.setItem(A11Y_KEY, JSON.stringify(next)); if (!restart) return;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
   try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
 }

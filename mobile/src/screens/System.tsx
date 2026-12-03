@@ -85,6 +85,7 @@ export function Notifications({ navigation }: any) {
   );
 }
 
+import { PushBundles } from '../components/PushBundles';
 /** Push categories for this account (server: /me/push-prefs) — the old device-only toggles were removed (they did nothing). */
 const PUSH_CATS: [string, any, string, string][] = [
   ['messages', 'chat', 'Messages', 'Hush chats, groups, Hoods'], ['calls', 'live', 'Calls', 'Incoming voice, face and group calls'],
@@ -193,6 +194,7 @@ export function Settings({ route, navigation }: any) {
         </Grp> : null}
         {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
           <PushPrefsCard />
+          <PushBundles />
         </Grp> : null}
         {show_('account') ? <AppIconPicker /> : null}
         {show_('creation') ? <Grp deep={!!sec} i={3} id="creation-costs" title={$t("app.screens.System.creation_costs", "Creation & costs")}>

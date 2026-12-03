@@ -52,6 +52,11 @@ def in_quiet_hours(settings: dict, now: datetime | None = None) -> bool:
     except (TypeError, ValueError): return False
     local = (now or datetime.now(timezone.utc)) + timedelta(minutes=off)
     def window(day_index: int) -> tuple[int, int] | None:
+        d = q.get("days"); d = d.get(str(day_index)) if isinstance(d, dict) else None   # audit E/039: this night has its own times (0 = Monday)
+        if isinstance(d, dict):
+            if d.get("off") is True: return None
+            try: return int(d.get("from", 22)) % 24, int(d.get("to", 7)) % 24
+            except (TypeError, ValueError): return None
         w = q.get("weekend") or {}
         src = w if day_index in (4, 5) and w.get("on") else q  # Fri, Sat evenings
         try: return int(src.get("from", 22)) % 24, int(src.get("to", 7)) % 24

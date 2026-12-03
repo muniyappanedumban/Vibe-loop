@@ -37,7 +37,7 @@ async function open(p: NonNullable<Parsed>, nav: Nav): Promise<boolean> {
   if (p.kind === 'open') { nav(p.target.route, p.target.params); return true; }
   try {
     const r = await call<any>('GET', `/links/resolve?url=${encodeURIComponent(p.url)}`);
-    if (r?.route === 'PostDetail' || r?.route === 'CreatorProfile') { if (hold.offer({ kind: 'open', target: { route: r.route, params: r.params } }) === 'held') watch(); return true; }  // a call may have started while the server answered; only these two, whatever the server says
+    if (r?.route === 'PostDetail' || r?.route === 'CreatorProfile') { if (hold.offer({ kind: 'open', target: { route: r.route, params: r.route === 'PostDetail' ? { ...r.params, ...p.moment } : r.params } }) === 'held') watch(); return true; }  // a call may have started while the server answered; only these two, whatever the server says
   } catch {}
   return false;
 }
