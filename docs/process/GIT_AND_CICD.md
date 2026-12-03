@@ -16,6 +16,7 @@ working; CI/CD must not fail; no unnecessary PRs"). Steps marked **OWNER** need 
 | 13 Dependabot PRs open, several are breaking major upgrades | TypeScript 6→7, async-storage 2→3, Expo group, node 24→26, fastapi/sqlalchemy jumps | PR list cluttered; none can merge safely |
 
 ## Target flow
+**The first line of this picture (task branches) is replaced since 3 Dec 2026:** all work is committed to `Krishna35250`, see rule 1. Releases still go through `develop` and `main`.
 ```
 task/<queue-id>-<slug>-<session>  ──PR──►  develop  ──(CI green, auto)──►  staging server + staging APK
                                                      │
@@ -24,7 +25,7 @@ hotfix/<slug>  ──PR──►  main  (then merged back into develop)
 ```
 Rules:
 1. **One working branch: `Krishna35250`** (owner, 3 Dec 2026). All sessions' work is committed there; nobody creates or pushes another
-   branch. This replaces the task branches in the picture above. Checks on it: `CI`, `Quality`, `Security`, `Code health`, and `Deploy check` when deploy files change.
+   branch. This replaces the task branches. Checks on it: `CI`, `Quality`, `Security`, `Code health`, and `Deploy check` when deploy files change.
 2. **Nobody pushes to `develop` or `main`.** Both protected: PR required, CI required (Backend tests, Mobile type check,
    Admin build), branch up to date, no force-push, no deletion. Squash merge only; head branch auto-deleted on merge.
 3. **Staging deploys only from the `Deploy staging` workflow** after CI is green on `develop`. The SSH fallback is for an
