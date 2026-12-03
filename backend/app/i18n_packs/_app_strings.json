@@ -431,6 +431,8 @@
  "app.chat.screens.HushSettings.help": "Help",
  "app.chat.screens.HushSettings.hidden_identity": "Hidden identity",
  "app.chat.screens.HushSettings.hidden_vault": "Hidden Vault",
+ "app.chat.screens.HushSettings.hide_address": "Hide my network address in calls",
+ "app.chat.screens.HushSettings.hide_address_sub": "Calls go through VibeLoop’s relay, so the other person can’t see your address. Quality may be lower.",
  "app.chat.screens.HushSettings.hide_online_status_typing": "Hide online status & typing",
  "app.chat.screens.HushSettings.how_hush_looks_behaves": "How Hush looks & behaves",
  "app.chat.screens.HushSettings.how_hush_protects_messages": "How Hush protects messages",

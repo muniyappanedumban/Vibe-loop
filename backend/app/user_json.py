@@ -87,7 +87,7 @@ ANY = D()
 WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
-    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
+    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "hideCallAddress": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
                "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
               closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody"}),
     "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ}),

@@ -2,6 +2,7 @@
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
+import { rtcConfig } from '../../lib/callIce';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
@@ -35,7 +36,7 @@ export function GroupCall({ navigation, route }: any) {
   const [phase, setPhase] = useState<'ring' | 'joining' | 'in' | 'ended'>(prm.ring ? 'ring' : 'joining');
   const [people, setPeople] = useState<P[]>([]); const [tick, setTick] = useState(0); const [err, setErr] = useState<string | null>(null);
   const [muted, setMuted] = useState(false); const [hand, setHand] = useState(false); const [chatOpen, setChatOpen] = useState(false); const [lines, setLines] = useState<{ who: string; text: string }[]>([]); const [say, setSay] = useState(''); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
-  const callId = useRef<string | null>(prm.callId ?? null); const local = useRef<any>(null); const ice = useRef<any[]>([]);
+  const callId = useRef<string | null>(prm.callId ?? null); const local = useRef<any>(null); const ice = useRef<{ iceServers: any[]; policy?: string }>({ iceServers: [] });
   const peers = useRef<Map<string, Peer>>(new Map()); const phaseRef = useRef(phase); phaseRef.current = phase;
   const onCall = phase !== 'ended'; useEffect(() => (onCall ? holdCall() : undefined), [onCall]);   // even with another screen on top
   const redraw = () => setTick(x => x + 1);
@@ -68,7 +69,7 @@ export function GroupCall({ navigation, route }: any) {
   };
   const peerFor = (id: string): Peer => {
     let p = peers.current.get(id); if (p) return p;
-    const pc = new RTC.RTCPeerConnection({ iceServers: ice.current });
+    const pc = new RTC.RTCPeerConnection(rtcConfig(ice.current));
     local.current?.getTracks().forEach((t: any) => pc.addTrack(t, local.current));
     p = { pc, stream: null, ice: [], conn: 'new' }; peers.current.set(id, p);
     pc.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.group.signal', callId: callId.current, to: id, kind: 'ice', candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
@@ -87,7 +88,7 @@ export function GroupCall({ navigation, route }: any) {
   const go = async () => {
     try {
       if (rt !== 'live') { connectRealtime(); throw new Error('Calls need the live connection. Reconnecting, try again in a moment.'); }
-      ice.current = (await call<any>('GET', '/rtc/ice')).iceServers; await getMedia(); setPhase('joining');
+      ice.current = await call<any>('GET', '/rtc/ice'); await getMedia(); setPhase('joining');
       rtSend(callId.current ? { type: 'call.group.join', callId: callId.current } : { type: 'call.group.start', convId: prm.convId, media });
     } catch (e: any) { setErr(e?.message ?? 'Could not join the call'); }
   };

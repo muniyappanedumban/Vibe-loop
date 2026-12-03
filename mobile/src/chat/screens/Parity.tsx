@@ -27,6 +27,7 @@ import { lexText } from '../../lib/lexicon';
 import { BlinkReplyBar } from '../BlinkReplyBar';
 import { dmWith, mayGoPlain } from '../sealGate';
 import { uploadMedia } from '../../lib/uploads';
+import { holdUntilAnswered, rtcConfig } from '../../lib/callIce';
 import { LiveShot, handOver, type LiveShotState } from '../../lib/liveShot';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
@@ -58,7 +59,7 @@ export function CallScreen({ navigation, route }: any) {
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({});
   const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
-  const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const stream = useRef<any>(null);
+  const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const myIce = useRef(holdUntilAnswered<any>(c => rtSend({ type: 'call.ice', callId: callId.current, candidate: c }), !isCaller)); const stream = useRef<any>(null);
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
   const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
   const cleanup = () => { clearTimers(); try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
@@ -82,13 +83,13 @@ export function CallScreen({ navigation, route }: any) {
   const setup = async () => {
     if (!RTC?.RTCPeerConnection) throw new Error('Calls need the VibeLoop app build with WebRTC');
     const ice = await call<any>('GET', '/rtc/ice');
-    const p = new RTC.RTCPeerConnection({ iceServers: ice.iceServers }); pc.current = p;
+    const p = new RTC.RTCPeerConnection(rtcConfig(ice)); pc.current = p;
     const saver = useHushPrefs.getState().prefs.callDataSaver;  // Hush: Call data saver → 320x240@15fps video, capped bitrates
     const video = media === 'video' ? (saver ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } } : { facingMode: 'user' }) : false;
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video }); stream.current = s; setLocal(s);
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
     if (v2Ref.current) routeAudio(media === 'video');
-    p.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.ice', callId: callId.current, candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
+    p.onicecandidate = (e: any) => e.candidate && myIce.current.add(e.candidate.toJSON ? e.candidate.toJSON() : e.candidate);
     p.ontrack = (e: any) => setRemote(e.streams?.[0] ?? null);
     p.onconnectionstatechange = () => {
       const cs = p.connectionState;
@@ -114,7 +115,7 @@ export function CallScreen({ navigation, route }: any) {
     const mine = (ev: any) => ev.callId === callId.current;
     const offs = [
       onEvent('call.ringing', ev => mine(ev) && setState('ringing')),
-      onEvent('call.answer', async ev => { if (!mine(ev) || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); setState('connected'); }),
+      onEvent('call.answer', async ev => { if (!mine(ev) || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); myIce.current.answered(); setState('connected'); }),
       onEvent('call.ice', async ev => { if (!mine(ev)) return; if (pc.current?.remoteDescription) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); } catch {} } else pendingIce.current.push(ev.candidate); }),
       onEvent('call.reoffer', async ev => { if (!mine(ev) || !pc.current) return;  // callee side of an ICE restart
         try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),

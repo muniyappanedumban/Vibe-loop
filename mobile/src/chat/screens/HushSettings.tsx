@@ -317,7 +317,7 @@ export function HushArchive({ navigation }: any) {
 
 // ---------------- calls ----------------
 export function HushCalls({ navigation }: any) {
-  const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls');
+  const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls'); const relayOn = useConfig(x => (x.cfg.features as any).callRelay === true);
   if (!fCalls) return <CScreen><CHeader title={$t("app.chat.screens.HushSettings.calls", "Calls")} /><CNotReady what="Calls are switched off" why="VibeLoop hasn't turned on voice & face calls yet." /></CScreen>;
   if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.calls", "Calls")} onRetry={reload} />;
   return (
@@ -332,6 +332,7 @@ export function HushCalls({ navigation }: any) {
       <CollapsibleSection hush screen="HushCalls" id="data-history" index={1} title={$t("app.chat.screens.HushSettings.data_history", "Data & history")}>
       <CCard>
         <CRow icon="spark" title={$t("app.chat.screens.HushSettings.data_saver", "Data saver")} sub={$t("app.chat.screens.HushSettings.lower_call_quality_to_use_less_data", "Lower call quality to use less data")} right={<CToggle value={st.settings.callDataSaver} onChange={v => patch({ callDataSaver: v })} label={$t("app.chat.screens.HushSettings.call_data_saver", "Call data saver")} />} />
+        {relayOn ? <CRow icon="shield" title={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} sub={$t("app.chat.screens.HushSettings.hide_address_sub", "Calls go through VibeLoop’s relay, so the other person can’t see your address. Quality may be lower.")} right={<CToggle value={st.settings.hideCallAddress === true} onChange={v => patch({ hideCallAddress: v })} label={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} />} /> : null}
         <CRow icon="clock" title={$t("app.chat.screens.HushSettings.ring_log", "Ring Log")} sub={$t("app.chat.screens.HushSettings.call_history", "Call history")} onPress={() => navigation.navigate('CallLog')} />
       </CCard>
       </CollapsibleSection>
