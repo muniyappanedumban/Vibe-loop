@@ -37,3 +37,12 @@ test('trips: a route only between places, costs add up, days follow the first on
   assert.equal(T.tripCost([{ items: [{ cost: 200 }, {}] }, { items: [{ cost: 50 }] }]), 250);
   assert.match(T.tripDay('2027-01-30', 2), /1 Feb/); assert.equal(T.tripDay(null, 0), '');
 });
+
+test('open now: only hours that can be read for sure', () => {
+  const at = (iso: string) => new Date(`${iso}+05:30`);   // 2027-01-30 is a Saturday
+  assert.equal(T.isOpen('24/7', at('2027-01-30T03:00')), true); assert.equal(T.isOpen('', at('2027-01-30T03:00')), null); assert.equal(T.isOpen('sunrise-sunset', at('2027-01-30T12:00')), null);
+  const h = 'Mo-Sa 09:00-13:00, 15:00-18:00; Su off';
+  assert.equal(T.isOpen(h, at('2027-01-30T12:59')), true); assert.equal(T.isOpen(h, at('2027-01-30T13:00')), false); assert.equal(T.isOpen(h, at('2027-01-31T10:00')), false);
+  assert.equal(T.isOpen('Fr 18:00-02:00', at('2027-01-30T01:30')), true); assert.equal(T.isOpen('Fr 18:00-02:00', at('2027-01-30T02:00')), false);
+  assert.equal(T.isOpen('Fr-Su 08:00-20:00', at('2027-01-31T09:00')), true); assert.equal(T.isOpen('Mo 08:00-20:00', at('2027-01-30T09:00')), false);
+});

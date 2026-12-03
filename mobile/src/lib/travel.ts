@@ -48,3 +48,17 @@ export const tripCost = (days: { items: { cost?: number }[] }[]) => days.reduce(
 /** Day n (from 0) of a trip that starts on this date: "Sat 30 Jan". */
 export const tripDay = (starts: string | null | undefined, n: number) => { const d = starts ? new Date(`${starts}T00:00:00Z`) : null; if (!d || Number.isNaN(+d)) return '';
   d.setUTCDate(d.getUTCDate() + n); return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''); };
+/** Is a place open? Only for hours we can read for sure ("24/7", "Mo-Sa 09:00-18:00, 19:00-22:00; Su off"); anything else answers null and nothing is shown. at: India time. */
+const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+export const isOpen = (hours: string, at: Date): boolean | null => {
+  const h = hours.trim(); if (!h) return null; if (h === '24/7') return true;
+  const ist = new Date(at.getTime() + 19_800_000); const day = ist.getUTCDay(); const min = ist.getUTCHours() * 60 + ist.getUTCMinutes(); let open: boolean | null = null;
+  for (const rule of h.split(';').map(x => x.trim()).filter(Boolean)) {
+    const m = rule.match(/^(?:((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:[-,](?:Mo|Tu|We|Th|Fr|Sa|Su))*)\s+)?(off|closed|\d\d:\d\d-\d\d:\d\d(?:\s*,\s*\d\d:\d\d-\d\d:\d\d)*)$/); if (!m) return null;
+    const days = !m[1] ? [0, 1, 2, 3, 4, 5, 6] : m[1].split(',').flatMap(r => { const [a, b = a] = r.split('-').map(d => DAYS.indexOf(d)); const out = [a]; while (out[out.length - 1] !== b) out.push((out[out.length - 1] + 1) % 7); return out; });
+    const spans = /^\d/.test(m[2]) ? m[2].split(',').map(x => x.trim().split('-').map(t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)))) : [];
+    if (days.includes(day)) open = spans.some(([a, b]) => (b > a ? min >= a && min < b : min >= a));
+    if (days.includes((day + 6) % 7) && spans.some(([a, b]) => b <= a && min < b)) return true;   // still open from last night
+  }
+  return open ?? false; };
+export type TravelNote = { id: string; sort: 'alert' | 'link'; part: string; area: string; title: string; text: string; url: string; until: number | null };

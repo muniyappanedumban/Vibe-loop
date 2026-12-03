@@ -30,6 +30,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
     { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
     { route: 'Trips', label: 'Trips', sub: 'Days, stops and friends', icon: 'compass', needs: 'travelTrips' },
+    { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },
     { route: 'MoodDrop', label: 'Mood Drop', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
     { route: 'CreatorHub', label: 'Creator Studio', sub: 'Loop Lab, Cut Room, Brain Map & more', icon: 'wand' },

@@ -111,7 +111,7 @@ KEPT = {
         "GET /addons/b9/confession-boxes/{bid}", "GET /addons/b9/convs/{cid}/budgets", "GET /addons/b9/convs/{cid}/confession-boxes", "GET /addons/b9/convs/{cid}/pins",
         "GET /addons/b9/convs/{cid}/shelf", "GET /addons/b9/convs/{cid}/sprints", "GET /addons/b9/convs/{cid}/timezones", "GET /addons/capsules", "GET /addons/capsules/{cid}",
         "GET /addons/convs/{cid}/pacts", "GET /addons/convs/{cid}/tabs", "GET /addons/safe-arrival", "PATCH /addons/b14/shop/{sid}", "PATCH /addons/b15/cards/{card_id}",
-        "PATCH /addons/b16/packing/{pid}", "PATCH /addons/b7/trips/{tid}", "PATCH /addons/b8/notes/{nid_}", "PATCH /addons/pacts/{pid}", "POST /addons/b14/convs/{cid}/polls",
+        "PATCH /addons/b16/packing/{pid}", "PATCH /addons/b7/trips/{tid}", "POST /travel/trips/{tid}/plan", "PATCH /addons/b8/notes/{nid_}", "PATCH /addons/pacts/{pid}", "POST /addons/b14/convs/{cid}/polls",
         "POST /addons/b14/convs/{cid}/shop", "POST /addons/b14/convs/{cid}/shop/clear", "POST /addons/b14/polls/{pid}/close", "POST /addons/b14/polls/{pid}/vote",
         "POST /addons/b15/cards", "POST /addons/b15/convs/{cid}/cards", "POST /addons/b15/convs/{cid}/countdowns", "POST /addons/b15/convs/{cid}/gratitude",
         "POST /addons/b15/convs/{cid}/place-notes", "POST /addons/b15/convs/{cid}/rules/ack", "POST /addons/b15/convs/{cid}/rules/keepers", "POST /addons/b15/countdowns/{cd_id}/react",
@@ -243,7 +243,7 @@ KEPT = {
         "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
     ],
     'a public place has a name too': [
-        "GET /places/search", "POST /travel/spot", "GET /travel/trips/places",
+        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",

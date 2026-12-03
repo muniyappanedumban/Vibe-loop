@@ -8,7 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { call } from '../lib/api';
-import { mapLink, routeLink, tripCost, tripDay } from '../lib/travel';
+import { Side, mapLink, routeLink, tripCost, tripDay, useTravelOn } from '../lib/travel';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 
 export type Stop = { id: string; time: string; title: string; note: string; cost?: number; done?: boolean; place?: { id: string; name: string; kind: string; lat: number; lng: number } };
@@ -20,7 +20,7 @@ type Form = { dayId: string; id?: string; time: string; title: string; note: str
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
 /** The days of a trip. patch changes it and answers whether that worked. plus: dates, places and costs are on. fixed: only to look at and take away. */
-export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed }: { t: Trip; plus: boolean; people?: number; busy: boolean; patch: (body: object, ok?: string) => Promise<boolean>; remove?: () => void; fixed?: boolean }) {
+export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side = 'hush', onPlan }: { side?: Side; onPlan?: (area: string) => void; t: Trip; plus: boolean; people?: number; busy: boolean; patch: (body: object, ok?: string) => Promise<boolean>; remove?: () => void; fixed?: boolean }) {
   const [f, setF] = useState<Form | null>(null); const [found, setFound] = useState<Found[]>([]); const [from, setFrom] = useState<string | null>(null);
   const q = f && plus && !f.place ? f.title.trim() : '';
   useEffect(() => { setFound([]); if (q.length < 2) return; let live = true; const h = setTimeout(() => { call<Found[]>('GET', `/travel/trips/places?q=${encodeURIComponent(q.slice(0, 60))}`).then(r => { if (live) setFound(r); }).catch(() => {}); }, 300); return () => { live = false; clearTimeout(h); }; }, [q]);
@@ -35,6 +35,7 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed }: { 
     <Field label={$t("app.screens.extras.B7.note", "Note")} value={f.note} onChangeText={v => setF({ ...f, note: v })} maxLength={300} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={f.id ? 'Save' : $t("app.screens.extras.B7.add_stop", "Add stop")} disabled={busy || !f.title.trim()} onPress={save} /><Btn small kind="ghost" title={$t("app.screens.Trips.cancel", "Cancel")} onPress={() => setF(null)} />
       {f.id ? <Btn small kind="danger" title={$t("app.screens.extras.B7.delete_stop", "Delete stop")} disabled={busy} onPress={() => patch({ op: 'deleteItem', itemId: f.id }, 'Stop removed').then(ok => { if (ok) setF(null); })} /> : null}</View></View> : null;
+  const [areas, setAreas] = useState<string[] | null>(null); const can = useTravelOn('travelPlan', side) && plus && !fixed && t.days.some(d => !d.items.length);
   return <>
     {plus && !fixed ? (from == null ? <Row icon="calendar" title={t.starts ? `Starts ${showIsoDate(t.starts)}` : 'Set the first day'} onPress={() => setFrom(t.starts ? showIsoDate(t.starts) : '')} />
       : <View style={{ marginTop: S.sm }}><Field label={$t("app.screens.Trips.first_day", "First day")} value={from} onChangeText={setFrom} maxLength={10} placeholder="30-01-2027" />
@@ -54,6 +55,8 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed }: { 
       {way ? <Btn small kind="ghost" icon="compass" title={$t("app.screens.Trips.route_in_maps", "Route in Maps")} onPress={() => Linking.openURL(way)} /> : null}
       {f && !f.id && f.dayId === dy.id ? form : null}
     </View>; })}
+    {can && onPlan ? areas ? <View style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Trips.fill_the_empty_days_with_places_in", "Fill the empty days with places in")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{areas.map(a => <Chip key={a} label={a} onPress={() => { setAreas(null); onPlan(a); }} />)}</View><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Trips.sorted_by_distance_check_the_hours", "Sorted by distance. Check the opening hours yourself.")}</Text></View>
+      : <Btn small kind="ghost" icon="sparkle" title={$t("app.screens.Trips.plan_the_empty_days", "Plan the empty days")} disabled={busy} style={{ marginTop: S.md }} onPress={() => call<string[]>('GET', '/travel/trips/areas').then(setAreas).catch(() => setAreas([]))} /> : null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
       {fixed ? null : <Btn small kind="ghost" title={$t("app.screens.extras.B7.add_day", "Add day")} icon="calendar" disabled={busy} onPress={() => patch({ op: 'addDay' }, 'Day added')} style={{ flex: 1 }} />}
       {remove ? <Btn small kind="danger" title={$t("app.screens.extras.B7.delete_trip", "Delete trip")} disabled={busy} onPress={remove} style={{ flex: 1 }} /> : null}
@@ -104,7 +107,7 @@ export function Trip({ navigation, route }: any) {
     <LoadState loading={!t && !err} err={err} onRetry={load} />
     {t ? <>
       {add && t.plus ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>Add {add.name} to</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{t.days.map(x => <Chip key={x.id} label={x.label} onPress={() => patch({ op: 'addItem', dayId: x.id, place: add.id }, 'Stop added').then(ok => { if (ok) setAdd(undefined); })} />)}</View></Card> : null}
-      <Card><TripDays t={t} plus={t.plus} fixed={!t.plus} people={here + 1} busy={busy} patch={patch} remove={t.mine ? () => run(async () => { await call('DELETE', `/addons/b7/trips/${id}`); navigation.goBack(); }) : undefined} /></Card>
+      <Card><TripDays t={t} plus={t.plus} fixed={!t.plus} people={here + 1} busy={busy} patch={patch} side="glow" onPlan={a => run(async () => setT(await call<Own>('POST', `/travel/trips/${id}/plan`, { area: a })), 'Days planned')} remove={t.mine ? () => run(async () => { await call('DELETE', `/addons/b7/trips/${id}`); navigation.goBack(); }) : undefined} /></Card>
       <Section title={$t("app.screens.Trips.friends", "Friends")}><Card>
         {t.people.map(p => <Row key={p.id} icon="user" title={p.name} sub={p.state === 'in' ? undefined : 'Asked'} right={t.mine ? <Btn small kind="ghost" title={$t("app.screens.Trips.take_out", "Take out")} disabled={busy} onPress={() => go(p.id, false)} /> : undefined} />)}
         {!t.people.length ? <Text style={T.small}>{$t("app.screens.Trips.nobody_else_is_on_this_trip", "Nobody else is on this trip.")}</Text> : null}

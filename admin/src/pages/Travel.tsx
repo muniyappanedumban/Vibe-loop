@@ -60,6 +60,36 @@ export function TravelPage() {
           <p className="note">© OpenStreetMap contributors</p>
         </Card>
       </div>
+      <Notes areas={r.data!.areas.map(a => a.area)} />
     </>;
   }}</Gate>;
+}
+
+/* Alerts (with their official source and an end) and links to official sites, shown in the area guide. GET/POST /admin/travel/notes · DELETE /admin/travel/notes?id= */
+type Note = { id: string; sort: 'alert' | 'link'; part: string; area: string; title: string; text: string; url: string; until: number | null };
+const PART: [string, string][] = [['', 'Everywhere in the guide'], ['travelStays', 'Hotels and stays'], ['travelFood', 'Food'], ['travelSights', 'Sights'], ['travelWays', 'Getting there'], ['travelHelp', 'Hospital, fuel and more']];
+const EMPTY = { sort: 'alert' as 'alert' | 'link', title: '', text: '', area: '', part: '', url: '', hours: 24 };
+function Notes({ areas }: { areas: string[] }) {
+  const { Card, Gate } = KIT;
+  const r = useApi<{ items: Note[] }>('/admin/travel/notes');
+  const [f, setF] = useState(EMPTY); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const run = async (go: () => Promise<unknown>, ok: string) => { if (busy) return; setBusy(true); setMsg(''); try { await go(); setMsg(ok); r.reload(); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); } setBusy(false); };
+  const { hours, part, ...rest } = f; const alert = f.sort === 'alert';
+  return <Card title="Alerts and official links">
+    {msg && <p className="note" role="status">{msg}</p>}
+    <p className="note">An alert needs its official source and goes away by itself. A link leads to the official site, where people book and pay.</p>
+    <div className="row">
+      <select aria-label="Alert or link" value={f.sort} onChange={e => setF({ ...f, sort: e.target.value as 'alert' | 'link' })}><option value="alert">Alert</option><option value="link">Official link</option></select>
+      <select aria-label="Where" value={f.area} onChange={e => setF({ ...f, area: e.target.value })}><option value="">All of India</option>{areas.map(a => <option key={a}>{a}</option>)}</select>
+      {alert ? <label>Hours <input type="number" min={1} max={336} value={hours} onChange={e => setF({ ...f, hours: Number(e.target.value) })} /></label>
+        : <select aria-label="Section" value={part} onChange={e => setF({ ...f, part: e.target.value })}>{PART.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>}
+    </div>
+    <input className="mt" aria-label="Title" placeholder="Title" maxLength={100} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
+    <input className="mt" aria-label="Official page" placeholder="https://official page" maxLength={300} value={f.url} onChange={e => setF({ ...f, url: e.target.value.trim() })} />
+    <textarea className="mt" aria-label="Text" placeholder="Text (optional)" maxLength={500} value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />
+    <div className="row mt"><button className="btn sm prism" disabled={busy || f.title.trim().length < 3 || !f.url.startsWith('https://')}
+      onClick={() => run(async () => { await api('/admin/travel/notes', { method: 'POST', body: { ...rest, ...(alert ? { hours } : { part }) } }); setF(EMPTY); }, 'Added')}>Add</button></div>
+    <Gate rs={[r]}>{() => <table><tbody>{r.data!.items.map(n => <tr key={n.id}><td><b>{n.title}</b><div className="muted">{n.sort === 'alert' ? `Alert until ${new Date(n.until!).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Link'}, {n.area || 'all of India'}</div></td>
+      <td className="r"><button className="btn sm danger" disabled={busy} onClick={() => run(() => api(`/admin/travel/notes?id=${encodeURIComponent(n.id)}`, { method: 'DELETE' }), 'Removed')}>Remove</button></td></tr>)}</tbody></table>}</Gate>
+  </Card>;
 }

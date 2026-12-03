@@ -12,10 +12,10 @@ import { linkKey } from '../lib/linkKey';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Mine, Side, TravelItem, TravelView, far, mapLink, spread, streetLink, useTravel, useTravelOn } from '../lib/travel';
 
-const ICON: Record<string, IconName> = { travelSights: 'camera', travelStays: 'home', travelFood: 'heart', travelWays: 'compass', travelHelp: 'shield' };
-const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: '#0D795C', travelHelp: C.danger };
+export const ICON: Record<string, IconName> = { travelSights: 'camera', travelStays: 'home', travelFood: 'heart', travelWays: 'compass', travelHelp: 'shield' };
+export const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: '#0D795C', travelHelp: C.danger };
 const TextLink = ({ on, children, style, lines }: { on: () => void; children: React.ReactNode; style?: any; lines?: number }) => <Text onPress={on} {...linkKey(on)} accessibilityRole="link" style={style} numberOfLines={lines}>{children}</Text>;
-const word = (k = '') => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
+export const word = (k = '') => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 
 /** On a post: one line that opens its place. */
 export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: string | null }; navigation: any; light?: boolean }) {
@@ -27,7 +27,7 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
 }
 
 export function TravelPlace({ navigation, route }: any) {
-  const q = route?.params ?? {}; const side: Side = q.post ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow');
+  const q = route?.params ?? {}; const side: Side = q.post ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side);
   const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast();
   const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? 'Could not load this place')); };
   useEffect(load, [q.post, q.name]);
@@ -40,6 +40,7 @@ export function TravelPlace({ navigation, route }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         {here ? <Chip icon="compass" label={$t("app.screens.Travel.open_map", "Open map")} onPress={() => Linking.openURL(mapLink(here.lat, here.lng))} /> : null}
         {v.street && here ? <Chip icon="eye" label={$t("app.screens.Travel.street_view", "Street view")} onPress={() => Linking.openURL(streetLink(here.lat, here.lng))} /> : null}
+        {guide && pl?.area ? <Chip icon="search" label={`More in ${pl.area}`} onPress={() => navigation.navigate('TravelGuide', { area: pl.area, side })} /> : null}
         {trips && q.post && pl?.id ? <Chip icon="calendar" label={$t("app.screens.Travel.add_to_a_trip", "Add to a trip")} onPress={() => navigation.navigate('Trips', { add: { id: pl.id, name: pl.name } })} /> : null}
         {v.canSave ? <Chip icon="bookmark" label={saved ? 'On your travel list' : 'Add to travel list'} active={saved} onPress={() => (saved ? navigation.navigate('TravelList', { side }) : save())} /> : null}
       </View>
@@ -54,11 +55,11 @@ export function TravelPlace({ navigation, route }: any) {
     </> : null}
   </Screen>{toast}</View>;
 }
-function Item({ i, icon, tint, last }: { i: TravelItem; icon: IconName; tint: string; last: boolean }) {
+export function Item({ i, icon, tint, last, extra }: { i: TravelItem; icon: IconName; tint: string; last: boolean; extra?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return <View style={last ? null : { borderBottomWidth: 1, borderBottomColor: C.line }}>
     <Row icon={icon} tint={tint} title={i.name} sub={[word(i.kind), far(i.km)].filter(Boolean).join(', ')} onPress={() => setOpen(!open)} />
-    {open ? <View style={{ paddingBottom: S.md }}><Facts i={i} /><TextLink on={() => Linking.openURL(mapLink(i.lat, i.lng))} style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }}>{$t("app.screens.Travel.open_map", "Open map")}</TextLink></View> : null}
+    {open ? <View style={{ paddingBottom: S.md }}><Facts i={i} /><TextLink on={() => Linking.openURL(mapLink(i.lat, i.lng))} style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }}>{$t("app.screens.Travel.open_map", "Open map")}</TextLink>{extra}</View> : null}
   </View>;
 }
 const Facts = ({ i }: { i: { hours?: string; phone?: string; site?: string } }) => <>

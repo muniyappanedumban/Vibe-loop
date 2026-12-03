@@ -86,6 +86,12 @@ def places(q: str = Query(min_length=2, max_length=60), u: M.User = Depends(curr
     P = T.TravelPlace; rows = db.scalars(select(P).where(func.lower(P.name).startswith(" ".join(q.lower().split()), autoescape=True), P.kind != "area").order_by(P.name).limit(8))
     return [{"id": p.id, "name": p.name, "area": p.area, "kind": p.kind} for p in rows]
 
+@router.get("/travel/trips/areas")
+def plan_areas(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> list[str]:
+    """Where a day plan can be made."""
+    if not any(T.may(db, u, "travelPlan", s) for s in ("glow", "hush")): raise HTTPException(403, "This isn't available right now")
+    return list(db.scalars(select(T.TravelPlace.area).where(T.TravelPlace.kind.in_(T.KINDS["travelSights"])).distinct().order_by(T.TravelPlace.area).limit(60)))
+
 @router.get("/travel/trips/{tid}")
 def one(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = db.get(B7Trip, tid)
