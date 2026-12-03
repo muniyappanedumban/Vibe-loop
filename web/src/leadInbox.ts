@@ -14,7 +14,10 @@ export const STEPS: [string, string][] = [['new', 'New'], ['contacted', 'Contact
 /** A disputed answer is with our team: the owner can't move it on, or the check would be lost. */
 export const beingChecked = (status: string) => status === 'disputed';
 /** Our team can give money back only for an answer that was charged, and checks each one once. */
-export const canReport = (r: { status: string; note?: string; billing?: { billed: boolean } }) => !!r.billing?.billed && !['disputed', 'invalid'].includes(r.status) && !/^\[staff /m.test(r.note ?? '');
+export const canReport = (r: { status: string; note?: string; billing?: { billed: boolean } }) => !!r.billing?.billed && r.status !== 'disputed' && !/^\[staff /m.test(r.note ?? '');
+/** What to ask before an answer is deleted. A charge can only be given back while the answer is there. */
+export const deleteAsk = (r: { status: string; billing?: { billed: boolean } }) => 'Delete this answer? It can’t be brought back.'
+  + (r.billing?.billed ? ` You paid for it, and ${r.status === 'disputed' ? 'our team is still checking it: after deleting it' : 'after deleting it'} the charge can’t be returned.` : '');
 export const reasonOk = (s: string) => s.trim().length >= 5 && s.trim().length <= 500;
 
 /** Departments as the server keeps them: single spaces, 60 letters, no two the same, 50 at most. null: nothing to add. */
@@ -23,9 +26,8 @@ export function withDepartment(list: string[], name: string): string[] | null {
   return d && list.length < 50 && !list.some(x => x.toLowerCase() === d.toLowerCase()) ? [...list, d] : null;
 }
 
-/** A response's note holds the owner's words and the lines of a check ("[dispute] …", "[staff valid] …"). Only the first part is edited; the rest stays as it is. */
-export function noteParts(note = ''): { mine: string; log: string } {
+/** A response's note holds the owner's words and the lines of a check ("[dispute] …", "[staff valid] …"). The owner edits only the first part; the server keeps the rest. */
+export function ownNote(note = ''): string {
   const i = note.search(/^\[(dispute|staff (valid|invalid))\] /m);
-  return i < 0 ? { mine: note, log: '' } : { mine: note.slice(0, i).trim(), log: note.slice(i) };
+  return (i < 0 ? note : note.slice(0, i)).trim();
 }
-export const joinNote = (mine: string, log: string) => [mine.trim(), log].filter(Boolean).join('\n');

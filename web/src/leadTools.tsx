@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { api, num } from './api';
 import { FormError, Gate, useAction, useLoad } from './ui';
-import { beingChecked, canReport, funnelText, joinNote, noteParts, placeName, places, reasonOk, STEPS, type Funnel } from './leadInbox';
+import { beingChecked, canReport, deleteAsk, funnelText, ownNote, placeName, places, reasonOk, STEPS, type Funnel } from './leadInbox';
 
 /** `seen`: how many answers the list shows; a change reads the counts again. */
 export function FormCounts({ id, seen }: { id: string; seen: number }) {
@@ -19,22 +19,22 @@ export function LeadStep({ r, busy, set }: { r: Lead; busy: boolean; set: (statu
 }
 
 export function LeadTools({ form, r, done }: { form: string; r: Lead; done: () => void }) {
-  const was = noteParts(r.note); const [open, setOpen] = useState<'' | 'note' | 'report'>(''); const [text, setText] = useState(''); const a = useAction(); const url = `/lead-forms/${form}/responses/${r.id}`;
-  const show = (k: 'note' | 'report') => { setText(k === 'note' ? was.mine : ''); setOpen(open === k ? '' : k); };
+  const mine = ownNote(r.note); const [open, setOpen] = useState<'' | 'note' | 'report'>(''); const [text, setText] = useState(''); const a = useAction(); const url = `/lead-forms/${form}/responses/${r.id}`;
+  const show = (k: 'note' | 'report') => { setText(k === 'note' ? mine : ''); setOpen(open === k ? '' : k); };
   const send = () => a.run(async () => {
     if (open === 'report') await api(`${url}/dispute`, { method: 'POST', body: { reason: text.trim() } });
-    else await api(url, { method: 'PATCH', body: { note: joinNote(text, was.log) } });
+    else await api(url, { method: 'PATCH', body: { note: text.trim() } });
     setOpen(''); done();
   });
   return <>
-    {was.mine && open !== 'note' ? <p className="small">{was.mine}</p> : null}
+    {mine && open !== 'note' ? <p className="small">{mine}</p> : null}
     {open ? <form onSubmit={e => { e.preventDefault(); send(); }}>
       <label className="small">{open === 'note' ? 'Note (only you see it)' : 'What is wrong with this answer? Our team checks it and returns the charge if you’re right.'}
-        <textarea value={text} onChange={e => setText(e.target.value)} rows={2} maxLength={open === 'note' ? Math.max(0, 999 - was.log.length) : 500} autoFocus /></label>
+        <textarea value={text} onChange={e => setText(e.target.value)} rows={2} maxLength={open === 'note' ? 1000 : 500} autoFocus /></label>
       <button className="btn btn--primary" disabled={a.busy || (open === 'report' && !reasonOk(text))}>{open === 'note' ? 'Save note' : 'Ask for a check'}</button>
       <button type="button" className="btn btn--link" onClick={() => setOpen('')}>Cancel</button></form>
-    : <div className="row"><button className="btn btn--link" onClick={() => show('note')}>{was.mine ? 'Edit note' : 'Add note'}</button>
+    : <div className="row"><button className="btn btn--link" onClick={() => show('note')}>{mine ? 'Edit note' : 'Add note'}</button>
       {canReport(r) && <button className="btn btn--link" onClick={() => show('report')}>Not a real enquiry?</button>}
-      <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Delete this answer? It can’t be brought back.')) a.run(async () => { await api(url, { method: 'DELETE' }); done(); }); }}>Delete</button></div>}
+      <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(deleteAsk(r))) a.run(async () => { await api(url, { method: 'DELETE' }); done(); }); }}>Delete</button></div>}
     <FormError err={a.err} /></>;
 }
