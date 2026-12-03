@@ -173,7 +173,7 @@ input[type=range] { accent-color: var(--pink); flex: 1; }
 .mdetail { align-self: start; position: sticky; top: 104px; }
 .mbig { display: grid; place-items: center; padding: 20px; border-radius: var(--r2); background: radial-gradient(circle, #F4EEFF, #fff 70%); }
 .mname { font-size: 22px; font-weight: 800; margin: 12px 0 10px; text-align: center; }
-.kv { display: grid; grid-template-columns: 90px 1fr; gap: 8px 12px; font-size: 13px; align-items: center; } .kv > span { color: var(--inkSoft); }
+.kv { display: grid; grid-template-columns: fit-content(45%) 1fr; gap: 8px 12px; font-size: 13px; align-items: center; } .kv > span { color: var(--inkSoft); overflow-wrap: anywhere; }
 .fsec { position: relative; overflow: hidden; } .fsec-bar { position: absolute; left: 0; top: 0; right: 0; height: 4px; }
 .fsec .frow { padding: 10px 0; } .fn { color: var(--inkSoft); width: 28px; }
 .bigsearch { display: flex; gap: 10px; align-items: center; color: var(--inkSoft); } .bigsearch input { flex: 1; font-size: 16px; padding: 10px 12px; }
