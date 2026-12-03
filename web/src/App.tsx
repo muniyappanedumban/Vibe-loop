@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { advertiserId } from './shortId';
+import { dropDrafts } from './draftModel';
 import { Grievance } from './grievance';
 import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
@@ -40,7 +41,7 @@ function Workspace() {
   const route = useRoute();
   const acc = useLoad(() => api<Advertiser>('/business/account'), []);
   const [menu, setMenu] = useState(false);
-  const signOut = () => { forgetCurrent(); api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
+  const signOut = () => { dropDrafts(localStorage); forgetCurrent(); api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
   const me = useLoad(() => api<{ handle: string; name: string; shortId?: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
   const seg = route.split('/').filter(Boolean);
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);

@@ -10,6 +10,7 @@ import { leadRow } from './csv';
 import { StudioCreatives } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
+import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
@@ -427,6 +428,12 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const dirty = !!existing && JSON.stringify(d) !== loaded;
   useEffect(() => { if (!dirty) return; const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h); }, [dirty]);
+  // Drafts on this device (OFF unless features['adworks.autosave']): offered, never put back by itself
+  const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
+  const auto = autosaveOn(cfg.data?.features) && !copyOf, key = draftKey(adv.id, existing?.id);
+  const [found, setFound] = useState<{ at: number; d: Draft } | null>(null); const [ready, setReady] = useState(false);
+  useEffect(() => { if (auto) { setFound(findDraft(localStorage, key, JSON.parse(loaded) as Draft, Date.now(), !!existing)); setReady(true); } }, [auto, key, loaded, existing]);
+  useEffect(() => { if (!auto || !ready || found) return; const t = setTimeout(() => keepDraft(localStorage, key, loaded, d, Date.now()), 600); return () => clearTimeout(t); }, [auto, ready, found, key, loaded, d]);
   const [step, setStep] = useState(0); const a = useAction();
   // Vibe Reach §06: Quick = objective → budget → review (audience defaults: India, 18+ off, feed); Advanced = every step
   const [mode, setMode] = useState<'quick' | 'advanced'>(existing || copyOf ? 'advanced' : 'quick');
@@ -450,12 +457,14 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       if (!window.confirm(`Budget ${rupees(existing.budget)} → ${rupees(budget)} (${diff >= 0 ? '+' : '−'}${rupees(Math.abs(diff))})${(cap ?? null) !== (existing.dailyCap ?? null) ? `, daily cap ${rupees(existing.dailyCap)} → ${rupees(cap)}` : ''}.\n\nNothing is charged now. When you resubmit, the new budget must be available in your wallet, and you're only charged for real delivery. Continue?`)) return;
     }
     const c = existing ? await api<Campaign>(`/business/campaigns/${existing.id}`, { method: 'PUT', body: body() }) : await api<Campaign>('/business/campaigns', { method: 'POST', body: body() });
+    try { localStorage.removeItem(key); } catch { /* blocked */ }      // saved on the server now
     go(`/campaigns/${c.id}`);
   });
   const minBudget = adv.policy?.minBudget;
   return (
     <section data-mscreen="CampaignWizard" className="page narrow">
       <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}{dirty && <> <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" /></>}</h1>
+      {found && <p className="notice" role="status">You have an unfinished {existing ? 'change to this campaign' : 'campaign'} from {when(found.at)}. <button type="button" className="btn btn--link" onClick={() => { setD(found.d); setFound(null); }}>Continue it</button> <button type="button" className="btn btn--link" onClick={() => { try { localStorage.removeItem(key); } catch { /* blocked */ } setFound(null); }}>Start fresh</button></p>}
       {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); }}>{m === 'quick' ? 'Quick setup' : 'Advanced'}</button>)}</div>}
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
       <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
