@@ -46,6 +46,7 @@ def reach(as_, a, b):
 def test_never_across_the_line(as_, a, b):
     lists, did = reach(as_, a, b)
     assert not any(lists.values()), lists
+    for p in (f"/addons/b3/ask/box/{b}", f"/addons/b3/goals?user={b}"): assert as_(a, "GET", p).status_code == 404, p
     assert all(c in (403, 404) for c in did.values()), did
 
 @pytest.mark.parametrize("a,b", SAME)
