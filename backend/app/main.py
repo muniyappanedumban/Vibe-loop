@@ -1077,6 +1077,7 @@ async def _sandbox_base(request, call_next):
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
 from . import makerchecker; app.include_router(makerchecker.router)  # maker-checker approvals for sensitive money actions
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
+from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import routes_ranking; app.include_router(routes_ranking.router)  # feed v2 ranking, Not interested, why, admin ranking config
 from . import routes_earn; app.include_router(routes_earn.router)  # VibeLoop Earn: monetization approval, gifts, memberships, history
