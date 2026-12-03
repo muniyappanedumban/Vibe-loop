@@ -75,7 +75,7 @@ def _answer(db: Session, u: M.User, where, cursor: str | None) -> dict:
     from . import ranking as RK, safe_search
     from .routes_ranking import _base, dec, keyset_page
     from .serial import posts_json
-    page, nxt = keyset_page(db, u, _base(db, u).where(where), dec(cursor) if cursor else {}, SIZE, RK.user_context(db, u, RK.get_config(db)))
+    page, nxt = keyset_page(db, u, _base(db, u).where(where, M.Post.at > M.now_ms() - DAYS * 86_400_000), dec(cursor) if cursor else {}, SIZE, RK.user_context(db, u, RK.get_config(db)))
     ok = {x["id"] for x in safe_search.apply(db, u, {"normalized": "", "results": [{"type": "posts", "id": p.id} for p in page]})["results"]}
     return {"items": posts_json(db, [p for p in page if p.id in ok], u), "next": nxt}
 

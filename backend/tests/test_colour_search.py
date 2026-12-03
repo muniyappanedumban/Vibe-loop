@@ -78,3 +78,8 @@ def test_safe_search_leaves_sensitive_posts_out(client, riya, on, where):
 def test_off_while_safe_search_is_off(client, riya, on, monkeypatch, where):
     post("p_x", "red", mood="Funny"); monkeypatch.setitem(BASE["features"], "relatedPosts", True); cache.clear(); assert client.get(where, headers=riya).status_code == 200
     monkeypatch.setitem(BASE["features"], "safeSearch", False); cache.clear(); assert client.get(where, headers=riya).status_code == 404
+
+@pytest.mark.parametrize("where", ["/search/mood?m=funny", "/search/colour?c=red"])
+def test_older_than_half_a_year_is_not_searched(client, riya, on, where):
+    with SessionLocal() as db: db.query(M.Post).update({M.Post.mood: "Other"}); db.commit()
+    post("p_now", "red", mood="Funny"); post("p_old", "red", mood="Funny", at=M.now_ms() - 181 * 86_400_000); assert ids(client.get(where, headers=riya)) == ["p_now"]
