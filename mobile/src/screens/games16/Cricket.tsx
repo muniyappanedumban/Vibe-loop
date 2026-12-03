@@ -13,15 +13,18 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { DUR } from '../../theme/motionTokens';
+import { useGameMatch, matchLine } from '../../lib/gameMatch';
 import { delivery, play, matchNew, record, ballNo, overs, OVERS, WICKETS, type Ball, type Shot, type Match } from '../../lib/games16/cricket';
 
 const BOUNCE: Record<Ball['length'], number> = { full: 0.86, good: 0.72, short: 0.55 };
 const LINE_X: Record<Ball['line'], number> = { leg: -0.09, middle: 0, off: 0.07, wide: 0.17 };
 const RUNUP = DUR.long;   // the bowler's run-up before release
 
-export function GameCricket() {
+/** route.params.gameId = a game with somebody on another phone (the server judges every ball). */
+export function GameCricket({ route }: any = {}) {
+  const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const match = useGameMatch(matchId); const myId = useSession(x => x.activeId);
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_cricket === true);
-  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const names = [(me as any)?.name || 'You', 'Friend'];
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const mine = (me as any)?.name || 'You'; const names = matchId ? (match.seat === 1 ? [other, mine] : [mine, other]) : [mine, 'Friend'];
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 420), H = Math.round(W * 1.15);
   const [m, setM] = useState<Match>(matchNew); const [phase, setPhase] = useState<'ready' | 'runup' | 'ball' | 'shot'>('ready'); const [t, setT] = useState(0);
   const [shot, setShot] = useState<Shot | null>(null); const [party, setParty] = useState(false);
@@ -34,11 +37,20 @@ export function GameCricket() {
     if (phase === 'ball' && t >= b.arriveMs + 260) finish(play(b, tapped.current));
     if (phase === 'shot' && t >= (rm ? 0 : DUR.longer)) { setT(0); setPhase('ready'); }
   }, [t, phase]);
+  // The other person's ball arrives from the server and plays here; my own has already played, so it is only confirmed.
+  const st = match.g?.state; const result = st?.result; const seen = useRef<number | null>(null);
+  useEffect(() => { if (!matchId || !Array.isArray(st?.inn)) return; const n: Match = { inn: st.inn, batting: st.batting, over: !!result, winner: result?.winner ? (st.players.indexOf(result.winner) as 0 | 1) : null, tie: !!result?.draw };
+    const count = n.inn[0].balls + n.inn[1].balls; setM(n);
+    if (seen.current != null && count > seen.current) { const log = n.inn[n.inn[1].balls ? 1 : 0].log; setShot(log[log.length - 1]); setT(0); setPhase('shot'); }
+    seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
+  const canBat = !matchId || match.myTurn;
   const moBowl = useMotion('glow.game_cricket_bowl'); const moHit = useMotion('glow.game_cricket_hit'); const moBoundary = useMotion('glow.game_cricket_four_six'); const moWicket = useMotion('glow.game_cricket_wicket'); const moOver = useMotion('glow.game_cricket_over_done'); const moWin = useMotion('glow.game_cricket_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
-  function finish(s: Shot) { const n = record(m, s); setShot(s); setM(n); setT(0); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }
+  function finish(s: Shot) {
+    if (matchId) { setShot(s); setT(0); setPhase('shot'); seen.current = m.inn[0].balls + m.inn[1].balls + 1; match.send({ tap: tapped.current }).then(ok => { if (!ok) { seen.current = null; setShot(null); setPhase('ready'); } }); return; }
+    const n = record(m, s); setShot(s); setM(n); setT(0); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }
   const swing = () => { if (phase === 'ball' && tapped.current == null) { tapped.current = t; if (t >= b.arriveMs - 120) finish(play(b, t)); } };
-  const bowl = () => { if (phase === 'ready' && !m.over) { setShot(null); setT(0); setPhase('runup'); } };
+  const bowl = () => { if (phase === 'ready' && !m.over && canBat) { setShot(null); setT(0); setPhase('runup'); } };
 
   // Perspective: far crease at the top (yT), batter's crease at the bottom (yB).
   const cx = W / 2, yT = H * 0.30, yB = H * 0.86, wT = W * 0.10, wB = W * 0.34;
@@ -52,6 +64,8 @@ export function GameCricket() {
     : shot.out ? (shot.how === 'caught' ? 'Edged and caught behind!' : shot.how === 'lbw' ? 'Plumb in front: LBW!' : 'Bowled him!') : shot.kind === 'six' ? 'SIX!' : shot.kind === 'four' ? 'FOUR!' : shot.kind === 'dot' ? 'Left alone. Dot ball.' : `${shot.runs} run${shot.runs === 1 ? '' : 's'}`;
   const fly = phase === 'shot' && shot && !shot.out && shot.runs >= 4 && !rm ? Math.min(1, t / DUR.longer) : 0;
   return <Screen><View testID="game-cricket">
+    {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? (!match.g ? $t("app.screens.games16.match.loading", "Loading…") : matchLine({ status: match.g.status, waiting: !match.ready, mine: match.myTurn, result: !!result, winner: result?.winner, draw: result?.draw, me: myId }, other))}</Text> : null}
+    {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => { const I = m.inn[i]; return <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.batting === i && !m.over ? 2 : 1, borderColor: m.batting === i && !m.over ? '#3E63DD' : C.line, backgroundColor: m.batting === i && !m.over ? '#E8EEFD' : C.surface }}>
       <Text accessibilityLabel={m.batting === i && !m.over ? `${n}, batting` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? <> <Icon name="play" size={13} color="#3E63DD" /></> : null}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{overs(I.balls)} {$t("app.screens.games16.Cricket.of", "of")} {OVERS} {$t("app.screens.games16.Cricket.overs", "overs")}</Text></View>; })}</View>
     <Pressable testID="game-cricket-field" accessibilityRole="button" accessibilityLabel={phase === 'ball' ? 'Swing' : 'Bowl'} onPress={phase === 'ball' ? swing : bowl} style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden' }}>
@@ -85,8 +99,8 @@ export function GameCricket() {
       </Svg>
     </Pressable>
     <Fx on={moBowl} kind="slide" changesOnly trigger={m.inn[0].balls + m.inn[1].balls}><Fx on={moHit} kind="pop" changesOnly trigger={m.inn[0].runs + m.inn[1].runs}><Fx on={moBoundary} kind="stamp" changesOnly trigger={m.inn[0].log.concat(m.inn[1].log).filter(x => x.kind === 'four' || x.kind === 'six').length}><Fx on={moWicket} kind="wobble" changesOnly trigger={m.inn[0].wkts + m.inn[1].wkts}><Fx on={moOver} kind="slide" changesOnly trigger={Math.floor(m.inn[0].balls / 6) + Math.floor(m.inn[1].balls / 6)}><Fx on={moWin && m.over} kind="rise" changesOnly trigger={m.over}><Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? (m.tie ? 'A tie!' : `${names[m.winner!]} wins!`) : word}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
-    {!m.over ? <Btn title={phase === 'ball' ? 'Swing!' : phase === 'runup' ? 'Bowler running in…' : `Bowl · ball ${inn.balls + 1}`} disabled={phase === 'runup' || phase === 'shot'} onPress={phase === 'ball' ? swing : bowl} style={{ marginTop: S.sm }} />
-      : <Btn kind="ghost" title={$t("app.screens.games16.Cricket.new_match", "New match")} onPress={() => { setM(matchNew()); setShot(null); setParty(false); setPhase('ready'); }} style={{ marginTop: S.sm }} />}
+    {!m.over ? <Btn title={phase === 'ball' ? 'Swing!' : phase === 'runup' ? 'Bowler running in…' : `Bowl · ball ${inn.balls + 1}`} disabled={phase === 'runup' || phase === 'shot' || (phase === 'ready' && !canBat)} onPress={phase === 'ball' ? swing : bowl} style={{ marginTop: S.sm }} />
+      : matchId ? null : <Btn kind="ghost" title={$t("app.screens.games16.Cricket.new_match", "New match")} onPress={() => { setM(matchNew()); setShot(null); setParty(false); setPhase('ready'); }} style={{ marginTop: S.sm }} />}
     <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{OVERS} {$t("app.screens.games16.Cricket.overs_2", "overs,")} {WICKETS} {$t("app.screens.games16.Cricket.wickets_each_timing_is_everything", "wickets each. Timing is everything.")}</Text>
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;

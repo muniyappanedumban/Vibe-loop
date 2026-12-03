@@ -77,6 +77,6 @@ def need_turn(state: dict, by: str):
         raise Illegal("It's not your turn")
 
 
-from . import chess, ludo, mokshapatam, carrom  # noqa: E402
+from . import chess, ludo, mokshapatam, carrom, football, cricket  # noqa: E402
 
-RULES = {"chess": chess, "ludo": ludo, "mokshapatam": mokshapatam, "snakeladder": mokshapatam, "carrom": carrom}
+RULES = {"chess": chess, "ludo": ludo, "mokshapatam": mokshapatam, "snakeladder": mokshapatam, "carrom": carrom, "football": football, "cricket": cricket}

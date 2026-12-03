@@ -4355,6 +4355,8 @@
  "app.screens.games16.GilliDanda.pop_tap_when_the_bar_is_high": "Pop: tap when the bar is high",
  "app.screens.games16.GilliDanda.strike_tap_in_the_green_middle": "Strike: tap in the green middle",
  "app.screens.games16.GilliDanda.this_game_is_turned_off_by_vibeloop": "This game is turned off by VibeLoop.",
+ "app.screens.games16.match.loading": "Loading…",
+ "app.screens.games16.match.try_again": "Try again",
  "app.screens.games16.Ludo.ludo": "Ludo",
  "app.screens.games16.Ludo.play_again": "Play again",
  "app.screens.games16.Ludo.race_all_four_home": "Race all four home",

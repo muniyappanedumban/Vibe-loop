@@ -2,7 +2,7 @@
 import random
 import pytest
 from app import game_rules as G
-from app.game_rules import chess, ludo, mokshapatam as mp, carrom
+from app.game_rules import chess, ludo, mokshapatam as mp, carrom, football, cricket
 
 A, B, C = "usr_a", "usr_b", "usr_c"
 
@@ -205,6 +205,36 @@ def test_carrom_queen_must_be_covered_then_win():
     assert res["winner"] == B and nxt is None
     with pytest.raises(G.Illegal):
         carrom.check(st, A, {"pocketed": ["w"]})
+
+
+# ---------------- football, cricket ----------------
+def test_football_takes_turns_and_ends_when_one_side_cannot_catch_up():
+    st = football.start([A, B]); goal, miss = {"col": 2, "row": 2, "power": 0.85}, {"col": 1, "row": 1, "power": 0.5}
+    for bad in ({}, {**goal, "col": 3}, {**goal, "power": 1.2}, {**goal, "power": True}, {**goal, "result": 1}):
+        with pytest.raises(G.Illegal): football.check(st, A, bad)
+    with pytest.raises(G.Illegal): football.check(st, B, goal)
+    for i in range(6):
+        st, nxt, res = football.check(st, (A, B)[i % 2], (goal, miss)[i % 2]); assert (res is None) == (i < 5)
+    assert nxt is None and res == {"winner": A, "draw": False, "scores": {A: 3, B: 0}}
+
+
+def test_football_level_after_the_last_kick_is_a_draw():
+    st = football.start([A, B]); goal = {"col": 2, "row": 2, "power": 0.85}; res = None; n = 0
+    while res is None: st, _, res = football.check(st, (A, B)[n % 2], goal); n += 1
+    assert n == 2 * football.MAX and res["draw"] and res["winner"] is None
+
+
+def test_cricket_innings_chase_and_result():
+    st = cricket.start([A, B])
+    for bad in ({}, {"tap": -1}, {"tap": 1.5}, {"tap": 1, "runs": 6}):
+        with pytest.raises(G.Illegal): cricket.check(st, A, bad)
+    with pytest.raises(G.Illegal): cricket.check(st, B, {"tap": 1})
+    for n in range(12):
+        st, nxt, res = cricket.check(st, A, {"tap": cricket.delivery(n)[2] + 50}); assert res is None
+    assert nxt == B and st["batting"] == 1 and st["inn"][0]["balls"] == 12
+    n = 12
+    while res is None: st, _, res = cricket.check(st, B, {"tap": cricket.delivery(n)[2]}); n += 1
+    assert res["winner"] == B and st["inn"][1]["runs"] > st["inn"][0]["runs"] and n < 24
 
 
 # ---------------- shared ----------------

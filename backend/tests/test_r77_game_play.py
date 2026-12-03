@@ -27,10 +27,10 @@ def _on(mp, *games):
 
 def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
     from tests.conftest import login
-    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
+    _on(monkeypatch, "badminton"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
     sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append((list(uids), evt)))
-    assert client.post("/games/match", headers=riya, json={"game": "football"}).json()["status"] == "waiting"
-    r = client.post("/games/match", headers=two, json={"game": "football"}).json(); assert r["status"] == "matched"
+    assert client.post("/games/match", headers=riya, json={"game": "badminton"}).json()["status"] == "waiting"
+    r = client.post("/games/match", headers=two, json={"game": "badminton"}).json(); assert r["status"] == "matched"
     g = r["game"]; assert g["convId"].startswith("match:") and len(g["players"]) == 2
     t = client.post(f"/games/{g['id']}/tick", headers=two, json={"seq": 1, "m": {"x": 10, "y": 20}}); assert t.status_code == 200
     evt = sent[-1][1]; assert evt == {"type": "game.tick", "gid": g["id"], "seq": 1, "from": evt["from"], "m": {"x": 10, "y": 20}} and evt["from"] not in sent[-1][0]
