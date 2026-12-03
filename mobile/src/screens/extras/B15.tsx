@@ -40,7 +40,7 @@ function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 
 // ---------------- Expense Cards ----------------
 type PayCard = { id: string; name: string; upi: string; note: string; owner: U; mine: boolean; at: number; sharedAt?: number };
-function ExpenseCardsScreen({ route }: any) {
+function ExpenseCardsScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [mine, errM, reloadM] = useLoad<{ cards: PayCard[]; max: number }>('/addons/b15/cards', false);
   const [shared, errS, reloadS] = useLoad<PayCard[]>(cid ? `/addons/b15/convs/${cid}/cards` : null);
@@ -60,6 +60,7 @@ function ExpenseCardsScreen({ route }: any) {
             <Text style={[T.small, { marginTop: 2 }]}>{c.note ? `${c.note} · ` : ''}{c.mine ? 'your card' : `from ${c.owner?.name ?? 'a member'}`}</Text></View>
           <Btn small kind="ink" icon="copy" title={$t("app.screens.extras.B15.copy", "Copy")} onPress={() => copy(c)} />
         </View>
+        {!c.mine ? <><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B15.check_before_paying", "Check with the person before you pay. VibeLoop doesn’t check UPI IDs.")}</Text><Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B15.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'paycard', id: c.id } })} style={{ marginTop: 8 }} /></> : null}
         {c.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.stop_sharing_here", "Stop sharing here")} disabled={busy} onPress={() => act('DELETE', `/addons/b15/convs/${cid}/cards/${c.id}`, undefined, 'Unshared')} style={{ marginTop: 8 }} /> : null}
       </Card>)}
     </> : null}

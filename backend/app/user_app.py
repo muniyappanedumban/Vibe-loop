@@ -196,7 +196,7 @@ for _m in ("hush", "glow"):
                    ("assessments", "Assessment centre"), ("winnerDetails", "Winner details collection")):
         SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", _k in ("gameRewards", "rewardBadge", "rewardSkin")))   # R112: cosmetic rewards ON
 import importlib as _il
-for _n in range(2, 18):  # add-on batches contribute their own switches
+for _n in range(2, 19):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).

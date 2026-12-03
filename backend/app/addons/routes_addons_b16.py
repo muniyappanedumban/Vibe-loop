@@ -369,7 +369,7 @@ def weather_board(db: Session, c: M.Conv, u: M.User) -> dict:
     return {"day": today(), "skies": [{"sky": s, "label": SKY_LABEL[s]} for s in SKIES], "forecast": fc, "forecastLabel": SKY_LABEL.get(fc) if fc else None,
             "counts": {s: sum(1 for r in now if r.sky == s) for s in SKIES}, "reported": len(now), "members": len(c.members),
             "mine": {"sky": by[u.id].sky, "note": by[u.id].note} if u.id in by else None,
-            "people": [{"user": who(db, m), "sky": by[m].sky if m in by else None, "note": by[m].note if m in by else ""} for m in c.members],
+            "people": [{"user": who(db, m), "id": by[m].id if m in by else None, "sky": by[m].sky if m in by else None, "note": by[m].note if m in by else ""} for m in c.members],
             "week": [{"day": d, "forecast": forecast([r.sky for r in rows if r.day == d]), "reports": sum(1 for r in rows if r.day == d)} for d in days]}
 
 @router.get("/addons/b16/convs/{cid}/weather")
@@ -384,7 +384,7 @@ def weather_set(cid: str, b: WeatherIn, u: M.User = Depends(current_user), db: S
     else: db.add(B16Weather(conv_id=c.id, user_id=u.id, day=d, sky=b.sky, note=b.note.strip()))
     db.commit()
     if b.sky == "stormy":  # a storm is a gentle cue for the group to check in
-        for m in others(c, u.id): push(m, f"Storm over {u.name}", "Their mood weather says stormy — maybe say hi", "MoodWeather", {"convId": c.id})
+        for m in others(c, u.id): push(m, "Mood Weather", f"{u.name} shared how today feels. Maybe say hi", "MoodWeather", {"convId": c.id})
     return weather_board(db, c, u)
 
 @router.delete("/addons/b16/convs/{cid}/weather")

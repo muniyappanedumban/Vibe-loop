@@ -18,6 +18,7 @@ from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, U
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..leaving import gone_for
+from ..adult import is_known_adult, need_adult
 from ..db import get_db
 from ..private_account import is_private
 from ..v2common import by_itself
@@ -325,17 +326,13 @@ def my_area(db: Session, uid: str) -> B10NodArea | None:
     return db.scalar(select(B10NodArea).where(B10NodArea.user_id == uid))
 
 def neighbours(db: Session, me: M.User, key: str) -> list[str]:
-    """People sharing this area: anyone who set it here, or posted a live Local Pulse update with it."""
+    """People who set this area here themselves. Writing in Local Pulse doesn't put anybody on this list, and nobody under 18 (or of unknown age) is on it."""
     ids = set(db.scalars(select(B10NodArea.user_id).where(B10NodArea.area_key == key)))
-    try:
-        from .routes_addons_b3 import PulseNote
-        ids |= set(db.scalars(select(PulseNote.user_id).where(PulseNote.area_key == key, PulseNote.hidden == False, PulseNote.expires_at > now_ms())))  # noqa: E712
-    except Exception: pass
     ids.discard(me.id); ids -= blocked_ids(db, me.id).among(ids)
     out = []
     for uid in ids:
         t = db.get(M.User, uid)
-        if not gone_for(me, t): out.append(uid)
+        if not gone_for(me, t) and is_known_adult(t): out.append(uid)
     return sorted(out)
 
 def is_match(db: Session, a: str, b: str) -> bool:
@@ -362,7 +359,11 @@ def nod_area(b: AreaIn, u: M.User = Depends(current_user), db: Session = Depends
     need(db, u, F_NOD, "Neighbour Nod")
     area = " ".join(b.area.split())
     if len(area) < 2: raise HTTPException(400, "Type your area, like the one you use in Local Pulse")
+    need_adult(u, "Neighbour Nod is for adults")
     ar = my_area(db, u.id)
+    if not ar or ar.area_key != norm(area):      # somebody who tries one area after the other is looking for a person
+        from ..ratelimit import limiter
+        if limiter.hit(f"nodarea:{u.id}", 3, 7 * 86_400): raise HTTPException(429, "You can change your area 3 times a week")
     if ar: ar.area, ar.area_key, ar.at = area, norm(area), now_ms()
     else: db.add(B10NodArea(user_id=u.id, area=area, area_key=norm(area)))
     db.commit(); return nod_json(db, u)
@@ -381,7 +382,7 @@ def nod_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/addons/b10/nod/{uid}")
 def nod_send(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_NOD, "Neighbour Nod"); not_restricted(u)
+    need(db, u, F_NOD, "Neighbour Nod"); not_restricted(u); need_adult(u, "Neighbour Nod is for adults")
     if uid == u.id: raise HTTPException(400, "You can't nod at yourself")
     ar = my_area(db, u.id)
     if not ar: raise HTTPException(409, "Set your area first")

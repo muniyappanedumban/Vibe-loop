@@ -26,6 +26,8 @@ def test_confession_box(client, riya, admin):
     assert client.post(f"/addons/b9/confession-boxes/{b['id']}/close", headers=u1).status_code == 403
     assert client.post(f"/addons/b9/confession-boxes/{b['id']}/close", headers=riya).json()["open"] is False
     assert client.post(f"/addons/b9/confession-boxes/{b['id']}/notes", headers=u1, json={"text": "late"}).status_code == 409
+    assert client.get("/admin/addons/b9/confessions", headers=admin).json() == []      # R152: staff see a note, and who wrote it, only when somebody reported it
+    assert client.post("/speakup", headers=riya, json={"category": "harassment", "targetType": "confession", "targetId": n["id"], "details": "please look"}).status_code == 200
     staff = client.get("/admin/addons/b9/confessions", headers=admin).json(); assert staff[0]["sender"]["id"] == "u1"
     assert client.get("/admin/addons/b9/confessions", headers=riya).status_code == 403
     assert client.delete(f"/addons/b9/confessions/{n['id']}", headers=riya).status_code == 404

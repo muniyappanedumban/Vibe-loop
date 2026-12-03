@@ -130,7 +130,7 @@ export function NeighbourNod() {
     <Header title={$t("app.screens.extras.B10.neighbour_nod", "Neighbour Nod")} sub={$t("app.screens.extras.B10.nod_at_someone_in_your_area_names_show_o", "Nod at someone in your area — names show only if you both nod")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Row icon="pin" title={d.area ? `Your area: ${d.area}` : 'No area set'} sub={$t("app.screens.extras.B10.use_the_same_area_name_as_in_local_pulse", "Use the same area name as in Local Pulse")} />
+        <Row icon="pin" title={d.area ? `Your area: ${d.area}` : 'No area set'} sub={$t("app.screens.extras.B10.area_shows_your_name", "People who set the same area see your name. Leave it any time.")} />
         <Field label={d.area ? 'Change area' : 'Your area'} value={area} onChangeText={setArea} maxLength={60} placeholder={$t("app.screens.extras.B10.indiranagar", "Indiranagar")} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn title={$t("app.screens.extras.B10.save_area", "Save area")} disabled={busy || area.trim().length < 2} onPress={() => run(() => call('PUT', '/addons/b10/nod/area', { area: area.trim() }).then(() => setArea('')), 'Area saved')} />
@@ -311,7 +311,7 @@ export const SCREENS: Record<string, React.ComponentType<any>> = {
 export const ENTRIES: AddonEntry[] = [
   { route: 'SunriseNotes', title: 'Sunrise Notes', sub: 'A note that appears on your profile at sunrise', icon: 'spark', module: 'glow', flag: 'glow.sunriseNotes' },
   { route: 'RemixRelays', title: 'Remix Relay', sub: 'Chain stories, one line each', icon: 'link', module: 'glow', flag: 'glow.remixRelay' },
-  { route: 'NeighbourNod', title: 'Neighbour Nod', sub: 'Anonymous nods in your area, revealed if mutual', icon: 'pin', module: 'glow', flag: 'glow.neighbourNod' },
+  { route: 'NeighbourNod', title: 'Neighbour Nod', sub: 'Nod at neighbours; you both see it if it is mutual', icon: 'pin', module: 'glow', flag: 'glow.neighbourNod' },
   { route: 'CreatorPollsBoard', title: 'Creator Polls Board', sub: 'Pin questions, fans vote, post the outcome', icon: 'chart', module: 'glow', flag: 'glow.creatorPollsBoard' },
   { route: 'ComplimentCards', title: 'Compliment Cards', sub: 'Cards for friends, shown on their shelf', icon: 'gift', module: 'glow', flag: 'glow.complimentCards' },
   { route: 'EventCountdowns', title: 'Event Countdowns', sub: 'Count down to events, remind followers', icon: 'calendar', module: 'glow', flag: 'glow.eventCountdowns' },

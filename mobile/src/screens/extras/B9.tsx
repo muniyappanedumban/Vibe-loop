@@ -41,7 +41,7 @@ function useAct(show: (m: string, k?: 'ok' | 'err') => void) {
 type Note = { id: string; text: string; at: number; mine: boolean; reactions: Record<string, number>; myReactions: string[] };
 type Box = { id: string; title: string; open: boolean; count: number; at: number; canClose: boolean; createdBy: U; notes?: Note[] };
 const REACTS: [string, string][] = [['hug', 'Hug'], ['same', 'Same'], ['wow', 'Wow'], ['laugh', 'Ha']];
-function ConfessionBoxScreen({ route }: any) {
+function ConfessionBoxScreen({ route, navigation }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [boxes, err, reload] = useLoad<Box[]>(c ? `/addons/b9/convs/${c}/confession-boxes` : null);
   const [openId, setOpenId] = useState<string | null>(null); const [box, setBox] = useState<Box | null>(null);
@@ -50,22 +50,22 @@ function ConfessionBoxScreen({ route }: any) {
   useEffect(() => { if (openId) loadBox(openId); else setBox(null); }, [openId, loadBox]);
   if (!isOn('confessionBox')) return <Off name="Confession Box" />;
   const create = () => run(() => call('POST', `/addons/b9/convs/${c}/confession-boxes`, { title: title.trim() }), 'Box opened').then(r => { if (r) { setTitle(''); reload(); } });
-  const drop = () => run(() => call('POST', `/addons/b9/confession-boxes/${openId}/notes`, { text: txt.trim() }), 'Dropped anonymously').then(r => { if (r) { setTxt(''); loadBox(openId!); } });
+  const drop = () => run(() => call('POST', `/addons/b9/confession-boxes/${openId}/notes`, { text: txt.trim() }), 'Dropped').then(r => { if (r) { setTxt(''); loadBox(openId!); } });
   const react = (n: Note, k: string) => run(() => call('POST', `/addons/b9/confessions/${n.id}/react`, { kind: k })).then(r => r && loadBox(openId!));
   const close = () => run(() => call<Box>('POST', `/addons/b9/confession-boxes/${openId}/close`), 'Box closed').then(r => { if (r) { setBox(r); reload(); } });
   const del = (n: Note) => run(() => call('DELETE', `/addons/b9/confessions/${n.id}`), 'Removed').then(r => r && loadBox(openId!));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B9.confession_box", "Confession Box")} sub={$t("app.screens.extras.B9.members_never_see_who_wrote_a_note", "Members never see who wrote a note")} />
+    <Header title={$t("app.screens.extras.B9.confession_box", "Confession Box")} sub={$t("app.screens.extras.B9.members_don_t_see_staff_can", "Members don’t see who wrote a note. VibeLoop can, if it is reported.")} />
     {box ? <>
       <Card><Text style={T.h2}>{box.title}</Text><View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}><Tag label={box.open ? 'OPEN' : 'CLOSED'} /><Tag label={`${box.count} notes`} /></View>
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.back_to_boxes", "Back to boxes")} onPress={() => setOpenId(null)} style={{ marginTop: 10 }} /></Card>
-      {box.open ? <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.your_anonymous_note", "Your anonymous note")} value={txt} onChangeText={setTxt} multiline maxLength={500} placeholder={$t("app.screens.extras.B9.say_what_you_couldn_t", "Say what you couldn't…")} />
+      {box.open ? <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.your_note_without_name", "Your note, without your name")} value={txt} onChangeText={setTxt} multiline maxLength={500} placeholder={$t("app.screens.extras.B9.say_what_you_couldn_t", "Say what you couldn't…")} />
         <Btn title={busy ? 'Dropping…' : 'Drop note'} disabled={busy || !txt.trim()} onPress={drop} /></Card> : null}
       <CollapsibleSection screen="ConfessionBox" id="notes" index={0} title={$t("app.screens.extras.B9.notes", "Notes")}>{!box.notes?.length ? <Empty text="No notes yet." /> : box.notes.map(n => <Card key={n.id} style={{ marginBottom: S.sm }}>
         <Text style={T.body}>{n.text}</Text><Text style={[T.tiny, { marginTop: 4 }]}>{ago(n.at)}{n.mine ? ' · yours' : ''}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
           {REACTS.map(([k, l]) => <Chip key={k} label={`${l} ${n.reactions[k] || ''}`} active={n.myReactions.includes(k)} onPress={() => react(n, k)} />)}
-          {n.mine ? <Chip label={$t("app.screens.extras.B9.remove", "Remove")} icon="trash" onPress={() => del(n)} /> : null}</View></Card>)}</CollapsibleSection>
+          {n.mine ? <Chip label={$t("app.screens.extras.B9.remove", "Remove")} icon="trash" onPress={() => del(n)} /> : <Chip label={$t("app.screens.extras.B9.report", "Report")} icon="flag" onPress={() => navigation.navigate('SpeakUp', { target: { type: 'confession', id: n.id } })} />}</View></Card>)}</CollapsibleSection>
       {box.canClose && box.open ? <Btn kind="danger" title={$t("app.screens.extras.B9.close_this_box", "Close this box")} onPress={close} disabled={busy} /> : null}
     </> : !boxes ? <Wait err={err} retry={reload} /> : <>
       <Card><Field label={$t("app.screens.extras.B9.open_a_new_box_group_chats", "Open a new box (group chats)")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B9.e_g_things_we_never_said", "e.g. Things we never said")} />
@@ -245,7 +245,7 @@ export const VoteToPin = withVault('VoteToPin', VoteToPinScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { ConfessionBox, TimeZoneBoard, ReadLaterShelf, StudySprint, SharedBudget, VoteToPin };
 export const ENTRIES: AddonEntry[] = [
-  { route: 'ConfessionBox', title: 'Confession Box', sub: 'Anonymous notes in a group chat', icon: 'lock', module: 'hush', flag: 'hush.confessionBox', needsConv: true },
+  { route: 'ConfessionBox', title: 'Confession Box', sub: 'Notes without names in a group chat', icon: 'lock', module: 'hush', flag: 'hush.confessionBox', needsConv: true },
   { route: 'TimeZoneBoard', title: 'Time Zone Board', sub: "Everyone's local time + overlap hours", icon: 'globe', module: 'hush', flag: 'hush.timeZoneBoard', needsConv: true },
   { route: 'ReadLaterShelf', title: 'Read-Later Shelf', sub: 'Save links for the chat, mark read', icon: 'bookmark', module: 'hush', flag: 'hush.readLaterShelf', needsConv: true },
   { route: 'StudySprint', title: 'Study Sprint', sub: '25/50-min focus sprints + weekly board', icon: 'clock', module: 'hush', flag: 'hush.studySprint', needsConv: true },
