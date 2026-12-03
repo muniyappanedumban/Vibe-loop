@@ -32,3 +32,26 @@ def test_a_redis_that_hangs_is_left_alone(monkeypatch):
         hub = RT.Hub(); got = []; monkeypatch.setattr(hub, "deliver_local", lambda *a: got.append(a)); t = time.monotonic()
         for _ in range(20): hub.publish(["u1"], {"type": "message.new"})
         assert len(got) == 20 and time.monotonic() - t < 10
+
+
+def test_a_group_message_costs_the_same_however_many_read_it(client, monkeypatch):
+    from sqlalchemy import event
+    from app import models as M, routes_chat as C
+    from app.db import SessionLocal, engine
+    sent = []; monkeypatch.setattr(RT.hub, "publish", lambda uids, evt: sent.append(sorted(uids)))
+    def run(n):
+        with SessionLocal() as db:
+            ids = ["u1"]
+            for i in range(n): u = M.User(id=f"many{n}_{i}", handle=f"many{n}_{i}", name="M", email=f"many{n}_{i}@demo.vibeloop.app"); db.add(u); ids.append(u.id)
+            db.flush(); c = M.Conv(title="Big", group=True, members=ids); db.add(c); db.flush()
+            m = M.ChatMsg(conv_id=c.id, sender="u1", kind="text", text="hello"); db.add(m); db.commit(); cid, mid = c.id, m.id
+        sent.clear(); q = []
+        with SessionLocal() as db:
+            c, m = db.get(M.Conv, cid), db.get(M.ChatMsg, mid); hear = lambda *a: q.append(1)      # noqa: E731
+            event.listen(engine, "before_cursor_execute", hear)
+            try: C.publish_msg(db, c, m)
+            finally: event.remove(engine, "before_cursor_execute", hear)
+        assert sorted(x for s in sent for x in s) == sorted(ids) and len(sent) == 2      # the sender's own phones, and everybody else
+        return len(q)
+    few, many = run(5), run(60)
+    assert many <= few + 10, (few, many)

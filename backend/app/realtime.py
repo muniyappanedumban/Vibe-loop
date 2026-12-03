@@ -181,6 +181,17 @@ class Hub:
         except Exception as e:
             log.warning("realtime presence lookup failed (%s)", type(e).__name__); return False
 
+    def online_many(self, uids) -> list[str]:
+        """online() for a whole group, with one call to Redis."""
+        uids = list(uids); out = {u for u in uids if self.online_local(u)}; ask = [u for u in uids if u not in out]
+        if REDIS_URL and ask and time.monotonic() >= self.rest:
+            try:
+                p, cut = self._redis().pipeline(transaction=False), time.time() - PRESENCE_TTL
+                for u in ask: p.hgetall(PRESENCE_KEY + u)
+                out |= {u for u, h in zip(ask, p.execute()) if any(float(v) > cut for k, v in h.items() if (k.decode() if isinstance(k, bytes) else k) != NODE)}
+            except Exception as e: self.rest = time.monotonic() + REDIS_REST; log.warning("realtime presence lookup failed (%s)", type(e).__name__)
+        return [u for u in uids if u in out]
+
     def mark(self, uid: str, on: bool):
         """Record this node's presence for uid in Redis (blocking: call from a worker thread). No-op without REDIS_URL."""
         if not REDIS_URL: return
