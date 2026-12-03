@@ -556,7 +556,9 @@ def need_create(b: NeedIn, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.get("/addons/b13/needs/{vid}")
 def need_get(vid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, VK, VN); return need_json(db, get_need(db, vid, u), u, True)
+    need(db, u, VK, VN); n = get_need(db, vid, u); known = is_known_adult(u) and is_known_adult(db.get(M.User, n.user_id))
+    if not known and n.user_id != u.id and not db.scalar(select(B13Signup.id).where(B13Signup.need_id == vid, B13Signup.user_id == u.id)): raise HTTPException(404, "Need not found")      # the place is for who may come
+    return need_json(db, n, u, True)
 
 class SignupIn(BaseModel): note: str = Field(default="", max_length=140)
 @router.post("/addons/b13/needs/{vid}/signup")

@@ -576,7 +576,9 @@ def meetup_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 @router.get("/addons/b4/meetups/{mid}")
 def meetup_get(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
-    return meetup_json(db, open_meetup(db, mid, u), u, True)
+    m = open_meetup(db, mid, u); known = is_known_adult(u) and is_known_adult(db.get(M.User, m.host_id))
+    if not known and m.host_id != u.id and not db.scalar(select(B4Rsvp.id).where(B4Rsvp.meetup_id == mid, B4Rsvp.user_id == u.id)): raise HTTPException(404, "Meetup not found")      # the place is for who may come
+    return meetup_json(db, m, u, True)
 
 class MeetupIn(BaseModel):
     title: str = Field(min_length=3, max_length=80); place: str = Field(min_length=2, max_length=120); startsAt: int

@@ -98,6 +98,8 @@ def test_meeting_in_person_is_for_known_adults(as_, a):
               as_(a, "PUT", "/addons/b10/nod/area", {"area": "Pune"}), as_(a, "POST", f"/addons/b10/nod/{ADULT}")):
         assert r.status_code == 403 and ("date of birth" in r.text) == (a == UNKNOWN), r.text      # who could be an adult is told where to add the date
     assert as_(a, "GET", "/addons/b4/meetups").json()["upcoming"] == [] and as_(a, "GET", "/addons/b13/needs").text.count('"nd"') == 0
+    assert as_(a, "GET", "/addons/b4/meetups/mt").status_code == 404 and as_(a, "GET", "/addons/b4/meetups/mt2").status_code == 200      # own: yes
+    assert as_(a, "GET", "/addons/b13/needs/nd").status_code == 200 and as_(ADULT, "GET", "/addons/b13/needs/nd2").status_code == 404      # signed up already: yes
     nod = as_(a, "GET", "/addons/b10/nod").json(); assert nod["neighbours"] == [] and nod["waiting"] == 0
     # and the adult isn't led to them
     assert [m["id"] for m in as_(ADULT, "GET", "/addons/b4/meetups").json()["upcoming"]] == ["mt"]
