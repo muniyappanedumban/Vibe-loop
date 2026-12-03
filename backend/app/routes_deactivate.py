@@ -63,7 +63,7 @@ class DeactivateIn(BaseModel):
 def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .perms import STAFF_ROLES
     from .ratelimit import enforce, client_ip
-    enforce("mfa_verify", "deact:" + u.id, client_ip(req))
+    enforce("mfa_verify", "deact:" + u.id, ip=client_ip(req))
     if b.confirm.strip().lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(400, f"Type your @ID ({u.handle}) to confirm")
     if u.role in STAFF_ROLES: raise HTTPException(409, "Staff accounts can't be deactivated from the app")
     ok = False

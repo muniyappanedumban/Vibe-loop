@@ -300,7 +300,7 @@ def admin_purge_due(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db), _s=Depends(require_step_up("export"))):
     if not ua(db, "privacy.selfExport"): raise HTTPException(403, "Data download is turned off — contact support")
     from .ratelimit import enforce
-    enforce("export", u.id, client_ip(req))
+    enforce("export", u.id, ip=client_ip(req))
     return build_export(db, u, req, by=u.handle)
 
 def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only: bool = False, no_chats: str = "", reason: str = "") -> dict:
@@ -404,7 +404,7 @@ class AppealIn(BaseModel):
 def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     if not ua(db, "safety.appeals"): raise HTTPException(403, "Appeals are closed right now")
     from .ratelimit import enforce
-    enforce("appeal", u.id, client_ip(req))
+    enforce("appeal", u.id, ip=client_ip(req))
     s = st(u); now = M.now_ms(); window = ua(db, "safety.appealWindowDays") * DAY; target = b.target
     if b.kind == "ban":
         if not u.suspended: raise HTTPException(400, "Your account isn't suspended")

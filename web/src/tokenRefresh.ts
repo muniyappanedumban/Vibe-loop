@@ -26,7 +26,7 @@ export type RefreshDeps = {
 
 /** One refresh shared by every caller at that moment. A token = the new access token. null = refused or nothing to offer (no
  *  refresh token, a 401/403/404 from /auth/refresh, a malformed answer, or the person signed in as someone else meanwhile).
- *  OFFLINE = the server couldn't be reached or failed (5xx): the session is kept, since the refresh token may still be good. */
+ *  OFFLINE = the server couldn't be reached, was busy (429) or failed (5xx): the session is kept, since the refresh token may still be good. */
 export const OFFLINE = 'offline' as const;
 export type Refresher = (() => Promise<string | null | typeof OFFLINE>) & { rotated: Map<string, string> };
 export function makeRefresher(d: RefreshDeps): Refresher {
@@ -36,7 +36,7 @@ export function makeRefresher(d: RefreshDeps): Refresher {
     if (!began || !rt) return null;
     let r: { status: number; data: unknown };
     try { r = await d.post(rt); } catch { return OFFLINE; }
-    if (r.status >= 500 || r.status === 0) return OFFLINE;
+    if (r.status >= 500 || r.status === 429 || r.status === 408 || r.status === 0) return OFFLINE;      // busy or too many tries: nobody said no
     const body = (r.data ?? {}) as { token?: unknown; refreshToken?: unknown };
     if (r.status < 200 || r.status >= 300 || typeof body.token !== 'string') return null;
     const nextRt = typeof body.refreshToken === 'string' ? body.refreshToken : null;

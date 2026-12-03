@@ -265,7 +265,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     if err := password_ok(b.password): raise HTTPException(400, err)
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
     from . import signup_proof as SP
-    enforce("register", b.email.strip().lower()[:200], client_ip(req))   # the answer below says whether a password fits an unfinished account: no faster than anybody may sign up
+    enforce("register", b.email.strip().lower()[:200], ip=client_ip(req))   # the answer below says whether a password fits an unfinished account: no faster than anybody may sign up
     if len(SP.accounts(db, b.email)) >= 20 or db.scalar(select(M.User.id).where(M.User.handle == h).limit(1)) or SP.theirs(db, b.email) or any(verify_password(b.password, a.password_hash) for a in SP.accounts(db, b.email)): raise HTTPException(409, "Email or handle already taken")  # an unfinished one of somebody else doesn't stand in the way
     from .new_accounts import apply_defaults, may_sign_up
     from .routes_trust import apply_age
@@ -282,10 +282,9 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
 @app.post("/auth/login")
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
-    enforce("login", ident, req.client.host if req.client else "")
     from . import ato
     from .ratelimit import client_ip
-    ip = client_ip(req)
+    ip = client_ip(req); enforce("login", ident, ip=ip)
     if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
     from .security import RETIRED_SIGN_IN, retired

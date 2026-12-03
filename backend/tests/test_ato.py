@@ -51,6 +51,17 @@ def test_credential_stuffing_blocks_the_network(client, monkeypatch):
     as_ip(monkeypatch, ["6.6.6.6"])
     assert client.post("/auth/login", json={"email": EMAIL, "password": DEMO_PASSWORD}).status_code == 200    # other networks fine
 
+def test_a_busy_shared_network_is_not_stuffing(client, monkeypatch):
+    """Thousands of people behind one mobile address: as many mistype as before, but others get in."""
+    ato.reset(); as_ip(monkeypatch, ["5.5.5.5"]); monkeypatch.setattr(ato, "STUFF_IDENTS", 10)
+    for i in range(3): ato._add("g:5.5.5.5", f"usr_{i}")
+    for i in range(11):
+        RL.limiter.reset(); assert wrong(client, f"person{i}@example.com").status_code == 401
+    RL.limiter.reset(); assert client.post("/auth/login", json={"email": EMAIL, "password": DEMO_PASSWORD}).status_code == 200
+    for i in range(11, 18):      # 18 wrong accounts beside 4 right ones: that is guessing again
+        RL.limiter.reset(); wrong(client, f"person{i}@example.com")
+    RL.limiter.reset(); assert client.post("/auth/login", json={"email": EMAIL, "password": DEMO_PASSWORD}).status_code == 429
+
 def test_new_device_after_failures_is_flagged(client, monkeypatch):
     ato.reset(); as_ip(monkeypatch, ["7.7.7.7"])
     for _ in range(3):

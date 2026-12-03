@@ -103,8 +103,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
-    rate_keys = (identifier.lower()[:200], ip)
-    enforce("otp_request", *rate_keys); enforce_daily("otp_send", *rate_keys)
+    who = identifier.lower()[:200]; enforce("otp_request", who, ip=ip); enforce_daily("otp_send", who); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", ip=ip)
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
         for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711
@@ -125,7 +124,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
 def check(db: Session, u: M.User, *, purpose: str, channel: str, code: str, ip: str) -> M.OtpRequest:
     """Verify the newest code for (user, purpose, channel). Wrong → 400; too many → 429; expired/used → 400."""
     from .routes_identity import otp_hash, OTP_MAX_ATTEMPTS
-    enforce("otp_verify", f"{u.id}:{purpose}:{channel}", ip)
+    enforce("otp_verify", f"{u.id}:{purpose}:{channel}", ip=ip)
     bad = HTTPException(400, "Invalid or expired code")
     r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
                                              M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1))  # noqa: E711
@@ -168,7 +167,7 @@ class RegVerifyIn(BaseModel):
 @router.post("/auth/register/verify")
 def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db)):
     ip = client_ip(req); from . import signup_proof as SP
-    enforce("otp_verify", f"reg:{b.email.strip().lower()}:{SP.device(req)}", ip)   # per phone: a stranger can't use up the tries of whoever has the address
+    enforce("otp_verify", f"reg:{b.email.strip().lower()}:{SP.device(req)}", ip=ip)   # per phone: a stranger can't use up the tries of whoever has the address
     SP.hold(db, b.email); mine = pending_signups(db, b.email, req, b.ticket)
     if not mine: raise HTTPException(400, "Invalid or expired code")
     # Each code is looked up by itself and both must belong to the same sign-up; nothing is written before both are right.
@@ -204,7 +203,7 @@ class ResendIn(BaseModel): ticket: str | None = Field(default=None, max_length=6
 def resend(b: ResendIn, req: Request, db: Session = Depends(get_db)):
     """Resend one channel's code for a pending sign-up. Unknown email: same answer, nothing sent."""
     ip = client_ip(req)
-    enforce("otp_request", f"resend:{b.email.strip().lower()}", ip)      # per address and per IP, before anything is looked up: the same answer for every address
+    enforce("otp_request", f"resend:{b.email.strip().lower()}", ip=ip)      # per address and per IP, before anything is looked up: the same answer for every address
     u = next(iter(pending_signups(db, b.email, req, b.ticket)), None)
     purpose = "reg_phone" if b.channel == "sms" else "reg_email"
     if u and (wait := resend_wait(db, u, purpose, b.channel)) > 0:

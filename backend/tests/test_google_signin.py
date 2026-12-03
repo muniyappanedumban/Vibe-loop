@@ -66,9 +66,9 @@ def test_disabled_switch_and_no_client_id(client, admin):
 def test_the_limit_is_per_connection_not_one_for_everybody(client, admin, monkeypatch):
     """It counted every Google sign-in of the platform together: the 11th person in the window was refused."""
     from app import ratelimit
-    keys = []; monkeypatch.setattr(ratelimit, "enforce", lambda bucket, *k: keys.append((bucket, k)))
+    keys = []; monkeypatch.setattr(ratelimit, "enforce", lambda bucket, *k, ip="": keys.append((bucket, k, ip)))
     monkeypatch.setattr("app.routes_integrations.get_config", lambda db, k: {"enabled": True, "clientIds": "c"})
-    client.post("/auth/google", json={"idToken": "x" * 30}); assert len(keys) == 1 and keys[0][0] == "login" and len(keys[0][1]) == 1 and keys[0][1][0] != "google"
+    client.post("/auth/google", json={"idToken": "x" * 30}); assert keys == [("login", (), "testclient")]
 
 
 def test_public_config(client, admin):

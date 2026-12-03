@@ -102,7 +102,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     from .routes_trust import check_age, apply_age
     age = check_age(db, b.birthDate)
     ip = client_ip(req)
-    try: enforce("register", email, ip)
+    try: enforce("register", email, ip=ip)
     except HTTPException: log_limited(db, email, ip); raise
     if phone and not free_phone_from_pending(db, phone, why="freed at a new sign-up, not yet proved"): raise HTTPException(409, "This number is already used by another account")
     u = M.User(email=email, handle=stored_handle(b.handle), name=b.name.strip(), password_hash="!otp-only", role="creator", verified=False,
@@ -136,7 +136,7 @@ def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
         except HTTPException as e:
             if e.status_code == 429: log_limited(db, norm, ip)
             raise
-    try: enforce("otp_request", ident.lower(), ip)
+    try: enforce("otp_request", ident.lower(), ip=ip)
     except HTTPException: log_limited(db, ident, ip); raise
     from .user_app import setting as ua_setting
     if (cd := ua_setting(db, "limits.otpResendSec")) > 0:
@@ -154,7 +154,7 @@ class OtpVerifyIn(BaseModel):
 @router.post("/auth/otp/verify")
 def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
-    enforce("otp_verify", ident.lower(), ip)
+    enforce("otp_verify", ident.lower(), ip=ip)
     bad = HTTPException(400, "Invalid or expired code")
     from . import signup_proof as SP
     from .auth_otp import detect

@@ -18,7 +18,7 @@ router = APIRouter()
 
 @router.get("/handles/check")
 def check_handle(req: Request, h: str = Query(min_length=1, max_length=40), db: Session = Depends(get_db)):
-    enforce("handle_check", req.client.host if req.client else "")
+    from .ratelimit import client_ip; enforce("handle_check", ip=client_ip(req))
     p = handle_problem(db, h)
     return {"handle": "@" + bare_handle(h), "available": p is None, "reason": p[1] if p else None}
 

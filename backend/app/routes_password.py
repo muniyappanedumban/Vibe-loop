@@ -49,7 +49,7 @@ def _factor_ok(db: Session, u: M.User, code: str | None) -> bool:
 
 def _limit(uid: str, req: Request):
     """Own counters: neither this account's nor this network's sign-in tries are used up here, or the other way round."""
-    ip = client_ip(req); enforce("mfa_verify", "password:" + uid[:60], ("password-ip:" + ip) if ip else "")
+    ip = client_ip(req); enforce("mfa_verify", "password:" + uid[:60], ip=("password-ip:" + ip) if ip else "")
 
 def _lock(db: Session, uid: str) -> M.User | None: return db.get(M.User, uid, with_for_update=True, populate_existing=True)
 

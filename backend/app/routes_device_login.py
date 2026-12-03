@@ -85,7 +85,7 @@ class DeviceCodeIn(BaseModel):
 
 @router.post("/auth/device-code")
 def device_code_login(b: DeviceCodeIn, req: Request, db: Session = Depends(get_db)):
-    ip = client_ip(req); enforce("login", "devcode:" + b.handle.strip().lower(), ip)
+    ip = client_ip(req); enforce("login", "devcode:" + b.handle.strip().lower(), ip=ip)
     u = _user_by_handle(db, b.handle)
     if not u: raise HTTPException(400, BAD)
     if _bad_recent(db, u.id) >= MAX_BAD:
@@ -111,7 +111,7 @@ class ApproveReqIn(BaseModel): handle: str = Field(min_length=2, max_length=60)
 def approve_request(b: ApproveReqIn, req: Request, db: Session = Depends(get_db)):
     from .routes_identity import otp_hash
     from .routes_security import device_of
-    ip = client_ip(req); enforce("otp_request", "devapprove:" + b.handle.strip().lower(), ip)
+    ip = client_ip(req); enforce("otp_request", "devapprove:" + b.handle.strip().lower(), ip=ip)
     secret = secrets.token_urlsafe(24); u = _user_by_handle(db, b.handle)
     _, name = device_of(req)
     r = M.OtpRequest(user_id=u.id if u else None, identifier=b.handle.strip()[:200], ip=ip, expires_at=M.now_ms() + APPROVE_TTL_MS,
@@ -161,7 +161,7 @@ class PollIn(BaseModel):
 @router.post("/auth/device-approve/poll")
 def poll(b: PollIn, req: Request, db: Session = Depends(get_db)):
     from .routes_identity import otp_hash
-    enforce("otp_verify", "devpoll:" + b.requestId, client_ip(req))
+    enforce("otp_verify", "devpoll:" + b.requestId, ip=client_ip(req))
     r, u = _held(db, M.OtpRequest.id == b.requestId)
     if not r or r.channel != "push" or r.purpose != "device_approve": return {"status": "expired"}
     if not r.code_hash: return {"status": "pending" if r.expires_at > M.now_ms() else "expired"}  # unknown handle: looks the same, never approves
