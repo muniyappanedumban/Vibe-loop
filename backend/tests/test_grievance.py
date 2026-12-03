@@ -54,3 +54,12 @@ def test_every_time_the_website_promises_is_the_servers_own():
     from app.routes_speakup import HOUR, resolve_window
     w = lambda cat, on="post": resolve_window(M.Ticket(category=cat, target_type=on)) // HOUR  # noqa: E731
     assert (w("other", "none"), w("harassment"), w("intimate_imagery"), w("impersonation"), w("impersonation", "none")) == (168, 36, 2, 2, 2)
+
+
+def test_impersonation_is_urgent_and_never_refused_for_the_days_limit(client, riya, monkeypatch):
+    from app import config
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["limits"], "speakupPerDay", 1)
+    say = lambda cat: client.post("/speakup", headers=riya, json={"category": cat, "details": "Somebody uses my name and pictures"})  # noqa: E731
+    r = say("impersonation"); assert r.status_code == 200 and r.json()["priority"] == "urgent" and "sos" not in r.json()
+    assert say("harassment").status_code == 429 and say("impersonation").status_code == 200
