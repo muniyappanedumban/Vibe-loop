@@ -7,6 +7,7 @@ import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Btn } from '../components/UI';
 import { C, T } from '../theme/tokens';
 import { useConfig } from '../lib/config';
+import { Ev } from '../lib/motionEvent';
 import { GAMES, gamesOn, gridPlay, gridWinner, hunch, memoryDeck, isPair, QUIZ, quizStep } from '../lib/games';
 
 const useOn = () => useConfig(x => gamesOn(x.cfg.features));
@@ -17,8 +18,8 @@ export function GameConsole({ navigation }: any) {
   const on = useOn(); if (!on) return <Off />;
   return <Screen><View testID="game-console"><Header title={$t("app.screens.Games.games", "Games")} sub={$t("app.screens.Games.played_on_this_phone_nothing_is_sent_to_", "Played on this phone; nothing is sent to the chat.")} />
     <Card onPress={() => navigation.navigate('GamesHub')} style={{ marginBottom: 10 }}><Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{$t("app.screens.Games.all_games", "All games")}</Text><Text style={T.small}>{$t("app.screens.Games.the_full_games_section_rules_and_which_g", "The full Games section: rules, and which games you want to see")}</Text></Card>
-    {GAMES.map(g => <Pressable key={g.id} testID={`game-tile-${g.id}`} accessibilityRole="button" accessibilityLabel={`${g.name}, ${g.players}`} onPress={() => navigation.navigate(g.route)} style={{ marginBottom: 10 }}><Card>
-      <Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{g.name}</Text><Text style={T.small}>{g.players}</Text></Card></Pressable>)}
+    {GAMES.map(g => <Pressable key={g.id} testID={`game-tile-${g.id}`} accessibilityRole="button" accessibilityLabel={`${g.name}, ${g.players}`} onPress={() => navigation.navigate(g.route)} style={{ marginBottom: 10 }}><Ev motionKey="glow.r72_glow_extras_game_tile_flip_in" kind="pop"><Card>
+      <Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{g.name}</Text><Text style={T.small}>{g.players}</Text></Card></Ev></Pressable>)}
   </View></Screen>;
 }
 
@@ -57,10 +58,10 @@ export function GameMemory() {
     if (o.length === 2) { setMoves(m => m + 1); if (isPair(deck, o[0], o[1])) { setFound(f => [...f, ...o]); setOpen([]); } else { stop(); flip.current = setTimeout(() => { flip.current = null; setOpen([]); }, 700); } }
   };
   const won = found.length === deck.length;
-  return <Screen><View testID="game-memory"><Header title={$t("app.screens.Games.pair_up", "Pair Up")} sub={won ? `All pairs in ${moves} moves` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} moves`} />
+  return <Screen><View testID="game-memory"><Header title={$t("app.screens.Games.pair_up", "Pair Up")} sub={won ? `All pairs in ${moves} ${moves === 1 ? 'move' : 'moves'}` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} ${moves === 1 ? 'move' : 'moves'}`} />
     <View testID="game-memory-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 296, alignSelf: 'center', marginVertical: 16 }}>
       {deck.map((f, i) => { const shown = open.includes(i) || found.includes(i); return <Pressable key={i} testID={`game-memory-card-${i}`} accessibilityRole="button" accessibilityLabel={shown ? f : 'Hidden card'} onPress={() => tap(i)} style={[cell, { width: 66, height: 66, backgroundColor: shown ? C.surface : C.violet }]}>
-        {shown ? <Icon name={f as IconName} size={30} color={CARD[f]} /> : null}</Pressable>; })}
+        <Ev motionKey="glow.r72_glow_extras_memory_card_flip" kind="pop" when={shown} trigger={shown}><Ev motionKey="glow.r72_glow_extras_memory_pair_match" kind="pop" when={found.includes(i)} trigger={found.includes(i)}>{shown ? <Icon name={f as IconName} size={30} color={CARD[f]} /> : null}</Ev></Ev></Pressable>; })}
     </View><Btn title={$t("app.screens.Games.new_board", "New board")} kind="ghost" onPress={() => { stop(); setSeed(s => s + 1); setOpen([]); setFound([]); setMoves(0); }} /></View></Screen>;
 }
 

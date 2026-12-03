@@ -2,6 +2,7 @@
 // Approximate (~1 km) by default; precise only if you pick it. No history is kept. Your position is sent while this
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
@@ -95,12 +96,12 @@ export function Orbit({ navigation }: any) {
 
         {mine?.active ? (
           <Card style={{ marginTop: S.md, backgroundColor: C.mintSoft }}>
-            <Text style={T.h3}>{$t("app.screens.Orbit.you_re_sharing_your_location", "You’re sharing your location")}</Text>
+            <Ev motionKey="hush.live_pin" kind="pop"><Text style={T.h3}>{$t("app.screens.Orbit.you_re_sharing_your_location", "You’re sharing your location")}</Text></Ev>
             <Text style={[T.small, { marginTop: 2 }]}>{mine.lastUpdate ? `Last sent ${ago(mine.lastUpdate)}` : 'Waiting for your first position'}</Text>
             {mine.shares.map(s => (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginTop: S.md }}>
                 <Avatar name={s.viewer.name} hue={s.viewer.hue} uri={s.viewer.avatar ?? undefined} size={34} />
-                <View style={{ flex: 1 }}><Text style={T.body}>{s.viewer.name}</Text><Text style={T.small}>{s.precision === 'precise' ? 'Precise' : 'Approximate'} · ends in {left(s.expiresAt)}</Text></View>
+                <View style={{ flex: 1 }}><Text style={T.body}>{s.viewer.name}</Text><Ev motionKey="hush.r72_orbit_location_sharing_share_ends_soon_ring" kind="pop" when={s.expiresAt - Date.now() < 300000}><Ev motionKey="hush.share_timer" kind="pop" trigger={s.expiresAt}><Text style={T.small}>{s.precision === 'precise' ? 'Precise' : 'Approximate'} · ends in {left(s.expiresAt)}</Text></Ev></Ev></View>
                 <Btn small kind="ghost" title={$t("app.screens.Orbit.stop", "Stop")} onPress={() => stop(s.id)} />
               </View>))}
             <Btn kind="danger" title={$t("app.screens.Orbit.stop_sharing_with_everyone", "Stop sharing with everyone")} onPress={() => stop()} style={{ marginTop: S.md }} />

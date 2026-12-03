@@ -1,0 +1,18 @@
+// R72 motions that had a style but nothing that played them: each now has one renderer, OFF by default, off under Reduce Motion.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { placeAllowed } from '../src/lib/motionAllow';
+const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const ROWS = Object.fromEntries(JSON.parse(at('../src/lib/motionCatalogue.json')).map((r: any) => [r.key, r]));
+const WHERE: Record<string, string[]> = {
+  Games: ['glow.r72_glow_extras_game_tile_flip_in', 'glow.r72_glow_extras_memory_card_flip', 'glow.r72_glow_extras_memory_pair_match'],
+  Security: ['hush.r72_hush_safety_privacy_two_step_enabled_shield'], LevelUp: ['both.r72_shared_lesson_progress_dots'],
+  Orbit: ['hush.live_pin', 'hush.share_timer', 'hush.r72_orbit_location_sharing_share_ends_soon_ring'], PayoutDetails: ['both.r72_shared_bank_verified_tick'],
+  OutboxScreen: ['both.r72_shared_outbox_retry_spin', 'both.r72_shared_outbox_cleared_fade'],
+};
+for (const [file, keys] of Object.entries(WHERE)) test(`${file}: its motions are played`, () => {
+  const s = at(`../src/screens/${file}.tsx`);
+  for (const k of keys) { const on = { motion: { places: { [k]: true } } };
+    assert.equal(s.split(`<Ev motionKey="${k}"`).length, 2, k);
+    assert.equal(placeAllowed(ROWS[k], {}, k, false), false, k); assert.equal(placeAllowed(ROWS[k], on, k, false), true, k); assert.equal(placeAllowed(ROWS[k], on, k, true), false, k); }
+});
+test('"All sent" moves only when something was waiting', () => assert.match(at('../src/screens/OutboxScreen.tsx'), /outbox_cleared_fade" kind="rise" when=\{had\.current\}/));

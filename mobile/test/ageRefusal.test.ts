@@ -7,5 +7,5 @@ test('other errors are not turned into an age refusal', () => { assert.equal(sig
 test('sign-up shows it as a lasting line, keeps what was typed, and stores nothing', () => {
   const s = readFileSync(new URL('../src/screens/SignIn.tsx', import.meta.url), 'utf8');
   assert.match(s, /const no = signupRefusal\(e\); if \(no\) \{ setRefused\(no\); return; \}/);
-  assert.match(s, /refused \? <Text[^>]*accessibilityLiveRegion="assertive"[^>]*>\{refused\}<\/Text>/);
+  assert.match(s, /refused \? (?:<Ev [^>]*>)?<Text[^>]*accessibilityLiveRegion="assertive"[^>]*>\{refused\}<\/Text>/);
 });

@@ -1,5 +1,6 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Linking, ActivityIndicator } from 'react-native';
@@ -59,10 +60,10 @@ export function TwoFactor({ navigation }: any) {
   const { toast, show } = useToast();
   const [st, err, reload] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa');
   const [setup, setSetup] = useState<{ secret: string; otpauth: string } | null>(null);
-  const [code, setCode] = useState(''); const [codes, setCodes] = useState<string[] | null>(null); const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState(''); const [codes, setCodes] = useState<string[] | null>(null); const [busy, setBusy] = useState(false); const [justOn, setJustOn] = useState(false);
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const start = () => run(async () => { setSetup(await call('POST', '/me/2fa/setup')); setCode(''); });
-  const enable = () => run(async () => { const r = await call<any>('POST', '/me/2fa/enable', { code: code.trim() }); setCodes(r.recoveryCodes); setSetup(null); setCode(''); reload(); show('Two-factor is on'); });
+  const enable = () => run(async () => { const r = await call<any>('POST', '/me/2fa/enable', { code: code.trim() }); setCodes(r.recoveryCodes); setJustOn(true); setSetup(null); setCode(''); reload(); show('Two-factor is on'); });
   const disable = () => run(async () => { await call('POST', '/me/2fa/disable', { code: code.trim() }); setCode(''); setCodes(null); reload(); show('Two-factor is off'); });
   const newCodes = () => run(async () => { const r = await call<any>('POST', '/me/2fa/recovery-codes', { code: code.trim() }); setCodes(r.recoveryCodes); setCode(''); reload(); });
   const copy = async (t: string, what: string) => { await Clipboard.setStringAsync(t); show(`${what} copied`); };
@@ -82,7 +83,7 @@ export function TwoFactor({ navigation }: any) {
             </View>
           </Card>
         ) : st.enabled ? (<>
-          <Card><Row icon="check" tint="#0D795C" title={$t("app.screens.Security.two_factor_is_on", "Two-factor is on")} sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card>
+          <Ev motionKey="hush.r72_hush_safety_privacy_two_step_enabled_shield" kind="rise" when={justOn}><Card><Row icon="check" tint="#0D795C" title={$t("app.screens.Security.two_factor_is_on", "Two-factor is on")} sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card></Ev>
           <Section title={$t("app.screens.Security.change_it", "Change it")}>
             <Card>
               <Field label={$t("app.screens.Security.current_authenticator_or_recovery_code", "Current authenticator or recovery code")} value={code} onChangeText={setCode} autoCapitalize="none" placeholder="123456" />

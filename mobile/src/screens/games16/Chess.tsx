@@ -12,7 +12,7 @@ import { useConfig } from '../../lib/config';
 import { useSession, call, online } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { Celebrate, Fx, useMotion } from '../../lib/motion';
-import { chessNew, play, status, targets, legal, sq, name, inCheck, fromServer, type Chess } from '../../lib/games16/chess';
+import { chessNew, lastSpecial, play, status, targets, legal, sq, name, inCheck, fromServer, type Chess } from '../../lib/games16/chess';
 
 const LIGHT = '#F3E3C3', DARK = '#B5835A', PICK = '#F7D154', HINT = '#2B2D6E';
 /** Our own piece outlines in a 100×100 box (base + body + head), filled per side. */
@@ -55,7 +55,7 @@ export function GameChess() {
       .catch(e => setMsg(e?.message ?? 'Move not sent')).finally(() => setBusy(false)); };
   const vsCpu = !!cpu; const s: Chess = vsCpu ? fromServer(cpu.state) : local; const setS = setLocal;
   const names = [myName, vsCpu ? $t("app.screens.games16.Chess.computer", "Computer") : 'Friend'];
-  const moMove = useMotion('glow.game_chess_piece_move'); const moCapture = useMotion('glow.game_chess_capture'); const moCheck = useMotion('glow.game_chess_check'); const moMate = useMotion('glow.game_chess_mate');   // hooks before the early return
+  const moMove = useMotion('glow.game_chess_piece_move'); const moCapture = useMotion('glow.game_chess_capture'); const moCheck = useMotion('glow.game_chess_check'); const moMate = useMotion('glow.game_chess_mate'); const moCastle = useMotion('glow.game_chess_castle'); const moPromote = useMotion('glow.game_chess_promote');   // hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const st = status(s); const over = st === 'checkmate' || st === 'stalemate' || st === 'draw50' || (vsCpu && cpu?.status !== 'open');
   const hints = sel != null ? targets(s, sel) : [];
@@ -93,9 +93,9 @@ export function GameChess() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.sm }}>
       <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFDF6', borderWidth: 2, borderColor: '#3A2E22' }} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }} numberOfLines={1}>{names[0]} (white){s.white && !over ? ' · to move' : ''}</Text><Text style={T.small}>{taken(false).length ? `took ${taken(false).length}` : ''}</Text></View>
     {/* R124 game motions (area 'games', each OFF until the admin turns it on; master + Reduce Motion stop them). Only the status line moves, never the board. */}
-    <Fx on={moMove} kind="slide" changesOnly trigger={s.history.length}><Fx on={moCapture} kind="pop" changesOnly trigger={captured}><Fx on={moCheck} kind="pop" changesOnly trigger={st === 'check' ? s.history.length : -1}><Fx on={moMate && over} kind="rise" changesOnly trigger={over}>
+    <Fx on={moCastle && lastSpecial(s) === 'castle'} kind="rise" changesOnly trigger={s.history.length}><Fx on={moPromote && lastSpecial(s) === 'promote'} kind="stamp" changesOnly trigger={s.history.length}><Fx on={moMove} kind="slide" changesOnly trigger={s.history.length}><Fx on={moCapture} kind="pop" changesOnly trigger={captured}><Fx on={moCheck && st === 'check'} kind="pop" changesOnly trigger={s.history.length}><Fx on={moMate && over} kind="rise" changesOnly trigger={over}>
     <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{vsCpu && cpu?.state?.result ? cpuResult(cpu.state.result, names) : st === 'checkmate' ? `Checkmate: ${names[s.white ? 1 : 0]} wins` : st === 'stalemate' ? 'Stalemate: a draw' : st === 'draw50' ? 'Draw: 50 moves without a capture or pawn move' : st === 'check' ? 'Check!' : `${legal(s).length} moves possible`}</Text>
-    </Fx></Fx></Fx></Fx>
+    </Fx></Fx></Fx></Fx></Fx></Fx>
     {vsCpu ? (cpu?.status === 'open' ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.resign", "Resign")} disabled={busy} onPress={() => sendCpu({ resign: true })} style={{ marginTop: S.sm }} />
       : <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game_vs_computer", "New game vs the computer")} disabled={busy} onPress={startCpu} style={{ marginTop: S.sm }} />)
       : over || s.history.length ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game", "New game")} onPress={() => { setS(chessNew()); setSel(null); setParty(false); }} style={{ marginTop: S.sm }} /> : null}

@@ -44,7 +44,7 @@ export function GameBadminton() {
     raf.current = requestAnimationFrame(tick);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on]);
-  const moSmash = useMotion('glow.game_badminton_smash'); const moPoint = useMotion('glow.game_badminton_point'); const moWin = useMotion('glow.game_badminton_win');   // R124 game motions (games area, OFF), hooks before the early return
+  const moSmash = useMotion('glow.game_badminton_smash'); const moPoint = useMotion('glow.game_badminton_point'); const moWin = useMotion('glow.game_badminton_win'); const moServe = useMotion('glow.game_badminton_serve');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const p = shuttle(s); const canHit = reach(s, 0); const serving = !s.sh && s.server === 0 && s.winner == null;
   const shoot = (k: Shot) => { const aim = s.cpu.x < 0.5 ? 0.9 : 0.1; const n = hit(cur.current, k, aim); cur.current = n; setS(n); };
@@ -76,7 +76,7 @@ export function GameBadminton() {
         <SText x={8} y={H - 10} fill="#FFFFFFAA" fontSize={11} fontFamily="sans-serif">{s.last ? `Last: ${s.last}` : ''}</SText>
       </Svg>
     </View>
-    <Fx on={moSmash} kind="nudge" changesOnly trigger={s.sh?.kind === 'smash' ? s.sh.t0 : 0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Drop (low).' : canHit ? 'In reach: hit now!' : s.msg || 'Move under the shuttle.'}</Text></Fx></Fx></Fx>
+    <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Drop (low).' : canHit ? 'In reach: hit now!' : s.msg || 'Move under the shuttle.'}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>

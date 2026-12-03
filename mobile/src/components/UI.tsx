@@ -281,7 +281,7 @@ export function StatStrip({ items, style, motionKey }: { items: { label: string;
     <View style={[seg.strip, shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
-          <Text style={seg.statL} numberOfLines={1}>{lexText(it.label)}</Text>
+          <Text style={seg.statL} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
             ? (motionKey ? <CountText motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
               : <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)

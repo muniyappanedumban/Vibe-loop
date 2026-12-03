@@ -7,7 +7,12 @@ import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadState, Remark } from '../components/UI';
 import { call } from '../lib/api';
+import { Ev } from '../lib/motionEvent';
 import { addPage, mayAsk, mayForget, nameOf as nameOfRule, namesFrom, OneTapOrder, orderLine, stateWord, total } from '../lib/onetapRules';
+
+/** The order's word moves once when its state changes while you look; each state has its own switch. */
+const STATE_MOTION: Record<string, string> = { placed: 'both.moment_onetap_40', accepted: 'both.moment_onetap_44', on_the_way: 'both.moment_onetap_48', cancelled: 'both.moment_onetap_51', refused: 'both.moment_onetap_43' };
+export const stateMotion = (app: string, state: string) => (state === 'done' ? (app === 'ride' ? 'both.moment_onetap_61' : 'both.moment_onetap_50') : Object.hasOwn(STATE_MOTION, state) ? STATE_MOTION[state] : 'both.moment_onetap_42');
 
 type Mine = { count: number; unknown: number; items: OneTapOrder[]; next: number | null };
 type App = { app: string; name: string; connected: boolean };
@@ -49,15 +54,15 @@ export function OneTap() {
         {apps.map(a => (
           <Card key={a.app} style={{ marginBottom: 10 }}>
             <Text style={T.h3}>{a.name}</Text>
-            <Text style={T.small}>{a.connected ? 'Connected' : `${a.name} isn't connected to VibeLoop yet. Please use the ${a.name} app.`}</Text>
+            <Ev motionKey="both.moment_onetap_21" kind="pop" when={a.connected} trigger={a.connected}><Ev motionKey="both.moment_onetap_22" kind="slide" when={!a.connected} trigger={a.connected}><Text style={T.small}>{a.connected ? 'Connected' : `${a.name} isn't connected to VibeLoop yet. Please use the ${a.name} app.`}</Text></Ev></Ev>
           </Card>
         ))}
         <Text accessibilityRole="header" style={[T.h3, { marginTop: 8 }]}>My orders and rides</Text>
         <Text style={[T.small, { marginBottom: 10 }]}>{orderLine(d.count, d.unknown)}</Text>
         {d.items.map(o => (
-          <Card key={o.id} style={{ marginBottom: 10 }}>
+          <Ev key={o.id} motionKey="both.moment_onetap_64" kind="rise"><Card style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={T.h3}>{nameOf(o.app)}</Text><Text style={T.body}>{stateWord(o.state)}</Text>
+              <Text style={T.h3}>{nameOf(o.app)}</Text><Ev motionKey={stateMotion(o.app, o.state)} kind="rise" trigger={o.state}><Text style={T.body}>{stateWord(o.state)}</Text></Ev>
             </View>
             <Text style={T.small}>{[dateTime(o.at), total(o), o.ref ?? ''].filter(Boolean).join(' · ')}</Text>
             {o.text ? <Text style={[T.body, { marginTop: 6 }]}>{o.text}</Text> : null}
@@ -67,7 +72,7 @@ export function OneTap() {
               {mayForget(o) ? <Btn small kind="ghost" title={sure === o.id ? 'Remove it from VibeLoop' : 'Remove'} disabled={!!busy} onPress={() => (sure === o.id ? forget(o) : setSure(o.id))} /> : null}
             </View>
             {sure === o.id ? <Text style={[T.small, { marginTop: 6 }]}>{`${nameOf(o.app)} keeps its own record. Press again to remove it here.`}</Text> : null}
-          </Card>
+          </Card></Ev>
         ))}
         {said?.id === 'more' ? <Text accessibilityLiveRegion="polite" style={T.small}>{said.text}</Text> : null}
         {d.next ? <Btn small kind="ghost" title={busy === 'more' ? 'Loading…' : 'Show more'} disabled={!!busy} onPress={more} /> : null}
