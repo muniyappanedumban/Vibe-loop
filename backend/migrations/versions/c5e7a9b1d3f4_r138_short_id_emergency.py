@@ -14,6 +14,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")      # waiting for users would hold up every sign-in: it gives up instead, and can be run again
     op.add_column("users", sa.Column("short_id", sa.String(5), nullable=True))
     op.create_index("uq_users_short_id", "users", ["short_id"], unique=True, postgresql_where=sa.text("short_id IS NOT NULL"))
     op.create_table("retired_short_ids", sa.Column("short_id", sa.String(5), primary_key=True), sa.Column("user_id", sa.String(40), nullable=False),
@@ -40,6 +41,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")      # waiting for users would hold up every sign-in: it gives up instead, and can be run again
     if op.get_bind().dialect.name == "postgresql":
         op.execute("DROP TRIGGER IF EXISTS emergency_access_log_no_truncate ON emergency_access_log")
         op.execute("DROP TRIGGER IF EXISTS emergency_access_log_no_change ON emergency_access_log")
