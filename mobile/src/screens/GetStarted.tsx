@@ -10,6 +10,7 @@ import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Avatar, Row, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
+import { MyShortId } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
 
@@ -83,6 +84,7 @@ export function GetStarted({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.GetStarted.get_started", "Get started")} sub={steps.length > 1 ? `Step ${steps.indexOf(step) + 1} of ${steps.length}` : 'Quick setup'} />
+      <MyShortId onCopied={() => show('ID copied')} />
       <StepArt step={step} />
       {err ? <LoadError msg={err} onRetry={load} /> : !ob ? <SkeletonCard media={false} /> : step === 'vibeQuiz' ? (vibe ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.you_re", "You're")} {vibe.title}</Text>

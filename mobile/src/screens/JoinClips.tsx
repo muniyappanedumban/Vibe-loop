@@ -1,7 +1,8 @@
 // Cutroom · Join clips (#49): pick 2–10 of your videos, trim each, choose a speed, and the server stitches them into one
 // real MP4 (POST /cutroom/jobs, poll GET /cutroom/jobs/{id}); then post it as a Drop. Nothing is faked on the phone.
 import { t as $t } from '../lib/config';
-import React, { useState } from 'react';
+import { WAITING, waitJob } from '../lib/jobWait';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
@@ -25,6 +26,15 @@ export function JoinClips({ navigation }: any) {
     setClips(c => [...c, ...xs.map(x => ({ uri: x.uri, mime: x.mime, name: x.name, dur: Math.round(x.durationSec ?? 0), start: '0', end: String(Math.round(x.durationSec ?? 0) || '') }))].slice(0, 10));
   };
   const move = (i: number, d: number) => setClips(c => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return n; [n[i], n[j]] = [n[j], n[i]]; return n; });
+  // The job that was started: a queue that takes long, or a paused server, is not a failure, and it is never sent twice.
+  const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []); const [jobId, setJobId] = useState<string | null>(null); const [waits, setWaits] = useState('');
+  const follow = async (id: string) => {
+    setJobId(id); setWaits(''); setPhase('working'); setNote('Joining on the server…');
+    const r = await waitJob(() => call<any>('GET', `/cutroom/jobs/${id}`), { tries: 240, sleep: () => new Promise(z => setTimeout(z, 1500)), here: () => here.current, failed: 'Joining failed' });
+    if (r.state === 'left') return; if (r.state === 'waiting') return setWaits(WAITING(r.queued));
+    setJobId(null); if (r.state === 'failed') { setPhase('pick'); return show(r.say, 'err'); }
+    setOut({ mediaUrl: r.job.mediaUrl, durationSec: r.job.durationSec }); setPhase('done');
+  };
   const join = async () => {
     if (!online()) return show('Joining clips needs a connection', 'err');
     setPhase('working'); setNote('Uploading clips…');
@@ -37,13 +47,7 @@ export function JoinClips({ navigation }: any) {
       setNote('Joining on the server…');
       const mix = mixOn && (music || vo) ? { ...(music ? { music: { soundId: music.id, volume: 0.5 } } : {}), ...(audio ? { voiceOver: { mediaUrl: audio.mediaUrl, volume: 1 } } : {}), keepOriginal: keepOrig, duck: true } : null;
       const j = await call<any>('POST', '/cutroom/jobs', { speed, ...(mix ? mix : audio ? { audio } : {}), clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
-      for (let i = 0; i < 240; i++) {
-        await new Promise(r => setTimeout(r, 1500));
-        const s = await call<any>('GET', `/cutroom/jobs/${j.id}`);
-        if (s.status === 'done') { setOut({ mediaUrl: s.mediaUrl, durationSec: s.durationSec }); setPhase('done'); return; }
-        if (s.status === 'failed' || s.status === 'skipped') throw new Error(s.error || 'Joining failed');
-      }
-      throw new Error('Still working — check back in a minute');
+      await follow(String(j.id));
     } catch (e: any) { show(e.message, 'err'); setPhase('pick'); }
   };
   const post = async () => {
@@ -82,6 +86,7 @@ export function JoinClips({ navigation }: any) {
           {music ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove_music", "Remove music")} onPress={() => setMusic(null)} /> : !sounds ? <Btn small kind="ghost" icon="music" title={$t("app.screens.JoinClips.choose_music", "Choose music")} onPress={loadSounds} /> :
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} onPress={() => setMusic({ id: x.id, title: x.title })} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
         </Card> : null}
+        {waits && jobId ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title="Check again" onPress={() => follow(jobId)} /><Btn small kind="ghost" title="Start over" onPress={() => { setJobId(null); setWaits(''); setPhase('pick'); }} /></View></> : null}
         <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || clips.length < 2} onPress={join} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.JoinClips.up_to_10_clips_and_3_minutes_in_total_cl", "Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.")}</Text>
       </>}

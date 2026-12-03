@@ -2,7 +2,7 @@
 export type Mode = 'glow' | 'hush';
 export type Why = 'legal' | 'switch_off' | 'granted' | 'denied' | 'plan' | 'free' | 'pref_off' | 'not_entitled';
 export type AccessItem = { feature: string; allowed: boolean; layer: 1 | 2 | 3 | 4 | 5; why: Why; model?: 'free' | 'paid' | 'partial' | 'denied';
-  parts?: string[] | null; price?: { code: string; amount: number; currency: string; period: 'month' | 'year' | 'once' } | null; endsAt?: number | null; pref?: boolean | null };
+  parts?: string[] | null; price?: { code: string; amount: number; currency: string; period: 'month' | 'year' | 'once' | null } | null; endsAt?: number | null; pref?: boolean | null };
 export type WalletEntry = { id: string; kind: 'credit' | 'debit' | 'expire' | 'correction'; amount: number; reason: string; at: number; expiresAt?: number | null; category?: string | null };
 export type Wallet = { balance: number; available: number; expired: number; notCash: string; history: WalletEntry[]; eligible: string[] };
 
@@ -12,7 +12,7 @@ export const labelOf = (f: string) => LABELS[f] ?? f.replace(/_/g, ' ').replace(
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const PER = { month: 'month', year: 'year', once: 'one time' } as const;
 /** price.amount is paise (price_book). */
-export const priceWords = (p: AccessItem['price']) => (p && p.amount > 0 ? `${p.currency === 'INR' ? '₹' : p.currency + ' '}${(p.amount / 100).toLocaleString('en-IN')} / ${PER[p.period] ?? p.period}` : '');
+export const priceWords = (p: AccessItem['price']) => (p && p.amount > 0 ? `${p.currency === 'INR' ? '₹' : p.currency + ' '}${(p.amount / 100).toLocaleString('en-IN')}${p.period ? ` / ${PER[p.period] ?? p.period}` : ''} incl. GST` : '');
 
 /** One line per feature. Never "yes" unless the server said allowed; never invents a price; never explains a block or an admin rule. */
 export function accessLine(i: AccessItem): { state: 'on' | 'price' | 'off' | 'mine'; words: string } {

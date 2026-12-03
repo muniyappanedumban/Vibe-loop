@@ -35,3 +35,8 @@ test('search sends an ID as capitals without spaces, only when ID search is on',
   const s = readFileSync(new URL('../src/screens/Connect.tsx', import.meta.url), 'utf8');
   assert.match(s, /short_id_search === true/); assert.match(s, /sidOn && isShortId\(k\) \? normSid\(k\) : k/);
 });
+test('own ID at the start and in Settings; another account\'s answer is dropped; a security notice is never folded into a stack', () => {
+  const r = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+  assert.match(r('components/ShortIdChip.tsx'), /useSession\.getState\(\)\.activeId === account\) setMine/); for (const f of ['screens/GetStarted.tsx', 'screens/System.tsx']) assert.match(r(f), /<MyShortId /, f);
+  assert.match(r('screens/System.tsx'), /n\.kind !== 'security' && g\[0\]\.kind === n\.kind/);
+});

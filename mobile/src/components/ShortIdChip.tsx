@@ -1,9 +1,10 @@
 // R138: the person's 5-character VibeLoop ID under their name. Shown only when the server gave one and features.short_id === true.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { C, S } from '../theme/tokens';
 import { useConfig } from '../lib/config';
+import { call, online, useSession } from '../lib/api';
 import { isShortId, normSid, spokenSid } from '../lib/shortId';
 
 export function ShortIdChip({ id, onCopied }: { id?: string | null; onCopied?: () => void }) {
@@ -15,4 +16,12 @@ export function ShortIdChip({ id, onCopied }: { id?: string | null; onCopied?: (
     <Text style={{ color: '#FFB13D', fontSize: 10, fontWeight: '700' }}>VibeLoop ID</Text>
     <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', letterSpacing: 3, fontVariant: ['tabular-nums'] }}>{sid}</Text>
   </Pressable>;
+}
+
+/** One's own ID (GET /me): on the first page after the account opens, and in Settings. Another account's answer is never shown. */
+export function MyShortId({ onCopied }: { onCopied?: () => void }) {
+  const on = useConfig(x => (x.cfg.features as any).short_id === true); const account = useSession(s => s.activeId); const [mine, setMine] = useState<{ of: string; id: string | null } | null>(null);
+  useEffect(() => { if (!on || !account || !online()) return; let live = true;
+    call<any>('GET', '/me').then(r => { if (live && useSession.getState().activeId === account) setMine({ of: account, id: r?.shortId ?? null }); }).catch(() => {}); return () => { live = false; }; }, [on, account]);
+  return mine && mine.of === account ? <ShortIdChip id={mine.id} onCopied={onCopied} /> : null;
 }

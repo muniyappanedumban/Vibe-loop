@@ -9,7 +9,7 @@ test('allowed only when the server says so; a gift shows its end date', () => {
 });
 test('layers 1 to 3 never explain the block or invent a price', () => { for (const l of [1, 2, 3] as const) assert.deepEqual(accessLine({ ...base, layer: l, price: { code: 'x', amount: 1000, currency: 'INR', period: 'month' } }), { state: 'off', words: 'Not available on your account' }); });
 test('layer 4 shows the price and promises terms before paying; no price = not offered', () => {
-  assert.match(accessLine({ ...base, layer: 4, why: 'not_entitled', price: { code: 'x', amount: 19900, currency: 'INR', period: 'month' } }).words, /^₹199 \/ month\. You see the full price and terms before paying\.$/);
+  assert.match(accessLine({ ...base, layer: 4, why: 'not_entitled', price: { code: 'x', amount: 19900, currency: 'INR', period: 'month' } }).words, /^₹199 \/ month incl\. GST\. You see the full price and terms before paying\.$/);
   assert.equal(accessLine({ ...base, layer: 4, why: 'not_entitled' }).state, 'off');
 });
 test('layer 5 is the person\'s own choice; their switch never shows on a block', () => { assert.equal(accessLine({ ...base, layer: 5, why: 'pref_off' }).state, 'mine'); assert.equal(showsPref({ ...base, layer: 5, why: 'pref_off' }), true); assert.equal(showsPref({ ...base, layer: 3, why: 'denied' }), false); });
@@ -26,3 +26,4 @@ test('the wallet screen says "not cash" and offers no withdraw or transfer, and 
   assert.match(s, /features\.access_v2 === true/); assert.match(s, /features\.wallet === true/); assert.doesNotMatch(s, /useFeature\(/);
   assert.ok(NOT_CASH.includes('not cash'));
 });
+test('no billing period: the price is shown without one, never "/ null"', () => { assert.match(accessLine({ ...base, layer: 4, why: 'not_entitled', price: { code: 'x', amount: 19900, currency: 'INR', period: null } }).words, /^₹199 incl\. GST\./); });
