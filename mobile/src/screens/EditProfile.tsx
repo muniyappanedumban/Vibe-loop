@@ -59,7 +59,7 @@ export function EditProfile({ navigation, route }: any) {
   const save = async () => {
     if (!p) return show('Your profile hasn’t loaded yet. Nothing was changed.', 'err');   // else empty fields would be saved over it
     setBusy(true);
-    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
+    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); base.current = '';   /* what came back is the new starting point: nothing is unsaved */ useChat.setState({ profile: r }); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { revealFor(e.message); show(e.message, 'err'); } finally { setBusy(false); }
   };
   // A refused field may sit in a closed section: open the section the error is about, so the person sees what to fix.
@@ -131,7 +131,7 @@ export function EditProfile({ navigation, route }: any) {
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.only_your_display_name_is_needed_everyth", "Only your display name is needed. Everything else is optional.")}</Text>
     </Screen>
     <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
-      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? '✓ Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
+      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
     </View>{toast}</KeyboardAvoidingView>
   );
 }

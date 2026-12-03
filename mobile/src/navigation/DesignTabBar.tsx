@@ -14,7 +14,7 @@ import { t as $t } from '../lib/config';
 export type TabItem = { key: string; name: string; label: string; icon: IconName; focused: boolean; onPress: () => void;
   /** Hush passes its own icon set and unread badge; Glow leaves both out. */ iconEl?: (color: string, size: number) => React.ReactNode; badge?: number };
 /** Draw the tab's icon: the module's own icon if given (Hush), else Glow's Icon; plus an unread badge. */
-const ico = (it: TabItem, color: string, stroke: number) => <View>{it.iconEl ? it.iconEl(color, 21) : <Icon name={it.icon} size={21} color={color} duo={false} stroke={stroke} />}{it.badge ? <View style={{ position: 'absolute', top: -5, right: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#E5484D', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}</View>;
+const ico = (it: TabItem, color: string, stroke: number) => <View>{it.iconEl ? it.iconEl(color, 21) : <Icon name={it.icon} size={21} color={color} duo={false} stroke={stroke} />}{it.badge ? <View style={{ position: 'absolute', top: -5, right: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#D42B33', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}</View>;
 export { barFor } from '../theme/designLook';
 
 export function DesignTabBar({ kind, items, accent }: { kind: import('../theme/designLook').BarKind; items: TabItem[]; /** Hush: its own brand colour */ accent?: string }) {

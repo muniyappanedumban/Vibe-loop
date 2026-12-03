@@ -1,6 +1,6 @@
 // Curated P19: the accessibility choices of this phone, kept on the account when the person turns it on, and offered once on a new phone.
 // Admin switch features.comfortSync (OFF by default). Phones that are already set up keep their own choices. Rules: comfortSyncRule.ts.
-import { Alert, Platform } from 'react-native';
+import { confirm } from './dialog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { call, onForgetAccount, useSession } from './api';
@@ -25,8 +25,7 @@ export const calm = { no: () => quiet() };
 /** Before both were read from the phone their values are only the defaults, and would be saved over the real ones. */
 const read = () => useComfort.persist.hasHydrated() && useMotionPick.persist.hasHydrated();
 /** Replaced in tests. */
-export const asker = { ask: (title: string, words: string): Promise<boolean> => Platform.OS === 'web' ? Promise.resolve(!!(globalThis as any).confirm?.(`${title}\n${words}`))
-  : new Promise(r => Alert.alert(title, words, [{ text: $t("app.lib.comfortSync.not_now", "Not now"), style: 'cancel', onPress: () => r(false) }, { text: $t("app.lib.comfortSync.use_them", "Use them"), onPress: () => r(true) }], { cancelable: true, onDismiss: () => r(false) })) };
+export const asker = { ask: (title: string, words: string): Promise<boolean> => confirm({ title, message: words, cancel: $t("app.lib.comfortSync.not_now", "Not now"), ok: $t("app.lib.comfortSync.use_them", "Use them") }) };
 
 let using = false;
 async function use(c: Choices) {

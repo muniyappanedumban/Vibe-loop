@@ -353,7 +353,7 @@ export function startParity(nav: { navigate: (r: string, p?: any) => void; isRea
 
 /** Admin on/off: shows an honest "switched off" screen when the feature flag is off. */
 export const needs = (flag: string, Comp: React.ComponentType<any>) => function Flagged(p: any) {
-  return useFeature(flag) ? <Comp {...p} /> : <CScreen><CHeader title={$t("app.chat.screens.Parity.switched_off", "Switched off")} /><CNotReady what="This feature is switched off" why={`VibeLoop turned off “${flag}” for your region in Admin → Feature Dials.`} /></CScreen>;
+  return useFeature(flag) ? <Comp {...p} /> : <CScreen><CHeader title={$t("app.chat.screens.Parity.switched_off", "Switched off")} /><CNotReady what="This feature is switched off" why="VibeLoop turned this off for now." /></CScreen>;
 };
 
 /** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */

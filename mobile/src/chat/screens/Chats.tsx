@@ -1,3 +1,4 @@
+import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
 import { linkKey } from '../../lib/linkKey';
 import { canNote } from '../../lib/plans';
@@ -197,7 +198,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
       </View>
       <View style={[{ alignItems: 'flex-end', gap: S.xs }, look?.side]}>
         <Text style={[ct.small, { fontSize: 11 }]}>{c.last ? when(c.last.at) : ''}</Text>
-        {c.unread || marked ? <Fx on={moUnread} kind="pop" changesOnly trigger={c.unread} style={s.unread}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{c.unread || '•'}</Text></Fx> : null}
+        {c.unread || marked ? <Fx on={moUnread} kind="pop" changesOnly trigger={c.unread} style={s.unread}><Text style={{ color: inkOn(CC.teal), fontWeight: '700', fontSize: 11 }}>{c.unread || '•'}</Text></Fx> : null}
       </View>
     </CCard>
   );
@@ -361,7 +362,7 @@ function ChatRoomScreen({ navigation, route }: any) {
       {typingNow ? <View accessibilityLiveRegion="polite" accessibilityLabel={`${c.group ? 'Someone' : c.title} is typing`} style={{ position: 'absolute', left: 14, bottom: 96, flexDirection: 'row', gap: S.xs, backgroundColor: CC.surface, borderRadius: R.md, paddingHorizontal: S.md, paddingVertical: S.sm }}>
         {[0, 1, 2].map(d => <Fx key={d} on={moTyping} kind="nudge"><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: CC.inkSoft }} /></Fx>)}</View> : null}
       {jump ? <Fx on={moJump} kind="pop" style={{ position: 'absolute', right: 14, bottom: 96 }}><Pressable onPress={() => { pos.atEnd = true; setJump(false); scroll.current?.scrollToEnd({ animated: !reduceMotion() }); }} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.jump_to_the_newest_message", "Jump to the newest message")}
-        style={{ width: 44, height: 44, borderRadius: R.lg, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center', elevation: 4 }}><View style={{ transform: [{ rotate: '-90deg' }] }}><ChatIcon name="back" size={20} color="#fff" /></View></Pressable></Fx> : null}
+        style={{ width: 44, height: 44, borderRadius: R.lg, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center', elevation: 4 }}><View style={{ transform: [{ rotate: '-90deg' }] }}><ChatIcon name="back" size={20} color={inkOn(CC.teal)} /></View></Pressable></Fx> : null}
       {sel ? (
         <View style={s.sheet}>
           <Ev motionKey="hush.long_press_menu" kind="pop"><View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{quickReactions(recentR).map(r => <Pressable accessibilityRole="button" key={r} onPress={() => { useRecentReactions.getState().use(r); run(() => chat.msgAction(id, sel.id, 'react', { moji: r })); setSel(null); }} accessibilityLabel={`React ${r}`}><BubbleMoji id={r} size={40} /></Pressable>)}<Pressable accessibilityRole="button" onPress={() => { setLib(sel); setSel(null); }} accessibilityLabel={$t("app.chat.screens.Chats.more_reactions", "More reactions")} style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" size={20} color={CC.teal} /></Pressable></View></Ev>

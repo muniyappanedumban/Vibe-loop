@@ -11,15 +11,20 @@ export const ScrollHostCtx = React.createContext<Host>(null);
 import { showTopButton } from './ScrollHostLogic';
 export { showTopButton };
 export function useScrollHost(onScrollExtra?: (e: any) => void) {
-  const scroll = React.useRef<any>(null); const inner = React.useRef<any>(null); const [far, setFar] = React.useState(false);
+  const scroll = React.useRef<any>(null); const inner = React.useRef<any>(null); const [far, setFar] = React.useState(false); const [moved, setMoved] = React.useState(false);
   const host = React.useMemo<Host>(() => ({ reveal: (v) => {
     const s = scroll.current; const i = inner.current; if (!v || !s || !i) return;
     // after the open layout settles
     setTimeout(() => { try { (v as any).measureLayout(i, (_x: number, y: number) => s.scrollTo({ y: Math.max(0, y - 12), animated: !reduceMotion() }), () => {}); } catch {} }, 60);
   } }), []);
-  const onScroll = (e: any) => { const y = e.nativeEvent.contentOffset.y; const f = showTopButton(y); setFar(p => (p === f ? p : f)); onScrollExtra?.(e); };
+  const onScroll = (e: any) => { const y = e.nativeEvent.contentOffset.y; const f = showTopButton(y); setFar(p => (p === f ? p : f)); setMoved(y > 4); onScrollExtra?.(e); };
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: !reduceMotion() });
-  return { scroll, inner, host, far, onScroll, toTop };
+  return { scroll, inner, host, far, moved, onScroll, toTop };
+}
+/** Once the page has scrolled, its text doesn't run under the phone's clock and icons. */
+export function TopEdge({ show, color }: { show: boolean; color: string }) {
+  const ins = useSafeAreaInsets();
+  return show ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ins.top, backgroundColor: color }} /> : null;
 }
 export function BackToTop({ show, onPress, tint, glow = false }: { show: boolean; onPress: () => void; tint: string; glow?: boolean }) {
   const ins = useSafeAreaInsets(); const mo = useMotion('glow.scroll_to_top') && glow;   // Glow-only catalogue place; Hush keeps it still

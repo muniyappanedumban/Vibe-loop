@@ -28,7 +28,7 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.components.PaySheet.opens_the_secure_checkout_pick_any_upi_a", "Opens the secure checkout: pick any UPI app, or a card or netbanking.")}</Text>
         <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.components.PaySheet.or_open_the_payment_page_on_another_phon", "OR OPEN THE PAYMENT PAGE ON ANOTHER PHONE")}</Text>
         <Text style={T.small}>{$t("app.components.PaySheet.scan_with_that_phone_s_camera_a_upi_app_", "Scan with that phone's camera. A UPI app's scanner can't read this code.")}</Text>
-        <View style={s.qr} accessible accessibilityLabel={$t("app.components.PaySheet.code_that_opens_the_payment_page_on_anot", "Code that opens the payment page on another phone")}><QRCode value={order.payUrl} size={150} color={C.ink} backgroundColor="#fff" /></View>
+        <View style={s.qr} accessible accessibilityLabel={$t("app.components.PaySheet.code_that_opens_the_payment_page_on_anot", "Code that opens the payment page on another phone")}><QRCode value={order.payUrl} size={150} color="#0B1F24" backgroundColor="#fff" /></View>
         <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.components.PaySheet.step_2_done", "STEP 2 · DONE")}</Text>
         <Text style={T.small}>{$t("app.components.PaySheet.we_unlock_it_as_soon_as_the_payment_prov", "We unlock it as soon as the payment provider confirms — usually within a minute. You can close this.")}</Text>
         <Btn title={$t("app.components.PaySheet.close", "Close")} kind="ink" onPress={onClose} style={{ marginTop: S.md }} />

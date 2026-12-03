@@ -40,7 +40,8 @@ export const appearanceMode = (m: Mod = 'social') => cur[m];
 export const appearanceModes = () => ({ ...cur });
 /** null: never chosen, the admin's defaults apply. */
 export const appearanceChosen = () => (chosen.social || chosen.chat ? { ...cur } : null);
-export const isDark = (m: AppearanceMode | Mod = 'social') => { const v = ok(m) ? m : cur[m as Mod]; return darkNow(v as any, Appearance.getColorScheme() === 'dark', v === 'schedule' && inDarkHours()); };
+let began: Record<Mod, boolean> | null = null;   // styles are made once, at start: a module keeps that look until the app restarts, also when the phone turns dark later
+export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m) && began) return began[m]; const v = ok(m) ? m : cur[m as Mod]; return darkNow(v as any, Appearance.getColorScheme() === 'dark', v === 'schedule' && inDarkHours()); };
 export const keyboardLook = (m: Mod): 'light' | 'dark' | 'default' => kb === 'auto' ? (isDark(m) ? 'dark' : 'light') : kb;
 export const keyboardChoice = () => kb;
 export async function setKeyboardLook(v: KeyboardLook) { kb = v; await AsyncStorage.setItem(KB_KEY, v); }
@@ -56,6 +57,7 @@ export async function syncAppearanceDefaults(a?: { defaults?: Partial<Record<Mod
 
 /** Swap the neutral tokens for dark ones per module; then the design's dark tint (R110), Black (R90) and personal colours (APPEAR-3). */
 export function applyAppearance(_m?: unknown) {
+  began ??= { social: isDark('social'), chat: isDark('chat') };
   if (isDark('social')) applyGlowDark(cur.social === 'black');
   if (isDark('chat')) applyHushDark(cur.chat === 'black');
   const g = mine.glow, h = mine.hush;   // personal colours win (already WCAG-checked by the server)
