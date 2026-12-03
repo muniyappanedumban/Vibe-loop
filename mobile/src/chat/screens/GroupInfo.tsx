@@ -26,9 +26,11 @@ function GroupInfoScreen({ navigation, route }: any) {
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
   const teamOn = useConfig(x => (x.cfg.features as any).teamSpaces === true);   // R132 screen 55 (OFF); the server refuses the photo
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const given = React.useRef<G | null>(null);   // what the boxes were last filled with
   const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [rules, setRules] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
   const load = () => { if (!online()) { setErr('Group info needs a connection.'); return; } setErr(null);
-    call<G>('GET', `/conv/${id}/group`).then(x => { setG(x); setTitle(t => keepTyped(t, g?.title, x.title)); setPurpose(t => keepTyped(t, g?.purpose, x.purpose)); setRules(t => keepTyped(t, g ? g.rules ?? '' : undefined, x.rules ?? '')); }).catch(e => setErr(e.message)); };
+    call<G>('GET', `/conv/${id}/group`).then(x => { setG(x); const was = given.current; given.current = x;
+      setTitle(t => keepTyped(t, was?.title, x.title)); setPurpose(t => keepTyped(t, was?.purpose, x.purpose)); setRules(t => keepTyped(t, was ? was.rules ?? '' : undefined, x.rules ?? '')); }).catch(e => setErr(e.message)); };
   usePulled(() => load());
   useEffect(load, [id]);
   useEffect(() => { if (g && g.myRole !== 'member') call<any[]>('GET', '/towns').then(xs => setTowns(xs.filter(t => ['owner', 'admin'].includes(t.myRole ?? t.role)))).catch(() => {}); }, [g?.myRole]);
