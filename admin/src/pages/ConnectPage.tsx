@@ -4,6 +4,7 @@
    Keys are only ever shown masked. */
 import { ask } from '../Ask';
 import { useState } from 'react';
+import { ConnectRoutes } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
@@ -58,6 +59,7 @@ export function ConnectPage() {
             <td>{i.p95Ms != null ? `${i.p95Ms} ms` : '—'}</td>
           </tr>)}</tbody></table></>}</Gate>
     </Card>
+    {o.data ? <ConnectRoutes o={o.data} reload={o.reload} /> : null}
     <Card title="Providers" extra={<span className="muted small">Turn off, set caps, or remove ones you added</span>}>
       <Gate rs={[o]}>{() => <table><thead><tr><th>Provider</th><th>Capabilities</th><th>Status</th><th>Caps (day / month)</th><th /></tr></thead><tbody>
         {Object.entries(o.data!.plugs).map(([name, p]) => <tr key={name}>

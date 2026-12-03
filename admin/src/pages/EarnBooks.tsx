@@ -6,6 +6,7 @@
    Amounts from these APIs are paise (minor units). */
 import { ask } from '../Ask';
 import { useState } from 'react';
+import { CreatorMoney, StoreAccess } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, API_URL, getToken } from '../api';
 
@@ -33,6 +34,7 @@ export function EarnBooksPage() {
       {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} onClick={() => setTab(k)}>{l}</button>)}
     </div>
     {tab === 'queue' && <Queue />}
+    {tab === 'statement' && <><CreatorMoney /><StoreAccess /></>}
     {tab === 'liability' && <Liability />}
     {tab === 'statement' && <Statement />}
     {tab === 'settlement' && <Settlement />}

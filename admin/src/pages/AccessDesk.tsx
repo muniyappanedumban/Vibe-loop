@@ -4,6 +4,7 @@ import { ask as question } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { ShortIds, WalletFix } from './StaffTools';
 import { WalletGiven, WhoseNumber } from './SmallCards';
 import { AccessRequests } from './AccessRequests';
 import { istToMs } from '../schedules';
@@ -59,6 +60,7 @@ export function AccessDesk() {
       {items && !items.length ? <tr><td colSpan={7} className="muted small">No access rules.</td></tr> : null}</tbody></table></div>
     </Card>
     <WhoseNumber />
+    <ShortIds />
     <AccessRequests />
     <Card title="Wallet credits">
       <p className="muted small">Not cash: they can't be withdrawn or sent to anyone. Points are separate. Larger changes wait for a second finance person.</p>
@@ -66,6 +68,7 @@ export function AccessDesk() {
         <input aria-label="Credits" inputMode="numeric" placeholder="Credits" value={c.amount} onChange={e => edit({ amount: e.target.value })} /><input aria-label="Reason for credits" placeholder="Why" maxLength={300} value={c.reason} onChange={e => edit({ reason: e.target.value })} />
         <button className="btn sm" disabled={busy} onClick={credit}>Save</button></div>
     </Card>
+    <WalletFix />
     <WalletGiven />
   </div>;
 }

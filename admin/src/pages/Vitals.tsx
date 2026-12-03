@@ -1,5 +1,6 @@
 /* Vitals: live system health from GET /admin/vitals (ops.read). Every number is measured by the API when the page
    loads (or on Refresh). A probe that fails shows its error instead of a number; nothing is sampled or invented. */
+import { ServerCalls } from './StaffTools';
 import { KIT } from '../App';
 import { useApi } from '../api';
 import { AppQuality } from './AppQuality';
@@ -76,5 +77,6 @@ export function VitalsPage() {
             <td className="muted small">{w.byStatus ? Object.entries(w.byStatus).map(([s, n]) => `${s} ${n}`).join(' · ') || 'empty' : '—'}</td></tr>; })}
       </tbody></table>
     </Card>
+    <ServerCalls />
   </>;
 }

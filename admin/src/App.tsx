@@ -75,6 +75,7 @@ import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
+import { RefundTools } from './pages/StaffTools';
 import { ReachOverview } from './pages/ReachOverview';
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
@@ -2446,6 +2447,7 @@ function RefundsPage() {
   return <>
     <div className="banner">Recording a refund doesn't move money. Refund in the Razorpay/Cashfree dashboard first, then mark it processed with the provider's refund id.</div>
     <DisputeReview />
+    <RefundTools reload={r.reload} />
     <Card title="New refund">
       <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => order(e.target.value)} onBlur={() => { if (orderId.trim()) findLines(); }} />
         <input placeholder="Amount ₹ (blank = full remaining)" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />

@@ -5,12 +5,12 @@ import { api, useApi } from '../api';
 import { ask, sure } from '../Ask';
 import { Got, words } from './Figures';
 
-function useRun(after: () => void = () => {}) {
+export function useRun(after: () => void = () => {}) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const run = async (f: () => Promise<string | void>) => { setBusy(true); setMsg(null); try { const t = await f(); if (t) setMsg({ ok: true, text: t }); after(); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(false); } };
   return { busy, run, said: msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null };
 }
-const why = async (q: string) => { const t = (await ask(q))?.trim(); if (t === undefined) return null; if (t.length < 3) throw new Error('Give a reason (3 characters or more).'); return t; };
+export const why = async (q: string, least = 3) => { const t = (await ask(q))?.trim(); if (t === undefined) return null; if (t.length < least) throw new Error(`Give a reason (${least} characters or more).`); return t; };
 const num = (x: number) => x.toLocaleString('en-IN');
 
 type Cheers = { items: { cheer: string; text: string; from: string; sender: string | null; receiver: string | null; at: number }[]; stopped: { id: string; handle: string; texts: string[] }[] };
@@ -42,7 +42,7 @@ export function ProductOnPost() {
 }
 
 /** Shown only to staff who may read it: the page it stands on opens with another permission. */
-function With({ perm, children }: { perm: string; children: React.ReactNode }) { const me = useApi<{ perms: string[] }>('/admin/me/permissions'); return me.data?.perms.includes(perm) ? <>{children}</> : null; }
+export function With({ perm, children }: { perm: string; children: React.ReactNode }) { const me = useApi<{ perms: string[] }>('/admin/me/permissions'); return me.data?.perms.includes(perm) ? <>{children}</> : null; }
 
 type Calls = { started24h: number; activeNow: number; avgMinutes24h: number; maxPeople24h: number; video24h: number };
 export const GroupCallsNow = () => <With perm="ops.read"><GroupCallsCard /></With>;

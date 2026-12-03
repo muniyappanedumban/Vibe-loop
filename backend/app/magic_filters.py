@@ -45,6 +45,10 @@ def list_filters(u: M.User = Depends(current_user), db: Session = Depends(get_db
     _on(db, u); off = disabled(db)
     return [{"id": k, "label": v[0]} for k, v in FILTERS.items() if k not in off]
 
+@router.get("/admin/magic/filters")
+def all_filters(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    off = disabled(db); return [{"id": k, "label": v[0], "on": k not in off} for k, v in FILTERS.items()]
+
 class OffIn(BaseModel): off: list[str] = Field(default_factory=list, max_length=len(FILTERS))
 @router.put("/admin/magic/filters")
 def set_off(b: OffIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
