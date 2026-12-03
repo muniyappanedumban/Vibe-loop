@@ -114,7 +114,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
         db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code)
         audit(db, u.handle, f"auth.otp_send.{channel}", f"{purpose} → {mask_any('phone' if channel == 'sms' else 'email', target)}")
     else:
-        db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, channel=channel, purpose=purpose))  # no code_hash: nothing to verify
+        db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose))  # no code_hash: nothing to verify. With an end, like a real one: the wait between two codes is the same for everybody
     db.commit()
     if u: deliver(db, channel, target, u.name, code)
     out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": RESEND_SEC}
@@ -128,7 +128,7 @@ def check(db: Session, u: M.User, *, purpose: str, channel: str, code: str, ip: 
     enforce("otp_verify", f"{u.id}:{purpose}:{channel}", ip)
     bad = HTTPException(400, "Invalid or expired code")
     r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
-                                             M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1))  # noqa: E711
+                                             M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1).with_for_update().execution_options(populate_existing=True))  # noqa: E711   two guesses at once count as two
     if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
     if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
     code = (code or "").strip()
@@ -222,6 +222,7 @@ def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user)
     p = normalize_phone(b.phone)
     if not p: raise HTTPException(400, "Enter a valid mobile number")
     if p == u.phone and u.phone_verified: raise HTTPException(400, "That's already your verified number")
+    enforce("otp_request", "phone:" + u.id)      # before anybody's number is looked up: the answer below says whether it has an account
     if not free_phone_from_pending(db, p, u.id, take=False): raise HTTPException(409, "This number is already used by another account")      # taken only when its code comes back (confirm)
     if (wait := resend_wait(db, u, "change_phone", "sms")) > 0: raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
     return issue(db, u, channel="sms", purpose="change_phone", target=p, identifier=p, ip=client_ip(req))

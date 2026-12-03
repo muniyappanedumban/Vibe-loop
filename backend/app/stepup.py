@@ -28,7 +28,7 @@ from .ratelimit import enforce, client_ip
 from .route_path import route_path
 
 router = APIRouter()
-STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details", "trust_docs", "passkey")
+STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details", "trust_docs", "passkey", "two_factor")
 STEP_TTL, FRESH_SIGNIN = 300, 300
 CODE_NS = "scoped_code"
 

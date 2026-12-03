@@ -8,7 +8,7 @@ id); the secret for generation n is HMAC(familyKey, n). So the server can recogn
 whole life (reuse detection never runs out of history), and can re-issue the same pair without storing tokens.
 Grace window: two refreshes racing (e.g. two app tabs, a retry after a dropped response) present the same token; within
 GRACE_SEC of a rotation the just-replaced generation gets the SAME current pair back instead of tripping reuse detection.
-Rate limit: per user + IP (not per token prefix). Sessions created before this change carry a single stored hash and move to
+Rate limit: its own, per session and (high) per IP. Sessions created before this change carry a single stored hash and move to
 the family-key scheme on their next refresh.
 Lifetime: REFRESH_DAYS sliding (each rotation extends it); signing out, "sign out everywhere", a password/email change
 (token_version bump) or a revoked session end it. Once the apps refresh automatically, ACCESS_TTL_MIN can be shortened.
@@ -110,7 +110,7 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, sid), with_for_update=True)
     if not r: raise bad
     v = dict(r.value or {}); s = db.get(M.AuthSession, sid); u = db.get(M.User, v.get("uid", ""))
-    enforce("login", "refresh:" + (v.get("uid") or sid), ip)          # per user + IP
+    enforce("refresh", sid); enforce("refresh_ip", ip)      # not the limit of signing in: ten phones behind one address used it up for everybody there
     def refused():
         """The same refusal for every reason. Only who proves to hold the CURRENT code of this very sign-in hears more: that the account is set to be deleted, and until when that can
         be cancelled (the phone keeps the unsent messages until then). "Deleted" is never said: nothing is left that could prove it."""

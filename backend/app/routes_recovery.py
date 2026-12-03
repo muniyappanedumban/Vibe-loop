@@ -45,10 +45,8 @@ def _h(uid: str, which: str, code: str) -> str:
 def _kv(db: Session, ns: str, key: str) -> M.KV | None: return db.get(M.KV, (ns, key))
 
 def _send(db: Session, to: str, name: str, code: str):
-    from .routes_integrations import get_config
-    from .providers import msg91
-    cfg = get_config(db, "msg91")
-    if cfg and cfg.get("enabled"): msg91.send_email_otp(cfg, to=to, name=name, code=code)
+    from .auth_otp import deliver      # the same senders as every other code. Was MSG91 only: with just a mail server connected, these codes never came
+    deliver(db, "email", to, name, code)
 
 def _event(db: Session, u: M.User, kind: str, detail: str, req: Request | None):
     from .routes_security import event

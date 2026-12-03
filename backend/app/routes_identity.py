@@ -56,7 +56,7 @@ def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
         db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); mail = u.email; to = mask_email(mail)
     else:
         # No account: identical response shape, nothing verifiable stored (code_hash stays NULL).
-        db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip))
+        db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS))
         if "@" in identifier[1:]: to = mask_email(identifier.lower())
         else:
             hsh = hashlib.sha256(OTP_SECRET + identifier.lower().encode()).digest()
@@ -96,7 +96,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
         from .auth_otp import normalize_phone, free_phone_from_pending
         phone = normalize_phone(b.phone)
         if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
-        if not free_phone_from_pending(db, phone, take=False): raise HTTPException(409, "This number is already used by another account")      # taken below, after the rate limit
+        # whether it has an account is asked below, after the rate limit: else numbers could be tried without end
     from . import signup_proof as SP
     SP.room(db, email)
     from .routes_trust import check_age, apply_age
