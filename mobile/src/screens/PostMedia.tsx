@@ -157,7 +157,7 @@ function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string })
 }
 
 export function EditPost({ navigation, route }: any) {
-  const id: string = route?.params?.id ?? ''; const { toast, show } = useToast(); const [savedN, setSavedN] = useState(0);
+  const id: string = route?.params?.id ?? ''; const { toast, show } = useToast(); const [savedN, setSavedN] = useState(0); const timelineOn = useConfig(x => x.cfg.features.videoTimeline === true);
   const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members'>('public'); const [minTier, setMinTier] = useState<string | null>(null); const [audTouched, setAudTouched] = useState(false); const myTiers = useMyLockTiers(); const membersOk = useConfig(s => offerMembers(s.cfg.features as any, myTiers)); /* R105 (OFF) */
   const [locOpen, setLocOpen] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const vidMax = useLimit('postVideoMaxSec', 60); const tray = useMediaTray(maxPhotos);
@@ -200,6 +200,7 @@ export function EditPost({ navigation, route }: any) {
           <Field label={$t("app.screens.PostMedia.caption", "Caption")} value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
           {p.mediaKind === 'video' && p.mediaUrl ? <CoverPicker postId={p.id} mediaUrl={p.mediaUrl} /> : null}
+          {p.mediaKind === 'video' && timelineOn ? <Card style={{ marginBottom: 12 }}><Row icon="scissors" title={$t("app.screens.PostMedia.timeline", "Timeline")} sub={$t("app.screens.PostMedia.timeline_sub", "Cut parts, find pauses, add captions")} onPress={() => navigation.navigate('VideoTimeline', { id: p.id, mode: 'glow' })} /></Card> : null}
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
           <Card style={{ marginTop: 4 }}>

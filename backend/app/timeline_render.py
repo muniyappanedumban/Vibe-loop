@@ -33,6 +33,57 @@ def _num(v, lo, hi, d):
     return max(lo, min(hi, v))
 
 
+FPS = 30
+MAX_CUTS = 200
+
+
+def cuts_of(doc: dict, hard: bool = False) -> list[tuple[float, float]]:
+    """The parts taken out of the video: items {cut: true} on a visible video track, joined where they touch, on the 1/30 s grid so picture
+    and sound lose exactly the same time. hard: only the ones that aren't a pause (words may have gone with them)."""
+    raw = sorted((round(_num(i.get("at"), 0, 3600, 0) * FPS), round(_num(i.get("until"), 0, 3600, 0) * FPS))
+                 for t in doc.get("tracks") or [] if t.get("kind") == "video" and not t.get("hidden")
+                 for i in t.get("items") or [] if i.get("cut") is True and not i.get("hidden") and not (hard and i.get("pause") is True))
+    out: list[list[int]] = []
+    for a, b in raw:
+        if b <= a: continue
+        if out and a <= out[-1][1]: out[-1][1] = max(out[-1][1], b)
+        else: out.append([a, b])
+    return [(a / FPS, b / FPS) for a, b in out]
+
+
+def after(t: float, cuts) -> float:
+    """A time of the uncut video, in the cut one."""
+    return t - sum(max(0.0, min(t, b) - a) for a, b in cuts if t > a)
+
+
+def before(t: float, cuts, end: bool = False) -> float:
+    """A time of the cut video, in the uncut one. On a join, a start lies after the cut and an end before it."""
+    for a, b in cuts:
+        if t > a + 1e-6 or (not end and t > a - 1e-6): t += b - a
+        else: break
+    return t
+
+
+def move_captions(caps: list, old, new, hard=(), dropped=()) -> tuple[list, list]:
+    """The post's own captions follow the cuts: (shown, taken out). Those taken out are kept in uncut time, so removing the cut brings them back.
+    An automatic caption is a transcript: it isn't shown when part of what it says was cut."""
+    base = [dict(c) for c in dropped or []]
+    for c in caps or []:
+        if not isinstance(c, dict): continue
+        n = {**c, "at": before(_num(c.get("at"), 0, 3600, 0), old)}
+        if c.get("until") is not None: n["until"] = before(_num(c["until"], 0, 3600, 0), old, end=True)
+        base.append(n)
+    base.sort(key=lambda c: c["at"]); shown, out = [], []
+    for i, c in enumerate(base):
+        end = c["until"] if c.get("until") is not None else next((x["at"] for x in base[i + 1:] if x["at"] > c["at"]), 3600.0)
+        lost = end - c["at"] - (after(end, hard) - after(c["at"], hard))
+        if after(end, new) - after(c["at"], new) < 0.05 < end - c["at"] or (c.get("auto") and lost > 0.3): out.append(c); continue
+        n = {**c, "at": round(after(c["at"], new), 2)}
+        if c.get("until") is not None: n["until"] = round(after(c["until"], new), 2)
+        shown.append(n)
+    return shown, out
+
+
 def audio_items(doc: dict, path_of) -> list[dict]:
     """Music and SFX items with a playable own file: {path, at, until, gain(dB), duck(bool)}. Hidden tracks are left out."""
     out = []
@@ -53,27 +104,32 @@ def caption_lines(caps: list, write_text) -> list[dict]:
     for c in (caps or [])[:MAX_CAPS]:
         at = _num(c.get("at"), 0, 3600, 0); until = _num(c.get("until"), at + 0.5, 3600, at + 3)
         for i, line in enumerate([x for x in (c.get("text"), c.get("alt")) if x and str(x).strip()][:2]):
-            out.append({"file": write_text(" ".join(str(line).split())[:200]), "font": font_for(str(line)), "at": at, "until": until, "row": i})
+            out.append({"file": write_text(" ".join(str(line).split())[:200]), "font": font_for(str(line)), "at": at, "until": until, "row": i, "size": _num(c.get("size"), 12, 96, 28)})
     return out
 
 
-def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has_voice: bool, height: int = 1080) -> list[str]:
+def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has_voice: bool, height: int = 1080, cuts=()) -> list[str]:
     cmd = [ff, "-y", "-v", "error", "-i", src]
     for a in audio: cmd += ["-i", a["path"]]
     v = f"[0:v]scale=-2:'min({height},ih)':flags=bicubic"
     for ln in lines:
         assert _SAFE.fullmatch(ln["font"]) and _SAFE.fullmatch(ln["file"]), "font/text paths must be plain paths"
         y = "h-(text_h*2.6)-40" if ln["row"] == 0 else "h-(text_h*1.3)-30"
-        v += (f",drawtext=fontfile='{ln['font']}':textfile='{ln['file']}':expansion=none:fontcolor=white:fontsize=h/22:borderw=3:bordercolor=black@0.8"
+        v += (f",drawtext=fontfile='{ln['font']}':textfile='{ln['file']}':expansion=none:fontcolor=white:fontsize=h*{ln.get("size", 28) / 616:.4f}:borderw=3:bordercolor=black@0.8"
               f":x=(w-text_w)/2:y={y}:enable='between(t,{ln['at']:.2f},{ln['until']:.2f})'")
+    voice = "[0:a]"
+    if cuts:   # captions above are on uncut time; music below is already on cut time, so it plays on through a cut
+        gone = "+".join(f"gte(t,{a - 0.001:.4f})*lt(t,{b - 0.001:.4f})" for a, b in cuts)
+        v = v.replace("[0:v]", f"[0:v]fps={FPS},", 1) + f",select='not({gone})',setpts=N/{FPS}/TB"
     fc = [v + "[v]"]
+    if cuts and has_voice: fc.append(f"[0:a]aresample=48000,asetnsamples=n=160:p=0,aselect='not({gone})',asetpts=N/SR/TB[said]"); voice = "[said]"
     mix = []
     for i, a in enumerate(audio, start=1):
         dur = max(0.1, a["until"] - a["at"]) if a["until"] > a["at"] else None
         chain = f"[{i}:a]" + (f"atrim=0:{dur:.2f}," if dur else "") + f"volume={a['gain']}dB,adelay={int(a['at'] * 1000)}|{int(a['at'] * 1000)}"
         fc.append(chain + f"[m{i}]"); mix.append((i, a["duck"]))
     if has_voice and mix:
-        fc.append("[0:a]asplit=2[voice][key]")
+        fc.append(voice + "asplit=2[voice][key]")
         ducked = [f"[m{i}]" for i, d in mix if d]; plain = [f"[m{i}]" for i, d in mix if not d]
         if ducked:
             fc.append("".join(ducked) + f"amix=inputs={len(ducked)}:normalize=0[bed]")
@@ -84,7 +140,7 @@ def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has
         amap = ["-map", "[a]"]
     elif mix:   # no voice: the music bed is padded/cut to the video, never the other way round
         fc.append("".join(f"[m{i}]" for i, _ in mix) + f"amix=inputs={len(mix)}:normalize=0,apad[a]"); amap = ["-map", "[a]"]
-    elif has_voice: amap = ["-map", "0:a"]
+    elif has_voice: amap = ["-map", voice if cuts else "0:a"]
     else: amap = []
     cmd += ["-filter_complex", ";".join(fc), "-map", "[v]", *amap]
     cmd += (["-c:a", "aac", "-b:a", "128k"] if amap else ["-an"])
@@ -105,7 +161,7 @@ def _shift(doc: dict, trim: float, speed: float) -> dict:
     return {**doc, "tracks": out}
 
 
-def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: str) -> bool:
+def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: str, doc: dict | None = None) -> bool:
     """Second pass on the render worker, after render.build_cmd: mixes the timeline's music/SFX and burns its captions into `video`
     (replaced in place). Nothing happens when features.videoTimeline is OFF for the author, or the timeline has nothing to add.
     `run` carries the worker's timeout; every temp file is removed in finally. Returns True when the video changed."""
@@ -114,8 +170,9 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
     from .realtime import feature
     author = db.get(M.User, p.author_id)
     if not author or not feature(db, author, "videoTimeline"): return False
-    r = db.get(M.KV, ("timeline", p.id)); doc = dict(r.value) if r and r.value else {}
+    if doc is None: r = db.get(M.KV, ("timeline", p.id)); doc = dict(r.value) if r and r.value else {}
     if not doc.get("tracks"): return False
+    doc = {**doc, "tracks": [{**t, "items": [i for i in t.get("items") or [] if not i.get("hidden")]} for t in doc["tracks"]]}
     e = p.edit or {}
     doc = _shift(doc, _num(e.get("trimStart"), 0, 3600, 0), _num(e.get("speed"), 0.25, 4, 1))
     from .media_publish import may_publish
@@ -128,7 +185,9 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         x = path_of(url)
         if x: held.append(x)
         return x
+    cuts = cuts_of(doc)
     audio = audio_items(doc, own_path)
+    if cuts: audio = [{**a, "at": after(a["at"], cuts), "until": after(a["until"], cuts)} for a in audio if after(a["until"], cuts) > after(a["at"], cuts) or a["until"] <= a["at"]]
     caps = [it for t in doc["tracks"] if t.get("kind") == "captions" and not t.get("hidden") for it in (t.get("items") or [])]
     temps: list[str] = []
     def write_text(s: str) -> str:
@@ -138,8 +197,8 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
     out = os.path.join(scratch, f"tl-{secrets.token_hex(8)}.mp4"); temps.append(out)
     try:
         lines = caption_lines(caps, write_text) if caps and can_burn(ff) else []
-        if not audio and not lines: return False
-        run(build(ff, video, out, audio, lines, has_voice))
+        if not audio and not lines and not cuts: return False
+        run(build(ff, video, out, audio, lines, has_voice, cuts=cuts))
         os.replace(out, video); temps.remove(out); return True
     finally:
         for f in temps:

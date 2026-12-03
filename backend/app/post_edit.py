@@ -24,7 +24,7 @@ def edit_json(edit: Any, duet_src: str | None = None, trust_auto: bool = True, l
 
 def job_json(job: Any) -> dict:
     """A render job for its author and for ops: state and result, without the input files."""
-    v = dict(job or {}); v.pop("src", None)
+    v = dict(job or {}); [v.pop(k, None) for k in ("src", "timeline", "was")]
     if isinstance(v.get("duet"), dict): v["duet"] = {k: x for k, x in v["duet"].items() if k != "other"}
     return v
 

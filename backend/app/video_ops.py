@@ -119,11 +119,13 @@ def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Sessi
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"]}
     from . import render as R
     from .routes_uploads import probe_duration
-    path = R.path_of(p.media_url or "")
+    from .video_edit import _state
+    src = _state(p)["base"]                                      # the video the timeline's times belong to, not the one already cut
+    path = R.path_of(src or "")
     est = int(probe_duration(path) or 0) if path else 0          # the server's own measure of the file, not the app's word
     est = max(est, 1)
     reserve(db, u, est)
-    db.merge(M.KV(ns=NS, key=p.id, value={"status": "queued", "by": u.id, "src": p.media_url, "req": b.model_dump(), "at": M.now_ms(), "held": est, "month": _month()}))
+    db.merge(M.KV(ns=NS, key=p.id, value={"status": "queued", "by": u.id, "src": src, "req": b.model_dump(), "at": M.now_ms(), "held": est, "month": _month()}))
     audit(db, u.handle, "video.suggest", f"{p.id} {b.kind}"); db.commit(); return {"status": "queued"}
 
 

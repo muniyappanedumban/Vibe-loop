@@ -1,0 +1,76 @@
+// R49: the timeline of a POSTED Glow video of your own, kept on the server: opened, saved, put on the video; pauses and scene changes found there.
+// VideoTimeline shows this only for a Drop's id. A Hush clip has none and never gets here.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text } from 'react-native';
+import { Btn } from './UI';
+import { T, S } from '../theme/tokens';
+import { call } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { hNew, fromServer, toServer, addSuggested, type Hist, type SrvTrack } from '../lib/timeline';
+
+export type Ask = { kind: 'silence' | 'scenes'; n: number };
+type Srv = { version: number; tracks: SrvTrack[]; render?: string | null; shown: number; seconds: number | null };
+const busyState = (r?: string | null) => r === 'queued' || r === 'running';
+
+export function TimelineSync({ id, h, setH, ask }: { id: string; h: Hist; setH: (h: Hist) => void; ask: Ask | null }) {
+  const path = `/posts/${encodeURIComponent(id)}`; const suggestOn = useConfig(x => (x.cfg.features as any).autoEdits === true);
+  const [srv, setSrv] = useState<Srv | null>(null); const [saved, setSaved] = useState<Hist['now'] | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const [newer, setNewer] = useState(false); const alive = useRef(true); const latest = useRef(h); latest.current = h;
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const load = useCallback(async () => {
+    setBusy(true); setMsg('');
+    try {
+      const s = await call<Srv>('GET', `${path}/timeline`); if (!alive.current) return;
+      const n = hNew(s.seconds || latest.current.now.duration); const d = fromServer(s.tracks, n.now.duration); const opened = hNew(d.duration, d.els);
+      setSrv({ ...s, seconds: n.now.duration }); setH(opened); setSaved(opened.now); setNewer(false);
+    } catch (e: any) { if (alive.current) setMsg(e.message ?? $t("app.components.TimelineSync.could_not_open", "Could not open this video's timeline")); } finally { if (alive.current) setBusy(false); }
+  }, [path, setH]);
+  useEffect(() => { load(); }, [id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = !!srv && saved !== h.now;
+  // leaving with unsaved changes keeps them: the server holds the last 20 versions, so nothing older is lost either
+  const left = useRef<(() => void) | null>(null);
+  left.current = dirty && !newer && !busy ? () => { call('PUT', `${path}/timeline`, { version: srv!.version, tracks: toServer(h.now, srv!.seconds ?? h.now.duration, srv!.tracks) }).catch(() => {}); } : null;
+  useEffect(() => () => left.current?.(), []);
+  // while the video is being made: how far it is, until it is done or the screen closes
+  const making = busyState(srv?.render);
+  useEffect(() => {
+    if (!making) return; const t = setInterval(() => { call<Srv>('GET', `${path}/timeline`).then(s => { if (alive.current) setSrv(x => (x ? { ...x, render: s.render, shown: s.shown } : x)); }, () => {}); }, 5000);
+    return () => clearInterval(t);
+  }, [making, path]);
+  const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setMsg(''); try { await f(); } catch (e: any) { if (alive.current) { setMsg(e.message ?? $t("app.components.TimelineSync.did_not_work", "That didn't work. Try again.")); } } finally { if (alive.current) setBusy(false); } };
+  const save = async (): Promise<number> => {
+    if (!srv) return 0; if (!dirty && srv.version) return srv.version; const now = h.now;
+    try {
+      const tracks = toServer(now, srv.seconds ?? now.duration, srv.tracks); const r = await call<Srv>('PUT', `${path}/timeline`, { version: srv.version, tracks });
+      if (alive.current) { setSrv(x => (x ? { ...x, version: r.version, tracks: r.tracks } : x)); setSaved(now); } return r.version;
+    } catch (e: any) { if (e?.status === 409 && alive.current) setNewer(true); throw e; }
+  };
+  const put = () => run(async () => { const v = await save(); const s = await call<Srv>('POST', `${path}/timeline/render`, { version: v }); if (alive.current) setSrv(x => (x ? { ...x, render: s.render, shown: s.shown } : x)); });
+  const find = (kind: Ask['kind']) => run(async () => {
+    await call('POST', `${path}/suggest`, { kind });
+    for (let i = 0; i < 60 && alive.current; i++) {
+      await new Promise(r => setTimeout(r, 3000)); if (!alive.current) return;
+      const r = await call<any>('GET', `${path}/suggest`); if (busyState(r.status)) continue;
+      if (!alive.current) return; if (r.status !== 'done') { setMsg(r.error || $t("app.components.TimelineSync.did_not_work", "That didn't work. Try again.")); return; }
+      const a = addSuggested(latest.current, r.cuts ?? [], r.splits ?? []); setH(a.h);
+      setMsg(a.n ? `${a.n} ${$t("app.components.TimelineSync.added", "added to the timeline. Undo takes them all out.")}` : $t("app.components.TimelineSync.nothing_found", "Nothing found in this video.")); return;
+    }
+    if (alive.current) setMsg($t("app.components.TimelineSync.still_looking", "This is taking long. Try again in a few minutes."));
+  });
+  useEffect(() => { if (ask && srv) { if (suggestOn) find(ask.kind); else setMsg($t("app.components.TimelineSync.pauses_off", "Finding pauses is turned off by VibeLoop.")); } }, [ask?.n]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!srv) return <View style={{ marginTop: S.md }}><Text style={T.small}>{msg || $t("app.components.TimelineSync.opening", "Opening the saved timeline…")}</Text>{msg ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.try_again", "Try again")} disabled={busy} onPress={load} /> : null}</View>;
+  return <View testID="timeline-sync" style={{ marginTop: S.md, gap: S.sm }}>
+    {suggestOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_pauses", "Find pauses")} disabled={busy} onPress={() => find('silence')} />
+      <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_scenes", "Find scene changes")} disabled={busy} onPress={() => find('scenes')} />
+    </View> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      <Btn small kind="ghost" title={$t("app.components.TimelineSync.save", "Save")} disabled={busy || !dirty} onPress={() => run(async () => { await save(); })} />
+      <Btn small title={making ? $t("app.components.TimelineSync.making", "Making the video…") : $t("app.components.TimelineSync.put_on_video", "Put on the video")} disabled={busy || making || (!dirty && srv.shown === srv.version)} onPress={put} />
+    </View>
+    <Text style={T.small} accessibilityLiveRegion="polite">{msg || (making ? $t("app.components.TimelineSync.making_sub", "People see the old video until the new one is ready.")
+      : srv.render === 'failed' ? $t("app.components.TimelineSync.failed", "The video couldn't be made. The old one is still shown.")
+      : $t("app.components.TimelineSync.what_shows", "Cuts, captions and music with a file go on the video. The rest stays in this edit."))}</Text>
+    {newer ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.open_newer", "Open the newer one (drops your changes here)")} disabled={busy} onPress={load} /> : null}
+  </View>;
+}

@@ -45,10 +45,12 @@ def enabled(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
     return feature(db, u, "videoRender")
 
-def enqueue(db: Session, p: M.Post, u: M.User | None = None) -> bool:
-    """Queue a render for a video Drop (call before commit). Returns True if queued."""
+def enqueue(db: Session, p: M.Post, u: M.User | None = None, src: str | None = None, timeline: dict | None = None) -> bool:
+    """Queue a render for a video Drop (call before commit). Returns True if queued.
+    timeline: the saved edit document to put on src (the video as it was before any timeline edit)."""
     if p.media_kind != "video" or not p.media_url or not enabled(db, u): return False
-    job = {"postId": p.id, "src": p.media_url, "status": "queued", "attempts": 0, "at": M.now_ms(), "error": None}
+    job = {"postId": p.id, "src": src or p.media_url, "status": "queued", "attempts": 0, "at": M.now_ms(), "error": None}
+    if timeline is not None: job |= {"timeline": timeline, "was": p.media_url}
     row = db.get(M.KV, (NS, p.id))
     if row: row.value = job
     else: db.add(M.KV(ns=NS, key=p.id, value=job))
@@ -172,7 +174,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
     from . import media_helpers
     if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
-    other_path = None
+    other_path = None; tl = job.get("timeline")   # only an edit its author asked to have rendered; a new Drop has none yet
     try:
         if duet:
             other_path = path_of(duet.get("other") or "")
@@ -181,7 +183,7 @@ def _process(db: Session, job_row: M.KV) -> str:
         else:
             run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
-            timeline_render.apply(db, p, tmp_vid, has_audio(src_path), run, path_of, FFMPEG, media_dir())
+            if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), run, path_of, FFMPEG, media_dir(), tl)
         run(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except Exception as e:
         for f in (tmp_vid, tmp_jpg):
@@ -194,7 +196,7 @@ def _process(db: Session, job_row: M.KV) -> str:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
     q = now()
-    if not q or q.hidden or job["src"] not in (q.media_url, (q.edit or {}).get("source")):
+    if not q or q.hidden or job["src"] not in (q.media_url, (q.edit or {}).get("source")) or (tl is not None and q.media_url != job["was"]):
         for f in (tmp_vid, tmp_jpg):
             try: os.remove(f)
             except FileNotFoundError: pass
@@ -211,13 +213,20 @@ def _process(db: Session, job_row: M.KV) -> str:
         except Exception: pass
         return finish("failed", f"Rendered video is {round(vid_mf.duration_sec)} s — longer than the {_lim} s allowed")
     _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)
+    kept = {}
+    if tl is not None:
+        new = timeline_render.cuts_of(tl); was = (q.edit or {}).get("tl") or {}; same = was.get("out") == job["was"]
+        edit["captions"], gone = timeline_render.move_captions(edit["captions"] or [], was.get("cuts") or [] if same else [], new, timeline_render.cuts_of(tl, hard=True), was.get("dropped") if same else [])
+        kept["tl"] = {"version": tl.get("version"), "out": vid_url, "cuts": new, "dropped": gone}
+        cj = db.get(M.KV, ("captions", p.id))
+        if cj and (cj.value or {}).get("src") == job["was"]: cj.value = {**cj.value, "kept": True}   # they moved with the video
     p.media_url, p.media_kind = vid_url, "video"
     media = list(p.media or [{"url": job["src"], "kind": "video"}])
     if media: media[0] = {**media[0], "url": vid_url, "kind": "video", "poster": poster_url}
     p.media = media
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
     p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
-              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k == "recipe" or k == "next"}}
+              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k == "recipe" or k == "next"}, **kept}
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
     from . import storage
     for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket
