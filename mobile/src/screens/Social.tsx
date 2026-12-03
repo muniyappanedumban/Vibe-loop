@@ -25,6 +25,7 @@ import { withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
+import { Ev } from '../lib/motionEvent';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { usePlain } from '../lib/comfort';
@@ -96,12 +97,12 @@ export function SparkRow({ navigation }: any) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a Blink")}>
-        <View><Avatar name={me.name} hue={280} size={62} /><View style={s.addSpark}><Icon name="plus" size={14} color={C.ink} stroke={3} /></View></View>
+        <View><Avatar name={me.name} hue={280} size={62} /><Ev motionKey="glow.add_blink" kind="pop" style={s.addSpark}><Icon name="plus" size={14} color={C.ink} stroke={3} /></Ev></View>
         <Text style={s.sparkName}>{$t("app.screens.Social.your_blink", "Your Blink")}</Text>
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by, (x as any).authors); const on = !seen.includes(x.id); return (
         <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
-          <Pulse active={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, sq, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={[s.sparkInner, sq && { borderRadius: sq.borderRadius - 3 }]}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Pulse>
+          <Pulse active={on}><Ev motionKey="glow.unseen_ring" kind="pop" when={on}><Ev motionKey="glow.seen_ring" kind="pop" when={!on} trigger={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, sq, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={[s.sparkInner, sq && { borderRadius: sq.borderRadius - 3 }]}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Ev></Ev></Pulse>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
         </Pressable>); })}
     </ScrollView>
@@ -266,7 +267,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}</Fx>
           <Text style={{ fontWeight: '700', color: C.ink }}>{reactionText(p, compact)}</Text>
         </Pressable> : null}
-        <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel={$t("app.screens.Social.comments", "Comments")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700', color: C.ink }}>{p.comments.length}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel={$t("app.screens.Social.comments", "Comments")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Ev motionKey="glow.r72_glow_feed_comment_count_tick" kind="pop" trigger={p.comments.length}><Text style={{ fontWeight: '700', color: C.ink }}>{p.comments.length}</Text></Ev></Pressable>
         <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} accessibilityLabel={$t("app.screens.Social.share", "Share")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700', color: C.ink }}>{p.shares}</Text></Pressable>
         <View style={{ flex: 1 }} />
         {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel={$t("app.screens.Social.send_to_chat_long_press_hop_share_to_you", "Send to chat (long-press: Hop Share to your latest chat)")} style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
@@ -581,14 +582,14 @@ function SparksScreen({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
           <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>Boost</Text></Pressable> : null}
-          {sp.close ? <Tag label={$t("app.screens.Social.close_circle", "CLOSE CIRCLE")} color={C.ink} bg="#2FB67C" /> : null}
+          {sp.close ? <Ev motionKey="glow.close_friends_tag" kind="stamp"><Tag label={$t("app.screens.Social.close_circle", "CLOSE CIRCLE")} color={C.ink} bg="#2FB67C" /></Ev> : null}
           <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_blink_chain", "Open Blink Chain")}><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{$t("app.screens.Social.chain", "Chain")}</Text></Pressable> : null}<IconBtn dark name="close" label={$t("app.screens.Social.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>
       <View style={s.sparkCenter} pointerEvents="box-none">
-        <Text style={s.sparkText}>{sp.text}</Text>
+        <Ev motionKey="glow.open_blink" kind="pop"><Ev motionKey="glow.next_blink" kind="pop" trigger={i}><Text style={s.sparkText}>{sp.text}</Text></Ev></Ev>
         {sp.poll ? (
-          <View style={s.poll}>
+          <Ev key={sp.id} motionKey="glow.blink_poll" kind="rise" style={s.poll}>
             <Text style={{ fontWeight: '700', fontSize: 16, textAlign: 'center', marginBottom: 10, color: C.ink }}>{sp.poll.q}</Text>
             {(['a', 'b'] as const).map(k => { const n = k === 'a' ? sp.poll!.va : sp.poll!.vb; const tot = sp.poll!.va + sp.poll!.vb; return (
               <Pressable accessibilityRole="button" key={k} onPress={() => st.vote(sp.id, k)} style={s.pollOpt} accessibilityLabel={`Vote ${k === 'a' ? sp.poll!.a : sp.poll!.b}`}>
@@ -596,15 +597,15 @@ function SparksScreen({ navigation, route }: any) {
                 <Text style={{ fontWeight: '700', flex: 1, color: C.ink }}>{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
                 {vote ? <Text style={{ fontWeight: '700', color: C.ink }}>{Math.round((n / tot) * 100)}%</Text> : null}
               </Pressable>); })}
-          </View>
+          </Ev>
         ) : null}
         <BlinkStickers sparkId={sp.id} mine={sp.by === 'me'} />
       </View>
-      <View style={[s.sparkReact, { bottom: ins.bottom + 20 }]}>
+      <Ev motionKey="glow.quick_reactions" kind="rise" style={[s.sparkReact, { bottom: ins.bottom + 20 }]}>
         {useSocial.getState().reactionPack.slice(0, 6).map(id => (
           <Pressable accessibilityRole="button" key={id} onPress={() => setSent(id)} style={[s.sparkMoji, sent === id && { backgroundColor: 'rgba(200,244,90,0.3)' }]} accessibilityLabel={`React ${id}`}><VibeMoji id={id} size={34} /></Pressable>
         ))}
-      </View>
+      </Ev>
       <SparkExtras id={sp.id} to={String(sp.by)} mine={sp.by === 'me'} bottom={ins.bottom + 140} onSent={m => setSentMsg(m)} onTyping={setHeld} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
       {sent ? <Mo motionKey="glow.r72_blinks_stories_reaction_float_up" now trigger={sent} style={[s.sentT, { bottom: ins.bottom + 84 }]}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t("app.screens.Social.reaction_sent_to", "Reaction sent to")} {c.name.split(' ')[0]}</Text></Mo> : null}
