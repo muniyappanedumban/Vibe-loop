@@ -31,7 +31,8 @@ import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { KindNudge } from './src/components/KindNudge';
 import { BlockedPost } from './src/components/BlockedPost';
-import { useConfig, loadConfig, navItems, t as $t } from './src/lib/config';
+import { useConfig, loadConfig, navItems, limit, t as $t } from './src/lib/config';
+import { REFRESH_MIN, startConfigRefresh } from './src/lib/configRefresh';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
 import { HushLock } from './src/components/HushLock';
@@ -228,8 +229,9 @@ export default function App() {
     startWellbeingNudges();   // R4 reminders the person set themselves
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
+    const stopConfig = startConfigRefresh({ minutes: () => limit('configRefreshMin', REFRESH_MIN), open: () => AppState.currentState === 'active', ageMs: () => Date.now() - (useConfig.getState().loadedAt ?? 0), load: loadConfig });
     const pulse = setInterval(() => { if (online() && AppState.currentState !== 'background') chat.pulse().catch(() => {}); }, 15000);
-    return () => { sub.remove(); clearInterval(pulse); };
+    return () => { sub.remove(); stopConfig(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);

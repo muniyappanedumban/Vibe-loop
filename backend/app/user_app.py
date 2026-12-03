@@ -161,6 +161,7 @@ SETTINGS = [
     _s("safety.minorContacts", "global", "Tell staff when an adult writes first to this many under-18s in 7 days (0 = off)", "int", 5, True, "Only counts people who are not friends. Needs the Safety signals switch.", min=0, max=20),
     _s("spam.autoRestrict", "global", "Auto-restrict flagged spammers for 24 h", "bool", True, True),
     _s("limits.maxAccounts", "global", "Max accounts per email", "int", 5, True, min=1, max=10),
+    _s("limits.configRefreshMin", "global", "Open apps re-read settings every (min)", "int", 60, True, "How soon an open app takes up a switch you change. Lower = more server load. 0 = only when the app is opened or comes back.", min=0, max=240),
     _s("limits.maxDevices", "hush", "Linked devices per account", "int", 5, True, "R96: was MAX_DEVICES in code", min=1, max=20),
     _s("limits.echoMaxSec", "glow", "Echo voice reply length (s)", "int", 10, True, "R96: was ECHO_MAX_SEC in code", min=3, max=60),
     _s("limits.highlightsMax", "glow", "Glints per profile", "int", 30, True, "R96: was MAX_HIGHLIGHTS", min=1, max=200),

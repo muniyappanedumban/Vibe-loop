@@ -42,14 +42,14 @@ def first_message(db: Session, u: M.User, c: M.Conv) -> None:
     else: row.detail = " ".join(seen)
 
 
-def reporters(db: Session, u: M.User, post: M.Post, limit: int) -> int:
-    """How many different people's reports count towards hiding this post."""
+def reporters(db: Session, u: M.User, post: M.Post, limit: int, since: int = 0) -> int:
+    """How many different people's reports count towards hiding this post. since: staff looked and kept it then; earlier reports don't count again."""
     from .realtime import feature
     from .user_app import setting
-    q = select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == post.id)
+    q = select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == post.id, M.Report.at > since)
     hours = setting(db, "spam.newAccountHours")
     if not hours or not feature(db, u, "safetySignals"): return db.scalar(q) or 0
-    if any(CHILDREN.search(x or "") for x in db.scalars(select(M.Report.reason).where(M.Report.target == post.id).distinct().limit(200))): return db.scalar(q) or 0
+    if any(CHILDREN.search(x or "") for x in db.scalars(select(M.Report.reason).where(M.Report.target == post.id, M.Report.at > since).distinct().limit(200))): return db.scalar(q) or 0
     now = M.now_ms()
     old = db.scalar(q.join(M.User, M.User.id == M.Report.reporter_id).where(M.User.created_at <= now - hours * HOUR)) or 0
     new = (db.scalar(q) or 0) - old
