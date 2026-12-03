@@ -27,7 +27,7 @@ export function Learn({ navigation }: any) {
   const st = useSocial(); const done = LESSONS.filter(l => st.lessons.includes(l.id)).length; const tracks = Array.from(new Set(LESSONS.map(l => l.track)));
   return (
     <Screen>
-      <Header title={$t("app.screens.LevelUp.level_up", "Level Up")} sub={$t("app.screens.LevelUp.short_lessons_u00b7_tap_try_it_to_open_t", "Short lessons \\u00b7 tap Try it to open the real feature")} />
+      <Header title={$t("app.screens.LevelUp.level_up", "Level Up")} sub={$t("app.screens.LevelUp.short_lessons", "Short lessons · tap Try it to open the real feature")} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
         <Ev motionKey="both.r72_shared_lesson_progress_dots" kind="pop" trigger={done}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{done}/{LESSONS.length} {$t("app.screens.LevelUp.lessons_done", "lessons done")}</Text></Ev>
         <View style={{ marginTop: 10 }}><Bar pct={(done / LESSONS.length) * 100} color={C.lime} bg="rgba(255,255,255,0.3)" /></View>
