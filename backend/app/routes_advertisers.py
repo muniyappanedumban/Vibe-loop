@@ -207,6 +207,9 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
     gate(db, u, "ads")
     from .adult import need_adult; need_adult(u, "Business accounts are for adults")
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
+    from .routes_org import member_of
+    db.get(M.User, u.id, with_for_update=True)      # accepting an invitation at the same moment waits
+    if member_of(db, u.id): raise HTTPException(409, "Leave your current organisation first")      # their own would hide it: they could neither see nor leave it
     ind = _india_only(b)
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=ind["taxId"], representative=b.representative.strip())

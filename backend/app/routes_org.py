@@ -90,6 +90,11 @@ def my_org(db: Session, u: M.User, write: bool = False) -> tuple[A.Advertiser, d
             if u.id in org["members"]: return adv, org, org["members"][u.id]["role"]
     raise HTTPException(404, "You're not part of an organisation workspace — create a business account first")
 
+def member_of(db: Session, uid: str) -> A.Advertiser | None:
+    """The other business whose workspace this person is in. A seat left over from one they are no longer in doesn't count."""
+    seat = _kv(db, "org_seat", uid); oid = (seat.value or {}).get("orgId") if seat else None
+    return db.get(A.Advertiser, oid) if oid and uid in _org(db, oid)["members"] else None
+
 def _need(role: str, allowed=MANAGE):
     if role not in allowed: raise HTTPException(403, "Only the workspace owner or an admin can do that")
 
@@ -263,6 +268,7 @@ def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: 
     if action == "accept":
         from .adult import is_known_adult
         if not is_known_adult(u): raise HTTPException(403, "Organisation seats are for adults. Add your date of birth first")
+        db.get(M.User, u.id, with_for_update=True)      # opening their own business at the same moment waits (create_account)
         if db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == u.id)):      # my_org() always opens their own: they could neither see nor leave this one
             raise HTTPException(409, "You have your own business account, so you can't join another workspace with this account")
         seat = _kv(db, "org_seat", u.id)
@@ -291,7 +297,9 @@ def patch_member(uid: str, b: MemberPatch, u: M.User = Depends(current_user), db
 
 @router.delete("/org/members/{uid}")
 def remove_member(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, org, role = my_org(db, u, write=True)
+    if uid == u.id and (adv := member_of(db, uid)):      # leaving: also for somebody who has a business of their own
+        lock(db, adv.id); org, role = _org(db, adv.id), ""
+    else: adv, org, role = my_org(db, u, write=True)
     m = org["members"].get(uid)
     if not m: raise HTTPException(404, "Not a member")
     if uid != u.id:
