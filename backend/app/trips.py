@@ -10,7 +10,7 @@ from .addons.routes_addons_b7 import B7Trip, trip_json
 from .db import Base, get_db
 from .leaving import Blocked, gone_for
 from .security import current_user
-from .v2common import are_friends, blocked_between
+from .v2common import are_friends
 
 router = APIRouter(tags=["travel"])
 HERE = ("asked", "in")
@@ -29,7 +29,7 @@ def may_see(db: Session, u: M.User, t: B7Trip | None) -> bool:
     if t is None: return False
     if t.conv_id: c = db.get(M.Conv, t.conv_id); return c is not None and u.id in (c.members or [])
     if t.created_by == u.id: return True
-    p = db.get(TripPerson, (t.id, u.id)); return p is not None and p.state == "in" and not blocked_between(db, u.id, t.created_by) and not gone_for(u, db.get(M.User, t.created_by))
+    p = db.get(TripPerson, (t.id, u.id)); return p is not None and p.state == "in" and are_friends(db, u.id, t.created_by) and not gone_for(u, db.get(M.User, t.created_by))
 
 def own_trip(db: Session, u: M.User, t: B7Trip, change: bool):
     """For a trip without a chat, from the Trip Planner's own routes. Reading and taking away work with the switch off."""
@@ -67,7 +67,7 @@ def trips(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.execute(select(TripPerson.state, B7Trip).join(B7Trip, B7Trip.id == TripPerson.trip_id).where(TripPerson.user_id == u.id, TripPerson.state.in_(HERE)).order_by(TripPerson.at.desc()).limit(100)).all()
     if not mine and not rows: T._need(db, u, KEY, "glow")
     ppl = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({t.created_by for _, t in rows} or {""})))}
-    rows = [(s, t) for s, t in rows if (o := ppl.get(t.created_by)) and not gone_for(u, o) and not blocked_between(db, u.id, o.id)]
+    rows = [(s, t) for s, t in rows if (o := ppl.get(t.created_by)) and not gone_for(u, o) and are_friends(db, u.id, o.id)]      # no longer friends: closed, and open again if they are
     line = lambda t: {"id": t.id, "title": t.title, "starts": t.starts, "days": len(t.days or []), "stops": sum(len(d.get("items") or []) for d in t.days or []), "mine": t.created_by == u.id, "by": None if t.created_by == u.id else ppl[t.created_by].name}
     return {"items": [line(t) for t in mine] + [line(t) for s, t in rows if s == "in"], "asked": [line(t) for s, t in rows if s == "asked"], "open": T.may(db, u, KEY, "glow"), "maxDays": most_days(db, u)}
 

@@ -54,6 +54,9 @@ def test_only_friends_who_said_yes(client, riya, on):
     n = asked(); assert client.delete(f"{ppl}/u4", headers=riya).status_code == 200 and client.get(one, headers=f).status_code == 404
     assert client.post(ppl, headers=riya, json={"userId": "u4"}).status_code == 200 and asked() == n      # asked again, told once
     assert client.post(one + "/answer", headers=f, json={"yes": True}).status_code == 200
+    gone = lambda: client.get(one, headers=f).status_code == 404 and tid not in str(client.get("/travel/trips", headers=riya).json()["asked"]) and not any(x["id"] == tid for x in (client.get("/travel/trips", headers=f).json().get("items") or []))      # noqa: E731
+    with SessionLocal() as db: db.query(M.Friend).filter(M.Friend.user_id.in_(("usr_riya", "u4")), M.Friend.friend_id.in_(("usr_riya", "u4"))).delete(); db.commit()
+    assert gone(); _friends("usr_riya", "u4"); assert client.get(one, headers=f).status_code == 200      # not friends any more: closed until they are again
     with SessionLocal() as db: db.add(M.Edge(user_id="u4", target="usr_riya", kind="block")); db.commit()
     assert client.get(one, headers=f).status_code == 404 and tid not in str(client.get("/travel/trips", headers=riya).json()["asked"])
     with SessionLocal() as db: db.query(M.Edge).filter_by(user_id="u4", target="usr_riya", kind="block").delete(); db.commit()
