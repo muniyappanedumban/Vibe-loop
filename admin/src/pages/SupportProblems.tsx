@@ -35,12 +35,12 @@ export function SupportProblems() {
         : <p className="muted">No problem was reported by three people or more.</p>}
       {r.data!.readAll === false ? <p className="muted small">Only the newest 1,000 tickets were compared.</p> : null}
       {f ? <div className="grid mt" style={{ gap: 8 }}><b>{f.article ? 'Help article' : 'Task'} for “{f.g.subject}”</b>
-        <label className="small">Title <input value={f.title} maxLength={120} onChange={e => setF({ ...f, title: e.target.value })} /></label>
+        <label className="small">Title <input style={{ width: '100%' }} value={f.title} maxLength={120} onChange={e => setF({ ...f, title: e.target.value })} /></label>
         {f.article ? <label className="small">Answer<textarea rows={6} style={{ width: '100%' }} value={f.body} onChange={e => setF({ ...f, body: e.target.value })} /></label> : null}
         <label className="small">Who does it (handle, optional) <input value={f.who} maxLength={120} placeholder="@name" onChange={e => setF({ ...f, who: e.target.value })} /></label>
         <div className="row"><button className="btn sm" disabled={busy || f.title.trim().length < 4 || (f.article && !f.body.trim())} onClick={() => save(f)}>{f.article ? 'Save draft' : 'Save task'}</button><button className="btn sm ghost" onClick={() => setF(null)}>Cancel</button></div></div> : null}
     </Card>
-    <Card title="Tasks">{r.data!.tasks.length ? <table><tbody>{r.data!.tasks.map(t => <tr key={t.id} className={t.done ? 'dim' : ''}><td><b>{t.title}</b><br /><small className="muted">{t.assignee ?? 'Nobody yet'} · {t.tickets.length} tickets{t.article ? ` · article ${t.article}` : ''}</small></td>
+    <Card title="Tasks">{r.data!.tasks.length ? <table><tbody>{r.data!.tasks.map(t => <tr key={t.id} className={t.done ? 'dim' : ''}><td><b>{t.title}</b><br /><small className="muted">{t.assignee ?? 'Nobody yet'} · {t.tickets.length === 1 ? '1 ticket' : `${t.tickets.length} tickets`}{t.article ? ` · article ${t.article}` : ''}</small></td>
       <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => go(() => api(`/admin/support/problems/${encodeURIComponent(t.id)}`, { method: 'POST', body: { done: !t.done } }), 'Saved')}>{t.done ? 'Open again' : 'Done'}</button></td></tr>)}</tbody></table> : <p className="muted">No tasks.</p>}</Card>
   </>}</Gate>;
 }
