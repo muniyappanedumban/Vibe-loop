@@ -1444,7 +1444,7 @@
  "app.screens.CreatorTools.when_your_drops_do_best_ist": "When your Drops do best (IST)",
  "app.screens.CreatorTools.words": "words ·",
  "app.screens.CreatorTools.your_caption_style": "Your caption style",
- "app.screens.DataUse.hush_1_1_messages_are_end_to_end_encrypt": "Text you type in a 1:1 Hush chat can be end-to-end encrypted when both of you have keys; a lock on the message shows that it was. Groups, photos, videos, files, voice notes, polls and forwarded messages are protected on the way, and our servers can read them. See Privacy dashboard for everything we hold about you.",
+ "app.screens.DataUse.hush_1_1_messages_are_end_to_end_encrypt": "Text you type in a 1:1 Hush chat can be end-to-end encrypted when both of you have keys. A lock on the message shows that it was. Our servers can read every other message, including groups, photos, files, voice notes, polls, stickers and forwarded messages. See Privacy dashboard for everything we hold about you.",
  "app.screens.DataUse.optional_features_and_where_their_data_l": "Optional features and where their data lives",
  "app.screens.DataUse.what_uses_your_data": "What uses your data",
  "app.screens.DeviceSignIn.and_this_code": "and this code:",
