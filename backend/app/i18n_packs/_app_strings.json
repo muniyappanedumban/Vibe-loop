@@ -613,7 +613,6 @@
  "app.chat.screens.Parity.flip_camera": "Flip camera",
  "app.chat.screens.Parity.follow_knocks": "Follow Knocks",
  "app.chat.screens.Parity.incoming": "INCOMING",
- "app.chat.screens.Parity.lenses_are_colour_frame_overlays_face_tr": "Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).",
  "app.chat.screens.Parity.live_lens": "Live Lens",
  "app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat": "No calls yet. Start one from any 1:1 chat.",
  "app.chat.screens.Parity.no_pending_requests_turn_on_a_private_pr": "No pending requests. Turn on a private profile in Glow settings to approve followers.",
