@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { creator, useSocial, type Post } from '../store/useSocial';
 import { useViewerOn } from '../components/MediaViewer';
 import { WatchFeed } from '../components/WatchFeed';
-import { rememberBoosts } from '../lib/boostSeen';
+import { forgetBoosts, rememberBoosts } from '../lib/boostSeen';
 import { call, online } from '../lib/api';
 import { uid } from '../lib/util';
 import { mediaUri } from './Studio';
@@ -26,7 +26,8 @@ export function useWatch(navigation: any, o: { list: Post[]; more: boolean; load
 export function useDropWatch(navigation: any, p: Post | null) {
   const [f, setF] = useState<{ items: Post[]; next: string | null; loading: boolean; failed: boolean; started: boolean }>({ items: [], next: null, loading: false, failed: false, started: false });
   const mine = useRef(uid('drop')).current;   // each Drop page is its own list for boosts
-  const gen = useRef(0); useEffect(() => { gen.current++; rememberBoosts(mine, [], true); setF({ items: [], next: null, loading: false, failed: false, started: false }); }, [p?.id]);
+  const gen = useRef(0); useEffect(() => () => { gen.current++; forgetBoosts(mine); }, []);   // also drops a page still on its way
+  useEffect(() => { gen.current++; rememberBoosts(mine, [], true); setF({ items: [], next: null, loading: false, failed: false, started: false }); }, [p?.id]);
   const load = () => {
     if (!online()) return; const g = gen.current, cursor = f.next; setF(x => ({ ...x, loading: true, failed: false, started: true }));
     call<any>('GET', `/feed/v2?mode=foryou&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)

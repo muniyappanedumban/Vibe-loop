@@ -42,6 +42,8 @@ export function makeBoostSeen(d: Deps) {
     },
     /** The list is empty or replaced by the phone's own copy: nothing in it is the boosted place any more. */
     drop(from: string) { const m = lists.get(from); if (m) for (const id of m.keys()) m.set(id, null); },
+    /** The list is gone for good (its page closed). */
+    forget(from: string) { lists.delete(from); },
     start(id: string, from: string) { const was = on.get(id); if (was) { if (was.from === from && was.page === d.page()) return; stop(was); } const o: On = { from, page: d.page(), since: 0, timer: null }; on.set(id, o); arm(id, o); },
     end(id: string) { const o = on.get(id); if (o) { stop(o); on.delete(id); } },
     /** The app's state, the page or what covers it changed. */

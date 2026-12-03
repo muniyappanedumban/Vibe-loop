@@ -8,6 +8,6 @@ import { makeBoostSeen } from './boostRules';
 const b = makeBoostSeen({ now: Date.now, later: (f, ms) => setTimeout(f, ms), cancel: t => clearTimeout(t), newId: () => uid('bs'),
   page: () => useRoute.getState().name ?? '', clear: () => AppState.currentState === 'active' && !useRoute.getState().overlay,
   send: events => (online() ? call('POST', '/boosts/seen', { events }) : Promise.reject(new Error('offline'))) });
-export const rememberBoosts = b.remember, dropBoosts = b.drop, boostStart = b.start, boostEnd = b.end;
+export const rememberBoosts = b.remember, dropBoosts = b.drop, forgetBoosts = b.forget, boostStart = b.start, boostEnd = b.end;
 AppState.addEventListener('change', b.check); useRoute.subscribe(b.check);
 onLeave(b.leave);

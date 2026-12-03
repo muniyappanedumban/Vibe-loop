@@ -31,6 +31,7 @@ test('the same post outside the list that brought the token is an ordinary view'
   const a = rig(); a.b.remember('feed', [P], true); a.b.start('p1', 'other'); await a.run(9000); assert.equal(a.sent.length, 0);
   const c = rig(); c.b.remember('feed', [P], true); c.b.remember('feed', [{ id: 'p1' }], true); c.b.start('p1', 'feed'); await c.run(9000); assert.equal(c.sent.length, 0);   // came back without a token
   const d = rig(); d.b.remember('feed', [{ id: 'p1' }], true); d.b.remember('feed', [P], false); d.b.start('p1', 'feed'); await d.run(9000); assert.equal(d.sent.length, 0);   // the ordinary card is the one on screen
+  const f = shown(); await f.run(500); f.b.forget('feed'); await f.run(9000); assert.equal(f.sent.length, 0);   // its page closed
   const e = shown(); await e.run(500); e.b.drop('feed'); await e.run(9000); assert.equal(e.sent.length, 0);   // the list went away during the second
 });
 test('busy or offline: told again with the same event; refused: dropped', async () => {
@@ -46,7 +47,7 @@ test('every list with tokens remembers them under its own name, and forgets them
   const read = (f: string) => readFileSync(f, 'utf8'); const s = read('src/screens/Social.tsx'), w = read('src/screens/useWatch.tsx');
   assert.equal((s.match(/rememberBoosts\('feed', r\.items, !cursor\)/g) ?? []).length, 1); assert.equal((s.match(/rememberBoosts\('flicks', r\.items, /g) ?? []).length, 2);
   assert.equal((s.match(/dropBoosts\('feed'\)/g) ?? []).length, 2); assert.equal((s.match(/dropBoosts\('flicks'\)/g) ?? []).length, 2);
-  assert.match(w, /rememberBoosts\(mine, r\.items\.filter\(\(q: any\) => q\.id !== p\?\.id\), !cursor\)/); assert.match(read('src/components/WatchFeed.tsx'), /viewStart\(id, 'feed', list\)/);
+  assert.match(w, /gen\.current\+\+; forgetBoosts\(mine\); \}, \[\]\)/); assert.match(w, /rememberBoosts\(mine, r\.items\.filter\(\(q: any\) => q\.id !== p\?\.id\), !cursor\)/); assert.match(read('src/components/WatchFeed.tsx'), /viewStart\(id, 'feed', list\)/);
   assert.match(s, /rememberBoosts\('blink', \[sp as any\], true\); boostStart\(sp\.id, 'blink'\); return \(\) => boostEnd\(sp\.id\)/);
   assert.match(read('src/lib/views.ts'), /boostStart\(postId, list\)/); assert.match(read('src/lib/boostSeen.ts'), /addEventListener\('change', b\.check\); useRoute\.subscribe\(b\.check\)/);
 });
