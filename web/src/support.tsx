@@ -42,7 +42,7 @@ export function TicketView({ id }: { id: string }) {
     : api<Ticket>(`/support/tickets/${tid}/reopen`, { method: 'POST' }));
   return (
     <section data-mscreen="TicketView" className="page narrow">
-      <p><a href="#/support" className="back-link"><Icon name="back" size={14} /> Help &amp; support</a></p>
+      <p><a href="#/support" className="back-link"><Icon name="back" size={14} /> Helpdesk</a></p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={4} label="Loading ticket" /> : <>
         <h1>{q.data.ticket} · {q.data.subject}</h1><CopyButton text={q.data.ticket} label="Copy ticket number" /><p className="muted">{statusLabel(q.data.status)}</p>
         <ol className="list">{timeline(q.data).map((m, i) => <li key={i}><b>{m.who}</b> <span className="muted small">{when(m.at)}</span><br />{m.text}</li>)}</ol>

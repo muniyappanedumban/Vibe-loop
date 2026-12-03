@@ -10,7 +10,7 @@ const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 
 
 const SAFETY_GROUPS = [
   { icon: 'lock', title: 'Privacy controls', items: ['Private profile with Knocks (follow requests)', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for Blinks', 'For adults only: you must be 18 or older to create an account'] },
-  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, people and messages, with a Child safety option in Speak Up', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
+  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, people and messages, with a Child safety option in Voiceup', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
   { icon: 'wellbeing', title: 'Wellbeing', items: ['See your daily time in the app', 'Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and a once-a-day digest'] },
   { icon: 'shield', title: 'Account security', items: ['Sign in with a one-time code to your phone or email — no password needed', 'Sign in on a new device with a rotating device code, or approve it from a device you trust', 'Two-step sign-in', 'Devices: see and sign out where you\'re signed in', 'Footprint: your account activity log', 'Standing: see if anything is affecting your account', 'New-device alerts'] },
   { icon: 'download', title: 'Your data', items: ['Glassview privacy dashboard showing what we hold about you', 'Download a copy of your data as a file (media files aren\'t included yet)', 'Delete your account, with a grace period to change your mind', 'Your consent records, kept and viewable'] },
@@ -46,7 +46,7 @@ export function Safety() {
         <div className="container">
           <H2 id="screens">See the controls in the app</H2>
           <ShotGallery items={[
-            { file: 'security', title: 'Login & security', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
+            { file: 'security', title: 'Guardrail', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
             { file: 'sos-lane', title: 'SOS Lane', tag: 'One tap', icon: 'alert', caption: 'Helplines 112, 1930 and 181.', to: '/help' },
             { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control Whispers and last seen.', to: '/features/hush' },
             { file: 'hidden-vault', title: 'Hideaway', tag: 'PIN-locked', icon: 'vault', caption: 'Private chats, out of sight.', to: '/features/vault' },
@@ -71,7 +71,7 @@ export function Safety() {
             <div><dt>Cyber crime helpline</dt><dd>Call <a href="tel:1930">1930</a></dd></div>
             <div><dt>Women helpline</dt><dd>Call <a href="tel:181">181</a></dd></div>
           </dl>
-          <p className="muted">Inside the app, SOS Lane and Voiceup are in Help & Support.</p>
+          <p className="muted">Inside the app, SOS Lane and Report something are in Helpdesk.</p>
         </div>
       </section>
       <CtaBand title="Questions about safety?" body="Tell us what you're worried about, or report a problem." primary={{ to: '/contact?topic=safety', label: 'Contact us', id: 'safety_contact' }} secondary={{ to: '/privacy', label: 'Privacy', id: 'safety_privacy' }} />

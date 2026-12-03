@@ -47,6 +47,15 @@ export function makeRefresher(d: RefreshDeps): Refresher {
   }), { rotated });
 }
 
+/** An upload or download: sent again once when the access token had expired. `stepUp`: the 401 asks for a confirmation, which isn't an expired token. */
+export async function sendFresh(d: RefreshDeps, refresh: Refresher, path: string, call: (tok: string) => Promise<Response>, stepUp: (data: unknown) => boolean = () => false): Promise<Response> {
+  const tok = d.getToken(); const r = await call(tok ?? '');
+  if (r.status !== 401 || stepUp(await r.clone().json().catch(() => null))) return r;
+  const next = await after401(d, refresh, tok, false, undefined, path);
+  if ('offline' in next) throw new TypeError('offline');
+  return 'retryWith' in next ? call(next.retryWith) : r;
+}
+
 /** What to do with a 401 for a call sent with `tok`: retry once with a fresh token, keep the session when the server can't be
  *  reached, or sign out. Only the first caller for that sign-in signs out; the others find it already gone. */
 export async function after401(d: RefreshDeps, refresh: Refresher, tok: string | null, retried: boolean, code: unknown, path: string)

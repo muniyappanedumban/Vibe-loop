@@ -9,7 +9,7 @@ per person per form, explicit consent naming the recipient and purpose, answers 
   Duplicates (same person, or same email/phone on the web) are refused quietly. Teens can't create or answer (decision 16).
 - The respondent gets a consent receipt: what was shared, with whom, why, and for how long.
 Admin switch: features.leadForms (off by default). Inbox, statuses and export are HGV2-14."""
-import hashlib, json, secrets
+import hashlib, json, re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request, Response
 from pydantic import BaseModel, Field
@@ -309,14 +309,22 @@ def _resp(db: Session, fid: str, rid: str, u: M.User) -> tuple[LeadForm, LeadRes
     if not r or r.form_id != f.id: raise HTTPException(404, "Response not found")
     return f, r
 
+def note_parts(note: str | None) -> tuple[str, str]:
+    """(the owner's words, the lines of a check: "[dispute] ...", "[staff valid] ...")."""
+    m = re.search(r"^\[(dispute|staff (valid|invalid))\] ", note or "", re.M); i = m.start() if m else len(note or "")
+    return (note or "")[:i].strip(), (note or "")[i:].strip()
+
 @router.patch("/lead-forms/{fid}/responses/{rid}")
 def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); f, r = _resp(db, fid, rid, u)
+    r = db.get(LeadResponse, rid, with_for_update=True, populate_existing=True)
+    if not r: raise HTTPException(404, "Response not found")
     if b.assignee is not None:
         if b.assignee and not db.scalar(select(M.User.id).where((M.User.id == b.assignee) | (M.User.handle == b.assignee))): raise HTTPException(404, "No such person")
         r.assignee = b.assignee or None
     if b.status: r.status = b.status
-    if b.note is not None: r.note = b.note.strip()
+    if b.note is not None:      # only the owner's words: the lines of a check stay, also when staff decided after the page was opened
+        r.note = "\n".join(x for x in (note_parts(b.note)[0], note_parts(r.note)[1]) if x)
     audit(db, u.handle, "leadform.triage", f"{r.id} {r.status}"); db.commit()
     return {"id": r.id, "status": r.status, "assignee": r.assignee, "note": r.note}
 
