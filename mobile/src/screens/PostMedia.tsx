@@ -19,6 +19,8 @@ import { View, Text, ScrollView, StyleSheet, ActivityIndicator, NativeSyntheticE
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
 import { MediaTray } from '../components/MediaTray';
+import { AltTexts, useAltOn } from '../components/AltTexts';
+import { editedMedia, type Alts } from '../lib/imageAlt';
 import { LocationPicker, PickedPlace } from '../components/LocationPicker';
 import { useMediaTray, fromApiEdit } from '../lib/media';
 import { useFeature, useLimit, useDefaults, useConfig } from '../lib/config';
@@ -138,12 +140,13 @@ export function EditPost({ navigation, route }: any) {
   const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members'>('public'); const [minTier, setMinTier] = useState<string | null>(null); const [audTouched, setAudTouched] = useState(false); const myTiers = useMyLockTiers(); const membersOk = useConfig(s => offerMembers(s.cfg.features as any, myTiers)); /* R105 (OFF) */
   const [locOpen, setLocOpen] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const vidMax = useLimit('postVideoMaxSec', 60); const tray = useMediaTray(maxPhotos);
-  const darkroomOn = useFeature('darkroom'); const glow = useDefaults()?.glow;
+  const darkroomOn = useFeature('darkroom'); const glow = useDefaults()?.glow; const altOn = useAltOn(); const [alts, setAlts] = useState<Alts>({});
   useEffect(() => {
     call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(async x => {
       setP(x); setText(x.text); setPlace(x.place ?? ''); setAudience((x.audience as any) ?? 'public'); setMinTier(null); setAudTouched(false);   /* the server doesn't return minTier: only a change by the person is sent */
       const list = x.media?.length ? x.media : x.mediaUrl ? [{ url: x.mediaUrl, kind: (x.mediaKind === 'video' ? 'video' : 'image') as 'image' | 'video' }] : [];
       const sized = await Promise.all(list.map(m => new Promise<{ w?: number; h?: number }>(res => m.kind === 'image' ? Image.getSize(mediaUri(m.url)!, (w, h) => res({ w, h }), () => res({})) : res({}))));
+      setAlts(Object.fromEntries(list.map(m => [mediaUri(m.url)!, (m as any).alt ?? ''])));
       tray.addRemote(list.map((m, i) => ({ url: m.url, uri: mediaUri(m.url)!, kind: m.kind, width: sized[i].w, height: sized[i].h, edit: fromApiEdit(x.canvas?.photos?.[i]) })));
     }).catch(e => setErr(e.message ?? 'Could not load this post'));
   }, [id]);
@@ -155,7 +158,7 @@ export function EditPost({ navigation, route }: any) {
     setBusy(true); const release = tray.hold();
     try {
       const body: any = { text: text.trim(), place: place || null, ...editAudienceBody(String((p as any)?.audience ?? 'public'), audience, minTier, audTouched, membersOk, myTiers) };   // R105 (vibeloop7 read): never widens a members post
-      if (hasMedia) { const urls = await tray.uploadAll(); body.media = urls.map(url => ({ url })); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
+      if (hasMedia) { const urls = await tray.uploadAll(); body.media = editedMedia(urls, tray.current(), alts, altOn); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
       // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
       useSocial.setState(s => ({ posts: s.posts.some(x => x.id === np.id) ? s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) : [{ ...(np as any), by: 'me' }, ...s.posts] }));
@@ -170,6 +173,7 @@ export function EditPost({ navigation, route }: any) {
           {hasMedia ? <Card style={{ marginBottom: 12 }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.PostMedia.photos_videos", "Photos & videos")}</Text>
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
+            <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} />
             {busy ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.PostMedia.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text> : null}
           </Card> : null}
           <Field label={$t("app.screens.PostMedia.caption", "Caption")} value={text} onChangeText={setText} multiline maxLength={2200} />
