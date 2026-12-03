@@ -261,6 +261,7 @@ def withdraw(aid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if not a or a.applicant_id != u.id: raise HTTPException(404, "Application not found")
     if a.status in ("hired", "rejected", "withdrawn"): raise HTTPException(409, f"Already {a.status}")
     a.status, a.updated_at = "withdrawn", M.now_ms(); a.history = [*a.history, {"at": M.now_ms(), "status": "withdrawn", "by": u.handle}]
+    from .routes_meetings import end_interviews; end_interviews(db, a.id, by=u.id)
     audit(db, u.handle, "hiring.withdraw", a.id); db.commit()
     return app_json(a, db, False)
 
@@ -296,6 +297,8 @@ def set_status(aid: str, b: StatusIn, u: M.User = Depends(current_user), db: Ses
     titles = {"shortlisted": "You're shortlisted", "interview": "Interview stage", "offer": "You have an offer", "hired": "You're hired", "rejected": "Application update"}
     db.add(M.Notice(user_id=a.applicant_id, kind="hiring", title=f"{titles[b.status]} — {j.title}", body=b.messageToCandidate or "Open Hiring to see the update.",
                     route="HiringApplication", params={"applicationId": a.id}))
+    if b.status == "rejected":
+        from .routes_meetings import end_interviews; end_interviews(db, a.id, by=u.id)
     audit(db, u.handle, "hiring.status", f"{a.id} → {b.status}"); db.commit()
     return app_json(a, db, True)
 

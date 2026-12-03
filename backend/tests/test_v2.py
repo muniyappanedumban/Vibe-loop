@@ -322,7 +322,8 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.delete("/admin/config/base", headers=admin).status_code == 400
     assert client.put("/admin/config/country:FR", headers=admin, json={"modules": {"chat": False}}).status_code == 400   # India-only
     # the country layer still enforces switches on the server (kept from the pre-India-only test)
-    assert client.put("/admin/config/country:IN", headers=admin, json={"features": {"payouts": False}}).status_code == 200
+    assert client.put("/admin/config/country:IN", headers=admin, json={"features": {"payouts": False}, "screens": {"Payout": False}}).status_code == 200
+    off = client.get("/app-config").json(); assert not off["features"]["payouts"] and not off["screens"]["Payout"]
     t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "600"}).json()["token"]
     assert client.post("/payouts", headers=riya, json={"amount": 600, "approvalToken": t}).status_code == 403
     assert client.put("/admin/config/country:IN", headers=admin, json={"modules": {"chat": False}}).status_code == 200

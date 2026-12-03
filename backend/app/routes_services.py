@@ -65,6 +65,8 @@ def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db
     if not t or t.suspended or t.id == u.id or not _verified_provider(db, t): raise HTTPException(404, "No such service")
     svc = next((i for i in _list(db, t.id) if i["id"] == sid and i.get("active")), None)
     if not svc: raise HTTPException(404, "No such service")
+    from .routes_meetings import _hidden
+    if _hidden(db, u, [t.id]): raise HTTPException(404, "No such service")      # blocked either way, or leaving
     if svc["pricePaise"]: raise HTTPException(409, "Paid bookings open with checkout — not available yet")
     if b.startsAt < M.now_ms() + 30 * 60_000: raise HTTPException(400, "Pick a time at least 30 minutes from now")
     m = H.Meeting(code=_code(), host_id=t.id, kind="business", title=svc["title"][:120], agenda=(b.note or "")[:4000], starts_at=b.startsAt,

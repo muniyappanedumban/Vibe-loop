@@ -64,3 +64,52 @@ def test_interview_flow(client, admin, riya):
     with SessionLocal() as db:
         assert prune_meetings(db) >= 1
         x = db.get(H.Meeting, m["id"]); assert x.minutes == "" and x.action_items == [] and db.get(H.MeetingParticipant, (m["id"], uid)).feedback is None
+
+
+# ---------- who sees whom (kept from our own meetings) ----------
+def host_and(client, riya, *emails):
+    client.put("/me/account-mode", headers=riya, json={"mode": "professional"}); return [login(client, f"{e}@demo.vibeloop.app") for e in emails]
+
+def invite(client, riya, *who):
+    return client.post("/meetings", headers=riya, json={"kind": "business", "title": "Vendor sync", "startsAt": later(), "mode": "video", "invite": [me(client, w)["handle"] for w in who]})
+
+def edge(a, b):
+    with SessionLocal() as db: db.add(M.Edge(user_id=a, target=b, kind="block")); db.commit()
+
+def test_blocked_suspended_and_leaving_people(client, riya):
+    a, b = host_and(client, riya, "u1", "u2"); r = invite(client, riya, a, b); assert r.status_code == 200, r.text
+    url = f"/meetings/{r.json()['id']}"; ia, ib, ih = (me(client, x)["id"] for x in (a, b, riya))
+    seen = lambda h: {p["userId"] for p in client.get(url, headers=h).json()["participants"]}
+    assert seen(a) == seen(b) == seen(riya) == {ia, ib, ih}
+    edge(ia, ib); assert seen(a) == {ia, ih} and seen(b) == {ib, ih} and seen(riya) == {ia, ib, ih}
+    with SessionLocal() as db: db.get(M.User, ib).suspended = True; db.commit()
+    assert seen(riya) == {ia, ih}
+    edge(ia, ih)                                                                                       # the host is blocked: the meeting isn't there
+    assert seen(riya) == {ih} and client.get(url, headers=a).status_code == 404 and client.get("/meetings", headers=a).json()["items"] == []
+    assert client.post(url + "/respond", headers=a, json={"response": "accept"}).status_code == 404 and invite(client, riya, a).status_code == 400
+
+def test_a_host_who_is_leaving(client, riya):
+    a, = host_and(client, riya, "u1"); url = f"/meetings/{invite(client, riya, a).json()['id']}"; assert client.get(url, headers=a).status_code == 200
+    with SessionLocal() as db: x = db.get(M.User, me(client, riya)["id"]); x.settings = {**(x.settings or {}), "deleteAt": later(240)}; db.commit()
+    assert client.get(url, headers=a).status_code == 404 and client.get(url, headers=riya).status_code == 200
+
+def test_nobody_may_message_and_one_who_declines(client, riya):
+    a, b = host_and(client, riya, "u1", "u2"); url = f"/meetings/{invite(client, riya, a, b).json()['id']}/respond"
+    assert client.post(url, headers=a, json={"response": "decline"}).json()["status"] == "scheduled"
+    assert client.post(url, headers=b, json={"response": "accept"}).json()["status"] == "confirmed"    # who declined doesn't keep the others waiting
+    with SessionLocal() as db: x = db.get(M.User, me(client, a)["id"]); x.profile = {**(x.profile or {}), "who_can_message": "nobody"}; db.commit()
+    assert invite(client, riya, a).status_code == 400
+
+def test_a_meeting_that_took_place_stays(client, riya):
+    a, = host_and(client, riya, "u1"); mid = invite(client, riya, a).json()["id"]; set_start(mid, M.now_ms() - 60_000); url = f"/meetings/{mid}"
+    assert client.post(url + "/reschedule", headers=riya, json={"startsAt": later()}).status_code == client.post(url + "/cancel", headers=riya).status_code == 409
+    assert client.post(url + "/complete", headers=riya).json()["status"] == "completed"
+
+def test_withdrawing_cancels_the_interview(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); c = candidate(client)
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=c, json={"answers": ["3"], "consent": True}).json()
+    client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": "shortlisted"})
+    body = {"kind": "interview", "title": "Android interview", "startsAt": later(), "mode": "video", "applicationId": a["id"]}
+    held, next_ = (client.post("/meetings", headers=riya, json=body).json()["id"] for _ in range(2)); set_start(held, M.now_ms() - 60_000)
+    assert client.post(f"/hiring/applications/{a['id']}/withdraw", headers=c).status_code == 200
+    assert [client.get(f"/meetings/{x}", headers=riya).json()["status"] for x in (held, next_)] == ["scheduled", "cancelled"]
