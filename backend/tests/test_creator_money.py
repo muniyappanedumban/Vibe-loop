@@ -1,7 +1,11 @@
 """vlq #228 PRD monetisation extras: tip jar goal, pause, refund policy, fan LTV, forecast."""
 from tests.conftest import login
-from tests.test_earn import fake_provider, on, adult, pay  # noqa: F401  (fake_provider: autouse)
+from tests.test_earn import fake_provider, on as money, adult, pay  # noqa: F401  (fake_provider: autouse)
 import pytest
+def switches(client, admin, yes=True):
+    base = client.get("/admin/config/layers", headers=admin).json(); base = (base.get("layers") or base)["base"]      # a save replaces the whole layer: what is on stays on
+    r = client.put("/admin/config/base", headers=admin, json={**base, "features": {**base.get("features", {}), "creatorBooks": yes, "creatorSales": yes}}); assert r.status_code == 200, r.text
+def on(client, admin): money(client, admin); switches(client, admin)
 pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
@@ -37,7 +41,7 @@ def test_costs_merch_credits(client, admin, riya):
     import datetime as dt
     m = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
     r = client.post("/me/earn/costs", json={"month": m, "amount": 2500, "note": "mic"}, headers=riya).json()
-    assert r["revenue"] == 7000 and r["costs"] == 2500 and r["net"] == 4500
+    assert 0 < r["revenue"] < 7000 and r["revenue"] + r["fee"] == 7000 and r["costs"] == 2500 and r["net"] == r["revenue"] - 2500
     assert client.get("/me/earn/costs?month=2026-13", headers=riya).status_code == 400
     assert client.put("/me/merch-links", json=[{"title": "Tee", "url": "http://x.in"}], headers=riya).status_code == 400
     client.put("/me/merch-links", json=[{"title": "Tee", "url": "https://shop.example.in/tee"}], headers=riya)
@@ -107,7 +111,7 @@ def test_collaborator_split_ledger_and_refund(client, admin, riya):
     from app.db import SessionLocal
     from app import models as M, ledger as L
     from tests.test_ledger import money_on, _pay
-    money_on(client, admin); client.post("/admin/commission/defaults", headers=admin)
+    money_on(client, admin); switches(client, admin); client.post("/admin/commission/defaults", headers=admin)
     from tests.test_shoptags import _file
     r = client.post("/store/products", headers=riya, json={"title": "Preset pack", "price": 10000, "mediaUrl": _file(), "rightsDeclared": True}); assert r.status_code == 200, r.text; p = r.json()
     u4 = login(client, "u4@demo.vibeloop.app")
@@ -166,3 +170,61 @@ def test_coaching_needs_an_eligible_coach(client, admin, riya):
         assert r.status_code == 409 and "paid bookings" in r.json()["detail"]   # EM-13-115: teens never earn
     finally:
         adult("usr_riya")
+
+
+def test_off_until_the_switch_and_a_no_is_always_possible(client, admin, riya):
+    on(client, admin); fan = login(client, "u4@demo.vibeloop.app")
+    from app.db import SessionLocal
+    from app import models as M, routes_creator_money as C
+    with SessionLocal() as db:
+        db.merge(M.Product(id="prd_off", creator_id="usr_riya", title="Zine", price=5000)); C._put(db, "split:usr_riya:prd_off", [{"userId": "u4", "bps": 500, "accepted": False}])
+        C._put(db, "credits:usr_riya", {"u4": "Asha"}); db.commit()
+    switches(client, admin, False)
+    for m, path, j in (("GET", "/me/earn/fans", None), ("GET", "/me/earn/forecast", None), ("GET", "/me/earn/costs?month=2026-01", None), ("DELETE", "/me/earn/costs/1", None), ("PUT", "/me/merch-links", []),
+                       ("GET", "/creators/u4/merch", None), ("GET", "/creators/u4/coaching", None), ("GET", "/creators/u4/credits", None), ("GET", "/loops/x/supporter-invite", None)):
+        assert client.request(m, path, json=j, headers=riya).status_code == 404, path
+    assert client.post("/store/products/prd_off/split/accept", json={"bps": 500}, headers=fan).status_code == 404
+    assert client.post("/store/products/prd_off/split/decline", headers=fan).status_code == 200
+    assert client.put("/creators/usr_riya/credits/me", json={"name": "B"}, headers=fan).status_code == 404
+    assert client.put("/creators/usr_riya/credits/me", json={"show": False}, headers=fan).status_code == 200
+    with SessionLocal() as db: assert C._get(db, "credits:usr_riya") == {}
+
+
+def test_a_cost_can_be_taken_away(client, admin, riya):
+    on(client, admin)
+    for n in (100, 200): r = client.post("/me/earn/costs", json={"month": "2025-04", "amount": n}, headers=riya).json()
+    a, b = r["items"]; assert a["at"] != b["at"] and r["costs"] == 300
+    assert client.delete(f"/me/earn/costs/{a['at']}", headers=riya).json()["costs"] == 200
+    assert client.delete(f"/me/earn/costs/{a['at']}", headers=riya).status_code == 404
+
+
+def test_a_paid_session_is_told_and_a_taken_one_stays(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M, routes_creator_money as C
+    on(client, admin); adult("usr_riya"); fan = login(client, "u4@demo.vibeloop.app"); t = M.now_ms() + 5 * 86_400_000
+    s, spare = (client.post("/me/coaching/slots", json={"startAt": t + i * 86_400_000, "minutes": 30, "price": 50000, "title": "Edit review"}, headers=riya).json()["id"] for i in (0, 1))
+    assert client.delete(f"/me/coaching/slots/{spare}", headers=riya).status_code == 200
+    o = client.post(f"/creators/usr_riya/coaching/{s}/book", json={}, headers=fan).json()["orderId"]
+    assert client.delete(f"/me/coaching/slots/{s}", headers=riya).status_code == 409
+    pay(o); pay(o)
+    told = lambda w: sum("Edit review" in n.title for n in SessionLocal().query(M.Notice).filter_by(user_id=w))
+    assert told("usr_riya") == 1 and told("u4") == 1
+    row = next(x for x in client.get("/creators/usr_riya/coaching", headers=fan).json() if x["id"] == s); assert row["mine"] and row["state"] == "booked"
+    # paid after the time was taken away: staff are told, nobody gets a "booked"
+    late = client.post("/me/coaching/slots", json={"startAt": t + 9 * 86_400_000, "minutes": 30, "price": 50000, "title": "Late one"}, headers=riya).json()["id"]
+    o = client.post(f"/creators/usr_riya/coaching/{late}/book", json={}, headers=fan).json()["orderId"]
+    with SessionLocal() as db: C._put(db, "slots:usr_riya", []); db.commit()
+    pay(o)
+    with SessionLocal() as db:
+        assert not db.query(M.Notice).filter(M.Notice.title.contains("Late one")).count() and any("no longer theirs" in n.body for n in db.query(M.Notice).filter_by(title="A payment needs checking"))
+
+
+def test_an_invite_is_seen_and_refused_only_by_who_was_invited(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M, routes_creator_money as C
+    on(client, admin); fan, other = login(client, "u4@demo.vibeloop.app"), login(client, "u5@demo.vibeloop.app")
+    with SessionLocal() as db: db.add(M.Loop(id="linv", owner_id="usr_riya", title="Cut two", template="x", size_limit=8, members=[])); C._put(db, "loopinv:linv", {"u4": M.now_ms() + 99_999}); db.commit()
+    assert client.get("/loops/linv/supporter-invite", headers=other).status_code == 404
+    assert client.get("/loops/linv/supporter-invite", headers=fan).json()["title"] == "Cut two"
+    assert client.delete("/loops/linv/supporter-invite", headers=fan).status_code == 200
+    assert client.get("/loops/linv/supporter-invite", headers=fan).status_code == 404

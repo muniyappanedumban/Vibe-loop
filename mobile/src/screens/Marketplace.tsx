@@ -7,13 +7,13 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Segmen
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
-import { dealSays, dealSteps, parsePaise, saysItIsPaid, type DealStatus, type Step } from '../lib/sessions';
+import { dealSays, dealSteps, saysItIsPaid, type DealStatus, type Step } from '../lib/deals';
+import { paiseOf, rupees } from '../lib/earnTools';
 import { checkout, useMoney } from './Money2';
 
 type Deal = { id: string; briefId: string; creator: { id: string; handle: string | null }; pitch: string; status: DealStatus; postId: string | null; note: string };
 type Brief = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; mine?: boolean; applications?: Deal[]; myApplication?: Deal | null };
 type Work = Deal & { brief: Brief | null };
-const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const DO: Record<Step, string> = { withdraw: 'Pull out', deliver: 'Hand in my post', accept: 'Accept', reject: 'Not this time', verify: 'Work is right', request_fix: 'Ask for a change', pay: 'Pay' };
 const EMPTY = { title: '', body: '', fee: '', slots: '1', until: '' };
@@ -49,8 +49,8 @@ export function Marketplace({ navigation, route }: any) {
       <Btn small title={$t("app.screens.Marketplace.send", "Send")} disabled={busy || text.trim().length < 5} onPress={() => run(() => call('POST', `/applications/${x.id}/request_fix`, { note: text.trim() }), 'Sent')} /></View> : null}
   </View>;
   const facts = (b: Brief) => `${b.business ?? 'A business'} · ${rupees(b.fee)} for a ${b.deliverable} · until ${day(b.deadline)} · ${b.taken} of ${b.slots} taken`;
-  const create = () => { const fee = parsePaise(f.fee), until = parseWhen(f.until, 23), slots = Number(f.slots);
-    if (fee === null || fee < 10_000) return show('The fee is at least ₹100', 'err'); if (isNaN(until) || until <= Date.now()) return show('Write the last day like 24-12-2026', 'err');
+  const create = () => { const fee = paiseOf(f.fee), until = parseWhen(f.until, 23), slots = Number(f.slots);
+    if (fee === null || fee < 10_000 || fee > 10_000_000) return show('The fee is ₹100 to ₹1,00,000', 'err'); if (isNaN(until) || until <= Date.now()) return show('Write the last day like 24-12-2026', 'err');
     if (!Number.isInteger(slots) || slots < 1 || slots > 100) return show('1 to 100 creators', 'err'); if (f.title.trim().length < 5 || f.body.trim().length < 20) return show('Say a little more about it', 'err');
     return run(async () => { await call('POST', '/briefs', { title: f.title.trim(), body: f.body.trim(), deliverable: kind, fee, slots, deadline: until }); setF(EMPTY); }, 'Saved. Open it when it is ready.'); };
   const turn = async (b: Brief, a: 'open' | 'close' | 'cancel') => { if (a === 'cancel' && !await confirm({ title: 'Cancel this offer?', message: 'Everybody who applied is told.', ok: 'Cancel offer', cancel: 'Keep it', destructive: true })) return; run(() => call('POST', `/briefs/${b.id}/${a}`), a === 'open' ? 'Creators can see it now' : 'Done'); };

@@ -249,7 +249,7 @@ KEPT = {
         "POST /loop-invites/join", "POST /loop-invites/look",
     ],
     'why_not_join asks gone_for; what is written is the joiner': [
-        "POST /loops/{lid}/accept-supporter-invite", "POST /loops/{lid}/gift/{answer}", "POST /loops/{lid}/join-requests/{uid}",
+        "GET /loops/{lid}/supporter-invite", "POST /loops/{lid}/accept-supporter-invite", "POST /loops/{lid}/gift/{answer}", "POST /loops/{lid}/join-requests/{uid}",
     ],
     '_original asks gone_for': [
         "POST /posts/{pid}/duet",

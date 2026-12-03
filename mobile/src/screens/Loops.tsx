@@ -15,6 +15,7 @@ import { loopScore, breakdown, loopHealth, sentiment, counted } from '../lib/sco
 import { ago, HOUR } from '../lib/util';
 import { call, online, useSession } from '../lib/api';
 import { must } from '../lib/sync';
+import { InviteSupporters, LoopSupport } from './CreatorSales';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
@@ -187,6 +188,7 @@ export function LoopDetail({ navigation, route }: any) {
           {!recent.length ? <Text style={T.small}>{$t("app.screens.Loops.no_reactions_yet_share_your_invite_link", "No reactions yet. Share your invite link.")}</Text> : null}
         </Section>
 
+        {online() && !l.demo ? <InviteSupporters loopId={l.id} show={show} /> : null}
         <Section title={$t("app.screens.Loops.learning_notes", "Learning notes")}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Loops.pin_a_note_to_this_loop", "Pin a note to this Loop")} value={note} onChangeText={setNote} /></View>
@@ -260,6 +262,7 @@ export function FanReact({ navigation, route }: any) {
             <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable accessibilityRole="button" key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
           ) : null}
         </Thumb>
+        {live && mine ? <View style={{ marginTop: 14 }}><LoopSupport loopId={l.id} creatorId={l.ownerId} show={show} /></View> : null}
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 18, marginBottom: 10 }}>{$t("app.screens.Loops.how_does_this_land", "How does this land?")}</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => (

@@ -16,7 +16,7 @@ APP_ROUTES = {
     "ChatSearch", "ChatSecurity", "Chats", "CheckInCircle", "Cheers", "ChoreRotation", "CollabCanvas", "CollabRequests", "ColorDay", "Comments",
     "ComplimentCards", "ComplimentShelf", "ConfessionBox", "Consents", "ContactSupport", "ContentHub", "Copilot", "Copyright", "CopyrightReport",
     "EmergencyInfo", "DailyDigest", "CountdownTogether", "Create", "CreateHub", "CreateTown", "CreatorGrowth", "CreatorHub", "CreatorInsights", "CreatorMilestone", "CreatorMilestones",
-    "CreatorPollsBoard", "CreatorPollsOf", "CreatorProfile", "CreatorTools", "CuriousCorner", "CuriousQuestion", "DailyDoodlePrompt", "DailySpark",
+    "CreatorPollsBoard", "CreatorPollsOf", "Coaching", "Marketplace", "CreatorProfile", "CreatorSales", "SaleSplit", "SupporterInvite", "CreatorTools", "CuriousCorner", "CuriousQuestion", "DailyDoodlePrompt", "DailySpark",
     "DataUse", "DeactivateAccount", "DecisionDice", "DeleteAccount", "DeviceApprovals", "DeviceCode", "Devices", "Drafts", "Duet", "DuetSettings",
     "EarnTools", "Earnings", "EditPost", "EditProfile", "Editor", "EmergencyCard", "Emoji", "EventCountdowns", "ExpenseCards", "Explore", "Fame",
     "FanMissions", "FanReact", "Features", "FeedPrefs", "First100", "FitCheck", "FitCheckPost", "FollowList", "FollowRequests", "Friends",
@@ -58,7 +58,6 @@ KNOWN_MISSING = {
     "JobApplication",   # job_board.py push
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
     "Meetings", "HiringNewJob",      # routes_pro_hub.py next steps: Pro.tsx opens MyMeetings and PostJob for them
-    "Marketplace",      # marketplace.py notices about briefs: the app has no briefs screen
 }
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"

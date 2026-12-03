@@ -1,9 +1,4 @@
-// Words and next steps of paid sessions and partnerships (test/sessions.test.ts).
-export type SessionState = 'open' | 'held' | 'booked';
-export const sessionState = (s: SessionState, side: 'coach' | 'booker'): string => (s === 'booked' ? 'Booked' : s === 'held' ? (side === 'coach' ? 'Somebody is paying' : 'Waiting for your payment') : side === 'coach' ? 'Free' : 'Free to book');
-/** Typed rupees as paise; null when it isn't a price. */
-export const parsePaise = (t: string): number | null => { const s = t.replace(/[₹,\s]/g, ''); if (!/^\d{1,6}(\.\d{1,2})?$/.test(s)) return null; const p = Math.round(Number(s) * 100); return p >= 100 && p <= 10_000_000 ? p : null; };
-
+// Words and next steps of paid partnerships (test/deals.test.ts).
 export type DealStatus = 'applied' | 'accepted' | 'rejected' | 'withdrawn' | 'delivered' | 'fix' | 'verified' | 'paid';
 export type Step = 'withdraw' | 'deliver' | 'accept' | 'reject' | 'verify' | 'request_fix' | 'pay';
 const STEPS: Record<DealStatus, { creator: Step[]; business: Step[] }> = { applied: { creator: ['withdraw'], business: ['accept', 'reject'] }, accepted: { creator: ['deliver', 'withdraw'], business: ['reject'] },

@@ -11,7 +11,7 @@ import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 
 type Order = { id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
-  testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; providerRef?: string | null; note?: string;
+  testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; restartParams?: { id: string } | null; providerRef?: string | null; note?: string;
   statusNote?: string | null; receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string };
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -83,7 +83,7 @@ export function PaymentResult({ route, navigation }: any) {
       <View style={{ gap: 8, marginTop: 4 }}>
         {o.canRetry ? <Btn title={busy ? 'Opening…' : 'Open payment again'} disabled={busy} onPress={retry} /> : null}
         {o.status === 'pending' ? <Btn kind="ghost" title={$t("app.screens.Payments.check_again", "Check again")} onPress={load} /> : null}
-        {(o.status === 'failed' || o.status === 'expired') && o.restartRoute ? <Btn title={$t("app.screens.Payments.try_again", "Try again")} onPress={() => navigation.navigate(o.restartRoute)} /> : null}
+        {(o.status === 'failed' || o.status === 'expired') && o.restartRoute ? <Btn title={$t("app.screens.Payments.try_again", "Try again")} onPress={() => navigation.navigate(o.restartRoute, o.restartParams ?? undefined)} /> : null}
       </View>
       {o.receipt ? <Slide motionKey="both.receipt" from="top"><Card style={{ marginTop: 12 }}>
         <Text style={T.h3} accessibilityRole="header">{$t("app.screens.Payments.receipt", "Receipt")}</Text>

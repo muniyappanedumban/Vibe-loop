@@ -86,7 +86,13 @@ def test_delivered_work_can_be_finished_after_the_brief_was_removed(client, admi
         assert "Nothing has been paid" in db.query(M.Notice).filter(M.Notice.user_id == "u4", M.Notice.title.startswith("Work verified")).one().body
 
 
-def test_a_coach_adds_a_slot_while_another_is_booked(client, riya):
+@pytest.fixture
+def sales(client, admin):
+    from tests.test_creator_money import switches
+    switches(client, admin)
+
+
+def test_a_coach_adds_a_slot_while_another_is_booked(client, sales, riya):
     from app import routes_creator_money as C
     at = M.now_ms() + 48 * HOUR
     s = client.post("/me/coaching/slots", json={"startAt": at, "minutes": 30, "price": 50000}, headers=riya).json()
@@ -107,7 +113,7 @@ def hold(sid, oid, uid):
 def refunds(oid):
     with SessionLocal() as db: return db.query(M.Ticket).filter_by(category="refund", target_id=oid).count()
 
-def test_a_coach_changes_and_removes_a_session(client, riya):
+def test_a_coach_changes_and_removes_a_session(client, sales, riya):
     at = M.now_ms() + 48 * HOUR; sid, two = slot(client, riya, at), slot(client, riya, at + 2 * HOUR); url = f"/me/coaching/slots/{sid}"; a = fan(client, 1)
     assert client.patch(url, headers=riya, json={"startAt": at + 2 * HOUR}).status_code == 409                 # over another one
     assert client.patch(url, headers=riya, json={"price": 70000}).json()["price"] == 70000 and client.patch(url, headers=a, json={"price": 100}).status_code == 404
@@ -121,26 +127,26 @@ def test_a_coach_changes_and_removes_a_session(client, riya):
     with SessionLocal() as db: assert {"New time: 1:1 session", "Cancelled: 1:1 session"} <= {n.title for n in db.query(M.Notice).filter_by(user_id="u1", kind="coaching")}
 
 
-def test_who_booked_cancels_and_the_time_is_free_again(client, riya):
+def test_who_booked_cancels_and_the_time_is_free_again(client, sales, riya):
     from app import routes_creator_money as C
     sid = slot(client, riya, M.now_ms() + 48 * HOUR); a, b = fan(client, 1), fan(client, 2); url = f"/creators/usr_riya/coaching/{sid}/cancel"
     oid = order(sid, "u1"); hold(sid, oid, "u1")
     assert client.post(url, headers=b).status_code == 404
     r = client.post(url, headers=a).json(); assert r["paid"] and not r["refundAsked"] and refunds(oid) == 0      # by the coach's rules: they ask themselves
     assert client.get("/creators/usr_riya/coaching", headers=b).json()[0]["state"] == "open"
-    with SessionLocal() as db: C.on_session_paid(db, db.get(M.Order, oid)); db.commit()                            # given back, then the payment is told again
+    with SessionLocal() as db: C.on_coaching_paid(db, db.get(M.Order, oid)); db.commit()                            # given back, then the payment is told again
     assert refunds(oid) == 1 and client.get("/creators/usr_riya/coaching", headers=b).json()[0]["state"] == "open"
 
 
-def test_a_payment_that_arrives_late_gets_the_session_or_the_money_back(client, riya):
+def test_a_payment_that_arrives_late_gets_the_session_or_the_money_back(client, sales, riya):
     from app import routes_creator_money as C
     sid = slot(client, riya, M.now_ms() + 48 * HOUR); first, second = order(sid, "u1"), order(sid, "u2")
-    with SessionLocal() as db: C.on_session_paid(db, db.get(M.Order, first)); db.commit()
-    with SessionLocal() as db: C.on_session_paid(db, db.get(M.Order, second)); db.commit()
+    with SessionLocal() as db: C.on_coaching_paid(db, db.get(M.Order, first)); db.commit()
+    with SessionLocal() as db: C.on_coaching_paid(db, db.get(M.Order, second)); db.commit()
     assert client.get("/me/coaching", headers=riya).json()["mine"][0]["bookedBy"]["id"] == "u1" and (refunds(first), refunds(second)) == (0, 1)
 
 
-def test_reminders_are_told_once(client, riya):
+def test_reminders_are_told_once(client, sales, riya):
     from app import routes_creator_money as C
     from app.addons import routes_addons_b5 as B
     sid = slot(client, riya, M.now_ms() + 2 * HOUR); hold(sid, order(sid, "u1"), "u1")

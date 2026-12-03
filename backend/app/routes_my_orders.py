@@ -20,7 +20,7 @@ router = APIRouter()
 LABEL = {"subscription": "Backstage Pass", "membership": "Membership", "product": "Kiosk purchase", "tip": "Props (tip)", "gift": "Gift",
          "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "service": "VibeLoop services"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
-RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "Earnings", "service": "Money"}
+RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "Money"}
 STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
 PENDING_TTL_MS = 24 * 3_600_000  # hosted links are not re-offered after a day; start again instead
 
@@ -41,7 +41,7 @@ def order_json(o: M.Order, full: bool = False) -> dict:
     if o.status == "created" and sandbox and M.now_ms() - o.at > PENDING_TTL_MS: state = "expired"
     d = {"id": o.id, "kind": o.kind, "label": LABEL.get(o.kind, o.kind.replace("_", " ").title()), "amount": o.amount, "currency": o.currency,
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
-         "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind)}
+         "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind), "restartParams": {"id": o.creator_id} if o.kind == "coaching" else None}
     if full:
         d.update({"statusNote": status_note(o), "providerRef": o.provider_ref,   # ONE LIST 684: no gateway name in the person's own view
                   "note": o.note or "",
