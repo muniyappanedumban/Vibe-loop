@@ -209,6 +209,7 @@ BASE["features"]["emergency_info"] = False  # R138 B: emergency info + break-gla
 BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (access.py), OFF = today
 BASE["features"]["billPreview"] = False  # R136 item 4: what a saved campaign can cost (ads_quote.py), OFF
 BASE["features"]["marketingPlans"] = False  # R136 item 5: marketing plans and what was spent (marketing_plans.py), OFF
+BASE["features"]["officialMeetings"] = False  # audit B-33: official meetings (meetings.py), OFF
 BASE["features"]["accessRequests"] = False  # R136 item 3: asking staff for a feature (access_requests.py), OFF
 BASE["features"]["wallet"] = False  # R136: wallet credits, not cash (wallet.py), OFF
 BASE["wallet"] = {"eligible": []}  # R136: categories credits may pay for (empty = none)

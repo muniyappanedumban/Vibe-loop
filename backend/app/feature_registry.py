@@ -105,6 +105,7 @@ META.update({"location_consent": ("glow", "vibeloop2", "normal", []), "location_
 META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
 META.update({"billPreview": ("core", "vibeloop8", "normal", ["adsManager"])})   # R136 item 4
 META.update({"marketingPlans": ("core", "vibeloop8", "normal", [])})   # R136 item 5
+META.update({"officialMeetings": ("core", "vibeloop8", "normal", [])})   # audit B-33
 META.update({"accessRequests": ("core", "vibeloop8", "normal", ["access_v2"])})   # R136 item 3
 META.update({"access_v2": ("core", "vibeloop2", "normal", []), "wallet": ("money", "vibeloop2", "normal", [])})   # R136
 META.update({"teamSpaces": ("hush", "vibeloop2", "normal", [])})   # R132 screen 55

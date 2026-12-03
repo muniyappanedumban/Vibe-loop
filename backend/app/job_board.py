@@ -229,7 +229,7 @@ def withdraw(aid: str, u: M.User = Depends(current_user), db: Session = Depends(
     _on(db, u); a, j = _application(db, aid)
     if a.applicant_id != u.id: raise HTTPException(404, "Application not found")
     _end_interview(db, a, j)
-    a.status = "withdrawn"; a.contact_enc = None; db.commit()   # contact goes with the withdrawal
+    a.status = "withdrawn"; a.contact_enc = None; _moved(db, a); db.commit()   # contact goes with the withdrawal
     return _app_json(a, contact=True)
 
 
@@ -252,7 +252,7 @@ class StatusIn(BaseModel): status: Literal["seen", "shortlisted", "rejected", "h
 def set_status(aid: str, b: StatusIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); a, j = _application(db, aid)
     if j.owner_id != u.id or a.status == "withdrawn": raise HTTPException(404, "Application not found")
-    if b.status == "rejected": _end_interview(db, a, j)
+    if b.status == "rejected": _end_interview(db, a, j); _moved(db, a)
     a.status = b.status; audit(db, u.handle, "jobs.status", f"{aid} {b.status}"); db.commit()
     return _app_json(a, contact=True)
 
@@ -268,6 +268,11 @@ def _end_interview(db: Session, a: M.JobApplication, j: M.JobPost):
         r = db.get(M.KV, ("calllink", a.call_link_id))
         if r and (r.value or {}).get("job") == a.id: db.delete(r)   # only this application's grant, never another's with the same pair
     a.call_link_id = None; a.interview_at = None
+
+
+def _moved(db: Session, a: M.JobApplication):
+    from .meetings import moved
+    moved(db, a)      # an official meeting for this interview follows its time
 
 
 @router.post("/jobs/applications/{aid}/interview")
@@ -291,7 +296,7 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
     r = db.get(M.KV, ("calllink", key)); v = {"until": b.at + limit(db, "limits.jobsInterviewCallAfterMin", 120, 15, 1440) * 60_000, "from": b.at - limit(db, "limits.jobsInterviewCallBeforeMin", 15, 0, 240) * 60_000, "job": a.id}
     if r: r.value = v
     else: db.add(M.KV(ns="calllink", key=key, value=v))
-    a.interview_at, a.call_link_id, a.status = b.at, key, "interview"
+    a.interview_at, a.call_link_id, a.status = b.at, key, "interview"; _moved(db, a)
     audit(db, u.handle, "jobs.interview", f"{aid} {b.at}"); db.commit()
     try:
         from .push import queue
