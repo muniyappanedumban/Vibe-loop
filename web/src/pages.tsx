@@ -13,6 +13,7 @@ import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
 import { AppealBox, AudienceReport, NotCharged } from './portal';
 import { movedText, movedWhy } from './portalModel';
+import { useKept } from './kept';
 import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
@@ -710,6 +711,8 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
   const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad';
   const ev = { name: f.evName, place: f.evPlace, startAt: f.evStart ? fromIstInput(f.evStart) : null };
+  const { media: _m, ...words } = f;      // pictures and videos are added again
+  const [kept, sent] = useKept(`ad.${cid}`, words, d => setF(cur => ({ ...cur, ...d })));
   const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : null;
   const a = useAction();
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
@@ -728,8 +731,8 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
         media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null,
         ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}) } });
-      done();
-    }); }}>
+      sent(); done();
+    }); }}>{kept}
       <div className="grid2">
         <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>
         <Field label="Button" hint={f.format === 'click_to_chat' ? 'Click-to-chat ads always use “Message us”.' : isGroup ? 'Group invites always use “Join group”.' : undefined}><select value={f.cta} disabled={f.format === 'click_to_chat' || isGroup} onChange={e => setF({ ...f, cta: e.target.value })}>{CTAS.filter(x => x === f.cta || (x !== 'Join group' && x !== 'Message us')).map(x => <option key={x}>{x}</option>)}</select></Field>
@@ -883,12 +886,13 @@ const REASONS: [string, string][] = [['duplicate_charge', 'Charged twice'], ['ac
 function Refunds({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { amount: number } | null; message?: string | null }[]).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), []);
   const [order, setOrder] = useState(''); const [reason, setReason] = useState('duplicate_charge'); const [note, setNote] = useState(''); const a = useAction();
+  const [kept, sent] = useKept('refund', { order, reason, note }, d => { setOrder(d.order); setReason(d.reason); setNote(d.note); });
   if (q.data === null && !q.loading && !q.error) return null;  // older server
   const topups = (adv.walletHistory ?? []).filter(e => e.kind === 'topup' && e.orderId);
   return (<div data-mscreen="Refunds">
     <h2>Refunds</h2>
-    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); setOrder(''); setNote(''); q.reload(); }); }}>
-      <p className="muted small">Ask for a refund of a wallet top-up. Finance reviews each request (usually within 3 working days); budget already spent on delivered ads can’t be refunded. Requests are accepted for a limited time after payment.</p>
+    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); sent(); setOrder(''); setNote(''); q.reload(); }); }}>
+      {kept}<p className="muted small">Ask for a refund of a wallet top-up. Finance reviews each request (usually within 3 working days); budget already spent on delivered ads can’t be refunded. Requests are accepted for a limited time after payment.</p>
       <div className="grid2">
         <Field label="Top-up"><select value={order} onChange={e => setOrder(e.target.value)} required><option value="">Choose…</option>{topups.map(t => <option key={t.orderId!} value={t.orderId!}>{rupees(t.amount)} · {day(t.at)}</option>)}</select></Field>
         <Field label="Reason"><select value={reason} onChange={e => setReason(e.target.value)}>{REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>

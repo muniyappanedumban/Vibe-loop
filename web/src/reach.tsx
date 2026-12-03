@@ -10,6 +10,7 @@ import { go } from './router';
 
 import { formState } from './formState';
 import { ask } from './ask';
+import { useKept } from './kept';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
@@ -70,9 +71,9 @@ export function LeadForms() {
 
 function FormBuilder({ done }: { done: () => void }) {
   const [f, setF] = useState({ name: '', purpose: '', template: 'local_service', fields: ['name', 'phone'] as string[], consent: '', retentionDays: 90 });
-  const a = useAction();
+  const a = useAction(); const [kept, sent] = useKept('leadform', f, setF);
   return (
-    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose) } }); done(); }); }}>
+    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose) } }); sent(); done(); }); }}>{kept}
       <div className="grid2">
         <Field label="Form name" hint="Optional. Left empty, it's named after the purpose."><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} maxLength={80} /></Field>
         <Field label="Template"><select value={f.template} onChange={e => setF({ ...f, template: e.target.value })}>{TEMPLATES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}</select></Field>

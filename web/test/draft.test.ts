@@ -20,3 +20,11 @@ test('only fields of the same kind come back; broken data is ignored', () => {
 test('signing out drops every draft and nothing else', () => { const s = store(); s.setItem(K, 'x'); s.setItem(draftKey('a2', 'c1'), 'x'); s.setItem('adworks.look', 'y'); dropDrafts(s); assert.deepEqual([s.length, s.getItem('adworks.look')], [1, 'y']);
   assert.match(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'), /const signOut = \(\) => \{ dropDrafts\(localStorage\);/); });
 test('strictly off unless switched on', () => { assert.equal(autosaveOn({ 'adworks.autosave': 'true' }), false); assert.equal(autosaveOn({ 'adworks.autosave': true }), true); });
+
+test('every long form keeps its text and forgets it once sent; tax numbers, addresses and lead notes are never kept', () => {
+  const src = (f: string) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), 'utf8'), n = (f: string, re: RegExp) => (src(f).match(re) ?? []).length;
+  for (const [f, forms] of [['extra', 1], ['support', 2], ['portal', 1], ['reach', 1], ['pages', 2]] as const)
+    assert.deepEqual([n(f, /= useKept\(/g), n(f, /\bsent\(\);/g), n(f, /\{kept\}/g)], [forms, forms, forms], f);
+  assert.ok(!/useKept/.test(src('leadTools')) && !/useKept/.test(src('pages').slice(src('pages').indexOf('EMPTY_ADV'), src('pages').indexOf('function Refunds')).split('function CreativeForm')[0]));
+  assert.match(src('App'), /Keeping\.Provider value=\{autosaveOn\(cfg\.data\?\.features\) \?/);
+});

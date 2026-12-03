@@ -5,20 +5,22 @@ import { useState } from 'react';
 import { api, ApiError, when } from './api';
 import { CopyButton, Empty, ErrorBox, Field, FormError, Loading, useAction, useLoad } from './ui';
 import { go } from './router';
+import { useKept } from './kept';
 import { CATS, canReopen, canReply, statusLabel, ticketProblem, timeline, type Ticket } from './supportModel';
 
 const off = (e: unknown) => e instanceof ApiError && e.status === 403;
 export function Tickets() {
   const q = useLoad(() => api<Ticket[]>('/speakup/mine'), []);
   const [f, setF] = useState({ category: 'ads_billing', subject: '', details: '' }); const a = useAction();
+  const [kept, sent] = useKept('ticket', f, setF);
   if (q.error && off(q.error)) return <p className="muted">Support tickets are turned off right now. Email us instead.</p>;
   const mine = (q.data ?? []).filter(t => ['ads_billing', 'payment', 'technical', 'account', 'feedback'].includes(t.category));
   return (
     <>
       <Grievance full />
       <form data-mscreen="Tickets" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const p = ticketProblem(f.subject, f.details); if (p) throw new Error(p);
-        const t = await api<Ticket>('/support/tickets', { method: 'POST', body: { module: 'glow', category: f.category, subject: f.subject.trim(), details: f.details.trim() } }); go(`/support/${t.id}`); }); }}>
-        <h2>Contact support</h2>
+        const t = await api<Ticket>('/support/tickets', { method: 'POST', body: { module: 'glow', category: f.category, subject: f.subject.trim(), details: f.details.trim() } }); sent(); go(`/support/${t.id}`); }); }}>
+        <h2>Contact support</h2>{kept}
         <Field label="About"><select value={f.category} onChange={e => setF({ ...f, category: e.target.value })}>{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="Subject"><input value={f.subject} onChange={e => setF({ ...f, subject: e.target.value })} maxLength={120} /></Field>
         <Field label="What happened" hint="Add the campaign name, invoice number or order reference if it's about one."><textarea rows={5} value={f.details} onChange={e => setF({ ...f, details: e.target.value })} maxLength={2000} /></Field>
@@ -35,7 +37,8 @@ export function Tickets() {
 export function TicketView({ id }: { id: string }) {
   const q = useLoad(() => api<Ticket>(`/support/tickets/${encodeURIComponent(id)}`), [id]);
   const [text, setText] = useState(''); const a = useAction();
-  const save = (t: () => Promise<Ticket>) => a.run(async () => { q.setData(await t()); setText(''); });      // one literal path per action (backend test_app_api_map reads them)
+  const [kept, sent] = useKept(`reply.${id}`, { text }, d => setText(d.text));
+  const save = (t: () => Promise<Ticket>) => a.run(async () => { q.setData(await t()); sent(); setText(''); });      // one literal path per action (backend test_app_api_map reads them)
   const tid = encodeURIComponent(id);
   const post = (path: 'reply' | 'reopen', body?: unknown) => save(() => path === 'reply'
     ? api<Ticket>(`/support/tickets/${tid}/reply`, { method: 'POST', body })
@@ -47,7 +50,7 @@ export function TicketView({ id }: { id: string }) {
         <h1>{q.data.ticket} · {q.data.subject}</h1><CopyButton text={q.data.ticket} label="Copy ticket number" /><p className="muted">{statusLabel(q.data.status)}</p>
         <ol className="list">{timeline(q.data).map((m, i) => <li key={i}><b>{m.who}</b> <span className="muted small">{when(m.at)}</span><br />{m.text}</li>)}</ol>
         {canReply(q.data) && <form className="card" onSubmit={e => { e.preventDefault(); if (text.trim()) post('reply', { text: text.trim() }); }}>
-          <Field label="Reply"><textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={2000} /></Field>
+          {kept}<Field label="Reply"><textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={2000} /></Field>
           <button className="btn btn--primary" disabled={a.busy || !text.trim()}>Send reply</button></form>}
         {canReopen(q.data) && <button className="btn" disabled={a.busy} onClick={() => post('reopen')}>Reopen</button>}
         <FormError err={a.err} />
