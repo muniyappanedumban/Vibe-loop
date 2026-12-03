@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { RiskFlags } from './RiskFlags';
 
 type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
@@ -24,6 +25,7 @@ export function TxMonitor() {
               <tr key={p}><td><b>{p}</b></td><td>{h.total}</td><td>{h.paidRate == null ? '—' : `${Math.round(h.paidRate * 100)}%`}</td><td>{inr(h.paidValue)}</td>
                 <td>{h.stuck ? <Pill tone="amber">{h.stuck}</Pill> : 0}</td><td>{h.webhooks}</td></tr>))}</tbody></table>)}
       </Card>
+      <RiskFlags />
       <Card title="Transactions" extra={<span className="small muted">{list.data ? `${list.data.total} found` : ''}</span>}>
         <div className="row">
           <input placeholder="Order id, provider ref or user id" value={q} onChange={e => setQ(e.target.value)} />

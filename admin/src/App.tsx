@@ -20,6 +20,7 @@ import { FeatureSchedules } from './pages/FeatureSchedules';
 import { GlowDiscovery } from './pages/GlowDiscovery';
 import { WorkDesk } from './pages/WorkDesk';
 import { StaffAccess } from './pages/StaffAccess';
+import { OwnRoles } from './pages/OwnRoles';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
 import { SafetyDesk } from './pages/SafetyDesk';
@@ -531,7 +532,7 @@ function Users() {
     <table><thead><tr><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
-        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
+        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
         <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
@@ -3006,7 +3007,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,
-  roles: Roles,
+  roles: () => <><Roles /><OwnRoles /></>,
   scan: ScanQueue,
   screens: ScreensPage,
   search: GlobalSearch,

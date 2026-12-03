@@ -129,7 +129,7 @@ export function useSettingsChanged(reload: () => void) {
 export class ApprovalPending extends Error { requestId: string; constructor(msg: string, id: string) { super(msg); this.name = 'ApprovalPending'; this.requestId = id; } }
 
 /** Staff roles the server accepts on admin routes (permissions per role come from /admin/me/permissions). */
-export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'admin'];
+export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'rights_reviewer', 'auditor', 'admin', 'custom', 'hush_admin', 'glow_admin', 'regional_admin', 'support_manager', 'ads_manager', 'brand_manager', 'verification_manager', 'creator_manager', 'config_manager', 'devops_admin', 'compliance_officer', 'translator', 'campaign_reviewer', 'read_only', 'finance_viewer', 'pricing_editor', 'finance_approver', 'refund_operator', 'payout_approver', 'ads_operator'];
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
   const r = await api<{ token?: string; refreshToken?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
