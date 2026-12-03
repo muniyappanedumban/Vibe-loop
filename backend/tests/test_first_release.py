@@ -3,12 +3,13 @@ from datetime import date
 import pytest
 from fastapi import HTTPException
 from app import first_release as F, models as M, ratelimit, routes_trust as T
+from app.activity import today_date
 from app.db import SessionLocal
 from tests.test_trust_safety import cfg
 
 def born(age: int, days: int = 0) -> str:
     """Today's date `age` years ago, plus days (1 = the birthday is tomorrow). 29 February: 1 March in other years, when the age changes."""
-    t = date.today()
+    t = today_date()      # the day in India, as age_of counts it: the server's UTC day is yesterday from 00:00 to 05:30 IST
     try: d = t.replace(year=t.year - age)
     except ValueError: d = date(t.year - age, 3, 1)
     return date.fromordinal(d.toordinal() + days).isoformat()

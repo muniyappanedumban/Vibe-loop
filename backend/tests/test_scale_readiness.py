@@ -79,14 +79,15 @@ def test_chat_messages_cost_the_same_with_more_senders(client, riya):
     cid = client.post("/conv", headers=riya, json={"members": ["usr_scalem0"], "group": True, "name": "Scale msgs"}).json()["id"]
     client.post(f"/conv/{cid}/messages", headers=h1, json={"text": "first"})
     path = f"/conv/{cid}/messages"
-    client.get(path, headers=riya); a = count(lambda: client.get(path, headers=riya))
+    low = lambda: min(count(lambda: client.get(path, headers=riya)) for _ in range(3))   # min of 3: background-thread noise only adds (CI 2 Dec: 18 -> 29)
+    client.get(path, headers=riya); a = low()
     hs = [person(f"usr_scalem{i}") for i in range(1, N + 1)]
     r = client.post(f"/conv/{cid}/members", headers=riya, json={"ids": [f"usr_scalem{i}" for i in range(1, N + 1)]})
     if r.status_code >= 400:
         with SessionLocal() as db:
             c = db.get(M.Conv, cid); c.members = list(dict.fromkeys([*(c.members or []), *[f"usr_scalem{i}" for i in range(1, N + 1)]])); db.commit()
     for i, h in enumerate(hs): client.post(path, headers=h, json={"text": f"m{i}"})
-    client.get(path, headers=riya); b = count(lambda: client.get(path, headers=riya))
+    client.get(path, headers=riya); b = low()
     assert b <= a + SLACK, f"GET {path}: queries {a} -> {b} with {N} more senders (N+1?)"
 
 
