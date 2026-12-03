@@ -19,8 +19,8 @@ export class AdSeen {
   end(): AdEvent[] { this.ended = true; if (!this.viewed || this.over) return []; this.over = true; return ['complete']; }
   /** The viewer moved on from a full-screen video. Opening the advertiser's link isn't a skip. */
   leave(): AdEvent[] { if (!this.shown || this.ended || this.over || this.opened) return []; this.over = true; return ['skip']; }
-  /** A tap proves it was on the screen, also before the next look: the server counts a click without an impression as invalid traffic. */
-  clicked(): AdEvent[] { this.opened = true; if (this.shown) return ['click']; this.shown = true; return ['impression', 'click']; }
+  /** A tap proves it was on the screen, also before the next look: the server counts a click without an impression, or a second one, as invalid traffic. */
+  clicked(): AdEvent[] { if (this.opened) return []; this.opened = true; if (this.shown) return ['click']; this.shown = true; return ['impression', 'click']; }
 }
 
 const kept = new WeakMap<object, AdSeen>();

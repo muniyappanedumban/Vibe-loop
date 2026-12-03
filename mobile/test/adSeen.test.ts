@@ -31,5 +31,6 @@ test('an ad whose page is built again is not reported again, and its time away i
   assert.deepEqual(seenOf({}).look(true, 0), ['impression']); assert.match(readFileSync('src/components/Sponsored.tsx', 'utf8'), /seen\.current = seenOf\(ad\)/);
 });
 test('a tap faster than the next look: the impression goes first, and only once', () => {
-  const a = new AdSeen(); assert.deepEqual(a.clicked(), ['impression', 'click']); assert.deepEqual(a.look(true, 0), []); assert.deepEqual(a.clicked(), ['click']);
+  const a = new AdSeen(); assert.deepEqual(a.clicked(), ['impression', 'click']); assert.deepEqual(a.look(true, 0), []); assert.deepEqual(a.clicked(), []);      // a second tap opens the page again and is not reported again
+  const b = new AdSeen(); b.look(true, 0); assert.deepEqual(b.clicked(), ['click']);
 });
