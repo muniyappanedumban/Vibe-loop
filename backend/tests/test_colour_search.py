@@ -73,3 +73,8 @@ def test_safe_search_leaves_sensitive_posts_out(client, riya, on, where):
     assert set(ids(client.get(where, headers=riya))) == {"p_ok", "p_sens"}
     with SessionLocal() as db: db.add(M.KV(ns="post_label", key="p_sens", value={"sensitive": True})); db.commit()
     assert ids(client.get(where, headers=riya)) == ["p_ok"]
+
+@pytest.mark.parametrize("where", ["/search/mood?m=funny", "/search/colour?c=red", "/posts/p_x/related"])
+def test_off_while_safe_search_is_off(client, riya, on, monkeypatch, where):
+    post("p_x", "red", mood="Funny"); monkeypatch.setitem(BASE["features"], "relatedPosts", True); cache.clear(); assert client.get(where, headers=riya).status_code == 200
+    monkeypatch.setitem(BASE["features"], "safeSearch", False); cache.clear(); assert client.get(where, headers=riya).status_code == 404
