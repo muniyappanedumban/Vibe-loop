@@ -46,3 +46,14 @@ def test_the_codes_of_an_email_change_go_out_like_every_other(client, monkeypatc
     sent = []; monkeypatch.setattr(auth_otp, "deliver", lambda db, ch, to, name, code, kind="": sent.append((ch, to)))
     r = client.post("/me/email/change/start", headers=bearer(enter(client)["token"]), json={"newEmail": "riya.new@example.com"}); assert r.status_code == 200, r.text
     assert sent == [("email", "riya@vibeloop.app"), ("email", "riya.new@example.com")]
+
+def test_changing_the_number_signs_the_other_devices_out_adding_one_doesnt(client):
+    here, there = enter(client), enter(client); h, o = bearer(here["token"]), bearer(there["token"])
+    def put(p):
+        ratelimit.limiter.reset()
+        with SessionLocal() as db: db.query(M.OtpRequest).update({"expires_at": M.OtpRequest.expires_at - 60_000}); db.commit()
+        c = client.post("/me/phone/start", headers=h, json={"phone": p}).json()["demoCode"]; assert client.post("/me/phone/confirm", headers=h, json={"code": c}).status_code == 200
+    put("9123456780"); assert client.get("/me", headers=o).status_code == 200
+    put("9123456781"); assert client.get("/me", headers=o).status_code == 401 and client.get("/me", headers=h).status_code == 200
+    assert client.post("/auth/refresh", json={"refreshToken": there["refreshToken"]}).status_code == 401
+    assert client.post("/auth/refresh", json={"refreshToken": here["refreshToken"]}).status_code == 200

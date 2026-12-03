@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import current_user, audit
+from .security import current_user, current_sid, audit
 from .ratelimit import enforce, enforce_daily, client_ip
 from .stepup import require_step_up
 
@@ -232,7 +232,8 @@ def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user)
 class PhoneConfirmIn(BaseModel): code: str = Field(min_length=6, max_length=6)
 
 @router.post("/me/phone/confirm")
-def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # the person first, then the code: as an email change and an erasure take them
     r = check(db, u, purpose="change_phone", channel="sms", code=b.code, ip=client_ip(req))
     if not r.target or not free_phone_from_pending(db, r.target, u.id): raise HTTPException(409, "This number is already used by another account")
     old = u.phone if u.phone_verified else None; u.phone, u.phone_verified = r.target, True
@@ -242,7 +243,11 @@ def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_u
         from .routes_recovery import start_cooldown
         for x in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.channel == "sms", M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): x.used_at = M.now_ms()   # a code on the old phone opens nothing
         start_cooldown(db, u.id, "phone changed")
-        db.add(M.Notice(user_id=u.id, kind="system", title="Your phone number changed", body="You can now sign in with the new number. Payouts pause for 72 hours as a safety check. If this wasn't you, open Speak Up → Account recovery now."))
+        from .session_end import end      # every other device, as after an email change. This one stays: the released app takes no new sign-in from this answer
+        from .routes_sealed import forget_device
+        for x in end(db, u.id, keep=sid, by=sid): forget_device(db, u.id, x)
+        if not sid: u.token_version = (u.token_version or 0) + 1      # a token from before sessions can't be told from the others
+        db.add(M.Notice(user_id=u.id, kind="system", title="Your phone number changed", body="You can now sign in with the new number. Every other device was signed out. Payouts pause for 72 hours as a safety check. If this wasn't you, open Speak Up → Account recovery now."))
     audit(db, u.handle, "account.phone_changed" if old else "account.phone_added", mask_phone(r.target)); db.commit()
     return {"phone": mask_phone(u.phone), "phoneVerified": True}
 
