@@ -157,7 +157,7 @@ const s = StyleSheet.create({
   topCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CC.surface, borderRadius: 28, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   lone: { paddingVertical: 5 },
   card: { backgroundColor: CC.surface, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: tall(40), borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: tall(40, 1.4), borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
   cnt: { minWidth: 18, height: 18, borderRadius: 6, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }, rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   input: { height: tall(50), borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, paddingHorizontal: 14, fontSize: 15, color: CC.ink, fontWeight: '600' },
