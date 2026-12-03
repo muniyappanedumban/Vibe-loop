@@ -25,7 +25,8 @@ def test_a_stopped_upgrade_is_run_again():
             r = up("b7c9e1f3a5d2"); assert r.returncode != 0 and "lock timeout" in r.stderr, r.stderr[-2000:]
             assert see.execute("select version_num from alembic_version").fetchall() == [("a1c3e5f7b9d2",)]      # the one before it is finished and has let go of users
             busy.rollback()
-            see.execute("alter table users add column email_enc text, add column email_bidx varchar(64)"); good("head")
+            see.execute("alter table users add column email_enc text, add column email_bidx varchar(64)"); good("b3d5f7a9c1e2")
+            see.execute("alter table users add column short_id varchar(5)"); good("head")
             assert see.execute("select count(*) from pg_index where not indisvalid").fetchone()[0] == 0
     finally:
         with psycopg.connect(to("postgres"), autocommit=True) as c: c.execute(f'drop database if exists "{name}" with (force)')
