@@ -56,6 +56,12 @@ const OPTIONAL = { 'NavV2Hubs.tsx': ['ProHub', 'Jobs', 'ServiceOrders'] };
 const inData = new Map();
 for (const f of files) for (const m of read(f).matchAll(/(?<![\w$])['"]?(?:route|screen)['"]?\s*:\s*(['"`])([A-Z][A-Za-z0-9]+)\1/g)) if (!(OPTIONAL[f.split(/[\\/]/).pop()] ?? []).includes(m[2])) inData.set(m[2], f);
 for (const t of inData.keys()) targets.add(t);
+// Screens the server names in notices and pushes (route="X", "route": "X"): a wrong name is a notification that opens nothing.
+// A name in pushOpen's ROUTE_ALIAS counts as the screen it opens. ELSEWHERE: the screen is written in another kept branch (480ee30ce) and joins later; then take it out.
+const ELSEWHERE = ['OrgInvites', 'Chat'];      // Chat: not a notice; the ad's answer, which the app opens by its convId
+const alias = Object.fromEntries([...(existsSync('src/lib/pushOpen.ts') ? block(read('src/lib/pushOpen.ts'), 'ROUTE_ALIAS') : '').matchAll(/([A-Z]\w+): '([A-Z]\w+)'/g)].map(m => [m[1], m[2]]));
+const py = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? py(p) : f.endsWith('.py') ? [p] : []; });
+if (existsSync('../backend/app')) for (const f of py('../backend/app')) for (const m of read(f).matchAll(/(?<![\w$])(?:route=|["']route["']\s*:\s*)f?["']([A-Z][A-Za-z0-9]+)["']/g)) if (!ELSEWHERE.includes(m[1])) targets.add(alias[m[1]] ?? m[1]);
 const badTargets = [...targets].filter(t => !reg.has(t)).sort();
 const badListed = [...listed].filter(t => !reg.has(t)).sort();
 // Web: every listed screen opens from a web link (src/lib/webTarget.ts) unless it is on the reviewed list of screens that
