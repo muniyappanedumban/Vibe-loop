@@ -11,4 +11,8 @@ test('only real screens, never a protected one or a chat', () => {
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/screens/extras/index.ts', import.meta.url), 'utf8');
   for (const n of RESUMABLE) { assert.match(app, new RegExp(`\\b${n}\\b`)); assert.ok(!SENSITIVE.has(n), n); assert.ok(!/Chat|Hush|Pay/.test(n), n); }
 });
+test('every start uses up the old note, also one from a link or on the sign-in screen', () => {
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'); assert.match(app, /then\(u => \{ void reopenLast\(\(\) => !u && !target && initial === root && /);
+  const s = readFileSync(new URL('../src/lib/resumeScreen.ts', import.meta.url), 'utf8'); assert.ok(s.indexOf('removeItem(KEY);\n') < s.indexOf('free()) {') && /finally \{ tried = true; \}/.test(s));
+});
 test('OFF unless the switch is exactly true', () => assert.match(readFileSync(new URL('../src/lib/resumeScreen.ts', import.meta.url), 'utf8'), /resumeScreen === true/));

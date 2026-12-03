@@ -226,7 +226,7 @@ export default function App() {
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     const go = (route: string, params?: any) => { try { (navRef as any).navigate(route, params); } catch {} };
-    Linking.getInitialURL().then(u => { openIncoming(u, go); if (!u && !target && initial === root) void reopenLast(() => navRef.getRootState()?.routes.length === 1, go); }).catch(() => {});
+    Linking.getInitialURL().catch(() => null).then(u => { void reopenLast(() => !u && !target && initial === root && navRef.getRootState()?.routes.length === 1, go); openIncoming(u, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });

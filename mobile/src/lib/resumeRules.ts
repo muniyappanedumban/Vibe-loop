@@ -1,6 +1,6 @@
 // Reopen where you left off (features.resumeScreen, strict OFF): the phone closed the app while someone was creating or changing something.
 // Only screens that open without parameters and hold nobody else's data: no chats, posts, calls, money or sign-in. Pure (test/resumeScreen.test.ts).
-export const RESUMABLE: ReadonlySet<string> = new Set(['NewPost', 'StudioHub', 'JoinClips', 'Drafts', 'EditProfile', 'CreatorHub', 'BusinessCampaignNew', 'MyPlans', 'Wellbeing', 'Settings', 'SettingsHub']);
+export const RESUMABLE: ReadonlySet<string> = new Set(['NewPost', 'StudioHub', 'JoinClips', 'Drafts', 'EditProfile', 'CreatorHub', 'BusinessCampaignNew', 'Wellbeing', 'Settings', 'SettingsHub']);
 export const KEEP_MS = 30 * 60_000;
 export type Left = { account: string; name: string; at: number };
 /** What to remember now; null = forget. A screen that was just reopened is not remembered again, so one that crashes can't come back each time. */

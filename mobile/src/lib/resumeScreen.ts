@@ -13,7 +13,7 @@ const note = () => { const k = on() ? toKeep(last, who(), reopened, Date.now()) 
 export function leftAt(name: string | null) { if (!tried || name === last) return; last = name; if (name !== reopened) reopened = null; note(); }
 AppState.addEventListener('change', s => { if (tried && s === 'background') note(); });   // the half hour counts from leaving the app
 onForgetAccount(() => write(null));
-/** `free` says whether the app still shows its first screen: a link or a notification that opened something goes first. */
+/** `free` says whether the app still shows its first screen: a link or a notification that opened something goes first. Called at every start, also when nothing may open: the old note goes, and remembering begins. */
 export async function reopenLast(free: () => boolean, open: (name: string) => void) {
   if (tried) return; const at = scope();
   try { const raw = await AsyncStorage.getItem(KEY); await AsyncStorage.removeItem(KEY);
