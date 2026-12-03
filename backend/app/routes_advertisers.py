@@ -766,13 +766,16 @@ def verify(aid: str, b: VerifyIn, a: M.User = Depends(FIN), db: Session = Depend
     db.add(M.Notice(user_id=x.owner_id, kind="business", title=f"Business account {b.status}", body=b.note, route="Business"))
     audit(db, a.handle, f"advertiser.{b.status}", f"{aid} {b.note}"); db.commit(); return adv_json(x, db)
 
+MONEY_KEYS = {"budget", "dailyCap", "spent", "remaining", "cpmRate"}
 # Own path: GET /admin/campaigns belongs to notification campaigns (campaigns.py, mounted first), which used to shadow this list.
 @router.get("/admin/ad-campaigns")
-def list_campaigns(status: str | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+def list_campaigns(status: str | None = None, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    from .perms import user_perms
+    money = a.role == "owner" or bool({"finance.read", "moderation.read"} & user_perms(db, a))      # somebody who only reviews ads sees what is advertised, not what is paid
     q = select(A.Campaign).order_by(A.Campaign.at.desc()).limit(500)
     if status: q = q.where(A.Campaign.status == status)
     rows = db.scalars(q).all(); advs = {x.id: x for x in db.scalars(select(A.Advertiser).where(A.Advertiser.id.in_([c.advertiser_id for c in rows] or [""])))}
-    return [{**cmp_json(c, True), "advertiser": advs[c.advertiser_id].business_name if c.advertiser_id in advs else ""} for c in rows]
+    return [{**{k: v for k, v in cmp_json(c, True).items() if money or k not in MONEY_KEYS}, "advertiser": advs[c.advertiser_id].business_name if c.advertiser_id in advs else ""} for c in rows]
 
 @router.get("/admin/campaigns/{cid}/report")
 def admin_report(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):

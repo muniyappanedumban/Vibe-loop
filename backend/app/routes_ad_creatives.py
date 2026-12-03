@@ -412,7 +412,7 @@ def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = De
 
 # ---------------- staff review ----------------
 @router.get("/admin/ads/creatives")
-def review_queue(status: str = Query("pending", pattern="^(draft|pending|approved|rejected)$"), a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+def review_queue(status: str = Query("pending", pattern="^(draft|pending|approved|rejected)$"), a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     rows = db.scalars(select(AdCreative).where(AdCreative.status == status).order_by(AdCreative.at).limit(200)).all()
     out = []
     for x in rows:

@@ -255,7 +255,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   adspricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
-  adsdesk: 'finance.read',
+  adsdesk: 'finance.read|adreview.read',      // either one
   reach: 'marketing.read',
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
