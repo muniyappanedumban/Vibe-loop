@@ -11,7 +11,7 @@ import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
-import { Celebrate } from '../../lib/motion';
+import { Celebrate, Fx, useMotion } from '../../lib/motion';
 import { vbNew, play, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
 
 const SAND = '#E8CF98', SAND2 = '#D9B978', LINE = '#FFFFFF';
@@ -46,6 +46,7 @@ export function GameVolleyball() {
     raf.current = requestAnimationFrame(tick);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on]);
+  const moServe = useMotion('glow.game_volleyball_serve'); const moSpike = useMotion('glow.game_volleyball_spike'); const moPoint = useMotion('glow.game_volleyball_point'); const moWin = useMotion('glow.game_volleyball_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const p = ballAt(s); const mine = canTouch(s, 0); const serving = !s.ball && s.server === 0 && s.winner == null;
   const doShot = (k: Shot) => { const aim = s.pl[2].x + s.pl[3].x > 1 ? 0.12 : 0.88; const n = play(cur.current, k, aim); cur.current = n; setS(n); };
@@ -80,7 +81,7 @@ export function GameVolleyball() {
         <SText x={10} y={H - 12} fill="#5A4420" fontSize={11} fontFamily="sans-serif">{s.ball && s.ball.side === 0 ? `Touches: ${s.touches} of 3` : ''}</SText>
       </Svg>
     </View>
-    <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || 'Move to the ball.'}</Text>
+    <Fx on={moServe} kind="slide" changesOnly trigger={s.ball?.kind === 'serve' ? s.ball.t0 : 0}><Fx on={moSpike} kind="nudge" changesOnly trigger={s.ball?.kind === 'spike' ? s.ball.t0 : 0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || 'Move to the ball.'}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>◀</Text></Pressable>

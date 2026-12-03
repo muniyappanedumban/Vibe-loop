@@ -9,7 +9,7 @@ import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
-import { useReduceMotion, Celebrate } from '../../lib/motion';
+import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { carromNew, placeStriker, shoot, step, settle, moving, playOut, BASE, WALL, POCKET, type Carrom, type Disc } from '../../lib/games16/carrom';
 
 const WOOD = '#E9C48A', WOOD2 = '#D9A75F', FRAME = '#6B3E1F';
@@ -27,6 +27,7 @@ export function GameCarrom() {
   const pan = useRef(PanResponder.create({ onStartShouldSetPanResponder: () => !moving(cur.current), onMoveShouldSetPanResponder: () => !moving(cur.current),
     onPanResponderMove: (_e, g) => { const st = cur.current.discs.find(d => d.kind === 'striker')!; const tx = st.x * size - g.dx, ty = st.y * size - g.dy;   // pull back like a sling: aim is opposite the drag
       const a = Math.atan2(ty - st.y * size, tx - st.x * size); if (Number.isFinite(a) && Math.hypot(g.dx, g.dy) > 8) { setAngle(a); setPower(Math.min(1, Math.hypot(g.dx, g.dy) / (size * 0.35))); } } })).current;
+  const moPocket = useMotion('glow.game_carrom_coin_pocket'); const moQueen = useMotion('glow.game_carrom_queen_cover'); const moFoul = useMotion('glow.game_carrom_foul'); const moTurn = useMotion('glow.game_carrom_turn_change'); const moWin = useMotion('glow.game_carrom_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Carrom.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const fire = () => {
     const shot = shoot(s, angle, power); if (shot === s) return;
@@ -57,7 +58,7 @@ export function GameCarrom() {
           <Circle cx={d.x} cy={d.y} r={d.r * 0.62} fill="none" stroke={d.kind === 'black' ? '#555' : d.kind === 'white' ? '#D8C39C' : '#ffffff88'} strokeWidth={0.003} />{d.kind === 'striker' ? <Circle cx={d.x} cy={d.y} r={d.r * 0.25} fill="#fff" opacity={0.8} /> : null}</G>)}
       </Svg>
     </View>
-    <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? `${names[s.winner]} wins!` : busy ? '…' : s.msg || `${names[s.turn]}: drag back from the board to aim, or use the buttons.`}</Text>
+    <Fx on={moPocket} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moQueen && s.queenBy != null} kind="stamp" changesOnly trigger={s.queenBy}><Fx on={moFoul} kind="wobble" changesOnly trigger={s.fouls[0] + s.fouls[1]}><Fx on={moTurn} kind="slide" changesOnly trigger={s.turn}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? `${names[s.winner]} wins!` : busy ? '…' : s.msg || `${names[s.turn]}: drag back from the board to aim, or use the buttons.`}</Text></Fx></Fx></Fx></Fx></Fx>
     {!busy && s.winner == null ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.sm }}>
         <Chip label="◀ Move" onPress={() => setS(placeStriker(s, striker.x - 0.05))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move ▶")} onPress={() => setS(placeStriker(s, striker.x + 0.05))} />
