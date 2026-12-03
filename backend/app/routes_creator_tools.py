@@ -594,7 +594,7 @@ def review_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_us
     row.value = {"items": [*items, it][-50:]}
     for who, side, other in sorted([(u.id, "asked", rv.id), (rv.id, "asks", u.id)]):
         k = kv_lock(db, "ctool", f"revs:{who}"); v = k.value or {}; k.value = {**v, side: [*(x for x in v.get(side, []) if x != other), other][-200:]}
-    db.add(M.Notice(user_id=rv.id, kind="system", title=f"{u.name or u.handle} asked you to review a Drop", body=it["note"][:120], route="CreatorTools"))
+    db.add(M.Notice(user_id=rv.id, kind="system", title=f"{u.name or u.handle} asked you to review a Drop", body=it["note"][:120], route="CreatorPlan", params={"tab": "reviews"}))
     db.commit(); return it
 
 
@@ -620,7 +620,7 @@ def answer_review(rid: str, b: dict = Body(...), u: M.User = Depends(current_use
     if not x or x["status"] != "open" or not db.get(M.User, author): raise HTTPException(404, "Review not found")
     x["status"] = st; x["reply"] = str(b.get("note", "")).strip()[:1000]; x["answeredAt"] = M.now_ms()
     row.value = {"items": items}
-    db.add(M.Notice(user_id=author, kind="system", title="Your Drop was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorTools"))
+    db.add(M.Notice(user_id=author, kind="system", title="Your Drop was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorPlan", params={"tab": "reviews"}))
     db.commit(); return x
 
 
@@ -767,7 +767,7 @@ def open_now(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.get("/me/soft-launches")
 def my_soft(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
-    return {"items": [{"postId": r.key[5:], **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("soft:%"))) if (r.value or {}).get("author") == u.id][-100:]}
+    return {"items": [{"postId": r.key[5:], **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.in_(select(literal("soft:") + M.Post.id).where(M.Post.author_id == u.id))))][-100:]}
 
 
 # PRD-121 best opening seconds: your video Drops ranked by engagement, each with its first-3-seconds window (and the
