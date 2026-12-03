@@ -1,8 +1,8 @@
 /* Appeals, audience report, A/B tests and team roles (rules and switches: portalModel.ts). With its switch off, a part asks the server for nothing. */
 import { useState, type FormEvent } from 'react';
-import { api, num, type Campaign } from './api';
+import { api, num, type Campaign, type Creative } from './api';
 import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
-import { ageRows, appealReady, appealText, armText, canStart, latestAppeal, mayChange, portalOn, rolesFor, verdict, type Appeal, type Months, type PORTAL, type Reach, type Test } from './portalModel';
+import { ageRows, appealReady, appealText, armText, canStart, latestAppeal, mayChange, needsWork, portalOn, refusedRows, rolesFor, verdict, type Appeal, type Invalid, type Months, type PORTAL, type Reach, type Test } from './portalModel';
 
 export function usePortal(k: keyof typeof PORTAL): boolean {
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
@@ -19,6 +19,27 @@ function AppealForm({ kind, id }: { kind: 'campaign' | 'creative'; id: string })
     {last?.status === 'open' || !q.data.appealsOn ? null : <form onSubmit={send}>
       <Field label="Tell us why it should be allowed" hint="At least 10 letters. A person reads it."><textarea rows={3} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} required minLength={10} /></Field>
       <FormError err={a.err} /><button className="btn" disabled={a.busy || !appealReady(reason)}>Send appeal</button></form>}</div>;
+}
+
+/** Screen 16: everything of yours that was refused or needs changes, with the reviewer's reason. The appeal form is on the ad itself. */
+export function PolicyCentre() {
+  const cs = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
+  const cr = useLoad(() => api<Creative[] | { items: Creative[] }>('/business/creatives?limit=60').then(r => Array.isArray(r) ? r : r.items), []);
+  const list = (rows: { id: string; name: string; status: string; note?: string | null; href: string }[], none: string) => rows.length ? <ul>{rows.map(r =>
+    <li key={r.id}><a href={r.href}>{r.name}</a>: {r.status === 'rejected' ? 'Rejected' : 'Needs changes'}. {r.note || 'The reviewer left no reason.'}</li>)}</ul> : <p className="muted">{none}</p>;
+  return <section className="page"><h1>Ad policy</h1>
+    <div className="card"><h2>What isn’t allowed</h2><ul>
+      <li>Betting, gambling and online money games are never allowed.</li>
+      <li>Ads for alcohol, dating and high-risk finance are shown to adults only, and our team decides on each one.</li></ul></div>
+    <h2>Campaigns to fix</h2><Gate q={cs}>{all => list(needsWork(all).map(c => ({ id: c.id, name: c.name, status: c.status, note: c.reviewNote, href: `#/campaigns/${c.id}` })), 'No campaign needs a change.')}</Gate>
+    <h2>Creatives to fix</h2><Gate q={cr}>{all => list(needsWork(all).map(c => ({ id: c.id, name: c.title || 'Untitled', status: c.status, note: c.reviewNote, href: '#/library' })), 'None of your newest 60 creatives needs a change.')}</Gate>
+    <p>If something was rejected by mistake, open it to appeal.</p></section>;
+}
+
+/** Screen 11: what the server refused to count. Behind the audience switch, because exact small counts wait for adNumbersFloor. */
+export function NotCharged({ invalid }: { invalid?: Invalid }) {
+  const on = usePortal('audience'), rows = refusedRows(invalid);
+  return on && rows.length ? <div className="card"><h2>Not counted or charged</h2><ul>{rows.map(([why, n], i) => <li key={i}>{why}: {num(n)}</li>)}</ul></div> : null;
 }
 
 export function AudienceReport({ id }: { id: string }) { return usePortal('audience') ? <AudienceCard id={id} /> : null; }

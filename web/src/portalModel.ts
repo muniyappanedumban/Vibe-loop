@@ -10,6 +10,18 @@ export const latestAppeal = (all: Appeal[], kind: string, target: string) => all
 export const appealText = (a: Appeal) => a.status === 'open' ? 'Your appeal is being checked.' : `Your last appeal was decided: ${a.status.replace(/_/g, ' ')}.${a.note ? ` ${a.note}` : ''}`;
 export const appealReady = (reason: string) => reason.trim().length >= 10 && reason.trim().length <= 1000;
 
+// ---------- policy centre (16): ads that were refused or need changes ----------
+export const needsWork = <T extends { status: string }>(all: T[]) => all.filter(x => x.status === 'rejected' || x.status === 'changes');
+
+// ---------- wallet history (11): why money moved, also when it belongs to a campaign ----------
+const MOVED: Record<string, string> = { topup: 'Top-up', spend: 'Ad spend', refund: 'Refund' };
+export const movedText = (kind: string) => Object.hasOwn(MOVED, kind) ? MOVED[kind] : kind.replace(/_/g, ' ');
+
+// ---------- events the server refused (11): never counted, never charged ----------
+export type Invalid = { total: number | null; byReason: Record<string, number> };
+const WHY: Record<string, string> = { token: 'No valid view', inactive: 'Campaign wasn’t running', session_cap: 'Shown too often in one visit', no_impression: 'Ad wasn’t seen first', no_view: 'Ad wasn’t watched first', duplicate: 'Counted already', daily_cap: 'Daily budget was used up' };
+export const refusedRows = (v: Invalid | undefined): [string, number][] => Object.entries(v?.byReason ?? {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => [Object.hasOwn(WHY, k) ? WHY[k] : 'Other', n]);
+
 // ---------- audience (GET /business/campaigns/{id}/audience, /measurement) ----------
 export type Reach = { reach: number | string; byAge: Record<string, number | string>; note: string };
 export type Months = { conversionsByMonth: { month: string; people: number | string }[]; conversionsNote: string };

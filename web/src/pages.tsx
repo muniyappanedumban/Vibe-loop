@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
 import { GoogleSignIn } from './googleSignIn';
 import { Icon } from './icons';
 import { defaultName } from './optional';
@@ -10,7 +10,8 @@ import { leadRow } from './csv';
 import { StudioCreatives } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
-import { AppealBox, AudienceReport } from './portal';
+import { AppealBox, AudienceReport, NotCharged } from './portal';
+import { movedText } from './portalModel';
 import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
@@ -552,6 +553,12 @@ export function CampaignEdit({ id, adv }: { id: string; adv: Advertiser }) {
     : <section data-mscreen="CampaignEdit" className="page"><Empty title="This campaign can’t be edited">Only drafts or campaigns sent back for changes can be edited. Pause it, or create a new one.</Empty></section>}</Gate>;
 }
 
+/** Screen 14: the report counts live, so its age is the time it was loaded. */
+function Fresh({ of, reload }: { of: unknown; reload: () => void }) {
+  const at = useMemo(() => Date.now(), [of]);      // eslint-disable-line react-hooks/exhaustive-deps
+  return <p className="muted small">Numbers as of {when(at)}. <button className="btn btn--link" onClick={reload}>Update</button></p>;
+}
+
 export function CampaignDetail({ id }: { id: string }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
   const a = useAction();
@@ -587,6 +594,7 @@ export function CampaignDetail({ id }: { id: string }) {
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         <DeliveryCard id={c.id} />
         <AudienceReport id={c.id} />
+        <NotCharged invalid={c.invalid} />
         <OutcomeBilling c={c} />{/* R135 §8: only while features.adsOutcomeBilling is on */}
         <h2>By day (IST)</h2>
         {c.byDay.length ? (<>
@@ -599,6 +607,7 @@ export function CampaignDetail({ id }: { id: string }) {
           <button className="btn" onClick={() => printPdf(`Campaign report: ${c.name}`, dailyRows(c.byDay), 'By day (IST)')}>PDF</button>
         </>) : c.impressions === null && mayHaveRun(c) ? <Empty title="No days to show">Days with too few viewers aren’t shown. What you spent is above.</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         <p className="muted small">{c.metricsNote}</p>
+        <Fresh of={c} reload={q.reload} />
         <Creatives campaign={c} />
         <Versions id={c.id} />
         <h2>Settings</h2>
@@ -856,8 +865,8 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <h2>Wallet history</h2>
       {adv.walletHistory?.length ? (
         <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Note</th></tr></thead>
-          <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td>{when(e.at)}</td><td>{e.kind}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
-            <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>campaign</a> : e.note || '—'}</td></tr>)}</tbody></table></div>
+          <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td>{when(e.at)}</td><td>{movedText(e.kind)}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
+            <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>Campaign</a> : null}{e.campaignId && e.note ? ': ' : null}{e.note || (e.campaignId ? null : '—')}</td></tr>)}</tbody></table></div>
       ) : <Empty title="No wallet activity yet" />}
       <button className="btn btn--link" onClick={refresh}>Refresh balance</button>
       <Refunds adv={adv} />
