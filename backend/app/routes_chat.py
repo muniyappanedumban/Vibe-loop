@@ -1031,10 +1031,10 @@ def town_json(db: Session, t: M.Town, u: M.User) -> dict:
 def new_code() -> str: return secrets.token_urlsafe(6).replace("-", "x").replace("_", "y").upper()
 
 @router.get("/towns")
-def list_towns(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Open towns + towns I belong to, ≤100 per page (offset paging)."""
-    mine = select(M.TownMember.town_id).where(M.TownMember.user_id == u.id)
-    q = select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at, M.Town.id)  # noqa: E712
+def list_towns(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), mine: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Open towns + towns I belong to, ≤100 per page (offset paging). mine=1: only towns I run (owner or admin)."""
+    my = select(M.TownMember.town_id).where(M.TownMember.user_id == u.id)
+    q = select(M.Town).where(M.Town.suspended == False, M.Town.id.in_(my.where(M.TownMember.role.in_(("owner", "admin")))) if mine else or_(M.Town.open == True, M.Town.id.in_(my))).order_by(M.Town.at, M.Town.id)  # noqa: E712
     return [town_json(db, t, u) for t in db.scalars(q.offset(offset).limit(min(limit, 100)))]
 
 class TownIn(BaseModel):

@@ -8,6 +8,7 @@ import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
 import { formState } from './formState';
+import { inviteResult, type InviteCounts, type InviteSent } from './formInvites';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
@@ -43,7 +44,7 @@ export function Audiences() {
 }
 
 // ---------------- OneForm lead forms (#269) ----------------
-type Form = { id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null; targetCount?: number | null; refused?: string | null };
+type Form = { join?: { kind: 'group' | 'town'; refId: string } | null; id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null; targetCount?: number | null; refused?: string | null };
 type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
 const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest', 'feedback', 'hiring', 'client_vendor', 'business_meeting', 'app_promotion'];
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
@@ -61,16 +62,17 @@ export function LeadForms() {
           <tbody>{forms.map(f => <tr key={f.id}><td><b>{f.name}</b><div className="muted small">{f.purpose} · v{f.version}</div></td><td>{(() => { const st = formState(f, Date.now()); return <><span className={`pill pill--${st.tone}`}>{st.label}</span>{st.why ? <div className="muted small">{st.why}</div> : null}</>; })()}</td><td>{f.responses ?? 0}</td>
             <td><button className="btn btn--link" onClick={() => setOpen(open === f.id ? null : f.id)}>{open === f.id ? 'Hide' : 'Open'}</button></td></tr>)}</tbody></table></div>
           : <Empty title="No forms yet">Create one to collect consented enquiries.</Empty>}</Gate>
-      {open && <FormInbox id={open} />}
+      {open && <FormInbox key={open} id={open} />}
+      {open && q.data?.find(f => f.id === open)?.join && <FormInvites key={`i${open}`} id={open} />}
     </section>
   );
 }
 
 function FormBuilder({ done }: { done: () => void }) {
   const [f, setF] = useState({ name: '', purpose: '', template: 'local_service', fields: ['name', 'phone'] as string[], consent: '', retentionDays: 90 });
-  const a = useAction();
+  const a = useAction(); const hoods = useLoad(() => api<{ id: string; name: string }[]>('/towns?mine=true'), []); const [hood, setHood] = useState('');
   return (
-    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose) } }); done(); }); }}>
+    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: { ...f, join: hood ? { kind: 'town', refId: hood } : null, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose) } }); done(); }); }}>
       <div className="grid2">
         <Field label="Form name" hint="Optional. Left empty, it's named after the purpose."><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} maxLength={80} /></Field>
         <Field label="Template"><select value={f.template} onChange={e => setF({ ...f, template: e.target.value })}>{TEMPLATES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}</select></Field>
@@ -80,6 +82,7 @@ function FormBuilder({ done }: { done: () => void }) {
         {STD.map(x => <label key={x} className="check"><input type="checkbox" checked={f.fields.includes(x)} onChange={e => setF({ ...f, fields: e.target.checked ? [...f.fields, x] : f.fields.filter(y => y !== x) })} /> {x}</label>)}</fieldset>
       <Field label="Consent text *" hint="Name your business, the purpose and how long you keep answers."><textarea value={f.consent} onChange={e => setF({ ...f, consent: e.target.value })} required minLength={10} maxLength={500} rows={2} /></Field>
       <Field label="Keep answers for (days)"><input type="number" min={7} max={365} value={f.retentionDays} onChange={e => setF({ ...f, retentionDays: Number(e.target.value) || 90 })} /></Field>
+      {!!hoods.data?.length && <Field label="Hood people can join" hint="Optional. People choose to join themselves. Later you can invite those who agreed to be contacted."><select value={hood} onChange={e => setHood(e.target.value)}><option value="">None</option>{hoods.data.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select></Field>}
       <FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy || !f.fields.length}>{a.busy ? 'Saving…' : 'Create form'}</button>
     </form>
   );
@@ -101,6 +104,21 @@ function FormInbox({ id }: { id: string }) {
         <tbody>{rs.map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
           <td><select value={r.status} onChange={e => triage(r.id, e.target.value)} aria-label="Status">{['new', 'contacted', 'qualified', 'converted', 'invalid'].map(s => <option key={s} value={s}>{s}</option>)}</select></td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
         : <Empty title="No responses yet" />}</Gate>
+    </div>
+  );
+}
+
+/** Invite the people who answered to the form's group or Hood. Nobody is added unless they accept in the app. */
+function FormInvites({ id }: { id: string }) {
+  const q = useLoad(() => api<InviteCounts>(`/lead-forms/${id}/invites`), [id]); const a = useAction(); const [msg, setMsg] = useState('');
+  return (
+    <div data-mscreen="FormInvites" className="card">
+      <h2 style={{ marginTop: 0 }}>Invitations</h2>
+      <p className="muted small">Invites people who answered, use VibeLoop and agreed to be contacted. They join only if they accept. An invitation lasts 7 days.</p>
+      <Gate q={q}>{c => <><p>{c.pending} waiting · {c.accepted} joined · {c.declined} declined · {c.expired} expired · {c.revoked} cancelled{c.failed ? ` · ${c.failed} couldn’t join` : ''}</p>
+        <div className="row"><button className="btn btn--primary" disabled={a.busy} onClick={() => a.run(async () => { setMsg(''); setMsg(inviteResult(await api<InviteSent>(`/lead-forms/${id}/invites`, { method: 'POST', body: { all: true } }))); q.reload(); })}>Invite everyone who agreed</button>
+          {c.pending > 0 && <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Cancel all waiting invitations?')) a.run(async () => { setMsg(''); await api(`/lead-forms/${id}/invites`, { method: 'DELETE' }); q.reload(); }); }}>Cancel waiting invitations</button>}</div></>}</Gate>
+      {msg && <p className="small" role="status">{msg}</p>}<FormError err={a.err} />
     </div>
   );
 }

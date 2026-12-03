@@ -219,3 +219,5 @@ import { Trails, TrailView, TrailNew } from '../Trails';
 import { Premieres, PremiereView } from '../Premieres';
 import { TimeBox, DiscoveryReset, LoopPulse, DailyDigest } from '../GlowDiscovery';
 Object.assign(ADDON_SCREENS, { Asks, Trails, TrailView, TrailNew, Premieres, PremiereView, TimeBox, DiscoveryReset, LoopPulse, DailyDigest });
+import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events and rules (audit A HD2/HD4/HD5), strict OFF
+Object.assign(ADDON_SCREENS, { HoodEvents });

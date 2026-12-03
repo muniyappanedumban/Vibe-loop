@@ -5,7 +5,7 @@ export const SECTION_SWITCH: Record<string, string> = {
   CallLinks: 'callLinks', CallLinkOpen: 'callLinks', GroupInvites: 'groupInvites', QrJoin: 'groupInvites', CollabRequests: 'collabRequests',
   CreateHub: 'createHub', CreatorTools: 'creatorTools', Duet: 'duets', FeedPrefs: 'feedPrefs', IconKit: 'iconKit', IconKitScreen: 'iconKit',
   LeadFormFill: 'leadForms', Library: 'library', LiveRoom: 'live', Live: 'live', Loops: 'loops', Nearby: 'nearby', Orbit: 'nearby',
-  PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
+  HoodEvents: 'hoodPlus', PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
   GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiries', BrandEnquiries: 'brandEnquiries', Features: 'catalog',
   Earnings: 'earn', Stash: 'earn', BackstagePass: 'earn', Props: 'earn', CashFlow: 'earn', CreatorInsights: 'insights', Vault: 'keepers',
   Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
@@ -16,7 +16,7 @@ export const SECTION_SWITCH: Record<string, string> = {
 export const SWITCH_NOT_WIRED: string[] = [];  // Explore tab: navItems in lib/config.ts reads features.discover
 export const NEVER_SWITCHED = ['SignIn', 'Onboarding', 'Account', 'Security', 'Privacy', 'MutedAndBlocked', 'Payments', 'Payouts', 'PayoutDetails', 'SupportTickets', 'MeSections', 'FollowList', 'PrivacyDashboard', 'Copyright', 'CopyrightReport', 'Wellbeing', 'Payments', 'PaymentResult'];
 /** Off unless the admin turns them on (owner: location is admin-only), also with an old or missing config. */
-export const DEFAULT_OFF = ['nearby'];
+export const DEFAULT_OFF = ['nearby', 'hoodPlus'];
 /** First release (owner 30 Nov): 18+, NO ads, NO payments. Ads and money screens are opt-in: unreachable unless the
  *  server explicitly sends every listed feature as true (same rule as useMoney). Own payment history (Payments) and
  *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. So do statements and bought
