@@ -1,6 +1,7 @@
 // Renders a photo or video with its Darkroom edit (size/crop, rotate, flip, filter, light) without touching the file.
 // Used by the editor preview, the media tray, feed cards and post detail, so everyone sees the same frame.
 import React, { useState } from 'react';
+import { clipSource } from '../lib/showUrl';
 import { View, Image, StyleSheet, ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
@@ -10,7 +11,7 @@ import { SlowZoom } from './SlowZoom';
 
 
 function Vid({ uri, play }: { uri: string; play?: boolean }) {
-  const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; if (play) p.play(); });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = true; if (play) p.play(); });
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="fill" nativeControls={false} />;
 }
 

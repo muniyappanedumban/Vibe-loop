@@ -85,7 +85,7 @@ export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size = 42
 export const faceR = (size: number) => size * (eleven()?.face ?? (eleven() ? 0.5 : 0.36));
 export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { name: string; h?: number; size?: number; ring?: boolean; online?: boolean; uri?: string | null }) {
   const r = faceR(size);
-  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: picture(uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri, size) }} style={{ flex: 1, borderRadius: r, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
+  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: r, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
   return (
     <View style={{ width: size, height: size }}>
       <LinearGradient colors={[hue(h, 40, 58), hue(h + 30, 36, 42)]} style={{ flex: 1, borderRadius: r, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }}>
@@ -133,6 +133,11 @@ export function CToggle({ value, onChange, label }: { value: boolean; onChange: 
       <View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} />
     </Pressable>
   );
+}
+/** A switch with its words on the screen (see ToggleRow in components/UI). */
+export function CToggleRow({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, marginVertical: 2 }}>
+    <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={{ color: CC.ink, fontWeight: '600' }}>{label}</Text></Pressable><CToggle value={value} onChange={onChange} label={label} /></View>;
 }
 export function CInput(p: TextInputProps & { label?: string }) {
   return (

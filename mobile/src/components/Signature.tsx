@@ -17,6 +17,7 @@ import { useVoiceRecorder, VoicePlayer } from '../chat/VoiceNote';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { ago } from '../lib/util';
 import { absUrl } from '../chat/media';
+import { clipSource } from '../lib/showUrl';
 
 // ---------- Streamdial ----------
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -109,7 +110,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
 
 // ---------- Canvas audio layer ----------
 export function CanvasAudio({ url, title }: { url: string; title?: string }) {
-  const player = useAudioPlayer(absUrl(url)); const st = useAudioPlayerStatus(player);
+  const player = useAudioPlayer(clipSource(absUrl(url))); const st = useAudioPlayerStatus(player);
   const pct = st.duration ? Math.min(100, (st.currentTime / st.duration) * 100) : 0;
   return (
     <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause Canvas audio' : 'Play Canvas audio'}

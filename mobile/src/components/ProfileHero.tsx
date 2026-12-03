@@ -1,6 +1,7 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
 import { Seals } from './Seals';
+import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
 import { MotionArt } from './MotionArt';
 import { RipplePress, Shine, Settle, Drop, Mo } from '../lib/motionKit';
@@ -12,18 +13,17 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { ProfileSong, type Song } from './ProfileSong';
 import { C, S, T, VIVID } from '../theme/tokens';
 import { Avatar, StatStrip, Tag } from './UI';
-import { useSession } from '../lib/api';
 import { lexText } from '../lib/lexicon';
 import { design, partOf } from '../theme/designs';
 import { isDark } from '../theme/appearance';
 import { profileLook, avatarLook } from '../theme/designLook';
 import { coverColours, nameFont, type ProfileTheme } from '../lib/profileTheme';
 
-const abs = (u?: string | null) => (!u ? null : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+const abs = (u?: string | null) => showUrl(u);
 const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
 
 function CoverVideo({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; p.play(); });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = true; p.play(); });
   const nav = React.useContext(NavigationContext);   // stops behind another screen or in the background
   React.useEffect(() => {
     const set = () => { try { if (AppState.currentState !== 'background' && (nav?.isFocused() ?? true)) player.play(); else player.pause(); } catch {} };

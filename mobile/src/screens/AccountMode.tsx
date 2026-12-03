@@ -6,7 +6,7 @@ import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Row, Section, Toggle, Field, LoadError, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Row, Section, ToggleRow, Field, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
@@ -62,8 +62,8 @@ export function AccountMode({ navigation }: any) {
         <Section title={$t("app.screens.AccountMode.notifications", "Notifications")}>{(am.mode === 'general' ? ['personal'] as const : ['personal', 'work'] as const).map(ctx => (
           <Card key={ctx} style={{ marginBottom: 8 }}>
             <Text style={[T.h3, { marginBottom: 6 }]}>{ctx === 'work' ? 'Work' : 'Personal'}</Text>
-            <Toggle label={$t("app.screens.AccountMode.push_notifications", "Push notifications")} value={!!am.notifications[ctx]?.push} onChange={v => setScope(ctx, 'push', v)} />
-            <Toggle label={$t("app.screens.AccountMode.email", "Email")} value={!!am.notifications[ctx]?.email} onChange={v => setScope(ctx, 'email', v)} />
+            <ToggleRow label={$t("app.screens.AccountMode.push_notifications", "Push notifications")} value={!!am.notifications[ctx]?.push} onChange={v => setScope(ctx, 'push', v)} />
+            <ToggleRow label={$t("app.screens.AccountMode.email", "Email")} value={!!am.notifications[ctx]?.email} onChange={v => setScope(ctx, 'email', v)} />
             {ctx === 'work' && am.notifications.work?.quietHours ? <Text style={T.small}>{$t("app.screens.AccountMode.quiet_hours", "Quiet hours:")} {am.notifications.work.quietHours}</Text> : null}
           </Card>))}</Section>
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.AccountMode.moving_to_a_mode_with_more_access_asks_y", "Moving to a mode with more access asks you to confirm it's you.")}</Text>

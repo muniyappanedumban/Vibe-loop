@@ -1,6 +1,7 @@
 // Community Premiere (audit B/59; server: glow_premiere.py): a public video everybody watches at the same second. The server says where the
 // video is; the phone asks again every 15 seconds while the screen is open. Switch: features.communityPremiere (off).
 import { t as $t } from '../lib/config';
+import { clipSource } from '../lib/showUrl';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -39,7 +40,7 @@ export function Premieres({ navigation }: any) {
 }
 
 function Together({ uri, at, playing }: { uri: string; at: { sec: number; got: number }; playing: boolean }) {
-  const player = useVideoPlayer(uri, p => { p.loop = false; });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; });
   useEffect(() => { try { const to = jumpTo(player.currentTime, at.sec + (Date.now() - at.got) / 1000); if (to !== null) player.currentTime = to; if (playing) player.play(); else player.pause(); } catch { /* the player is gone */ } }, [at, playing, player]);
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />;
 }

@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { reading } from './pulled';
+import { noteViews } from './mediaView';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -140,6 +141,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     const data = await r.json().catch(() => ({}));
     if (r.ok && renewsSession(method, path)) await keepRenewed({ has: id => useSession.getState().accounts.some(a => a.id === id), active: () => useSession.getState().activeId, set: secure.set, use: t => useSession.setState({ token: t }) }, callerId, data);
     if (gone()) throw changed();
+    if (r.ok) try { noteViews(data, callerId); } catch { /* never in the way of the answer */ }
     if (r.status === 423) { try { require('../../App').navRef?.navigate?.('PrivateUnlock'); } catch { /* not mounted yet */ } }  // locked private chat
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });

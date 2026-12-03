@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { clipSource } from '../lib/showUrl';
 import { FixedFooter, FooterHost } from '../components/UI';
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
 import { lensOf } from '../lib/config';
@@ -99,7 +100,7 @@ function WatchPartyScreen({ navigation, route }: any) {
 /** Video whose play/pause/seek are mirrored to the party. Remote updates call ref.apply(state). */
 const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser }: { uri: string; initial: any; onUser: (playing: boolean, pos: number) => void }, ref) {
   const { useVideoPlayer, VideoView } = require('expo-video');
-  const player = useVideoPlayer(uri, (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); });
+  const player = useVideoPlayer(clipSource(uri), (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); });
   const applying = useRef(false);
   React.useImperativeHandle(ref, () => ({ apply: (s: any) => {
     applying.current = true;

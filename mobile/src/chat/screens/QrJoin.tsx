@@ -5,7 +5,7 @@ import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { Ev } from '../../lib/motionEvent';
 import { View, Text, Platform } from 'react-native';
-import { CScreen, CHeader, CCard, CBtn, CInput, CToggle, useCToast, ct } from '../ui';
+import { CScreen, CHeader, CCard, CBtn, CInput, CToggleRow, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
 import { pastedLink } from '../../lib/pastedLink';
@@ -44,7 +44,7 @@ export function QrJoin({ navigation, route }: any) {
           <Ev motionKey="hush.scanner" kind="pop"><Text style={ct.h3}>{pv.target.name}</Text></Ev>
           <Text style={[ct.small, { marginTop: 4 }]}>{pv.target.kind === 'group' ? `Hush group · ${pv.target.members} members` : 'Hood'}{pv.target.purpose ? ` · ${pv.target.purpose}` : ''}</Text>
           <Text style={[ct.small, { marginTop: 8 }]}>{pv.alreadyMember ? "You're already in." : pv.kind === 'join' ? 'This code adds you straight away.' : 'This code asks an admin to let you in.'}</Text>
-          {pv.target.rules && pv.kind === 'join' ? <CToggle label={$t("app.chat.screens.QrJoin.i_accept_the_hood_rules", "I accept the Hood rules")} value={rules} onChange={setRules} /> : null}
+          {pv.target.rules && pv.kind === 'join' ? <CToggleRow label={$t("app.chat.screens.QrJoin.i_accept_the_hood_rules", "I accept the Hood rules")} value={rules} onChange={setRules} /> : null}
           {pv.kind === 'request' ? <CInput label={$t("app.chat.screens.QrJoin.note_for_the_admins_optional", "Note for the admins (optional)")} value={note} onChangeText={setNote} maxLength={200} /> : null}
           {!pv.alreadyMember ? <CBtn title={busy ? 'Working…' : pv.kind === 'join' ? 'Join' : 'Ask to join'} disabled={busy || (!!pv.target.rules && pv.kind === 'join' && !rules)} onPress={go} /> : null}
         </CCard>)}

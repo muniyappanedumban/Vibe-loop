@@ -1,6 +1,7 @@
 // 360° photos and videos (R154, admin switch view360): turn the picture with a finger. The browser draws a real sphere; on phones the same
 // picture turns as a wide strip that never ends. Nothing is fetched for it until the switch is on and the picture is a full turn.
 import { t as $t } from '../lib/config';
+import { clipSource } from '../lib/showUrl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,7 +62,7 @@ function Strip(p: P) {
 }
 /** A phone can't show one video twice, so it stops at the two edges. */
 function VideoStrip(p: P) {
-  const { h, w } = size(p); const player = useVideoPlayer(p.uri, v => { v.loop = true; v.play(); }); const x = -Math.min(w - p.W, Math.max(0, (((p.yaw + 180) % 360) / 360) * (w - p.W)));
+  const { h, w } = size(p); const player = useVideoPlayer(clipSource(p.uri), v => { v.loop = true; v.play(); }); const x = -Math.min(w - p.W, Math.max(0, (((p.yaw + 180) % 360) / 360) * (w - p.W)));
   return <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, transform: [{ translateX: x }, { translateY: top(p, h) }] }}><VideoView player={player} style={{ width: w, height: h }} contentFit="fill" nativeControls={false} surfaceType="textureView" /></View>;
 }
 

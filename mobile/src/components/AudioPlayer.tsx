@@ -1,19 +1,19 @@
 // Inline audio player for audio posts, sound pages and previews (expo-audio). Relative /media URLs are resolved
 // against the signed-in API. Speed 1× / 1.5× / 2×.
 import { t as $t } from '../lib/config';
+import { clipSource, showUrl } from '../lib/showUrl';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { ensurePlaybackMode } from '../lib/sound';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { C } from '../theme/tokens';
 import { Icon } from './Icon';
-import { useSession } from '../lib/api';
 import { useCovered } from './VaultGate';
 
-export const mediaUri = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+export const mediaUri = (u: string) => showUrl(u) ?? u;
 
 export function AudioPlayer({ url, title, sub, durationSec, dark, start }: { url: string; title?: string; sub?: string; durationSec?: number; dark?: boolean; start?: boolean }) {
-  const player = useAudioPlayer(mediaUri(url)); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
+  const player = useAudioPlayer(clipSource(mediaUri(url))); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
   const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
   const dur = st.duration || durationSec || 0; const pct = dur ? Math.min(100, ((st.currentTime || 0) / dur) * 100) : 0;

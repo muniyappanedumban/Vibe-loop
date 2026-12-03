@@ -6,7 +6,7 @@ import { saver } from '../lib/saver';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Row, Section, Toggle, Field, LoadError, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Row, Section, ToggleRow, Field, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { FeedDiscovery } from '../components/FeedDiscovery';
@@ -53,7 +53,7 @@ export function FeedPrefs({ navigation }: any) {
               <Text style={[T.body, { marginBottom: 6 }]}>{label}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => saveDial({ ...dial, [k]: l.v })} />)}</View>
             </View>))}
-          <Toggle label={$t("app.screens.FeedPrefs.show_boosted_posts", "Show boosted posts")} value={dial.boosts} onChange={v => saveDial({ ...dial, boosts: v })} />
+          <ToggleRow label={$t("app.screens.FeedPrefs.show_boosted_posts", "Show boosted posts")} value={dial.boosts} onChange={v => saveDial({ ...dial, boosts: v })} />
         </Card></Section>
         <Section title={`Your interests (${mine.length}/10)`}><Card>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(catalog.length ? catalog : mine).map(x => <Chip key={x} label={x} active={mine.includes(x)} onPress={() => toggleInterest(x)} />)}</View>
@@ -73,8 +73,8 @@ export function FeedPrefs({ navigation }: any) {
         </Card></Section> : null}
         <FeedDiscovery fail={no} />
         {pz ? <Section title={$t("app.screens.FeedPrefs.personalisation", "Personalisation")}><Card>
-          <Toggle label={$t("app.screens.FeedPrefs.use_my_activity_to_rank_what_i_see", "Use my activity to rank what I see")} value={pz.activity} onChange={v => savePz({ ...pz, activity: v })} />
-          <Toggle label={$t("app.screens.FeedPrefs.let_hush_and_glow_share_interests", "Let Hush and Glow share interests")} value={pz.crossModule} onChange={v => savePz({ ...pz, crossModule: v })} />
+          <ToggleRow label={$t("app.screens.FeedPrefs.use_my_activity_to_rank_what_i_see", "Use my activity to rank what I see")} value={pz.activity} onChange={v => savePz({ ...pz, activity: v })} />
+          <ToggleRow label={$t("app.screens.FeedPrefs.let_hush_and_glow_share_interests", "Let Hush and Glow share interests")} value={pz.crossModule} onChange={v => savePz({ ...pz, crossModule: v })} />
         </Card></Section> : null}
         <Section title={$t("app.screens.FeedPrefs.search_history", "Search history")}><Card>
           <Text style={T.small}>{hist.length ? `${hist.length} recent searches are kept to suggest results.` : 'No search history.'}</Text>

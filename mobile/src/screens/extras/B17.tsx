@@ -12,6 +12,7 @@ import { call, ApiError } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
+import { askAgainIn, callLine, helpLine, helpLost, isOld, stillOut, words } from '../../lib/helpCall';
 import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -31,20 +32,25 @@ const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'shor
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
-  const act = (method: string, path: string, body?: any, ok?: string) => { setBusy(true);
-    return call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); return null; }).finally(() => setBusy(false)); };
+  const act = (method: string, path: string, body?: any, ok?: string, bad?: (e: any) => string) => { setBusy(true);
+    return call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(bad ? bad(e) : e.message, 'err'); if (bad) reload(); return null; }).finally(() => setBusy(false)); };
   return { busy, act };
 }
 
 // ---------------- Silent Check ----------------
-type Check = { id: string; asker: U; target: U; answer: 'ok' | 'not_now' | 'need_help' | null; note: string; answeredAt: number | null; at: number; mine: boolean; forMe: boolean; alerted: number };
+words($t);
+type Check = { id: string; asker: U; target: U; answer: 'ok' | 'not_now' | 'need_help' | null; note: string; answeredAt: number | null; at: number; mine: boolean; forMe: boolean; alerted: number; sent?: number | null };
 type Silent = { friends: U[]; helpers: U[]; incoming: Check[]; sent: Check[]; alerts: Check[]; leftToday: number; maxHelpers: number };
 const ANS: Record<string, { label: string; color: string }> = { ok: { label: 'I’m ok', color: C.money }, not_now: { label: 'Not now', color: '#C9A400' }, need_help: { label: 'Need help', color: '#E5484D' } };
 export function SilentCheck() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Silent>('/addons/b17/silent'); const { busy, act } = useAct(reload, show);
   const [note, setNote] = useState<Record<string, string>>({}); const [editHelpers, setEditHelpers] = useState<string[] | null>(null);
-  const reply = (c: Check, answer: string) => act('POST', `/addons/b17/silent/${c.id}/reply`, { answer, note: (note[c.id] ?? '').trim() },
-    answer === 'need_help' ? 'Your helpers were alerted' : 'Answer sent');
+  // A call for help is asked about again as long as the page is open: how far it was sent changes; a failed question changes nothing.
+  const out = stillOut(d?.incoming); useFocusEffect(useCallback(() => { if (!out) return; let n = 0, t: any; const next = () => { t = setTimeout(() => { reload(); next(); }, askAgainIn(n++)); }; next(); return () => clearTimeout(t); }, [out, reload]));
+  const [lost, setLost] = useState<{ id: string; say: string } | null>(null);
+  const reply = (c: Check, answer: string) => { const body = { answer, note: (note[c.id] ?? '').trim() };
+    if (answer !== 'need_help') return act('POST', `/addons/b17/silent/${c.id}/reply`, body, $t("app.screens.extras.B17.answer_sent", "Answer sent"));
+    setLost(null); return act('POST', `/addons/b17/silent/${c.id}/reply`, body, `${$t("app.screens.extras.B17.help_on_way", "Your call for help is on its way.")} ${callLine()}`, e => { const say = helpLost(e); setLost({ id: c.id, say }); return say; }); };
   const toggleHelper = (id: string) => setEditHelpers(h => h ? (h.includes(id) ? h.filter(x => x !== id) : [...h, id]) : h);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B17.silent_check", "Silent Check")} sub={$t("app.screens.extras.B17.ask_a_friend_are_you_ok_they_answer_with", "Ask a friend “are you ok?” — they answer with one tap")} />
@@ -63,7 +69,8 @@ export function SilentCheck() {
               {(['ok', 'not_now', 'need_help'] as const).filter(a => a !== c.answer).map(a =>
                 <Btn key={a} small kind={a === 'need_help' ? 'danger' : a === 'ok' ? 'prism' : 'ghost'} title={ANS[a].label} disabled={busy} onPress={() => reply(c, a)} />)}
             </View>
-          </> : <View style={{ marginTop: 8 }}><Tag label={$t("app.screens.extras.B17.helpers_alerted", "HELPERS ALERTED")} color="#E5484D" /></View>}
+          </> : <View style={{ marginTop: 8 }} accessibilityLiveRegion="polite"><Tag label={$t("app.screens.extras.B17.you_asked", "YOU ASKED FOR HELP")} color="#E5484D" />{isOld(c) ? null : <Text style={[T.body, { marginTop: 6 }]}>{helpLine(c)}</Text>}{err ? <Text style={[T.small, { color: C.danger }]}>{$t("app.screens.extras.B17.not_fresh", "This couldn’t be refreshed.")} {callLine()}</Text> : null}</View>}
+          {lost?.id === c.id && c.answer !== 'need_help' ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: 6 }]}>{lost.say}</Text> : null}
         </Card>)}
       </Section>
       <Section title={`Check on a friend · ${d.leftToday} left today`}>
