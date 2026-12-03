@@ -20,7 +20,7 @@ test('a blocked person is never drawn and leaves no hole; the caught-up line mov
 });
 test('a Drop with something to press inside keeps the full card, alone', () => {
   for (const p of [{ poll: {} }, { boosted: true }, { kind: 'question' }, { kind: 'audio' }, { edit: { duetOf: 'x' } }, { canvas: { products: [1] } }, { canvas: { stickers: [1] } }, { canvas: { dual: true } }]) assert.equal(needsCard({ id: 'a', ...p } as any), true);
-  const l = ids(5); l[2].poll = {}; const b = blocksOf('raga', l, null, none); const c = b.find(x => x.card)!; assert.deepEqual(c.posts.map(p => p.id), ['p2']);
+  const l = ids(5); l[2].poll = {}; const b = blocksOf('raga', l, null, none); const c = b.find(x => x.card)!; assert.deepEqual(c.posts.map(p => p.id), ['p2']); assert.deepEqual(b.flatMap(x => x.posts.map(p => p.id)), ['p0', 'p1', 'p3', 'p4', 'p2']);   // after the shelf it was met in
 });
 test('the eleven are laid out differently, not only coloured differently', () => {
   const src = fs.readFileSync(path.join(import.meta.dirname, '../src/components/ElevenFeed.tsx'), 'utf8'); const bar = fs.readFileSync(path.join(import.meta.dirname, '../src/navigation/ElevenBar.tsx'), 'utf8');

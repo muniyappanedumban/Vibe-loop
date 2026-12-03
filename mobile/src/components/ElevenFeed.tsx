@@ -108,7 +108,7 @@ const Loop = ({ b, w, c, big, show }: One) => { const [at, setAt] = React.useSta
   const knob = (by: number, l: string) => <Pressable onPress={() => turn(by)} disabled={n < 2} accessibilityRole="button" accessibilityLabel={l} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center', opacity: n < 2 ? 0.4 : 1 }}><View style={{ transform: [{ scaleX: by }] }}><Icon name="chevron" size={22} color={inkOn(C.violet)} /></View></Pressable>;
   return <View style={{ marginBottom: 36 }} {...pan.panHandlers}>
     {[2, 1].map(k => (n > k ? <View key={k} pointerEvents="none" style={{ position: 'absolute', top: 0, left: k * 16, right: k * 16, height: h + 18, borderRadius: 44, transform: [{ translateY: k * 12 }], backgroundColor: k === 1 ? C.violet : C.pink, opacity: k === 1 ? 0.55 : 0.35 }} /> : null))}
-    <FadeInUp key={p.id} distance={30}><View style={{ borderRadius: 44, overflow: 'hidden', backgroundColor: C.surface, height: h }}><Tap p={p} nav={c.nav}><Pic p={p} h={h - 112} play={c.play} words={big} /></Tap><View style={{ paddingHorizontal: S.xl, paddingTop: 8 }}><Who p={p} nav={c.nav} size={40} /><Text style={[{ color: C.ink }, big]} numberOfLines={1}>{hasPicture(p) ? p.text : ''}</Text></View></View></FadeInUp>
+    <FadeInUp key={p.id} distance={30}><View style={{ borderRadius: 44, overflow: 'hidden', backgroundColor: C.surface, height: h }}><Tap p={p} nav={c.nav}><Pic p={p} h={h - 96} play={c.play} words={big} /></Tap><View style={{ paddingHorizontal: S.xl, paddingTop: 8 }}><Who p={p} nav={c.nav} size={40} /><Text style={[{ color: C.ink }, big]} numberOfLines={1}>{hasPicture(p) ? p.text : ''}</Text></View></View></FadeInUp>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 48 }}>{knob(-1, $t("app.components.ElevenFeed.previous", "Previous Drop"))}<View style={{ alignItems: 'center' }}><Acts p={p} nav={c.nav} /><Text style={T.small}>{`${i + 1}/${n}`}</Text></View>{knob(1, $t("app.components.ElevenFeed.next", "Next Drop"))}</View></View>; };
 // 9 Yours Truly: a board of blocks, each as big as its place.
 const Yours = ({ b, w, c, big }: One) => { const g = 10; const half = (w - g) / 2; const tall = w * 0.98; const cell = (p: Post, cw: number, h: number) => <View key={p.id} style={{ width: cw, height: h, borderRadius: 20, overflow: 'hidden', backgroundColor: C.surface }}><Tap p={p} nav={c.nav}><Pic p={p} h={h - 50} play={c.play && h === tall} words={big} /></Tap>
@@ -132,7 +132,7 @@ const Atrium = ({ b, w, c }: One) => { const p = b.posts[0]; const m = who(p); r
 
 const DRAW: Record<Eleven, React.ComponentType<One>> = { still: Still, frontrow: FrontRow, monsoon: Monsoon, orbit: Orbit, sunday: Sunday, sticker: Sticker, raga: Raga, intheloop: Loop, yours: Yours, boardroom: Board, atrium: Atrium };
 
-export function ElevenFeed({ d, posts, navigation, cuAt, catchUp, boxes, play, full, promo, ad }: { d: Eleven; posts: Post[]; navigation: Nav; cuAt: number; catchUp: React.ReactNode; /** what is on the screen, for view counts */ boxes: React.MutableRefObject<Record<string, { y: number; h: number }>>; play: boolean; full: (p: Post) => React.ReactNode; promo: React.ReactNode; ad: React.ReactNode }) {
+export function ElevenFeed({ d, mid, posts, navigation, cuAt, catchUp, boxes, play, full, promo, ad }: { d: Eleven; /** what follows the first Drops */ mid: React.ReactNode; posts: Post[]; navigation: Nav; cuAt: number; catchUp: React.ReactNode; /** what is on the screen, for view counts */ boxes: React.MutableRefObject<Record<string, { y: number; h: number }>>; play: boolean; full: (p: Post) => React.ReactNode; promo: React.ReactNode; ad: React.ReactNode }) {
   const blocked = useSocial(x => x.blocked); const [w, setW] = React.useState(0); const gy = React.useRef(0);
   const at = React.useRef<Record<string, { y: number; h: number }>>({}); const some = React.useRef<Record<string, string[]>>({});   // a shelf or a deck shows only some of its Drops
   const blocks = blocksOf(d, posts, cuAt >= 0 ? posts[cuAt]?.id ?? null : null, p => isGone(blocked, p)); const now = React.useRef(blocks); now.current = blocks;
@@ -141,6 +141,6 @@ export function ElevenFeed({ d, posts, navigation, cuAt, catchUp, boxes, play, f
   return <View onLayout={e => { gy.current = e.nativeEvent.layout.y; setW(e.nativeEvent.layout.width); push(); }}>
     {w ? blocks.map((b, i) => { const k = b.posts[0].id; return <React.Fragment key={k}>{b.catchUp ? catchUp : null}
       <View onLayout={e => { at.current[k] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }}><FadeInUp index={i}>{b.card ? full(b.posts[0]) : <Draw b={b} w={w} c={c} big={big} show={ids => { some.current[k] = ids; push(); }} />}</FadeInUp></View>
-      {b.promo ? promo : null}{b.ad ? ad : null}</React.Fragment>; }) : null}
+      {b.promo ? promo : null}{i === 0 ? mid : null}{b.ad ? ad : null}</React.Fragment>; }) : null}{w && !blocks.length ? mid : null}
   </View>;
 }

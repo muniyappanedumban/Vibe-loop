@@ -14,17 +14,20 @@ export type Block<T> = { at: number; step: number; card: boolean; posts: T[]; ca
 /** Groups the Drops that are shown. The catch-up line comes before the first Drop already seen; the two paid places follow the first and the third Drop, after a whole group. */
 export function blocksOf<T extends P>(d: Eleven, posts: T[], cuId: string | null, gone: (p: T) => boolean): Block<T>[] {
   const pat = PATTERN[d]; const out: Block<T>[] = []; let cur: Block<T> | null = null; let step = 0; let n = 0; let cut = false;
-  const shut = () => { if (cur) { out.push(cur); cur = null; } };
+  let wait: T[] = [];   // full cards met inside a group stand after it, so a shelf, a deck or a board is never cut short
+  const card1 = (p: T) => { out.push({ at: 0, step: -1, card: true, posts: [p], catchUp: cut, promo: false, ad: false }); cut = false; };
+  const shut = () => { if (cur) { out.push(cur); cur = null; } for (const p of wait) card1(p); wait = []; };
   for (const p of posts) {
     if (p.id === cuId) { shut(); cut = true; }
     if (gone(p)) continue;
     const card = d !== 'boardroom' && needsCard(p);
-    if (card) shut();
-    const b: Block<T> = cur ?? { at: n, step: card ? -1 : step++ % pat.length, card, posts: [], catchUp: cut, promo: false, ad: false };
-    cut = false; b.posts.push(p); cur = b; n += 1;
-    if (card || b.posts.length >= pat[b.step]) shut();
+    if (card) { if (cur) wait.push(p); else card1(p); continue; }
+    const b: Block<T> = cur ?? { at: 0, step: step++ % pat.length, card: false, posts: [], catchUp: cut, promo: false, ad: false };
+    cut = false; b.posts.push(p); cur = b;
+    if (b.posts.length >= pat[b.step]) shut();
   }
   shut();
+  for (const b of out) { b.at = n; n += b.posts.length; }
   const after = (k: number) => out.find(b => b.at + b.posts.length >= k) ?? out[out.length - 1];
   if (n) after(1).promo = true;
   if (n > 2) after(3).ad = true;

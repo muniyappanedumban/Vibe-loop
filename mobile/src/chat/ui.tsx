@@ -5,7 +5,8 @@ import { useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { design, partOf } from '../theme/designs';
-import { sideRoom } from '../theme/designLook';
+import { controls, sideRoom, headerLook } from '../theme/designLook';
+import { ELEVEN, headFont, isEleven } from '../theme/eleven';
 import React from 'react';
 import { HOLDS } from '../lib/holds';
 import { PressScale } from '../lib/motion';
@@ -26,6 +27,8 @@ export const ct = {
 };
 export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 
+const ctl = () => controls(design(), { main: CC.teal, ink: CC.ink, line: CC.line, surface: CC.surface });
+const eleven = () => { const d = design(); return isEleven(d) ? ELEVEN[d] : null; };
 /** R110 Tiles: room for its side bar, only on screens that have the bar. */
 export const useSideRoom = () => (React.useContext(BottomTabBarHeightContext) !== undefined && design() === 'tiles' ? 64 : 0);
 const useLeftRoom = () => (React.useContext(BottomTabBarHeightContext) !== undefined ? sideRoom(partOf('bar')).left : 0);
@@ -43,12 +46,12 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
   return (
     <View style={{ marginBottom: 14 }}>
-      <View style={[s.topCard, { marginRight: -useSideRoom() }]}>
+      <View style={[s.topCard, { marginRight: -useSideRoom() }, ctl()?.bar]}>
         <Pressable onPress={() => nav.navigate(tabAlias('ChatMe'))} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.your_hush_profile", "Your Hush profile")}><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
       </View>
-      <Text style={[ct.h1, { marginTop: 16 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
+      <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 40 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
       {sub ? <Text style={[ct.small, { marginTop: 2 }]}>{sub}</Text> : null}
     </View>
   );
@@ -65,17 +68,18 @@ export function CHeader({ title, sub, right, mark }: { title: string; sub?: stri
 }
 export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size = 42 }: { name: ChatIconName; onPress?: () => void; label: string; badge?: number; tint?: string; size?: number }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ width: size, height: size, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }]}>
       <ChatIcon name={name} size={20} color={tint} />
       {badge ? <View style={s.badge}><Text style={s.badgeT}>{badge}</Text></View> : null}
     </Pressable>
   );
 }
 export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { name: string; h?: number; size?: number; ring?: boolean; online?: boolean; uri?: string | null }) {
-  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: size * 0.36, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
+  const e = eleven(); const r = size * (e ? e.face ?? 0.5 : 0.36);
+  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: r, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
   return (
     <View style={{ width: size, height: size }}>
-      <LinearGradient colors={[hue(h, 40, 58), hue(h + 30, 36, 42)]} style={{ flex: 1, borderRadius: size * 0.36, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }}>
+      <LinearGradient colors={[hue(h, 40, 58), hue(h + 30, 36, 42)]} style={{ flex: 1, borderRadius: r, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }}>
         <Text aria-hidden style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.4 }}>{(name || '?').replace('@', '').slice(0, 1).toUpperCase()}</Text>
       </LinearGradient>
       {on ? <View style={s.dot} /> : null}
@@ -90,16 +94,17 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
   const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}><Lx s={title} /></Text></View>;
   return (
-    <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: 16, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
+    <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: ctl()?.r ?? 16, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
       {kind === 'aqua' ? <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{inner}</LinearGradient> : inner}
     </PressScale>
   );
 }
 export function CChip({ label, active, onPress, icon, count }: { label: string; active?: boolean; onPress?: () => void; icon?: ChatIconName; count?: number }) {
+  const k = ctl(); const onC = k?.onInk ? CC.ink : '#fff';
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, active && { backgroundColor: CC.teal, borderColor: CC.teal }]}>
-      {icon ? <ChatIcon name={icon} size={14} color={active ? '#fff' : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? '#fff' : CC.ink }}><Lx s={label} /></Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, k?.chip, active && (k?.on ?? { backgroundColor: CC.teal, borderColor: CC.teal })]}>
+      {icon ? <ChatIcon name={icon} size={14} color={active ? onC : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
+      <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? onC : CC.ink }}><Lx s={label} /></Text>
       {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text maxFontSizeMultiplier={1.4} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count}</Text></View> : null}
     </Pressable>
   );

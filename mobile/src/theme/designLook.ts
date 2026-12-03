@@ -2,7 +2,7 @@
 // No design on (today's look) = no change at all. Stage: deep floating cards; Tiles: flat bold tiles; Aura: frosted glass.
 import type { ViewStyle } from 'react-native';
 import type { DesignName } from './designs';
-import { ELEVEN, isEleven, type Eleven } from './eleven';
+import { ELEVEN, isEleven, type Controls, type Eleven, type Pal } from './eleven';
 export function cardLook(d: DesignName | null | undefined, dark: boolean): ViewStyle | null {
   if (isEleven(d)) return ELEVEN[d].card(dark);
   if (d === 'stage') return { borderWidth: 0, borderRadius: 28, shadowColor: '#070A1A', shadowOpacity: dark ? 0.5 : 0.16, shadowRadius: 22, shadowOffset: { width: 0, height: 12 }, elevation: 6 };
@@ -103,5 +103,7 @@ export function chatRowLook(d: DesignName | null | undefined, dark: boolean): Ch
   return null;
 }
 
+/** Buttons, chips and the top bar of the eleven designs; null = as they are. Night and day give their own colours. */
+export const controls = (d: DesignName | null | undefined, p: Pal): Controls | null => (isEleven(d) ? ELEVEN[d].ctl(p) : null);
 /** Room a bar at the side of the screen needs: Tiles on the right, Night Raga on the left. */
 export const sideRoom = (d: DesignName | null | undefined): { left: number; right: number } => ({ left: d === 'raga' ? 58 : 0, right: d === 'tiles' ? 64 : 0 });

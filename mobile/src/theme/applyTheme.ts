@@ -43,6 +43,7 @@ export function applyTheme(t: Theme | null) {
     NAV.chat = c.navStyle === 'pill' ? 'pill' : 'dock';
   }
   if (c) applyTokens(c, 'chat');
+  if (isEleven(design())) { (PRISM as any).fill(C.violet); (VIVID as any).fill(C.violet); (AQUA as any).fill(CC.teal); BUBBLE_THEMES.aqua = [CC.teal, CC.teal]; }   // the eleven use one flat main colour, not a blend
   const dn = design(), font = isEleven(dn) ? ELEVEN[dn].font?.[Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web'] : undefined;
   if (font) for (const k of ['h1', 'h2', 'h3'] as const) (T[k] as any).fontFamily = font;   // headings only: reading text keeps the phone's own font (every Indian script is in it)
 }
