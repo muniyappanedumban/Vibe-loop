@@ -202,6 +202,7 @@ def reschedule(mid: str, b: MoveIn, u: M.User = Depends(person), db: Session = D
 @router.post("/meetings/{mid}/cancel")
 def cancel(mid: str, u: M.User = Depends(person), db: Session = Depends(get_db)):
     m, _ = _mine(db, u, mid, host=True); _open(m)
+    if m.starts_at <= M.now_ms(): raise HTTPException(409, "This meeting has started. Mark it as completed instead")
     if m.application_id and (a := db.get(M.JobApplication, m.application_id)):
         from . import job_board as JB
         JB._end_interview(db, a, db.get(M.JobPost, a.job_id))
