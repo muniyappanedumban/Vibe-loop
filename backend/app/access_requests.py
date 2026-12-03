@@ -129,7 +129,7 @@ def decide(rid: str, b: DecideIn, a: M.User = Depends(staff), db: Session = Depe
     if r.user_id == a.id: raise HTTPException(403, "Somebody else has to decide your own request")
     if r.status != "pending": raise HTTPException(409, f"Already {r.status}")
     p = policy(db, r.feature); u = db.get(M.User, r.user_id); now = M.now_ms(); why = b.reason.strip()
-    if p.admin_approval and a.role not in ("owner", "admin"): raise HTTPException(403, "Only an owner or admin decides this one")
+    if p.admin_approval and a.role not in ("owner", "super_admin", "admin"): raise HTTPException(403, "Only an owner or admin decides this one")
     if b.action == "approve":
         if u.suspended or (u.settings or {}).get("deletedAt"): raise HTTPException(409, "This account is closed or suspended")
         if (m := missing(db, u, r.feature)): raise HTTPException(409, {"code": "not_ready", "missing": m, "message": "Their checks aren't complete any more"})
