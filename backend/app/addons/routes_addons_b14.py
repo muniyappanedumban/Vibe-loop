@@ -338,8 +338,11 @@ def close_poll(db: Session, p: B14Poll) -> None:
 def sweep_polls(db: Session, conv_id: str | None = None) -> int:
     q = select(B14Poll).where(B14Poll.closed == False, B14Poll.closes_at <= now_ms())  # noqa: E712
     if conv_id: q = q.where(B14Poll.conv_id == conv_id)
-    n = 0
-    for p in db.scalars(q.limit(200)).all(): close_poll(db, p); n += 1
+    n = 0; last = ""
+    while n < 200 and (page := db.scalars(q.where(B14Poll.id > last).order_by(B14Poll.id).limit(200)).all()):
+        last = page[-1].id
+        for p in page:
+            if on(db, db.get(M.User, p.created_by), F_DP): close_poll(db, p); n += 1      # off for whoever made it: it waits
     return n
 
 def dpoll_json(db: Session, p: B14Poll, u: M.User) -> dict:
@@ -501,7 +504,7 @@ def admin_b14(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.post("/admin/addons/b14/sweep")
 def admin_b14_sweep(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Close every poll past its deadline and hand over every Night Owl digest whose window has ended."""
-    polls = sweep_polls(db) if on(db, None, F_DP) else 0; digests = 0
+    polls = sweep_polls(db); digests = 0
     for r in db.scalars(select(B14NightOwl).where(B14NightOwl.held > 0)).all():
         if owl_digest(db, r, deliver=True): digests += 1
     audit(db, a.handle, "addons.b14_sweep", f"polls={polls} digests={digests}"); db.commit()

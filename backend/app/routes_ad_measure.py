@@ -191,6 +191,12 @@ def _adv_by_key(db: Session, key: str) -> str:
         if hmac.compare_digest((r.value or {}).get("keySha", ""), h): return r.key
     raise HTTPException(401, "Invalid measurement key")
 
+def measures(db: Session, adv_id: str) -> bool:
+    """These two routes know no signed-in person: the switch is asked for the business's owner (it can be on for some accounts only)."""
+    from .realtime import feature
+    a = db.get(A.Advertiser, adv_id); u = db.get(M.User, a.owner_id) if a else None
+    return u is not None and feature(db, u, "adworks.measure")
+
 def told(r: dict) -> dict:
     """What an advertiser hears about one event: taken or not. Never whether it found somebody: a list of e-mails sent one by one must teach nothing (numbers: campaign_report)."""
     return {k: v for k, v in r.items() if k in ("eventId", "status", "reason")}
@@ -198,6 +204,7 @@ def told(r: dict) -> dict:
 @router.post("/measure/conversions", dependencies=[Depends(_ip_limit("measure"))])
 def conversions(b: BatchIn, x_vl_key: str = Header(default=""), db: Session = Depends(get_db)):
     adv = _adv_by_key(db, x_vl_key)
+    if not measures(db, adv): raise HTTPException(403, "Conversion tracking is turned off")
     out = []
     for e in b.events: out.append(told(record(db, adv, e.model_dump(), "api"))); db.commit()      # one by one: a charge holds its campaign and the business, never two campaigns at once (vibeloop5)
     return {"results": out, "accepted": sum(r["status"] == "accepted" for r in out)}
@@ -207,7 +214,7 @@ def pixel(p: str = Query(..., max_length=40), e: str = Query(..., max_length=14)
           vlclid: str | None = Query(None, max_length=200), db: Session = Depends(get_db)):
     """Website pixel. Only attributes with a signed vlclid (the public pixel id can't impersonate a person)."""
     r = db.scalar(select(M.KV).where(M.KV.ns == "adMeasure", M.KV.value["pixelId"].as_string() == p)) if p else None
-    if r: record(db, r.key, {"event": e, "eventId": eid, "value": v, "vlclid": vlclid}, "pixel"); db.commit()
+    if r and measures(db, r.key): record(db, r.key, {"event": e, "eventId": eid, "value": v, "vlclid": vlclid}, "pixel"); db.commit()
     return Response(GIF, media_type="image/gif", headers={"Cache-Control": "no-store"})
 
 class AppEventIn(BaseModel):

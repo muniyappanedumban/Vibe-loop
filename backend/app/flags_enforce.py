@@ -46,7 +46,6 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     (None, r"^/business/measure(/keys)?$", "adworks.measure"),
     ({"POST"}, r"^/business/experiments$", "adworks.abTests"),
     (None, r"^/business/campaigns/[^/]+/audience$", "adworks.audienceReport"),
-    (None, r"^/measure/(conversions|px\.gif)$", "adworks.measure"),
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
     ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
     (None, r"^/me/not-interested(/.*)?$", "notInterested"),
