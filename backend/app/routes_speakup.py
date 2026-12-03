@@ -37,14 +37,15 @@ STATUSES = ("open", "reviewing", "actioned", "closed", "assigned", "waiting", "i
 HIGH = {"harassment", "scam", "impersonation"}
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
 DAILY_CAP = 20
-# India IT Rules 2021, Rule 3(2) (+ 2022 amendment): acknowledge every grievance within 24 hours; dispose of it within 15 days;
-# requests to remove unlawful content within 72 hours; content showing a person's private area / nudity / sexual act or
-# impersonation in morphed images ("intimate_imagery") must be removed within 2 hours of the complaint (2026 amendment).
+URGENT = ("self_harm", "intimate_imagery", "child_safety", "impersonation")      # their time is short: first in the queue, and never refused for the day's limit
+# India IT Rules 2021, Rule 3(2) (+ 2022 amendment): acknowledge every grievance within 24 hours; dispose of it within 7 days (15 before 20 Feb 2026);
+# requests to remove unlawful content within 36 hours (was 72); content showing a person's private area / nudity / sexual act or
+# impersonation of them, morphed images included ("intimate_imagery", "impersonation"), must be removed within 2 hours of the complaint (2026 amendment).
 HOUR = 3_600_000
 ACK_MS = 24 * HOUR
-RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Amendment) Rules 2026, in force 20 Feb 2026: a court/government order (Rule 3(1)(d)) within 3 hours (was 36); non-consensual intimate imagery within 2 hours (was 24). R125 row 9
-REMOVAL_MS = 72 * HOUR; DEFAULT_RESOLVE_MS = 15 * 24 * HOUR
-REMOVAL_CATS = {"harassment", "violation", "scam", "impersonation"}
+RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "impersonation": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Amendment) Rules 2026, in force 20 Feb 2026: a court/government order (Rule 3(1)(d)) within 3 hours (was 36); non-consensual intimate imagery within 2 hours (was 24). R125 row 9
+REMOVAL_MS = 36 * HOUR; DEFAULT_RESOLVE_MS = 7 * 24 * HOUR
+REMOVAL_CATS = {"harassment", "violation", "scam"}
 DONE = ("actioned", "closed")
 SOS = {"page": "sos-lane", "title": "SOS Lane", "message": "If you're in danger right now, call 112. You're not alone — our team reads urgent reports first.",
        "lines": [{"label": "Emergency (India)", "value": "112", "type": "phone"}, {"label": "Cyber crime helpline", "value": "1930", "type": "phone"},
@@ -91,6 +92,12 @@ def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
         r = db.get(M.User, t.reporter_id)
         d["reporter"] = {"id": r.id, "handle": r.handle, "name": r.name} if r else None
         d["history"] = t.history or []; d["target"] = target_info(db, t)
+        if (z := db.info.get("staff_zones")) and t.target_id and t.target_type != "none":      # staff with a state limit: never the words or name of somebody who lives elsewhere (or whose place isn't known)
+            from .staff_security import outside_zones
+            who = (d["target"] or {}).get("userId")
+            if not who or outside_zones(db, z, who):
+                d["target"], d["targetId"] = {"label": "Not shown: outside your states"}, None
+                d["history"] = [{k: v for k, v in h.items() if k != "result"} for h in d["history"]]      # "suspended @name"
     return d
 
 def post_note(p: M.Post) -> dict:
@@ -130,9 +137,8 @@ def same_report(t: M.Ticket, b: "SpeakUpIn", u: M.User) -> bool:
 def sent_of(b: "SpeakUpIn") -> dict: return {"urgent": b.urgent, "evidence": list(b.evidence)}
 
 def created_json(t: M.Ticket, b: "SpeakUpIn") -> dict:
-    urgent = b.urgent or b.category in ("self_harm", "intimate_imagery", "child_safety")
     out = {"id": t.id, "ticket": t.code, "status": t.status, "priority": t.priority}
-    if urgent and b.category != "intimate_imagery" or b.urgent: out["sos"] = SOS
+    if b.urgent or b.category in ("self_harm", "child_safety"): out["sos"] = SOS
     out["sla"] = sla(t, M.now_ms())
     return out
 
@@ -162,7 +168,7 @@ def speak_up(b: SpeakUpIn, req: Request, u: M.User = Depends(current_user), db: 
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
         if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
-    urgent = b.urgent or b.category in ("self_harm", "intimate_imagery", "child_safety")
+    urgent = b.urgent or b.category in URGENT
     from .review_account import report_ok; report_ok(db, u, b.targetType, b.targetId, urgent)
     if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= int(__import__("app.user_app", fromlist=["setting"]).setting(db, "limits.speakupPerDay", u) or DAILY_CAP):   # R96
         raise HTTPException(429, "That's a lot of reports today — our team is on it. Try again tomorrow.")
@@ -267,6 +273,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     info = target_info(db, t)
     if not info: raise HTTPException(400, "This ticket has no actionable target")
     uid = info["userId"]
+    if not uid and db.info.get("staff_zones"): raise HTTPException(403, "Your admin access doesn't cover this person's state")      # whose it is isn't known
     if action == "warn":
         db.add(M.Notice(user_id=uid, kind="system", title="A heads-up from the VibeLoop team",
                         body="Something you shared was reported and goes against House Rules. Please give them a read — repeat issues can lead to a suspension.", route="PageView", params={"slug": "house-rules"}))

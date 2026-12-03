@@ -36,6 +36,7 @@ export function SwitchDesk() {
   const [reg, setReg] = useState<Reg[] | null>(null); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(null);
   const [v, setV] = useState<View | null>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
+  const [many, setMany] = useState<string[] | null>(null); const [why, setWhy] = useState(''); const [bulkMsg, setBulkMsg] = useState<string | null>(null);
   const [mode, setMode] = useState<string>('on'); const [pl, setPl] = useState<string[]>([]); const [minV, setMinV] = useState('');
   useEffect(() => { api<Reg[]>('/admin/features/registry').then(r => setReg(Array.isArray(r) ? r : (r as { items?: Reg[] }).items ?? [])).catch(e => setErr((e as Error).message)); }, []);
   const load = useCallback(async (k: string) => {
@@ -49,6 +50,13 @@ export function SwitchDesk() {
     if (!key) return; setBusy(true); setMsg(null);
     try { await f(); setMsg(done); setReason(''); await load(key); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
+  const bulk = async (m: 'on' | 'off') => {
+    setBusy(true); setBulkMsg(null);
+    try {
+      const r = await api<{ changed: string[]; unchanged: string[] }>('/admin/features/bulk', { method: 'POST', body: { keys: many, mode: m, reason: why.trim() } });
+      setBulkMsg(`${r.changed.length} changed${r.unchanged.length ? `, ${r.unchanged.length} already that way or limited another way` : ''}.`); setMany([]); setWhy(''); if (key) await load(key);
+    } catch (e) { setBulkMsg((e as Error).message); } finally { setBusy(false); }
+  };
   const body = (b: Record<string, unknown>) => ({ ...b, reason: reason.trim() });
 
   return (
@@ -57,8 +65,16 @@ export function SwitchDesk() {
         <input aria-label="Search switches" placeholder="Search by key or module (glow, hush, core…)" value={q} onChange={e => setQ(e.target.value)} />
         {err && !v ? <p className="muted">{err}</p> : null}
         <div className="chips" style={{ maxHeight: 220, overflow: 'auto', marginTop: 8 }}>
-          {shown.map(r => <button key={r.key} className={'btn sm ' + (r.key === key ? 'prism' : 'ghost')} onClick={() => setKey(r.key)}>{r.key}</button>)}
+          {shown.map(r => <button key={r.key} className={'btn sm ' + ((many ? many.includes(r.key) : r.key === key) ? 'prism' : 'ghost')} aria-pressed={many ? many.includes(r.key) : undefined}
+            onClick={() => many ? setMany(many.includes(r.key) ? many.filter(k => k !== r.key) : [...many, r.key]) : setKey(r.key)}>{r.key}</button>)}
         </div>
+        <div className="row mt"><button className="btn sm ghost" onClick={() => { setMany(many ? null : []); setBulkMsg(null); }}>{many ? 'Stop choosing' : 'Choose several'}</button>
+          {many ? <><span className="small">{many.length} chosen</span>
+            <input aria-label="Reason for changing several switches" placeholder="Reason (5–300 characters)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
+            <button className="btn sm" disabled={busy || !many.length || why.trim().length < 5} onClick={() => bulk('off')}>Turn off for everyone</button>
+            <button className="btn sm ghost" disabled={busy || !many.length || why.trim().length < 5} onClick={() => bulk('on')}>Remove the off</button></> : null}</div>
+        {many ? <p className="muted small">Removing the off returns a switch to its normal settings. It doesn't turn on what is off by default.</p> : null}
+        {bulkMsg ? <p className="small" role="status">{bulkMsg}</p> : null}
       </Card>
       {v ? <>
         <Card title={v.key} extra={<span className="row">

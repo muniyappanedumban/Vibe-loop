@@ -5,7 +5,7 @@
    themselves in the app. Switch changes live in the base layer (versioned, audited, put back on All Switches); mode changes need a reason
    and are audited by the server. Voice rooms are a separate R51 item; anonymous rooms stay adults-only and OFF. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../api';
+import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';
 
 type Layer = Record<string, unknown>;
@@ -28,7 +28,7 @@ export function GamesDesk() {
       setTunes((await api<{ items: Record<string, Tune> }>('/admin/games/tuning')).items); setErr(null);
     } catch (e) { setErr((e as Error).message); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load]); useSettingsChanged(load);
   const feats = (base?.features ?? {}) as Record<string, unknown>;
   const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(done); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const setFeat = (k: string, v: boolean) => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...feats, [k]: v } } }), `${k}: ${v ? 'ON' : 'OFF'}`);

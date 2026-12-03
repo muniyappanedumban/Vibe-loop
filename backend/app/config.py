@@ -34,8 +34,8 @@ def production_problems(env) -> list[str]:
         out.append("AI_HASH_KEY must differ from JWT_SECRET, APPROVAL_SECRET, OTP_SECRET and MASTER_KEY")
     pii = env.get("PII_INDEX_KEY") or ""   # R113: the blind index of email/phone (pii.py) has a key of its own, set once, never rotated, never printed
     if pii and len(pii) < MIN_SECRET_LEN: out.append(f"PII_INDEX_KEY must be at least {MIN_SECRET_LEN} characters")
-    if pii and pii in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY") if env.get(k)}:
-        out.append("PII_INDEX_KEY must differ from JWT_SECRET, APPROVAL_SECRET, OTP_SECRET, MASTER_KEY and AI_HASH_KEY")
+    if pii and pii in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY", "HMAC_ROOT_KEY", "MEDIA_LINK_KEY") if env.get(k)}:
+        out.append("PII_INDEX_KEY must differ from every other key (JWT_SECRET, APPROVAL_SECRET, OTP_SECRET, MASTER_KEY, AI_HASH_KEY, HMAC_ROOT_KEY, MEDIA_LINK_KEY)")
     ml = env.get("MEDIA_LINK_KEY") or ""   # R23 LOW-1 (vibeloop5): media links (chat files, group member links, Zaps, scanner, viewer and download links) have a key of their own
     if ml and len(ml) < MIN_SECRET_LEN: out.append(f"MEDIA_LINK_KEY must be at least {MIN_SECRET_LEN} characters")
     if ml and ml in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY") if env.get(k)}:

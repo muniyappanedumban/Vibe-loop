@@ -19,6 +19,18 @@ import { EarnSwitches } from './pages/EarnSwitches';
 import { FeatureSchedules } from './pages/FeatureSchedules';
 import { GlowDiscovery } from './pages/GlowDiscovery';
 import { WorkDesk } from './pages/WorkDesk';
+import { StaffAccess } from './pages/StaffAccess';
+import { TrustDesk } from './pages/TrustDesk';
+import { EmergencyDesk } from './pages/EmergencyDesk';
+import { SafetyDesk } from './pages/SafetyDesk';
+import { FestivalThemes } from './pages/FestivalThemes';
+import { CallsDesk } from './pages/CallsDesk';
+import { SafetyRules } from './pages/SafetyRules';
+import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
+import { AccessDesk } from './pages/AccessDesk';
+import { PublicWebsite } from './pages/PublicWebsite';
+import { ProfessionCertificates } from './pages/ProfessionCertificates';
+import { StudioAdmin } from './pages/StudioAdmin';
 import { OneTapDesk } from './pages/OneTapDesk';
 import { ThemeModeration } from './pages/ThemeModeration';
 import { PrivacyControls } from './pages/PrivacyControls';
@@ -61,6 +73,7 @@ import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
 import { NEXT, showsIntro } from './pageIntro';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
+import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
 import { BiPage } from './pages/BiPage';
@@ -111,6 +124,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Role Matrix'],
+  ['staffaccess', 'Staff Access Limits'],
   ['navigation', 'Nav Builder'],
   ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
@@ -121,6 +135,17 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['schedules', 'Scheduled Switches'],
   ['discovery', 'Glow Discovery Limits'],
   ['workdesk', 'Work Desk'],
+  ['trustdesk', 'Trust & Seals'],
+  ['emergency', 'Emergency Info Access'],
+  ['safetydesk', 'Safety Alerts & Rules'],
+  ['professioncerts', 'Certificates by profession'],
+  ['publicwebsite', 'Public website'],
+  ['accessdesk', 'Access & Credits'],
+  ['subsdesk', 'Subscriptions'],
+  ['safetyrules', 'Blocked content'],
+  ['callsdesk', 'Call switches'],
+  ['festivals', 'Festival themes'],
+  ['studioadmin', 'Studio Tools'],
   ['onetap', 'OneTap Orders'],
   ['themesmod', 'Shared Themes'],
   ['gamesdesk', 'Games'],
@@ -231,6 +256,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   promocentre: 'marketing.read',
   campaigns: 'marketing.read',
   roles: 'roles.read',
+  staffaccess: 'security.read',
   blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
@@ -241,6 +267,17 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   schedules: 'config.read',
   discovery: 'config.read',
   workdesk: 'moderation.read',
+  trustdesk: 'trust_docs.read',
+  safetydesk: 'moderation.read',
+  professioncerts: 'trust_docs.read',
+  publicwebsite: 'config.read',
+  accessdesk: 'config.read',
+  subsdesk: 'finance.read',
+  safetyrules: 'moderation.read',
+  callsdesk: 'config.read',
+  festivals: 'config.read',
+  studioadmin: 'config.read',
+  emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
   onetap: 'support.read',
   themesmod: 'moderation.read',
   screens: 'config.read',
@@ -1337,9 +1374,9 @@ function useLayerEditor() {
   const eff = withLabels(cfgMerge(inherited, draft));
   const upd = (f: (d: J) => void) => setDraft((d: J) => { const n = clone(d); f(n); return n; });
   const dirty = JSON.stringify(draft) !== savedStr;
-  const save = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: draft }).catch(e => { setErr((e as Error).message); throw e; }),
+  const save = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: tagLike(draft, lr.data?.layers[layer]) }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { setErr(null); toast(`Saved layer ${layer} · config v${r.version}`); lr.reload(); });
-  const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
+  const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}` + was(lr.data?.layers[layer]), { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { toast(`Deleted layer ${layer} · config v${r.version}`); lr.reload(); });
   return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
 }
@@ -2950,6 +2987,18 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   schedules: FeatureSchedules,
   discovery: GlowDiscovery,
   workdesk: WorkDesk,
+  staffaccess: StaffAccess,
+  trustdesk: TrustDesk,
+  emergency: EmergencyDesk,
+  safetydesk: SafetyDesk,
+  professioncerts: ProfessionCertificates,
+  publicwebsite: PublicWebsite,
+  accessdesk: AccessDesk,
+  subsdesk: SubscriptionsDesk,
+  safetyrules: SafetyRules,
+  callsdesk: CallsDesk,
+  festivals: FestivalThemes,
+  studioadmin: StudioAdmin,
   onetap: OneTapDesk,
   themesmod: ThemeModeration,
   privacyctl: PrivacyControls,
@@ -3253,7 +3302,7 @@ type TicketRow = { id: string; ticket: string; category: string; targetType: str
   reporter: { id: string; handle: string; name: string } | null; target: { label: string; userId: string; [k: string]: unknown } | null;
   history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[]; sla?: TicketSla };
 type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number; overdue?: number };
-/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 2h, legal orders 3h). */
+/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 7d, removal 36h, intimate imagery 2h, legal orders 3h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
 const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'child_safety', 'legal_order', 'account_recovery', 'other'];
@@ -3275,7 +3324,7 @@ function SpeakUpPage() {
         <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
       <LegalOrderForm onDone={q.reload} />
-      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
+      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 7 days · content-removal requests within 36 h · intimate or morphed imagery and impersonation within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">

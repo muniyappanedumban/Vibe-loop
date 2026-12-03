@@ -161,8 +161,10 @@ def all_programmes(a: M.User = Depends(perm("users")), db: Session = Depends(get
 @staff.get("/admin/internships/{pid}/applications")
 def applications(pid: str, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     if not _kv(db, PROG, pid): raise HTTPException(404, "Programme not found")
-    out = []
+    from .staff_security import outside_zones, staff_zones
+    out = []; z = staff_zones(db, a)
     for r in db.scalars(select(M.KV).where(M.KV.ns == APP, M.KV.key.endswith(f":{pid}", autoescape=True)).limit(2000)):
+        if z and outside_zones(db, z, r.key.split(":", 1)[0]): continue
         if isinstance(r.value, dict): out.append({"userId": r.key.split(":", 1)[0], "profile": r.value.get("profile"), **_app_json(pid, r.value, staff=True)})
     return {"items": out}
 

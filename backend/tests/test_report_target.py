@@ -37,7 +37,7 @@ def about_nothing_is_refused(S):
     for t in ("", "   ", None, 5, ["u1"], {"id": "u1"}, True, "undefined", "null", "NULL", "ad:", "ad:undefined", "ad:null", ":u1", "status: ", "[object Object]", "x" * 81): n = count(S); assert send(S, t) == 400 and count(S) == n, t
 def what_app_206_sends_from_privacy_and_safety(S):
     """Its body, word for word: {"target": "general", "reason": "Harassment"}. It stays a report, and a ticket where the person can be asked back."""
-    for reason, cat, pr in (("Harassment", "harassment", "high"), ("Impersonation", "impersonation", "high"), ("Spam", "violation", "normal"), ("Misinformation", "violation", "normal"), ("Copyright", "violation", "normal"), ("", "complaint", "normal"), ("Something", "complaint", "normal")):
+    for reason, cat, pr in (("Harassment", "harassment", "high"), ("Impersonation", "impersonation", "urgent"), ("Spam", "violation", "normal"), ("Misinformation", "violation", "normal"), ("Copyright", "violation", "normal"), ("", "complaint", "normal"), ("Something", "complaint", "normal")):
         a, b = count(S), count(S, M.Ticket); r = send(S, "general", reason=reason, full=True); assert r["status"] == "open" and count(S) == a + 1 and count(S, M.Ticket) == b + 1 - (reason in ("Misinformation", "Copyright", "Something"))      # the same kind again: the same ticket
         with S() as db: t = db.scalar(select(M.Ticket).where(M.Ticket.code == r["ticket"])); assert (t.category, t.priority, t.reporter_id, t.target_type, t.target_id, t.status) == (cat, pr, "u3", "none", None, "open") and any((reason or "no reason given") in x for x in (t.details, t.history[-1]["public"])) and t.history[0]["public"]
     assert desk(S)["general"] == "no target" and "ticket" not in send(S, "u1", full=True)

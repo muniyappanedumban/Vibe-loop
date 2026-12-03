@@ -2,9 +2,9 @@
    (theme.<module>.motion). Here: per-area and per-place switches (config `motion`, saved into the chosen layer
    with history + rollback like every layer) and admin artwork slots (images already uploaded via /uploads).
    API: /admin/motion/catalogue, /admin/config/layers, PUT /admin/config/{layer}, /admin/motion/assets. */
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, useApi, useSettingsChanged } from '../api';
 
 type Place = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
 type Motion = { master?: boolean; areas: Record<string, boolean>; places: Record<string, boolean>; [k: string]: unknown };
@@ -21,6 +21,7 @@ export function MotionGraphics() {
   const { Card, ApiErr } = KIT;
   const cat = useApi<Cat>('/admin/motion/catalogue'); const layers = useApi<any>('/admin/config/layers'); const slots = useApi<Slot[]>('/admin/motion/assets');
   const [layer, setLayer] = useState('base'); const [draft, setDraft] = useState<Motion | null>(null);
+  useSettingsChanged(useCallback(() => setDraft(null), []));      // the draft was made from the older settings
   const [q, setQ] = useState(''); const [set, setSet] = useState<keyof typeof SETS>('all'); const [mod, setMod] = useState<keyof typeof MODS>('all'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const cur = useMemo<Motion>(() => draft ?? (layers.data?.layers?.[layer]?.motion ?? { areas: {}, places: {} }), [draft, layers.data, layer]);
   if (!cat.data || !layers.data) return (cat.error || layers.error) ? <ApiErr msg={(cat.error || layers.error)!} retry={() => { cat.reload(); layers.reload(); }} /> : <Card title="Motion & Graphics"><p className="muted">Loading…</p></Card>;

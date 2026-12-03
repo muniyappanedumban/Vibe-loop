@@ -5,7 +5,7 @@
    Promotions: 12-state workflow; the person who last changed one can't review it; reach shows accounts vs devices —
    /admin/promotions, /{id}/{action}, /{id}/versions, /{id}/reach, /{id}/rollback.
    Announcement rules: gated announcements with acknowledgement counts per version — /admin/announcements/rules. */
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
@@ -19,6 +19,7 @@ type Reach = { byType: Record<string, { events: number; accounts: number; device
 type Rule = { id: string; title: string; body: string; createdBy: string; broadcast: boolean;
   rules: { version: number; active: boolean; priority: string; requireAck: boolean; once: boolean }; acks: Record<string, { accounts: number; devices: number }> };
 
+const REMINDER = 'If you break our rules or the law, we can remove your content, or suspend or close your account. You may also face penalties under Indian law. We must report some offences, such as child abuse, to the authorities.';
 const ACTIONS: Record<string, string[]> = {
   draft: ['submit', 'archive'], changes_requested: ['submit', 'archive'], in_review: ['approve', 'request_changes', 'reject', 'stop'],
   approved: ['publish', 'hold', 'stop'], scheduled: ['pause', 'hold', 'stop'], live: ['pause', 'hold', 'stop'], paused: ['resume', 'hold', 'stop'],
@@ -175,12 +176,32 @@ function Detail({ id, version, go, reload }: { id: string; version: number; go: 
 function RulesTab() {
   const { Card, Gate, Pill } = KIT;
   const r = useApi<Rule[]>('/admin/announcements/rules');
-  return <Card title="Announcement rules"><p className="note">Gated announcements (who sees them, acknowledgement). Security-priority announcements need security.write and ignore the promotions switch.</p>
+  const [text, setText] = useState(REMINDER); const [said, setSaid] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState<'on' | 'text' | null>(null);
+  const live = r.data?.find(x => x.rules.active && String(x.rules.once) === 'quarter');
+  useEffect(() => { if (live) setText(live.body); }, [live?.id, live?.body]);
+  const act = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setSaid(null); setSure(null);
+    try { await f(); r.reload(); setSaid(done); } catch (e) { setSaid((e as Error).message); } finally { setBusy(false); } };
+  const turnOn = () => act(() => api('/admin/announcements/gated', { method: 'POST', body: { title: 'Our rules', body: text.trim(), priority: 'security', requireAck: true, once: 'quarter', triggers: ['launch'] } }), 'On. Everyone sees it now, and again every 3 months.');
+  // The server replaces every rule with what is sent, so the ones it has go back with the change
+  const change = (x: Rule, more: object, done: string) => act(() => api(`/admin/announcements/${x.id}/rules`, { method: 'PUT', body: { ...x.rules, ...more } }), done);
+  return <><Card title="Rules reminder every 3 months">
+    <p className="note">Indian law asks us to remind people of the rules every 3 months. Have a lawyer check the text before you turn it on. Needs security.write.</p>
+    <textarea aria-label="Reminder text" rows={4} maxLength={5000} value={text} onChange={e => setText(e.target.value)} />
+    {sure ? <div className="row mt"><span className="small">Everyone will see this and must accept it to carry on. Continue?</span>
+      <button className="btn sm danger" disabled={busy || !text.trim()} onClick={() => sure === 'on' ? turnOn() : live && change(live, { body: text.trim() }, 'Saved. Everyone sees the new text now.')}>Yes, show it to everyone</button>
+      <button className="btn sm ghost" disabled={busy} onClick={() => setSure(null)}>Cancel</button></div>
+    : live ? <div className="row mt"><span className="small">The reminder is on.</span>
+      <button className="btn sm" disabled={busy || !text.trim() || text.trim() === live.body} onClick={() => setSure('text')}>Save new text</button>
+      <button className="btn sm danger" disabled={busy} onClick={() => change(live, { active: false }, 'Off. Nobody sees the reminder now.')}>Turn off</button></div>
+    : <button className="btn sm" disabled={busy || !r.data || !text.trim()} onClick={() => setSure('on')}>Turn the reminder on</button>}
+    {said ? <p className="small" role="status">{said}</p> : null}
+  </Card><Card title="Announcement rules"><p className="note">Gated announcements (who sees them, acknowledgement). Security-priority announcements need security.write and ignore the promotions switch.</p>
     <Gate rs={[r]}>{() => r.data!.length === 0 ? <p className="muted">No gated announcements.</p> :
       <table className="tbl"><thead><tr><th>Title</th><th>Priority</th><th>Rules</th><th>Acknowledged (accounts / devices)</th></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id}><td>{x.title}<div className="muted small">by {x.createdBy}</div></td>
           <td><Pill tone={x.rules.priority === 'security' ? 'red' : 'gray'}>{x.rules.priority}</Pill></td>
-          <td>{x.rules.active ? 'active' : 'off'} · v{x.rules.version}{x.rules.requireAck && ' · ack required'}{x.rules.once && ' · once'}</td>
+          <td>{x.rules.active ? 'active' : 'off'} · v{x.rules.version}{x.rules.requireAck && ' · ack required'}{String(x.rules.once) === 'quarter' ? ' · every 3 months' : String(x.rules.once) === 'always' ? ' · every time' : x.rules.once ? ' · once' : ''}</td>
           <td>{Object.entries(x.acks).map(([a, n]) => `${a}: ${n.accounts}/${n.devices}`).join(' · ') || '—'}</td></tr>)}
-      </tbody></table>}</Gate></Card>;
+      </tbody></table>}</Gate></Card></>;
 }
