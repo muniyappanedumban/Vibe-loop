@@ -45,9 +45,8 @@ def _keep_days(db) -> int:
 
 def partner_ref(app: str, uid: str) -> str:
     """vibeloop5 LOW: the partner never gets our internal user id — a per-partner pseudonym, so partners can't correlate people across apps or with us."""
-    import hmac
-    from .config import JWT_SECRET
-    return hmac.new(f"onetap.{app}:{JWT_SECRET}".encode(), uid.encode(), hashlib.sha256).hexdigest()[:24]
+    from .hmac_keys import mac
+    return mac(f"onetap.{app}", uid.encode(), 24)
 
 
 def may_move(old: str, new: str) -> bool: return new in RANK and RANK.get(old, 9) < 9 and RANK[new] > RANK[old]
