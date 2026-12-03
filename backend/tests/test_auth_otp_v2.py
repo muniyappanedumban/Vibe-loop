@@ -199,7 +199,7 @@ def test_msg91_email_uses_new_fields_and_old_fallback():
 
 
 def test_an_open_session_alone_cannot_put_a_phone_on_the_account(client, riya):
-    """A number signs in by SMS: whoever finds an unlocked phone must not be able to add their own."""
+    """A number signs in by SMS: a token alone must not be enough to add one, and the person is told of every new number."""
     from app import ratelimit, seed
     from app.routes_recovery import payout_cooldown
     from tests.test_stepup import stale
@@ -209,7 +209,8 @@ def test_an_open_session_alone_cannot_put_a_phone_on_the_account(client, riya):
     assert start({**old, "X-Step-Up": tok("export")}).status_code == 401      # a confirmation for something else
     h = {**old, "X-Step-Up": tok("phone_change")}
     assert client.post("/me/phone/confirm", headers=old, json={"code": start(h).json()["demoCode"]}).status_code == 200
-    with SessionLocal() as db: assert not payout_cooldown(db, "usr_riya")      # added, not changed
+    with SessionLocal() as db:      # added, not changed
+        assert not payout_cooldown(db, "usr_riya") and "Payouts" not in db.query(M.Notice).filter_by(user_id="usr_riya", title="A phone number was added").one().body
     ratelimit.limiter.reset()
     with SessionLocal() as db: db.execute(update(M.OtpRequest).values(expires_at=M.OtpRequest.expires_at - 60_000)); db.commit()
     assert client.post("/me/phone/confirm", headers=old, json={"code": start(h, "9123456781").json()["demoCode"]}).status_code == 200

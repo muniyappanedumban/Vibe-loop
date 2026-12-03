@@ -24,6 +24,7 @@ export function AdsDesk() {
   const totals = (all.data ?? []).reduce((a, c) => ({ spend: a.spend + (c.spent ?? 0), imp: a.imp + (c.impressions ?? 0), clicks: a.clicks + (c.clicks ?? 0), live: a.live + (c.status === 'active' ? 1 : 0), pending: a.pending + (c.status === 'pending' ? 1 : 0) }), { spend: 0, imp: 0, clicks: 0, live: 0, pending: 0 });
   const noteBox = (id: string) => <input aria-label="Note" placeholder="Note (needed to reject)" value={note[id] ?? ''} onChange={e => setNote(n => ({ ...n, [id]: e.target.value }))} style={{ minWidth: 160 }} />;
   const needNote = (id: string) => (note[id] ?? '').trim().length < 3;
+  const fin = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms.includes('finance.read');      // advertisers are for finance staff
   const money = all.data?.[0]?.spent !== undefined;      // the server leaves money out for staff who only review ads
   return (
     <div className="grid">
@@ -37,7 +38,7 @@ export function AdsDesk() {
         </div>
         <p className="muted small">Spend is recognised as revenue when delivered (not at top-up). Monthly invoices: Finance → Refund Desk / invoices run.</p>
       </Card> : null}
-      <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t}</button>)}</div>}>
+      <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).filter(t => fin || t !== 'advertisers').map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}
         {tab === 'campaigns' ? (<>
           <div className="row mt">{['pending', 'active', 'approved', 'paused', 'changes', 'rejected', 'all'].map(s => <button key={s} className={'btn sm ' + (cst === s ? 'prism' : 'ghost')} onClick={() => setCst(s)}>{s}</button>)}</div>

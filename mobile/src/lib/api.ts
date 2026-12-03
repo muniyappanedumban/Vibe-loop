@@ -130,7 +130,8 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     }
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');
-      const tok = await requestStepUp(String(data.detail.scope), Array.isArray(data.detail.methods) ? data.detail.methods : ['password']);
+      const ways = Array.isArray(data.detail.methods) ? data.detail.methods : ['password'];      // none: nothing to ask, the server's message says what helps
+      const tok = ways.length ? await requestStepUp(String(data.detail.scope), ways) : null;
       if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }

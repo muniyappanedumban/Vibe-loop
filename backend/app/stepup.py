@@ -84,7 +84,8 @@ def require_step_up(scope: str, always: bool = False) -> Callable:
         if not always and not _on(db): return u
         if fresh(authorization): return u
         if x_step_up and _token_ok(x_step_up, u, scope): return u
-        raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": methods(db, u), "message": "Confirm it's you to continue"})
+        ways = methods(db, u)
+        raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": ways, "message": "Confirm it's you to continue" if ways else "Sign out and sign in again, then try once more"})
     return dep
 
 
