@@ -164,9 +164,8 @@ BASE["features"]["piiEncrypted"] = False  # R113 lookups by the email/phone blin
 BASE["features"]["staff_scopes"] = False  # R136 item 6: per-staff read-only/draft-only/approve/money/export/campaigns/end date (staff_security.enforce_scope)
 # R132 + R114 Ads Manager web (Glow side only; the web reads features[k] === true): all OFF until the owner turns them on
 BASE["features"].update({"adworks.appeals": False, "adworks.audienceReport": False, "adworks.abTests": False, "adworks.teamRoles": False, "adworks.testEvents": False})     # last of the owner's 18 advertiser portal screens (web/src/portal.tsx)
-for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure"):
+for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary"):
     BASE["features"].setdefault(_k, False)
-BASE["features"].setdefault("adworks.adLibrary", True)  # ON: GET /ads/library answers in the released version
 BASE["features"].update(dict.fromkeys(("groupInvites", "collabRequests", "discover", "recall", "postArchive"), True))  # owner 30 Nov: a switch for every section; ON = as today (SECTIONS_WITHOUT_SWITCH_vibeloop2)
 BASE["features"].update({k: True for k in ("createHub", "feedPrefs", "library", "loops", "studioFx", "addonsHub", "catalog", "earn", "insights", "keepers",
                                              "levelUp", "memeMaker", "posterMaker") if k not in BASE["features"]})  # the app hides these sections by them (vibeloop4's Gate); ON = as today.
