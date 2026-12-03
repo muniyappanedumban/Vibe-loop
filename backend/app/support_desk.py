@@ -39,6 +39,7 @@ BASE["features"].setdefault("liveSupport", False)
 BASE["features"].setdefault("supportReportFile", False)      # R67 the support report as a file (staff)
 router = APIRouter()
 SUP = perm("support")
+REPORT_MAX = 20_000      # tickets one report reads, the newest first; the page and the file say when there were more
 SUPPORT_CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")
 DAY = 86_400_000
 REOPEN_DAYS = 7
@@ -342,7 +343,8 @@ def link(tid: str, b: LinkIn, a: M.User = Depends(SUP), db: Session = Depends(ge
 def reports(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
     from .grievance_desk import assignee
     since = M.now_ms() - days * DAY
-    rows = list(db.scalars(select(M.Ticket).where(M.Ticket.category.in_(SUPPORT_CATS), M.Ticket.at >= since).limit(20000)))
+    rows = list(db.scalars(select(M.Ticket).where(M.Ticket.category.in_(SUPPORT_CATS), M.Ticket.at >= since).order_by(M.Ticket.at.desc()).limit(REPORT_MAX + 1)))
+    more = len(rows) > REPORT_MAX; rows = rows[:REPORT_MAX]
     ms = metas(db, [t.id for t in rows]); agents: dict[str, dict] = {}; stars = []; pending: dict[str, int] = {}
     low: list[dict] = []
     for t in rows:
@@ -361,7 +363,7 @@ def reports(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), db: S
         if (r := rating(t)): g["ratings"].append(r["stars"])
     avg = lambda v: round(sum(v) / len(v)) if v else None  # noqa: E731
     from .realtime import feature
-    return {"days": days, "file": feature(db, a, "supportReportFile"), "tickets": len(rows), "pendingByDepartment": pending, "lowRatings": low[:100],
+    return {"days": days, "file": feature(db, a, "supportReportFile"), "onlyNewest": REPORT_MAX if more else None, "tickets": len(rows), "pendingByDepartment": pending, "lowRatings": low[:100],
             "csat": {"ratings": len(stars), "average": round(sum(stars) / len(stars), 2) if stars else None, "distribution": {s: stars.count(s) for s in range(1, 6)}},
             "agents": [{"agent": g["agent"], "tickets": g["tickets"], "resolved": g["resolved"], "avgFirstResponseMs": avg(g["firstResponseMs"]),
                         "avgResolutionMs": avg(g["resolutionMs"]), "avgRating": round(sum(g["ratings"]) / len(g["ratings"]), 2) if g["ratings"] else None}
@@ -376,6 +378,7 @@ def reports_csv(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), d
     rows = [["All tickets", "", r["tickets"], None, None, None, r["csat"]["average"]],
             *(["Waiting, by department", k, n, None, None, None, None] for k, n in sorted(r["pendingByDepartment"].items())),
             *(["Staff member", g["agent"], g["tickets"], g["resolved"], hours(g["avgFirstResponseMs"]), hours(g["avgResolutionMs"]), g["avgRating"]] for g in r["agents"])]
+    if r["onlyNewest"]: rows.append([f"Only the newest {r['onlyNewest']} tickets are counted", "", None, None, None, None, None])
     audit(db, a.handle, "support.report_export", f"{days} days, {len(rows)} rows"); db.commit()
     return _csv(rows, ["part", "name", "tickets", "resolved", "first_reply_hours", "resolution_hours", "rating_of_5"], f"vibeloop-support-{days}-days.csv")
 

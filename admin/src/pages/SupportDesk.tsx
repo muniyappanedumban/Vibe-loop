@@ -11,7 +11,7 @@ type Msg = { at: number; from: string; by: string | null; text: string; internal
 type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null };
 type Dept = { id: string; name: string };
 type Rule = { tags?: string[]; priority?: string | null; on?: boolean; department: string | null; category?: string | null; module?: string | null; keyword?: string | null };
-type Report = { file?: boolean; tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
+type Report = { file?: boolean; onlyNewest?: number | null; tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
   lowRatings: { id: string; ticket: string; stars: number; note: string; subject: string | null }[];
   agents: { agent: string; tickets: number; resolved: number; avgFirstResponseMs: number | null; avgResolutionMs: number | null; avgRating: number | null }[] };
 const STATUSES = ['open', 'assigned', 'reviewing', 'waiting', 'internal', 'escalated', 'actioned', 'closed', 'reopened'];
@@ -113,6 +113,7 @@ function Reports() {
     <Card title="Overview" extra={<div className="row"><select aria-label="Period" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>
       {x.file ? <button className="btn sm ghost" onClick={() => { setErr(''); downloadCsv(`/admin/support/reports.csv?days=${days}`, `vibeloop-support-${days}-days.csv`).catch(e => setErr((e as Error).message)); }}>Download</button> : null}</div>}>
       {err ? <p className="small" role="alert">{err}</p> : null}
+      {x.onlyNewest ? <p className="small" role="status">There are more tickets in this period. Only the newest {x.onlyNewest} are counted: choose a shorter period for complete numbers.</p> : null}
       <div className="kpis"><Kpi label="Tickets" value={String(x.tickets)} /><Kpi label="Satisfaction" value={x.csat.average == null ? '—' : `${x.csat.average}/5`} sub={`${x.csat.ratings} ratings`} />
         {Object.entries(x.pendingByDepartment).map(([k, n]) => <Kpi key={k} label={`Pending · ${k}`} value={String(n)} />)}</div>
       <p className="small muted">Ratings: {Object.entries(x.csat.distribution).map(([s, n]) => `${s} stars: ${n}`).join(' · ')}</p></Card>
