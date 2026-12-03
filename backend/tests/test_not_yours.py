@@ -145,3 +145,21 @@ def test_a_shared_collection_stops_at_a_block(client, riya):
     try: assert there() == (False, 404)
     finally: edge("usr_riya", "block", "u3", False)
     assert there() == (True, 200) and client.delete(f"/collections/{cid}/members/u3", headers=u3).json() == {"left": True} and there() == (False, 404)
+
+
+def test_a_meetup_doesnt_name_who_blocked_me(client, riya):
+    """Who comes, where and when: not for somebody they blocked."""
+    u2, u3 = u(client, "u2"), u(client, "u3")
+    m = client.post("/addons/b4/meetups", headers=u(client, "u4"), json={"title": "Nymine walk", "place": "Park gate", "startsAt": M.now_ms() + 2 * 3_600_000, "capacity": 5}); assert m.status_code == 200, m.text
+    url = f"/addons/b4/meetups/{m.json()['id']}"; assert client.post(url + "/rsvp", headers=u2).status_code == 200
+    sees = lambda: "u2" in [p["id"] for p in client.get(url, headers=u3).json()["attendees"]]   # noqa: E731
+    assert sees(); edge("u2", "block", "u3", True)
+    try: assert not sees()
+    finally: edge("u2", "block", "u3", False); client.post(url + "/cancel", headers=u(client, "u4"))
+
+
+def test_nobody_is_looked_for_by_trying_areas(client, riya):
+    from app.addons.routes_addons_b10 import AREAS_A_DAY
+    put = lambda i: client.put("/addons/b10/nod/area", headers=u(client, "u4"), json={"area": f"Nymine {i}"}).status_code   # noqa: E731
+    got = [put(i) for i in range(AREAS_A_DAY + 1)]; assert got[0] == 200 and got[-1] == 429, got
+    client.delete("/addons/b10/nod/area", headers=u(client, "u4")); assert put("again") == 429, "leaving first doesn't help"

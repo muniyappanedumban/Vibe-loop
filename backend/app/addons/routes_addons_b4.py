@@ -17,7 +17,7 @@ from ..routes_addons import push_always
 from .. import models as M
 from ..security import current_user, require, audit
 from ..v2common import user_json
-from ..leaving import blocked_between
+from ..leaving import Away, blocked_between
 from ..follow_only import Personal, personal_hidden
 
 router = APIRouter()
@@ -550,7 +550,9 @@ def meetup_json(db: Session, m: B4Meetup, me: M.User, full: bool = False) -> dic
     out = {"id": m.id, "title": m.title, "place": m.place, "startsAt": m.starts_at, "capacity": m.capacity, "note": m.note, "status": m.status,
            "host": who(db, m.host_id), "isHost": m.host_id == me.id, "going": len(going), "waitlist": len(wait),
            "my": mine.status if mine else None, "myWaitPos": next((i + 1 for i, r in enumerate(wait) if r.user_id == me.id), None)}
-    if full: out |= {"attendees": [who(db, r.user_id) for r in going], "waiting": [who(db, r.user_id) for r in wait] if m.host_id == me.id else []}
+    if full:
+        away = Away(db, me).among([r.user_id for r in going])      # where somebody will be, and when: never for whom they blocked
+        out |= {"attendees": [who(db, r.user_id) for r in going if r.user_id not in away], "waiting": [who(db, r.user_id) for r in wait] if m.host_id == me.id else []}
     return out
 
 def open_meetup(db: Session, mid: str, u: M.User) -> B4Meetup:

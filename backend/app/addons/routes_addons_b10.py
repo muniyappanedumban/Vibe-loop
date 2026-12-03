@@ -356,6 +356,7 @@ def nod_json(db: Session, u: M.User) -> dict:
             "waiting": sum(1 for uid in got if uid not in sent and uid not in bl),  # anonymous count only
             "nodsLeft": max(0, on(db, u, "addons.glow.neighbourNodsPerDay") - used)}
 
+AREAS_A_DAY = 5
 class AreaIn(BaseModel): area: str = Field(min_length=2, max_length=60)
 @router.put("/addons/b10/nod/area")
 def nod_area(b: AreaIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -363,6 +364,9 @@ def nod_area(b: AreaIn, u: M.User = Depends(current_user), db: Session = Depends
     area = " ".join(b.area.split())
     if len(area) < 2: raise HTTPException(400, "Type your area, like the one you use in Local Pulse")
     ar = my_area(db, u.id)
+    if not ar or ar.area_key != norm(area):      # it shows who is in that area: nobody looks for a person by trying one area after another
+        from ..ratelimit import _deny, limiter
+        if (retry := limiter.hit(f"nodarea:{u.id}", AREAS_A_DAY, DAY // 1000)): _deny(retry)
     if ar: ar.area, ar.area_key, ar.at = area, norm(area), now_ms()
     else: db.add(B10NodArea(user_id=u.id, area=area, area_key=norm(area)))
     db.commit(); return nod_json(db, u)
