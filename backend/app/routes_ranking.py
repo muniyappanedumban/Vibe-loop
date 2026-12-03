@@ -49,6 +49,20 @@ def _visible(db: Session, u: M.User, posts: list[M.Post], ctx: dict | None = Non
     return [p for p in posts if can_see(db, p, u, circles, hid) and p.id not in ni["ni_post"] and p.author_id not in ni["ni_author"]
             and (p.interest or "").lower() not in ni["ni_topic"] and (p.mood or "").lower() not in ni["ni_topic"] and not post_blocked(prefs, p)]
 
+def keyset_page(db: Session, u: M.User, q, c: dict, size: int, ctx: dict) -> tuple[list[M.Post], str | None]:
+    """Newest first, only what this person may see; stable while posts are added."""
+    if c: q = q.where(or_(M.Post.at < c["at"], and_(M.Post.at == c["at"], M.Post.id > c["id"])))
+    out: list[M.Post] = []
+    while len(out) < size:
+        rows = db.scalars(q.order_by(M.Post.at.desc(), M.Post.id).limit(size * 2)).all()
+        if not rows: break
+        out += _visible(db, u, rows, ctx)
+        last = rows[-1]; q = q.where(or_(M.Post.at < last.at, and_(M.Post.at == last.at, M.Post.id > last.id)))
+        if len(rows) < size * 2: break
+    page = out[:size]
+    nxt = enc({"at": page[-1].at, "id": page[-1].id}) if len(out) > size or (page and len(page) == size) else None
+    return page, nxt
+
 def tab_allowed(db: Session, u: M.User, mode: str):
     from .user_app import setting, LEGACY_TABS
     tabs = {LEGACY_TABS.get(t, t).lower() for t in (setting(db, "defaults.glow.feedTabs", u) or [])}
@@ -73,16 +87,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             if not tag: raise HTTPException(400, "Pick a mood or interest")
             from sqlalchemy import func
             q = q.where(func.lower(M.Post.mood if mode == "mood" else M.Post.interest) == tag.lower())
-        if c: q = q.where(or_(M.Post.at < c["at"], and_(M.Post.at == c["at"], M.Post.id > c["id"])))
-        out: list[M.Post] = []
-        while len(out) < size:
-            rows = db.scalars(q.order_by(M.Post.at.desc(), M.Post.id).limit(size * 2)).all()
-            if not rows: break
-            out += _visible(db, u, rows, ctx)
-            last = rows[-1]; q = q.where(or_(M.Post.at < last.at, and_(M.Post.at == last.at, M.Post.id > last.id)))
-            if len(rows) < size * 2: break
-        page = out[:size]
-        nxt = enc({"at": page[-1].at, "id": page[-1].id}) if len(out) > size or (page and len(page) == size) else None
+        page, nxt = keyset_page(db, u, q, c, size, ctx)
         return {"mode": mode, "items": posts_json(db, page, u), "next": nxt, "rankVersion": None}
 
     t0 = int(c.get("t0") or M.now_ms()); off = int(c.get("off") or 0)

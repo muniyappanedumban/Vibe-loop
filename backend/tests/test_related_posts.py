@@ -9,7 +9,7 @@ from app.db import SessionLocal
 @pytest.fixture()
 def on(client, monkeypatch):
     from app import config
-    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "relatedPosts", True); cache.clear(); yield; cache.clear()
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); [monkeypatch.setitem(BASE["features"], k, True) for k in ("relatedPosts", "safeSearch")]; cache.clear(); yield; cache.clear()
 
 
 def add(*rows):
@@ -46,8 +46,7 @@ def test_the_feeds_rules_count(client, riya, on):
     assert ids(client, riya) == ["zq5"]
 
 
-def test_safe_search_counts(client, riya, on, monkeypatch):
-    monkeypatch.setitem(BASE["features"], "safeSearch", True); cache.clear()
+def test_safe_search_counts(client, riya, on):
     add(("zq0", "u1", ["zqa"], "Life", {}), ("zq1", "u2", ["zqa"], "Life", {}), ("zq2", "u3", ["zqa"], "Life", {}))
     with SessionLocal() as db: db.merge(M.KV(ns="post_label", key="zq1", value={"sensitive": True})); db.commit()
     assert ids(client, riya) == ["zq2"]
