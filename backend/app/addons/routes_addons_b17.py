@@ -17,6 +17,7 @@ from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
+from ..kvutil import insert_once
 from ..routes_addons import on, need, push, who, conv_for, DAY, push_always
 from ..safe_arrival import later_aside, notify
 
@@ -275,7 +276,7 @@ def remind_one(db: Session, c: M.Conv) -> int:
     if db.scalar(select(B17AnnivReminder).where(B17AnnivReminder.conv_id == c.id, B17AnnivReminder.year == yr)): return 0
     muted = set(db.scalars(select(B17AnnivMute.user_id).where(B17AnnivMute.conv_id == c.id)))
     to = [m for m in (c.members or []) if m not in muted]
-    db.add(B17AnnivReminder(conv_id=c.id, year=yr, sent=len(to))); db.flush()
+    if not insert_once(db, B17AnnivReminder, conv_id=c.id, year=yr, sent=len(to)): return 0      # somebody else opened it at the same moment
     y = info["years"]; name = c.title or "Your group"
     for m in to: push(m, f"{name} turns {y}!", f"{y} year{'s' if y != 1 else ''} together · {info['stats']['messages']} messages", "GroupAnniversary", {"convId": c.id})
     return len(to)

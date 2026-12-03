@@ -28,12 +28,13 @@ def verified_pro(db: Session, u: M.User) -> bool:
 
 def caps(db: Session, u: M.User, mode: str | None = None) -> dict:
     """mode: "hush" | "glow" when the upload says where it is for (R96: an admin may set a different maximum per section)."""
+    from .wm_copy import own_files
     from .user_app import setting
     pro = verified_pro(db, u)
     big = int(setting(db, "limits.uploadMaxBytes", u, mode) or 0)
     file_cap = big if big > 0 else min(HARD_MAX, int(setting(db, "limits.uploadMaxProMB" if pro else "limits.uploadMaxMB", u)) * MB)
     quota = int(setting(db, "limits.storageQuotaProGB" if pro else "limits.storageQuotaGB", u)) * GB
-    used = int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, M.MediaFile.scan_status != "blocked")) or 0)
+    used = int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, M.MediaFile.scan_status != "blocked", own_files())) or 0)
     reserved = int(db.scalar(select(func.coalesce(func.sum(M.UploadSession.size), 0)).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False)) or 0)  # noqa: E712
     return {"tier": "verified_professional" if pro else "general", "fileCap": file_cap, "quota": quota, "used": used, "reserved": reserved,
             "available": max(0, quota - used - reserved)}

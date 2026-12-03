@@ -8,6 +8,7 @@ CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),  
          ("trust_catalogue", "get", "/trust/seals/catalogue", None),   # R123 (vibeloop8), CE 4 Dec
          ("theme_preview", "get", "/themes/ABCDEF", None),   # R114 Appearance (92bc8640f), CE 4 Dec
          ("passkey", "post", "/auth/passkey/begin", None),   # passkeys (vibeloop2)
+         ("promo_link", "get", "/l/00000000", None),   # short links (vibeloop2)
          ("geo", "get", "/geo/pin/636701", None),
          ("geo", "get", "/geo/zones-of?state=TN", None),
          ("measure", "post", "/measure/conversions", {"events": []}),

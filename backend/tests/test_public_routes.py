@@ -7,6 +7,7 @@ from app.main import app
 PUBLIC = {
     "POST /partner-api/compare/feed",      # R143: a partner's server, signed with its own key (price_compare.feed); no person's data in or out; per-IP limit
     "GET /certificates/{no}",      # R78 internship certificate check: programme, partner, date only, never the person (internships.verify; per-IP limit)
+    "GET /l/{code}",
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
@@ -19,6 +20,7 @@ PUBLIC = {
     "GET /_site/.well-known/assetlinks.json",
     "GET /_site/@{handle}",
     "GET /_site/about",
+    "GET /_site/b/{oid}",
     "GET /_site/blog",
     "GET /_site/blog/{slug}",
     "GET /_site/c/{name}",
@@ -51,6 +53,7 @@ PUBLIC = {
     "GET /brands/{bid}",
     "GET /brands/{bid}/drops",
     "GET /catalog10k/public",
+    "GET /errors/catalog",
     "GET /f/{code}",
     "GET /geo/pin/{pin}",
     "GET /geo/states",

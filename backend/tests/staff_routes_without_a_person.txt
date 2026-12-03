@@ -73,6 +73,7 @@
 /admin/brands/{bid}/drops/{did}
 /admin/brands/{bid}/drops/{did}/archive
 /admin/brands/{bid}/{action}
+/admin/business-updates/{bid}/remove
 /admin/campaigns/{cid}/approve
 /admin/campaigns/{cid}/cancel
 /admin/campaigns/{cid}/delivery
@@ -134,6 +135,8 @@
 /admin/i18n/{lang}/export.csv
 /admin/i18n/{lang}/import
 /admin/i18n/{lang}/meta
+/admin/ideas/{iid}/merge
+/admin/ideas/{iid}/status
 /admin/incidents/{iid}
 /admin/integrations/{name}/test
 /admin/internships/{pid}
@@ -171,6 +174,7 @@
 /admin/prices/{code}/rules/{rid}
 /admin/privacy/breaches/{iid}
 /admin/privacy/breaches/{iid}/notify-users
+/admin/promo-links/{code}
 /admin/promos/{pid}
 /admin/promotions/{pid}
 /admin/promotions/{pid}/reach

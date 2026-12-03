@@ -96,6 +96,8 @@ def audio_filters(edit: dict) -> list[str]:
     from .cutroom import LOUDNORM
     f = []
     if edit.get("denoise") is True: f.append("afftdn=nf=-25")
+    from .voice_effects import filters
+    f += filters(edit)      # after the clean-up, before the loudness is measured
     if edit.get("loudness") == "auto": f.append(LOUDNORM)
     return f
 

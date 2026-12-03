@@ -111,6 +111,7 @@ def _push(db: Session) -> dict:
     except Exception:
         db.rollback(); return {"ok": None}
     total = sum(rows.values()); failed = int(rows.get("failed", 0))
+    rows["sent"] = rows.get("sent", 0) + rows.get("delivered", 0)      # after the total: each push counts once there (push.WENT_OUT)
     return {"ok": True, "last24h": {k: int(v) for k, v in rows.items()}, "total": total, "failureRate": round(failed / total, 4) if total else 0.0}
 
 

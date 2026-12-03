@@ -210,7 +210,10 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
     from .routes_money import gate
     gate(db, u, "ads")
     from .adult import need_adult; need_adult(u, "Business accounts are for adults")
+    db.get(M.User, u.id, with_for_update=True)      # a second tap, or accepting an invitation, at the same moment waits
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
+    from .routes_org import LEAVE_FIRST, member_of
+    if member_of(db, u.id): raise HTTPException(409, LEAVE_FIRST)      # their own would hide it: they could neither see nor leave it
     ind = _india_only(b)
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=ind["taxId"], representative=b.representative.strip())
@@ -492,7 +495,8 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
-        mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
+        from .interest_list import for_ads
+        mine = for_ads(u)
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
     if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False

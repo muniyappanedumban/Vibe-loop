@@ -27,7 +27,7 @@ DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "d
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
     "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
     "tempGroupsDays": ("Messages of wrapped-up groups (older apps tell people they stay readable)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
-    "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Hiring (#396)", "GET /admin/hiring/jobs"),
+    "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Jobs", "POST /jobs"),
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
 }
 LIMITS = (0, 3650)
@@ -104,6 +104,8 @@ def execute(db: Session, dry: bool, by: str) -> dict:
         res[name] = int(db.scalar(count_q) or 0) if dry else int(db.execute(del_q).rowcount or 0)
     from . import temp_group_purge  # #302: wrapped-up groups past tempGroupsDays
     res["tempGroups"] = temp_group_purge.run(db, dry, now)
+    from . import job_expire
+    res["jobApplications"] = job_expire.run(db, dry, now, p["cvAfterJobCloseDays"])
     audit(db, by, "retention.dry_run" if dry else "retention.run", f"{p} → {res}"); db.commit()
     return {"dryRun": dry, "policy": p, ("wouldDelete" if dry else "deleted"): res}
 

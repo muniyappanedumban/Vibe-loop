@@ -24,18 +24,23 @@ DAY = 86_400_000
 MIN_LEAD_MS = 60_000  # a scheduled time must be at least a minute ahead
 
 
-def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: int, video_max_sec: int, publish: bool = True) -> list[dict] | None:
+def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: int, video_max_sec: int, publish: bool = True, had: list[str] | None = None) -> list[dict] | None:
     """publish=False: a scheduled post. Its files are only checked now and published when the post goes live (publish_files). Validate an ordered media list: own uploads only, image/video, no duplicates, no snap media, ≤ admin limit."""
     if not urls: return None
     if len(urls) > max_items: raise HTTPException(400, f"Posts can have at most {max_items} photos")
     if len(set(urls)) != len(urls): raise HTTPException(400, "The same photo is in the post twice")
     from .routes_media import mark_public
     from .routes_uploads import check_video_length
-    out = []
+    from .realtime import feature
+    out = []; audio_on = feature(db, u, "audioSlides") and feature(db, u, "audioPosts")
     for url in urls:
         mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
-        if mf.kind not in ("image", "video"): raise HTTPException(400, "Posts can only hold photos and videos")
+        if mf.kind == "audio" and (audio_on or url in (had or [])):      # M3: a sound between the photos (one that was in the post already may stay); the first item is the cover, so it can be seen
+            from .routes_sounds import _audio_file, _max_sec
+            if not out: raise HTTPException(400, "The first item must be a photo or a video")
+            _audio_file(db, u, url, _max_sec(db, u))
+        elif mf.kind not in ("image", "video"): raise HTTPException(400, "Posts can only hold photos and videos")
         if mf.scan_status == "blocked": raise HTTPException(400, "This file can't be posted")
         from .transfer_limits import fits_section; fits_section(db, u, mf, "glow")   # R96: a post is Glow, whatever the upload claimed
         check_video_length(mf, video_max_sec)
@@ -131,7 +136,7 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         try: publish_due(db)
         except Exception: log.exception("scheduled-post publish failed"); db.rollback()
         try:
-            from . import planner, notes, notif_rules; planner.remind_due(db); notes.remind_due(db); notif_rules.digest_due(db); notif_rules.quiet_due(db)  # CAT10K M035/M036 task reminders + event alerts
+            from . import planner, notes, notif_rules, notif_reset, flashcards; planner.remind_due(db); notes.remind_due(db); notif_rules.digest_due(db); notif_rules.quiet_due(db); notif_reset.remind_due(db); flashcards.remind_due(db)  # CAT10K M035/M036 task reminders + event alerts
         except Exception: log.exception("planner reminders failed"); db.rollback()
         finally: db.close()
 
@@ -157,14 +162,14 @@ class ReschedIn(BaseModel): publishAt: int = Field(ge=0)
 
 @router.patch("/posts/{pid}/schedule")
 def reschedule(pid: str, b: ReschedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    p = _mine(db, pid, u)
+    p = _mine(db, pid, u); from .voice_effects import not_waiting; not_waiting(p)
     p.publish_at = p.at = check_publish_at(db, u, b.publishAt)
     audit(db, u.handle, "post.reschedule", p.id); db.commit(); return post_json(db, p, u)
 
 
 @router.post("/posts/{pid}/publish-now")
 def publish_now(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    p = _mine(db, pid, u)
+    p = _mine(db, pid, u); from .voice_effects import not_waiting; not_waiting(p)
     _go_live(db, p); audit(db, u.handle, "post.publish_now", p.id); db.commit(); return post_json(db, p, u)
 
 
@@ -172,7 +177,9 @@ def publish_now(pid: str, u: M.User = Depends(current_user), db: Session = Depen
 def cancel_scheduled(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Cancel = discard the scheduled post (it was never seen by anyone)."""
     p = _mine(db, pid, u)
-    p.hidden = True; p.publish_at = None; audit(db, u.handle, "post.schedule_cancel", p.id); db.commit(); return {"ok": True}
+    from .voice_effects import waiting
+    if not waiting(p): p.publish_at = None      # one that waits for its voice effect keeps waiting, also if staff show it again
+    p.hidden = True; audit(db, u.handle, "post.schedule_cancel", p.id); db.commit(); return {"ok": True}
 
 
 @router.get("/admin/scheduled-posts")

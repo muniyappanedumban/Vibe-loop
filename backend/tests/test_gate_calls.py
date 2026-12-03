@@ -83,4 +83,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "wallet", True); cache.clear()
     r = client.post("/admin/wallet/usr_riya/adjust", headers=admin, json={"kind": "credit", "amount": 501, "reason": "gate calls", "idemKey": "gate-calls-wallet"}); cache.clear()
     assert r.status_code == 202, r.text      # over the limit: always a second person
+    monkeypatch.setitem(BASE["features"], "storeRevoke", True); cache.clear()
+    with SessionLocal() as db:
+        from app import models as M
+        p = M.Product(creator_id="usr_riya", title="Gate", price=9900, kind="digital"); db.add(p); db.flush(); pid = p.id
+        db.add(M.Order(id=M.nid("ord"), user_id="u4", kind="product", ref_id=pid, creator_id="usr_riya", amount=9900, provider="razorpay", test_mode=False, status="paid")); db.commit()
+    r = client.put("/admin/store/access", headers=admin, json={"productId": pid, "userId": "u4", "revoked": True, "reason": "gate calls"}); cache.clear()
+    assert r.status_code == 202, r.text      # paid for: always a second person
     assert TARGETS - set(asked) == set()
