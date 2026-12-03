@@ -263,6 +263,8 @@ def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: 
     if action == "accept":
         from .adult import is_known_adult
         if not is_known_adult(u): raise HTTPException(403, "Organisation seats are for adults. Add your date of birth first")
+        if db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == u.id)):      # my_org() always opens their own: they could neither see nor leave this one
+            raise HTTPException(409, "You have your own business account, so you can't join another workspace with this account")
         seat = _kv(db, "org_seat", u.id)
         if seat and (seat.value or {}).get("orgId") not in (None, oid): raise HTTPException(409, "Leave your current organisation first")
         org = _org(db, oid)
