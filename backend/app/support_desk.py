@@ -150,14 +150,14 @@ def create(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Sessio
     audit(db, u.handle, "support.create", f"{t.code} {b.module}/{b.category}" + (f" dup?{dup.code}" if dup else "")); db.commit()
     return view(db, t)
 
-def _own(db: Session, u: M.User, tid: str) -> M.Ticket:
-    t = db.get(M.Ticket, tid, with_for_update=True)
+def _own(db: Session, u: M.User, tid: str, lock: bool = True) -> M.Ticket:
+    t = db.get(M.Ticket, tid, with_for_update=lock)
     if not t or t.reporter_id != u.id: raise HTTPException(404, "Ticket not found")
     return t
 
 @router.get("/support/tickets/{tid}")
 def get_one(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return view(db, _own(db, u, tid))
+    return view(db, _own(db, u, tid, lock=False))      # read every few seconds in a live chat: never waits for a write
 
 class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=2000); attachments: list[str] = Field(default_factory=list, max_length=5)
 
