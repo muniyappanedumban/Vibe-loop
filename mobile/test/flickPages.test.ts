@@ -15,3 +15,8 @@ test('a Flick that takes the place in view without a swipe starts too', () => {
   const t = readFileSync(new URL('screens/Social.tsx', src), 'utf8'); assert.match(t, /<FlatList key=\{fmode\} data=\{withAd\} keyExtractor=\{pageKey\}/);      // each tab from its first Flick
   assert.match(t, /Platform\.OS === 'web' \? String\(i\) : p\.id/); assert.match(t, /<SponsoredPage key=\{p0\.id\}/); assert.match(t, /<Pressable key=\{p\.id\} \{\.\.\.HOLDS\}/);      // a page stays in its place, and no Flick takes over another one's player
 });
+test('a video stopped before it started is no crash; any other lost error still is', () => {
+  const s = readFileSync(new URL('lib/crash.ts', src), 'utf8'); const f = new Function('e', `return (${s.match(/const playStopped = \(e: any\) => (.*);/)![1]})`);
+  assert.ok(f({ name: 'AbortError', message: 'The play() request was interrupted by a call to pause().' })); assert.ok(!f({ name: 'AbortError', message: 'signal is aborted' }) && !f({ name: 'TypeError', message: 'x' }) && !f(undefined));
+  assert.match(s, /if \(!playStopped\(ev\?\.reason\)\) report/);
+});
