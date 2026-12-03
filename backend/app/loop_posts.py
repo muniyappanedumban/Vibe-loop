@@ -94,12 +94,13 @@ def line(p: LoopPost) -> dict:
             "price": p.price, "photo": p.photo, "status": p.status, "expiresAt": p.expires_at, "at": p.at}
 
 def show(db: Session, p: LoopPost, me: M.User) -> dict:
+    from .adult import is_known_adult
     from .v2common import user_json
     mine = p.owner_id == me.id; r = db.get(LoopReply, (p.id, me.id))
     out = line(p) | {"about": p.about, "isOwner": mine, "quotes": p.module in QUOTES, "talks": p.module in TALKS, "owner": user_json(db.get(M.User, p.owner_id)),
                      "my": {"status": r.status, "text": r.text, "amount": r.amount, "confirmed": r.confirmed} if r else None}
     if p.module in VOTES:      # only counts, for who asked, who voted, and everybody once it is over
-        out["options"] = p.options; out["discussion"] = allowed(db, me, p.module, p.side, "discussion")
+        out["options"] = p.options; out["discussion"] = is_known_adult(me) and allowed(db, me, p.module, p.side, "discussion")
         if mine or (r and r.status == "sent") or p.status == "closed":
             n = dict(db.execute(select(LoopReply.text, func.count()).where(LoopReply.post_id == p.id, LoopReply.status == "sent").group_by(LoopReply.text)).all()); out["votes"] = [n.get(x, 0) for x in p.options] if sum(n.values()) >= VOTES_SHOWN else None
     elif mine:
@@ -238,8 +239,11 @@ def talk(db: Session, u: M.User, pid: str) -> LoopPost:
 
 @router.get("/loop-posts/{pid}/comments")
 def comments(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .adult import is_known_adult
     from .v2common import user_json
-    p = talk(db, u, pid); rows = list(db.scalars(select(LoopComment).where(LoopComment.post_id == pid).order_by(LoopComment.at.desc()).limit(100))); gone = hidden(db, u, list({x.user_id for x in rows}))
+    p = talk(db, u, pid)
+    if not is_known_adult(u): raise HTTPException(403, "The discussion is for people aged 18 and over")
+    rows = list(db.scalars(select(LoopComment).where(LoopComment.post_id == pid).order_by(LoopComment.at.desc()).limit(100))); gone = hidden(db, u, list({x.user_id for x in rows}))
     return {"items": [{"id": x.id, "user": user_json(db.get(M.User, x.user_id)), "text": x.text, "at": x.at, "mine": x.user_id == u.id, "canDelete": u.id in (x.user_id, p.owner_id)} for x in reversed(rows) if x.user_id not in gone]}
 
 @router.post("/loop-posts/{pid}/comments")

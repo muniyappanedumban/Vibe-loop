@@ -109,7 +109,7 @@ function Discussion({ id, open, navigation }: { id: string; open: boolean; navig
   useEffect(load, [load]); const { toast, busy, run } = useRun(load);
   return <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'discussion', 'Discussion')}</Text>
     {err ? <Failed err={err} retry={load} /> : !d ? <ActivityIndicator color={C.violet} /> : d.map(x => <View key={x.id} style={{ marginBottom: 12 }}>
-      <Text style={T.small}>{x.user.name} (@{x.user.handle})</Text><Text style={T.body}>{x.text}</Text>
+      <Text style={T.small}>{x.user.name} ({x.user.handle})</Text><Text style={T.body}>{x.text}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
         {x.canDelete ? <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => run(() => call('DELETE', `/loop-posts/comments/${x.id}`))} /> : null}
         {x.mine ? null : <Btn small kind="ghost" title={$t(K + 'report', 'Report')} icon="flag" onPress={() => navigation.navigate('SpeakUp', { target: { type: 'loop_talk', id: x.id } })} />}</View></View>)}
@@ -131,7 +131,7 @@ export function LoopPost({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={p.title} sub={statusName(p.status)} />
     <Card>{p.photo ? <Photo url={p.photo} h={280} label={p.title} /> : null}
-      <Text style={T.body}>{line(p)}</Text><Text style={[T.small, { marginTop: 4 }]}>{p.isOwner ? $t(K + 'yours', 'Your post') : `${p.owner.name} (@${p.owner.handle})`}</Text>
+      <Text style={T.body}>{line(p)}</Text><Text style={[T.small, { marginTop: 4 }]}>{p.isOwner ? $t(K + 'yours', 'Your post') : `${p.owner.name} (${p.owner.handle})`}</Text>
       {p.about ? <Text style={[T.body, { marginTop: 10 }]}>{p.about}</Text> : null}
       {p.price ? <Text style={[T.small, { marginTop: 10 }]}>{$t(K + 'pay', 'VibeLoop doesn’t take or hold this payment. Check the item before you pay.')}</Text> : null}
       {p.isOwner && (active || p.status === 'review') ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
@@ -155,7 +155,7 @@ export function LoopPost({ navigation, route }: any) {
           {p.my!.confirmed ? null : <Btn small kind="ghost" title={$t(K + 'confirm', 'It’s done')} disabled={busy} onPress={() => run(() => post('confirm'))} />}</> : null}
         <Btn small kind="ghost" title={$t(K + 'take_back', 'Take back')} disabled={busy} onPress={() => sure($t(K + 'take_back_q', 'Take back your reply?'), async () => { await call('DELETE', `/loop-posts/${encodeURIComponent(id)}/reply`); navigation.goBack(); }, $t(K + 'taken_back', 'Taken back'))} /></View></Card> : null}
     {p.replies?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'replies', 'Replies')}</Text>{p.replies.map(r => <View key={r.user.id} style={{ marginBottom: 12 }}>
-      <Text style={T.body}>{r.user.name} (@{r.user.handle}){r.amount ? ` · ${inr(r.amount)}` : ''}</Text><Text style={T.small}>{r.text}</Text>
+      <Text style={T.body}>{r.user.name} ({r.user.handle}){r.amount ? ` · ${inr(r.amount)}` : ''}</Text><Text style={T.small}>{r.text}</Text>
       {r.status === 'chosen' && r.confirmed ? <Text style={T.small}>{$t(K + 'says_done', 'Says it’s done')}</Text> : null}
       {p.talks ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : p.status === 'open' && r.status === 'sent' ? <Btn small title={$t(K + 'choose', 'Choose')} disabled={busy} onPress={() => run(() => post('choose', { userId: r.user.id }))} style={{ marginTop: 6 }} />
         : r.status === 'chosen' && p.status === 'agreed' ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : null}</View>)}</Card> : null}

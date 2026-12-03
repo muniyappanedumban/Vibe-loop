@@ -62,7 +62,7 @@ export function LoopSessions({ navigation, route }: any) {
         : <Btn title={$t(K + 'plan', 'Plan a session')} icon="calendar" onPress={() => setForm(true)} />}
       {at === 'glow' ? <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}><Chip label={$t(K + 'find', 'Find')} active={view === 'open'} onPress={() => { setItems(null); setView('open'); }} /><Chip label={$t(K + 'mine', 'Mine')} active={view === 'mine'} onPress={() => { setItems(null); setView('mine'); }} /></View> : <View style={{ height: S.md }} />}
       {!items ? <ActivityIndicator color={C.violet} /> : !items.length ? <Text style={T.small}>{shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')}</Text>
-        : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `@${s.host.handle}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
+        : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `${s.host.handle}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
       {shown === 'open' && next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
     </>}
   </Screen>{toast}</View>;
@@ -110,7 +110,7 @@ export function LoopSession({ navigation, route }: any) {
     <Header title={s.title} sub={statusName(s.status)} />
     <Card>
       <Text style={T.body}>{line(s)}</Text>
-      <Text style={[T.small, { marginTop: 4 }]}>{s.isHost ? $t(K + 'you_host', 'You are the host') : `${$t(K + 'host', 'Host')}: ${s.host.name} (@${s.host.handle})`}</Text>
+      <Text style={[T.small, { marginTop: 4 }]}>{s.isHost ? $t(K + 'you_host', 'You are the host') : `${$t(K + 'host', 'Host')}: ${s.host.name} (${s.host.handle})`}</Text>
       {s.about ? <Text style={[T.body, { marginTop: 10 }]}>{s.about}</Text> : null}
       {s.place ? <Text style={[T.body, { marginTop: 10 }]}>{s.place}</Text> : null}
       {s.blockedComing ? <Text style={[T.body, { marginTop: 10, color: C.danger }]}>{$t(K + 'blocked_coming', 'Somebody you blocked is also coming.')}</Text> : null}
@@ -136,22 +136,22 @@ export function LoopSession({ navigation, route }: any) {
       <Text style={[T.body, { marginBottom: 8 }]}>{$t(K + 'safe', 'Meet in a public place and tell someone you trust where you are going.')}</Text>
       <Row icon="clock" title={$t(K + 'safe_arrival', 'Safe Arrival')} onPress={() => navigation.navigate('SafeArrival')} /></Card> : null}
     {waiting.length && (s.status === 'open' || s.status === 'live') ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'requests', 'Requests and invitations')}</Text>{waiting.map(p => <View key={p.user.id} style={{ marginBottom: 10 }}>
-      <Text style={T.body}>{p.user.name} (@{p.user.handle})</Text>{p.note ? <Text style={T.small}>{p.note}</Text> : null}
+      <Text style={T.body}>{p.user.name} ({p.user.handle})</Text>{p.note ? <Text style={T.small}>{p.note}</Text> : null}
       {p.status === 'asked' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
         <Btn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'accept' }))} />
         <Btn small kind="ghost" title={$t(K + 'decline', 'Decline')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'decline' }))} /></View> : <Text style={T.small}>{$t(K + 'invited', 'Invited')}</Text>}</View>)}</Card> : null}
-    {joined.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'people', 'People')}</Text>{joined.map(p => <Row key={p.user.id} icon="users" title={p.user.name} sub={`@${p.user.handle}`}
+    {joined.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'people', 'People')}</Text>{joined.map(p => <Row key={p.user.id} icon="users" title={p.user.name} sub={`${p.user.handle}`}
       right={s.isHost && (s.status === 'live' || s.status === 'done') ? <Chip label={p.attended ? $t(K + 'came', 'Came') : $t(K + 'mark', 'Mark as here')} active={!!p.attended} onPress={() => run(() => post(`people/${p.user.id}/attended`, { attended: !p.attended }))} />
         : s.isHost && s.status === 'open' ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'remove' }))} /> : undefined} />)}</Card> : null}
     {s.products?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'products', 'Products')}</Text>{s.products.map(p => <Row key={p.id} icon="shop" title={p.title}
       sub={[`₹${(p.price / 100).toLocaleString('en-IN')}`, p.stock == null ? '' : p.stock > 0 ? `${$t(K + 'stock', 'In stock')}: ${p.stock}` : $t(K + 'sold_out', 'Sold out')].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('ProductView', { id: p.id })} />)}</Card> : null}
     {s.items && (s.items.length || s.isHost) ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'tasks', 'Tasks and materials')}</Text>
-      {s.items.map(i => { const p = joined.find(x => x.user.id === i.who); return <Row key={i.id} icon={i.done ? 'check' : 'bulb'} title={i.text} sub={i.mine ? $t(K + 'yours', 'For you') : p ? `@${p.user.handle}` : undefined}
+      {s.items.map(i => { const p = joined.find(x => x.user.id === i.who); return <Row key={i.id} icon={i.done ? 'check' : 'bulb'} title={i.text} sub={i.mine ? $t(K + 'yours', 'For you') : p ? `${p.user.handle}` : undefined}
         right={<View style={{ flexDirection: 'row', gap: 6 }}>{i.mine || s.isHost ? <Chip label={i.done ? $t(K + 'task_done', 'Done') : $t(K + 'task_do', 'Mark done')} active={i.done} onPress={() => run(() => post(`items/${i.id}`, { done: !i.done }))} /> : null}
           {s.isHost ? <Chip label={$t(K + 'delete', 'Delete')} onPress={() => run(() => call('DELETE', `/loop-sessions/${encodeURIComponent(id)}/items/${i.id}`))} /> : null}</View>} />; })}
       {s.isHost && (s.status === 'open' || s.status === 'live') ? <>
         <Field value={task} onChangeText={setTask} maxLength={300} placeholder={$t(K + 'task_new', 'Add a task or note')} />
-        {joined.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{joined.map(p => <Chip key={p.user.id} label={`@${p.user.handle}`} active={who === p.user.id} onPress={() => setWho(who === p.user.id ? null : p.user.id)} />)}</View> : null}
+        {joined.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{joined.map(p => <Chip key={p.user.id} label={`${p.user.handle}`} active={who === p.user.id} onPress={() => setWho(who === p.user.id ? null : p.user.id)} />)}</View> : null}
         <Btn small title={$t(K + 'add', 'Add')} disabled={busy || task.trim().length < 2} onPress={() => run(async () => { await post('items', { text: task.trim(), who }); setTask(''); setWho(null); })} /></> : null}</Card> : null}
     {s.isHost && joined.length && (s.status === 'open' || s.status === 'live') ? <Card style={{ marginTop: S.md }}>
       <Field label={$t(K + 'news', 'Message to everyone who joined')} value={news} onChangeText={setNews} maxLength={300} multiline />
