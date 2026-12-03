@@ -1,14 +1,14 @@
 """Loop Battles (owner doc A/L3): loop_battles and loop_battle_votes. New tables only.
 
 Revision ID: f8b0d2e4a6c9
-Revises: d1e3f5a7b9c2 (vibeloop1 approved; vibeloop6 sets the final parent when folding)
+Revises: e7a9c1d3f5b6 (vibeloop1 approved)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'f8b0d2e4a6c9'
-down_revision: Union[str, Sequence[str], None] = 'd1e3f5a7b9c2'
+down_revision: Union[str, Sequence[str], None] = 'e7a9c1d3f5b6'
 branch_labels = None
 depends_on = None
 
