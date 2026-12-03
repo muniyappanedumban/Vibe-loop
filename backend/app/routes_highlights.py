@@ -45,8 +45,9 @@ def archive(before: int | None = None, limit: int = Query(30, ge=1, le=100), u: 
     if before: q = q.where(M.Spark.at < before)
     rows = db.scalars(q).all()
     from .look_recipe import blinks
-    looks = blinks(db, u, rows[:limit])
-    items = [blink_json(s, db, u.id, looks) for s in rows[:limit]]
+    from .blink_limits import tray
+    looks, limits = blinks(db, u, rows[:limit]), tray(db, u, rows[:limit])
+    items = [{**blink_json(s, db, u.id, looks), **limits.get(s.id, {})} for s in rows[:limit]]
     return {"items": items, "next": items[-1]["at"] if len(rows) > limit else None}
 
 

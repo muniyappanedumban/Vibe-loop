@@ -29,6 +29,11 @@ def check(db: Session, u: M.User, b) -> dict | None:
     if not b.mediaUrl or b.chainOf or b.chainOpen: raise HTTPException(422, "A view limit needs a photo or video, and can't be part of a chain. Nothing was posted.")
     return {"views": b.views or 5, "sec": b.showSec or 10, "at": M.now_ms()}
 
+def same(db: Session, s: M.Spark, b) -> bool:
+    """Posting again with the same id: does the one that is out have the limit this one asks for?"""
+    r = db.get(M.KV, (LIMIT, s.id)); asked = None if b.views is None and b.showSec is None else (b.views or 5, b.showSec or 10)
+    return asked == ((r.value["views"], r.value["sec"]) if r else None)
+
 def close_file(db: Session, u: M.User, url: str):
     from .routes_chat import make_snap
     from .routes_uploads import media_for
@@ -38,13 +43,13 @@ def close_file(db: Session, u: M.User, url: str):
 
 def put(db: Session, s: M.Spark, v: dict):
     db.add(M.KV(ns=LIMIT, key=s.id, value=v))
-    db.execute(delete(M.KV).where(M.KV.ns.in_((LIMIT, OPENED)), kv_ms("at") < M.now_ms() - 3 * 86_400_000).execution_options(synchronize_session=False))      # a Blink lives 24 hours at most
+    db.execute(delete(M.KV).where(M.KV.ns == OPENED, kv_ms("at") < M.now_ms() - 3 * 86_400_000).execution_options(synchronize_session=False))      # a Blink lives 24 hours at most; its limit stays, the author may look back at it
 
 def _key(sid: str, uid: str) -> str: return hashlib.sha256(f"{sid}:{uid}".encode()).hexdigest()
 
 def tray(db: Session, u: M.User, sparks: list) -> dict[str, dict]:
     """{id: {"limit": {views, sec, left}}} for a list; the author's own come with a link that works."""
-    if not sparks or not on(db, u): return {}
+    if not sparks: return {}      # no switch here: whoever has it OFF must still be able to open one that is out
     from .routes_media import own_snap_link
     rows = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == LIMIT, M.KV.key.in_([s.id for s in sparks])))}
     if not rows: return {}
@@ -62,6 +67,8 @@ def open_blink(sid: str, u: M.User = Depends(current_user), db: Session = Depend
     if not r: raise HTTPException(404, "Blink not found")
     v = r.value
     if s.author_id == u.id: return {"mediaUrl": own_snap_link(s.media_url), "sec": v["sec"], "left": v["views"]}
+    f = db.get(M.MediaFile, s.media_url.split("/")[-1].split(".")[0])
+    if not f or f.scan_status != "clean": raise HTTPException(409, "This can't be opened right now")      # the link would answer 404: no look is used up
     row = kv_lock(db, OPENED, _key(s.id, u.id), {"n": 0, "at": M.now_ms()}); n = row.value["n"]
     if n >= v["views"]: db.rollback(); raise HTTPException(410, "You've seen this as often as its author allows")
     row.value = {**row.value, "n": n + 1}; db.commit()
@@ -71,8 +78,9 @@ def open_blink(sid: str, u: M.User = Depends(current_user), db: Session = Depend
 @router.get("/admin/blink-limits/{sid}/file")
 def reported(sid: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     from .media_cases import _answer, _name
+    from .support_desk import OPEN_STATES
     s = db.get(M.Spark, sid[:40]); name = _name(s.media_url) if s else None
-    t = db.scalar(select(M.Ticket).where(M.Ticket.target_type == "spark", M.Ticket.target_id == s.id, M.Ticket.status.in_(("open", "reviewing"))).limit(1)) if s else None
+    t = db.scalar(select(M.Ticket).where(M.Ticket.target_type == "spark", M.Ticket.target_id == s.id, M.Ticket.status.in_(OPEN_STATES)).limit(1)) if s else None
     f = db.get(M.MediaFile, name.split(".")[0]) if name else None
     if not t or not f or not f.view_once: raise HTTPException(404, "Not found")
     audit(db, a.handle, "media.case_view", f"blink:{s.id} {f.id}"); db.commit(); return _answer(f, name)

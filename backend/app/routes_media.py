@@ -349,13 +349,15 @@ def private_blink(close, include, hide) -> bool:
 @router.post("/sparks")
 def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import publishing_open; publishing_open(db)
+    from . import blink_limits as BL
     from .v2common import LENS_KEYS
     from .routes_uploads import media_for, check_video_length
     inc, hid = blink_choice(db, b, u)
     if b.id and (ex := db.get(M.Spark, b.id)):
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
         if (ex.include_ids, ex.hide_from) != (inc, hid) or (b.close and not ex.close): raise HTTPException(409, BLINK_OUT)   # the one that is out has another audience than this one asks for
-        return {**spark_out(ex), **look_recipe.blinks(db, u, [ex]).get(ex.id, {})}
+        if not BL.same(db, ex, b): raise HTTPException(409, "This Blink was posted before with another view limit. Delete it if you don't want that.")
+        return {**spark_out(ex), **look_recipe.blinks(db, u, [ex]).get(ex.id, {}), **BL.tray(db, u, [ex]).get(ex.id, {})}
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
     if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
     if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, "Unknown lens")
@@ -372,7 +374,6 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id
         if b.close and not root.close: raise HTTPException(422, BLINK_CHAIN)   # a chain shows all its frames to the same people
         b.close = root.close; b.hours = 24
-    from . import blink_limits as BL
     limit = BL.check(db, u, b)
     if limit: BL.close_file(db, u, b.mediaUrl)
     elif private_blink(b.close, inc, hid): close_media(db, b.mediaUrl, u)
