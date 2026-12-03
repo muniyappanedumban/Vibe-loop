@@ -9,19 +9,18 @@ import { go } from './router';
 
 import { formState } from './formState';
 
-export function CreateHub({ adv }: { adv: Advertiser }) {
+export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
     ['/campaigns/new', 'Ad campaign', 'Sponsored post or profile on Glow feed, Explore, Flicks or Blinks. Quick or advanced setup.'],
     ['/compose', 'Post to Glow', 'An ordinary (organic) post from your business — no payment.'],
     ['/installs', 'App install campaign', 'Send people to your app store page; installs are reported only when verified.'],
-    ['/forms', 'Lead form', 'A consented enquiry form you can place in posts, groups, a web link or a QR code.'],
+    ...(forms ? [['/forms', 'Lead form', 'A consented enquiry form you can place in posts, groups, a web link or a QR code.'] as [string, string, string]] : []),
   ];
   return (
     <section data-mscreen="CreateHub" className="page">
       <h1>Create</h1>
       {adv.status !== 'verified' && <div className="notice">You can prepare drafts now. Paying and submitting wait until VibeLoop verifies your business.</div>}
       <div className="cards">{tiles.map(([to, t, d]) => <button key={to} className="card" style={{ textAlign: 'left' }} onClick={() => go(to)}><h2 style={{ marginTop: 0 }}>{t}</h2><p className="muted small">{d}</p></button>)}</div>
-      <p className="muted small">Hush placements (chat list, Moods, Channels, directory) appear only when VibeLoop has switched them on, and never inside conversations, calls or locked chats.</p>
     </section>
   );
 }

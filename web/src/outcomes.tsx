@@ -38,7 +38,7 @@ function OutcomeBid({ id, cfg }: { id: string; cfg: Cfg }) {
   const [type, setType] = useState<BidType | null>(null); const [price, setPrice] = useState('');
   const a = useAction(); const [saved, setSaved] = useState(false);
   if (q.loading && !q.data) return <Loading rows={1} label="Loading the price setting" />;
-  if (!q.data) return <p className="muted small">Paying per lead, install or download isn’t available on this server yet.</p>;
+  if (!q.data) return null;
   const b = q.data; const t = type ?? b.bidType;
   const min = isOutcomeBid(t) ? bidMinimum(t, b.bidMin, cfg?.prices) : null;
   const paise = Math.round(Number(price || b.maxBid / 100) * 100);
@@ -69,10 +69,11 @@ function BilledOutcomes({ id, days, outcomes }: { id: string; days: number; outc
   const more = useAction(); const [msg, setMsg] = useState<string | null>(null); const [open, setOpen] = useState<string | null>(null);
   const loadMore = (pg: Page) => more.run(async () => { const r = await eventsPage(id, pg.next); if (r) q.setData({ items: mergeEvents(pg.items, r.items ?? []), next: r.next !== pg.next ? r.next ?? null : null, totals: r.totals ?? pg.totals }); });
   const now = Date.now();
+  if (!q.error && !q.loading && !q.data) return null;
   return (<>
     <h2>Billed outcomes</h2>
     {q.error ? <FormError err={q.error.message} /> : q.loading && !q.data ? <Loading rows={2} label="Loading billed outcomes" />
-    : !q.data ? <p className="muted">Billed outcomes aren’t available on this server yet.</p>
+    : !q.data ? null
     : !q.data.items.length ? <Empty title="No billed outcomes yet">Each lead, install or download you are charged for appears here once.</Empty> : (() => {
       const pg = q.data; const t = shownTotals(pg.items, pg.totals, outcomes); const dups = possibleDuplicates(pg.items);
       return (<>

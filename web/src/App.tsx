@@ -53,6 +53,7 @@ function Workspace() {
   const learn = learnOn(cfg.data?.features), measure = measureOn(cfg.data?.features), adLib = adLibraryOn(cfg.data?.features), abTests = portalOn(cfg.data?.features, 'abTests'), appeals = portalOn(cfg.data?.features, 'appeals');
   const looks = looksOn(cfg.data?.features); useAppliedLook(looks);   // R114: off by default; the standard look is untouched
   const trust = trustcheckOn(cfg.data?.features), advType = advertiserTypeOn(cfg.data?.features), studio = studioCreativesOn(cfg.data?.features);   // R132: all off by default
+  const forms = cfg.data?.features?.leadForms === true;   // R151: no menu item that opens a switched-off page
   const ai = aiOn(cfg.data?.features);   // R71: the AI section is shown only while the admin has it on   // R54 O: shown only while the admin has switched it on
 
   let body;
@@ -67,7 +68,7 @@ function Workspace() {
     const adv = acc.data;
     if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
     else if (seg[0] === 'compose') body = <Compose />;
-    else if (seg[0] === 'create') body = <CreateHub adv={adv} />;
+    else if (seg[0] === 'create') body = <CreateHub adv={adv} forms={forms} />;
     else if (seg[0] === 'audiences') body = <Audiences />;
     else if (seg[0] === 'forms') body = <LeadForms />;
     else if (seg[0] === 'analytics') body = <Analytics />;
@@ -114,7 +115,7 @@ function Workspace() {
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
         {[...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
-        {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {MORE.filter(([p]) => forms || p !== '/forms').map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <SiteMenu look={site} />
       </nav>
       <main id="main" tabIndex={-1}>{body}<Grievance /></main>
