@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/contrast';
 import { remarkFor } from '../lib/remarks';
 import { cardLook, ambientFor, headerLook, avatarLook } from '../theme/designLook';
 import { design } from '../theme/designs';
@@ -72,7 +73,7 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : C.surface, borderWidth: dark ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={20} color={dark ? '#fff' : C.ink} />
-      {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
+      {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(C.pink), fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
     </Pressable>
   );
 }

@@ -15,7 +15,7 @@ import { CC, AQUA } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES, CHAT_REACTIONS } from '../bubblemoji';
-import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, CNotReady, useCToast, ct, when, hue } from '../ui';
+import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Status, Town } from '../useChat';
 import { dmWith, mayGoPlain } from '../sealGate';
 import { useSession, online, call } from '../../lib/api';
@@ -88,7 +88,6 @@ export function MyCode() {
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
       <CBtn title={$t("app.chat.screens.People.share_my_id_link", "Share my ID link")} icon="share" style={{ marginTop: S.lg }} onPress={() => Share.share({ message: `Find me on VibeLoop: ${link}` }).catch(() => {})} />
-      <CNotReady what="ScanMe (scan a code)" why="Camera scanning isn't connected yet — use Find by exact @ID instead." />
     </CScreen>
   );
 }

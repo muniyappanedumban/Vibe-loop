@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/contrast';
 // Floating bottom tab bar shared by Glow and Hush: a white rounded bar that floats above the content, labels under
 // every icon; the active tab is a tinted pill inside the bar (vlq #374: no lifted circle over the bar's edge).
 import React from 'react';
@@ -6,7 +7,7 @@ import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type DockItem = { key: string; label: string; focused: boolean; onPress: () => void; icon: (color: string, size: number) => React.ReactNode; badge?: number };
-export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFFFF', badgeColor = '#E5484D' }:
+export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFFFF', badgeColor = '#D42B33' }:
   { items: DockItem[]; primary: string; ink: string; muted: string; canvas: string; surface?: string; badgeColor?: string }) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const small = width < 360;
   const mo = useMotion('both.bottom_tabs');
@@ -21,7 +22,7 @@ export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFF
                 {it.icon(primary, small ? 21 : 23)}
               </Fx>
             ) : <View style={st.iconBox}>{it.icon(muted, small ? 21 : 23)}</View>}
-            {it.badge ? <View style={[st.badge, { backgroundColor: badgeColor, top: 0 }]}><Text style={st.badgeT}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}
+            {it.badge ? <View style={[st.badge, { backgroundColor: badgeColor, top: 0 }]}><Text style={[st.badgeT, { color: inkOn(badgeColor) }]}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}
             <Text numberOfLines={1} style={[st.lbl, { color: it.focused ? primary : muted, fontWeight: it.focused ? '700' : '500', marginTop: 4, fontSize: small ? 11 : 12 }]}>{it.badge ? ' ' : ''}{it.label}</Text>
           </Pressable>
         ))}

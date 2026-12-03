@@ -129,7 +129,7 @@ export function CInput(p: TextInputProps & { label?: string }) {
 }
 export function CNotReady({ what, why, featureKey }: { what: string; why: string; /** R114: the switch key whose admin remark to show */ featureKey?: string }) {
   const remark = useConfig(c => (featureKey ? remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: featureKey }) : null));
-  return <View style={s.nr}><ChatIcon name="clock" size={18} color="#C98A00" /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{what} — not ready yet</Text><Text style={ct.small}>{why}</Text>{remark ? <Text style={[ct.small, { color: CC.ink, marginTop: 4 }]}>{remark}</Text> : null}</View></View>;
+  return <View style={s.nr}><ChatIcon name="clock" size={18} color="#C98A00" /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{what}</Text><Text style={ct.small}>{why}</Text>{remark ? <Text style={[ct.small, { color: CC.ink, marginTop: 4 }]}>{remark}</Text> : null}</View></View>;
 }
 export function useCToast() {
   const [t, setT] = React.useState<{ m: string; err?: boolean } | null>(null);
