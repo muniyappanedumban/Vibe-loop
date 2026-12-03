@@ -8,7 +8,7 @@ import { beingChecked, canReport, deleteAsk, funnelText, ownNote, placeName, pla
 export function FormCounts({ id, seen }: { id: string; seen: number }) {
   const q = useLoad(() => api<Funnel>(`/lead-forms/${id}/funnel`), [id, seen]);
   return <Gate q={q}>{f => <><p>{funnelText(f)}</p>
-    {places(f).length > 0 && <div className="table-wrap"><table><thead><tr><th scope="col">Where</th><th scope="col">Views</th><th scope="col">Answers</th></tr></thead>
+    {places(f).length > 0 && <div className="table-wrap" style={{ marginBottom: 16 }}><table><thead><tr><th scope="col">Where</th><th scope="col">Views</th><th scope="col">Answers</th></tr></thead>
       <tbody>{places(f).map(p => <tr key={p.id}><td>{placeName(p.kind)}</td><td>{num(p.views)}</td><td>{num(p.responses)}</td></tr>)}</tbody></table></div>}</>}</Gate>;
 }
 

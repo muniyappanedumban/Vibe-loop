@@ -11,7 +11,7 @@ export function Departments({ list, done }: { list: string[]; done: () => void }
   const save = (departments: string[]) => a.run(async () => { await api('/org/departments', { method: 'PUT', body: { departments } }); setName(''); done(); });
   return <form className="card" onSubmit={e => { e.preventDefault(); if (next) save(next); }}><h2>Departments</h2>
     {list.length ? <ul>{list.map(d => <li key={d}>{d} <button type="button" className="btn btn--link" disabled={a.busy} aria-label={`Remove ${d}`} onClick={() => { if (window.confirm(`Remove ${d}? Its people stay in the team, without a department.`)) save(list.filter(x => x !== d)); }}>Remove</button></li>)}</ul> : null}
-    <div className="row"><input aria-label="New department" placeholder="For example Sales" value={name} maxLength={60} onChange={e => setName(e.target.value)} /><button className="btn" disabled={a.busy || !next}>Add</button></div>
+    <div className="row" style={{ flexWrap: 'nowrap' }}><input style={{ maxWidth: 320 }} aria-label="New department" placeholder="For example Sales" value={name} maxLength={60} onChange={e => setName(e.target.value)} /><button className="btn" disabled={a.busy || !next}>Add</button></div>
     <FormError err={a.err} /></form>;
 }
 
