@@ -137,6 +137,12 @@ def _blob_path(name: str) -> str:
     if not re.fullmatch(r"[a-f0-9]{32}", name): raise HTTPException(404, "Not found")
     return os.path.join(BLOB_DIR, name)
 
+def _rm(name: str) -> None:
+    """Deletes one stored picture. A missing FOLDER is an error (this process can't see the volume): never reported as deleted."""
+    if not os.path.isdir(BLOB_DIR): raise RuntimeError("The ID picture folder isn't there: nothing was deleted")
+    try: os.remove(_blob_path(name))
+    except FileNotFoundError: pass
+
 @router.post("/me/trust/files")
 async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
     _on(db, u, "trustVault"); _adult(u)
@@ -276,6 +282,8 @@ def ask_check(b: CheckIn, u: M.User = Depends(write_limit("trust_write")), db: S
     if not b.consent: raise HTTPException(400, "Your OK is needed to use these documents for this check")
     if b.noticeVersion not in c["notices"]: raise HTTPException(409, "The notice changed: read it again")
     if (b.kind == "trusted_business") != bool(b.slab): raise HTTPException(400, "A slab is for Trustcheck only (and Trustcheck needs one)")
+    from .realtime import feature
+    if b.kind == "trusted_business" and not feature(db, u, "trustcheck"): raise HTTPException(404, "Trustcheck is turned off")
     if db.scalar(select(TrustCheck.id).where(TrustCheck.user_id == u.id, TrustCheck.kind == b.kind, TrustCheck.status == "in_review").limit(1)): raise HTTPException(409, "You already have this check in review")
     docs = db.scalars(select(TrustDoc).where(TrustDoc.id.in_(b.docs), TrustDoc.user_id == u.id, TrustDoc.status.in_(("added", "in_review", "accepted", "reupload"))).with_for_update()).all()
     if len(docs) != len(set(b.docs)): raise HTTPException(404, "Document not found")
@@ -296,7 +304,7 @@ def my_checks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return [check_json(k) for k in db.scalars(select(TrustCheck).where(TrustCheck.user_id == u.id).order_by(TrustCheck.at.desc()).limit(50))]
 
 def _close(db: Session, k: TrustCheck, status: str, reason: str) -> None:
-    """Ends a check without approval: refund if no review was done (withdrawn / unable); consents of an open check are withdrawn."""
+    """Ends a check without approval. Its payment is given back (withdrawn, unable or refused: the owner-approved design); consents of an open check are withdrawn."""
     now = M.now_ms(); k.status, k.reason, k.decided_at, k.version = status, reason[:300], now, k.version + 1
     keep = int(cfg(db)["consentKeepDays"]) * DAY
     for c in db.scalars(select(TrustConsent).where(TrustConsent.check_id == k.id)):
@@ -304,9 +312,17 @@ def _close(db: Session, k: TrustCheck, status: str, reason: str) -> None:
         c.keep_until = now + keep
     for d in db.scalars(select(TrustDoc).where(TrustDoc.id.in_(k.docs or []))):
         if d.files_enc and d.files_purge_at is None: d.files_purge_at = _purge_at(db, now)
-    if k.order_id and status in ("withdrawn", "unable", "refused"):
-        from .price_book import refund_unreviewed
-        if status != "refused": refund_unreviewed(db, k.order_id, f"trust check {k.kind}: {status}")
+    if k.order_id: _refund_check(db, k, status)
+
+def _refund_check(db: Session, k: TrustCheck, why: str) -> None:
+    """Asks finance to return what was paid for this check, once (models_recon.Refund, as every refund). Not price_book.refund_unreviewed:
+    that one is the company review's, which is never refunded after a decision."""
+    from .price_book import OrderLine
+    from .models_recon import Refund
+    o = db.get(M.Order, k.order_id, with_for_update=True)
+    if not o or o.status != "paid" or db.scalar(select(Refund.id).where(Refund.order_id == o.id, Refund.reason.like("Trust check%"))): return
+    amount = db.scalar(select(func.coalesce(func.sum(OrderLine.amount), 0)).where(OrderLine.order_id == o.id, OrderLine.status == "paid", OrderLine.code.like("trust.%"))) or 0
+    if amount > 0: db.add(Refund(order_id=o.id, amount=min(int(amount), o.amount), reason=f"Trust check {k.kind}: {why}", requested_by="system:trust")); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}")
 
 @router.post("/me/trust/checks/{cid}/withdraw")
 def withdraw_check(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -413,11 +429,16 @@ def staff_docs(user: str, status: str | None = None, a: M.User = Depends(STAFF),
 
 class ReasonIn(BaseModel): reason: str = Field(min_length=10, max_length=300)
 
-def _views_today(db: Session, a: M.User) -> int:
-    from .routes_advertisers import day
-    r = db.get(M.KV, ("trust_views", f"{a.id}:{day()}"), with_for_update=True)
-    n = (r.value.get("n", 0) if r else 0) + 1
-    db.merge(M.KV(ns="trust_views", key=f"{a.id}:{day()}", value={"n": n})); return n
+def _count_view(db: Session, a: M.User) -> None:
+    from .activity import today
+    from .kvutil import kv_lock
+    r = kv_lock(db, "trust_views", f"{a.id}:{today()}", {"n": 0}); r.value = {"n": int((r.value or {}).get("n", 0)) + 1}
+
+def over_view_limit(db: Session) -> list[str]:
+    """Staff (ids) who opened more ID pictures today than viewAlarmPerDay."""
+    from .activity import today
+    cap = int(cfg(db)["viewAlarmPerDay"])
+    return sorted(r.key.split(":")[0] for r in db.scalars(select(M.KV).where(M.KV.ns == "trust_views", M.KV.key.like(f"%:{today()}"))) if int((r.value or {}).get("n", 0)) > cap)
 
 @router.post("/admin/trust/docs/{did}/file/{n}")
 def view_file(did: str, n: int, b: ReasonIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db),
@@ -430,10 +451,7 @@ def view_file(did: str, n: int, b: ReasonIn, a: M.User = Depends(STAFF), db: Ses
         with open(_blob_path(f["blob"]), "rb") as fh: data = C.fernet().decrypt(fh.read())
     except FileNotFoundError: raise HTTPException(410, "This picture was deleted (retention)")
     audit(db, a.handle, "trust.doc.view", f"{did} file={n} reason={b.reason.strip()[:200]}")
-    if _views_today(db, a) == int(cfg(db)["viewAlarmPerDay"]) + 1:
-        from .alert_sink import alert
-        try: alert(db, "trust_views", f"{a.handle} opened more than {cfg(db)['viewAlarmPerDay']} ID files today")
-        except Exception: pass
+    _count_view(db, a)      # alert_sink.current_alerts asks over_view_limit()
     db.commit()
     return Response(content=data, media_type=f["mime"], headers={"X-Content-Type-Options": "nosniff", "Content-Disposition": f'attachment; filename="{did}-{n}"', "Cache-Control": "no-store"})
 
@@ -445,8 +463,7 @@ UNMASKED = "Unmasked Aadhaar: the picture showed the full number. Upload the mas
 
 def _purge_now(d: TrustDoc) -> None:
     for f in d.files_enc or []:
-        try: os.remove(_blob_path(f["blob"]))
-        except FileNotFoundError: pass
+        _rm(f["blob"])
     d.files_enc, d.files_purge_at = [], None
 
 @router.post("/admin/trust/docs/{did}/decide")
@@ -466,7 +483,7 @@ def decide_doc(did: str, b: DocDecideIn, a: M.User = Depends(STAFF), db: Session
     if b.action == "refuse": d.number_enc = d.fields_enc = None
     if b.code == "unmasked_aadhaar": _purge_now(d)
     db.add(M.Notice(user_id=d.user_id, kind="account", title={"accept": "Document accepted", "refuse": "Document not accepted", "reupload": "Please upload the document again"}[b.action],
-                    body=b.reason.strip()[:300], route="TrustVault"))
+                    body=b.reason.strip()[:300], route="Badges"))
     audit(db, a.handle, f"trust.doc.{b.action}", f"{did} {b.reason.strip()[:120]}"); db.commit(); return _staff_doc(d)
 
 class CheckDecideIn(BaseModel):
@@ -493,7 +510,7 @@ def decide_check(cid: str, b: CheckDecideIn, a: M.User = Depends(STAFF), db: Ses
     else:
         k.decided_by = a.handle; _close(db, k, {"refuse": "refused", "unable": "unable"}[b.action], b.reason.strip())
     db.add(M.Notice(user_id=k.user_id, kind="account", title={"approve": "Check approved", "refuse": "Check not approved", "unable": "We couldn't do this check (refunded)"}[b.action],
-                    body=b.reason.strip()[:300], route="TrustVault"))   # never a staff name
+                    body=b.reason.strip()[:300], route="Badges"))   # never a staff name
     audit(db, a.handle, f"trust.check.{b.action}", f"{cid} {k.kind} {b.reason.strip()[:120]}"); db.commit()
     return {**check_json(k), "userId": k.user_id, "seen": k.version}
 
@@ -510,7 +527,7 @@ def revoke(uid: str, t: str, b: ReasonIn, a: M.User = Depends(STAFF), db: Sessio
     s = db.get(TrustSeal, (uid, t), with_for_update=True)
     if not s or s.status == "revoked": raise HTTPException(404, "Not found")
     s.status, s.revoked_reason = "revoked", b.reason.strip()
-    db.add(M.Notice(user_id=uid, kind="account", title="Your seal was removed", body=b.reason.strip(), route="TrustVault"))
+    db.add(M.Notice(user_id=uid, kind="account", title="Your seal was removed", body=b.reason.strip(), route="Badges"))
     audit(db, a.handle, "trust.seal.revoke", f"{uid} {t} {b.reason.strip()[:120]}"); db.commit(); return seal_json(s)
 
 @router.get("/admin/trust/rules")
@@ -519,7 +536,8 @@ def get_rules(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 @router.put("/admin/trust/rules")
 def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     """Rules, seal types, lengths, notices and the numbers. A retention change needs a second person (makerchecker "policy")."""
-    cur = cfg(db); new = {**cur}
+    from .kvutil import kv_lock
+    row = kv_lock(db, "trust", "cfg"); cur = cfg(db); new = {**cur}      # two admins at once: the second reads what the first saved
     bad = set(b) - (set(DEFAULT) - {"notices"}) - {"notices"}
     if bad: raise HTTPException(400, f"Unknown settings: {', '.join(sorted(bad))}")
     if "rules" in b: new["rules"] = validate_rules(db, b["rules"])
@@ -538,11 +556,11 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
         new["notices"], new["notice"] = notices, b.get("notice", cur["notice"])
     changed = [k for k in RETENTION if new[k] != cur[k]]
     if changed:
+        if set(b) - set(RETENTION): raise HTTPException(400, "Change how long things are kept on its own: it waits for a second person")
         from . import makerchecker as MC
-        pending = MC.gate(db, a, "policy", "trust.retention", {"cfg": new}, summary=f"Trust retention: {', '.join(f'{k}={new[k]}' for k in changed)}", always=True)
+        pending = MC.gate(db, a, "policy", "trust.retention", {"keep": {k: new[k] for k in changed}}, summary=f"Trust retention: {', '.join(f'{k}={new[k]}' for k in changed)}", always=True)
         if pending is not None: return pending
-    stored = {k: v for k, v in new.items()}
-    db.merge(M.KV(ns="trust", key="cfg", value=stored)); audit(db, a.handle, "trust.rules", ",".join(sorted(b))); db.commit(); return cfg(db)
+    row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b))); db.commit(); return cfg(db)
 
 
 # ---------------------------------------------------------------- R129 professions (certificates per profession)
@@ -566,20 +584,25 @@ def require_profession(db: Session, u: M.User, item: str) -> None:
     """For routes of a profession (e.g. a doctor's consult): needed only when this person's chosen profession says so."""
     from .realtime import feature
     pid = my_profession(db, u.id); p = (cfg(db)["professions"] or {}).get(pid or "") or {}
-    if not feature(db, u, "trust") or not p.get("enabled") or (p.get("items") or {}).get(item) != "needed": return
+    if not feature(db, u, "trust") or not feature(db, u, "professionPlans") or not p.get("enabled") or (p.get("items") or {}).get(item) != "needed": return
     ok = db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == u.id, TrustDoc.kind == item, TrustDoc.status == "accepted").limit(1)) if item in DOC_KINDS else \
          db.scalar(select(TrustCheck.id).where(TrustCheck.user_id == u.id, TrustCheck.kind == item, TrustCheck.status == "approved").limit(1))
     if not ok: raise HTTPException(403, {"code": "trust_needed", "profession": pid, "item": item, "message": "Your profession needs this certificate first"})
 
+def _prof_on(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    _on(db, u)
+    if not feature(db, u, "professionPlans"): raise HTTPException(404, "Professions are turned off")
+
 @router.get("/trust/professions")
 def professions(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); return [{"id": k, "label": v["label"]} for k, v in (cfg(db)["professions"] or {}).items() if v.get("enabled")]
+    _prof_on(db, u); return [{"id": k, "label": v["label"]} for k, v in (cfg(db)["professions"] or {}).items() if v.get("enabled")]
 
 class ProfIn(BaseModel): id: str | None = Field(default=None, max_length=32)
 
 @router.put("/me/trust/profession")
 def set_profession(b: ProfIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); _adult(u)
+    _prof_on(db, u); _adult(u)
     if b.id is None:
         if (r := db.get(M.KV, ("trust_profession", u.id))): db.delete(r)
     else:
@@ -590,7 +613,7 @@ def set_profession(b: ProfIn, u: M.User = Depends(current_user), db: Session = D
 @router.get("/me/trust/profession")
 def get_profession(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """My profession and ONLY its certificates (R128/R129: profession documents are shown only to that profession)."""
-    _on(db, u); _adult(u)
+    _prof_on(db, u); _adult(u)
     pid = my_profession(db, u.id); p = (cfg(db)["professions"] or {}).get(pid or "") or {}
     if not p.get("enabled"): return {"profession": None, "items": []}
     have = set(db.scalars(select(TrustDoc.kind).where(TrustDoc.user_id == u.id, TrustDoc.status == "accepted"))) | set(db.scalars(select(TrustCheck.kind).where(TrustCheck.user_id == u.id, TrustCheck.status == "approved")))
@@ -602,21 +625,24 @@ def sweep(db: Session, now: int | None = None) -> dict:
     now = now or M.now_ms(); out = {"files": 0, "blobs": 0, "consents": 0, "seals": 0}
     for d in db.scalars(select(TrustDoc).where(TrustDoc.files_purge_at.is_not(None), TrustDoc.files_purge_at <= now).limit(500).with_for_update(skip_locked=True)):
         for f in d.files_enc or []:
-            try: os.remove(_blob_path(f["blob"]))
-            except FileNotFoundError: pass
+            _rm(f["blob"])
         d.files_enc, d.files_purge_at = [], None; out["files"] += 1
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "trust_blob").limit(500)):
-        if (r.value or {}).get("at", now) < now - DAY:
-            try: os.remove(_blob_path(r.key))
-            except FileNotFoundError: pass
-            db.delete(r); out["blobs"] += 1
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "trust_blob", M.KV.value["at"].as_float() < now - DAY).limit(500)):      # the old ones only: new uploads can't crowd them out
+        _rm(r.key); db.delete(r); out["blobs"] += 1
     ids = list(db.scalars(select(TrustConsent.id).where(TrustConsent.keep_until.is_not(None), TrustConsent.keep_until <= now).limit(500)))
     if ids: db.execute(TrustConsent.__table__.delete().where(TrustConsent.id.in_(ids))); out["consents"] = len(ids)
     grace = int(cfg(db)["sealGraceDays"]) * DAY
     ids = list(db.scalars(select(TrustSeal.user_id + ":" + TrustSeal.type).where(TrustSeal.status == "active", TrustSeal.until.is_not(None), TrustSeal.until + grace <= now).limit(500)))
     for x in ids:
         uid, t = x.split(":", 1); s = db.get(TrustSeal, (uid, t)); s.status = "lapsed"; out["seals"] += 1
+    from .activity import today
+    db.execute(M.KV.__table__.delete().where(M.KV.ns == "trust_views", M.KV.key.not_like(f"%:{today()}")))      # yesterday's counters; the audit log keeps every view
     db.commit(); return out
+
+def sweep_all(db: Session) -> None:
+    """The hourly run (routes_trust.purge_loop): batches of 500 until nothing is left, at most 20."""
+    for _ in range(20):
+        if max(sweep(db).values()) < 500: return
 
 
 def erase(db: Session, uid: str) -> None:
@@ -624,13 +650,11 @@ def erase(db: Session, uid: str) -> None:
     keep = int(cfg(db)["consentKeepDays"]) * DAY; now = M.now_ms()
     for d in db.scalars(select(TrustDoc).where(TrustDoc.user_id == uid)):
         for f in d.files_enc or []:
-            try: os.remove(_blob_path(f["blob"]))
-            except FileNotFoundError: pass
+            _rm(f["blob"])
         db.delete(d)
     for r in db.scalars(select(M.KV).where(M.KV.ns == "trust_blob")):
         if (r.value or {}).get("uid") == uid:
-            try: os.remove(_blob_path(r.key))
-            except FileNotFoundError: pass
+            _rm(r.key)
             db.delete(r)
     if (r := db.get(M.KV, ("trust_profession", uid))): db.delete(r)
     db.execute(update(TrustConsent).where(TrustConsent.user_id == uid).values(user_id=None, doc_id=None, keep_until=func.coalesce(TrustConsent.keep_until, now + keep)))
@@ -639,7 +663,12 @@ def erase(db: Session, uid: str) -> None:
 
 
 def _apply_retention(db: Session, p: dict, ap: M.User):
-    db.merge(M.KV(ns="trust", key="cfg", value=p["cfg"])); audit(db, ap.handle, "trust.rules.approved", "retention")
+    """Only the approved numbers, onto the settings as they are NOW: a rule changed while this waited stays (vibeloop5)."""
+    from .kvutil import kv_lock
+    keep = {k: v for k, v in (p.get("keep") or {}).items() if k in RETENTION and RANGES[k][0] <= v <= RANGES[k][1]}
+    if not keep: raise HTTPException(400, "Nothing to change")
+    row = kv_lock(db, "trust", "cfg"); row.value = {**(row.value or {}), **keep}
+    audit(db, ap.handle, "trust.rules.approved", ", ".join(f"{k}={v}" for k, v in keep.items())); db.commit()
 
 from . import makerchecker as _MC  # noqa: E402
 _MC.register("trust.retention")(_apply_retention)

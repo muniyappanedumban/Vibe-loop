@@ -176,6 +176,8 @@ def test_business_account_trust_fields_and_kind_and_badges_closed(client, admin,
 
 def test_professions_and_gst_udyam_never_needed(client, admin, riya, staff):
     on(client, admin)
+    assert client.get("/trust/professions", headers=riya).status_code == 404     # professionPlans OFF
+    on(client, admin, professionPlans=True)
     put = lambda b: client.put("/admin/trust/rules", headers=staff, json=b)  # noqa: E731
     assert put({"rules": {"business": {"gstin": {"glow": "needed"}}}}).status_code == 400
     assert put({"rules": {"business": {"udyam": {"glow": "needed"}}}}).status_code == 400
@@ -194,3 +196,61 @@ def test_professions_and_gst_udyam_never_needed(client, admin, riya, staff):
         with pytest.raises(Exception): T.require_profession(db, u, "professional_licence")
         T.require_profession(db, u, "gstin")   # optional: never blocks
     d = client.post("/me/trust/docs", headers=riya, json={"kind": "udyam", "number": "UDYAM-TN-01-1234567"}).json(); assert d["last4"] == "4567"
+
+
+def _add_doc(client, riya, kind="pan", number="ABCDE1234F"):
+    f = upload(client, riya).json()["fileId"]
+    return f, client.post("/me/trust/docs", headers=riya, json={"kind": kind, "number": number, "files": [f]}).json()["id"]
+
+def test_the_hourly_loop_really_deletes_old_pictures(client, admin, riya):
+    """Through purge_loop itself: a clean-up nobody calls deletes nothing."""
+    from app import routes_trust as RT
+    on(client, admin); f, d = _add_doc(client, riya)
+    with SessionLocal() as db: db.get(TrustDoc, d).files_purge_at = M.now_ms() - 1; db.commit()
+    class Once:
+        n = 0
+        def wait(self, s): self.n += 1; return self.n > 1
+    RT.purge_loop(Once())
+    assert not os.path.exists(T._blob_path(f))
+    with SessionLocal() as db: assert db.get(TrustDoc, d).files_enc == []
+
+def test_a_missing_folder_is_never_reported_as_deleted(client, admin, riya, monkeypatch):
+    on(client, admin); f, d = _add_doc(client, riya)
+    with SessionLocal() as db: db.get(TrustDoc, d).files_purge_at = M.now_ms() - 1; db.commit()
+    monkeypatch.setattr(T, "BLOB_DIR", "/nowhere/trust")
+    with SessionLocal() as db:
+        with pytest.raises(RuntimeError): T.sweep(db)
+        db.rollback()
+    with SessionLocal() as db: assert len(db.get(TrustDoc, d).files_enc) == 1
+
+def test_many_views_alarm_and_still_work(client, admin, riya, staff):
+    from app.alert_sink import current_alerts
+    on(client, admin); f, d = _add_doc(client, riya)
+    assert client.put("/admin/trust/rules", headers=staff, json={"viewAlarmPerDay": 1}).status_code == 200
+    firing = lambda: [a["firing"] for a in current_alerts(db) if a["key"] == "trust_id_views"]  # noqa: E731
+    for want in (False, True, True):
+        assert client.post(f"/admin/trust/docs/{d}/file/0", headers=staff, json={"reason": "Comparing the name again"}).status_code == 200
+        with SessionLocal() as db: assert firing() == [want]
+
+def test_a_refused_check_is_refunded_once(client, admin, riya, staff):
+    from app.models_recon import Refund
+    from app.price_book import OrderLine
+    on(client, admin); _, d = _add_doc(client, riya)
+    k = client.post("/me/trust/checks", headers=riya, json={"kind": "maker", "docs": [d], "consent": True, "noticeVersion": notice(client)}).json()["id"]
+    with SessionLocal() as db:
+        db.add(M.Order(id="tr_o", user_id="usr_riya", kind="service", ref_id="x", provider="razorpay", amount=4900, status="paid")); db.flush()
+        db.add(OrderLine(order_id="tr_o", code="trust.seal_check.maker", name="c", unit_price=4900, qty=1, amount=4900, status="paid")); db.get(TrustCheck, k).order_id = "tr_o"; db.commit()
+    assert client.post(f"/admin/trust/checks/{k}/decide", headers=staff, json={"action": "refuse", "reason": "The name differs", "seen": 1}).status_code == 200
+    with SessionLocal() as db:
+        T._refund_check(db, db.get(TrustCheck, k), "again"); db.commit()
+        assert [(r.amount, r.status) for r in db.scalars(select(Refund).where(Refund.order_id == "tr_o"))] == [(4900, "requested")]
+
+def test_an_approved_retention_change_keeps_rules_changed_meanwhile(client, admin, staff):
+    on(client, admin)
+    put = lambda b: client.put("/admin/trust/rules", headers=staff, json=b)  # noqa: E731
+    assert put({"docFileKeepDays": 20, "viewAlarmPerDay": 9}).status_code == 400
+    r = put({"docFileKeepDays": 20}); assert r.status_code == 202
+    assert put({"rules": {"business": {"pan": {"glow": "needed"}}}}).status_code == 200
+    ok = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=admin, json={}); assert ok.status_code == 200 and ok.json()["status"] == "executed", ok.text
+    now = client.get("/admin/trust/rules", headers=staff).json()
+    assert now["docFileKeepDays"] == 20 and now["rules"]["business"] == {"pan": {"glow": "needed"}}

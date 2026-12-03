@@ -272,6 +272,8 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             m = purge_moods(db)
             if m: log.info("purged %d expired Moods", m)
         except Exception: log.exception("purge loop failed"); db.rollback()
+        try: from .trust import sweep_all; sweep_all(db)      # R123: ID pictures, unused uploads, old consents, ended seals. On its own: never skipped because something above failed
+        except Exception: log.exception("the Trust & Seals clean-up failed"); db.rollback()
         try: from .push import sweep_caps; sweep_caps(db)
         except Exception: log.exception("the sweep of phones' channels failed"); db.rollback()
         finally: db.close()
