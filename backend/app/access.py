@@ -122,7 +122,7 @@ def may_give(db: Session, a: M.User, feature: str, model: str, req: Request):
     from .entitlements import keys
     from .perms import money_step_up, user_perms
     if model not in ("free", "partial") or feature not in keys(): return
-    if a.role != "owner" and "finance.write" not in user_perms(db, a): raise HTTPException(403, "This is a paid feature. Giving it for free requires permission: finance.write")
+    if a.role != "owner" and "finance.write" not in user_perms(db, a): raise HTTPException(403, "This is a paid feature. Changing who has it requires permission: finance.write")
     money_step_up(db, a, req)
 
 
@@ -154,6 +154,10 @@ def set_pref(feature: str, b: PrefIn, u: M.User = Depends(current_user), db: Ses
 
 GROUP = r"^[a-z0-9][a-z0-9_-]{1,39}$"
 
+def not_own(db: Session, a: M.User, subject: str, sid: str):
+    if sid == a.id: raise HTTPException(403, "Somebody else has to grant you access")
+    if subject == "group" and ("group", sid) in _subjects(db, a): raise HTTPException(403, "You are in this group: somebody else has to decide for it")
+
 class GrantIn(BaseModel):
     subject: Literal["user", "account", "creator", "employee", "advertiser", "zone", "group"]; subjectId: str = Field(min_length=1, max_length=60)
     feature: str = Field(min_length=2, max_length=60); mode: Literal["glow", "hush", "both"] = "both"
@@ -169,11 +173,10 @@ def add_grant(b: GrantIn, req: Request, a: M.User = Depends(ADM), db: Session = 
     if b.endAt is not None and b.endAt <= start: raise HTTPException(400, "The end must be after the start")
     if b.model == "partial" and not b.parts: raise HTTPException(400, "A partial grant names its parts")
     if b.model == "paid" and not b.priceCode: raise HTTPException(400, "A paid grant names its price (price book code)")
-    if b.subject in ("user", "account", "creator", "employee", "advertiser") and b.subjectId == a.id: raise HTTPException(403, "Somebody else has to grant you access")
     if b.subject == "group":
         if not re.fullmatch(GROUP, b.subjectId): raise HTTPException(400, "A group's name has small letters, numbers, - and _ (2 to 40), for example doctors")      # people can't be in any other
-        if ("group", b.subjectId) in _subjects(db, a): raise HTTPException(403, "You are in this group: somebody else has to decide for it")
-    may_give(db, a, b.feature, b.model, req)
+    not_own(db, a, b.subject, b.subjectId)
+    may_give(db, a, b.feature, "free" if b.model == "denied" else b.model, req)      # a refusal can take away what somebody pays for
     g = AccessGrant(subject=b.subject, subject_id=b.subjectId, feature=b.feature, mode=b.mode, model=b.model, parts=b.parts, start_at=start,
                     end_at=b.endAt, renew=b.renew, price_code=b.priceCode, reason=b.reason.strip(), by_admin=a.id)
     db.add(g); audit(db, a.handle, "access.grant", f"{b.subject}:{b.subjectId} {b.feature} {b.mode} {b.model} {b.reason[:120]}"); db.commit()
@@ -196,10 +199,11 @@ def list_grants(subjectId: str | None = Query(default=None, max_length=60), feat
 
 
 @router.delete("/admin/access/grants/{gid}")
-def end_grant(gid: str, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+def end_grant(gid: str, req: Request, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(ADM), db: Session = Depends(get_db)):
     _on(db, a)
     g = db.get(AccessGrant, gid, with_for_update=True)
     if not g or g.revoked_at: raise HTTPException(404, "Grant not found")
+    not_own(db, a, g.subject, g.subject_id); may_give(db, a, g.feature, "free", req)      # without this rule, another, free one may count
     g.revoked_at = M.now_ms(); audit(db, a.handle, "access.revoke", f"{gid} {reason[:200]}"); db.commit(); return _gj(g)
 
 

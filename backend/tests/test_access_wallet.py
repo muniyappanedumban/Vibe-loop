@@ -224,3 +224,26 @@ def test_the_rules_count_where_a_paid_feature_is_used(client, riya, admin, monke
     from app.cache import cache
     monkeypatch.setitem(BASE["features"], "access_v2", False); cache.clear()
     assert may() is False and client.get("/me/features", headers=riya).json()["features"]["ad_free_glow"] is False      # off = today
+
+
+def test_ending_a_rule_is_never_for_yourself_and_asks_the_money_permission(client, admin, monkeypatch):
+    from fastapi import HTTPException
+    on(monkeypatch, "access_v2")
+    with SessionLocal() as db:
+        db.add(M.KV(ns="access_groups", key="usr_admin", value={"groups": ["doctors"]}))
+        db.add_all([AC.AccessGrant(id=f"ag_{i}", subject=s, subject_id=i, feature="hd_export", model="denied", start_at=1, reason="test", by_admin="u1") for s, i in (("user", "usr_admin"), ("group", "doctors"), ("user", "u2"))]); db.commit()
+    end = lambda i: client.delete(f"/admin/access/grants/ag_{i}?reason=no%20longer%20needed", headers=admin).status_code
+    assert end("usr_admin") == 403 and end("doctors") == 403
+    def no(db, a, feature, model, req): raise HTTPException(402, f"{feature} {model}")
+    with monkeypatch.context() as m:
+        m.setattr(AC, "may_give", no); assert end("u2") == 402
+    assert end("u2") == 200
+
+
+def test_a_rule_never_opens_an_adults_feature_and_a_hush_rule_counts(client, riya, admin, monkeypatch):
+    on(monkeypatch, "access_v2")
+    def may(key):
+        with SessionLocal() as db: return EN.has(db, db.get(M.User, "usr_riya"), key)
+    grant(client, admin, subject="user", subjectId="usr_riya", feature="uhd_export", model="free", mode="hush"); assert may("uhd_export") is True
+    grant(client, admin, subject="user", subjectId="usr_riya", feature="exclusive_access", model="free"); assert may("exclusive_access") is True
+    monkeypatch.setattr("app.adult.is_known_adult", lambda u: False); assert may("exclusive_access") is False
