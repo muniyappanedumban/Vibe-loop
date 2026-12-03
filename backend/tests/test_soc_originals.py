@@ -27,9 +27,14 @@ def test_soc_originals(client, riya, admin, monkeypatch):
     assert row()["sender"] == client.get("/me", headers=fan).json()["handle"]
     assert go("close", fan) == 403 and row() and go("stop") == 200 and row() is None and go("close") == 404
     assert client.post(f"/users/{rid}/cheer", headers=fan, json={"text": "and one more"}).status_code == 403
-    fid = client.get("/me", headers=fan).json()["id"]; assert fid in [x["id"] for x in client.get("/admin/cheers/reports", headers=admin).json()["stopped"]]
+    fid = client.get("/me", headers=fan).json()["id"]; assert [x["texts"] for x in client.get("/admin/cheers/reports", headers=admin).json()["stopped"] if x["id"] == fid] == [["Your chai videos make my mornings"]]
     again = lambda: client.delete(f"/admin/cheers/stopped/{fid}?reason=promised", headers=admin).status_code  # noqa: E731
     assert again() == 200 and again() == 404
+    # Staff who got a cheer themselves don't learn from the list who wrote it
+    aid = client.get("/me", headers=admin).json()["id"]
+    assert client.post(f"/users/{aid}/cheer", headers=riya, json={"text": "for a staff member"}).status_code == 200
+    mine = client.get("/me/cheers", headers=admin).json()["items"][0]["id"]; client.post(f"/me/cheers/{mine}/report", headers=admin)
+    assert mine not in client.get("/admin/cheers/reports", headers=admin).text and client.post(f"/admin/cheers/reports/{mine}", headers=admin, json={"action": "close", "reason": "mine"}).status_code == 403
     client.put("/me/cheers", headers=riya, json={"on": False})
     assert client.post(f"/users/{rid}/cheer", headers=fan, json={"text": "again, thanks!"}).status_code == 403
     client.put("/me/cheers", headers=riya, json={"on": True})

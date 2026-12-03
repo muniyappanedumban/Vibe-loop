@@ -23,6 +23,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
+from .kvutil import kv_lock
 from . import models as M
 from .security import current_user, audit
 from .perms import perm
@@ -99,20 +100,21 @@ def report_cheer(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     c = next((c for c in box if c["id"] == cid), None)
     if not c: raise HTTPException(404, "Cheer not found")
     c["hidden"] = True; _put(db, "cheer", f"box:{u.id}", {"items": box})
-    db.get(M.KV, ("cheer", "reports"), with_for_update=True, populate_existing=True)      # staff may be closing one just now
-    q = _kv(db, "cheer", "reports", {"items": []})["items"]
-    _put(db, "cheer", "reports", {"items": [*q, {"cheer": cid, "to": u.id, "from": c["from"], "text": c["text"], "at": M.now_ms()}][-1000:]})
+    row = kv_lock(db, "cheer", "reports", {"items": []})      # staff may be closing one just now
+    q = (row.value or {}).get("items") or []
+    row.value = {"items": [*q, {"cheer": cid, "to": u.id, "from": c["from"], "text": c["text"], "at": M.now_ms()}][-1000:]}
     audit(db, u.handle, "cheer.report", cid); db.commit(); return {"ok": True}
 
 
 @router.get("/admin/cheers/reports")
 def cheer_reports(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Only staff see who sent it: the person who got the cheer never does."""
-    items = _kv(db, "cheer", "reports", {"items": []})["items"]; ids = {i[k] for i in items for k in ("from", "to")}
+    items = [i for i in _kv(db, "cheer", "reports", {"items": []})["items"] if i["to"] != a.id]      # nor does staff who got one; somebody else decides
+    ids = {i[k] for i in items for k in ("from", "to")}
     names = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_(ids))).all()) if ids else {}
-    off = [k[5:] for k in db.scalars(select(M.KV.key).where(M.KV.ns == "cheer", M.KV.key.startswith("stop:", autoescape=True)).limit(500))]
+    off = {k.key[5:]: [t["text"] for t in (k.value or {}).get("items", []) if t["to"] != a.id] for k in db.scalars(select(M.KV).where(M.KV.ns == "cheer", M.KV.key.startswith("stop:", autoescape=True)).limit(500))}
     return {"items": [{**i, "sender": names.get(i["from"]), "receiver": names.get(i["to"])} for i in items],
-            "stopped": [{"id": i, "handle": h} for i, h in db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_(off)).order_by(M.User.handle)).all()] if off else []}
+            "stopped": [{"id": i, "handle": h, "texts": off[i]} for i, h in db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_(off)).order_by(M.User.handle)).all()] if off else []}
 
 
 class CheerAct(BaseModel):
@@ -123,13 +125,13 @@ class CheerAct(BaseModel):
 @router.post("/admin/cheers/reports/{cid}")
 def decide_cheer(cid: str, b: CheerAct, a: M.User = Depends(perm("moderation.write")), db: Session = Depends(get_db)):
     """close: nothing wrong, the report goes. stop: the sender can't send cheers any more, all reports on them go."""
-    r = db.get(M.KV, ("cheer", "reports"), with_for_update=True, populate_existing=True)
-    items = ((r.value or {}).get("items") or []) if r else []; it = next((i for i in items if i["cheer"] == cid), None)
+    r = kv_lock(db, "cheer", "reports", {"items": []}); items = (r.value or {}).get("items") or []; it = next((i for i in items if i["cheer"] == cid), None)
     if not it: raise HTTPException(404, "Report not found")
     if a.id in (it["from"], it["to"]): raise HTTPException(403, "Somebody else has to decide about your own cheers")
     if b.action == "stop":
-        if not _kv(db, "cheer", f"stop:{it['from']}", None):
-            _put(db, "cheer", f"stop:{it['from']}", {"at": M.now_ms()})
+        had = _kv(db, "cheer", f"stop:{it['from']}", None)      # what was reported stays with the stop, so that an appeal can be judged
+        _put(db, "cheer", f"stop:{it['from']}", {"at": (had or {}).get("at") or M.now_ms(), "items": [*(had or {}).get("items", []), *[{"text": i["text"], "to": i["to"], "at": i["at"]} for i in items if i["from"] == it["from"]]][-50:]})
+        if not had:
             db.add(M.Notice(user_id=it["from"], kind="system", title="You can't send secret cheers any more", body="Some of them were reported. Contact Support if you think this is a mistake."))
         r.value = {"items": [i for i in items if i["from"] != it["from"]]}
     else: r.value = {"items": [i for i in items if i["cheer"] != cid]}
