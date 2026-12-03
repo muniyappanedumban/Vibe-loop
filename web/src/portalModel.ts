@@ -17,11 +17,12 @@ export type Months = { conversionsByMonth: { month: string; people: number | str
 export const ageRows = (r: Reach) => Object.entries(r.byAge).filter(([k]) => k !== 'unknown').sort(([a], [b]) => a.localeCompare(b));
 
 // ---------- A/B tests (GET/POST /business/experiments). Only clicks: the server gives no numbers for other results ----------
-export type Arm = { campaignId: string; reach: number; conversions: number | null; rate: number };
+export type Arm = { campaignId: string; reach: number | null; conversions: number | null; rate: number };
 export type Test = { id: string; name: string; metric: string; status: string; arms: Arm[]; leader: string | null; confidence: number | null; significant: boolean };
 export const MIN_REACH = 50;      // fewer people say nothing about an ad, and too much about the people
-export const armText = (a: Arm) => a.reach < MIN_REACH ? `Fewer than ${MIN_REACH} people so far` : `${a.reach.toLocaleString('en-IN')} people, ${a.conversions == null ? 'clicks not shown' : `${(a.rate * 100).toFixed(1)}% clicked`}`;
-export const verdict = (t: Test, name: (id: string) => string) => t.arms.some(a => a.reach < MIN_REACH) ? 'Too early to say.'
+const few = (a: Arm) => a.reach == null || a.reach < MIN_REACH;
+export const armText = (a: Arm) => few(a) ? `Fewer than ${MIN_REACH} people so far` : `${a.reach!.toLocaleString('en-IN')} people, ${a.conversions == null ? 'clicks not shown' : `${(a.rate * 100).toFixed(1)}% clicked`}`;
+export const verdict = (t: Test, name: (id: string) => string) => t.arms.some(few) ? 'Too early to say.'
   : t.significant && t.leader ? `${name(t.leader)} is doing better (${Math.floor((t.confidence ?? 0) * 100)}% sure).` : 'No clear winner yet.';
 export const canStart = (name: string, ids: string[]) => name.trim().length >= 2 && ids.length >= 2 && ids.length <= 4;
 

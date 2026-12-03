@@ -5,6 +5,7 @@
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
 import { MemberRole } from './portal';
+import { delivered, hiddenNote } from './dashboard';
 import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -148,7 +149,7 @@ export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x:
 }
 
 // ---------- 4. installs ----------
-type Funnel = { impressions: number; storeVisits: number; installs: number; firstOpens: number; rejected?: Record<string, number>; label?: string };
+type Funnel = { impressions: number | null; storeVisits: number | null; installs: number | null; firstOpens: number | null; rejected?: Record<string, number>; label?: string };
 export function Installs() {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
@@ -162,12 +163,12 @@ export function Installs() {
   );
 }
 function InstallRow({ c }: { c: Campaign }) {
-  const r = useLoad(() => api<Report & { installs?: Funnel }>(`/business/campaigns/${c.id}/report`), [c.id]);
+  const r = useLoad(() => api<Report & { appInstalls?: Funnel }>(`/business/campaigns/${c.id}/report`), [c.id]);
   return (
     <div className="card"><div className="row"><h2 className="grow"><a href={`#/campaigns/${c.id}`}>{c.name}</a></h2><Status s={c.status} /></div>
-      <Gate q={r}>{d => { const f: Partial<Funnel> = (d as { installs?: Funnel }).installs ?? (d as unknown as Funnel);
-        return <div className="stats"><Stat label="Impressions" value={num(f.impressions ?? d.impressions)} /><Stat label="Store visits" value={num(f.storeVisits ?? 0)} />
-          <Stat label="Installs" value={num(f.installs ?? 0)} /><Stat label="First opens" value={num(f.firstOpens ?? 0)} /><Stat label="Spent" value={rupees(d.spent)} /></div>; }}</Gate>
+      <Gate q={r}>{d => { const f = d.appInstalls;      // null in it: hidden, too few people (a dash, never 0)
+        return <div className="stats"><Stat label="Impressions" value={num(f ? f.impressions : d.impressions)} /><Stat label="Store visits" value={num(f?.storeVisits)} />
+          <Stat label="Installs" value={num(f?.installs)} /><Stat label="First opens" value={num(f?.firstOpens)} /><Stat label="Spent" value={rupees(d.spent)} /></div>; }}</Gate>
     </div>
   );
 }
@@ -180,11 +181,11 @@ export function Analytics() {
       <h1>Analytics</h1>
       <Gate q={q}>{list => {
         const live = list.filter(c => c.status !== 'draft');
-        const t = live.reduce((a, c) => ({ imp: a.imp + c.impressions, clk: a.clk + c.clicks, spent: a.spent + c.spent, budget: a.budget + c.budget }), { imp: 0, clk: 0, spent: 0, budget: 0 });
+        const t = live.reduce((a, c) => ({ spent: a.spent + c.spent, budget: a.budget + c.budget }), { spent: 0, budget: 0 }), seen = delivered(live);
         const rows = live.map(c => ({ id: c.id, name: c.name, status: c.status, objective: c.objective, impressions: c.impressions, clicks: c.clicks,
           ctr: c.ctr == null ? '' : (c.ctr * 100).toFixed(2) + '%', spent_inr: (c.spent / 100).toFixed(2), budget_inr: (c.budget / 100).toFixed(2), placements: c.placements.join(' ') }));
         return <>
-          <div className="stats"><Stat label="Impressions" value={num(t.imp)} /><Stat label="Clicks" value={num(t.clk)} /><Stat label="Click rate" value={t.imp ? `${(t.clk / t.imp * 100).toFixed(2)}%` : '—'} />
+          <div className="stats"><Stat label="Impressions" value={num(seen.impressions)} note={hiddenNote(seen.hidden) || undefined} /><Stat label="Clicks" value={num(seen.clicks)} /><Stat label="Click rate" value={seen.ctr ?? '—'} />
             <Stat label="Spent" value={rupees(t.spent)} note={`of ${rupees(t.budget)} budgeted`} /></div>
           <div className="row"><button className="btn" disabled={!rows.length} onClick={() => saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'campaigns.csv')}>Export all campaigns (CSV)</button></div>
           <FormError err={err} />

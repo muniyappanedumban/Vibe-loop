@@ -2,7 +2,7 @@
 export type SortKey = 'name' | 'status' | 'budget' | 'spent' | 'impressions' | 'startAt';
 export type SortDir = 'asc' | 'desc';
 export type Sort = { key: SortKey; dir: SortDir } | null;
-type Row = { name: string; status: string; budget: number; spent: number; impressions: number; startAt: number };
+type Row = { name: string; status: string; budget: number; spent: number; impressions: number | null; startAt: number };
 
 /** A sorted copy (the input is never changed). Ties keep the server's order; missing numbers go last either way. */
 export function sortRows<T extends Row>(rows: readonly T[], s: Sort): T[] {

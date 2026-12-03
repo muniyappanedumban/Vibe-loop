@@ -19,6 +19,7 @@ export const goalHint = (g: string) => GOALS.find(x => x[0] === g)?.[2] ?? '';
 export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null };
 /** What the Results card says. A goal the server can't measure never shows a number (not even 0). */
 export function resultView(r: GoalResults, rupees: (paise: number) => string): { title: string; value: string; note: string } {
+  if (r.measured && r.count == null) return { title: r.label, value: 'Hidden', note: r.note ?? 'Too few people to show a number.' };
   if (!r.measured || r.count == null) return { title: r.label, value: 'Not measured', note: r.note ?? "VibeLoop can't count this result for ads yet." };
   return { title: r.label, value: r.count.toLocaleString('en-IN'), note: r.costPer == null ? 'No cost per result yet.' : `${rupees(r.costPer)} per result` };
 }

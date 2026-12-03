@@ -31,7 +31,7 @@ import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, useAc
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
-import { accepts, budgetProblem, bulkAllowed, canEditBudget, inRange, linePath, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
+import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 
@@ -182,13 +182,13 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
       {adv.status !== 'verified' && <div className="notice">Your business is <b>{adv.status}</b>. You can draft campaigns now; adding funds and submitting wait for staff verification.</div>}
       <Gate q={q}>{cs => {
         const live = cs.filter(c => c.status === 'active' || c.status === 'approved');
-        const spent = cs.reduce((s, c) => s + c.spent, 0), imp = cs.reduce((s, c) => s + c.impressions, 0), clk = cs.reduce((s, c) => s + c.clicks, 0);
+        const spent = cs.reduce((s, c) => s + c.spent, 0), t = delivered(cs);
         return (<>
           <div className="stats">
             <Stat label="Ad wallet" value={rupees(adv.wallet)} note="Prepaid, credited only after the payment provider confirms" />
             <Stat label="Running / scheduled" value={live.length} />
             <Stat label="Total spend" value={rupees(spent)} />
-            <Stat label="Impressions" value={num(imp)} note={`Clicks ${num(clk)}${imp ? ` · CTR ${(clk / imp * 100).toFixed(2)}%` : ''}`} />
+            <Stat label="Impressions" value={num(t.impressions)} note={[`Clicks ${num(t.clicks)}`, t.ctr && `CTR ${t.ctr}`, hiddenNote(t.hidden)].filter(Boolean).join(' · ')} />
           </div>
           {live.length ? <Pacing cs={live} /> : null}
           <DailyTrend cs={cs} />
@@ -217,13 +217,14 @@ const RANGES: [Range, string][] = [['7', 'Last 7 days'], ['30', 'Last 30 days'],
 /** R113: daily impressions, clicks and spend, added up from each delivering campaign's own report (/business/campaigns/{id}/report;
  *  the server has no account-wide daily endpoint). At most 20 campaigns are read, and the page says so. */
 function DailyTrend({ cs }: { cs: Campaign[] }) {
-  const withDelivery = cs.filter(c => c.impressions > 0 || c.spent > 0 || c.clicks > 0), read = withDelivery.slice(0, 20);
+  const withDelivery = cs.filter(c => c.impressions == null ? mayHaveRun(c) : c.impressions > 0 || c.spent > 0 || (c.clicks ?? 0) > 0), read = withDelivery.slice(0, 20);
   const ids = read.map(c => c.id).join(',');
   const q = useLoad(() => Promise.all(read.map(c => api<Report>(`/business/campaigns/${c.id}/report`).then(r => r.byDay ?? []).catch(() => null))), [ids]);
   const [range, setRange] = useState<Range>('30');
   if (!read.length) return null;
   const lists = q.data ?? [], failed = lists.filter(x => x == null).length;
   const days = inRange(sumByDay(lists.filter((x): x is Day[] => x != null)), range, Date.now()), t = totals(days);
+  const partial = lists.some((l, i) => l != null && l.reduce((s, d) => s + d.spend, 0) < (read[i]?.spent ?? 0) || (l != null && read[i]?.impressions === null));      // the server leaves out days with too few viewers
   return (<>
     <h2>Daily delivery</h2>
     <div className="tabs" role="tablist" aria-label="Date range">{RANGES.map(([k, label]) => <button key={k} type="button" role="tab" id={`rng-${k}`} aria-selected={range === k} aria-controls="rng-panel" className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{label}</button>)}</div>
@@ -234,7 +235,8 @@ function DailyTrend({ cs }: { cs: Campaign[] }) {
           <Stat label="Clicks" value={num(t.clicks)} note={t.impressions ? `CTR ${(t.clicks / t.impressions * 100).toFixed(2)}%` : undefined} />
           <Stat label="Spend" value={rupees(t.spend)} />
         </div>
-        {days.length ? <LineChart days={days} /> : <Empty title="No delivery in this range" />}
+        {days.length ? <LineChart days={days} /> : <Empty title={partial ? 'No days to show in this range' : 'No delivery in this range'} />}
+        {partial ? <p className="muted small">Days with too few viewers aren’t shown, so these totals can be lower than what you spent.</p> : null}
         <p className="muted small">IST days, from the daily reports of {read.length} {read.length === 1 ? 'campaign' : 'campaigns'} with delivery{withDelivery.length > read.length ? ` (the first ${read.length} of ${withDelivery.length})` : ''}.{failed ? ` ${failed} couldn’t be read and are left out.` : ''}</p>
       </>}
     </div>
@@ -575,7 +577,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <div className="stats">
           <Stat label="Spent" value={rupees(c.spent)} note={`of ${rupees(c.budget)} · ${rupees(c.remaining)} left`} />
           <Stat label="Impressions" value={num(c.impressions)} />
-          <Stat label="Unique reach" value={num(c.reach)} note={c.reachNote} />
+          <Stat label="Unique reach" value={c.reach == null ? 'Fewer than 50' : num(c.reach)} note={c.reach == null ? undefined : c.reachNote} />
           <Stat label="Clicks" value={num(c.clicks)} note={c.ctr == null ? undefined : `CTR ${(c.ctr * 100).toFixed(2)}%`} />
           {c.refunded > 0 && <Stat label="Refunded" value={rupees(c.refunded)} />}
         </div>
@@ -595,7 +597,7 @@ export function CampaignDetail({ id }: { id: string }) {
           {/* R114 port (owner 28 Nov): the same daily rows as Excel, and as a printable page for "Save as PDF" */}
           <button className="btn" onClick={() => saveBlob(toXlsx(dailyRows(c.byDay).map(r => ({ ...r, spend_inr: Number(r.spend_inr) })), 'Daily'), `campaign-${c.id}-daily.xlsx`)}>Excel</button>
           <button className="btn" onClick={() => printPdf(`Campaign report: ${c.name}`, dailyRows(c.byDay), 'By day (IST)')}>PDF</button>
-        </>) : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
+        </>) : c.spent > 0 || (c.impressions === null && mayHaveRun(c)) ? <Empty title="No days to show">Days with too few viewers aren’t shown. What you spent is above.</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         <p className="muted small">{c.metricsNote}</p>
         <Creatives campaign={c} />
         <Versions id={c.id} />

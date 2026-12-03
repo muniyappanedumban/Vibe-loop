@@ -25,3 +25,8 @@ test('the parts are on the right pages', () => {
   const p = read('../src/pages.tsx'); assert.match(p, /c\.status === 'rejected' && <AppealBox kind="campaign"/); assert.match(p, /cr\.status === 'rejected' && <AppealBox kind="creative"/); assert.match(p, /<AudienceReport id=\{c\.id\} \/>/);
   assert.match(read('../src/extra.tsx'), /<MemberRole /); assert.match(read('../src/App.tsx'), /seg\[0\] === 'ab-tests' && abTests\) body = <AbTests \/>/);
 });
+
+test('the app installs page reads the server\'s own field (appInstalls) and never turns a hidden number into 0', async () => {
+  const s = (await import('node:fs')).readFileSync('src/extra.tsx', 'utf8'); assert.match(s, /const f = d\.appInstalls;/); assert.doesNotMatch(s, /(storeVisits|installs|firstOpens) \?\? 0/);
+  assert.match((await import('node:fs')).readFileSync('../backend/app/routes_advertisers.py', 'utf8'), /"appInstalls": /);
+});

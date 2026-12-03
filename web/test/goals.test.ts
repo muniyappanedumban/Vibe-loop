@@ -17,6 +17,7 @@ test('a goal the server cannot measure shows no number, not even 0', () => {
   assert.equal(v.value, 'Not measured'); assert.equal(v.note, 'Not measured yet.');
   const m = resultView({ objective: 'leads', label: 'Leads', measured: true, count: 1234, costPer: 5000, note: null }, rs);
   assert.equal(m.value, '1,234'); assert.equal(m.note, '₹50.00 per result');
+  assert.equal(resultView({ objective: 'leads', label: 'Leads', measured: true, count: null, costPer: null, note: null }, rs).value, 'Hidden');
   assert.equal(resultView({ objective: 'leads', label: 'Leads', measured: true, count: 0, costPer: null, note: null }, rs).value, '0');
 });
 

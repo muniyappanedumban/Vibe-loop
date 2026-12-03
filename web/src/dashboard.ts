@@ -69,3 +69,14 @@ export function accepts(accept: string, file: { type: string }) {
   const t = (file.type || '').toLowerCase();
   return !!t && accept.split(',').map(s => s.trim().toLowerCase()).some(a => a === t || (a.endsWith('/*') && t.startsWith(a.slice(0, -1))));
 }
+
+/** Null numbers mean hidden only for a campaign that may have run. What it spent can't tell alone: one paid by click has views before it costs anything (vibeloop4). */
+export const mayHaveRun = (c: { status: string; spent: number }) => c.spent > 0 || ['active', 'paused', 'completed', 'cancelled', 'archived'].includes(c.status);
+/** Impressions and clicks over several campaigns. The server sends null where too few people saw one; those are left out and, if the campaign may have run, counted in `hidden`. Only hidden ones: null. */
+export function delivered(cs: readonly { impressions: number | null; clicks: number | null; spent: number; status: string }[]) {
+  const shown = cs.filter(c => c.impressions != null), hidden = cs.filter(c => c.impressions == null && mayHaveRun(c)).length, none = !shown.length && hidden > 0;
+  const add = (k: 'impressions' | 'clicks') => none ? null : shown.reduce((s, c) => s + (c[k] ?? 0), 0);
+  const impressions = add('impressions'), clicks = add('clicks');
+  return { impressions, clicks, ctr: impressions && clicks != null ? `${(clicks / impressions * 100).toFixed(2)}%` : null, hidden };
+}
+export const hiddenNote = (n: number) => n ? `${n} ${n === 1 ? 'campaign' : 'campaigns'} seen by too few people ${n === 1 ? 'isn’t' : 'aren’t'} counted` : '';
