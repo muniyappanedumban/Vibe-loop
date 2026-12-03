@@ -41,6 +41,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { CHAT_REACTIONS } from '../bubblemoji';
 import { ReactionSheet } from '../../components/ReactionSheet';
 import { SuggestBar, stickerToken, parseSticker } from '../../components/SuggestBar';
+import { ToneMoji } from '../ToneMoji';
 import { StickerStudio, StickerView, useStickersOn } from '../../components/StickerStudio';
 import { customToken, parseCustom } from '../../lib/stickerRules';
 import { shortWords } from '../shortWords';
@@ -519,9 +520,9 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : msg.kind === 'snap' ? (
       <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }} accessibilityLabel={$t("app.chat.screens.Chats.open_zap", "Open Zap")}><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Zap · sending' : msg.opened ? 'Zap opened' : me ? 'Zap delivered' : 'Tap to view Zap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
-    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{parseSticker(said) ? <BubbleMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} /> : <RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} />}</View>
+    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{parseSticker(said) ? <ToneMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} /> : <RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} />}</View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
-    : parseSticker(msg.text) ? <BubbleMoji id={parseSticker(msg.text)!.id} size={84} />
+    : parseSticker(msg.text) ? <ToneMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseCustom(said) ? <StickerView s={parseCustom(said)!} />
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
