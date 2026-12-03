@@ -10,10 +10,11 @@ function Element({ tag, stream, fit, mirror, onWait }: { tag: 'video' | 'audio';
   const el = useRef<any>(null);
   useEffect(() => {
     const e = el.current; if (!e) return; e.muted = tag === 'video'; if (e.srcObject !== stream) e.srcObject = stream;
-    let gone = false; const stop = () => document.removeEventListener('pointerdown', play);
+    let gone = false; const TAPS = ['click', 'touchend'];   // the taps a browser counts; capture, because the app's buttons stop a click on its way up
+    const stop = () => TAPS.forEach(t => document.removeEventListener(t, play, true));
     function play() {   // some browsers want a tap before there is sound: each tap tries again until it plays
       Promise.resolve(e.play?.()).then(() => { stop(); if (!gone) onWait?.(false); })
-        .catch(err => { if (gone || err?.name !== 'NotAllowedError') return; document.addEventListener('pointerdown', play); onWait?.(true); });
+        .catch(err => { if (gone || err?.name !== 'NotAllowedError') return; TAPS.forEach(t => document.addEventListener(t, play, true)); onWait?.(true); });
     }
     play();
     return () => { gone = true; stop(); e.srcObject = null; onWait?.(false); };
