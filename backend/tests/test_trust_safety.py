@@ -127,7 +127,7 @@ def test_hash_blocklist_refuses_upload(client, admin, riya):
     assert client.post("/admin/hash-blocklist", headers=admin, json={"sha256": h, "label": "test list"}).status_code == 200
     assert client.post("/media", files={"file": ("i.png", PNG)}, headers=riya).status_code == 451
     inc = client.get("/admin/incidents", headers=admin).json(); assert any(i["kind"] == "blocked_hash" and i["severity"] == "critical" for i in inc)
-    client.delete(f"/admin/hash-blocklist/{h}", headers=admin)
+    assert client.delete(f"/admin/hash-blocklist/{h}?reason=test+cleanup", headers=admin).status_code == 200
     assert client.post("/media", files={"file": ("i.png", PNG)}, headers=riya).status_code == 200
 
 def test_scan_hold_and_review(client, admin, riya):

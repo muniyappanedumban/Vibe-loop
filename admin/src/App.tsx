@@ -749,6 +749,7 @@ type ScanRow = { id: string; owner: string; kind: string; mime: string; size: nu
 function ScanQueue() {
   const [status, setStatus] = useState('pending'); const r = useApi<ScanRow[]>('/admin/scan-queue?status=' + status);
   const hl = useApi<{ sha256: string; label: string; addedBy: string; at: number }[]>('/admin/hash-blocklist'); const { run, busy } = useAct();
+  const canRemove = !!useContext(PermCtx)?.perms.includes('security.write');
   const [hash, setHash] = useState(''); const [label, setLabel] = useState('');
   const verdict = (m: ScanRow, v: 'clean' | 'blocked', list = false) => run(() => api(`/admin/media/${m.id}/scan`, { method: 'POST', body: { verdict: v, addToBlocklist: list, label: list ? 'moderator block' : '' } }), v === 'clean' ? 'Cleared' : 'Blocked', () => { r.reload(); hl.reload(); });
   return <>
@@ -767,7 +768,7 @@ function ScanQueue() {
       <Card title={`Hash blocklist${hl.data ? ` · ${hl.data.length}` : ''}`}>
         <div className="row"><input placeholder="SHA-256 (64 hex)" value={hash} onChange={e => setHash(e.target.value.trim())} className="mono" /><input placeholder="Label" value={label} onChange={e => setLabel(e.target.value)} />
           <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) alert(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
-        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/hash-blocklist/${h.sha256}`, { method: 'DELETE' }), 'Removed', hl.reload)}>Remove</button></div>)}</div>
+        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={() => { const why = (window.prompt('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in the Paper Trail)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
       </Card>
     </div>
   </>;

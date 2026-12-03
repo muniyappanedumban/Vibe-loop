@@ -12,7 +12,7 @@ Every behaviour has an admin switch in User App Settings (privacy.*, safety.*, s
 import hashlib, logging, os, threading
 from datetime import date, datetime
 from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -294,8 +294,8 @@ def admin_purge_left(a: M.User = Depends(perm("privacy")), db: Session = Depends
 
 @router.post("/admin/privacy/purge-due/privacy")  # ADMIN-9: privacy staff can run it too
 def admin_purge_due_priv(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)): return admin_purge_due(a, db)
-@router.post("/admin/privacy/purge-due")
-def admin_purge_due(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+@router.post("/admin/privacy/purge-due")  # erases people: privacy staff only, not every moderator
+def admin_purge_due(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     n = purge_due(db); audit(db, a.handle, "privacy.purge_due", str(n)); db.commit(); return {"erased": n}
 
 @router.get("/me/export")
@@ -659,6 +659,7 @@ def admin_rescan(mid: str, a: M.User = Depends(STAFF), db: Session = Depends(get
     if not m: raise HTTPException(404, "No such file")
     m.scan_status = "pending"; db.commit()
     res = scan_media(db, mid)
+    audit(db, a.handle, "media.rescan", f"{mid} {res or 'pending'}"); db.commit()   # every staff moderation action is audited
     return {"id": mid, "status": res or "pending", "scanner": res is not None}
 
 class HashIn(BaseModel): sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$"); label: str = Field(default="", max_length=120)
@@ -673,9 +674,12 @@ def hash_add(b: HashIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db
     for m in db.scalars(select(M.MediaFile).where(M.MediaFile.sha256 == h)): m.scan_status = "blocked"; m.scan_note = "on hash blocklist"; n += 1
     audit(db, a.handle, "media.hash_add", f"{h} {b.label}"); db.commit(); return {"ok": True, "matchedExisting": n}
 @router.delete("/admin/hash-blocklist/{h}")
-def hash_del(h: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    if r := db.get(M.BlockedHash, h.lower()): db.delete(r)
-    audit(db, a.handle, "media.hash_remove", h); db.commit(); return {"ok": True}
+def hash_del(h: str, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(perm("security.write")), db: Session = Depends(get_db)):
+    """Removing a known-abuse file lets it be uploaded again: security staff only, with a reason, and the label is kept in the audit."""
+    r = db.get(M.BlockedHash, h.lower())
+    if not r: raise HTTPException(404, "Not on the blocklist")
+    if len(reason.strip()) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
+    audit(db, a.handle, "media.hash_remove", f"{r.sha256} [{r.label}] added by {r.added_by} · {reason.strip()}"); db.delete(r); db.commit(); return {"ok": True}
 
 # =====================================================================
 # 7 · incidents
@@ -735,9 +739,8 @@ def _gc(u: M.User, db: Session | None = None) -> dict:
     finally:
         if own: db.close()
 def _gc_save(db: Session, u: M.User, g: dict):
-    r = _gc_row(db, u.id)
-    if r: r.value = g
-    else: db.add(M.KV(ns=GC_NS, key=u.id, value=g))
+    from .kvutil import kv_put
+    kv_put(db, GC_NS, u.id, g)   # race-safe
 def _gc_hash(uid: str, code: str) -> str:
     import hmac
     from .config import OTP_SECRET
@@ -781,7 +784,7 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     import secrets
     from .config import DEMO_OTP
     if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
-    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
+    from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
     if g.get("status") == "granted": raise HTTPException(400, "Already approved")
     if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
     sends = [t for t in g.get("sends", []) if t > now - DAY]
@@ -804,7 +807,7 @@ class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
 @router.post("/me/guardian-consent/verify")
 def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     import hmac
-    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel guesses are serialised
+    from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel guesses are serialised
     if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
     fails = [t for t in g.get("fails", []) if t > now - DAY]
     if len(fails) >= GC_DAILY_FAILS: raise HTTPException(429, "Too many wrong codes today — try again tomorrow")

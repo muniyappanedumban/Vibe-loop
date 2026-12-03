@@ -5,7 +5,7 @@ from app import i18n_packs as P
 
 SCRIPT = {"as": "BENGALI", "bn": "BENGALI", "brx": "DEVANAGARI", "doi": "DEVANAGARI", "gu": "GUJARATI", "hi": "DEVANAGARI",
           "kn": "KANNADA", "kok": "DEVANAGARI", "mai": "DEVANAGARI", "ml": "MALAYALAM", "mr": "DEVANAGARI", "ne": "DEVANAGARI",
-          "or": "ORIYA", "pa": "GURMUKHI", "sa": "DEVANAGARI", "ta": "TAMIL", "te": "TELUGU", "ur": "ARABIC"}
+          "or": "ORIYA", "pa": "GURMUKHI", "sa": "DEVANAGARI", "ks": "ARABIC", "sd": "ARABIC", "ta": "TAMIL", "te": "TELUGU", "ur": "ARABIC"}
 DIR = os.path.dirname(P.__file__)
 TAB_MAX = 16   # longest label that fits a 5-tab bar at 12 px on a 360 px phone
 
