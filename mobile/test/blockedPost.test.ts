@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { appealWords, readBlocked, useBlocked } from '../src/lib/blockedPost.ts';
 import { moveTo } from '../src/lib/accountScope.ts';
 const D = { code: 'blocked_content', message: "This can't be posted", rule: 'gambling', warning: 1, of: 3, suspended: false, appeal: '/speakup' };   // safety_rules.py check()
@@ -11,4 +12,7 @@ test('only the server’s own refusal opens it', () => {
 });
 test('one person’s warning is gone before the next account is active', () => {
   moveTo('a', () => {}); useBlocked.setState({ b: readBlocked(403, D) }); moveTo('b', () => assert.equal(useBlocked.getState().b, null));
+});
+test('suspended: their session is over and Speak Up refuses them, so the way to appeal is signing in again', () => {
+  const s = readFileSync('src/components/BlockedPost.tsx', 'utf8'); assert.match(s, /b\.suspended \? <Btn [^\n]*navigate\('SignIn'\)[^\n]*\n\s*: <Btn [^\n]*navigate\('SpeakUp'/);
 });
