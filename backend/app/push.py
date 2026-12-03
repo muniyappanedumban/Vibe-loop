@@ -281,6 +281,7 @@ def minimise(module: str | None, kind: str, title: str, body: str, data: dict | 
 
 
 WENT_OUT = ("sent", "delivered")      # a push that went out is "sent" for about 20 seconds, then "delivered" (_receipts): every count of sent ones takes both
+UNLIMITED = ("calls", "account")      # never held back by budgetPerHour
 UNCAPPED = {"messages", "calls", "money", "account", "location"}
 
 def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
@@ -333,9 +334,10 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 NR.hold_for_quiet(db, u, kind, title); return no("quiet_hours")        # R72: delivered after the window (features.quietHoldDeliver), else as before
             if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent: return no("paused")  # curated #038: one-tap pause
             budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
-            if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
+            if budget and not urgent and CATEGORY.get(kind, "account") not in UNLIMITED:
+                limited = [k for k, c in CATEGORY.items() if c not in UNLIMITED]      # a call or an account alert doesn't use up the hour either
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
-                sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status.in_(WENT_OUT), M.PushSend.at > M.now_ms() - 3_600_000)) or 0
+                sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status.in_(WENT_OUT), or_(M.PushSend.kind.in_(limited), M.PushSend.kind.startswith("c:")), M.PushSend.at > M.now_ms() - 3_600_000)) or 0
                 if sent >= int(budget) * ntok: return no("hourly_limit")  # still in the in-app notifications list
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
             if not vip and not FM.gate(db, u, module, data): db.commit(); return no("focus")

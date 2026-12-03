@@ -56,3 +56,10 @@ def test_a_delivered_push_still_counts(client, admin, riya, expo):
     assert after(lambda: push._send(me, "message", "a", "b", {})) == 0      # the hour's one push went out already
     d = client.get("/admin/push/stats", headers=admin).json(); assert d["last24h"]["sent"] >= 1 and d["last24h"]["delivered"] >= 1 and d["last24h"]["heldBack"] >= 1
     assert [r["ok"] for r in d["recent"] if r["userId"] == me and r["status"] == "delivered"] == [True]
+
+def test_calls_and_alerts_dont_use_up_the_hourly_limit(client, riya, expo):
+    client.post("/push/token", headers=riya, json={"token": "ExponentPushToken[riya]", "platform": "android"}); me = uid(client, riya)
+    assert client.put("/me/push-prefs", headers=riya, json={"budgetPerHour": 1}).status_code == 200
+    with SessionLocal() as db: db.add_all([M.PushSend(user_id=me, kind=k, provider="expo", status="delivered") for k in ("call", "security", "reminder", "addon")]); db.commit()
+    n = len(expo); push._send(me, "message", "a", "b", {}); assert len(expo) == n + 1      # the first one that counts
+    push._send(me, "message", "a", "b", {}); assert len(expo) == n + 1
