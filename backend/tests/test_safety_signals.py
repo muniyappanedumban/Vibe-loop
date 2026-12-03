@@ -62,7 +62,7 @@ def test_a_message_refused_as_spam_does_not_count(client, people, monkeypatch):
     """The same-text check commits its own flag and then refuses."""
     from fastapi import HTTPException
     from app import routes_trust as T
-    a, k1, k2, _ = people; was = T.ua; monkeypatch.setattr(T, "ua", lambda db, k: 1 if k == "spam.bulkSameText" else 0 if k == "spam.newAccountHours" else was(db, k))
+    a, k1, k2, _ = people; was = T.ua; monkeypatch.setattr(T, "ua", lambda db, k: 1 if k in ("spam.bulkSameText", "spam.autoRestrict") else 0 if k == "spam.newAccountHours" else was(db, k))
     with SessionLocal() as db:
         c = M.Conv(members=[a, k1]); db.add(c); db.commit()
         with pytest.raises(HTTPException): T.check_message(db, db.get(M.User, a), c, "the same words to everybody")
