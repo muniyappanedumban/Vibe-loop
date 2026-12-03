@@ -279,8 +279,10 @@ onEvent('presence', ev => { if (!ev.online) ghostsGone(ev.userId); });   // MO7:
 useRealtime.subscribe((s, p) => {
   if (s.status === p.status) return;
   if (p.status === 'live') ghostsGone();
-  if (s.status === 'live') { if (wasLive) { for (const k of Object.keys(lastRead)) delete lastRead[k];   /* a read mark may have been lost with the connection */
-    sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }
 });
+const readAnew = () => { sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); };
+onEvent('reconnected', (ev: any) => { if (wasLive) { for (const k of Object.keys(lastRead)) delete lastRead[k];   /* a read mark may have been lost with the connection */
+  if (ev?.full) readAnew(); else live.forEach(id => { chat.markRead(id); }); } wasLive = true; });
+onEvent('resync', () => { setTimeout(() => { if (online()) readAnew(); }, Math.random() * 5000); });   // the server may have lost some for many people at once: not all of them ask in the same second
 // Without the socket, polling covers only the newest page. Older loaded pages are re-read one at a time (chatSync.sweep), never in the background.
 setInterval(() => { if (AppState.currentState === 'active' && online() && useRealtime.getState().status !== 'live') live.forEach(id => { sync.sweep(id, Date.now()).catch(() => {}); }); }, 15_000);
