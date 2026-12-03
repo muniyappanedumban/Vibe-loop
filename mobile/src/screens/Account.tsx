@@ -7,6 +7,7 @@ import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, useToast } from '../components/UI';
 import { call, useSession, saveAccountToken } from '../lib/api';
+import { OwnEmail } from '../components/OwnEmail';
 
 type Start = { current: string; new: string; expiresIn: number; needsTotp: boolean; demoCodes?: { current: string; new: string } };
 
@@ -29,6 +30,7 @@ export function ChangeEmail({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Account.sign_in_email", "Sign-in email")} sub={$t("app.screens.Account.change_the_email_you_sign_in_with", "Change the email you sign in with")} />
+      {!st ? <OwnEmail /> : null}
       {!st ? (
         <Card>
           <Field label={$t("app.screens.Account.new_email", "New email")} placeholder={$t("app.screens.Account.you_example_com", "you@example.com")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
