@@ -16,7 +16,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES, CHAT_REACTIONS } from '../bubblemoji';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, CNotReady, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Status, Town } from '../useChat';
-import { dmWith, mayGoPlain } from '../sealGate';
+import { asker, dmWith, mayGoPlain } from '../sealGate';
 import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
@@ -68,6 +68,7 @@ export function Friends({ navigation }: any) {
             <CChip label={$t("app.chat.screens.People.bestie", "Bestie")} icon="star" active={!!f.bestie} onPress={() => run(chat.friendFlag(f.id, { bestie: !f.bestie }), 'Updated')} />
             <CChip label={$t("app.chat.screens.People.thanks", "Thanks")} icon="heart" onPress={() => run(chat.ping(f.id, 233, 'thanks' as any), 'Thank You Tap sent')} />
             <CChip label={$t("app.chat.screens.People.celebrate", "Celebrate")} icon="spark" onPress={() => run(chat.ping(f.id, 42, 'celebrate' as any), 'Celebrate Tap sent')} />
+            <CChip label={$t("app.chat.screens.People.remove_friend", "Remove friend")} icon="close" onPress={() => asker.ask(`Remove ${f.name} as a friend? They aren't told.`, 'Remove friend', 'Remove').then(yes => { if (yes) run(chat.unfriend(f.id), `${f.name.split(' ')[0]} was removed`); })} />
           </View>
         </CCard>))}</Fx>
       {!st.friends.length ? <Text style={ct.small}>{$t("app.chat.screens.People.no_friends_yet_add_someone_by_id", "No friends yet — add someone by @ID.")}</Text> : null}
@@ -270,12 +271,14 @@ export function TownRoom({ route, navigation }: any) {
 const RANK: Record<string, number> = { member: 0, moderator: 1, admin: 2, owner: 3 };
 /** Hood Watch: house rules + "approve new members" switch (admins/owner). */
 function HoodRules({ tid, t, show }: { tid: string; t: Town; show: (m: string, err?: boolean) => void }) {
-  const [rules, setRules] = useState(t.rules ?? ''); const [approval, setApproval] = useState(!!t.approval);
+  const [name, setName] = useState(t.name), [about, setAbout] = useState(t.about ?? ''); const [rules, setRules] = useState(t.rules ?? ''); const [approval, setApproval] = useState(!!t.approval);
   const save = (patch: any) => call('PATCH', `/towns/${tid}/settings`, patch).then(() => { show('Hood settings saved'); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
   return (<View style={{ marginVertical: S.sm }}>
     <CRow icon="shield" title={$t("app.chat.screens.People.approve_new_members", "Approve new members")} sub={$t("app.chat.screens.People.join_requests_wait_for_a_moderator", "Join requests wait for a moderator")} right={<CToggle value={approval} onChange={v => { setApproval(v); save({ approval: v }); }} label={$t("app.chat.screens.People.approve_new_members", "Approve new members")} />} />
     <CInput label={$t("app.chat.screens.People.house_rules_members_accept_these_to_join", "House rules (members accept these to join)")} value={rules} onChangeText={setRules} multiline maxLength={2000} placeholder={$t("app.chat.screens.People.be_kind_no_spam_stay_on_topic", "Be kind. No spam. Stay on topic.")} />
     <CBtn small kind="ink" title={$t("app.chat.screens.People.save_rules", "Save rules")} onPress={() => save({ rules })} />
+    <View style={{ height: S.md }} /><CInput label={$t("app.chat.screens.People.hood_name", "Hood name")} value={name} onChangeText={setName} maxLength={60} /><CInput label={$t("app.chat.screens.People.hood_about", "About")} value={about} onChangeText={setAbout} multiline maxLength={500} />
+    <CBtn small kind="ink" title={$t("app.chat.screens.People.save_name", "Save name and about")} onPress={() => save({ name, about })} />
   </View>);
 }
 /** Hood Watch: pending join requests, approve / reject (moderators and up). */
@@ -317,6 +320,7 @@ function HoodMembers({ tid, myRole, show }: { tid: string; myRole: string; show:
           </View>
           {can ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>
             {myRole === 'owner' ? (['member', 'moderator', 'admin'] as const).filter(r => r !== m.role).map(r => <CChip key={r} label={`Make ${r}`} onPress={() => call('PATCH', `/towns/${tid}/members/${m.user.id}`, { role: r }).then(() => { show(`Now ${r}`); load(); }).catch(e => show(e.message, true))} />) : null}
+            {myRole === 'owner' && m.role === 'admin' ? <CChip icon="crown" label={$t("app.chat.screens.People.make_owner", "Make owner")} onPress={() => asker.ask(`${m.user.name} will own this Hood. You stay as an admin, and only they can give it back.`, 'Hand over the Hood', 'Hand over').then(yes => { if (yes) act(`/towns/${tid}/owner`, { uid: m.user.id }, `${m.user.name} now owns the Hood`); })} /> : null}
             <CChip icon="close" label={$t("app.chat.screens.People.remove", "Remove")} onPress={() => act(`/towns/${tid}/members/${m.user.id}/kick`, {}, 'Removed from the Hood')} />
             <CChip icon="shield" label={$t("app.chat.screens.People.ban", "Ban")} onPress={() => act(`/towns/${tid}/members/${m.user.id}/ban`, { reason: 'Banned by moderators' }, 'Banned — they can’t rejoin')} />
           </View> : null}
