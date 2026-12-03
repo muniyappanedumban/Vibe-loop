@@ -10,7 +10,7 @@ import { onEvent } from '../lib/realtime';
 import { PHONE_SCREEN, phonesFor, switchOf } from '../lib/phoneGames';
 
 type Ans = { status: 'none' | 'waiting' | 'matched'; game?: { id: string } };
-export function FindPlayer({ game, navigation }: { game: string; navigation: any }) {
+export function FindPlayer({ game, navigation, onWait }: { game: string; navigation: any; /** In line or not any more: a screen with two of these shows only this one meanwhile. */ onWait?: (w: boolean) => void }) {
   const on = useConfig(s => (s.cfg.features as any).gameMatch === true && (s.cfg.features as any)[`game_${switchOf(game)}`] === true) && online(); const path = `/games/match/${game}`;
   const skill = useConfig(s => (s.cfg.features as any).gameSkill === true); const [wait, setWait] = useState(false); const [old, setOld] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null); const waiting = useRef(false); waiting.current = wait; const here = useRef(true);
   const stop = () => { if (waiting.current) { waiting.current = false; setWait(false); call('DELETE', path).catch(() => {}); } };
@@ -24,6 +24,7 @@ export function FindPlayer({ game, navigation }: { game: string; navigation: any
       if (!r || !waiting.current) return; if (r.game) open(r.game.id); else if (r.status === 'none') { setWait(false); setMsg($t("app.components.FindPlayer.nobody", "Nobody is free right now. Try again later.")); } }).catch(() => {});
     const t = setInterval(check, 5000), off = onEvent('game.updated', ev => { if (!ev?.convId) check(); }); return () => { clearInterval(t); off(); };
   }, [wait]);
+  useEffect(() => { onWait?.(wait); }, [wait]);
   if (!on) return null;
   const find = async () => {
     setBusy(true); setMsg(null); const who = scope();
