@@ -38,3 +38,8 @@ test('what a row names still counts, also next to the screen switch', () => {
   for (const route of ['constructor', 'toString', 'Starred']) assert.equal(rowShown({ route }, {}, {}, []), true);
   assert.equal(rowShown({ route: 'Starred' }, {}, { Starred: false }, []), false); assert.equal(rowShown({ route: 'Starred' }, {}, {}, ['Outbox']), false); assert.equal(rowShown({ route: 'Starred' }, {}, {}, ['Starred']), true);
 });
+
+test('Ads Manager also opens from Hush Me, and only while ads and money are on', () => {
+  const src = read('../src/screens/MeSections.tsx'); const hush = src.slice(src.indexOf("key: 'hush-settings'"), src.indexOf('export function useMeSections'));
+  assert.match(hush, /route: 'Business'/); assert.match(src, /rowShown\(r, feats, screens, names\) && sectionOn\(r\.route, feats\)/);
+});
