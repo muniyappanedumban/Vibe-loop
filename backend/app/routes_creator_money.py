@@ -455,7 +455,7 @@ def change_slot(sid: str, b: SlotPatch, u: M.User = Depends(current_user), db: S
         if any(x["id"] != sid and x["startAt"] < end and new["startAt"] < x["startAt"] + x["minutes"] * 60_000 for x in r.value): raise HTTPException(409, "Overlaps another slot")
     if st != "booked": new = {**_free(new), "changedAt": now}      # a payment begun before this was for something else
     elif moved:
-        new = {**new, "movedAt": now, "reminded": False}
+        new = {**new, "movedAt": now, "changedAt": now, "reminded": False}
         _say(db, s.get("by"), f"New time: {s['title']}", "Your session was moved. If the new time doesn't suit you, cancel it and your money is asked back for you.")
     _save(r, sid, new); audit(db, u.handle, "coaching.change", f"{sid} {st}"); db.commit(); return {k: v for k, v in new.items() if k in ("id", "startAt", "minutes", "price", "title")}
 
