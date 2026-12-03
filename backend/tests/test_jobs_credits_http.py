@@ -126,3 +126,22 @@ def test_admin_hold_refuses_members_before_the_switch(client, riya, admin):
     r = client.post("/admin/jobs/job_x/hold", headers=riya, json={"hold": True, "reason": "test hold"})
     assert r.status_code in (401, 403), r.status_code
     assert client.post("/admin/jobs/job_x/hold", headers=admin, json={"hold": True, "reason": "test hold"}).status_code == 404   # staff: no such job
+
+
+def test_lists_name_the_job_and_the_applicant_also_after_it_closes(client, riya, admin):
+    """vibeloop4/vibeloop3: an applicant with an interview lost the job's name and whom to call once the employer closed the post."""
+    cfg(client, admin, jobs=True); a, b = u(client, "u1"), u(client, "u2")
+    jid = client.post("/jobs", headers=a, json={"title": "Night guard", "district": " Dharmapuri ", "open": True}).json()["id"]
+    assert jid in [x["id"] for x in client.get("/jobs?district=dharmapuri", headers=b).json()["items"]]
+    assert client.post(f"/jobs/{jid}/apply", headers=b, json={"note": "I can start on Monday"}).status_code == 200
+    me = client.get("/me", headers=b).json()
+    it = client.get(f"/jobs/{jid}/applications", headers=a).json()["items"][0]
+    assert (it["applicantName"], it["applicantHandle"]) == (me["name"], me["handle"])
+    assert client.patch(f"/jobs/{jid}", headers=a, json={"status": "closed"}).status_code == 200 and client.get(f"/jobs/{jid}", headers=b).status_code == 404
+    mine = next(x for x in client.get("/jobs/applied", headers=b).json()["items"] if x["jobId"] == jid)
+    assert mine["jobTitle"] == "Night guard" and mine["ownerId"] == client.get("/me", headers=a).json()["id"]
+    client.post(f"/users/{mine['ownerId']}/block", headers=b)
+    with __import__("app.db", fromlist=["SessionLocal"]).SessionLocal() as db:
+        from app import models as M
+        if not db.get(M.Edge, ("u2", "block", "u1")): db.add(M.Edge(user_id="u2", kind="block", target="u1")); db.commit()
+    assert next(x for x in client.get("/jobs/applied", headers=b).json()["items"] if x["jobId"] == jid)["ownerId"] is None

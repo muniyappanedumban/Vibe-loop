@@ -130,6 +130,10 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     from .providers.adapters import ADAPTERS
     if provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")
     cfg = get_config(db, provider) if usable(db, provider) else None   # a gateway switched off or under emergency off is never called
+    # The admin's money switch, for every kind of order (vibeloop1, 3 Dec): a route that forgets its own check still can't reach a gateway.
+    # The sandbox reaches none, so it isn't asked. NOT behind this switch, on purpose: refunds (money already taken must be returnable),
+    # asking a gateway what became of an earlier order, and payouts (their own stops: payouts_stopped, the owner's live switch, NO_PAYMENTS).
+    if cfg: gate(db, u, "money")
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
     if not cfg and not sandbox.enabled():
         if any(get_config(db, p) for p in ("razorpay", "cashfree")): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")

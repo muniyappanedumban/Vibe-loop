@@ -242,7 +242,8 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
                                                                    *(() if t.id == u.id else (M.Post.audience != "quiet",)))) or 0      # nobody else counts "Only me" posts
     locked = t.id != u.id and bool(rows) and not vis
-    return {"user": {**creator_json(t, followers), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
+    from .trust import add_seals
+    return {"user": {**add_seals(db, [creator_json(t, followers)], "glow")[0], "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
                      "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t)},
             "items": posts_json(db, vis, u), "locked": locked, "nextCursor": cursor + PAGE if more else None}
 
@@ -268,4 +269,5 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     posts = [p for p in posts if can_see(db, p, u, None, _hid)][:20]
     from .v2common import photo_friends
     pf = photo_friends(db, users)
-    return {"q": q, "people": [{**creator_json(x, fol.get(x.id, 0), pf), "followState": _follow_state(db, u, x)} for x in users], "posts": posts_json(db, posts, u)}
+    from .trust import add_seals
+    return {"q": q, "people": add_seals(db, [{**creator_json(x, fol.get(x.id, 0), pf), "followState": _follow_state(db, u, x)} for x in users], "glow"), "posts": posts_json(db, posts, u)}

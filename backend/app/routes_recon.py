@@ -108,6 +108,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
                 for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
         if o.kind == "service":
             from . import price_book as PB; PB.on_refunded(db, o, r, o.status == "refunded")
+        from .routes_earn import on_membership_back; on_membership_back(db, o)
     audit(db, by, f"refund.{status}", f"{r.id} order {r.order_id} ref {r.provider_ref or '-'}")
     return o
 

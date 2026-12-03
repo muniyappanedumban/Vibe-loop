@@ -145,7 +145,9 @@ def authors_for(db: Session, ids: set, me: M.User, away: set | None = None) -> d
     if hasattr(away, "load"): away.load(ids)
     ids = {i for i in ids if i not in away}   # away: a Leaving (or set) from the caller; somebody leaving is gone for everyone else (integ: leaving/gone_for)
     if not ids: return {}
-    return {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~block_exists(M.User.id, me)))}  # noqa: E712
+    out = {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~block_exists(M.User.id, me)))}  # noqa: E712
+    from .trust import add_seals; add_seals(db, list(out.values()), "glow")      # R123
+    return out
 
 def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""

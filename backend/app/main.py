@@ -382,7 +382,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "published": [{"loopId": p.loop_id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id} for p in pub],
         "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
-            "creators": [creator_json(o, fol.get(o.id, 0), _pf) for o in others],
+            "creators": __import__("app.trust", fromlist=["add_seals"]).add_seals(db, [creator_json(o, fol.get(o.id, 0), _pf) for o in others], "glow"),
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
                         "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
@@ -507,6 +507,7 @@ def balance(db, u) -> int:
 class PayoutIn(BaseModel): amount: float = Field(gt=0, le=100_000_000); approvalToken: str = Field(max_length=2048)  # rupees
 @app.post("/payouts")
 def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
+    from .trust import start_activity; start_activity(db, u, "creator_payouts")
     from .first_release import payments_closed; payments_closed()
     from .v2common import stopped
     if (flag := db.get(M.KV, ("kill", "payouts"))) and stopped(flag.value): raise HTTPException(503, "Payouts are paused by the platform (kill switch)")

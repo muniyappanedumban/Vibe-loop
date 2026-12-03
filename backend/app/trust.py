@@ -44,6 +44,17 @@ BADGE_OF = {"maker": "creator", "trusted_business": "business", "pro": "professi
 BLOB_DIR = os.environ.get("TRUST_BLOB_DIR",   # PROD: set outside the code tree (deploy env, vibeloop1)
                           os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "trust_blobs"))
 
+# R132 screen 16 (owner-approved prototype): a check only when someone STARTS an activity. {id: (name, what counts)}: every group is needed, any one
+# item of a group will do. GST and Udyam are never in here (optional everywhere). None = not allowed at all, whatever an admin sets (R127).
+_BIZ, _ID = ("business_reg", "trusted_business"), ("passport", "driving_licence", "voter_id", "aadhaar", "pan")
+ACTIVITIES: dict[str, tuple[str, tuple | None]] = {
+    "creator_payouts": ("Creator payouts", (("pan",), ("bank",))), "seller": ("Seller / marketplace", (("pan",),)),
+    "job_poster": ("Job poster / employer", (("pan", *_BIZ),)), "profession": ("Doctor / lawyer / CA", (("professional_licence", "pro"),)),
+    "public_figure": ("Public figure", (("public_proof",),)), "event_organiser": ("Event organiser", ((*_BIZ, *_ID),)),
+    "charity": ("Charity", (("charity_reg", "seva"),)), "political_ads": ("Political advertiser", (("mcmc_certificate",),)),
+    "regulated_ads": ("Regulated ads (finance, health)", (("regulator_licence", "regulated_ad"),)), "adult_content": ("18+ content", None),
+    "commercial_hoods": ("Commercial Hoods", (("pan", *_BIZ),)), "paid_communities": ("Paid communities", (("pan",), ("bank",)))}
+
 DEFAULT = {
     "consentKeepDays": 1095, "docFileKeepDays": 30, "sealGraceDays": 0, "viewAlarmPerDay": 50, "notice": "v1",
     "notices": {"v1": "VibeLoop uses the documents you choose only for this check. Staff open them only with a recorded reason. "
@@ -53,6 +64,7 @@ DEFAULT = {
     "lengths": {"1": True, "3": True, "6": True, "12": True},
     # R129: certificates per profession — {id: {label, enabled, items: {doc or check kind: needed|optional|off}}}; shown only to that profession
     "professions": {},
+    "activities": {a: {"glow": "off", "hush": "off"} for a in ACTIVITIES},
 }
 RANGES = {"consentKeepDays": (365, 2555), "docFileKeepDays": (1, 90), "sealGraceDays": (0, 30), "viewAlarmPerDay": (1, 1000)}
 RETENTION = ("consentKeepDays", "docFileKeepDays")
@@ -61,7 +73,34 @@ RETENTION = ("consentKeepDays", "docFileKeepDays")
 # ---------------------------------------------------------------- settings, switches, the one gate
 def cfg(db: Session) -> dict:
     r = db.get(M.KV, ("trust", "cfg")); v = r.value if r and isinstance(r.value, dict) else {}
-    return {**DEFAULT, **v, "rules": {**DEFAULT["rules"], **(v.get("rules") or {})}, "seals": {**DEFAULT["seals"], **(v.get("seals") or {})}}
+    return {**DEFAULT, **v, "rules": {**DEFAULT["rules"], **(v.get("rules") or {})}, "seals": {**DEFAULT["seals"], **(v.get("seals") or {})},
+            "activities": {**DEFAULT["activities"], **(v.get("activities") or {})}}
+
+def _has(db: Session, u: M.User) -> set[str]:
+    """Documents accepted and still valid, checks approved; the payout identity check (finance verified it) counts as PAN and bank."""
+    from .payouts import kyc_ok, CreatorKyc
+    now = M.now_ms()
+    out = set(db.scalars(select(TrustDoc.kind).where(TrustDoc.user_id == u.id, TrustDoc.status == "accepted", (TrustDoc.valid_until.is_(None)) | (TrustDoc.valid_until > now))))
+    out |= set(db.scalars(select(TrustCheck.kind).where(TrustCheck.user_id == u.id, TrustCheck.status == "approved")))
+    k = db.get(CreatorKyc, u.id)
+    return out | ({"pan", "bank"} if k and k.status == "verified" else set())
+
+def start_activity(db: Session, u: M.User, activity: str) -> None:
+    """A route calls this where an activity starts. Nothing happens unless Trust & Seals is ON and the admin set this activity to Needed, for Glow or
+    for Hush: both apps start it through the same route, so one side's rule can't be avoided by asking from the other (and neither setting does nothing)."""
+    from .realtime import feature
+    name, groups = ACTIVITIES[activity]
+    if groups is None: raise HTTPException(403, f"{name} isn't allowed on VibeLoop")
+    if not feature(db, u, "trust") or "needed" not in (cfg(db)["activities"].get(activity) or {}).values(): return
+    have = _has(db, u); missing = [list(g) for g in groups if not have & set(g)]
+    if missing: raise HTTPException(403, {"code": "trust_needed", "activity": activity, "missing": missing, "message": f"{name}: a check is needed first (Trust & Seals)"})
+
+def validate_activities(v) -> dict:
+    if not isinstance(v, dict) or set(v) - set(ACTIVITIES): raise HTTPException(400, f"Activities: {', '.join(ACTIVITIES)}")
+    for a, sides in v.items():
+        if not isinstance(sides, dict) or set(sides) - {"glow", "hush"} or any(x not in LEVELS for x in sides.values()): raise HTTPException(400, "Use needed / optional / off for glow and hush")
+        if ACTIVITIES[a][1] is None and any(x != "off" for x in sides.values()): raise HTTPException(400, "18+ content isn't allowed anywhere: it can't be switched on")
+    return v
 
 def _on(db: Session, u: M.User | None, key: str = "trust") -> None:
     from .realtime import feature
@@ -162,9 +201,8 @@ async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("
 # ---------------------------------------------------------------- the vault
 def _bidx(kind: str, number: str) -> str | None:
     if kind not in ("pan", "gstin"): return None   # never for Aadhaar (vibeloop5 LOW-3)
-    # TEMPORARY (vibeloop5 OK, 4 Dec): key derived from MASTER_KEY until the PII line (PII_INDEX_KEY) folds; then switch and re-index.
-    key = hashlib.sha256(C._load_key() + b"|trust-bidx").digest()
-    return hmac.new(key, f"trust:{kind}:{number.upper()}".encode(), hashlib.sha256).hexdigest()
+    from .config import PII_INDEX_KEY      # the same key as pii.bidx, with a prefix of its own: the two can't be matched. Never changed once rows exist
+    return hmac.new(PII_INDEX_KEY.encode(), f"vl-trust:{kind}:{number.upper()}".encode(), hashlib.sha256).hexdigest()
 
 def doc_json(d: TrustDoc) -> dict:
     return {"id": d.id, "kind": d.kind, "last4": d.last4, "status": d.status, "reason": d.reason or None, "reuploadDue": d.reupload_due,
@@ -180,10 +218,12 @@ class DocIn(BaseModel):
 
 FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank": {"name", "ifsc"}, "passport": {"name", "dob"}, "driving_licence": {"name", "dob"},
           "voter_id": {"name"}, "aadhaar": {"name", "yob"}, "business_reg": {"legalName"}, "professional_licence": {"name", "council"},
-          "charity_reg": {"legalName"}, "selfie": set()}
+          "charity_reg": {"legalName"}, "selfie": set(),
+          "public_proof": {"name"}, "mcmc_certificate": {"legalName"}, "regulator_licence": {"legalName", "council"}}
 NUMBER = {"pan": r"[A-Z]{5}\d{4}[A-Z]", "udyam": r"UDYAM-[A-Z]{2}-\d{2}-\d{7}", "gstin": r"\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]", "bank": r"\d{9,18}", "passport": r"[A-Z][0-9]{7}",
           "driving_licence": r"[A-Z0-9-]{8,20}", "voter_id": r"[A-Z]{3}\d{7}", "business_reg": r"[A-Z0-9-]{5,30}", "professional_licence": r"[A-Z0-9/-]{3,30}",
-          "charity_reg": r"[A-Z0-9/-]{3,30}"}
+          "charity_reg": r"[A-Z0-9/-]{3,30}",
+          "mcmc_certificate": r"[A-Z0-9/-]{3,40}", "regulator_licence": r"[A-Z0-9/-]{3,40}"}
 
 def _purge_at(db: Session, frm: int) -> int: return frm + int(cfg(db)["docFileKeepDays"]) * DAY
 
@@ -202,7 +242,7 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
         if b.number: raise HTTPException(422, "For Aadhaar only the last 4 digits are kept: send last4, never the number")
         if not b.last4: raise HTTPException(400, "The last 4 digits of the Aadhaar number")
         number, last4 = None, b.last4
-    elif b.kind == "selfie": number, last4 = None, None
+    elif b.kind in ("selfie", "public_proof"): number, last4 = None, None
     else:
         number = re.sub(r"\s", "", (b.number or "")).upper()
         if not re.fullmatch(NUMBER[b.kind], number): raise HTTPException(400, "That number doesn't look right")
@@ -237,6 +277,13 @@ def withdraw_doc(did: str, u: M.User = Depends(current_user), db: Session = Depe
 
 
 # ---------------------------------------------------------------- needs, checks, consent
+@router.get("/trust/activities")
+def activities(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What each activity asks for, and whether this person already has it. Off ones are left out."""
+    _on(db, u); have = _has(db, u); lv = cfg(db)["activities"]
+    return [{"id": a, "name": n, "level": lv[a][side], "needs": [list(g) for g in gs], "have": all(have & set(g) for g in gs)}
+            for a, (n, gs) in ACTIVITIES.items() if gs and lv[a].get(side, "off") != "off"]
+
 @router.get("/trust/needs")
 def needs(purpose: Literal[PURPOSES], side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):  # type: ignore[valid-type]
     _on(db, u)
@@ -349,17 +396,29 @@ def seals_for(db: Session, user_ids, side: Literal["glow", "hush"]) -> dict[str,
     from .realtime import feature
     if not ids or not feature(db, None, "trust") or not (feature(db, None, "sealsGlow") if side == "glow" else feature(db, None, "sealsHush")): return {}
     c = cfg(db); now, grace = M.now_ms(), int(c["sealGraceDays"]) * DAY; types = c["seals"]
-    out: dict[str, list[dict]] = {}
+    out: dict[str, list[dict]] = {}; row = set()      # row: there IS a seal of this type, also a hidden, removed or ended one: an old badge never brings it back
     for s in db.scalars(select(TrustSeal).where(TrustSeal.user_id.in_(ids))):
-        t = types.get(s.type) or {}
+        row.add((s.user_id, s.type)); t = types.get(s.type) or {}
         if not (t.get("enabled") and t.get(side) and _live(s, now, grace) and s.scope in (side, "both") and (s.show_glow if side == "glow" else s.show_hush)): continue
         out.setdefault(s.user_id, []).append({"type": s.type})
     for uid, prof in db.execute(select(M.User.id, M.User.profile).where(M.User.id.in_(ids))):
         badges = set((prof or {}).get("badges") or [])
         for seal, badge in BADGE_OF.items():
-            if badge in badges and (types.get(seal) or {}).get("enabled") and (types.get(seal) or {}).get(side) and not any(x["type"] == seal for x in out.get(uid, [])):
+            if badge in badges and (types.get(seal) or {}).get("enabled") and (types.get(seal) or {}).get(side) and (uid, seal) not in row:
                 out.setdefault(uid, []).append({"type": seal, "from": "badge"})
     return out
+
+def add_seals(db: Session, people: list[dict], side: Literal["glow", "hush"]) -> list[dict]:
+    """Puts "seals" on these people (dicts with an id): ONE lookup for the whole page. No seal to show = no key, so nothing changes while it is OFF."""
+    got = seals_for(db, [p.get("id") for p in people], side)
+    for p in people:
+        if got.get(p.get("id")): p["seals"] = got[p["id"]]
+    return people
+
+def ad_seals(db: Session, owner_id: str, side: Literal["glow", "hush"]) -> list[dict]:
+    """An advertiser's seals that the admin lets ads show (seal type setting "ads")."""
+    types = cfg(db)["seals"]
+    return [x for x in seals_for(db, [owner_id], side).get(owner_id, []) if (types.get(x["type"]) or {}).get("ads")]
 
 @router.get("/me/trust/seals")
 def my_seals(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -413,12 +472,12 @@ def _staff_doc(d: TrustDoc, also: int = 0) -> dict:
     return {**doc_json(d), "userId": d.user_id, "seen": d.version, **({"alsoOn": also} if d.number_bidx else {})}
 
 @router.get("/admin/trust/queue")
-def queue(kind: str | None = None, after: int | None = Query(None, ge=0), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def queue(kind: str | None = None, after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(TrustCheck).where(TrustCheck.status == "in_review", TrustCheck.user_id != a.id)
     if kind: q = q.where(TrustCheck.kind == kind)
-    if after is not None: q = q.where(TrustCheck.at > after)
-    rows = db.scalars(q.order_by(TrustCheck.at, TrustCheck.id).limit(limit)).all()
-    return {"items": [{**check_json(k), "userId": k.user_id, "seen": k.version} for k in rows], "next": rows[-1].at if len(rows) == limit else None}
+    from .paging import oldest
+    rows, nxt = oldest(db, q, TrustCheck.at, TrustCheck.id, limit, after)
+    return {"items": [{**check_json(k), "userId": k.user_id, "seen": k.version} for k in rows], "next": nxt}
 
 @router.get("/admin/trust/docs")
 def staff_docs(user: str, status: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -534,7 +593,8 @@ def revoke(uid: str, t: str, b: ReasonIn, a: M.User = Depends(STAFF), db: Sessio
     audit(db, a.handle, "trust.seal.revoke", f"{uid} {t} {b.reason.strip()[:120]}"); db.commit(); return seal_json(s)
 
 @router.get("/admin/trust/rules")
-def get_rules(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return cfg(db)
+def get_rules(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return {**cfg(db), "activityList": [{"id": a, "name": n, "needs": [list(g) for g in gs] if gs else None, "blocked": gs is None} for a, (n, gs) in ACTIVITIES.items()]}
 
 @router.put("/admin/trust/rules")
 def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
@@ -551,6 +611,7 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
     if "seals" in b:
         if not isinstance(b["seals"], dict) or set(b["seals"]) - set(SEAL_TYPES): raise HTTPException(400, f"Seal types: {', '.join(SEAL_TYPES)}")
         new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads")}} for t, w in b["seals"].items()}}
+    if "activities" in b: new["activities"] = {**cur["activities"], **{a: {**cur["activities"][a], **s} for a, s in validate_activities(b["activities"]).items()}}
     if "professions" in b: new["professions"] = validate_professions(db, b["professions"])
     if "lengths" in b: new["lengths"] = {k: bool(b["lengths"].get(k, cur["lengths"].get(k))) for k in ("1", "3", "6", "12")}
     if "notices" in b or "notice" in b:

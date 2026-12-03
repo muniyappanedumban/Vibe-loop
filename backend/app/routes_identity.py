@@ -208,7 +208,8 @@ def lookup(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     if hidden_from(u, t) and not friends: raise HTTPException(404, "No one with that @ID")
     if t.id != u.id and ((prof(t)["hidden"] and not friends) or db.get(M.Edge, (t.id, "block", u.id))): raise HTTPException(404, "No one with that @ID")
     pending = db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id))))
-    return {**user_json(t), "friend": friends, "pending": bool(pending), "me": t.id == u.id}
+    from .trust import add_seals
+    return {**add_seals(db, [user_json(t)], "hush")[0], "friend": friends, "pending": bool(pending), "me": t.id == u.id}
 
 def profile_json(u: M.User) -> dict:
     p = prof(u); nxt = (u.handle_changed_at + 30 * DAY) if u.handle_changed_at else None

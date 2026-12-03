@@ -114,6 +114,7 @@ class JobPatch(BaseModel):
 @router.post("/jobs")
 def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)
+    from .trust import start_activity; start_activity(db, u, "job_poster")
     from .user_app import limit
     most = limit(db, "limits.jobsOpenPerPerson", 20, 1, 500)          # R96: admin key
     if db.scalar(select(func.count()).select_from(M.JobPost).where(M.JobPost.owner_id == u.id, M.JobPost.status == "open")) >= most:
@@ -129,7 +130,7 @@ def browse(district: str | None = Query(None, max_length=90), kind: str | None =
            u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     q = select(M.JobPost).where(M.JobPost.status == "open")
-    if district: q = q.where(M.JobPost.district == district)
+    if district: q = q.where(func.lower(func.trim(M.JobPost.district)) == district.strip().lower())
     if kind: q = q.where(M.JobPost.kind == kind)
     if cursor: q = q.where(M.JobPost.created_at < cursor)
     from .leaving import away_sql
@@ -154,7 +155,11 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def applied(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     rows = db.scalars(select(M.JobApplication).where(M.JobApplication.applicant_id == u.id).order_by(M.JobApplication.at.desc()).limit(200)).all()
-    return {"items": [_app_json(a, contact=True) for a in rows]}
+    jobs = {j.id: j for j in db.scalars(select(M.JobPost).where(M.JobPost.id.in_({a.job_id for a in rows})))} if rows else {}
+    away = _away(db, u); away.load(j.owner_id for j in jobs.values())
+    def more(j):      # also after the post is closed: what one applied for, and whom to call (nobody who left or is blocked)
+        return {"jobTitle": j.title if j else None, "ownerId": j.owner_id if j and j.owner_id not in away else None}
+    return {"items": [{**_app_json(a, contact=True), **more(jobs.get(a.job_id))} for a in rows]}
 
 
 def _job(db: Session, u: M.User, jid: str, own: bool = False) -> M.JobPost:
@@ -235,7 +240,9 @@ def applications(jid: str, u: M.User = Depends(current_user), db: Session = Depe
     away = _away(db, u)
     rows = db.scalars(select(M.JobApplication).where(M.JobApplication.job_id == jid, M.JobApplication.status != "withdrawn").order_by(M.JobApplication.at.desc()).limit(500)).all()
     away.load(a.applicant_id for a in rows)
-    return {"items": [_app_json(a, contact=True) for a in rows if a.applicant_id not in away]}
+    rows = [a for a in rows if a.applicant_id not in away]
+    who = {i: {"applicantName": n, "applicantHandle": h} for i, n, h in db.execute(select(M.User.id, M.User.name, M.User.handle).where(M.User.id.in_({a.applicant_id for a in rows})))} if rows else {}
+    return {"items": [{**_app_json(a, contact=True), **who.get(a.applicant_id, {})} for a in rows]}
 
 
 class StatusIn(BaseModel): status: Literal["seen", "shortlisted", "rejected", "hired"]

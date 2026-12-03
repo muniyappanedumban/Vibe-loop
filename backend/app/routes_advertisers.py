@@ -158,7 +158,7 @@ class KindIn(BaseModel): kind: Literal[ADV_KINDS]  # type: ignore[valid-type]
 def set_kind(b: KindIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u)
     if b.kind in ("political", "regulated"):
-        from .trust import require; require(db, u, "ads_manager", "regulated_ad")   # a no-op until the admin makes it Needed
+        from .trust import start_activity; start_activity(db, u, f"{b.kind}_ads")   # a no-op until the admin makes it Needed
     db.merge(M.KV(ns="adv_kind", key=a.id, value={"kind": b.kind})); audit(db, u.handle, "advertiser.kind", f"{a.id} {b.kind}"); db.commit()
     return adv_json(a, db)
 
@@ -477,7 +477,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
         mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
         if not mine & {str(x).lower() for x in t["interests"]}: return False
-    if c.spent >= c.budget: return False
+    if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
     if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
     if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1: return False  # no wallet + credit left, or monthly spend limit reached
     return True
@@ -485,7 +485,13 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
 def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status in ("approved", "active") and prohibited((c.targeting or {}).get("category")):      # before any charge (a fixed price is taken at the start)
-        c.status, c.review_note = "rejected", NO_GAMBLING; return True
+        paid = c.spent if c.pricing == "fixed" else 0
+        db.flush()      # two people's requests at once: only the one that changes the row tells the business and finance
+        if not db.execute(A.Campaign.__table__.update().where(A.Campaign.id == c.id, A.Campaign.status == c.status).values(status="rejected", review_note=NO_GAMBLING)).rowcount: db.refresh(c); return True
+        db.refresh(c); adv = db.get(A.Advertiser, c.advertiser_id)
+        if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign stopped: {c.name}", body=NO_GAMBLING + (". Our team will look at what you paid for it." if paid else ""), route="Business"))
+        audit(db, "system:ads", "campaign.gambling_stopped", f"{c.id} fixed price already taken: {paid} (refund by hand)" if paid else c.id)
+        return True
     if c.status == "approved" and now >= c.start_at:
         if _no_sale(db, c): return False  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed": _start_fixed(db, c, now); return True      # rows locked: the caller commits now
@@ -551,9 +557,11 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     adv = db.get(A.Advertiser, c.advertiser_id)
     cr = CRV.for_slot(db, c, place, u)
     from .business_brands import sponsor_name   # A01: the campaign's brand names the ad
+    from .trust import ad_seals
     return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": sponsor_name(db, adv, c.creative), "type": c.type, "post": post,
                    "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
                    "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
+                   **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
