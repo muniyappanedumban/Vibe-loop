@@ -23,6 +23,7 @@ import { StaffAccess } from './pages/StaffAccess';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
 import { SafetyDesk } from './pages/SafetyDesk';
+import { ChildSafety } from './pages/ChildSafety';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
@@ -148,6 +149,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['trustdesk', 'Trust & Seals'],
   ['emergency', 'Emergency Info Access'],
   ['safetydesk', 'Safety Alerts & Rules'],
+  ['childsafety', 'Child Safety'],
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
   ['accessdesk', 'Access & Credits'],
@@ -290,6 +292,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   workdesk: 'moderation.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
+  childsafety: 'moderation.read',
   professioncerts: 'trust_docs.read',
   publicwebsite: 'config.read',
   accessdesk: 'config.read',
@@ -2949,6 +2952,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   trustdesk: TrustDesk,
   emergency: EmergencyDesk,
   safetydesk: SafetyDesk,
+  childsafety: ChildSafety,
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
   accessdesk: AccessDesk,

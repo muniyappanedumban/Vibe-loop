@@ -48,7 +48,8 @@ def readiness(db: Session) -> dict:
         {"key": "agencyAccount", "label": "The reporting account with the authority (NCMEC / NCRP) is registered", "ok": bool(pol.get("agencyRegistered"))},
         {"key": "drill", "label": "A test case has been run end to end (hold + report recorded)", "ok": bool(pol.get("drillAt"))},
     ]
-    return {"launchReady": all(c["ok"] for c in checks), "checks": checks, "missing": [c["label"] for c in checks if not c["ok"]]}
+    return {"launchReady": all(c["ok"] for c in checks), "checks": checks, "missing": [c["label"] for c in checks if not c["ok"]],
+            "policy": {"contact": pol.get("contact") or "", "agencyRegistered": bool(pol.get("agencyRegistered"))}}
 
 
 @router.get("/admin/child-safety/readiness")
