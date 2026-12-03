@@ -1,6 +1,7 @@
 /* Websites (§12, owner 28 Nov): one switch per website — user web app, public website, Ads Manager website. A website is shown
    to the public only when it is switched ON and has an address. GET /admin/web-properties, PUT /admin/web-properties/{key}
    {enabled?, url?, reason}. Needs config.read / config.write. Public profile/post pages have their own switches (Website Control). */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -19,7 +20,7 @@ function Row({ p, reload }: { p: Prop; reload: () => void }) {
   const { Pill } = KIT;
   const [url, setUrl] = useState(p.url ?? ''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const save = async (body: { enabled?: boolean; url?: string | null }, what: string) => {
-    const reason = prompt(`Why ${what}? (kept in the audit trail)`);
+    const reason = await ask(`Why ${what}? (kept in the audit trail)`);
     if (!reason || reason.trim().length < 5) { setMsg('A reason of at least 5 characters is needed'); return; }
     setBusy(true); setMsg(null);
     try { await api(`/admin/web-properties/${p.key}`, { method: 'PUT', body: { ...body, reason: reason.trim() } }); setMsg('Saved'); reload(); }

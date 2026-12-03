@@ -1,5 +1,6 @@
 /* Where server alerts are sent (ENT-09): one https address (Slack, Teams, Discord or any receiver). GET/PUT /admin/ops/alert-sink, POST …/test.
    OFF until staff switch it on. The saved address is a secret: the server only ever shows its start. */
+import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -16,6 +17,6 @@ export function AlertDelivery() {
       <button className="btn sm" disabled={busy || !url.trim().startsWith('https://')} onClick={() => put({ webhookUrl: url.trim() })}>Save address</button>
       <select aria-label="Which alerts" value={s.minSeverity} disabled={busy} onChange={e => put({ minSeverity: e.target.value })}><option value="low">Every alert</option><option value="medium">Medium and high</option><option value="high">Only high</option></select>
       {s.webhookUrl ? <><button className="btn sm ghost" disabled={busy} onClick={() => go(async () => (await api<{ ok: boolean }>('/admin/ops/alert-sink/test', { method: 'POST' })).ok ? 'The test arrived' : 'The test did not arrive: check the address')}>Send a test</button>
-        <button className="btn sm ghost" disabled={busy} onClick={() => confirm('Remove the address? Alerts stop being sent.') && put({ webhookUrl: '', enabled: false })}>Remove</button></> : null}</div> : null}
+        <button className="btn sm ghost" disabled={busy} onClick={async () => await sure('Remove the address? Alerts stop being sent.') && put({ webhookUrl: '', enabled: false })}>Remove</button></> : null}</div> : null}
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>; }}</Gate>;
 }

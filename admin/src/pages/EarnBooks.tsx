@@ -4,6 +4,7 @@
    - Creator statement:   GET /admin/books/statements/{creatorId}?month=YYYY-MM (+ CSV)
    - Settlement report:   GET /admin/books/settlement?fromMs&toMs&provider (+ CSV)
    Amounts from these APIs are paise (minor units). */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, API_URL, getToken } from '../api';
@@ -44,7 +45,7 @@ function Queue() {
   const r = useApi<Creator[]>(`/admin/earn/creators${status ? '?status=' + status : ''}`);
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   const decide = async (c: Creator, s: 'approved' | 'rejected' | 'suspended') => {
-    const note = prompt(s === 'approved' ? 'Note to the creator (optional)' : 'Reason (shown to the creator)') ?? null;
+    const note = await ask(s === 'approved' ? 'Note to the creator (optional)' : 'Reason (shown to the creator)') ?? null;
     if (note === null) return;
     setBusy(c.creatorId); setMsg(null);
     try { await api(`/admin/earn/creators/${c.creatorId}`, { method: 'POST', body: { status: s, note } }); setMsg(`${c.handle}: ${s}`); r.reload(); }

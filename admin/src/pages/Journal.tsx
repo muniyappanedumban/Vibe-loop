@@ -1,5 +1,6 @@
 /* The books: every double entry, newest first, with the balance and the check on demand (both read the whole book, so never by themselves).
    GET /admin/journal|accounts|trial-balance|integrity (finance.read); POST …/{id}/reverse, …/backfill (finance.write, audited). */
+import { ask, sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -21,9 +22,9 @@ export function Journal() {
   const me = useApi<{ perms: string[] }>('/admin/me/permissions'); const can = !!me.data?.perms.includes('finance.write');
   const [bal, setBal] = useState<Balance | null>(null); const [issues, setIssues] = useState<{ detail: string }[] | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const go = async (fn: () => Promise<string>) => { setBusy(true); setMsg(''); try { setMsg(await fn()); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const reverse = (e: Entry) => { const reason = prompt('This adds the opposite entry to the books. It moves no money and changes no order or payout. Why? (5 characters or more)'); if (reason === null) return;
+  const reverse = async (e: Entry) => { const reason = await ask('This adds the opposite entry to the books. It moves no money and changes no order or payout. Why? (5 characters or more)'); if (reason === null) return;
     void go(async () => { await api(`/admin/journal/${encodeURIComponent(e.id)}/reverse`, { method: 'POST', body: { reason: reason.trim() } }); list.reload(); return 'Reversed'; }); };
-  const fill = () => { if (!confirm('Add entries for older payments that are missing from the books? What is there already is not added twice.')) return;
+  const fill = async () => { if (!await sure('Add entries for older payments that are missing from the books? What is there already is not added twice.')) return;
     void go(async () => { const r = await api<Record<string, number>>('/admin/journal/backfill', { method: 'POST' }); list.reload(); return `Added ${Object.values(r).reduce((a, n) => a + n, 0)} entries`; }); };
   const last = list.data?.items[list.data.items.length - 1];
   return <Card title="Books (journal)" extra={<div className="row">

@@ -1,5 +1,6 @@
 /* Hush broadcast channels — staff moderation (vlq #75 follow-up). GET /admin/channels?q=, POST /admin/channels/{id}/suspend {suspended, note}.
    Needs moderation.read (view) / moderation.write (suspend). Staff never see subscriber lists here — only counts. */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -13,7 +14,7 @@ export function ChannelsPage() {
   const r = useApi<Ch[]>(`/admin/channels${q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''}`);
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   const flip = async (c: Ch) => {
-    const note = prompt(c.suspended ? 'Why restore this channel? (sent to the owner)' : 'Why suspend this channel? (sent to the owner)');
+    const note = await ask(c.suspended ? 'Why restore this channel? (sent to the owner)' : 'Why suspend this channel? (sent to the owner)');
     if (!note || note.trim().length < 3) return;
     setBusy(c.id); setMsg(null);
     try { await api(`/admin/channels/${c.id}/suspend`, { method: 'POST', body: { suspended: !c.suspended, note: note.trim() } }); setMsg(`${c.name}: ${c.suspended ? 'restored' : 'suspended'}`); r.reload(); }

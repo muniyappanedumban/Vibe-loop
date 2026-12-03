@@ -163,12 +163,21 @@ def my_tiers(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     cnt = dict(db.execute(select(E.Membership.tier_id, func.count()).where(E.Membership.creator_id == u.id, E.Membership.status == "active").group_by(E.Membership.tier_id)).all())
     return [tier_json(t, cnt.get(t.id, 0)) for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == u.id).order_by(E.MembershipTier.price))]
 
-def tier_price(s: dict, price: int) -> None:
-    if not s["tierMin"] <= price <= s["tierMax"]: raise HTTPException(400, f"A membership costs ₹{s['tierMin'] / 100:g} to ₹{s['tierMax'] / 100:g} a month")
+def limits_for(db: Session, u: M.User, s: dict) -> dict:
+    """What this creator may charge a month. R132 screen 58: the admin can set a narrower range for a profession (price book, member.<profession>); never wider than everybody's."""
+    from .price_book import range_of
+    from .trust import my_profession
+    lo, hi = s["tierMin"], s["tierMax"]; p = my_profession(db, u.id); r = range_of(db, f"member.{p}") if p else None
+    if r and max(lo, r["min"]) <= min(hi, r["max"]): lo, hi = max(lo, r["min"]), min(hi, r["max"])
+    return {"tierMin": lo, "tierMax": hi}
+
+def tier_price(db: Session, u: M.User, s: dict, price: int) -> None:
+    x = limits_for(db, u, s)
+    if not x["tierMin"] <= price <= x["tierMax"]: raise HTTPException(400, f"A membership costs ₹{x['tierMin'] / 100:g} to ₹{x['tierMax'] / 100:g} a month")
 
 @router.get("/earn/tier-limits")
 def tier_limits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = earn_settings(db); return {k: s[k] for k in TIER_LIMITS}
+    return limits_for(db, u, earn_settings(db))
 
 @router.post("/me/earn/tiers")
 def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -179,7 +188,7 @@ def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depe
     from .trust import start_activity; start_activity(db, u, "paid_communities")
     if (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")
-    tier_price(s, b.price)
+    tier_price(db, u, s, b.price)
     t = E.MembershipTier(creator_id=u.id, name=b.name.strip(), price=b.price, perks=[p.strip()[:80] for p in b.perks if p.strip()], active=b.active)
     db.add(t); audit(db, u.handle, "tier.create", f"{t.name} {t.price}"); db.commit(); return tier_json(t)
 
@@ -192,7 +201,7 @@ def edit_tier(tid: str, b: TierIn, u: M.User = Depends(current_user), db: Sessio
     if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
     if b.active and not t.active and (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")   # re-activating can't get round the cap
-    if b.price != t.price or (b.active and not t.active): tier_price(s, b.price)      # an older price outside the limits stays until it is changed or put on sale again
+    if b.price != t.price or (b.active and not t.active): tier_price(db, u, s, b.price)      # an older price outside the limits stays until it is changed or put on sale again
     before = f"{t.name} {t.price} {'on' if t.active else 'off'}"
     t.name, t.perks, t.active = b.name.strip(), [p.strip()[:80] for p in b.perks if p.strip()], b.active
     t.price = b.price  # existing members keep paying what they joined at until they renew

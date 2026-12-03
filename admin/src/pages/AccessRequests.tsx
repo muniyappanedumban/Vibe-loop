@@ -1,5 +1,6 @@
 /* R136 item 3: people who ask for a feature, and what must be in place before one can ask. features.accessRequests, OFF: then this card only says so.
    GET /admin/access/requests, POST …/{id}/decide, GET and PUT /admin/access/policies. */
+import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -43,7 +44,7 @@ export function AccessRequests() {
   if (off) return <Card title="Access requests"><p className="muted">Access requests are off. Turn them on in All Switches.</p></Card>;
   const more = async () => { setBusy(true); try { const r = await get(next!); setRows([...(rows ?? []), ...r.items]); setNext(r.next); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const decide = async (r: Ask, action: 'approve' | 'reject') => {
-    const reason = (prompt(`Why ${action} this? @${r.user.handle} will read it.`) ?? '').trim(); if (!reason) return;
+    const reason = (await ask(`Why ${action} this? @${r.user.handle} will read it.`) ?? '').trim(); if (!reason) return;
     if (reason.length < 5) { setMsg('The reason needs at least 5 characters'); return; }
     setBusy(true); setMsg(null);
     try { await api(`/admin/access/requests/${encodeURIComponent(r.id)}/decide`, { method: 'POST', body: { action, reason } }); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };

@@ -4,6 +4,7 @@
    Approved live amounts only (spec): professional service fee ₹1–₹9 · company review ₹49 (refundable) · prepaid packs ₹10–₹1,000.
    §12 historical lines (install targets, lead bundles, ₹19+ job/meeting fees) are reference only and must stay disabled.
    Candidates never pay: there is no candidate fee SKU, and the page says so. If the price book isn't deployed (404) the page says that. */
+import { sure } from '../Ask';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, ApprovalPending } from '../api';
 import { KIT } from '../App';
@@ -102,7 +103,7 @@ export function WorkPricing() {
         <PendingPublish key={pub} version={book.version} onChanged={load} />
         {vers.length ? <table className="mt"><thead><tr><th>Version</th><th>Note</th><th>By</th><th>When (IST)</th><th /></tr></thead><tbody>
           {vers.slice(0, 10).map(x => <tr key={x.version}><td>v{x.version}</td><td>{x.note}</td><td>{x.by}</td><td>{ist(x.at)}</td>
-            <td>{x.version !== book.version ? <button className="btn sm ghost" disabled={busy} onClick={() => confirm(`Ask a second person to roll the whole price book back to v${x.version}? Unpublished drafts are dropped when it is approved.`) && run(() => api('/admin/prices/rollback', { method: 'POST', body: { version: x.version } }), `Sent for a second person to approve. Nothing is live yet`)}>Roll back</button> : <Pill tone="mint">current</Pill>}</td></tr>)}
+            <td>{x.version !== book.version ? <button className="btn sm ghost" disabled={busy} onClick={async () => await sure(`Ask a second person to roll the whole price book back to v${x.version}? Unpublished drafts are dropped when it is approved.`) && run(() => api('/admin/prices/rollback', { method: 'POST', body: { version: x.version } }), `Sent for a second person to approve. Nothing is live yet`)}>Roll back</button> : <Pill tone="mint">current</Pill>}</td></tr>)}
         </tbody></table> : null}
       </Card>
     </div>

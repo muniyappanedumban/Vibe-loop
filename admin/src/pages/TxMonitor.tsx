@@ -2,7 +2,8 @@
    GET /admin/money/orders, /admin/money/health (finance.read). Read-only; staging shows sandbox/test orders. */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { useApi } from '../api';
+import { downloadCsv, useApi } from '../api';
+import { Sales } from './Figures';
 import { RiskFlags } from './RiskFlags';
 
 type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number };
@@ -12,7 +13,7 @@ const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asi
 
 export function TxMonitor() {
   const { Card, Pill } = KIT;
-  const [status, setStatus] = useState(''); const [provider, setProvider] = useState(''); const [q, setQ] = useState(''); const [hours, setHours] = useState(24);
+  const [status, setStatus] = useState(''); const [provider, setProvider] = useState(''); const [q, setQ] = useState(''); const [hours, setHours] = useState(24); const [err, setErr] = useState('');
   const qs = new URLSearchParams({ ...(status && { status }), ...(provider && { provider }), ...(q.trim() && { q: q.trim() }) }).toString();
   const list = useApi<{ total: number; orders: Order[] }>(`/admin/money/orders?${qs}`);
   const health = useApi<Health>(`/admin/money/health?hours=${hours}`);
@@ -26,7 +27,9 @@ export function TxMonitor() {
                 <td>{h.stuck ? <Pill tone="amber">{h.stuck}</Pill> : 0}</td><td>{h.webhooks}</td></tr>))}</tbody></table>)}
       </Card>
       <RiskFlags />
-      <Card title="Transactions" extra={<span className="small muted">{list.data ? `${list.data.total} found` : ''}</span>}>
+      <Sales />
+      <Card title="Transactions" extra={<div className="row"><span className="small muted">{list.data ? `${list.data.total} found` : ''}</span><button className="btn sm ghost" disabled={!list.data?.total} onClick={() => { setErr(''); downloadCsv(`/admin/money/orders.csv?${qs}`, 'vibeloop-orders.csv').catch(e => setErr(e instanceof Error ? e.message : String(e))); }}>Download</button></div>}>
+        {err ? <p className="small error" role="alert">{err}</p> : null}
         <div className="row">
           <input placeholder="Order id, provider ref or user id" value={q} onChange={e => setQ(e.target.value)} />
           <select value={status} onChange={e => setStatus(e.target.value)}>{['', 'creating', 'created', 'unknown', 'paid', 'refunded', 'failed', 'expired', 'cancelled', 'voided', 'chargeback'].map(s => <option key={s} value={s}>{s || 'any status'}</option>)}</select>

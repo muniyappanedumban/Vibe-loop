@@ -1,5 +1,6 @@
 /* Sends ONE approved payout. Shown only when the owner switched the screen on; that switch hides this screen, it doesn't block the API.
    GET/PUT /admin/payouts/send-screen[?pid=], POST /admin/payouts/{id}/send. Never a list, never more than one. */
+import { sure } from '../Ask';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { ApiError, ApprovalPending, api, useApi } from '../api';
@@ -22,7 +23,7 @@ export function PayoutRail() {
   return <div className="banner"><p>{on.length ? `Set up for payouts: ${on.map(p => `${NAME[p.name] ?? p.name} (${p.mode === 'live' ? 'LIVE: real money' : 'test: no real money'})`).join(', ')}.` : 'No payout provider is set up, so nothing can be sent.'} Approving a payout doesn’t send it.</p>
     <p>The send screen is {q.data.on ? 'shown' : 'hidden'}. This only shows or hides it.</p>
     <p>Sending real money is {q.data.live ? <b>ALLOWED by the owner</b> : 'refused by the server until the owner allows it'}.</p>
-    {me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={() => set(!q.data!.on)}>{q.data.on ? 'Hide the send screen' : 'Show the send screen'}</button> : null}{q.data.live && me.data ? <button className="btn sm" disabled={busy} onClick={() => live(false)}>Refuse live payouts again</button> : me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={() => window.confirm('Allow sending REAL money to creators? Finance staff can then send approved payouts.') && live(true)}>Allow live payouts</button> : null}{msg ? <p role="alert">{msg}</p> : null}</div>;
+    {me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={() => set(!q.data!.on)}>{q.data.on ? 'Hide the send screen' : 'Show the send screen'}</button> : null}{q.data.live && me.data ? <button className="btn sm" disabled={busy} onClick={() => live(false)}>Refuse live payouts again</button> : me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={async () => await sure('Allow sending REAL money to creators? Finance staff can then send approved payouts.') && live(true)}>Allow live payouts</button> : null}{msg ? <p role="alert">{msg}</p> : null}</div>;
 }
 
 /** Only what OUR server clearly answered. A proxy's own 502, a timeout or a lost connection has no code and is never a no. */

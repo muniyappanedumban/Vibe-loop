@@ -1,4 +1,5 @@
 /* R132 screen 40: subscriptions, over the existing routes_subs.py. Cancelling needs a reason the person sees. No totals: the server has no count route. */
+import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -23,10 +24,10 @@ export function SubscriptionsDesk() {
   useEffect(() => { api<Rules>('/admin/subscriptions/settings').then(setR).catch(e => setMsg((e as Error).message)); }, []);
   const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const put = (body: object) => run(async () => { setR(await api<Rules>('/admin/subscriptions/settings', { method: 'PUT', body })); setDays({}); }, 'Saved');
-  const act = (s: Sub, action: 'cancel_now' | 'extend' | 'reactivate') => {
-    const n = action === 'extend' ? Number(prompt('How many days to add, free of charge? (1 to 365)') ?? '') : 0;
+  const act = async (s: Sub, action: 'cancel_now' | 'extend' | 'reactivate') => {
+    const n = action === 'extend' ? Number(await ask('How many days to add, free of charge? (1 to 365)') ?? '') : 0;
     if (action === 'extend' && !(Number.isInteger(n) && n >= 1 && n <= 365)) return;
-    const reason = (prompt(action === 'reactivate' ? 'Why? (kept in the audit log)' : 'Why? The person sees this.') ?? '').trim(); if (reason.length < 3) return;
+    const reason = (await ask(action === 'reactivate' ? 'Why? (kept in the audit log)' : 'Why? The person sees this.') ?? '').trim(); if (reason.length < 3) return;
     run(async () => { await api(`/admin/subscriptions/${encodeURIComponent(s.id)}/action`, { method: 'POST', body: { action, days: n, reason } }); await load(); }, 'Saved');
   };
   const num = (k: 'graceDays' | 'renewalNoticeDays', label: string) => { const v = days[k] ?? String(r?.[k] ?? ''); const ok = /^\d+$/.test(v) && Number(v) <= 30;

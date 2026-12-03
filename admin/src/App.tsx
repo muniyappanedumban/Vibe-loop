@@ -1,3 +1,4 @@
+import { AskWindow, ask, sure, tell } from './Ask';
 import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
@@ -17,6 +18,7 @@ import { GameRewards } from './pages/GameRewards';
 import { Competitions } from './pages/Competitions';
 import { Internships } from './pages/Internships';
 import { AcademyLessons } from './pages/AcademyLessons';
+import { ProfessionPrices } from './pages/ProfessionPrices';
 import { EarnSwitches } from './pages/EarnSwitches';
 import { FeatureSchedules } from './pages/FeatureSchedules';
 import { GlowDiscovery } from './pages/GlowDiscovery';
@@ -573,7 +575,7 @@ function Users() {
   const [sel, setSel] = useState<string[]>([]); const [why, setWhy] = useState('');
   const can = (u: ApiUser) => u.id !== me?.id && ['creator', 'editor', 'viewer', 'fan'].includes(u.role);
   const picked = (r.data ?? []).filter(u => sel.includes(u.id) && can(u));      // only what is on the screen
-  const bulk = (suspended: boolean) => { if (!confirm(`${suspended ? 'Suspend' : 'Restore'} ${picked.length} account${picked.length === 1 ? '' : 's'}?`)) return;
+  const bulk = async (suspended: boolean) => { if (!await sure(`${suspended ? 'Suspend' : 'Restore'} ${picked.length} account${picked.length === 1 ? '' : 's'}?`)) return;
     run(() => api<{ done: string[]; failed: Record<string, string> }>('/admin/users/suspend', { method: 'POST', body: { ids: picked.map(u => u.id), suspended, reason: why.trim() } }), undefined, x => {
       const bad = Object.values(x.failed); toast(`${x.done.length} ${suspended ? 'suspended' : 'restored'}${bad.length ? `, ${bad.length} not changed: ${bad[0]}` : ''}`); setSel([]); setWhy(''); r.reload(); }); };
   const openId = hp('open');
@@ -605,13 +607,13 @@ function Moderation() {
   const st = useSettings();
   const { run, busy } = useAct();
   const [tab, setTab] = useState<'pending' | 'all'>('pending');
-  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [codes, setCodes] = useState<Record<string, string>>({}); const [said, setSaid] = useState('');
   return <Gate rs={[r, st]}>{() => {
     const all = r.data!; const reasons = st.settings!.moderation.reasons;
     const open = (x: Report) => x.status === 'open' || x.status === 'escalated';
     const list = all.filter(m => tab === 'all' || open(m));
     const act = (m: Report, status: 'approved' | 'removed' | 'escalated') =>
-      run(() => api(`/admin/reports/${m.id}`, { method: 'PATCH', body: { status, reasonCode: codes[m.id] } }), `Report ${m.id} ${status} · ${codes[m.id]}`, r.reload);
+      run(async () => { const x = await api<{ removed?: string | null }>(`/admin/reports/${m.id}`, { method: 'PATCH', body: { status, reasonCode: codes[m.id] } }); setSaid(status !== 'removed' ? '' : x.removed ? `The ${x.removed} is removed and its author is told.` : 'The report is closed, but nothing was taken down. It is about a person, a group or an ad, or it was gone already. Act on those on their own pages.'); }, `Report ${m.id} ${status} · ${codes[m.id]}`, r.reload);
     return <>
       <div className="kpis k3">
         <Kpi label="Open" value={String(all.filter(m => m.status === 'open').length)} />
@@ -619,7 +621,7 @@ function Moderation() {
         <Kpi label="Resolved" value={String(all.filter(m => m.status === 'approved' || m.status === 'removed').length)} />
       </div>
       <Card title="Review queue" extra={<div className="row"><LivePill /><Tabs v={tab} set={setTab} opts={[['pending', 'Open'], ['all', 'All']]} /></div>}>
-        <p className="note">Choose a reason code before approving, removing or escalating — the API rejects decisions without one. Removing hides the reported post.</p>
+        <p className="note">Choose a reason first. Remove takes down what was reported: a Drop, comment, review, Blink, sticker, Mood, idea, job or business update.</p>{said ? <p className="small" role="status">{said}</p> : null}
         <div className="mlist">{list.map(m => <div key={m.id} className="mitem">
           <div className="thumb" />
           <div className="grow"><b>{m.reason}</b><small>target <code>{m.target}</code> · reported by {m.reporter} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code></div>
@@ -700,7 +702,7 @@ function AuditTable({ rows }: { rows: AuditRow[] }) {
 function Audit() {
   const [q, setQ] = useState('');
   const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
-  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => alert(e.message))}>Export CSV</button></div>}>
+  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => tell(e.message))}>Export CSV</button></div>}>
     <p className="note">Server-side search over the persistent audit log (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading from API…</p> : <AuditTable rows={r.data} />}</Card>;
 }
@@ -712,7 +714,7 @@ function Privacy() {
     return <div className="grid g2-1">
       <Card title="Data subject requests" extra={<LivePill />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} />{x.overdue ? <Pill tone="red">overdue</Pill> : null}{x.undated ? <Pill tone="gold">no waiting time</Pill> : null}{x.moneySince ? <Pill tone="gold">{`waits for money since ${when(x.moneySince)}`}</Pill> : null}{x.held ? <Pill tone="red">{`held since ${when(x.heldSince!)}: suspended`}</Pill> : null}{x.first ? <Pill tone="violet">{`1 of 2: ${x.first.action} by ${x.first.by}, until ${when(x.first.until)}${x.first.reason ? `: ${x.first.reason}` : ''}`}</Pill> : null}</td>
-          <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = prompt('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
+          <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = await ask('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
         {!r.data!.length && <tr><td colSpan={6} className="empty">No privacy requests. Users file them from the mobile app’s privacy settings.</td></tr>}
       </tbody></table></Card>
       <Card title="Retention policy"><p className="small">How long each kind of data is kept, and the dry run, are on <a className="link" href="#/retention">Retention</a>.</p></Card>
@@ -727,8 +729,8 @@ function GuardianConsentCard() {
   const [f, setF] = useState('');
   const r = useApi<{ items: GuardianRow[]; counts: Record<string, number> }>(`/admin/guardian-consent${f ? '?status=' + f : ''}`);
   const { run, busy } = useAct();
-  const act = (x: GuardianRow, action: 'grant' | 'revoke') => {
-    const note = prompt(action === 'grant' ? 'How was the guardian verified? (kept in the audit log)' : 'Why is consent withdrawn?');
+  const act = async (x: GuardianRow, action: 'grant' | 'revoke') => {
+    const note = await ask(action === 'grant' ? 'How was the guardian verified? (kept in the audit log)' : 'Why is consent withdrawn?');
     if (note && note.trim().length >= 3) run(() => api(`/admin/users/${x.id}/guardian-consent`, { method: 'POST', body: { action, note } }), `${x.handle}: consent ${action === 'grant' ? 'recorded' : 'withdrawn'}`, r.reload);
   };
   return <Card title="Guardian consent · under-18 accounts" extra={<LivePill />}>
@@ -838,7 +840,7 @@ function ScanQueue() {
       </Card>
       <Card title={`Hash blocklist${hl.data ? ` · ${hl.data.length}` : ''}`}>
         <div className="row"><input placeholder="SHA-256 (64 hex)" value={hash} onChange={e => setHash(e.target.value.trim())} className="mono" /><input placeholder="Label" value={label} onChange={e => setLabel(e.target.value)} />
-          <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) alert(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
+          <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) tell(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
         <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/hash-blocklist/${h.sha256}`, { method: 'DELETE' }), 'Removed', hl.reload)}>Remove</button></div>)}</div>
       </Card>
     </div>
@@ -988,7 +990,7 @@ function Roles() {
   return <Gate rs={[r]}>{() => {
     const m = r.data!;
     const put = (role: string, perms: string[], msg: string) => run(() => api(`/admin/roles/${role}`, { method: 'PUT', body: { perms } }), msg, r.reload);
-    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/roles.csv', 'vibeloop-role-permissions.csv').catch(e => alert(e.message))}>Export CSV</button>{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
+    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/roles.csv', 'vibeloop-role-permissions.csv').catch(e => tell(e.message))}>Export CSV</button>{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
       <div className="mx"><table><thead><tr><th>Permission</th><th className="c">Owner</th>{m.roles.map(x => <th key={x} className="c">{cap(x.replace('_', ' '))}{m.custom[x] && <small className="muted"> · custom</small>}</th>)}</tr></thead><tbody>
         {m.permissions.map(p => <tr key={p}><td><b>{p}</b><small className="muted">{m.areas.find(a => a.key === p.split('.')[0])?.label}</small></td>
           <td className="c"><button className="cell on" disabled aria-label={`owner ${p}`}><Icon name="check" size={14} /></button></td>
@@ -1967,6 +1969,7 @@ function MoneyPage() {
     const payReady = plugs.data!.razorpay?.configured || plugs.data!.cashfree?.configured;
     return <>
       <EarnSwitches />
+      <ProfessionPrices />
       <Card title="Master switch" extra={<div className="row"><LivePill />{d.money ? <Pill tone="mint">Money ON</Pill> : <Pill tone="gray">Money OFF</Pill>}</div>}>
         <Field label="Money" hint="Off = the app hides all money UI and the API returns 403 for every money endpoint. Each module below also needs its own switch."><Toggle label="Money master switch" on={d.money} onClick={() => set({ money: !d.money })} /></Field>
         {!payReady && <NotReady>No payment Plug is connected — even with money on, checkout answers “Payments not configured by admin”. Connect <a className="link" href="#/plugs">Razorpay or Cashfree</a>.</NotReady>}
@@ -2269,7 +2272,7 @@ function PromosPage() {
           <div className="fgrid"><label><small>Starts</small><input type="datetime-local" value={toLocal(d.startAt)} onChange={e => set({ startAt: fromLocal(e.target.value) })} /></label>
             <label><small>Ends</small><input type="datetime-local" value={toLocal(d.endAt)} onChange={e => set({ endAt: fromLocal(e.target.value) })} /></label></div>
           <Field label="Active" hint="Paused promos are never served."><Toggle label="Active" on={d.active} onClick={() => set({ active: !d.active })} /></Field>
-          <div className="row end mt">{d.id && <button className="btn sm danger" disabled={busy} onClick={() => confirm(`Delete “${d.title}”?`) && run(() => api(`/admin/promos/${d.id}`, { method: 'DELETE' }), 'Promo deleted', () => { list.reload(); prev.reload(); open(null); })}>Delete</button>}
+          <div className="row end mt">{d.id && <button className="btn sm danger" disabled={busy} onClick={async () => await sure(`Delete “${d.title}”?`) && run(() => api(`/admin/promos/${d.id}`, { method: 'DELETE' }), 'Promo deleted', () => { list.reload(); prev.reload(); open(null); })}>Delete</button>}
             <button className="btn sm ghost" onClick={() => open(null)}>Cancel</button><button className="btn sm prism" disabled={busy || !d.title.trim() || !d.placement.length} onClick={save}>{d.id ? 'Save promo' : 'Create promo'}</button></div>
         </Card>
         <Card title="Live preview" extra={<span className="muted small">{d.placement.length} placement{d.placement.length === 1 ? '' : 's'}</span>}>
@@ -2328,7 +2331,7 @@ function MemberSecurity({ id }: { id: string }) {
         <span>Recent events</span><span>{s.events.length ? s.events.slice(0, 8).map((e, i) => <div key={i}><b>{e.kind.replace(/_/g, ' ')}</b> <small className="muted">{e.detail} · {ago(e.at)}</small></div>) : '—'}</span></div>
       <div className="row mt">
         <button className="btn sm danger" disabled={busy || !s.sessions.length} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/sessions/revoke`, { method: 'POST' }), 'Signed out of every device', r.reload)}>Sign out everywhere</button>
-        <button className="btn sm ghost" disabled={busy} onClick={() => { const reason = window.prompt('Warning shown to the member (5–300 chars, audited)') ?? ''; if (reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/warn`, { method: 'POST', body: { reason: reason.trim() } }), 'Warning sent', r.reload); }}>Send warning</button>
+        <button className="btn sm ghost" disabled={busy} onClick={async () => { const reason = await ask('Warning shown to the member (5–300 chars, audited)') ?? ''; if (reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/warn`, { method: 'POST', body: { reason: reason.trim() } }), 'Warning sent', r.reload); }}>Send warning</button>
         {s.twoFactor && <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/2fa-reset`, { method: 'POST' }), 'Two-factor reset — member signed out', r.reload)}>Reset two-factor</button>}
       </div>
       <p className="note">Reset two-factor only after confirming identity (e.g. reply from the account email). It signs the member out everywhere.</p>
@@ -2341,7 +2344,7 @@ const MODE_LABEL: Record<string, string> = { general: 'General', professional: '
 function MemberAccountMode({ id }: { id: string }) {
   const r = useApi<ModeInfo>(`/admin/users/${encodeURIComponent(id)}/account-mode`); const { run, busy } = useAct(); const s = r.data;
   const lower = s ? (['general', 'professional'] as const).filter(m => ['general', 'professional', 'organisation'].indexOf(m) < ['general', 'professional', 'organisation'].indexOf(s.mode)) : [];
-  const down = (mode: string) => { const reason = prompt(`Move to ${MODE_LABEL[mode]}? The member is notified with this reason (at least 5 characters).`);
+  const down = async (mode: string) => { const reason = await ask(`Move to ${MODE_LABEL[mode]}? The member is notified with this reason (at least 5 characters).`);
     if (reason && reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/account-mode`, { method: 'POST', body: { mode, reason: reason.trim() } }), `Moved to ${MODE_LABEL[mode]}`, r.reload); };
   if (r.error?.startsWith('Requires permission')) return null;  // only security staff see this section
   return <>
@@ -3038,7 +3041,7 @@ function useAuth() {
 }
 export default function App() {
   const tok = useAuth();
-  return tok ? <><Console /><StepUpSheet /></> : <Login />;
+  return tok ? <><Console /><StepUpSheet /><AskWindow /></> : <Login />;
 }
 function Console() {
   const route = useHash(); const { slug } = route;
@@ -3202,7 +3205,7 @@ function PageEditor({ kinds, reload, close, rows }: { kinds: string[]; reload: (
             <option value="">No items</option><option value="faq">FAQ (question & answer)</option><option value="links">Links (app stores, web)</option><option value="contacts">Contacts (email, phone, ticket)</option></select></div>
           {d.itemsKind && <ItemsEditor kind={d.itemsKind} items={d.items} set={items => set({ items })} />}</>}
         {!isNew && <><span className="lbl">Change note (shows in version history)</span><input className="wide" aria-label="change note" maxLength={200} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Updated helpline numbers" /></>}
-        <div className="row end mt">{!isNew && <button className="btn sm danger" disabled={busy} onClick={() => confirm(`Delete “${d.title}” and its history?`) && run(() => api(`/admin/pages/${d.slug}`, { method: 'DELETE' }), 'Page deleted', () => { reload(); close(); })}>Delete</button>}
+        <div className="row end mt">{!isNew && <button className="btn sm danger" disabled={busy} onClick={async () => await sure(`Delete “${d.title}” and its history?`) && run(() => api(`/admin/pages/${d.slug}`, { method: 'DELETE' }), 'Page deleted', () => { reload(); close(); })}>Delete</button>}
           <button className="btn sm ghost" onClick={close}>Close</button>
           <button className="btn sm prism" disabled={busy || !dirty || !d.title.trim() || (isNew && d.slug.length < 3)} onClick={save}>{isNew ? 'Create page' : 'Save new version'}</button></div>
       </Card>
@@ -3287,7 +3290,7 @@ function ReviewsPage() {
           <td className="mono small">{x.author?.handle}</td><td className="muted small">{when(x.at)}</td>
           <td>{x.status === 'visible' ? <Pill tone="mint">visible</Pill> : <Pill tone="red">hidden</Pill>}</td>
           <td className="r nowrap"><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/reviews/${x.id}`, { method: 'PATCH', body: { status: x.status === 'visible' ? 'hidden' : 'visible' } }), x.status === 'visible' ? 'Review hidden' : 'Review shown', r.reload)}>{x.status === 'visible' ? 'Hide' : 'Show'}</button>
-            <button className="btn sm danger" disabled={busy} onClick={() => confirm('Delete this review for good?') && run(() => api(`/admin/reviews/${x.id}`, { method: 'DELETE' }), 'Review deleted', r.reload)}>Delete</button></td></tr>)}
+            <button className="btn sm danger" disabled={busy} onClick={async () => await sure('Delete this review for good?') && run(() => api(`/admin/reviews/${x.id}`, { method: 'DELETE' }), 'Review deleted', r.reload)}>Delete</button></td></tr>)}
         {!r.data!.length && <tr><td colSpan={7} className="empty">No reviews match.</td></tr>}
       </tbody></table>}</Gate>
     </Card>
@@ -3358,7 +3361,7 @@ function RecoverForm({ uid, ticketId, done }: { uid: string; ticketId: string; d
     <div className="row mt"><input aria-label="new sign-in email" placeholder="New sign-in email" value={email} onChange={e => setEmail(e.target.value)} />
       <input className="grow" aria-label="how identity was verified" placeholder="How you verified identity (kept in the audit log)" value={note} onChange={e => setNote(e.target.value)} />
       <button className="btn sm prism" disabled={busy || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || note.trim().length < 10}
-        onClick={() => confirm('Set this as the sign-in email and sign the account out everywhere?') && run(() => api(`/admin/users/${uid}/recover`, { method: 'POST', body: { newEmail: email.trim(), ticketId, note: note.trim() } }), 'Account recovered', done)}>Recover account</button></div></div>;
+        onClick={async () => await sure('Set this as the sign-in email and sign the account out everywhere?') && run(() => api(`/admin/users/${uid}/recover`, { method: 'POST', body: { newEmail: email.trim(), ticketId, note: note.trim() } }), 'Account recovered', done)}>Recover account</button></div></div>;
 }
 function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
   const t = useApi<TicketRow>(`/admin/speakup/${id}`);
@@ -3382,8 +3385,8 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
       <div className="row">{['open', 'reviewing', 'actioned', 'closed'].map(s => <button key={s} className={'btn sm ' + (x.status === s ? 'prism' : 'ghost')} disabled={busy || x.status === s} onClick={() => send({ status: s }, `Status → ${s}`)}>{cap(s)}</button>)}</div>
       <span className="lbl">Actions on the target {!x.target && <small className="inl">— none available for this ticket</small>}</span>
       <div className="row"><button className="btn sm ghost" disabled={busy || !x.target} onClick={() => send({ action: 'warn' }, 'Warning sent')}>Warn user</button>
-        <button className="btn sm ghost" disabled={busy || !x.target || x.targetType === 'user'} onClick={() => confirm('Remove the reported content?') && send({ action: 'remove_content' }, 'Content removed')}>Remove content</button>
-        <button className="btn sm danger" disabled={busy || !x.target} onClick={() => confirm('Suspend the user behind this report? They are signed out everywhere.') && send({ action: 'suspend_user' }, 'User suspended')}>Suspend user</button></div>
+        <button className="btn sm ghost" disabled={busy || !x.target || x.targetType === 'user'} onClick={async () => await sure('Remove the reported content?') && send({ action: 'remove_content' }, 'Content removed')}>Remove content</button>
+        <button className="btn sm danger" disabled={busy || !x.target} onClick={async () => await sure('Suspend the user behind this report? They are signed out everywhere.') && send({ action: 'suspend_user' }, 'User suspended')}>Suspend user</button></div>
       {x.category === 'account_recovery' && x.targetId && x.status !== 'actioned' && <RecoverForm uid={x.targetId} ticketId={x.id} done={() => { t.reload(); reload(); }} />}
       <span className="lbl">Internal note</span><textarea className="wide" rows={2} aria-label="internal note" value={note} onChange={e => setNote(e.target.value)} placeholder="Only staff see this" />
       <span className="lbl">Message to reporter (optional)</span><input className="wide" aria-label="message to reporter" maxLength={300} value={msg} onChange={e => setMsg(e.target.value)} placeholder="Defaults to a friendly status update" />

@@ -2,6 +2,7 @@
    - Organisations (business accounts with a team): verify or reject, change seats. /admin/orgs (finance perm); you can't decide your own.
    - Professional profiles: verify or reject the badge. /admin/pro-verifications (moderation perm); you can't decide your own.
    Every decision needs a note, is audited and tells the person. The hiring-jobs list of the old page has no server today, so it isn't here. */
+import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError } from '../api';
@@ -46,7 +47,7 @@ export function WorkDesk() {
           <td><Pill tone={o.verification.status === 'verified' ? 'mint' : o.verification.status === 'rejected' ? 'coral' : 'amber'}>{o.verification.status ?? '—'}</Pill></td>
           <td>{o.verification.status === 'pending' ? <Decide busy={busy} onDecide={(d, note) => run(() => api(`/admin/orgs/${encodeURIComponent(o.orgId)}/verify`, { method: 'POST', body: { decision: d, note } }), `${o.name}: ${d}`)} /> : (o.verification.note ?? '')}</td>
           <td><span className="row"><input aria-label={`Seats for ${o.name}`} type="number" min={1} max={10000} value={seat[o.orgId] ?? ''} placeholder={String(o.seats ?? '')} onChange={e => setSeat({ ...seat, [o.orgId]: e.target.value })} />
-            <button className="btn sm ghost" disabled={busy || !(Number(seat[o.orgId]) >= 1)} onClick={() => { const reason = window.prompt('Reason for the seat change (3–300)') ?? '';
+            <button className="btn sm ghost" disabled={busy || !(Number(seat[o.orgId]) >= 1)} onClick={async () => { const reason = await ask('Reason for the seat change (3–300)') ?? '';
               if (reason.trim().length >= 3) run(() => api(`/admin/orgs/${encodeURIComponent(o.orgId)}/seats`, { method: 'PUT', body: { seats: Number(seat[o.orgId]), reason: reason.trim() } }), `${o.name}: seats changed`); }}>Set</button></span></td></tr>)}
         {orgs && !orgs.length ? <tr><td colSpan={7} className="muted small">Nothing here.</td></tr> : null}
       </tbody></table>

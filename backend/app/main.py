@@ -92,6 +92,7 @@ def start_loops(stop):
     jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
+    from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -998,10 +999,11 @@ def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db:
     if (z := staff_zones(db, a)) and not db.scalar(select(M.Report.id).where(M.Report.id == rid, report_in_zones(z))): raise HTTPException(403, "Your admin access doesn't cover this report")
     if b.get("status") not in ("approved", "removed", "escalated"): raise HTTPException(400, "Status must be approved/removed/escalated")
     if not b.get("reasonCode") or not isinstance(b["reasonCode"], str) or len(b["reasonCode"]) > 20: raise HTTPException(400, "Reason code required (≤20 chars)")
+    from .report_remove import take_away
+    gone = take_away(db, r.target, a) if b["status"] == "removed" else None
     r.status, r.reason_code = b["status"], b["reasonCode"]
-    if r.status == "removed" and (p := db.get(M.Post, r.target)): p.hidden = True
     from .moods import decided; decided(db, r, a.handle)
-    audit(db, a.handle, f"moderation.{r.status}", f"{r.id} {r.reason_code}"); db.commit(); return {"ok": True}
+    audit(db, a.handle, f"moderation.{r.status}", f"{r.id} {r.reason_code}" + (f" {gone}" if gone else "")); db.commit(); return {"ok": True, "removed": gone or ("Mood" if r.status == "removed" and r.target.startswith("status:") else None)}
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()
@@ -1170,7 +1172,7 @@ from . import meetings as _meetings; app.include_router(_meetings.router)  # aud
 from . import access_requests; app.include_router(access_requests.router)  # R136 item 3: asking for a feature (OFF)
 from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
 from . import safety_words; app.include_router(safety_words.router)   # R127 word check of public text, for staff review
-from . import safety_rules; app.include_router(safety_rules.router)  # R132 safety rules, alerts, actions (features.safetyRules, OFF)
+from . import safety_rules; app.include_router(safety_rules.router); from . import suspend_days  # noqa: E702,F401  R132 safety rules, alerts, actions (features.safetyRules, OFF), suspensions with an end (suspendDays, OFF)
 from . import message_info; app.include_router(message_info.router)  # R114 port: message info (features.messageInfo, OFF)
 from . import routes_password; app.include_router(routes_password.router)  # change and reset a password (features.passwordChange, OFF)
 from . import related_posts; app.include_router(related_posts.router)  # G17 more like this (features.relatedPosts, OFF)

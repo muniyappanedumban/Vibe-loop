@@ -1,5 +1,6 @@
 /* ADMIN-2 India location DB: 36 states/UTs (fixed), districts + PIN codes (CSV import; demo rows until real data).
    GET /admin/geo/summary, POST /admin/geo/import, POST /admin/geo/demo/clear (config perm; audited); GET /geo/pin/{pin}. */
+import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -26,7 +27,7 @@ export function GeoIndia() {
         <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} />
         <div className="row mt">
           <button className="btn sm prism" disabled={csv.trim().length < 3} onClick={() => go(async () => { const r = await api<{ added: number; updated: number }>('/admin/geo/import', { method: 'POST', body: { kind, csv } }); setCsv(''); return `Imported: ${r.added} added, ${r.updated} updated`; })}>Import</button>
-          <button className="btn sm ghost" disabled={!t?.demoRows} onClick={() => go(async () => { if (!confirm('Remove all demo districts and PIN codes?')) return 'Cancelled'; await api('/admin/geo/demo/clear', { method: 'POST' }); return 'Demo rows removed'; })}>Remove demo rows</button>
+          <button className="btn sm ghost" disabled={!t?.demoRows} onClick={() => go(async () => { if (!await sure('Remove all demo districts and PIN codes?')) return 'Cancelled'; await api('/admin/geo/demo/clear', { method: 'POST' }); return 'Demo rows removed'; })}>Remove demo rows</button>
         </div>
       </Card>
       <Card title="PIN lookup">

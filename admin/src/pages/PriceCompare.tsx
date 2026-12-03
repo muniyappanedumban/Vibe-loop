@@ -1,5 +1,6 @@
 /* R143 Price comparison: which shops may send prices, and hiding a product or one shop's offer. The switches are on All Switches.
    GET /admin/compare/partners|products|offers, PUT /admin/compare/partners/{id}, PUT …/hidden. Reviews of these products: the Reviews page, "Compared products". */
+import { ask, sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -13,7 +14,7 @@ const NEW: Partner = { id: '', name: '', enabled: false, hosts: [], affParam: 't
 function Edit({ p, done }: { p: Partner; done: () => void }) {
   const [v, setV] = useState({ ...p, sites: (p.hosts ?? []).join(', ') }); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null); const [key, setKey] = useState<string | null>(null);
   const save = async (rotateKey: boolean) => {
-    if (rotateKey && v.hasKey && !confirm('Make a new key? The shop’s old key stops working at once.')) return;
+    if (rotateKey && v.hasKey && !await sure('Make a new key? The shop’s old key stops working at once.')) return;
     setBusy(true); setMsg(null);
     try {
       const r = await api<Partner & { key?: string }>(`/admin/compare/partners/${encodeURIComponent(v.id.trim())}`, { method: 'PUT',
@@ -48,7 +49,7 @@ function Offers({ id }: { id: string }) {
 function Hide({ path, what, hidden, done }: { path: string; what: string; hidden: boolean; done: () => void }) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const go = async () => {
-    const reason = prompt(`Why ${hidden ? 'show' : 'hide'} ${what}? (kept in Paper Trail)`);
+    const reason = await ask(`Why ${hidden ? 'show' : 'hide'} ${what}? (kept in Paper Trail)`);
     if (reason === null) return;
     if (reason.trim().length < 5) { setMsg('At least 5 characters'); return; }
     setBusy(true); setMsg(null);

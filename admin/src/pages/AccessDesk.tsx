@@ -1,5 +1,6 @@
 /* R136 items 1-2 and R132 screen 57: who may use which feature, why someone can or can't, and wallet credits (not cash; larger changes wait for a
    second finance person). Server: vibeloop2's access.py (features.access_v2) and wallet.py (features.wallet), both OFF. */
+import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -22,7 +23,7 @@ export function AccessDesk() {
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const r = grantBody(f, istToMs(ends), Date.now()); if (r.problem) { setMsg(r.problem); return; }
     run(async () => { await api('/admin/access/grants', { method: 'POST', body: r.body }); setF(EMPTY); setEnds(''); await load(); setMsg('Saved'); }); };
-  const end = (g: Grant) => { const why = (prompt('Why does this end? (5 characters or more)') ?? '').trim(); if (why.length < 5) return;
+  const end = async (g: Grant) => { const why = (await ask('Why does this end? (5 characters or more)') ?? '').trim(); if (why.length < 5) return;
     run(async () => { await api(`/admin/access/grants/${encodeURIComponent(g.id)}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }); await load(); setMsg('Ended'); }); };
   const explain = () => run(async () => { setSaid(null); const r = await api<{ allowed: boolean; why: string }>(`/admin/access/explain?user=${encodeURIComponent(ask.user.trim())}&feature=${encodeURIComponent(ask.feature.trim())}&mode=${ask.mode}`);
     setSaid(`${r.allowed ? 'Yes' : 'No'}: ${WHY[r.why] ?? r.why}.`); });

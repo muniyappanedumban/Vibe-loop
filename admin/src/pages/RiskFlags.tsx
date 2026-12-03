@@ -1,5 +1,6 @@
 /* Fraud flags (MC7): money patterns the server found, and what staff decide. GET /admin/risk/flags|summary|settings, POST …/scan, …/resolve.
    Reading: finance.read. Deciding: finance.write; the server asks you to confirm it's you and writes every decision in the audit log. */
+import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -34,7 +35,7 @@ export function RiskFlags() {
   const [open, setOpen] = useState<string | null>(null); const [act, setAct] = useState('dismiss'); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const go = async (fn: () => Promise<string>) => { setBusy(true); setMsg(''); try { setMsg(await fn()); list.reload(); sum.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const scan = () => go(async () => { const r = await api<{ newFlags?: number }>('/admin/risk/scan', { method: 'POST' }); return `Checked: ${r.newFlags ?? 0} new`; });
-  const decide = (f: Flag) => { if (act === 'suspend' && !confirm(`Suspend ${f.subjectHandle ?? 'this account'}?`)) return;
+  const decide = async (f: Flag) => { if (act === 'suspend' && !await sure(`Suspend ${f.subjectHandle ?? 'this account'}?`)) return;
     void go(async () => { await api(`/admin/risk/flags/${encodeURIComponent(f.id)}/resolve`, { method: 'POST', body: { action: act, note: note.trim() } }); setOpen(null); setNote(''); return 'Saved'; }); };
   return <Card title="Fraud flags" extra={<div className="row">
     {sum.data ? <>{(['high', 'medium', 'low'] as const).map(s => sum.data!.open[s] ? <Pill key={s} tone={TONE[s]}>{sum.data!.open[s]} {s}</Pill> : null)}<span className="small muted">{sum.data.payoutHolds} payout holds</span></> : null}

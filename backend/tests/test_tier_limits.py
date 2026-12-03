@@ -22,3 +22,15 @@ def test_limits(client, admin, riya):
     up = lambda **k: client.put(f"/me/earn/tiers/{t}", headers=riya, json=tier(5000, **k)).status_code  # noqa: E731
     assert client.put(f"/me/earn/tiers/{t}", headers=riya, json={**tier(5000), "name": "Fans"}).status_code == 200      # the old price stays while only the name changes
     assert up(active=False) == 200 and up(active=True) == 400                                                     # but it can't be put on sale again outside the limits
+
+def test_a_profession_can_have_narrower_limits(client, admin, riya):
+    """R132 screen 58. A range in the price book, member.<profession>; never wider than everybody's."""
+    client.put("/admin/money/settings", headers=admin, json={"money": True}); client.put("/admin/earn/settings", headers=admin, json={"memberships": True, "requireApproval": False})
+    with SessionLocal() as db: db.add_all([M.KV(ns="priceRanges", key="member.teacher", value={"min": 4900, "max": 149900}), M.KV(ns="priceRanges", key="member.other", value={"min": 100, "max": 99_000_000})]); db.commit()
+    lim = lambda: client.get("/earn/tier-limits", headers=riya).json()  # noqa: E731
+    def be(p):
+        with SessionLocal() as db: db.merge(M.KV(ns="trust_profession", key="usr_riya", value={"id": p})); db.commit()
+    wide = lim(); be("teacher"); assert lim() == {"tierMin": 4900, "tierMax": 149900}
+    tier = lambda price: client.post("/me/earn/tiers", headers=riya, json={"name": "Fan", "price": price, "perks": []}).status_code  # noqa: E731
+    assert tier(4800) == 400 and tier(150000) == 400 and tier(4900) == 200
+    be("other"); assert lim() == wide

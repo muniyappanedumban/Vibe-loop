@@ -2,6 +2,7 @@
    version, preview for a user at a time, publish now / scheduled / to a % or named users (a different staff member
    must publish), restore an old version, archive, phone preview, last-known-good + emergency rollback, internal testers,
    export/import between environments. API: /admin/blueprint (routes_blueprint.py). Switch: features.blueprint. */
+import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -111,7 +112,7 @@ export function Blueprint() {
         <div className="row">
           <input placeholder="Reason (at least 5 characters)" maxLength={200} value={reason} onChange={e => setReason(e.target.value)} />
           <button className="btn sm danger" disabled={!okScreen || reason.trim().length < 5} onClick={() => go(async () => {
-            if (!window.confirm(`Roll ${screen} (${platform}) back now for everyone?`)) return 'Cancelled';
+            if (!await sure(`Roll ${screen} (${platform}) back now for everyone?`)) return 'Cancelled';
             const r = await api<{ archived: number[]; lastKnownGood: number | null; liveForEveryoneNow: number | null }>(`/admin/blueprint/rollback?screen=${screen}&platform=${platform}&reason=${encodeURIComponent(reason.trim())}`, { method: 'POST' });
             setReason(''); return `Archived v${r.archived.join(', v') || '—'}; everyone now sees ${r.liveForEveryoneNow ? `v${r.liveForEveryoneNow}` : 'the built-in screen'}`;
           })}>Roll back now</button>

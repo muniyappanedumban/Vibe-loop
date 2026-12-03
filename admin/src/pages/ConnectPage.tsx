@@ -2,6 +2,7 @@
    providers an admin adds (EM-10-021, registered but not wired until code calls them) and the AI usage + cost view
    (EM-22-018). Reads need config.read; every change needs config.write and a reason (audited on the server).
    Keys are only ever shown masked. */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -12,7 +13,7 @@ type Overview = { global: any; routes: Record<string, any>; capabilities: Record
 type Usage = { day: string; month: string; totalMonthSpendPaise: number; note?: string; items: { plug: string; enabled: boolean; today: { calls: number; failures: number; spendPaise: number }; monthSpendPaise: number; dailySpendCapPaise: number | null; monthlySpendCapPaise: number | null; monthCapUsed: number | null; p95Ms: number | null; scope?: string }[] };
 
 const inr = (p?: number | null) => p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const ask = (what: string) => { const r = prompt(`Reason for ${what} (saved in Paper Trail)`); return r && r.trim().length >= 3 ? r.trim() : null; };
+const why = async (what: string) => { const r = await ask(`Reason for ${what} (saved in Paper Trail)`); return r && r.trim().length >= 3 ? r.trim() : null; };
 
 export function ConnectPage() {
   const { Gate, Card, Pill } = KIT;
@@ -23,24 +24,24 @@ export function ConnectPage() {
     setBusy(key); setMsg(null);
     try { await fn(); setMsg(ok); o.reload(); u.reload(); } catch (e: any) { setMsg(e?.message ?? 'Failed'); } finally { setBusy(''); }
   };
-  const toggle = (name: string, p: Plug) => { const reason = ask(`turning ${name} ${p.policy.enabled === false ? 'on' : 'off'}`); if (reason) run(name, () => api(`/admin/connect/plugs/${name}`, { method: 'PUT', body: { enabled: p.policy.enabled === false, reason } }), `${name} updated`); };
-  const caps = (name: string, p: Plug) => {
-    const d = prompt('Daily spend cap in ₹ (blank = none)', p.policy.dailySpendCapPaise != null ? String(p.policy.dailySpendCapPaise / 100) : ''); if (d === null) return;
-    const m = prompt('Monthly spend cap in ₹ (blank = none)', p.policy.monthlySpendCapPaise != null ? String(p.policy.monthlySpendCapPaise / 100) : ''); if (m === null) return;
-    const reason = ask(`changing ${name} spend caps`); if (!reason) return;
+  const toggle = async (name: string, p: Plug) => { const reason = await why(`turning ${name} ${p.policy.enabled === false ? 'on' : 'off'}`); if (reason) run(name, () => api(`/admin/connect/plugs/${name}`, { method: 'PUT', body: { enabled: p.policy.enabled === false, reason } }), `${name} updated`); };
+  const caps = async (name: string, p: Plug) => {
+    const d = await ask('Daily spend cap in ₹ (blank = none)', p.policy.dailySpendCapPaise != null ? String(p.policy.dailySpendCapPaise / 100) : ''); if (d === null) return;
+    const m = await ask('Monthly spend cap in ₹ (blank = none)', p.policy.monthlySpendCapPaise != null ? String(p.policy.monthlySpendCapPaise / 100) : ''); if (m === null) return;
+    const reason = await why(`changing ${name} spend caps`); if (!reason) return;
     const paise = (x: string) => (x.trim() === '' ? undefined : Math.round(Number(x) * 100));
     if ([d, m].some(x => x.trim() !== '' && !(Number(x) >= 0))) return setMsg('Caps must be numbers ≥ 0');
     run(name, () => api(`/admin/connect/plugs/${name}`, { method: 'PUT', body: { dailySpendCapPaise: paise(d), monthlySpendCapPaise: paise(m), reason } }), `${name} caps saved`);
   };
-  const add = () => {
+  const add = async () => {
     if (!/^[a-z][A-Za-z0-9]{2,30}$/.test(f.name)) return setMsg('Name: camelCase, 3–31 characters');
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(f.capability)) return setMsg('Capability: snake_case, e.g. text_to_speech');
     if (!f.baseUrl.startsWith('https://')) return setMsg('Base URL must start with https://');
-    const reason = ask(`adding provider ${f.name}`); if (!reason) return;
+    const reason = await why(`adding provider ${f.name}`); if (!reason) return;
     run('add', () => api('/admin/connect/providers', { method: 'POST', body: { name: f.name, label: f.label.trim() || f.name, capability: f.capability, baseUrl: f.baseUrl.trim(), apiKey: f.apiKey || undefined, costPerCallPaise: Math.round(Number(f.costPerCallPaise) || 0), reason } }),
       `${f.name} added — registered, not wired`).then(() => setF({ name: '', label: '', capability: '', baseUrl: '', apiKey: '', costPerCallPaise: '0' }));
   };
-  const remove = (name: string) => { const reason = ask(`removing ${name}`); if (reason) run(name, () => api(`/admin/connect/providers/${name}?reason=${encodeURIComponent(reason)}`, { method: 'DELETE' }), `${name} removed`); };
+  const remove = async (name: string) => { const reason = await why(`removing ${name}`); if (reason) run(name, () => api(`/admin/connect/providers/${name}?reason=${encodeURIComponent(reason)}`, { method: 'DELETE' }), `${name} removed`); };
 
   return <>
     {msg && <p className="note">{msg}</p>}

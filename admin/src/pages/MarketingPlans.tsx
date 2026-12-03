@@ -1,5 +1,6 @@
 /* R136 item 5: what marketing plans to do, and a record of what was spent. Nothing is paid from here. features.marketingPlans, OFF.
    The server refuses a spend unless the plan is approved and the plan's, the day's and the month's limits have room. Limits start at 0. */
+import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -28,7 +29,7 @@ export function MarketingPlansPage() {
   const run = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await fn(); await load(); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const budget = paise(f.budget), spend = paise(sp.amount), daily = paise(lim.daily), monthly = paise(lim.monthly);
   const save = () => run(async () => { await api(`${PATH}/plans${f.id ? `/${encodeURIComponent(f.id)}` : ''}`, { method: f.id ? 'PUT' : 'POST', body: { title: f.title.trim(), date: f.date, channel: f.channel, zone: f.zone.trim(), budgetCap: budget } }); setF(EMPTY); }, 'Saved');
-  const move = (p: Plan, action: string, label: string) => { const reason = (prompt(`${label}: why?`) ?? '').trim(); if (reason.length >= 3) run(() => api(`${PATH}/plans/${encodeURIComponent(p.id)}/${action}`, { method: 'POST', body: { reason } }), 'Saved'); };
+  const move = async (p: Plan, action: string, label: string) => { const reason = (await ask(`${label}: why?`) ?? '').trim(); if (reason.length >= 3) run(() => api(`${PATH}/plans/${encodeURIComponent(p.id)}/${action}`, { method: 'POST', body: { reason } }), 'Saved'); };
   // One key per exact spend: pressing again after a lost answer never counts it twice.
   const edit = (x: Partial<typeof sp>) => setSp({ ...sp, ...x, key: crypto.randomUUID() });
   const add = () => run(async () => { await api(`${PATH}/plans/${encodeURIComponent(sp.plan)}/spend`, { method: 'POST', body: { amount: spend, note: sp.note.trim(), key: sp.key } }); edit({ amount: '', note: '' }); }, 'Recorded');

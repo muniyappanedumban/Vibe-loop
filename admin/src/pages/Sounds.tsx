@@ -1,6 +1,7 @@
 /* Sound Library (Soundboard): staff add licensed library sounds, edit titles/genres, and hide sounds
    (hidden = not listed and can't be newly used; posts already using it keep playing).
    GET/POST /admin/sounds, PATCH /admin/sounds/{id}. Needs content.read (view) / content.write (change). */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, uploadFile, API_URL } from '../api';
@@ -56,7 +57,7 @@ export function SoundsPage() {
             <td>{s.durationSec}s</td><td>{s.uses.toLocaleString('en-IN')}</td>
             <td><Pill tone={s.status === 'active' ? 'mint' : 'red'}>{s.status}</Pill></td>
             <td style={{ whiteSpace: 'nowrap' }}>
-              <button className="btn sm ghost" disabled={busy === s.id} onClick={() => { const t = prompt('Title', s.title); if (t && t.trim()) patch(s, { title: t.trim() }); }}>Rename</button>{' '}
+              <button className="btn sm ghost" disabled={busy === s.id} onClick={async () => { const t = await ask('Title', s.title); if (t && t.trim()) patch(s, { title: t.trim() }); }}>Rename</button>{' '}
               {s.status === 'active'
                 ? <button className="btn sm danger" disabled={busy === s.id} onClick={() => patch(s, { status: 'hidden' })}>Hide</button>
                 : <button className="btn sm ghost" disabled={busy === s.id} onClick={() => patch(s, { status: 'active' })}>Restore</button>}
