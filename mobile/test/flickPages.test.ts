@@ -1,5 +1,6 @@
 // The browser's list wraps every page when pagingEnabled is set, so a page measures its place as 0: without getItemLayout only the first Flick ever plays.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+import { pageAt } from '../src/lib/flickPage';
 const src = new URL('../src/', import.meta.url);
 test('every list that swipes page by page and watches what is in view says where its pages are', () => {
   let seen = 0;
@@ -7,4 +8,8 @@ test('every list that swipes page by page and watches what is in view says where
     for (const tag of readFileSync(new URL(f, src), 'utf8').split('<FlatList').slice(1).map(x => x.split('renderItem=')[0]))
       if (/\bpagingEnabled\b/.test(tag) && /onViewableItemsChanged/.test(tag)) { seen++; assert.match(tag, /getItemLayout=/, f); }
   assert.ok(seen > 0);
+});
+test('a Flick that takes the place in view without a swipe starts too', () => {
+  assert.deepEqual([pageAt(0, 0), pageAt(0, 5), pageAt(4, 5), pageAt(4, 2)], [0, 0, 4, 1]);
+  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /if \(here\) onView\(\{ viewableItems: \[\{ item: here, index: at\.current \}\] \}\); \}, \[hereId\]\)/);
 });
