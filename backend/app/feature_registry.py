@@ -117,6 +117,7 @@ META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 Eng
 META.update({"whatNext": ("glow", "vibeloop6", "normal", [])})   # audit A/L2 viewer picks what happens next
 META.update({"ghostMood": ("hush", "vibeloop6", "normal", [])})   # audit A/MO7 Ghost Mood
 META.update({"creatorPassport": ("glow", "vibeloop6", "normal", [])})   # B/60 Creator Passport
+META.update({"docPreview": ("hush", "vibeloop6", "normal", [])})   # audit E/077 chat files: what it is before it opens
 META.update({"profileSong": ("glow", "vibeloop6", "normal", [])})   # audit A/P4 profile song
 META.update({"profileThemes": ("glow", "vibeloop6", "normal", [])})   # audit A/P2 profile looks
 META.update({"homeLayout": ("glow", "vibeloop6", "normal", [])})   # audit A/W9 own home page layout
