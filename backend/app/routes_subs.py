@@ -388,7 +388,7 @@ class AdminActIn(BaseModel):
 
 @router.post("/admin/subscriptions/{sid}/action")
 def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    s = db.get(M.Subscription, sid)
+    s = db.get(M.Subscription, sid, with_for_update=True, populate_existing=True)      # a renewal paid at this moment comes first and stays
     if not s: raise HTTPException(404, "Subscription not found")
     if b.action == "extend" and b.days:
         from . import makerchecker as MC      # free time on a paid plan is money given away

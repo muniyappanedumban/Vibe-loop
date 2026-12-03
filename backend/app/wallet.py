@@ -56,8 +56,8 @@ def post(db: Session, uid: str, kind: str, amount: int, reason: str, by: str, id
     if kind not in ("credit", "debit", "expire", "correction"): raise ValueError("kind")
     if not isinstance(amount, int) or isinstance(amount, bool) or amount == 0 or abs(amount) > MAX_AMOUNT: raise HTTPException(400, "Amount must be a whole number of credits")
     if (kind == "credit" and amount < 0) or (kind in ("debit", "expire") and amount > 0): raise HTTPException(400, "Wrong sign for this kind")
-    if (ex := db.scalar(select(WalletEntry).where(WalletEntry.user_id == uid, WalletEntry.idem_key == idem_key[:80]))): return ex       # repeated for this person: nothing new
     who = db.get(M.User, uid, with_for_update=True, populate_existing=True)                           # one writer per person
+    if (ex := db.scalar(select(WalletEntry).where(WalletEntry.user_id == uid, WalletEntry.idem_key == idem_key[:80]))): return ex       # repeated for this person: nothing new (with the lock: a second tap at the same moment too)
     if not who: raise HTTPException(404, "Account not found")
     prev = balance(db, uid)
     if amount > 0:      # the same people who may receive points may receive wallet credits (known adult, active, not restricted): one rule, in credits.py

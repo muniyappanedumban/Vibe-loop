@@ -288,6 +288,7 @@ def _rules(g: M.GameSession, uid: str, move) -> None:
     if not isinstance(move, dict): raise HTTPException(400, "A move is a small object")
     st = dict(g.state or {})
     if st.get("_wait"): raise HTTPException(409, f"Waiting for more players: {st['_wait']}")
+    if g.game in ("football", "cricket") and "players" not in st: raise HTTPException(409, "This game began on an older version. Please start a new one")
     try: new, nxt, result = RULES[g.game].check(st, uid, clean_move(move))
     except _GR.Illegal as e: raise HTTPException(400, str(e)[:200] or "That move isn't allowed")
     g.state = {**new, "_moved": True}

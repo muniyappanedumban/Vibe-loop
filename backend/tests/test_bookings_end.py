@@ -164,6 +164,12 @@ def test_a_late_payment_never_buys_another_time(client, sales, riya):
     assert client.patch(f"/me/coaching/slots/{sid}", headers=riya, json={"startAt": at + HOUR}).status_code == 200
     with SessionLocal() as db: C.on_coaching_paid(db, db.get(M.Order, oid)); db.commit()
     assert refunds(oid) == 1 and client.get("/me/coaching", headers=riya).json()["mine"][0]["state"] == "open"
+    old = order(sid, "u1", at=M.now_ms()); hold(sid, order(sid, "u2"), "u2")                             # moved while somebody else had it, who then cancels
+    assert client.patch(f"/me/coaching/slots/{sid}", headers=riya, json={"startAt": at + 3 * HOUR}).status_code == 200
+    with SessionLocal() as db:
+        r = C._slots(db, "usr_riya"); C._save(r, sid, C._free(C._one(r, sid))); db.commit()
+    with SessionLocal() as db: C.on_coaching_paid(db, db.get(M.Order, old)); db.commit()
+    assert refunds(old) == 1 and client.get("/me/coaching", headers=riya).json()["mine"][0]["state"] == "open"
 
 
 def test_an_account_isnt_erased_over_a_paid_session_and_a_buyers_name_goes(client, sales, riya):

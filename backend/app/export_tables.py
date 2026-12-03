@@ -199,13 +199,11 @@ OWN = {t: cols.split() for t, cols in {
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
-    "meetings": "application_id reminded pruned",
     "loop_sessions": "conv_id reminded alerted",
     "loop_posts": "chosen_id alerted",
     "loop_queues": "stopped",
     "loop_records": "reminded",
     "loop_session_items": "text",   # the host's words
-    "meeting_participants": "feedback",   # the host's notes about a candidate
     "access_requests": "decided_by",   # R136: the staff member who decided
     "badges": "verified_by",  # R78: a staff handle or "server"
     "assessment_attempts": "items expires_at",   # R78: ids of bank questions (staff content) and the picks on them; the deadline says nothing
@@ -266,7 +264,7 @@ DROP = {t: cols.split() for t, cols in {
     "live_events": "room audience",
     "loops": "drafts members notes dna invite",
     "meeting_participants": "feedback",   # the host's notes about a candidate, never shown to them
-    "meetings": "action_items",   # can name other people as owners
+    "meetings": "action_items application_id reminded pruned",   # action items can name other people as owners
     "notices": "title body params",
     "pacts": "items",
     "payouts": "token_id reviewed_by",
