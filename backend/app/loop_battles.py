@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from .db import Base, get_db
 from . import models as M
-from .adult import is_minor
+from .adult import is_known_adult, is_minor, need_adult
 from .security import audit, current_user, require
 
 router = APIRouter(tags=["loops"])
@@ -46,7 +46,7 @@ class LoopBattleVote(Base):
 def on(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.User:
     from .realtime import feature
     if not feature(db, u, "loopBattles"): raise HTTPException(403, "Loop Battles are turned off")
-    if is_minor(u): raise HTTPException(403, "Loop Battles are for people aged 18 and over")
+    need_adult(u, "Loop Battles are for people aged 18 and over")
     return u
 
 
@@ -100,7 +100,7 @@ def ask(b: AskIn, req: Request, u: M.User = Depends(on), _: M.User = Depends(req
     mine, theirs = viewable_post(db, b.postId, u), viewable_post(db, b.theirPostId, u)
     if mine.author_id != u.id or theirs.author_id == u.id: raise HTTPException(400, "Choose one of your Drops and one of somebody else's")
     them = db.get(M.User, theirs.author_id)
-    if is_minor(them): raise HTTPException(404, "Post not found")      # the same answer as a Drop that isn't there: their age isn't given away
+    if not is_known_adult(them): raise HTTPException(404, "Post not found")      # the same answer as a Drop that isn't there: their age isn't given away
     viewable_post(db, mine.id, them); loops = _loops(db, [mine, theirs])
     if len(loops) < 2: raise HTTPException(409, "Both Drops must be public and come from a released Loop")
     db.get(M.User, u.id, with_for_update=True)      # two taps at once: the second sees the first

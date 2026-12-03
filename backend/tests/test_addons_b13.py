@@ -1,8 +1,10 @@
 """Add-ons batch 13 (Glow): Curious Corner, Wander Lists, Tongue Swap, Lend-a-Hand — plus switches."""
 import time
+import pytest
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
+pytestmark = pytest.mark.usefixtures("dated")   # meeting in person is for known adults; the seed's people have no date of birth
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text

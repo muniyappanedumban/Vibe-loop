@@ -51,7 +51,7 @@ def test_stock_runs_out(client, admin):
     assert client.post("/admin/r78/grants", json={"winnerKey": winner(client, admin, "u1"), "rewardId": "cpn"}, headers=admin).status_code == 409
 
 
-def test_cash_needs_the_owners_legal_record_and_moves_no_money(client, admin, riya):
+def test_cash_needs_the_owners_legal_record_and_moves_no_money(client, admin, riya, dated):
     turn_on(client, admin, ["gameRewards", "rewardCash"])
     assert client.put("/admin/r78/rewards/cash50", json={"id": "cash50", "type": "cash", "name": "₹50", "amount": 500000}, headers=admin).status_code == 422   # over ₹100
     assert client.put("/admin/r78/rewards/cash50", json={"id": "cash50", "type": "cash", "name": "₹50"}, headers=admin).status_code == 400
@@ -61,6 +61,10 @@ def test_cash_needs_the_owners_legal_record_and_moves_no_money(client, admin, ri
     assert client.put("/admin/r78/legal", json={"cashConfirmed": True, "reference": "opinion 2026-12"}, headers=riya).status_code == 403
     assert client.put("/admin/r78/legal", json={"cashConfirmed": True, "reference": "Adv. X opinion 2026-12-10"}, headers=admin).status_code == 200
     with SessionLocal() as db: before = (db.query(__import__("app.ledger", fromlist=["LedgerEntry"]).LedgerEntry).count(), db.query(M.Audit).filter(M.Audit.action == "r78.legal").count())
+    def born(v):
+        with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.profile = {**x.profile, "birthDate": v}; db.commit()
+    born(None); assert client.post("/admin/r78/grants", json={"winnerKey": wk, "rewardId": "cash50"}, headers=admin).status_code == 403      # nobody knows their age
+    born("1995-01-01")
     g = client.post("/admin/r78/grants", json={"winnerKey": wk, "rewardId": "cash50"}, headers=admin).json()
     assert g["status"] == "pending_payout" and g["amount"] == 5000
     with SessionLocal() as db: assert db.query(__import__("app.ledger", fromlist=["LedgerEntry"]).LedgerEntry).count() == before[0] and before[1] == 1

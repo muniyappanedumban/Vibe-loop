@@ -4,6 +4,7 @@ import pytest
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
+pytestmark = pytest.mark.usefixtures("dated")   # jobs and credits are for known adults
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(c, admin, **f): r = c.put("/admin/config/base", headers=admin, json={"features": f}); assert r.status_code == 200, r.text
@@ -54,7 +55,6 @@ def test_closed_and_draft_jobs_are_hidden(client, riya, admin):
     client.patch(f"/jobs/{jid}", headers=a, json={"status": "closed"}); assert client.get(f"/jobs/{jid}", headers=b).status_code == 404
 
 
-@pytest.mark.usefixtures("dated")   # credits go only to confirmed adults (grant policy)
 def test_credits_points_only_and_never_below_zero(client, riya, admin):
     cfg(client, admin, credits=True)
     me = client.get("/me/credits", headers=riya).json(); assert me["isMoney"] is False and me["balance"] == 0
@@ -92,7 +92,6 @@ def test_moderator_hold_and_text_checks(client, riya, admin):
     assert client.patch(f"/jobs/{jid}", headers=a, json={"status": "open"}).status_code == 409
 
 
-@pytest.mark.usefixtures("dated")   # credits go only to confirmed adults (grant policy)
 def test_credit_grants_no_self_and_once_per_click(client, admin, riya):
     cfg(client, admin, credits=True)
     me_admin = client.get("/me", headers=admin).json()["id"]; uid = client.get("/me", headers=riya).json()["id"]
@@ -104,7 +103,6 @@ def test_credit_grants_no_self_and_once_per_click(client, admin, riya):
     assert client.post("/admin/credits/grant", headers=admin, json={**body, "requestId": "req-cap-0001", "amount": 5}).status_code == 409
 
 
-@pytest.mark.usefixtures("dated")
 def test_credit_grant_policy_adults_active_not_restricted(client, admin, riya):
     """vibeloop1 4 Dec: only confirmed adults, active, not restricted; never restricted, suspended, leaving or erased."""
     cfg(client, admin, credits=True)
@@ -145,3 +143,11 @@ def test_lists_name_the_job_and_the_applicant_also_after_it_closes(client, riya,
         from app import models as M
         if not db.get(M.Edge, ("u2", "block", "u1")): db.add(M.Edge(user_id="u2", kind="block", target="u1")); db.commit()
     assert next(x for x in client.get("/jobs/applied", headers=b).json()["items"] if x["jobId"] == jid)["ownerId"] is None
+
+
+def test_without_a_date_of_birth_one_can_still_close_ones_own_job(client, admin):
+    cfg(client, admin, jobs=True); a = u(client, "u1"); j = client.post("/jobs", headers=a, json={"title": "Weekend cook", "open": True}).json()["id"]
+    with SessionLocal() as db: x = db.get(M.User, "u1"); x.profile = {**x.profile, "birthDate": None}; db.commit()
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "closed", "title": "Other"}).status_code == 403
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "closed"}).json()["status"] == "closed"
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "open"}).status_code == 403

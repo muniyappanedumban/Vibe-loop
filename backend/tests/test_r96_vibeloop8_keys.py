@@ -23,6 +23,7 @@ def test_every_new_key_is_declared_with_its_range():
 @pytest.mark.usefixtures("dated")
 def test_admin_value_wins_for_open_jobs(client, admin):
     r = client.put("/admin/config/base", headers=admin, json={"features": {"jobs": True}, "limits": {"jobsOpenPerPerson": 1}}); assert r.status_code == 200, r.text
+    r = client.post("/jobs", headers=admin, json={"title": "Shop helper", "open": True}); assert r.status_code == 403 and "date of birth" in r.text      # no date: not known to be an adult
     h = login(client, "u1@demo.vibeloop.app")
     assert client.post("/jobs", headers=h, json={"title": "Shop helper", "open": True}).status_code == 200
     r = client.post("/jobs", headers=h, json={"title": "Second helper", "open": True})

@@ -13,7 +13,7 @@ def people(S):
     from app.security import hash_password
     with S() as db:
         pw = hash_password(seed.DEMO_PASSWORD)
-        for i in (A, B, X): db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash=pw, verified=True))
+        for i in (A, B, X): db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash=pw, verified=True, profile={"birthDate": "1990-01-01"}))
         db.flush()
         for i in (A, B, X):
             for j in (A, B, X):

@@ -13,7 +13,7 @@ def w(client, riya, admin):
     from app import config_resolver as R
     with SessionLocal() as db:
         pw = db.get(M.User, "usr_riya").password_hash
-        for n in ("ann", "bob", "cat"): db.add(M.User(id=f"lb_{n}", email=f"{n}@lb.test", handle=f"@lb.{n}", name=n, role="creator", hue=1, password_hash=pw, verified=True))
+        for n in ("ann", "bob", "cat"): db.add(M.User(id=f"lb_{n}", email=f"{n}@lb.test", handle=f"@lb.{n}", name=n, role="creator", hue=1, password_hash=pw, verified=True, profile={"birthDate": "1990-01-01"}))
         db.flush()
         for n in ("ann", "bob"):
             db.add(M.Loop(id=f"lo_{n}", owner_id=f"lb_{n}", title=n, template="t", status="released")); db.add(M.Post(id=f"po_{n}", author_id=f"lb_{n}", kind="photo", text=n)); db.add(M.KV(ns="loopPost", key=f"po_{n}", value=f"lo_{n}"))
@@ -28,6 +28,13 @@ def start(c, w):
     assert c.post(f"/loop-battles/{i}/answer", headers=w["bob"], json={"accept": True}).json()["status"] == "live"; return i
 def count(t):
     with SessionLocal() as db: return db.scalar(select(func.count()).select_from(t))
+
+
+def test_somebody_without_a_date_of_birth_is_asked_for_it_and_isnt_asked_to_battle(client, w):
+    def born(who, v):
+        with SessionLocal() as db: u = db.get(M.User, f"lb_{who}"); u.profile = {**(u.profile or {}), "birthDate": v}; db.commit()
+    born("ann", None); r = ask(client, w); assert r.status_code == 403 and "date of birth" in r.text; born("ann", "1990-01-01")
+    born("bob", None); assert ask(client, w).status_code == 404
 
 
 def test_off_by_default_and_no_vote_before_both_agree(client, riya):

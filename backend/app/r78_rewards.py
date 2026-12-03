@@ -153,8 +153,8 @@ def grant(b: Grant, a: M.User = Depends(perm("finance.write")), db: Session = De
     if not (on(db, t, "gameRewards") and on(db, t, TYPE_KEY[r["type"]])): raise HTTPException(403, f"{r['type'].capitalize()} rewards are switched off")
     if r["type"] == "cash":
         if not legal_ok(db): raise HTTPException(403, "Cash rewards stay off until the owner records the legal check")
-        from .adult import is_minor
-        if is_minor(t): raise HTTPException(403, "Cash rewards are for adults only")
+        from .adult import is_known_adult
+        if not is_known_adult(t): raise HTTPException(403, "Cash rewards are for adults only")
     key = f"{w['uid']}:{w['id']}:{r['id']}"
     db.get(M.KV, ("r78winner", b.winnerKey), with_for_update=True, populate_existing=True)   # one grant at a time per winner (vibeloop2 MED)
     row = db.get(M.KV, ("r78grant", key), populate_existing=True)

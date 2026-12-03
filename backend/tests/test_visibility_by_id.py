@@ -5,6 +5,7 @@ from tests.test_v5 import set_features
 from app.db import SessionLocal
 from app import models as M
 from app.addons import routes_addons_b3 as B3, routes_addons_b4 as B4
+pytestmark = pytest.mark.usefixtures("dated")   # meeting in person is for known adults; the seed's people have no date of birth
 
 ME, OTHER = "u1", "usr_riya"   # ME looks; the thing belongs to OTHER
 
