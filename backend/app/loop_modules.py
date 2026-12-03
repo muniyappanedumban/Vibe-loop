@@ -15,7 +15,7 @@ MODULES = {   # key: (name, built on the add-on that is already there)
 # The parts of a module an admin switches one by one (feature_center functions: what nobody switched on is off). A module is here once it is built.
 _SESSION = {"video": "Video sessions", "audio": "Audio sessions", "inPerson": "Sessions in person (strangers can meet; adults only)",
             "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval"}
-_SESSION |= {"tasks": "Tasks and materials"}
+_SESSION |= {"tasks": "Tasks and materials", "alerts": "People can ask to hear about new ones"}
 # Kinds of activity; each is a function of its own ("kind_<key>"), so staff open them one by one. A module without kinds has none to choose.
 KINDS = {"companionMatch": {"trek": "Trekking", "photo": "Photography", "sights": "Sightseeing", "food": "Food", "sport": "Sports", "culture": "Culture"},
          "eventPulse": {"talk": "Talks", "music": "Music", "workshop": "Workshops", "community": "Community"},
@@ -43,7 +43,7 @@ KINDS |= {"helpLoop": {"tech": "Phones and computers", "study": "Study", "home":
           "localLoop": {"general": "General", "roads": "Roads and water", "shops": "Shops and food", "events": "Events", "safety": "Safety"},
           "decisionHub": {"community": "Community", "study": "Study", "plans": "Plans", "fun": "Fun"},
           "splitNow": {"home": "Home", "trips": "Trips", "study": "Study"}, "approveFlow": {"community": "Community", "event": "Events", "grant": "Support and grants"}}
-FUNCTIONS |= {m: {"photos": "Photos", "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval",
+FUNCTIONS |= {m: {"photos": "Photos", "alerts": "People can ask to hear about new ones", "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval",
                   **{f"kind_{k}": v for k, v in KINDS[m].items()}} for m in POST_MODULES}
 FUNCTIONS["decisionHub"]["discussion"] = "Discussion under a poll"
 FUNCTIONS["learnLive"]["quizzes"] = "Quizzes in a live session"

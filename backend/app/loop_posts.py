@@ -12,7 +12,7 @@ ReuseLoop, Loop Services, LocalLoop, DecisionHub; the public side of SplitNow an
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Index, Integer, String, func, or_, select
+from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Index, Integer, String, func, or_, select, text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
@@ -41,7 +41,8 @@ class LoopPost(Base):
     status: Mapped[str] = mapped_column(String(8))      # review | open | agreed | done | closed
     chosen_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     expires_at: Mapped[int] = mapped_column(BigInteger); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
-    __table_args__ = (Index("ix_loop_posts_list", "module", "side", "status", "at"), Index("ix_loop_posts_due", "status", "expires_at"))
+    alerted: Mapped[bool] = mapped_column(Boolean, default=False)      # whether people who asked (loop_alerts.py) have heard of it
+    __table_args__ = (Index("ix_loop_posts_new", "at", postgresql_where=text("alerted = false")), Index("ix_loop_posts_list", "module", "side", "status", "at"), Index("ix_loop_posts_due", "status", "expires_at"))
 
 
 class LoopReply(Base):
@@ -166,7 +167,7 @@ def create(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = De
     if b.photo:
         from .addons.routes_addons_b12 import own_image
         own_image(db, b.photo, u)
-    p = LoopPost(module=b.module, side=b.side, type=b.type, kind=b.kind, owner_id=u.id, title=title, about=b.about.strip(), area=area, price=b.price, photo=b.photo, options=picks,
+    p = LoopPost(module=b.module, side=b.side, alerted=b.side != "glow", type=b.type, kind=b.kind, owner_id=u.id, title=title, about=b.about.strip(), area=area, price=b.price, photo=b.photo, options=picks,
                  status="review" if b.side == "glow" and not on("noReview") else "open", expires_at=M.now_ms() + setting(db, f"addons.glow.{b.module}PostDays", u) * DAY)
     db.add(p); db.flush()
     for i in guests: db.add(LoopReply(post_id=p.id, user_id=i, status="shared")); tell(db, p, i, f"{u.name} shared something with you", by=u.id)
@@ -194,7 +195,7 @@ def options(module: str = Query(max_length=20), side: str | None = Query(None, p
     if not sides: raise HTTPException(404, "Not available")
     at = side if side in sides else sides[-1]; on = lambda f, s=at: allowed(db, u, module, s, f)      # noqa: E731
     return {"name": MODULES[module][0], "sides": sides, "types": POST_TYPES[module], "kinds": {k: n for k, n in KINDS[module].items() if on(f"kind_{k}")}, "adult": is_known_adult(u),
-            "photos": on("photos", "glow"), "reviewed": not on("noReview", "glow"), "mayPublish": bool(u.verified or on("anyHost", "glow"))}
+            "photos": on("photos", "glow"), "reviewed": not on("noReview", "glow"), "mayPublish": bool(u.verified or on("anyHost", "glow")), **__import__("app.loop_alerts", fromlist=["mine"]).mine(db, u, module)}
 
 @router.get("/loop-posts/{pid}")
 def one(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): p, _ = get(db, u, pid); return show(db, p, u)

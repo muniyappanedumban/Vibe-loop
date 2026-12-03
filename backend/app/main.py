@@ -1185,6 +1185,7 @@ from . import loop_sessions; app.include_router(loop_sessions.router)  # R155 sh
 from . import loop_quiz; app.include_router(loop_quiz.router)  # R155 LearnLive quizzes (OFF)
 from . import loop_posts; app.include_router(loop_posts.router)  # R155 shared posts (OFF)
 from . import loop_help, loop_queue; app.include_router(loop_help.router); app.include_router(loop_queue.router)  # R155 SafeCircle, QueueLive (OFF)
+from . import loop_alerts; app.include_router(loop_alerts.router)  # R155 alerts for new public ones (OFF), numbers for staff
 from . import loop_chat; app.include_router(loop_chat.router)  # R155 tasks, approvals and expense reminders in a chat (OFF)
 from . import routes_services; app.include_router(routes_services.router)  # EM-21-013 professional service offerings → meeting bookings
 from . import routes_company_enquiry; app.include_router(routes_company_enquiry.router)  # EM-15-011 business enquiry form

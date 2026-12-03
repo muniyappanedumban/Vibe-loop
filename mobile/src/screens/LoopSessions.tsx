@@ -15,7 +15,7 @@ type U = { id: string; name: string; handle: string };
 type Status = 'review' | 'open' | 'live' | 'done' | 'cancelled';
 type Session = { id: string; module: string; side: Side; title: string; about: string; kind: string | null; how: How; area: string; place?: string; startsAt: number; minutes: number; seats: number; taken: number; status: Status;
   blockedComing?: boolean; products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; mySwap?: boolean; swapOpen?: boolean; swaps?: boolean; quizzes?: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
-type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; maxPeople: number; adult: boolean; reviewed: boolean; mayPublish: boolean; orgOnly: boolean; tasks: boolean; kinds: Record<string, string>; hasKinds: boolean };
+type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; maxPeople: number; adult: boolean; reviewed: boolean; mayPublish: boolean; orgOnly: boolean; alerts?: boolean; alert?: string | null; tasks: boolean; kinds: Record<string, string>; hasKinds: boolean };
 
 const K = 'app.screens.LoopSessions.';
 const howName = (h: How) => h === 'video' ? $t(K + 'video', 'Video') : h === 'audio' ? $t(K + 'audio', 'Audio') : $t(K + 'in_person', 'In person');
@@ -34,6 +34,17 @@ function useRun(after: () => void) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>, said?: string) => { if (busy) return; setBusy(true); try { await f(); if (said) show(said); after(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return { toast, show, busy, run };
+}
+
+/** "Tell me about new ones", on a module's public side. Server: loop_alerts.py. */
+export function AlertCard({ module, o, reload }: { module: string; o: { alerts?: boolean; alert?: string | null }; reload: () => void }) {
+  const [area, setArea] = useState(''); const { toast, busy, run } = useRun(reload); const url = `/loop-alerts/${module}`; const on = o.alert != null;
+  if (!o.alerts && !on) return null;
+  return <Card style={{ marginTop: S.md }}>
+    {on ? <><Text style={[T.body, { marginBottom: 8 }]}>{o.alert ? `${$t(K + 'alert_area', 'You hear about new ones in')} ${o.alert}` : $t(K + 'alert_all', 'You hear about new ones')}</Text>
+      <Btn small kind="ghost" title={$t(K + 'alert_off', 'Stop alerts')} disabled={busy} onPress={() => run(() => call('DELETE', url))} /></>
+      : <><Field label={$t(K + 'alert_where', 'Area (optional)')} value={area} onChangeText={setArea} maxLength={60} />
+        <Btn small title={$t(K + 'alert_on', 'Tell me about new ones')} disabled={busy} onPress={() => run(() => call('PUT', url, { area: area.trim() }))} /></>}{toast}</Card>;
 }
 
 export function LoopSessions({ navigation, route }: any) {
@@ -64,6 +75,7 @@ export function LoopSessions({ navigation, route }: any) {
       {!items ? <ActivityIndicator color={C.violet} /> : !items.length ? <Text style={T.small}>{shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')}</Text>
         : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `${s.host.handle}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
       {shown === 'open' && next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
+      {at === 'glow' && o.adult ? <AlertCard module={module} o={o} reload={load} /> : null}
     </>}
   </Screen>{toast}</View>;
 }

@@ -64,7 +64,7 @@ def test_public_session_from_asking_to_feedback(client, riya, admin, u1, u3):
     with SessionLocal() as db:
         got = {(n.user_id, n.title) for n in db.query(M.Notice).filter(M.Notice.route == "LoopSession")}
         assert ("u1", "Session finished. How was it?") in got and ("u3", "Session finished. How was it?") not in got
-    assert client.get("/admin/loop-sessions/stats", headers=admin).json()["skillSwap"]["glow"] == {"done": 1}
+    n = client.get("/admin/loop-modules/stats", headers=admin).json()["skillSwap"]["glow"]; assert n["made"] == n["done"] == 1 and n["active"] == 0 and n["people"] == n["today"] >= 2
 
 def test_private_session_is_only_for_who_is_invited(client, riya, admin, u1, u3):
     on(client, admin)

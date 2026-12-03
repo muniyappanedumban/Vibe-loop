@@ -9,7 +9,16 @@ const TABS = { sessions: [['review', 'Waiting'], ['open', 'Open'], ['live', 'Liv
 const HOW: Record<string, string> = { video: 'Video', audio: 'Audio', in_person: 'In person' };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-export const LoopReviews = () => <><LoopReview of="sessions" /><LoopReview of="posts" /></>;
+type Side = { people: number; today: number; made: number; active: number; waiting: number; done: number; ended: number; reports: number };
+const COLS: [keyof Side, string][] = [['people', 'People'], ['today', 'People today'], ['made', 'Started'], ['active', 'Active'], ['waiting', 'Waiting'], ['done', 'Completed'], ['ended', 'Ended or refused'], ['reports', 'Reports']];
+/** The last 30 days of every module, Hush and Glow apart. A module nobody used has no row. */
+function ModuleNumbers() {
+  const { Card, Gate } = KIT; const r = useApi<Record<string, { name: string; hush: Side; glow: Side }>>('/admin/loop-modules/stats');
+  return <Card title="Hush & Glow modules, last 30 days"><Gate rs={[r]}>{() => { const rows = Object.entries(r.data!).flatMap(([k, m]) => (['hush', 'glow'] as const).filter(s => COLS.some(([c]) => m[s][c])).map(s => ({ key: k + s, name: m.name, side: s === 'hush' ? 'Hush' : 'Glow', n: m[s] })));
+    return !rows.length ? <p className="muted small">Nothing yet.</p> : <table className="tbl"><thead><tr><th>Module</th><th>Side</th>{COLS.map(([c, l]) => <th key={c}>{l}</th>)}</tr></thead><tbody>
+      {rows.map(x => <tr key={x.key}><td>{x.name}</td><td>{x.side}</td>{COLS.map(([c]) => <td key={c}>{x.n[c]}</td>)}</tr>)}</tbody></table>; }}</Gate></Card>;
+}
+export const LoopReviews = () => <><ModuleNumbers /><LoopReview of="sessions" /><LoopReview of="posts" /></>;
 function LoopReview({ of }: { of: 'sessions' | 'posts' }) {
   const { Card, Gate } = KIT; const [status, setStatus] = useState<string>('review'); const r = useApi<{ items: Item[] }>(`/admin/loop-${of}?status=${status}`);
   const [why, setWhy] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');

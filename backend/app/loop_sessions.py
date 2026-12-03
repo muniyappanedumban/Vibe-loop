@@ -10,11 +10,11 @@ with a Hush and a Glow side (features.<module>, OFF); who may use it and its fun
   POST /loop-sessions/{id}/swap {on} (a worker wants somebody else to take the shift; they keep it until the host accepts another person)
   POST /loop-sessions/{id}/start · /finish · /cancel (host) · /feedback {rating, text}
   POST /loop-sessions/{id}/update {text} (host) · /people/{uid}/attended {attended} (host) · /items {text, who?} (host) · /items/{item} {done} · DELETE /items/{item} (host)
-  Staff: GET /admin/loop-sessions?status= · POST /admin/loop-sessions/{id} {action: approve|refuse|stop, reason} · GET /admin/loop-sessions/stats
+  Staff: GET /admin/loop-sessions?status= · POST /admin/loop-sessions/{id} {action: approve|refuse|stop, reason}
 A switched-off module answers 404; leaving and cancelling keep working, so nobody is stuck in something that was switched off."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, func, or_, select
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, func, or_, select, text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
@@ -45,7 +45,8 @@ class LoopSession(Base):
     status: Mapped[str] = mapped_column(String(10))      # review | open | live | done | cancelled
     conv_id: Mapped[str | None] = mapped_column(String(40), nullable=True); reminded: Mapped[bool] = mapped_column(Boolean, default=False)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
-    __table_args__ = (Index("ix_loop_sessions_list", "module", "side", "status", "starts_at"), Index("ix_loop_sessions_due", "status", "starts_at"))
+    alerted: Mapped[bool] = mapped_column(Boolean, default=False)      # whether people who asked (loop_alerts.py) have heard of it
+    __table_args__ = (Index("ix_loop_sessions_new", "at", postgresql_where=text("alerted = false")), Index("ix_loop_sessions_list", "module", "side", "status", "starts_at"), Index("ix_loop_sessions_due", "status", "starts_at"))
 
 
 class LoopSessionPerson(Base):
@@ -228,7 +229,7 @@ def create(b: SessionIn, u: M.User = Depends(write_limit("post")), db: Session =
         guests[t.id] = t
     if len(guests) > b.seats: raise HTTPException(400, "There are more invitations than places")
     if b.side == "hush" and not guests: raise HTTPException(400, "Invite at least one person")
-    s = LoopSession(module=b.module, side=b.side, host_id=u.id, title=title, about=about, kind=b.kind if KINDS.get(b.module) else "", how=b.how, area=area, place=place, starts_at=b.startsAt, minutes=b.minutes, seats=b.seats,
+    s = LoopSession(module=b.module, side=b.side, alerted=b.side != "glow", host_id=u.id, title=title, about=about, kind=b.kind if KINDS.get(b.module) else "", how=b.how, area=area, place=place, starts_at=b.startsAt, minutes=b.minutes, seats=b.seats,
                     status="review" if b.side == "glow" and not fn(db, u, b.module, b.side, "noReview") else "open")
     db.add(s); db.flush()
     for i in guests:
@@ -264,7 +265,11 @@ def options(module: str = Query(max_length=20), side: str | None = Query(None, p
     at = side if side in sides else sides[-1]; how = [k for k, n in HOW.items() if fn(db, u, module, at, n)]
     return {"name": MODULES[module][0], "sides": sides, "how": how, "maxMinutes": opt(db, u, module, "Minutes"), "maxPeople": opt(db, u, module, "People"),
             "adult": is_known_adult(u), "reviewed": not fn(db, u, module, "glow", "noReview"), "mayPublish": _org(db, u) if module in ORG_HOSTS else bool(u.verified or fn(db, u, module, "glow", "anyHost")),
-            "orgOnly": module in ORG_HOSTS, "tasks": fn(db, u, module, at, "tasks"), "kinds": {k: n for k, n in KINDS.get(module, {}).items() if fn(db, u, module, at, f"kind_{k}")}, "hasKinds": module in KINDS}
+            "orgOnly": module in ORG_HOSTS, "tasks": fn(db, u, module, at, "tasks"), "kinds": {k: n for k, n in KINDS.get(module, {}).items() if fn(db, u, module, at, f"kind_{k}")}, "hasKinds": module in KINDS, **_alert(db, u, module)}
+
+def _alert(db: Session, u: M.User, module: str) -> dict:
+    from .loop_alerts import mine
+    return mine(db, u, module)
 
 def _org(db: Session, u: M.User) -> bool:
     from .routes_hiring import poster_org
@@ -450,15 +455,6 @@ def staff_list(status: str = Query("review", pattern="^(review|open|live|done|ca
     hs = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_({s.host_id for s in rows})))} if rows else {}
     return {"items": [{"id": s.id, "module": s.module, "name": MODULES[s.module][0], "title": s.title, "about": s.about, "how": s.how, "area": s.area, "startsAt": s.starts_at,
                        "minutes": s.minutes, "seats": s.seats, "status": s.status, "host": hs.get(s.host_id), "at": s.at} for s in rows]}
-
-@router.get("/admin/loop-sessions/stats")
-def staff_stats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """Counts only, the last 30 days."""
-    out: dict = {k: {"name": MODULES[k][0], "hush": {}, "glow": {}} for k in SESSION_MODULES}
-    q = select(LoopSession.module, LoopSession.side, LoopSession.status, func.count()).where(LoopSession.at > M.now_ms() - 30 * DAY).group_by(LoopSession.module, LoopSession.side, LoopSession.status)
-    for m, side, st, n in db.execute(q):
-        if m in out: out[m][side][st] = n
-    return out
 
 class StaffIn(BaseModel): action: str = Field(pattern="^(approve|refuse|stop)$"); reason: str = Field(min_length=5, max_length=300)
 

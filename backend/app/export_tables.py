@@ -16,6 +16,7 @@ OWN = {t: cols.split() for t, cols in {
     "loop_post_comments": "id post_id user_id text at",
     "loop_session_people": "session_id user_id status swap note rating feedback attended at",
     "loop_session_items": "id session_id user_id done at",
+    "loop_alerts": "user_id module area at",
     "loop_quizzes": "id session_id host_id q options correct status at",
     "loop_quiz_answers": "quiz_id user_id choice at",
     "loop_battle_votes": "battle_id user_id choice at",
@@ -196,8 +197,8 @@ OWN = {t: cols.split() for t, cols in {
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
     "meetings": "application_id reminded pruned",
-    "loop_sessions": "conv_id reminded",
-    "loop_posts": "chosen_id",
+    "loop_sessions": "conv_id reminded alerted",
+    "loop_posts": "chosen_id alerted",
     "loop_queues": "stopped",
     "loop_records": "reminded",
     "loop_session_items": "text",   # the host's words
