@@ -7,6 +7,7 @@ OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "loop_battle_votes": "battle_id user_id choice at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",
+    "travel_trip_people": "trip_id user_id state at",   # R154: trips one is asked to
     "travel_saves": "id user_id place area note budget month visited at",   # R154: the travel list
     "b10_countdowns": "id owner_id title event_at reminded at",
     "credit_entries": "id user_id delta reason ref at",
@@ -105,7 +106,7 @@ OWN = {t: cols.split() for t, cols in {
     "b7_chores": "id conv_id created_by title every_days due_at last_at at",
     "b7_habit_checks": "id habit_id user_id day at",
     "b7_santas": "id conv_id organiser_id title budget status at",
-    "b7_trips": "id conv_id created_by title at",
+    "b7_trips": "id conv_id created_by title starts at",
     "b7_watch_items": "id conv_id added_by title kind at",
     "b8_away_notes": "user_id text enabled start_min end_min tz_min at",
     "b8_emergency_cards": "user_id blood allergies meds notes contacts at updated_at",
