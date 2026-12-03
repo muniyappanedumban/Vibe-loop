@@ -104,12 +104,12 @@ def case_for(db: Session, o: M.Order, tid: str) -> M.Ticket:
 def open_case(db: Session, o: M.Order) -> M.Ticket | None:
     return db.scalar(select(M.Ticket).where(M.Ticket.category == "refund", M.Ticket.target_id == o.id, M.Ticket.status == "open").with_for_update())
 
-def close(db: Session, t: M.Ticket, r: R.Refund, a: M.User):
+def close(db: Session, t: M.Ticket, r: R.Refund, by: str):
     """In the same commit as the refund itself."""
     now = M.now_ms(); t.status, t.updated_at = "actioned", now
-    t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "refundId": r.id, "public": f"Approved: ₹{r.amount / 100:g} will be returned to your original payment method."}]
+    t.history = [*(t.history or []), {"at": now, "by": by, "status": "actioned", "refundId": r.id, "public": f"Approved: ₹{r.amount / 100:g} will be returned to your original payment method."}]
     db.add(M.Notice(user_id=t.reporter_id, kind="payment", title="Refund approved", body=f"₹{r.amount / 100:g} will be returned to you.", route="Payments"))
-    audit(db, a.handle, "refund_request.approve", f"{t.code} refund {r.id}")
+    audit(db, by, "refund_request.approve", f"{t.code} refund {r.id}")
 
 class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0); line: str | None = Field(default=None, max_length=120)
 

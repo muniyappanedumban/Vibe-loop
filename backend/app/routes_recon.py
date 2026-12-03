@@ -80,7 +80,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     db.add(r); db.flush()
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
     case = case or (_RR.open_case(db, o) if amount == remaining else None)   # all of it paid back without opening the request: nothing is left to decide
-    if case: _RR.close(db, case, r, a)
+    if case: _RR.close(db, case, r, a.handle)
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
             "message": "Recorded. Return the money in the provider dashboard, then mark this refund processed with the provider refund id."}
@@ -108,6 +108,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             alert(db, o, "a refund completed on an order that was already charged back; the money may have gone back twice")
         if refunded_sum(db, o.id) >= o.amount and o.status == "paid":   # a chargeback stays a chargeback
             o.status = "refunded"
+            if (case := _RR.open_case(db, o)): _RR.close(db, case, r, by)   # refunds the server makes itself end here too
             if o.kind == "subscription":
                 for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")):
                     from .routes_subs import event
