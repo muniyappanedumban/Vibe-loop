@@ -21,3 +21,4 @@ def test_codes_cannot_be_tried_one_after_another(client, riya):
     got = [client.post(f"/towns/{t['id']}/invited", headers=other, json={"code": f"X{i}"}).status_code for i in range(21)]
     assert got[0] == 404 and got[-1] == 429
     assert client.post(f"/towns/{t['id']}/join", headers=other, json={"code": "X99"}).status_code == 429      # joining counts too
+    assert client.post(f"/towns/{t['id']}/join", headers=other, json={"code": t["invite"]}).status_code == 429      # and the right one waits
