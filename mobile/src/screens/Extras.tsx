@@ -175,7 +175,7 @@ export function Trust({ navigation }: any) {
         <CollapsibleSection screen="Trust" id="accounts" index={1} title={$t("app.screens.Extras.accounts", "Accounts")}>
           {st.creators.slice(0, 4).map(c => (
             <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
-              <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', gap: 6 }}>
+              <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%', gap: 6 }}>
                 <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => edge('restrict', c)} />
                 <Chip label={edging === `block ${c.id}` ? 'Blocking…' : sure === c.id ? 'Tap again to block' : st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id) || sure === c.id} onPress={() => edge('block', c)} />
               </View>} />

@@ -7,3 +7,10 @@ test('a row of chips can go on to a second line', () => {
   for (const f of FILES) for (const m of readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), 'utf8').matchAll(/<View style=\{\{([^{}]*flexDirection: 'row'[^{}]*)\}\}>\{[^<\n]*\.map\([^<\n]*=> <(?:Chip|CChip)\b/g)) { rows++; assert.match(m[1], /flexWrap: 'wrap'/, f); }
   assert.ok(rows >= 20, String(rows));
 });
+// Beside a name in a list, buttons take at most 60% of the row: a long name keeps its room on a narrow phone.
+test('several buttons on the right of a list row leave room for the name', () => {
+  let n = 0;
+  for (const f of ['chat/screens/Parity', 'chat/screens/GroupInfo', 'screens/Extras', 'screens/extras/B3', 'screens/extras/B4', 'screens/extras/B5'])
+    n += readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), 'utf8').split("flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%', gap: 6").length - 1;
+  assert.equal(n, 7);
+});
