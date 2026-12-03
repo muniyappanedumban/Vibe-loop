@@ -79,6 +79,12 @@
 /admin/campaigns/{cid}/refund
 /admin/campaigns/{cid}/report
 /admin/campaigns/{cid}/report.csv
+/admin/campaigns/{cid}/hold
+/admin/campaigns/{cid}/assign
+/admin/campaigns/{cid}/unassign
+/admin/campaigns/{cid}/archive
+/admin/campaigns/{cid}/restore
+/admin/campaigns/{cid}/modify
 /admin/campaigns/{cid}/review
 /admin/catalog10k/item/{iid}
 /admin/catalog10k/section/{skey}

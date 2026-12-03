@@ -234,6 +234,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("safety warnings", lambda: __import__("app.safety_rules", fromlist=["erase"]).erase(db, uid)))   # R132: the count; alerts go by the retention policy (safetyAlertsDays)
     steps.append(("competition teams", lambda: __import__("app.competitions", fromlist=["erase"]).erase(db, uid)))   # R78: off every team; empty teams → walkovers
     steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
+    steps.append(("ad phone buttons", lambda: __import__("app.routes_ad_creatives", fromlist=["erase"]).erase(db, uid)))
     steps.append(("copied names", lambda: _copied_names(db, uid)))
     steps.append(("named by others", lambda: _named_by_others(db, uid)))
     steps.append(("typed @ID", lambda: _typed_handle(db, uid)))

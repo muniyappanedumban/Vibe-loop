@@ -216,6 +216,7 @@ BASE["features"]["short_id"] = False  # R138 A: 5-character public IDs (short_id
 BASE["features"]["short_id_search"] = False  # R138 A: search by ID
 BASE["features"]["emergency_info"] = False  # R138 B: emergency info + break-glass (emergency.py)
 BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (access.py), OFF = today
+BASE["features"]["adCallButton"] = False  # ads: a "Call now" button with the business profile's number, OFF
 BASE["features"]["billPreview"] = False  # R136 item 4: what a saved campaign can cost (ads_quote.py), OFF
 BASE["features"]["marketingPlans"] = False  # R136 item 5: marketing plans and what was spent (marketing_plans.py), OFF
 BASE["features"]["officialMeetings"] = False  # audit B-33: official meetings (meetings.py), OFF
