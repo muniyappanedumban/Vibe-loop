@@ -24,8 +24,12 @@ def hidden_presence(db, u) -> tuple[set, set]:
 def typing_off(db, u, cid) -> bool: return on(db, "typing", 3) and cid in rules(u)["typingOffChats"]
 def receipts_off(db, u, cid) -> bool: return on(db, "receipts", 3) and cid in rules(u)["receiptsOffChats"]
 
+def shown(u) -> dict:
+    """A list that can't be read hides from everybody: that is said ("*"), never shown as an empty list that a phone would then write back."""
+    from .user_json import HideAll
+    return {k: ["*"] if isinstance(v, HideAll) else v for k, v in rules(u).items()}
 @router.get("/me/privacy/exceptions")
-def get_exceptions(u: M.User = Depends(current_user)): return rules(u)  # overview already lives at /me/privacy/dashboard (routes_insights)
+def get_exceptions(u: M.User = Depends(current_user)): return shown(u)  # overview already lives at /me/privacy/dashboard (routes_insights)
 
 @router.put("/me/privacy/exceptions")
 def put_exceptions(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -36,7 +40,22 @@ def put_exceptions(b: dict = Body(...), u: M.User = Depends(current_user), db: S
         need(db, area, 4 if model is M.User else 3); v = b[key]
         if not isinstance(v, list) or len(v) > 500 or not all(isinstance(x, str) for x in v): raise HTTPException(400, f"{key}: up to 500 ids")
         v = list(dict.fromkeys(v))
-        rows = db.scalars(select(model).where(model.id.in_(v))).all()
-        if len(rows) != len(v) or (model is M.Conv and any(u.id not in (c.members or []) for c in rows)): raise HTTPException(400, f"{key}: unknown id")
-        r[key] = v
-    u.settings = {**(u.settings or {}), "privacyRules": r}; db.commit(); return r
+        if "*" in v: raise HTTPException(409, f"{key}: this list can't be read. Empty it first, then choose again")
+        rows = {x.id: x for x in db.scalars(select(model).where(model.id.in_(v)))}
+        fits = lambda x: x in rows and (model is not M.Conv or u.id in (rows[x].members or []))
+        if any(not fits(x) and x not in r[key] for x in v): raise HTTPException(400, f"{key}: unknown id")
+        r[key] = [x for x in v if fits(x)]      # who was deleted since falls out; they don't stop every later change
+    u.settings = {**(u.settings or {}), "privacyRules": r}; db.commit(); return shown(u)
+
+@router.post("/me/privacy/exceptions/item")
+def put_item(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """{key, id, on}: one in or out, on what stands there NOW."""
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    from .user_json import HideAll
+    k, i, on_ = b.get("key"), b.get("id"), b.get("on")
+    if k not in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats") or not isinstance(i, str) or not 0 < len(i) <= 64 or i == "*" or not isinstance(on_, bool): raise HTTPException(400, "key, id, on")
+    v = rules(u)[k]
+    if isinstance(v, HideAll):
+        if on_: return shown(u)      # it hides from everybody already
+        raise HTTPException(409, f"{k}: this list can't be read. Empty it first, then choose again")
+    return put_exceptions({k: [x for x in v if x != i] + ([i] if on_ else [])}, u, db)
