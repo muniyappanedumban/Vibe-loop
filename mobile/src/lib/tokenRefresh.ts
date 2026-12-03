@@ -1,8 +1,9 @@
 // Silent access-token refresh rules (security O1: the access token may drop to 60 min). Pure, so node:test covers it.
 // - shouldRefresh: which 401s are an expired access token (not a step-up, not the sign-in endpoints, not an already-retried call).
 // - singleFlight: concurrent 401s share ONE refresh (each refresh token works once; a replay ends the session server-side).
+/** Signing out needs a valid token too: without a renewal the session, or every other device, stayed signed in on the server. */
 export function shouldRefresh(status: number, hasToken: boolean, retried: boolean, code: unknown, path: string): boolean {
-  return status === 401 && hasToken && !retried && code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path);
+  return status === 401 && hasToken && !retried && code !== 'step_up_required' && !/^\/(auth(?!\/logout)|login|otp)/.test(path);
 }
 /** One call in flight at a time, per key (the account: B never waits on, or gets, A's renewal). No key = one for all. */
 export function singleFlight<T>(fn: () => Promise<T>, key: () => unknown = () => null): () => Promise<T> {
