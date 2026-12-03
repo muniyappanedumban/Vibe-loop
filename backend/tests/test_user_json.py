@@ -121,6 +121,12 @@ def test_closed_who(k, v):
     assert load("settings", {"hush": {k: v}}).settings["hush"][k] == "friends"
 
 
+@pytest.mark.parametrize("v", ["x", 5, {}, [], "false"])
+def test_closed_call_address(v):
+    assert load("settings", {"hush": {"hideCallAddress": v}}).settings["hush"] == {"hideCallAddress": True}
+    assert load("settings", {"hush": {"hideCallAddress": False}}).settings["hush"] == {"hideCallAddress": False}
+
+
 @pytest.mark.parametrize("v", ["x", 5, [], True])
 def test_closed_whole_objects(v):
     h = load("settings", {"hush": v}).settings["hush"]; assert (h["photoVisibility"], h["whoCanCall"], h["typingVisible"], h["notif"]["previews"]) == ("friends", "friends", False, False)
