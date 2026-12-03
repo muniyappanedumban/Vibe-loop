@@ -415,7 +415,7 @@ def the_live_position_ends(S):
     try:
         shares(); assert with_me() == {U, OK}
         with S() as db: get(db, U).settings = {"deleteAt": 2**45, "deleteRequestedAt": 1}; db.commit()
-        assert with_me() == {OK} and state(U) == (False, False)      # the reader asks, the hook holds no share row
+        assert with_me() == {OK} and state(U) == (True, True)      # ended at the next read already (939ff7204), not only at the hourly run
         with S() as db: assert refused(lambda: RO.update_location(RO.LocIn(lat=1, lng=1), get(db, U), db)) == 403
         with S() as db: LV.repair(db)
         assert state(U) == (True, True) and state(OK) == (False, False)      # hourly: for good
