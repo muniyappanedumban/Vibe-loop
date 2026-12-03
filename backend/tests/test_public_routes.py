@@ -13,6 +13,7 @@ PUBLIC = {
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
     "GET /_site",
     "GET /_site/",
+    "GET /_site/.well-known/apple-app-site-association",
     "GET /_site/.well-known/assetlinks.json",
     "GET /_site/@{handle}",
     "GET /_site/about",

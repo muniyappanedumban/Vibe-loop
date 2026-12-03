@@ -119,19 +119,22 @@ def freq_capped(db: Session, c, b: AdBid, u: M.User, cfg: dict, now: int) -> boo
                                                                         A.AdEvent.kind == "impression", A.AdEvent.day == day(now))) or 0
     return seen >= cap
 
-def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int) -> dict | None:
-    """candidates: eligible active campaigns. Returns {campaign, bid, price (billing unit), ecpm, qs, runnerUp} or None."""
-    entries = []
+def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: dict | None = None) -> dict | None:
+    """candidates: eligible active campaigns. Returns {campaign, bid, price (billing unit), ecpm, qs, runnerUp} or None.
+    outcome: filled with what happened to each campaign (ads_delivery.py); only a real slot passes it, never a preview."""
+    entries = []; out = {} if outcome is None else outcome
     for c in candidates:
         b = bid_of(db, c)
-        if freq_capped(db, c, b, u, cfg, now) or paced_out(db, c, b, now): continue
-        if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): continue   # R26: a bid saved under a newer price-book minimum sits out until raised
+        if freq_capped(db, c, b, u, cfg, now): out[c.id] = "freqCapped"; continue
+        if paced_out(db, c, b, now): out[c.id] = "pacedOut"; continue
+        if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): out[c.id] = "belowFloor"; continue   # R26: a bid saved under a newer price-book minimum sits out until raised
         p_ctr, p_view = rates(db, c.id, cfg)
         e = ecpm(b, p_ctr, p_view, cfg.get("outcomeRate", AUCTION_DEFAULTS["outcomeRate"])); qs = quality(db, c, u, p_ctr, cfg)
-        if e < cfg["floorCpm"]: continue
+        if e < cfg["floorCpm"]: out[c.id] = "belowFloor"; continue
         entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs, "pCtr": p_ctr, "pView": p_view})
     if not entries: return None
     entries.sort(key=lambda x: (-x["rank"], x["campaign"].at))
+    out.update({x["campaign"].id: "outranked" if i else "won" for i, x in enumerate(entries)})
     w = entries[0]; runner = entries[1]["rank"] if len(entries) > 1 else 0.0
     clear_ecpm = min(w["ecpm"], max(cfg["floorCpm"], runner / w["qs"]) + 1)   # second price, floor, never above own bid
     if w["bid"].bid_type in ("cpl", "cpi", "cpd"):   # nothing is charged at the slot: the outcome is billed at its bid (ad_outcomes.bill)

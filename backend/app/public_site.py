@@ -36,7 +36,7 @@ E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 
 
 # ---------------------------------------------------------------- admin switches (site_settings.py)
-ALWAYS = ("/manifest.webmanifest", "/og.png", "/.well-known/assetlinks.json")   # installed apps and share previews keep working
+ALWAYS = ("/manifest.webmanifest", "/og.png", "/.well-known/assetlinks.json", "/.well-known/apple-app-site-association")   # installed apps and share previews keep working
 
 
 def section_of(path: str) -> str | None:
@@ -504,6 +504,13 @@ def assetlinks():
     fps = [x.strip() for x in os.environ.get("ANDROID_SHA256", "").split(",") if x.strip()]
     pkgs = ["app.vibeloop.mobile"] + (["app.vibeloop.mobile.staging"] if os.environ.get("ENV", "dev") != "prod" else [])
     return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": p, "sha256_cert_fingerprints": fps}} for p in pkgs] if fps else [])
+
+
+@router.get("/.well-known/apple-app-site-association")
+def aasa():
+    """iOS universal links, the partner of assetlinks.json. Empty until IOS_APP_IDS (TEAMID.bundle, comma-separated) is set."""
+    ids = [x.strip() for x in os.environ.get("IOS_APP_IDS", "").split(",") if x.strip()]
+    return JSONResponse({"applinks": {"details": [{"appIDs": ids, "components": [{"/": "/p/*"}, {"/": "/@*"}]}] if ids else []}})
 
 
 # ---------------------------------------------------------------- member setting

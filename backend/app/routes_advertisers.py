@@ -505,7 +505,9 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
         if c.status == "active" and eligible(db, u, c, place, now, at): cands.append(c)
     db.commit()
-    w = AU.run(db, u, cands, cfg, now)
+    from . import ads_delivery as AD
+    what: dict = {}; w = AU.run(db, u, cands, cfg, now, what)
+    if what and AD.on(db): AD.record(what, now)      # a real slot only; the admin's preview passes nothing
     if not w: return None
     c = w["campaign"]
     post = None
