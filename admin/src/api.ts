@@ -76,7 +76,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   try {
     res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
   } catch {
-    throw new ApiError(`Cannot reach the VibeLoop API at ${API_URL}. Is the backend running?`, 0);
+    throw new ApiError('VibeLoop can’t be reached right now. Check your connection and try again.', 0);
   }
   const text = await res.text();
   let data: unknown = null;
@@ -105,7 +105,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
         throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);  // another person's sign-in now: never retried as them
       }
       const t = await refreshOnce();
-      if (t === OFFLINE) throw new ApiError(`The VibeLoop API at ${API_URL} is not answering right now. You are still signed in; try again.`, 0);
+      if (t === OFFLINE) throw new ApiError('VibeLoop isn’t answering right now. You are still signed in; try again.', 0);
       if (t) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
     }
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's

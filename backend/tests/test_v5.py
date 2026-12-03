@@ -111,6 +111,13 @@ def test_admin_review_moderation(client, admin, riya):
     assert client.delete(f"/admin/reviews/{rid}", headers=admin).status_code == 200
     assert client.delete(f"/admin/reviews/{rid}", headers=admin).status_code == 404
     db = SessionLocal(); n = db.query(M.Audit).filter(M.Audit.action.in_(["review.moderate", "review.delete"])).count(); db.close(); assert n == 2
+    with SessionLocal() as db: assert [x.user_id for x in db.query(M.Notice).filter(M.Notice.title == "Your review was taken down")] == [vs[0]["author"]["id"]]      # told once, not again when the hidden one is deleted
+
+def test_the_word_check_looks_at_reviews(client, admin, riya):
+    from tests.test_safety_words import alerts
+    say = lambda t: client.post("/vouches", headers=riya, json={"userId": "u3", "rating": 1, "text": t}).status_code      # noqa: E731
+    assert say("satta matka tips") == 200 and alerts(client, admin) == []; set_features(client, admin, safetyWords=True)
+    assert say("satta matka tips") == 200 and len(alerts(client, admin)) == 1 and client.get("/users/u3/vouches", headers=riya).json()["count"] == 1      # staff are told, it stays up
 
 # ---------- Speak Up ----------
 def test_speakup_priority_and_sos(client, riya):

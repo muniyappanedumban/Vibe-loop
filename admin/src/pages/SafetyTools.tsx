@@ -5,7 +5,7 @@ import { api, useApi } from '../api';
 import { Allowed } from './Allowed';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-type Live = { id: string; title: string; hostId: string; audience: string; mode: string; startedAt: number | null; at: number };
+type Live = { id: string; title: string; hostId: string; audience: string; mode: string; startedAt: number | null; at: number; host?: { handle: string; name: string }; reasons?: string[] };
 type Signup = { userId: string; handle: string; name: string; score: number; why: string | string[] | null; at: number; outcome?: string; note?: string };
 type Links = { blockedDomains: string[]; version: number };
 
@@ -14,8 +14,8 @@ function LiveRooms() {
   const stop = async (l: Live) => { setBusy(true); setMsg(''); try { const x = await api<{ roomClosed?: boolean }>(`/admin/live/${encodeURIComponent(l.id)}/stop`, { method: 'POST', body: { reason: why[l.id].trim() } }); setMsg(x.roomClosed === false ? 'Stopped in the app, but the media room could not be closed. Try again or tell the operations team.' : 'Stopped. The host was told why.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); r.reload(); } };
   return <Card title="Live now" extra={<button className="btn sm ghost" onClick={r.reload}>Reload</button>}>{msg ? <p className="small" role="status">{msg}</p> : null}
-    {r.error ? <p role="alert">{r.error}</p> : !r.data?.length ? <p className="muted">{r.data ? 'Nobody is live.' : 'Loading…'}</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Live</th><th>Host</th><th>Since</th><th>Stop</th></tr></thead><tbody>
-      {r.data.map(l => <tr key={l.id}><td>{l.title || 'No title'}<br /><small className="muted">{l.mode}, for {l.audience}</small></td><td><code>{l.hostId}</code></td><td>{when(l.startedAt ?? l.at)}</td>
+    {r.error ? <p role="alert">{r.error}</p> : !r.data?.length ? <p className="muted">{r.data ? 'Nobody is live.' : 'Loading…'}</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Live</th><th>Host</th><th>Look first because</th><th>Since</th><th>Stop</th></tr></thead><tbody>
+      {r.data.map(l => <tr key={l.id}><td>{l.title || 'No title'}<br /><small className="muted">{l.mode}, for {l.audience}</small></td><td>{l.host ? <>{l.host.name} {l.host.handle}<br /></> : null}<code>{l.hostId}</code></td><td className="small">{l.reasons?.join(', ')}</td><td>{when(l.startedAt ?? l.at)}</td>
         <td><div className="row"><input aria-label={`Why ${l.title || l.id} is stopped`} placeholder="Why (the host sees this)" maxLength={300} value={why[l.id] ?? ''} onChange={e => setWhy({ ...why, [l.id]: e.target.value })} /><button className="btn sm danger" disabled={busy || (why[l.id] ?? '').trim().length < 5} onClick={() => stop(l)}>Stop</button></div></td></tr>)}</tbody></table></div>}</Card>;
 }
 
