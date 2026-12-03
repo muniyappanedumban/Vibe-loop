@@ -57,6 +57,9 @@ import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
+import { IdeaBoard } from './pages/IdeaBoard';
+import { LegalDesk } from './pages/LegalDesk';
+import { ReconDaily } from './pages/ReconDaily';
 import { AddonDesk } from './pages/AddonDesk';
 import { DisputesPage } from './pages/Disputes';
 import { GeoIndia } from './pages/GeoIndia';
@@ -125,6 +128,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['incidents', 'Incidents'],
   ['extras', 'Extras'],
   ['addondesk', 'Add-ons desk'],
+  ['ideas', 'Ideas'],
+  ['legaldesk', 'Business name & documents'],
   ['revenue', 'Revenue Pulse'],
   ['analytics', 'Pulse Analytics'],
   ['bi', 'Business Intel'],
@@ -281,6 +286,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   incidents: 'moderation.read',
   extras: 'moderation.read',
   addondesk: 'moderation.read',
+  ideas: 'support.read',
+  legaldesk: 'privacy.read',
   revenue: 'finance.read',
   announcements: 'content.read',
   promocentre: 'marketing.read',
@@ -2469,6 +2476,7 @@ function ReconPage() {
   };
   const sevTone: Record<string, string> = { error: 'bad', warn: 'amber', info: 'gray' };
   return <>
+    <ReconDaily ran={runs.reload} />
     <div className="grid g2">
       <Card title="Ledger self-check"><p className="note">Checks every order: stale unpaid, fees, missing subscriptions, over-refunds, status mismatches. Money totals count live-mode orders only.</p>
         <button className="btn prism" disabled={busy} onClick={ledger}>Run ledger check</button></Card>
@@ -2909,6 +2917,8 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   emoji: Emoji,
   extras: Extras,
   addondesk: AddonDesk,
+  ideas: IdeaBoard,
+  legaldesk: LegalDesk,
   features: Features,
   feedsearch: FeedSearch,
   finance: FinancePage,
