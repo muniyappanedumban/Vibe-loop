@@ -1,14 +1,16 @@
-/* R114 port (WorkDesk from 7a0fdc288, reduced to what the server has today): two review queues.
+/* R114 port (WorkDesk from 7a0fdc288, reduced to what the server has today): review queues.
    - Organisations (business accounts with a team): verify or reject, change seats. /admin/orgs (finance perm); you can't decide your own.
    - Professional profiles: verify or reject the badge. /admin/pro-verifications (moderation perm); you can't decide your own.
-   Every decision needs a note, is audited and tells the person. The hiring-jobs list of the old page has no server today, so it isn't here. */
+   - Job posts (released app): waiting for review or reported. /admin/hiring/jobs (moderation perm).
+   Every decision needs a note, is audited and tells the person. */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api, ApiError } from '../api';
+import { ApiError, api, useApi } from '../api';
 import { decisionBody, decisionProblem, isStale, questionLines, REASON_MAX, type HeldForm } from '../leadReview';
 
-type Org = { orgId: string; name: string; businessStatus: string; seats?: number; members: number; verification: { status?: string; at?: number; note?: string } };
-type Pro = { userId: string; handle: string; name: string; headline?: string; skills: string[]; status?: string; at?: number; note?: string };
+type Org = { legal?: Record<string, string> | null; orgId: string; name: string; businessStatus: string; seats?: number; members: number; verification: { status?: string; at?: number; note?: string; evidence?: string[] } };
+type Pro = { userId: string; handle: string; name: string; headline?: string; skills: string[]; status?: string; at?: number; note?: string; kind?: string; evidence?: string[] };
+type Job = { id: string; title: string; description?: string; employer?: { name?: string; verified?: boolean } | null; salaryMin?: number | null; salaryMax?: number | null; jobType: string; workMode: string; state?: string | null; status: string; at: number; reportList?: { reason: string; details?: string }[] };
 const STATUSES = ['pending', 'verified', 'rejected', 'all'] as const;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '—');
 
@@ -19,6 +21,27 @@ function Decide({ busy, onDecide }: { busy: boolean; onDecide: (d: 'verified' | 
     <button className="btn sm" disabled={busy || note.trim().length < 3} onClick={() => onDecide('verified', note.trim())}>Verify</button>
     <button className="btn sm ghost" disabled={busy || note.trim().length < 3} onClick={() => onDecide('rejected', note.trim())}>Reject</button>
   </span>;
+}
+
+/** The files somebody sent as proof. Ours open through their case (each opening is audited); a web address opens in a new tab. */
+const Files = ({ urls, of }: { urls?: string[]; of: string }) => { const { CaseFile } = KIT; return <>{(urls ?? []).map((u, i) => u.startsWith('/media/') ? <div key={u}><CaseFile url={`/admin/case-files/${of}/${encodeURIComponent(u.slice(7))}`} label={`file ${i + 1}`} /></div>
+  : u.startsWith('https://') ? <div key={u}><a className="small" href={u} target="_blank" rel="noreferrer">Link {i + 1}</a></div> : null)}</>; };
+const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const JOB_TABS = [['pending_review', 'Waiting'], ['reported', 'Reported'], ['open', 'Open'], ['all', 'All']] as const;
+
+function Jobs() {
+  const { Card, Gate } = KIT; const [status, setStatus] = useState('pending_review'); const r = useApi<{ items: Job[] }>(`/admin/hiring/jobs?status=${status}`);
+  const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const decide = async (j: Job, decision: 'approve' | 'reject' | 'remove') => { setBusy(true); setMsg(''); try { await api(`/admin/hiring/jobs/${encodeURIComponent(j.id)}/review`, { method: 'POST', body: { decision, note: notes[j.id].trim() } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); r.reload(); } finally { setBusy(false); } };
+  return <Card title="Job posts" extra={<div className="tabs">{JOB_TABS.map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    <Gate rs={[r]}>{() => !r.data!.items.length ? <p className="muted small">Nothing here.</p> : <table className="tbl"><thead><tr><th>Job</th><th>Employer</th><th>Pay and type</th><th>Reports</th><th>Status</th><th>Decide</th></tr></thead><tbody>
+      {r.data!.items.map(j => { const ok = (notes[j.id] ?? '').trim().length >= 3 && !busy; const btn = (d: 'approve' | 'reject' | 'remove', l: string) => <button className={d === 'approve' ? 'btn sm' : 'btn sm ghost'} disabled={!ok} onClick={() => decide(j, d)}>{l}</button>;
+        return <tr key={j.id}><td><b>{j.title}</b><div className="small muted">{(j.description ?? '').slice(0, 240)}</div></td><td>{j.employer?.name ?? '—'}{j.employer?.verified ? ' ✓' : ''}</td>
+          <td className="small">{[j.salaryMin ? inr(j.salaryMin) + (j.salaryMax ? `–${inr(j.salaryMax)}` : '') : '', j.jobType, j.workMode, j.state].filter(Boolean).join(' · ')}</td>
+          <td className="small">{j.reportList?.length ? j.reportList.map((x, i) => <div key={i}>{x.reason}{x.details ? `: ${x.details}` : ''}</div>) : '—'}</td><td>{j.status.replace(/_/g, ' ')}<div className="small muted">{day(j.at)}</div></td>
+          <td><span className="row"><input aria-label={`Note for ${j.title}`} placeholder="Note (3–300)" maxLength={300} value={notes[j.id] ?? ''} onChange={e => setNotes({ ...notes, [j.id]: e.target.value })} />
+            {j.status !== 'open' ? btn('approve', 'Approve') : j.reportList?.length ? btn('approve', 'Keep it') : null}{j.status === 'pending_review' ? btn('reject', 'Reject') : null}{j.status === 'open' || j.status === 'paused' ? btn('remove', 'Remove') : null}</span></td></tr>; })}</tbody></table>}</Gate></Card>;
 }
 
 export function WorkDesk() {
@@ -42,7 +65,7 @@ export function WorkDesk() {
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title={`Organisations · ${orgs?.length ?? '…'}`} extra={tabs(os, setOs)}>
       <table className="tbl"><thead><tr><th>Organisation</th><th>Business</th><th>Members / seats</th><th>Asked</th><th>Status</th><th>Decide</th><th>Seats</th></tr></thead><tbody>
-        {(orgs ?? []).map(o => <tr key={o.orgId}><td>{o.name}</td><td>{o.businessStatus}</td><td>{o.members} / {o.seats ?? '—'}</td><td>{day(o.verification.at)}</td>
+        {(orgs ?? []).map(o => <tr key={o.orgId}><td>{o.name}<div className="small muted">{[o.legal?.legalName, o.legal?.address, ...['gstin', 'cin', 'udyam'].map(k => o.legal?.[k] ? `${k.toUpperCase()} ${o.legal[k]}` : '')].filter(Boolean).join(' · ')}</div><Files urls={o.verification.evidence} of={`org/${encodeURIComponent(o.orgId)}`} /></td><td>{o.businessStatus}</td><td>{o.members} / {o.seats ?? '—'}</td><td>{day(o.verification.at)}</td>
           <td><Pill tone={o.verification.status === 'verified' ? 'mint' : o.verification.status === 'rejected' ? 'coral' : 'amber'}>{o.verification.status ?? '—'}</Pill></td>
           <td>{o.verification.status === 'pending' ? <Decide busy={busy} onDecide={(d, note) => run(() => api(`/admin/orgs/${encodeURIComponent(o.orgId)}/verify`, { method: 'POST', body: { decision: d, note } }), `${o.name}: ${d}`)} /> : (o.verification.note ?? '')}</td>
           <td><span className="row"><input aria-label={`Seats for ${o.name}`} type="number" min={1} max={10000} value={seat[o.orgId] ?? ''} placeholder={String(o.seats ?? '')} onChange={e => setSeat({ ...seat, [o.orgId]: e.target.value })} />
@@ -53,7 +76,7 @@ export function WorkDesk() {
     </Card>
     <Card title={`Professional profiles · ${pros?.length ?? '…'}`} extra={tabs(ps, setPs)}>
       <table className="tbl"><thead><tr><th>Person</th><th>Headline</th><th>Skills</th><th>Asked</th><th>Status</th><th>Decide</th></tr></thead><tbody>
-        {(pros ?? []).map(p => <tr key={p.userId}><td>{p.name} <span className="muted small">{p.handle}</span></td><td>{p.headline ?? '—'}</td><td>{p.skills.join(', ') || '—'}</td><td>{day(p.at)}</td>
+        {(pros ?? []).map(p => <tr key={p.userId}><td>{p.name} <span className="muted small">{p.handle}</span></td><td>{p.headline ?? '—'}<Files urls={p.evidence} of={`person/${encodeURIComponent(p.userId)}`} /></td><td>{p.skills.join(', ') || '—'}</td><td>{day(p.at)}</td>
           <td><Pill tone={p.status === 'verified' ? 'mint' : p.status === 'rejected' ? 'coral' : 'amber'}>{p.status ?? '—'}</Pill></td>
           <td>{p.status === 'pending' ? <Decide busy={busy} onDecide={(d, note) => run(() => api(`/admin/pro-verifications/${encodeURIComponent(p.userId)}`, { method: 'POST', body: { decision: d, note } }), `${p.handle}: ${d}`)} /> : (p.note ?? '')}</td></tr>)}
         {pros && !pros.length ? <tr><td colSpan={6} className="muted small">Nothing here.</td></tr> : null}
@@ -71,5 +94,6 @@ export function WorkDesk() {
         {forms && !forms.length ? <tr><td colSpan={5} className="muted small">Nothing waiting.</td></tr> : null}
       </tbody></table>
     </Card>
+    <Jobs />
   </div>;
 }
