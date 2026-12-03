@@ -33,7 +33,7 @@ QUIET = {"hiddenVault", "vaultTap", "duressPin", "chatLock", "emergency_info", "
 LAYOUT, PREF = "ext_layout", "access_pref"
 ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "access_v2", "extensions", "addons.hush.safeArrival", "addons.hush.emergencyCard",
              "staff_scopes", "adNumbersFloor", "duressPin", "vaultTap", "screenProtection", "chatPrivacyMode", "chatSafety", "sealedGroups", "sealedOnly", "followRequests", "emailOldAddress",
-             "emergency_info", "location_consent", "aiLabels", "ai_abuse", "supportRules", "adworks.appeals"}
+             "emergency_info", "location_consent", "aiLabels", "ai_abuse", "ai_spam", "safetySignals", "safeCircle", "deviceBlock", "supportRules", "adworks.appeals"}
 ABOUT_PEOPLE = ("minAge", "audience", "regions", "notRegions", "cities", "notCities", "plans")
 
 

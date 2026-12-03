@@ -142,11 +142,12 @@ from sqlalchemy.exc import IntegrityError as _Integrity  # noqa: E402
 @app.exception_handler(_Integrity)
 async def _twice(req, exc):
     """Add-ons: a double tap makes the same row twice. The first is saved; the second gets 409 instead of 500. Anything else stays an error."""
-    if getattr(exc.orig, "sqlstate", None) != "23505" or not req.url.path.startswith(("/addons/", "/admin/addons/")): raise exc
+    if getattr(exc.orig, "sqlstate", None) != "23505" or not route_path(req.scope).startswith(("/addons/", "/admin/addons/")): raise exc
     import logging; logging.getLogger("vibeloop.addons").warning("saved twice at once: %s %s %s", req.method, getattr(req.scope.get("route"), "path", "?"),
                                                         getattr(getattr(exc.orig, "diag", None), "constraint_name", None))      # often the same one: a real fault, not double taps
     from fastapi.responses import JSONResponse as _J
     return _J({"detail": "That was sent twice at once. Please check it and try again if needed."}, status_code=409)
+from .route_path import route_path  # noqa: E402
 from .biz_access import BusinessAccessMiddleware  # noqa: E402
 app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware

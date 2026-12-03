@@ -659,6 +659,7 @@ for _f in ("handle", "name"):
 for _f in ("owner", "status"):   # Studio jobs (migration d6f8b0c2e4a5)
     event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_studiojob_{_f} ON kv ((value ->> '{_f}')) WHERE ns = 'studiojob'").execute_if(dialect="postgresql"))
 
+event.listen(Notice.__table__, "after_create", DDL("CREATE INDEX IF NOT EXISTS ix_notices_campaign ON notices ((params ->> 'campaign'), read) WHERE kind = 'campaign'").execute_if(dialect="postgresql"))   # campaigns.py
 # Rows of kv that belong to a person or a thing named inside the value: one partial index each, so one person's page never reads everybody's (kvutil.kv_by / kv_before).
 KV_BY = (("assistantConv", "user"), ("enq", "from"), ("enq", "to"), ("collab", "partner"), ("duet", "of"), ("scoped_code", "issuer"), ("gifs", "owner"), ("gifs", "media"),
          ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha"), ("leadinv", "form"), ("org_invite", "userId"))

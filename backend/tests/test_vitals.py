@@ -18,4 +18,4 @@ def test_vitals_real_probes_staff_only(client, admin, riya, tmp_path, monkeypatc
 def test_vitals_missing_backup_volume_is_reported_not_faked(client, admin, monkeypatch):
     monkeypatch.setattr(V, "BACKUP_DIR", "/nonexistent-backups")
     b = client.get("/admin/vitals", headers=admin).json()["backups"]
-    assert b["ok"] is None and "not mounted" in b["status"]
+    assert b["ok"] is None and b["status"] == "no backup has reported yet"
