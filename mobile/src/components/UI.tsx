@@ -1,4 +1,5 @@
 import { remarkFor } from '../lib/remarks';
+import { oneTimer } from '../lib/smallRules';
 import { cardLook, ambientFor, headerLook, avatarLook } from '../theme/designLook';
 import { design } from '../theme/designs';
 import { isDark } from '../theme/appearance';
@@ -241,13 +242,14 @@ export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 
   return (
     <Fx on={mo} kind="rise" trigger={msg} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
       <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={kind === 'ok' ? C.lime : '#fff'} />
-      <Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{msg}</Text>
+      <Text accessibilityLiveRegion="polite" style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{msg}</Text>
     </Fx>
   );
 }
 export function useToast() {
   const [t, setT] = React.useState<{ msg: string; kind: 'ok' | 'err' } | null>(null);
-  const show = (msg: string, kind: 'ok' | 'err' = 'ok') => { setT({ msg, kind }); setTimeout(() => setT(null), 2600); };
+  const later = React.useRef(oneTimer()).current;   // a second message stays its full time
+  const show = (msg: string, kind: 'ok' | 'err' = 'ok') => { setT({ msg, kind }); later(() => setT(null), 2600); };
   return { toast: <Toast msg={t?.msg ?? null} kind={t?.kind} />, show };
 }
 

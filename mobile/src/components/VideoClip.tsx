@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, AppState, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
+import { oneVoice } from '../lib/smallRules';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
 import { SlowZoom } from './SlowZoom';
@@ -29,16 +30,15 @@ export function CaptionView({ c }: { c: Caption }) {
 // seek: play/pause and a seek bar inside the trim, never on a `once` clip (a Zap can't be wound back). seekBottom: its distance from the bottom. ctlTop: top of the speaker button (64 without it).
 // frame: where the picture sits when the viewer can turn it (set from the first render: Android can only turn a textureView, and the kind can't change later).
 // active: false pauses the clip (off-screen pages), so two clips never play sound together.
-let voiceOwner: symbol | null = null; const voiceSubs = new Set<() => void>();
+const voice = oneVoice();
 function useLocalVoice(on: boolean) {
   const me = React.useRef(Symbol('clip')).current; const [, bump] = useState(0);
-  useEffect(() => { if (!on) return; const f = () => bump(x => x + 1); voiceSubs.add(f); return () => { voiceSubs.delete(f); if (voiceOwner === me) voiceOwner = null; }; }, [on, me]);
-  const set = (unmute: boolean) => { voiceOwner = unmute ? me : voiceOwner === me ? null : voiceOwner; voiceSubs.forEach(f => f()); };
-  return [voiceOwner !== me, set] as const;
+  useEffect(() => { if (!on) return; return voice.join(me, () => bump(x => x + 1)); }, [on, me]);
+  return [voice.muted(me), (unmute: boolean) => voice.set(me, unmute)] as const;
 }
 
 /** Opening a post from the feed: the card behind it must go quiet. */
-export const silenceFeed = () => { voiceOwner = null; voiceSubs.forEach(f => f()); };
+export const silenceFeed = voice.silence;
 
 export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd }: { /** the clip plays once and then says so (ads) */ onEnd?: () => void; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
   const [prefMuted, setPrefMuted] = useFlickMuted();
