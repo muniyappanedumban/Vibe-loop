@@ -48,3 +48,29 @@ def test_mix_switch_rights_and_render(client, riya, admin):
     assert j.status_code == 200, j.text
     s = wait(client, riya, j.json()["id"]); assert s["status"] == "done", s
     assert client.post("/cutroom/jobs", headers=riya, json={**body, "audio": {"mediaUrl": mine["url"]}, "music": {"mediaUrl": mine["url"]}}).status_code == 400
+
+
+def test_fades_and_own_volume():
+    assert cutroom.fades(0, 10) == ""
+    assert cutroom.fades(2, 10) == ",afade=t=in:d=2,afade=t=out:st=8:d=2"
+    assert cutroom.fades(5, 4) == ",afade=t=in:d=2.0,afade=t=out:st=2.0:d=2.0"      # short music: half each
+    assert cutroom.fades(2, None) == ",afade=t=in:d=2"
+    g = ";".join(cutroom.mix_graph("[ac]", 2, (0.5, 0), None, True, True, cutroom.fades(2, 10), 0.3)[0])
+    assert "volume=0.5,afade=t=in" in g and "[ac]volume=0.3[own]" in g and "[own][mu]amix=inputs=2:duration=first" in g
+
+def level(path, at, sec):
+    out = subprocess.run([FF, "-hide_banner", "-ss", str(at), "-t", str(sec), "-i", path, "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(out.split("mean_volume:")[1].split("dB")[0])
+
+@pytest.mark.skipif(not FF, reason="ffmpeg not installed")
+def test_short_music_never_cuts_the_video_and_fades(client, riya, admin, tmp_path):
+    """The video keeps its whole length when only a short sound is kept, and the music is softer at its start."""
+    vids = []
+    for i in range(2):
+        p = tmp_path / f"{i}.mp4"; p.write_bytes(clip(4, False)); vids.append(str(p))
+    song = str(tmp_path / "s.m4a"); subprocess.run([FF, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=5", "-c:a", "aac", song], check=True)
+    ins = [(v, 0.0, 4.0, False) for v in vids]
+    for mix, audio_ in (({"music": {"path": song, "volume": 1.0, "startSec": 0}, "voice": None, "keepOriginal": False, "duck": True, "fade": cutroom.fades(2, 5)}, None), (None, (song, 1.0, False))):
+        out = str(tmp_path / "o.mp4"); subprocess.run(cutroom.build_cmd(ins, out, 1.0, audio_, mix), check=True, timeout=120)
+        assert 7.5 < cutroom.seconds(out) < 8.6
+        if mix: assert level(out, 0, 0.3) < level(out, 2.2, 0.3) - 6
