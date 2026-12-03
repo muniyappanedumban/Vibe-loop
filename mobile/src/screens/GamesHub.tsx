@@ -8,6 +8,7 @@ import { Screen, Header, Card, Btn, Toggle, Chip } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { Fx, useMotion } from '../lib/motion';
 import { gamesOn } from '../lib/games';
 import { tabAlias } from '../lib/tabs';
 import { mineNow, tookOne, tookRegistry } from '../lib/myGames';
@@ -18,6 +19,7 @@ type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?:
 /** Which screen plays a game on this phone today (only the built ones). */
 export const LOCAL_ROUTE: Record<string, string> = { badminton: 'GameBadminton', volleyball: 'GameVolleyball', tictactoe: 'GameGrid', memory: 'GameMemory', schoolquiz: 'GameQuiz', dotsboxes: 'GameDots', snakeladder: 'GameSnakes', reaction: 'GameReaction', colorsequence: 'GameColours', maze: 'GameMaze', pallanguzhi: 'GamePallanguzhi', thisorthat: 'GameThisOrThat', emojimystery: 'GameEmoji', riddles: 'GameRiddles', quizduel: 'GameDuel', gillidanda: 'GameGilli', lattu: 'GameLattu', paperplane: 'GamePlane', fivestones: 'GameFiveStones', nondi: 'GameNondi', kancha: 'GameKancha', carromtarget: 'GameCarromTarget', pocketcarrom: 'GamePocketCarrom', paperboat: 'GameBoat', ashtachamma: 'GameAshta', chowkabara: 'GameChowka', kabaddi: 'GameKabaddi', khokho: 'GameKhoKho', lagori: 'GameLagori', antakshari: 'GameAntakshari', drawguess: 'GameDraw', wordchain: 'GameWordChain', ludo: 'GameLudo', mokshapatam: 'GameSnakes', carrom: 'GameCarrom', chess: 'GameChess', cricket: 'GameCricket', football: 'GameFootball' };   // R79: Gilli-Danda (gillidanda2) and Kabaddi hidden: screens kept, no entry
 export function GamesHub({ navigation }: any) {
+  const moEnter = useMotion('both.r132_screen_gaming_section_enter');   // R132 (OFF until the admin)
   const on = useConfig(x => gamesOn(x.cfg.features)); const [reg, setReg] = useState<Reg[] | null>(null); const [group, setGroup] = useState<Group | 'all'>('all');
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { const rows = (Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden); tookRegistry(rows); setReg(rows.map((g: Reg) => mineNow(g, useConfig.getState().cfg.features as any))); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
@@ -27,7 +29,7 @@ export function GamesHub({ navigation }: any) {
   // Only what the admin allows is listed (the server's `open` already includes the person's own switch; their switch stays visible to turn back on).
   const list = (reg ?? []).filter(g => g.open || (g.mine === false && g.admin)).filter(g => group === 'all' || g.group === group);
   return <Screen><View testID="games-hub">
-    <Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} />
+    <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} /></Fx>
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
       <Chip label={$t("app.screens.GamesHub.all", "All")} active={group === 'all'} onPress={() => setGroup('all')} />

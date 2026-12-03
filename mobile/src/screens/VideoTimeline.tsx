@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, Share } from 'react-native';
 import { Screen, Header, Btn, Field, Chip } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
+import { Fx, useMotion } from '../lib/motion';
 import { useConfig } from '../lib/config';
 import { TRACKS, TRACK_NAMES, hNew, add, move, resize, setHidden, setLocked, duplicate, remove, restore, undo, redo, onTrack, type Hist, type Track, type El } from '../lib/timeline';
 import { parse, apply } from '../lib/editCommands';
@@ -14,6 +15,7 @@ import { toSrt, toVtt } from '../lib/subtitles';
 const SEC = 24;   // pixels per second on the axis
 const COL: Record<Track, string> = { video: '#5B6B82', voice: '#2A9D8F', captions: '#E07A2F', translation: '#9D7CD8', motion: '#4A78D0', broll: '#7E5BC2', music: '#3E9A6E', sfx: '#C2577A', animation: '#9A7D62', overlay: '#6F7F95' };
 export function VideoTimeline({ route }: any) {
+  const moEnter = useMotion('both.r132_screen_video_editor_enter');   // R132 (OFF until the admin)
   const on = useConfig(x => x.cfg.features.videoTimeline === true); const mode: 'hush' | 'glow' = route?.params?.mode === 'hush' ? 'hush' : 'glow';
   const [h, setH] = useState<Hist>(() => hNew(Number(route?.params?.duration) || 20, route?.params?.els ?? []));
   const [sel, setSel] = useState<string | null>(null); const [cmd, setCmd] = useState(''); const [said, setSaid] = useState(''); const [out, setOut] = useState<string | null>(null);
@@ -22,7 +24,7 @@ export function VideoTimeline({ route }: any) {
   const addOn = (t: Track) => { const n = add(h, { track: t, start: 0, end: Math.min(3, h.now.duration), label: TRACK_NAMES[t] }); setH(n); setSel(n.now.els[n.now.els.length - 1].id); };
   const cues = () => onTrack(h.now, 'captions').filter(x => !x.hidden).map(x => ({ start: x.start, end: x.end, text: String(x.data?.text ?? x.label) }));
   return <Screen><View testID="video-timeline">
-    <Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} sub={`${Math.round(h.now.duration)} s · ${mode === 'hush' ? 'Hush: private, your own media only' : 'Glow'} · tap an item to edit`} />
+    <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} sub={`${Math.round(h.now.duration)} s · ${mode === 'hush' ? 'Hush: private, your own media only' : 'Glow'} · tap an item to edit`} /></Fx>
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.undo", "Undo")} disabled={!h.past.length} onPress={() => setH(undo(h))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.redo", "Redo")} disabled={!h.future.length} onPress={() => setH(redo(h))} /></View>
     <ScrollView horizontal testID="video-timeline-board" style={{ marginBottom: S.md }}><View>
       <View style={{ flexDirection: 'row', marginLeft: 92 }}>{Array.from({ length: Math.ceil(h.now.duration / 5) + 1 }, (_, i) => <Text key={i} style={{ width: 5 * SEC, fontSize: 10, color: C.inkSoft }}>{i * 5}s</Text>)}</View>
