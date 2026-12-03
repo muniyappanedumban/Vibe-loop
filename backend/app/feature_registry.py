@@ -67,6 +67,7 @@ NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthi
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
 META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
+META["relatedPosts"] = ("glow", "vibeloop2", "normal", [])
 META["contactMatch"] = ("core", "vibeloop2", "normal", [])
 META["passkeys"] = ("core", "vibeloop2", "normal", [])
 META["imageAlt"] = ("glow", "vibeloop2", "normal", [])
