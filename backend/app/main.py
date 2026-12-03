@@ -1170,6 +1170,7 @@ from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-0
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
 from . import interactions as _interactions; app.include_router(_interactions.router)  # R44 items 6–7: switches (ON) + per-Drop off (OFF) + postDefaults
 from . import screen_protect; app.include_router(screen_protect.router)  # R44 item 3 screenshot protection per mode (off by default)
+from . import comfort_sync; app.include_router(comfort_sync.router)  # curated P19 accessibility choices follow the person (features.comfortSync OFF)
 from . import chat_privacy; app.include_router(chat_privacy.router)  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds
 from . import public_groups; app.include_router(public_groups.router)  # R44 item 2 public groups (features.publicGroups OFF): discover, join, bans
 from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / R51 games in chats (features.chatGames OFF)

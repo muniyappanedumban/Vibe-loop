@@ -33,7 +33,7 @@ export function BlinkReplyBar({ id, to, text, onSent, onBusy }: { id: string; to
     style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }}><ChatIcon name={icon} size={19} color={on ? '#0B1F24' : '#fff'} /></Pressable>;
   return <View style={{ marginBottom: 8 }}>
     {tpl ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>{TEMPLATES.map(([k, l]) =>
-      <Pressable key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
+      <Pressable accessibilityRole="button" key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       {btn('camera', 'Photo or video', media)}{btn('clip', 'File', file)}
       {btn('mic', voice.on ? 'Stop and send voice note' : 'Record a voice note', () => (voice.on ? voice.stop(true) : may().then(() => voice.start()).catch(e => onSent(e.message))), voice.on)}

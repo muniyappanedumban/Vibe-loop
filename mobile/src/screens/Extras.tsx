@@ -25,6 +25,8 @@ import { DesignPicker } from '../components/DesignPicker';
 import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
+import { comfortChanged } from '../lib/comfortSync';
+import { ComfortSyncRow } from '../components/ComfortSyncRow';
 import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
@@ -268,7 +270,7 @@ function AppearanceCard() {
 /** EM-18-022 / 024: bigger text and high contrast (applied at start-up like Dark; the app restarts once). */
 function AccessibilityCard() {
   const [a, setA] = useState(a11yPrefs());
-  const save = (n: typeof a) => { setA(n); setA11y(n); };
+  const save = (n: typeof a) => { setA(n); comfortChanged({ ...(n.text !== a.text ? { text: n.text } : {}), ...(n.contrast !== a.contrast ? { contrast: n.contrast } : {}) }).then(() => setA11y(n)); };
   return (
     <Card style={{ marginBottom: 12 }}>
       <Text style={T.h3}>{$t("app.screens.Extras.text_and_contrast", "Text and contrast")}</Text>
@@ -277,6 +279,7 @@ function AccessibilityCard() {
         onChange={(v: string) => save({ ...a, text: v as any })} />
       <View style={{ marginTop: 10 }}><Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
       <ComfortToggles />
+      <ComfortSyncRow />
     </Card>
   );
 }

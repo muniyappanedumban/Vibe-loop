@@ -2,19 +2,20 @@
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { CBtn, CCard, CHeader, CRow, CScreen, CToggle, ct } from '../ui';
+import { CBtn, CCard, CChip, CHeader, CRow, CScreen, CToggle, ct } from '../ui';
 import { CC } from '../theme';
 import { S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useChat, uname } from '../useChat';
 import { useShown } from '../vault';
 import { useSocial } from '../../store/useSocial';
-import { actions, actionsOffered, brief, briefOffered } from '../catchUpRules';
+import { actions, actionsOffered, brief, briefOffered, DIGEST_HOURS, digestOffered } from '../catchUpRules';
+import { mayRemind } from '../importantDigest';
 import { useCatchUp, useMine } from '../catchUpStore';
 
 /** One row for the chat list; nothing unless an admin switch is on. */
 export function CatchUpRow({ navigation }: any) {
-  const on = useConfig(s => briefOffered(s.cfg.features) || actionsOffered(s.cfg.features));
+  const on = useConfig(s => briefOffered(s.cfg.features) || actionsOffered(s.cfg.features) || digestOffered(s.cfg.features));
   return on ? <CRow icon="chats" title={$t("app.chat.screens.HushCatchUp.catch_up", "Catch up")} sub={$t("app.chat.screens.HushCatchUp.unread_chats_and_things_people_asked_you", "Unread chats and things people asked you")} onPress={() => navigation.navigate('HushCatchUp')} /> : null;
 }
 export function HushCatchUp({ navigation }: any) {
@@ -26,13 +27,18 @@ export function HushCatchUp({ navigation }: any) {
   const b = useMemo(() => (showBrief ? brief(convs, msgs, shown, handle, blocked, Date.now()) : []), [showBrief, convs, msgs, shown, handle, blocked, tick]);
   const a = useMemo(() => (showActs ? actions(convs, msgs, shown, handle, mine.done, blocked, Date.now()) : []), [showActs, convs, msgs, shown, handle, mine.done, blocked, tick]);
   const who = (convId: string, from: string) => convs.find(c => c.id === convId)?.members.find(m => m.id === from)?.name ?? uname(from, friends);
+  const [no, setNo] = useState(false); const remind = async (h: number | undefined) => { const ok = h === undefined || await mayRemind(); setNo(!ok); if (ok) set({ digest: h }); };
   const open = (id: string) => navigation.navigate('ChatRoom', { id });
   return (
     <CScreen><CHeader title={$t("app.chat.screens.HushCatchUp.catch_up", "Catch up")} sub={$t("app.chat.screens.HushCatchUp.made_on_this_phone_nothing_is_sent", "Made on this phone. Nothing is sent.")} />
       {briefOffered(f) ? <CRow icon="chats" title={$t("app.chat.screens.HushCatchUp.unread_catch_up", "Unread catch-up")} sub={$t("app.chat.screens.HushCatchUp.up_to_three_messages_from_each_unread_ch", "Up to three messages from each unread chat")} right={<CToggle label={$t("app.chat.screens.HushCatchUp.unread_catch_up", "Unread catch-up")} value={mine.brief} onChange={v => set({ brief: v })} />} /> : null}
       {actionsOffered(f) ? <CRow icon="poll" title={$t("app.chat.screens.HushCatchUp.asked_of_you", "Asked of you")} sub={$t("app.chat.screens.HushCatchUp.finds_words_like_please_and_can_you_it_ca", "Finds words like “please” and “can you”. It can miss some.")} right={<CToggle label={$t("app.chat.screens.HushCatchUp.asked_of_you", "Asked of you")} value={mine.actions} onChange={v => set({ actions: v })} />} /> : null}
+      {digestOffered(f) ? <View style={{ marginTop: S.sm }}><Text style={ct.h3}>{$t("app.chat.screens.HushCatchUp.daily_reminder", "Daily reminder")}</Text>
+        <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.daily_reminder_why", "When unread messages may need an answer. It shows no names or words, and it only knows messages that were on this phone when you last left the app.")}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><CChip label={$t("app.chat.screens.HushCatchUp.off", "Off")} active={mine.digest === undefined} onPress={() => remind(undefined)} />{DIGEST_HOURS.map(h => <CChip key={h} label={`${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`} active={mine.digest === h} onPress={() => remind(h)} />)}</View>
+        {no ? <Text accessibilityRole="alert" style={ct.small}>{$t("app.chat.screens.HushCatchUp.reminders_blocked", "This phone doesn’t let VibeLoop show notifications. Turn them on in the phone’s settings first.")}</Text> : null}</View> : null}
       {showActs ? <View style={{ marginTop: S.lg }}><Text style={ct.h3}>{$t("app.chat.screens.HushCatchUp.asked_of_you", "Asked of you")}</Text>
-        {a.length ? a.map(x => <CCard key={x.id} style={{ marginTop: S.sm }} onPress={() => open(x.convId)}>
+        {a.length ? a.map(x => <CCard holds key={x.id} style={{ marginTop: S.sm }} onPress={() => open(x.convId)}>
           <Text style={ct.small}>{who(x.convId, x.from)} · {x.title}</Text><Text style={[ct.small, { color: CC.ink }]} numberOfLines={3}>{x.text}</Text>
           <CBtn small kind="ghost" title={$t("app.chat.screens.HushCatchUp.done", "Done")} onPress={() => set({ done: [...mine.done, x.id] })} style={{ alignSelf: 'flex-start' }} />
         </CCard>) : <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.nothing_found_in_the_last_14_days", "Nothing found in the last 14 days.")}</Text>}</View> : null}

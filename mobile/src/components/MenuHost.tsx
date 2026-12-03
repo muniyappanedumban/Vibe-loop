@@ -4,6 +4,7 @@
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
+import { HOLDS } from '../lib/holds';
 import { View, Text, Pressable, Modal, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
@@ -32,7 +33,7 @@ export function MenuHost({ navigate }: { navigate: (route: string) => void }) {
         <Icon name={(f.icon as any) ?? 'plus'} size={24} color="#fff" />
       </Pressable>
       <MoModal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
+        <Pressable {...HOLDS} onAccessibilityEscape={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
           <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: S.lg }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{f.label ?? 'Quick actions'}</Text>
             {quick.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
@@ -63,8 +64,8 @@ export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unre
     {top.map(it => <IconBtn key={it.key} name={(it.icon as any) ?? 'spark'} label={label(strings, 'top', it)} size={40} badge={it.route === 'Notifications' ? unread || undefined : undefined} onPress={() => go(it)} />)}
     {side.length ? <IconBtn name="more" label={$t("app.components.MenuHost.menu", "Menu")} size={40} onPress={() => setDrawer(true)} /> : null}
     <MoModal transparent visible={drawer} animationType="fade" onRequestClose={() => setDrawer(false)}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', flexDirection: 'row', justifyContent: 'flex-end' }} onPress={() => setDrawer(false)} accessibilityLabel={$t("app.components.MenuHost.close_menu", "Close menu")}>
-        <Pressable style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: 56, paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>
+      <Pressable {...HOLDS} onAccessibilityEscape={() => setDrawer(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', flexDirection: 'row', justifyContent: 'flex-end' }} onPress={() => setDrawer(false)} accessibilityLabel={$t("app.components.MenuHost.close_menu", "Close menu")}>
+        <Pressable {...HOLDS} style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: 56, paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>
           <Text style={[T.h3, { marginBottom: 8 }]} accessibilityRole="header">{$t("app.components.MenuHost.menu", "Menu")}</Text>
           {side.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
             <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}>{label(strings, 'drawer', it)}</Text></Pressable>)}

@@ -823,6 +823,9 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
     from . import private_chats as PCx  # CAT10K M028: locked chats stay out of search unless unlocked
     inc = PCx.search_locked(db, u, x_private_unlock)
     mine = [c.id for c in my_convs(db, u) if inc or not PCx.is_locked(db, u, c)]
+    from .realtime import feature as _feature
+    if convId is None and _feature(db, u, "chatLock") and not (PCx.active(db, u) and inc):   # a chat locked in the app is searched from inside it
+        ok = set(mine); mine = [c.id for c in my_convs(db, u) if c.id in ok and not my_state(c, u.id).get("locked")]
     if convId is not None:
         if convId not in mine: raise HTTPException(404, "Chat not found")
         mine = [convId]

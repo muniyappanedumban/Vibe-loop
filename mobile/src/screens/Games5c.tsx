@@ -101,7 +101,7 @@ export function GameDraw() {
   const cell = 20;
   return <Screen><View testID="game-drawguess"><Header title={$t("app.screens.Games5c.draw_guess", "Draw & Guess")} sub={show ? `Drawer: draw “${word}” — then hide it` : 'Guessers: what is it?'} />
     <View testID="game-drawguess-board" style={{ flexDirection: 'row', flexWrap: 'wrap', width: cell * 16, alignSelf: 'center', marginVertical: S.md, borderWidth: 1, borderColor: C.line }}>
-      {p.on.map((v, i) => <Pressable key={i} accessibilityLabel={`Cell ${i + 1}`} disabled={!show} onPress={() => setP(pixToggle(p, i))} style={{ width: cell, height: cell, backgroundColor: v ? C.ink : C.surface }} />)}
+      {p.on.map((v, i) => <Pressable accessibilityRole="button" key={i} accessibilityLabel={`Cell ${i + 1}`} disabled={!show} onPress={() => setP(pixToggle(p, i))} style={{ width: cell, height: cell, backgroundColor: v ? C.ink : C.surface }} />)}
     </View>
     {show ? <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small kind="ghost" title={$t("app.screens.Games5c.clear", "Clear")} onPress={() => setP(pixClear(p))} /><Btn small title={$t("app.screens.Games5c.hide_the_word_and_pass", "Hide the word and pass")} onPress={() => setShow(false)} /></View>
       : <><Field value={g} onChangeText={setG} placeholder={$t("app.screens.Games5c.your_guess", "Your guess")} maxLength={30} /><Btn title={$t("app.screens.Games5c.guess", "Guess")} disabled={!g.trim()} onPress={() => { setMsg(isRight(g, word) ? `Right! It was ${word}` : 'Not yet — try again'); setG(''); }} />

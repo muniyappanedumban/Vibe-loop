@@ -25,10 +25,13 @@ import { useConfig as useCfgGate, versionLt } from './src/lib/config';
 import { refresh } from './src/lib/sync';
 import { startUsageReporter } from './src/lib/usage';
 import { startWellbeingNudges } from './src/lib/wellbeingNudge';
+import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
+import { HushLock } from './src/components/HushLock';
+import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
@@ -74,7 +77,8 @@ import { BoostCreate, Boosts, BoostDetail } from './src/screens/Boost';
 import { GuardianConsent, Nominee } from './src/screens/Dpdp';
 import { Emoji, Growth, Trust, SettingsHub } from './src/screens/Extras';
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
-import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, LockGate, ChatDecisions } from './src/chat/screens/Chats';
+import { startImportantDigest } from './src/chat/importantDigest';
+import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions } from './src/chat/screens/Chats';
 import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
 import { CallScreen, CallLog, LiveCamera, SnapView, FollowRequests, needs, startParity } from './src/chat/screens/Parity';
@@ -176,13 +180,12 @@ function SocialTabs() {
     </View>
   );
 }
-function ChatTabs() {
+const ChatTabs = () => <HushLock><ChatTabsOpen /></HushLock>;   // the person's Lock Hush setting
+function ChatTabsOpen() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
   useEffect(() => { chat.loadAll().catch(() => {}); const t = setInterval(() => { chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
-  const lockOn = useHushPrefs(s => s.prefs.chatLock); const [unlocked, setUnlocked] = useState(false);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
-  if (lockOn && !unlocked) return <LockGate title="Hush" onOpen={() => setUnlocked(true)} />;  // Hush app-level chat lock
   return (
     <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
@@ -197,6 +200,9 @@ export default function App() {
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
   useEffect(() => () => linkSub.current?.remove(), []);
+  useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
+  useEffect(() => startFocusRing(), []);   // 045 (features.focusRing, OFF)
+  useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
     Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {

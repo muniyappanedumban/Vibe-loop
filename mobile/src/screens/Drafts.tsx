@@ -23,7 +23,7 @@ export function Drafts({ navigation }: any) {
       <Header title={$t("app.screens.Drafts.drafts", "Drafts")} sub={d ? `${d.items.length} of ${d.max} · synced across your devices` : 'Loading…'} />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       {d?.items.map(x => (
-        <Card key={x.id} onPress={() => navigation.navigate('NewPost', { draftId: x.id, mode: x.kind })} style={{ marginBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Card holds key={x.id} onPress={() => navigation.navigate('NewPost', { draftId: x.id, mode: x.kind })} style={{ marginBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}><Tag label={KIND[x.kind] ?? x.kind} />{x.body?.pollQ ? <Tag label={$t("app.screens.Drafts.poll", "POLL")} color={C.ink} bg={C.line} /> : null}</View>
             <Text style={T.h3} numberOfLines={2}>{x.title || x.body?.pollQ || 'Untitled draft'}</Text>

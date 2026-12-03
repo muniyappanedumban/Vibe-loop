@@ -1,0 +1,10 @@
+// Curated 034: the daily reminder about unread messages says nothing about them, and needs both switches.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { anyImportant, brief, cleanMine, digestOffered, nextAt } from '../src/chat/catchUpRules';
+const src = (p: string) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+const now = new Date(2026, 11, 3, 10).getTime(); const conv = (o = {}) => ({ id: 'a', title: 'A', group: false, unread: 1, locked: false, request: false, ...o }); const msg = (text: string) => ({ id: 'm', from: 'p', kind: 'text', text, at: now - 1 });
+const has = (c: any, t: string, shown = true) => anyImportant(brief([c], { a: [msg(t)] } as any, () => shown, '@me', [], now));
+test('only unread messages that ask for something or name you; never from a locked or vault chat', () => { assert.equal(has(conv(), 'please call'), true); assert.equal(has(conv(), 'hi @me'), true); assert.equal(has(conv(), 'ok'), false); assert.equal(has(conv({ locked: true }), 'please call'), false); assert.equal(has(conv(), 'please call', false), false); assert.equal(has(conv({ unread: 0 }), 'please call'), false); });
+test('the next chosen hour, today or tomorrow', () => { assert.equal(nextAt(13, now).getTime(), new Date(2026, 11, 3, 13).getTime()); for (const h of [9, 10]) assert.equal(nextAt(h, now).getTime(), new Date(2026, 11, 4, h).getTime()); });
+test('off until chosen; only the offered hours; the admin switch is OFF by default', () => { assert.equal(cleanMine({}).digest, undefined); assert.equal(cleanMine({ digest: 3 }).digest, undefined); assert.equal(cleanMine({ digest: 9 }).digest, 9); for (const f of [null, {}, { importantDigest: 1 }]) assert.equal(digestOffered(f as any), false); assert.match(src('../../backend/app/config_resolver.py'), /\["importantDigest"\] = False/); });
+test('the reminder holds fixed words, and nothing is sent', () => { const s = src('chat/importantDigest.ts'); assert.match(s, /body: \$t\("app\.chat\.importantDigest\.body", "Some messages may need an answer\."\)/); assert.doesNotMatch(s, /call\(|fetch\(/); });

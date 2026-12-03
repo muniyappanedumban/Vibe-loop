@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** The address this phone gets its notifications at: kept on the phone only, to tell whose a tapped one is (restacked from 05777c3c for vibeloop5; server 05fce019 sends data.for). */
 const OWN = 'vibeloop.pushToken';
-const ownToken = (): Promise<string | null> => AsyncStorage.getItem(OWN).catch(() => null);
+export const ownToken = (): Promise<string | null> => AsyncStorage.getItem(OWN).catch(() => null);
 
 export type PushState = { ok: boolean; message: string };
 // Android channels = server push categories (backend/app/push.py CATEGORY); users can tune each one in system settings too.

@@ -15,6 +15,7 @@ import { mayGoPlain } from '../chat/sealGate';
 import { useChat, chat } from '../chat/useChat';
 import { useFeature } from '../lib/config';
 import { useShown } from '../chat/vault';
+import { HushLockInline } from '../components/HushLock';
 
 type Period = 'all' | 'year' | 'month';
 type Reel = any;
@@ -145,8 +146,10 @@ export function LifeReel({ navigation, route }: any) {
           {shared ? (<>
             <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.LifeReel.shared_for_90_days", "Shared for 90 days ·")} {aud === 'link' ? 'anyone signed in with the link can open it' : 'your friends can open it'}.</Text>
             <Text style={[T.tiny, { marginTop: 12, marginBottom: 4 }]}>{$t("app.screens.LifeReel.send_to_a_friend", "SEND TO A FRIEND")}</Text>
+            <HushLockInline>
             {convs.filter(c => shown(c.id) && !c.request).slice(0, 8).map(c => <Row key={c.id} icon="chat" title={c.title} onPress={() => send(c.id)} right={<Icon name="send" size={16} color={C.violet} />} />)}
             {!convs.length ? <Text style={T.small}>{$t("app.screens.LifeReel.open_hush_once_to_load_your_chats", "Open Hush once to load your chats.")}</Text> : null}
+            </HushLockInline>
           </>) : null}
         </Card> : null}
       </>) : d && sharedId ? <Btn title={busy ? 'Working…' : 'Download PDF'} kind="ghost" icon="download" disabled={busy} style={{ marginTop: S.lg }} onPress={pdf} /> : null}

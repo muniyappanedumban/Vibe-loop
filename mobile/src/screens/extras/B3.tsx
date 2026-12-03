@@ -200,7 +200,7 @@ export function GoalLadder() {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.h3}>{g.title}</Text>{g.complete ? <Tag label={$t("app.screens.extras.B3.done", "DONE")} color={C.ink} bg={C.lime} /> : null}</View>
     {!g.mine ? <Text style={T.small}>{name(g.user)}</Text> : null}
     <Bar pct={g.total ? (100 * g.done) / g.total : 0} /><Text style={[T.tiny, { marginTop: 4 }]}>{g.done}/{g.total} {$t("app.screens.extras.B3.milestones", "MILESTONES ·")} {g.cheers} {$t("app.screens.extras.B3.cheers", "CHEERS")}</Text>
-    {g.steps.map(s => <Pressable key={s.id} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: 4 }}>
+    {g.steps.map(s => <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: 4 }}>
       <Text style={[T.body, { textDecorationLine: s.done ? 'line-through' : 'none' }]}>{s.done ? '✓' : '☐'} {s.text}</Text></Pressable>)}
     {g.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B3.remove", "Remove")} onPress={() => run(() => call('DELETE', `/addons/b3/goals/${g.id}`), 'Removed', reload)} />
       : <Btn small kind={g.cheered ? 'ghost' : 'prism'} icon="flame" title={g.cheered ? 'Cheered' : 'Cheer'} onPress={() => run(() => call('POST', `/addons/b3/goals/${g.id}/cheer`), undefined, reload)} />}
@@ -230,7 +230,7 @@ export function WishShelf() {
   const add = () => run(() => call('POST', '/addons/b3/wishes', { title: title.trim(), link: link.trim() || null, note: note.trim() }), 'Added to your shelf', () => { setTitle(''); setLink(''); setNote(''); reload(); });
   const Item = ({ w, children }: { w: W; children?: React.ReactNode }) => <Card style={{ marginBottom: S.sm }}>
     <Text style={T.h3}>{w.title}</Text>{w.note ? <Text style={T.small}>{w.note}</Text> : null}
-    {w.link ? <Pressable onPress={() => Linking.openURL(w.link!)}><Text style={[T.small, { color: C.violet, marginTop: 4 }]} numberOfLines={1}>{w.link}</Text></Pressable> : null}{children}
+    {w.link ? <Pressable accessibilityRole="link" onPress={() => Linking.openURL(w.link!)}><Text style={[T.small, { color: C.violet, marginTop: 4 }]} numberOfLines={1}>{w.link}</Text></Pressable> : null}{children}
   </Card>;
   if (of) return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.wish_shelf", "Wish Shelf")} sub={f ? `${name(f.owner)}’s shelf · claims stay secret` : 'Loading…'} />
