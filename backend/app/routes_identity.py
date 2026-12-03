@@ -385,7 +385,7 @@ def admin_otp(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 def admin_identity(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .pii import on as _pii_on
     key = M.User.email_bidx if _pii_on(db) else M.User.email     # R113: grouped by the blind index once encrypted
-    per = db.execute(select(func.min(M.User.email), func.count()).group_by(key).order_by(func.count().desc()).limit(100)).all()
+    z = db.info.get("staff_zones"); per = db.execute(select(func.min(M.User.email), func.count()).where(M.User.state.in_(z) if z else M.User.id.is_not(None)).group_by(key).order_by(func.count().desc()).limit(100)).all()
     hc = db.scalars(select(M.HandleChange).order_by(M.HandleChange.at.desc()).limit(100)).all()
     return {"accountsPerEmail": [{"email": mask_email(e), "count": n} for e, n in per],
             "handleChanges": [{"id": h.id, "userId": h.user_id, "old": h.old, "new": h.new, "at": h.at} for h in hc],

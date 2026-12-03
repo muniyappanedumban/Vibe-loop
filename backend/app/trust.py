@@ -486,7 +486,8 @@ def staff_docs(user: str, status: str | None = None, a: M.User = Depends(STAFF),
     if status: q = q.where(TrustDoc.status == status)
     rows = db.scalars(q.order_by(TrustDoc.at.desc()).limit(50)).all()
     bidx = [d.number_bidx for d in rows if d.number_bidx]
-    counts = dict(db.execute(select(TrustDoc.number_bidx, func.count(func.distinct(TrustDoc.user_id))).where(TrustDoc.number_bidx.in_(bidx), TrustDoc.status != "withdrawn").group_by(TrustDoc.number_bidx)).all()) if bidx else {}
+    counts = dict(db.execute(select(TrustDoc.number_bidx, func.count(func.distinct(TrustDoc.user_id))).where(TrustDoc.number_bidx.in_(bidx), TrustDoc.status != "withdrawn").group_by(TrustDoc.number_bidx),
+                             execution_options={"everywhere": True}).all()) if bidx else {}      # a count only: the same document used in another state is a sign of fraud
     return [_staff_doc(d, max(0, counts.get(d.number_bidx, 1) - 1)) for d in rows]
 
 class ReasonIn(BaseModel): reason: str = Field(min_length=10, max_length=300)

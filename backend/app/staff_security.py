@@ -171,7 +171,7 @@ def narrow(db: Session, zones: list[str]) -> None:
 
 @event.listens_for(Session, "do_orm_execute")
 def _only_near(st):
-    if (near := st.session.info.get("staff_near")) and st.is_select and not st.is_column_load and not st.is_relationship_load: st.statement = st.statement.options(*near)
+    if (near := st.session.info.get("staff_near")) and not st.execution_options.get("everywhere") and st.is_select and not st.is_column_load and not st.is_relationship_load: st.statement = st.statement.options(*near)
 
 def report_in_zones(zones: list[str]):
     """Reports about a person, or a post by a person, in these zones. Any other target has no known place and is left to staff without a limit."""
@@ -213,6 +213,7 @@ def enforce_staff(db: Session, u: M.User, request: Request):
         raise HTTPException(403, NOT_HERE)
     if sc["zones"] and request.method in ("GET", "HEAD") and not may_read(request, route_path(request.scope)): raise HTTPException(403, NOT_HERE)
     if sc["zones"]:
+        db.info["staff_zones"] = sc["zones"]
         for who in people_named(db, request, route_path(request.scope)) - {u.id}:
             if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")
         if request.method in ("GET", "HEAD"): narrow(db, sc["zones"])      # after the questions above: they must see the other people's records

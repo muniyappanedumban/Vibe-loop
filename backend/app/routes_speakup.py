@@ -92,6 +92,10 @@ def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
         r = db.get(M.User, t.reporter_id)
         d["reporter"] = {"id": r.id, "handle": r.handle, "name": r.name} if r else None
         d["history"] = t.history or []; d["target"] = target_info(db, t)
+        if (z := db.info.get("staff_zones")) and t.target_id and t.target_type != "none":      # staff with a state limit: never the words or name of somebody who lives elsewhere (or whose place isn't known)
+            from .staff_security import outside_zones
+            who = (d["target"] or {}).get("userId")
+            if not who or outside_zones(db, z, who): d["target"], d["targetId"] = {"label": "Somebody in another state"}, None
     return d
 
 def post_note(p: M.Post) -> dict:
