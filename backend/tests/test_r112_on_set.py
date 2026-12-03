@@ -1,4 +1,4 @@
-"""R112 (owner, 4 Dec: "switch on what's ready"): exactly this set is ON in the code defaults, staff can still switch each OFF,
+"""R112 (our recommended list; the owner asked for it on 2 Dec 2026 and confirms it before any deploy): exactly this set is ON in the code defaults, staff can still switch each OFF,
 the designs can be picked but nobody's look changes, and the money / legal / consent / data-out keys stay OFF."""
 from app import config_resolver as CR, designs as DES
 from app.main import app  # noqa: F401  (every module's defaults loaded)

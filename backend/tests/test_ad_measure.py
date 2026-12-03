@@ -113,8 +113,9 @@ def test_audience_k_anonymity_and_ad_library(client, admin, riya, monkeypatch):
     au = client.get(f"/business/campaigns/{cp['id']}/audience", headers=riya).json()
     assert au["reach"] == "<20" and all(v == "<20" for v in au["byCountry"].values())
     assert client.get(f"/business/campaigns/{cp['id']}/audience", headers=login(client, "u4@demo.vibeloop.app")).status_code in (403, 404)
-    assert client.get("/ads/library", headers=riya).status_code == 404
     from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adworks.adLibrary", False); cache.clear()
+    assert client.get("/ads/library", headers=riya).status_code == 404
     monkeypatch.setitem(BASE["features"], "adworks.adLibrary", True); cache.clear()
     lib = client.get("/ads/library?q=dosa", headers=login(client, "u4@demo.vibeloop.app")).json()["ads"]
     assert lib[0]["sponsor"] == "Dosa Corner" and lib[0]["running"] and lib[0]["spendRange"].startswith("₹0") and "spent" not in lib[0]

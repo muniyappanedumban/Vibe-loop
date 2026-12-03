@@ -15,13 +15,13 @@ HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 MEDIA = re.compile(r"^/media/[A-Za-z0-9_-]{4,40}\.[a-z0-9]{2,5}$")
 
 DEFAULT = {
-    "modes": {"social": ["light", "dark", "system"], "chat": ["light", "dark", "system"]},   # "schedule" is offered only once an admin adds it
-    "amoled": {"enabled": False},                     # pure-black dark variant; the switch people see is features.amoledTheme (R90 Black)
+    "modes": {"social": ["light", "dark", "system", "schedule"], "chat": ["light", "dark", "system", "schedule"]},   # as in the released app
+    "amoled": {"enabled": True},                      # pure-black dark variant; the switch people see is features.amoledTheme (R90 Black)
     "schedule": {"from": "19:00", "to": "07:00"},     # when "schedule" mode turns dark
-    "split": False,                                   # vibeloop7: separate Glow/Hush controls only once an admin turns split on (off = today)
+    "split": True,                                    # separate Glow/Hush controls; ON as in the released app
     "defaults": {"social": "light", "chat": "system"},
     "wallpapers": {
-        "enabled": False,                               # R114 port: OFF until an admin turns chat wallpapers on
+        "enabled": True,                                # ON as in the released app
         "kinds": {k: True for k in KINDS},
         "presets": [
             {"id": "plain", "name": "Plain", "kind": "plain"},
@@ -31,7 +31,7 @@ DEFAULT = {
             {"id": "midnight", "name": "Midnight", "kind": "dark", "color": "#05090B"},
         ],
     },
-    "keyboard": {"enabled": False},                   # R114 port: OFF until an admin turns it on
+    "keyboard": {"enabled": True},                    # ON as in the released app
     "colorStudio": {"enabled": False},                          # APPEAR-3: people pick their own colours (WCAG AA enforced)
     "sharedThemes": {"enabled": False, "maxPublished": 10},     # APPEAR-3: share / import themes by code, report → staff hide
 }
