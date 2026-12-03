@@ -42,6 +42,11 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     # history), so switching it off never hides what someone was charged.
     (None, r"^/business/(?!invoices(/[^/]+)?$)(?!account$).+$", "adsManager"),
     ({"POST", "PUT", "PATCH", "DELETE"}, r"^/business/account$", "adsManager"),
+    # Parts of the Ads Manager that only the website hid. A running test can always be ended, and its results and the monthly report stay open.
+    (None, r"^/business/measure(/keys)?$", "adworks.measure"),
+    ({"POST"}, r"^/business/experiments$", "adworks.abTests"),
+    (None, r"^/business/campaigns/[^/]+/audience$", "adworks.audienceReport"),
+    (None, r"^/measure/(conversions|px\.gif)$", "adworks.measure"),
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
     ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
     (None, r"^/me/not-interested(/.*)?$", "notInterested"),

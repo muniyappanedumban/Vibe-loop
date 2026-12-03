@@ -90,7 +90,14 @@ def test_pixel_app_events_and_teens_never_matched(client, admin, riya):
     db.close()
 
 
-def test_ab_test_splits_viewers_and_reports(client, admin, riya):
+@pytest.fixture
+def reports(monkeypatch):
+    from app.cache import cache
+    from app.config_resolver import BASE
+    for k in ("adNumbersFloor", "adworks.abTests", "adworks.audienceReport"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear(); yield; cache.clear()
+
+def test_ab_test_splits_viewers_and_reports(client, admin, riya, reports):
     setup(client, admin, riya)
     c1, c2 = campaign(client, admin, riya, "Arm A"), campaign(client, admin, riya, "Arm B")
     x = client.post("/business/experiments", json={"name": "Menu vs offer", "campaignIds": [c1["id"], c2["id"]], "metric": "click"}, headers=riya).json()
@@ -106,12 +113,12 @@ def test_ab_test_splits_viewers_and_reports(client, admin, riya):
     assert client.post(f"/business/experiments/{x['id']}/end", headers=riya).json()["status"] == "ended"
 
 
-def test_audience_k_anonymity_and_ad_library(client, admin, riya, monkeypatch):
+def test_audience_k_anonymity_and_ad_library(client, admin, riya, monkeypatch, reports):
     from app.cache import cache
     setup(client, admin, riya); cp = campaign(client, admin, riya)
     see(client, login(client, "u5@demo.vibeloop.app"), cp)
     au = client.get(f"/business/campaigns/{cp['id']}/audience", headers=riya).json()
-    assert au["reach"] == "<20" and all(v == "<20" for v in au["byCountry"].values())
+    assert au["reach"] == "<50" and au["byCountry"] == {}      # the report needs the floor of 50 (adNumbersFloor)
     assert client.get(f"/business/campaigns/{cp['id']}/audience", headers=login(client, "u4@demo.vibeloop.app")).status_code in (403, 404)
     assert client.get("/ads/library", headers=riya).status_code == 404
     from app.config_resolver import BASE

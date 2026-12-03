@@ -592,6 +592,7 @@ def cd_json(db: Session, c: B10Countdown, me: M.User) -> dict:
 def remind_due(db: Session) -> int:
     """Push "tomorrow" to every subscriber once, when an event is within a day. Called on reads + by staff."""
     t = now_ms(); n = 0
+    if not on(db, None, F_COUNT): return 0      # staff can run it too
     for c in db.scalars(select(B10Countdown).where(B10Countdown.reminded == False, B10Countdown.event_at > t, B10Countdown.event_at <= t + DAY)):  # noqa: E712
         o = db.get(M.User, c.owner_id)
         for s in c.subscribers or []:

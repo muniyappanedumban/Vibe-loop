@@ -501,7 +501,7 @@ def admin_b14(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.post("/admin/addons/b14/sweep")
 def admin_b14_sweep(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Close every poll past its deadline and hand over every Night Owl digest whose window has ended."""
-    polls = sweep_polls(db); digests = 0
+    polls = sweep_polls(db) if on(db, None, F_DP) else 0; digests = 0
     for r in db.scalars(select(B14NightOwl).where(B14NightOwl.held > 0)).all():
         if owl_digest(db, r, deliver=True): digests += 1
     audit(db, a.handle, "addons.b14_sweep", f"polls={polls} digests={digests}"); db.commit()

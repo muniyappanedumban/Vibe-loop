@@ -417,10 +417,11 @@ def wake_cancel(wid: str, u: M.User = Depends(current_user), db: Session = Depen
 def ring_due(db: Session) -> int:
     """Pending wake-ups that are due ring their sleeper; rung ones nobody confirmed within 12 hours become missed."""
     from ..v2common import blocked_between
-    t = now_ms(); n = 0
+    t = now_ms(); n = 0; rings = on(db, None, F_WAKE)      # switched off: its time passes without a push
     for w in db.scalars(select(B15WakeCall).where(B15WakeCall.status == "pending", B15WakeCall.due_at <= t).limit(500)).all():
         n += 1
         if blocked_between(db, w.from_id, w.to_id): w.status = "cancelled"; continue   # blocked since it was set
+        if not rings: w.status = "cancelled"; continue
         w.status, w.rung_at = "rung", t
         f = db.get(M.User, w.from_id)
         push(w.to_id, f"⏰ Wake up! — {f.name if f else 'your buddy'}", w.note or "Tap “I'm up” to keep your streak", "WakeUpBuddy")

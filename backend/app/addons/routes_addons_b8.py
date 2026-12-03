@@ -183,13 +183,15 @@ def rem_act(rid: str, b: RemAct, u: M.User = Depends(current_user), db: Session 
 
 @by_itself
 def deliver_due(db: Session) -> int:
+    """Switched off, nothing goes out; switched on again, what is more than a day late is listed without a push."""
+    if not on(db, None, "addons.hush.remindThem"): return 0
     rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500)).all()
     from ..v2common import blocked_between
     for r in rows:
         if blocked_between(db, r.from_id, r.to_id): r.status = "cancelled"; continue   # blocked since it was written
         f = db.get(M.User, r.from_id)
         r.status, r.sent_at = "sent", now_ms()
-        push(r.to_id, f"Reminder from {f.name if f else 'a friend'}" + (" (snoozed)" if r.snoozes else ""), r.note, "RemindThem", {"id": r.id})
+        if r.due_at > now_ms() - DAY: push(r.to_id, f"Reminder from {f.name if f else 'a friend'}" + (" (snoozed)" if r.snoozes else ""), r.note, "RemindThem", {"id": r.id})
     if rows: db.commit()
     return len(rows)
 
