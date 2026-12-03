@@ -22,6 +22,12 @@ def test_home_has_seo_geo_markup_and_staging_noindex(client):
         assert client.get(p).status_code == 200, p
 
 
+def test_words_of_people_cannot_open_a_script_in_the_data_block():
+    from app.public_site import _ld
+    said = "<!--<script> </script> hi"; block = _ld({"a": said})
+    assert ld(block) == [{"a": said}] and "<" not in block.split(">", 1)[1].rsplit("</script>", 1)[0]      # "<!--<script>" left the rest of the page blank
+
+
 def test_indexable_production_robots_sitemap(client, riya, monkeypatch):
     monkeypatch.setenv("SITE_INDEX", "1"); monkeypatch.setenv("SITE_URL", "https://vibeloop.example")
     rb = client.get("/_site/robots.txt").text
