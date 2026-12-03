@@ -15,11 +15,13 @@ from . import models as M
 from .config_resolver import BASE
 from .db import get_db
 from .feature_controls import NOBODY, SCREENS, controls
-from .feature_registry import ALIASES, CLIENT, META, NEVER_LIFTED, NEW_OFF, NO_CLIENT_LIMIT, PAIR_KEYS, PAIRED, PLATFORMS, PROTECTS, SIDES, STAFF, V2_KEYS
+from .feature_registry import ALIASES, CLIENT, META, NEVER_LIFTED, NEW_OFF, NO_CLIENT_LIMIT, PAIR_KEYS, PAIRED, PLATFORMS, PROTECTS, SIDES, V2_KEYS
 from .loop_modules import FUNCTIONS, MODULES
+from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["feature-center"])
+STAFF = perm("config")
 BASE["features"].setdefault("extensions", False); META["extensions"] = ("core", "vibeloop2", "normal", [])
 CATEGORIES = ("core", "social", "utility", "future")
 STATUS = ("planned", "development", "testing", "ready", "approved", "active", "maintenance", "disabled", "deprecated")

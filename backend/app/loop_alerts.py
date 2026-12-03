@@ -13,11 +13,13 @@ from .loop_chat import LoopRecord
 from .loop_modules import MODULES, POST_MODULES, SESSION_MODULES
 from .loop_posts import LoopPost, LoopReply, tell as tell_post
 from .loop_queue import LoopQueue, LoopTicket
-from .loop_sessions import STAFF, LoopSession, LoopSessionPerson, adult, done, tell as tell_session
+from .loop_sessions import LoopSession, LoopSessionPerson, adult, done, tell as tell_session
 from .ratelimit import write_limit
+from .perms import perm
 from .security import current_user
 
 router = APIRouter(tags=["loop-sessions"])
+STAFF = perm("moderation")
 GAP, DAY = 3 * 3_600_000, 86_400_000
 PER_ITEM, PER_RUN = 500, 2000      # who waited longest goes first, so over time everybody gets some
 
