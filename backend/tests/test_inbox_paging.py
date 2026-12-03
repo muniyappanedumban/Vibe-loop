@@ -66,3 +66,23 @@ def test_a_hidden_chat_never_ends_the_paging(client, riya, monkeypatch):
     r = client.get("/conv?limit=1", headers=riya)
     assert "cv_hz1" not in [c["id"] for c in r.json()] and r.headers.get("X-Next-Cursor")          # hidden, yet the paging goes on
     assert "cv_hz2" in [c["id"] for c in client.get(f"/conv?limit=1&before={r.headers['X-Next-Cursor']}", headers=riya).json()]
+
+
+def test_the_upgrade_leaves_out_planned_messages_that_nobody_got():
+    """A waiting or never sent message has a future time: it must not put the chat at the top of the inbox for good (vibeloop8 found it)."""
+    import importlib.util, pathlib
+    from sqlalchemy import text, bindparam
+    from app.chat_due import HOLD, NOT_SENT
+    f = next(pathlib.Path("migrations/versions").glob("e6f8b0d2c4a5_*.py")); sp = importlib.util.spec_from_file_location("m_last_at", f); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    now = M.now_ms(); ids = {"cv_up1": now + 60_000, "cv_up2": now + HOLD, "cv_up3": now + NOT_SENT}
+    with SessionLocal() as db:
+        for i in (*ids, "cv_up4"): db.add(M.Conv(id=i, title=i, group=True, members=["usr_riya"], created_by="usr_riya", state={}, at=1_000, last_at=None))
+        db.flush()
+        for i, at in ids.items():
+            for a in (9_000, at): db.add(M.ChatMsg(conv_id=i, sender="usr_riya", kind="text", text="t", at=a, send_at=a if a == at else None))
+        db.add(M.ChatMsg(conv_id="cv_up4", sender="usr_riya", kind="text", text="t", at=now + HOLD, send_at=now + HOLD)); db.commit()
+        db.execute(text(m.FILL).bindparams(bindparam("ids", expanding=True)), {"ids": [*ids, "cv_up4"], "now": now}); db.commit()
+        got = {i: db.get(M.Conv, i).last_at for i in (*ids, "cv_up4")}
+        for i in got: db.query(M.ChatMsg).filter_by(conv_id=i).delete(); db.delete(db.get(M.Conv, i))
+        db.commit()
+    assert got == {"cv_up1": 9_000, "cv_up2": 9_000, "cv_up3": 9_000, "cv_up4": None}

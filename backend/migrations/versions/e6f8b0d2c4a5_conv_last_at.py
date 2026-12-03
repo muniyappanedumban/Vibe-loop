@@ -5,6 +5,7 @@ does not jump after the deploy. Chats with no message keep NULL and sort by thei
 Revision ID: e6f8b0d2c4a5
 Revises: d5e7a9c1b3f4
 """
+import time
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
@@ -16,6 +17,9 @@ depends_on = None
 
 
 BATCH = 5000
+# A planned message that waits or was never sent has a time in the future (chat_due.py): not delivered, so not the chat's newest
+FILL = ("UPDATE convs SET last_at = (SELECT max(m.at) FROM chat_messages m WHERE m.conv_id = convs.id AND m.at <= :now) "
+        "WHERE id IN :ids AND last_at IS NULL")
 
 
 def upgrade() -> None:
@@ -29,8 +33,7 @@ def upgrade() -> None:
             ids = [r[0] for r in bind.exec_driver_sql("SELECT id FROM convs WHERE id > %s ORDER BY id LIMIT %s" if bind.dialect.name == "postgresql"
                                                       else "SELECT id FROM convs WHERE id > ? ORDER BY id LIMIT ?", (after, BATCH)).fetchall()]
             if not ids: break
-            bind.execute(sa.text("UPDATE convs SET last_at = (SELECT max(m.at) FROM chat_messages m WHERE m.conv_id = convs.id) "
-                                 "WHERE id IN :ids AND last_at IS NULL").bindparams(sa.bindparam("ids", expanding=True)), {"ids": ids})
+            bind.execute(sa.text(FILL).bindparams(sa.bindparam("ids", expanding=True)), {"ids": ids, "now": int(time.time() * 1000)})
             after = ids[-1]
 
 
