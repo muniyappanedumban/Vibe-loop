@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
+from .kvutil import kv_ms
 from .db import get_db
 from .perms import perm
 from .ratelimit import write_limit
@@ -108,7 +109,7 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
         try: mark = watermark_for(db, u, b.watermark)                       # R135 §4: what the file will carry, decided and shown now
         except PermissionError as e: raise HTTPException(402, str(e))
     day = M.now_ms() - 86_400_000
-    mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id, M.KV.value["at"].as_integer() > day).limit(1001))]
+    mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id, kv_ms("at") > day).limit(1001))]
     if sum(1 for j in mine if j.get("type") == b.type) >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": b.type, "src": b.src, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0,
@@ -124,7 +125,7 @@ def _out(j: dict) -> dict:
 
 @router.get("/studio/jobs")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id).order_by(M.KV.key.desc()).limit(100))]
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id).order_by(kv_ms("at").desc()).limit(100))]
     return {"items": [_out(j) for j in sorted(rows, key=lambda j: -int(j.get("at") or 0))]}
 
 
@@ -135,11 +136,24 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     return _out(r.value)
 
 
+def _requeue_lost(db: Session):
+    """A server that stopped mid-way leaves its jobs "running": past the longest a batch may take, each counts as one failed try."""
+    from .studio_ffmpeg import TIMEOUT
+    old = M.now_ms() - (4 * TIMEOUT + 600) * 1000
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "running").limit(200).with_for_update(skip_locked=True)):
+        if int(r.value.get("startedAt") or 0) > old: continue
+        t = int(r.value.get("tries") or 0) + 1; fail = t >= MAX_TRIES
+        r.value = {**r.value, "tries": t, "status": "failed" if fail else "queued", "error": "It couldn't be made. Please try again." if fail else None}
+        if fail: db.add(M.Notice(user_id=r.value["owner"], kind="system", title="Your Studio job didn't finish", body="Please try again."))
+    db.commit()
+
+
 def run_once(db: Session, limit: int = 4) -> int:
     """Take up to `limit` queued jobs (one server each: SKIP LOCKED) and hand them to the engine. Never holds a lock while the engine works."""
     from .ai_stop import stopped
     if stopped(db): return 0
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
+    _requeue_lost(db)
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
     todo = []
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
@@ -152,7 +166,7 @@ def run_once(db: Session, limit: int = 4) -> int:
             if t >= MAX_TRIES: db.add(M.Notice(user_id=j["owner"], kind="system", title="Your Studio job didn't finish", body="Please try again."))
             import logging; logging.getLogger("vibeloop.studio").warning("studio job %s failed (%s)", j["id"], type(e).__name__)
         r = db.get(M.KV, (NS, j["id"]), with_for_update=True)
-        if r: r.value = {**r.value, **upd}; n += upd["status"] == "done"
+        if r and r.value.get("status") == "running" and r.value.get("startedAt") == j["startedAt"]: r.value = {**r.value, **upd}; n += upd["status"] == "done"      # taken up again meanwhile: the newer run counts
         db.commit()
     return n
 
@@ -161,7 +175,7 @@ def run_once(db: Session, limit: int = 4) -> int:
 def health(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     """Screen 73: rendering health over the last 24 h, and which engine runs (stub = none installed: downloads wait for the owner)."""
     since = M.now_ms() - 86_400_000; by: dict = {}
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["at"].as_integer() > since).limit(20000)):
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, kv_ms("at") > since).limit(20000)):
         by[r.value.get("status")] = by.get(r.value.get("status"), 0) + 1
     return {"engine": ENGINE["name"], "last24h": by, "maxSec": MAX_SEC, "qualities": QUALITIES}
 
@@ -171,7 +185,7 @@ def creatives(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Screen 74 / vibeloop3's Creative library: the advertiser's own finished Studio exports marked for ads. ai=true: the label is locked on."""
     from .realtime import feature
     if not feature(db, u, "adworks.studioCreatives"): raise HTTPException(404, "Not found")
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id).order_by(M.KV.key.desc()).limit(500))]
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id).order_by(kv_ms("at").desc()).limit(500))]
     return {"items": [{"id": j["id"], "title": (j.get("params") or {}).get("title") or j["type"], "madeWith": "Studio", "size": j.get("size"), "status": j["status"], "ai": bool(j.get("ai"))}
                       for j in rows if j.get("forAds") and j.get("status") == "done"]}
 

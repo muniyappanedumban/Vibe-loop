@@ -51,31 +51,34 @@ def has(db: Session, u: M.User | None, key: str) -> bool:
 
 
 def grant(db: Session, uid: str, key: str, order_id: str, until: int | None, source: str) -> bool:
-    """A one-time purchase (or an admin grant): idempotent per order. Returns False when this order was already applied."""
+    """A one-time purchase (or an admin grant): idempotent per order. Returns False when this order was already applied, or was refunded (a late or
+    repeated payment message never gives back what a refund ended). Each order keeps its own end; "until" is worked out from the orders left."""
     if key not in keys(): raise ValueError(f"unknown entitlement {key}")
     r = db.get(M.KV, (NS, uid), with_for_update=True)
-    v = dict((r.value if r else None) or {}); cur = dict(v.get(key) or {})
-    if order_id in (cur.get("orders") or []): return False
-    had = bool(cur.get("orders"))
-    new_until = None if until is None or (had and cur.get("until") is None) else max(until, cur.get("until") or 0)
-    cur = {"until": new_until,
-           "orders": [*(cur.get("orders") or []), order_id][-50:], "source": source}
-    v[key] = cur
+    v = dict((r.value if r else None) or {}); cur = v.get(key) or {}; orders = dict(cur.get("orders") or {})
+    if order_id in orders or order_id in (cur.get("refunded") or []): return False
+    v[key] = _ent({**orders, order_id: until}, cur.get("refunded") or [], source)
     if r: r.value = v
     else: db.add(M.KV(ns=NS, key=uid, value=v)); db.flush()
     return True
 
 
+def _ent(orders: dict, refunded: list, source: str | None) -> dict:
+    ends = list(orders.values())
+    return {"orders": orders, "refunded": refunded, "source": source, "until": 0 if not ends else None if None in ends else max(ends)}     # None = for ever, 0 = nothing left
+
+
 def revoke(db: Session, uid: str, key: str, order_id: str | None = None):
-    """A refund of that order (or an admin revoke when order_id is None) ends the grant. Paid records are never deleted (the ledger keeps them)."""
+    """A refund of that order (or an admin revoke of everything when order_id is None). A refund that arrives before its purchase is remembered too."""
+    if key not in keys(): raise ValueError(f"unknown entitlement {key}")
     r = db.get(M.KV, (NS, uid), with_for_update=True)
-    if not r or key not in (r.value or {}): return
-    v = dict(r.value); cur = dict(v[key])
-    if order_id is not None and order_id not in (cur.get("orders") or []): return
-    cur["orders"] = [o for o in (cur.get("orders") or []) if o != order_id] if order_id else []
-    if not cur["orders"]: v.pop(key)
-    else: v[key] = cur
-    r.value = v
+    v = dict((r.value if r else None) or {}); cur = v.get(key) or {}; orders = dict(cur.get("orders") or {})
+    gone = list(orders) if order_id is None else [order_id]
+    if not gone: return
+    for o in gone: orders.pop(o, None)
+    v[key] = _ent(orders, sorted({*(cur.get("refunded") or []), *gone}), cur.get("source"))
+    if r: r.value = v
+    else: db.add(M.KV(ns=NS, key=uid, value=v)); db.flush()
 
 
 def creator_member(db: Session, u: M.User | None, creator_id: str, min_tier: str | None = None) -> bool:
@@ -92,8 +95,9 @@ def _tier_ok(db: Session, u: M.User, creator_id: str, min_tier: str | None) -> b
     rows = db.execute(select(E.Membership.tier_id).where(E.Membership.member_id == u.id, E.Membership.creator_id == creator_id,
                                                          E.Membership.status.in_(("active", "cancelled")), E.Membership.renews_at > M.now_ms())).all()
     if not rows: return False
-    need = db.get(E.MembershipTier, min_tier) if min_tier else None
-    if not need: return True
+    if not min_tier: return True
+    need = db.get(E.MembershipTier, min_tier)
+    if not need or need.creator_id != creator_id: return False      # a deleted tier, or another creator's, never opens anything
     return any((t := db.get(E.MembershipTier, tid)) and (t.price or 0) >= (need.price or 0) for (tid,) in rows)
 
 

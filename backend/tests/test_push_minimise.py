@@ -42,3 +42,13 @@ def test_glow_keeps_its_line_without_contact_details_when_previews_are_on():
 def test_data_keeps_only_ids():
     _, _, d = P.minimise("social", "x", "t", "b", preview=True, data={"route": "A B <script>", "params": {"id": "ok_1", "userId": "u" * 80, "name": "Riya"}, "kind": "like", "huge": "x" * 500})
     assert d == {"params": {"id": "ok_1"}, "kind": "like"}
+
+
+def test_a_digest_never_carries_other_peoples_words_and_hush_titles_are_names_only():
+    """vibeloop5: a digest's body is other notices' titles; a planner event's title is the person's own words."""
+    t, b, _ = P.minimise("social", "digest", "3 updates on Glow", "Riya sent you a kind note: CANARYTEXT", {})
+    assert t == "3 updates on Glow" and "CANARY" not in b and "Riya" not in b
+    src = pathlib.Path(P.__file__).read_text(); assert 'system = (force and kind != "digest") or kind in SYSTEM_WORDS' in src      # digest_due sends with force
+    t, b, _ = P.minimise("chat", "reminder", "CANARY clinic visit", "Starts soon", {}); assert (t, b) == ("VibeLoop", "You have a reminder")
+    assert "CANARY" not in "".join(P.minimise("chat", "addon", "CANARY note", "x", {})[:2])
+    assert P.minimise("chat", "message", "New message from Riya", "x", {})[0] == "New message from Riya"

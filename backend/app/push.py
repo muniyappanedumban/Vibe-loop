@@ -254,7 +254,9 @@ def _scrub(t: str) -> str:
     return _PHONE.sub("•••", _EMAIL.sub("•••", t or ""))
 
 
-SYSTEM_WORDS = {"security", "digest", "reminder"}   # written by the server, not by another person
+SYSTEM_WORDS = {"security", "reminder"}   # written by the server, not by another person (a digest's body is other people's notices: never)
+# Hush: kinds whose title is who it is from (or the chat's name); of any other kind the title may be the person's own words (a planner event, an add-on), so it stays here
+HUSH_NAMED = {"message", "mention", "friend", "ping", "town", "status", "call", "call_invite", "group_call", "orbit"}
 GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New comment", "mention": "You were mentioned", "follow": "New follower",
               "follow_request": "New follow request", "follow_accepted": "Follow request accepted", "friend": "New friend request", "blink": "New Blink",
               "post": "New post", "live": "A live has started"}
@@ -269,7 +271,8 @@ def minimise(module: str | None, kind: str, title: str, body: str, data: dict | 
     keep = {k: v for k, v in p.items() if k in PARAMS_KEEP and (isinstance(v, (bool, int)) or (isinstance(v, str) and _ID.match(v)))}
     if keep: out["params"] = keep
     if module not in (None, "social") and kind not in ALWAYS:      # the title is what the person chose to show (hush_gate: sender or 'VibeLoop'), never the words
-        return _scrub(title)[:100] or "Hush", ("Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
+        return (_scrub(title)[:100] if kind in HUSH_NAMED else "VibeLoop") or "Hush", ("You have a reminder" if kind == "reminder" else "Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
+    if kind == "digest" and not preview: return _scrub(title)[:100], "Open VibeLoop to see them", out      # the title is a count
     if kind in ALWAYS or preview: return _scrub(title)[:100], _scrub(body)[:180], out
     return "VibeLoop", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
 
@@ -284,7 +287,7 @@ def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
     if os.environ.get("NOTIFY_SANDBOX") == "1" or setting(db, "safety.pushSandbox"): return "sandboxed"
     cap = int(setting(db, "limits.pushDailyCapSocial") or 0)
     if cap and not force and CATEGORY.get(kind, "account") not in UNCAPPED:
-        day0 = int(datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+        day0 = (M.now_ms() + 19_800_000) // 86_400_000 * 86_400_000 - 19_800_000      # midnight in India
         social = [k for k, c in CATEGORY.items() if c not in UNCAPPED]
         n = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == u.id, M.PushSend.status == "sent",
                                                                          M.PushSend.kind.in_(social), M.PushSend.at >= day0)) or 0
@@ -344,7 +347,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         from .vault_privacy import push_text   # R114 port: a chat in someone's Hidden Vault is never named in a push
         title, body, data = push_text(db, uid, title, body, data)
         from .user_app import setting as _setting
-        system = force or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
+        system = (force and kind != "digest") or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
         title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:

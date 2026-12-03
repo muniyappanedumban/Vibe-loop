@@ -65,6 +65,14 @@ def _switch(db: Session, u: M.User, feature: str, mode: str) -> bool:
     return master_on(db, u, feature)
 
 
+def _price(db: Session, u: M.User, g: AccessGrant) -> dict:
+    """The price book's own price for this person (paise, GST included). amount is None when the line isn't on sale: the app then offers nothing to buy."""
+    from .price_book import PriceItem, rule_for, _where
+    i = db.get(PriceItem, g.price_code); amount = None
+    if i and i.active: r = rule_for(db, i.code, _where(db, u)); amount = r["price"] if r else i.price
+    return {"code": g.price_code, "amount": amount, "currency": "INR", "period": "once" if g.renew == "none" else None}      # the price book has no period for renewing lines yet: never guessed
+
+
 def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> dict:
     out = lambda allowed, layer, why, **k: {"feature": feature, "allowed": allowed, "layer": layer, "why": why, "model": k.get("model"),
                                            "parts": k.get("parts"), "price": k.get("price"), "endsAt": k.get("endsAt"), "pref": k.get("pref")}
@@ -88,7 +96,7 @@ def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> d
     elif has(db, u, feature):
         res = dict(allowed=True, layer=4, why="plan", model="paid")
     else:
-        price = {"code": decided.price_code} if decided and decided.price_code else None
+        price = _price(db, u, decided) if decided and decided.price_code else None
         return out(False, 4, "not_entitled", model="paid" if decided else None, price=price, pref=pref)
     if pref is False: return out(False, 5, "pref_off", model=res["model"], parts=res["parts"], endsAt=res["endsAt"], pref=False)
     return out(res["allowed"], res["layer"], res["why"], model=res["model"], parts=res["parts"], endsAt=res["endsAt"], pref=pref)

@@ -129,6 +129,10 @@ def glow_photo(u: M.User, friends: set | None = None) -> str | None:
     if u.avatar_social: return u.avatar_social
     return u.avatar_chat if u.avatar_chat and photo_visible(u, friends) else None
 
+def short_shown(u: M.User) -> str | None:
+    if getattr(u, "short_id", None) is None: return None      # most accounts today: nothing is asked
+    from .short_id import shown; return shown(u)
+
 def photo_friends(db: Session, users: list) -> set:
     """Which of these "friends only" Hush photos the viewer may see: one query, and none when nobody on the list needs it."""
     v = VIEWER.get()
@@ -140,9 +144,9 @@ def user_json(u: M.User) -> dict:
     p = prof(u)
     if u.avatar_chat and not photo_visible(u):
         return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
-                "avatar": u.avatar_social if MODULE.get() != "chat" else None, "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": getattr(u, "short_id", None)}
+                "avatar": u.avatar_social if MODULE.get() != "chat" else None, "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": short_shown(u)}
     return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
-            "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": getattr(u, "short_id", None)}   # R138: set only while features.short_id gave one
+            "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": short_shown(u)}   # R138: only while features.short_id is ON
 
 # Blocking someone leaves the friendship and the follows where they are, so whoever asks for them asks for the block too, here.
 def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None and not blocked_between(db, a, b)

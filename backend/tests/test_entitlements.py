@@ -70,3 +70,30 @@ def test_export_paid_hd_and_watermark(client, riya, admin, monkeypatch):
     with SessionLocal() as db: EN.grant(db, "usr_riya", "uhd_export", "o1", None, "purchase"); EN.grant(db, "usr_riya", "watermark_free", "o2", None, "purchase"); db.commit()
     r = job(quality="4k", watermark="none"); assert r.status_code == 200 and r.json()["watermark"]["mark"] == "none"
     assert cfg(client, admin, {"watermark": {"opacity": 5}}).status_code == 400 and cfg(client, admin, {"exports": {"hdPaid": "x"}}).status_code == 400
+
+
+def test_each_order_keeps_its_own_end_and_a_refunded_one_never_comes_back(client):
+    """vibeloop5: a lifetime refund left access permanent; a replayed payment message gave a refunded order back."""
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); soon = M.now_ms() + 60_000
+        EN.grant(db, u.id, "hd_export", "month", soon, "purchase"); EN.grant(db, u.id, "hd_export", "life", None, "purchase"); db.commit()
+        g = lambda: db.get(M.KV, (EN.NS, u.id), populate_existing=True).value["hd_export"]
+        assert g()["until"] is None
+        EN.revoke(db, u.id, "hd_export", "life"); db.commit(); assert g()["until"] == soon and EN.has(db, u, "hd_export")       # only the month is left
+        assert EN.grant(db, u.id, "hd_export", "life", None, "purchase") is False; db.commit(); assert g()["until"] == soon      # replayed
+        EN.revoke(db, u.id, "hd_export", "month"); db.commit(); assert not EN.has(db, u, "hd_export")
+        EN.revoke(db, u.id, "uhd_export", "early"); db.commit()                                                                 # the refund came first
+        assert EN.grant(db, u.id, "uhd_export", "early", None, "purchase") is False and not EN.has(db, u, "uhd_export")
+
+
+def test_creator_member_needs_a_live_membership_of_that_creators_tier(client):
+    from app import models_earn as E
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); t = M.now_ms() + 60_000
+        for i, c, p in (("t_lo", "u1", 5000), ("t_hi", "u1", 20000), ("t_other", "u2", 100)): db.add(E.MembershipTier(id=i, creator_id=c, name=i, price=p))
+        assert not EN.creator_member(db, u, "u1")
+        db.add(E.Membership(id="mm1", tier_id="t_lo", creator_id="u1", member_id=u.id, renews_at=t, order_id="o")); db.commit()
+        assert EN.creator_member(db, u, "u1") and EN.creator_member(db, u, "u1", "t_lo") and EN.creator_member(db, db.get(M.User, "u1"), "u1", "t_hi")
+        assert not EN.creator_member(db, u, "u1", "t_hi") and not EN.creator_member(db, u, "u1", "t_deleted") and not EN.creator_member(db, u, "u1", "t_other")
+        assert not EN.creator_member(db, None, "u1")
+        db.get(E.Membership, "mm1").renews_at = 1; db.commit(); assert not EN.creator_member(db, u, "u1")

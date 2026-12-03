@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
+from .kvutil import kv_ms
 from .db import get_db
 from .security import current_user
 
@@ -98,5 +99,5 @@ def sweep(db: Session, batch: int = 500) -> int:
     from .user_app import setting
     cut = M.now_ms() - int(setting(db, "limits.adLocationDays") or KEEP_DAYS) * 86_400_000
     n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS_POINT, M.KV.value["at"].as_integer() < cut).limit(batch)): db.delete(r); n += 1
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS_POINT, kv_ms("at") < cut).limit(batch)): db.delete(r); n += 1
     db.commit(); return n

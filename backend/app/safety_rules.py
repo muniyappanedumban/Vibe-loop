@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
+from .kvutil import kv_ms
 from .db import get_db
 from .perms import perm
 from .security import audit, current_user
@@ -79,17 +80,17 @@ def check(db: Session, u: M.User, app: str, text: str | None, media_ids: list | 
     cfg = _cfg(db, u); act = cfg["rules"][c][app]; limit = cfg["warningsBeforeSuspend"]
     # vibeloop5 LOW-1: written in a session of its own, so nothing the calling route had pending is committed with it
     from .db import SessionLocal
+    uid = u.id; db.rollback()      # the request is refused anyway; a caller that already holds this person's row would wait for itself
     with SessionLocal() as s2:
-        x = s2.get(M.User, u.id, with_for_update=True)
-        w = s2.get(M.KV, (NS_WARN, u.id)); n = int(((w.value if w else None) or {}).get("n") or 0) + 1
-        s2.merge(M.KV(ns=NS_WARN, key=u.id, value={"n": n, "at": M.now_ms()}))
+        x = s2.get(M.User, uid, with_for_update=True)
+        w = s2.get(M.KV, (NS_WARN, uid)); n = int(((w.value if w else None) or {}).get("n") or 0) + 1
+        s2.merge(M.KV(ns=NS_WARN, key=uid, value={"n": n, "at": M.now_ms()}))
         # vibeloop5 LOW-2: an automated match suspends at once only for block_suspend rules (CSAM-type); reaching the warning limit raises an
         # urgent alert for a person to decide, unless the owner chooses otherwise later
         suspended = act == "block_suspend"
         if act != "block" or n >= limit: _alert(s2, x, app, c, ref, urgent=act in ("block_urgent", "block_suspend") or n >= limit)
         if suspended: _suspend(s2, x, f"safety rule: {c}")
-        audit(s2, "system", "safety.block", f"{u.id} {app} {c} {act} w{n}"); s2.commit()
-    db.rollback()
+        audit(s2, "system", "safety.block", f"{uid} {app} {c} {act} w{n}"); s2.commit()
     raise HTTPException(403, {"code": "blocked_content", "message": "This can't be posted", "rule": WORDS[c],
                               "warning": min(n, limit), "of": limit, "suspended": suspended, "appeal": "/speakup"})
 
@@ -112,9 +113,9 @@ def _suspend(db: Session, u: M.User, why: str):
 # ---------------- staff ----------------
 @router.get("/admin/safety/alerts")
 def alerts(status: str = "open", a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS_ALERT).order_by(M.KV.key.desc()).limit(500))]
-    rows = [r for r in rows if status == "all" or r.get("status") == status]
-    rows.sort(key=lambda r: (not r.get("urgent"), -int(r.get("at") or 0)))
+    q = select(M.KV).where(M.KV.ns == NS_ALERT)
+    if status != "all": q = q.where(M.KV.value["status"].as_string() == status)
+    rows = [r.value for r in db.scalars(q.order_by(M.KV.value["urgent"].as_string().desc(), kv_ms("at").desc()).limit(200))]      # urgent first, newest first, before the limit
     return {"items": [{k: r.get(k) for k in ("id", "at", "app", "type", "uid", "status", "urgent")} | {"preview": "blurred"} for r in rows[:200]]}
 
 

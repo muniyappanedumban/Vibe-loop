@@ -100,7 +100,7 @@ def test_message_and_mention(client, me, expo, conv, text):
     assert not any("zebra" in (n["body"] or "") for n in client.get("/bootstrap", headers=me).json()["notices"])
 
 
-def test_control_not_hidden(client, me, expo): client.post(f"/conv/{DM}/messages", headers=her(client), json={"text": SECRET}); assert "zebra" in json.dumps(expo)
+def test_control_not_hidden(client, me, expo): client.post(f"/conv/{DM}/messages", headers=her(client), json={"text": SECRET}); assert DM in json.dumps(expo) and "zebra" not in json.dumps(expo)   # R125: the words never leave; the chat's id does, unless it is hidden
 
 
 def test_the_mark_is_never_returned(client, me):

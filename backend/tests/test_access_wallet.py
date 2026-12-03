@@ -116,3 +116,12 @@ def test_a_big_adjustment_needs_a_second_person(client, admin, monkeypatch):
     assert r.status_code == 202 and r.json()["approvalRequired"]
     with SessionLocal() as db: assert W.balance(db, "u1") == 0
     assert client.post("/admin/wallet/u1/adjust", headers=admin, json={"kind": "credit", "amount": 500, "reason": "small goodwill", "idemKey": "small-0001"}).status_code == 200
+
+
+def test_a_paid_grant_shows_the_price_books_price(client, riya, admin, monkeypatch):
+    on(monkeypatch, "access_v2")
+    from app.price_book import PriceItem
+    with SessionLocal() as db:
+        i = PriceItem(code="test.hd", section="test", audience="users", name="HD", price=4900); db.add(i); db.commit()
+    g = lambda code: AC._price(SessionLocal(), SessionLocal().get(M.User, "usr_riya"), AC.AccessGrant(price_code=code, renew="none"))
+    assert g("test.hd") == {"code": "test.hd", "amount": 4900, "currency": "INR", "period": "once"} and g("gone")["amount"] is None

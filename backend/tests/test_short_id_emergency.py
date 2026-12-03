@@ -86,8 +86,26 @@ def test_break_glass(client, riya, admin, monkeypatch):
     v = client.get(f"/admin/emergency/requests/{rid}/view", headers=admin)
     assert v.status_code == 200 and v.headers["cache-control"] == "no-store" and v.json()["contacts"][0]["name"] == "Amma" and v.json()["watermark"]
     client.get(f"/admin/emergency/requests/{rid}/view", headers=admin)
+    assert client.get("/admin/emergency/requests?status=viewed", headers=admin).json()["items"][0]["id"] == rid and ask().status_code == 409      # opened, still inside its 15 minutes
     with SessionLocal() as db:
         assert db.query(M.Notice).filter_by(user_id="usr_riya", title="Your emergency info was opened").count() == 1     # told once, at the opening
         assert db.query(EM.EmergencyAccessLog).filter_by(request_id=rid).count() == 4                                 # request, approve, view, view
         r = db.get(EM.EmergencyRequest, rid); r.approved_until = M.now_ms() - 1; db.commit()
     assert client.get(f"/admin/emergency/requests/{rid}/view", headers=admin).status_code == 410
+
+
+def test_the_id_shows_only_while_the_switch_is_on(client, riya, admin, monkeypatch):
+    on(monkeypatch, "short_id"); client.post("/admin/short-ids/backfill?batch=2000", headers=admin)
+    sid = client.get("/me", headers=riya).json()["shortId"]; assert sid
+    monkeypatch.setitem(BASE["features"], "short_id", False)
+    from app.cache import cache
+    cache.clear(); assert client.get("/me", headers=riya).json()["shortId"] is None
+    on(monkeypatch, "short_id"); assert client.get("/me", headers=riya).json()["shortId"] == sid
+
+
+def test_a_new_account_gets_an_id_while_on(client, monkeypatch):
+    from app.new_accounts import apply_defaults
+    on(monkeypatch, "short_id")
+    with SessionLocal() as db:
+        u = M.User(id="usr_new1", email="new1@vibeloop.app", handle="@new1", name="New", password_hash="x"); db.add(u); apply_defaults(db, u); db.commit()
+        assert SID.well_formed(db.get(M.User, "usr_new1").short_id)

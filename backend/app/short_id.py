@@ -46,6 +46,13 @@ def on(db: Session, u: M.User | None) -> bool:
     return feature(db, u, "short_id") is True
 
 
+def shown(u: M.User) -> str | None:
+    """The ID as others and the person see it: only while features.short_id is ON (the ID itself is kept, so it comes back the same)."""
+    from sqlalchemy.orm import object_session
+    sid = getattr(u, "short_id", None); db = object_session(u) if sid else None
+    return sid if db is not None and on(db, None) else None
+
+
 def search_on(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
     return feature(db, u, "short_id_search") is True

@@ -89,3 +89,14 @@ def test_the_ai_stop_holds_the_queue(client, riya, monkeypatch):
     monkeypatch.setitem(SJ.ENGINE, "fn", lambda job: {"out": "/media/o.mp4"})
     with SessionLocal() as db: db.merge(M.KV(ns="kill", key="ai_generation", value={"on": True})); db.commit()
     with SessionLocal() as db: assert SJ.run_once(db) == 0
+
+
+def test_a_job_left_running_by_a_crash_is_taken_up_again(client, riya, monkeypatch):
+    from app import models as M
+    from app.db import SessionLocal
+    from app import studio_jobs as SJ
+    row = lambda i, **k: M.KV(ns=SJ.NS, key=i, value={"id": i, "owner": "usr_riya", "type": "tts", "src": None, "status": "running", "at": 1, "tries": 0, "params": {}, **k})
+    with SessionLocal() as db:
+        db.add_all([row("sj_lost", startedAt=1), row("sj_now", startedAt=M.now_ms()), row("sj_last", startedAt=1, tries=SJ.MAX_TRIES - 1)]); db.commit()
+        SJ._requeue_lost(db); g = lambda i: db.get(M.KV, (SJ.NS, i), populate_existing=True).value["status"]
+        assert (g("sj_lost"), g("sj_now"), g("sj_last")) == ("queued", "running", "failed")

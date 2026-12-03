@@ -129,7 +129,7 @@ def _rj(r: EmergencyRequest, me: M.User, db: Session) -> dict:
 
 
 def _status(r: EmergencyRequest) -> str:
-    if r.status == "approved" and r.approved_until and r.approved_until < M.now_ms(): return "expired"
+    if r.status == "approved" and r.approved_until and r.approved_until < M.now_ms(): return "expired"      # approved, never opened in time; "viewed" stays viewed
     return r.status
 
 
@@ -140,9 +140,9 @@ def ask(b: AskIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     u = find(db, b.userShortId)
     if not u: raise HTTPException(404, "No account has this ID")
     if u.id == a.id: raise HTTPException(403, "Not for your own account")
-    open_ = db.scalar(select(EmergencyRequest.id).where(EmergencyRequest.user_id == u.id, EmergencyRequest.requester_id == a.id,
-                                                        EmergencyRequest.status.in_(("pending", "approved"))).limit(1))
-    if open_ and _status(db.get(EmergencyRequest, open_)) in ("pending", "approved"): raise HTTPException(409, "You already have an open request for this person")
+    mine_ = db.scalars(select(EmergencyRequest).where(EmergencyRequest.user_id == u.id, EmergencyRequest.requester_id == a.id,
+                                                      EmergencyRequest.status.in_(("pending", "approved", "viewed")))).all()
+    if any(x.status == "pending" or (x.approved_until or 0) >= M.now_ms() for x in mine_): raise HTTPException(409, "You already have an open request for this person")
     r = EmergencyRequest(user_id=u.id, requester_id=a.id, reason=b.reason, proof_ref=b.proofRef.strip(), note=b.note.strip())
     db.add(r); db.flush(); _log(db, r.id, a.id, "request", b.reason); audit(db, a.handle, "emergency.request", f"{r.id} {b.reason}"); db.commit()
     return _rj(r, a, db)
@@ -178,12 +178,12 @@ def decide(rid: str, action: Literal["approve", "refuse"], b: DecideIn, a: M.Use
 def view(rid: str, response: Response, a: M.User = Depends(STAFF), _s=Depends(require_step_up("admin_change")), db: Session = Depends(get_db)):
     _on(db, a)
     response.headers["Cache-Control"] = "no-store"
-    r = db.get(EmergencyRequest, rid)
+    r = db.get(EmergencyRequest, rid, with_for_update=True)
     if not r or r.requester_id != a.id: raise HTTPException(404, "Request not found")
-    if r.status != "approved": raise HTTPException(403, "Not approved")
+    if r.status not in ("approved", "viewed"): raise HTTPException(403, "Not approved")
     if (r.approved_until or 0) < M.now_ms(): raise HTTPException(410, "The 15 minutes are over")
     info = db.get(EmergencyInfo, r.user_id)
-    first = not db.scalar(select(EmergencyAccessLog.id).where(EmergencyAccessLog.request_id == rid, EmergencyAccessLog.action == "view").limit(1))
+    first = r.status == "approved"; r.status = "viewed"
     _log(db, rid, a.id, "view")
     if first:      # the person is told at the opening (not at the approval): who by role, when, why, for how many minutes
         db.add(M.Notice(user_id=r.user_id, kind="security", title="Your emergency info was opened",

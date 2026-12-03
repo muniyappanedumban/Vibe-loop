@@ -82,3 +82,23 @@ def test_actions_are_staff_only_and_told(client, riya, admin):
     with SessionLocal() as db:
         u = db.get(M.User, "u1"); assert u.suspended and db.get(M.KV, ("safety_blocked", "u1"))
         assert db.query(M.Notice).filter_by(user_id="u1", title="Your account is blocked").count() == 1
+
+
+def test_an_urgent_alert_is_never_cut_off_by_the_limit(client, admin):
+    """vibeloop5: rows were cut by random key before sorting."""
+    row = lambda i, at, urgent, st="open": M.KV(ns=SR.NS_ALERT, key=i, value={"id": i, "at": at, "app": "glow", "type": "gambling", "uid": "u1", "ref": "", "status": st, "urgent": urgent})
+    now = M.now_ms()
+    with SessionLocal() as db:
+        db.add_all([row(f"sa_z{i:04d}", now + i, False) for i in range(600)] + [row("sa_0000", now - 5, True), row("sa_0001", now + 9999, True, "dismissed")]); db.commit()
+    it = client.get("/admin/safety/alerts", headers=admin).json()["items"]
+    assert it[0]["id"] == "sa_0000" and it[1]["id"] == "sa_z0599" and len(it) == 200 and all(x["status"] == "open" for x in it)
+
+
+def test_times_in_kv_are_64_bit_in_sql():
+    """as_integer() is 32 bits on Postgres: a millisecond time fails there (Studio jobs, the location clean-up)."""
+    import pathlib, re
+    from sqlalchemy.dialects import postgresql
+    from app.kvutil import kv_ms
+    assert "BIGINT" in str(kv_ms("at").compile(dialect=postgresql.dialect()))
+    bad = [p.name for p in pathlib.Path(SR.__file__).parent.rglob("*.py") if re.search(r'\["at"\]\.as_integer\(\)', p.read_text())]
+    assert not bad, bad
