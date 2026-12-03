@@ -773,14 +773,14 @@ function Appeals() {
   const [status, setStatus] = useState('open'); const r = useApi<AppealRow[]>('/admin/appeals?status=' + status); const { run, busy } = useAct();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (a: AppealRow, decision: 'uphold' | 'reverse') => run(() => api(`/admin/appeals/${a.id}/decide`, { method: 'POST', body: { decision, note: notes[a.id] ?? '' } }), `Appeal ${decision === 'reverse' ? 'reversed' : 'upheld'}`, r.reload);
-  const what: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Blocked file', restrict: 'Spam restriction' };
+  const what: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Blocked file', restrict: 'Spam restriction', item: 'Removed content' };
   return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
     <p className="note">Members appeal from the app (Account standing). Reversing lifts the suspension or restriction, restores the post, or clears the file. The member is notified either way.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
       {r.data.map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
         <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· {a.user.handle} · {ago(a.at)}</small>
           <p style={{ margin: '6px 0' }}>“{a.reason}”</p>
-          {a.content?.text ? <small className="muted">Post: {a.content.text.slice(0, 200) || '(no text)'}</small> : null}
+          {a.content?.text ? <small className="muted">{a.kind === 'post' ? 'Post: ' : ''}{a.content.text.slice(0, 200) || '(no text)'}</small> : null}
           {a.content?.mediaId ? <small className="muted">File {a.content.mediaId} · {a.content.kind} · {a.content.note}</small> : null}
           {a.status === 'open' ? <input style={{ marginTop: 8, width: '100%' }} placeholder="Note to the member (optional)" value={notes[a.id] ?? ''} onChange={e => setNotes({ ...notes, [a.id]: e.target.value })} /> : <small>Decision: <St v={a.status} /> {a.note}</small>}
         </div>

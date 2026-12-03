@@ -309,13 +309,17 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
         return f"warned {uid}"
     if action == "remove_content":
         ty, tid = t.target_type, t.target_id
-        told = lambda: t.category in ("child_safety", "legal_order") or RD.taken_down(db, uid, ty == "post")      # noqa: E731      not there: it could warn somebody who is being looked into
+        again = ty == "post"; told = lambda: t.category in ("child_safety", "legal_order") or RD.taken_down(db, uid, again)      # noqa: E731      not there: it could warn somebody who is being looked into
         if ty == "post": RD.take_post(db, db.get(M.Post, tid))
         elif ty == "message": m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
         elif ty == "product": db.get(M.Product, tid).active = False
         elif ty == "hood": db.get(M.Town, tid).suspended = True
         elif ty in REPORT_TARGETS and REPORT_TARGETS[ty]["remove"]:
-            if (r := REPORT_TARGETS[ty]["remove"](db, tid)) is None: raise HTTPException(404, f"{ty} not found")
+            from . import taken_back as B
+            with B.recording(db) as seen: r = REPORT_TARGETS[ty]["remove"](db, tid)
+            if r is None: raise HTTPException(404, f"{ty} not found")
+            # a nameless note can't be appealed: staff of that group would learn who wrote it
+            again = B.save(db, uid, info["label"], ty, a.id, seen, quiet=t.category in ("child_safety", "legal_order") or bool(REPORT_TARGETS[ty]["insiders"]))
             if not tid.startswith("brief:"): told()      # a brief tells its owner itself
             return r
         else: raise HTTPException(400, "remove_content needs a post, message, product, hood or a module target that supports removal")
@@ -336,7 +340,7 @@ def mark_suspended(db: Session, u: M.User):
     u.settings = {**(u.settings or {}), "suspendedAt": M.now_ms()}
 
 @router.patch("/admin/speakup/{tid}")
-def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(RD.decider), db: Session = Depends(get_db)):
+def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     t = db.get(M.Ticket, tid)
     if not t: raise HTTPException(404, "Ticket not found")
     if not (b.status or b.note.strip() or b.action): raise HTTPException(400, "Nothing to change")

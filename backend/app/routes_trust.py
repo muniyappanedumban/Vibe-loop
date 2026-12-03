@@ -402,7 +402,8 @@ def my_standing(u: M.User = Depends(current_user_any), db: Session = Depends(get
     apps = db.scalars(select(M.Appeal).where(M.Appeal.user_id == u.id).order_by(M.Appeal.at.desc()).limit(50)).all()
     return {"suspended": bool(u.suspended), "restrictedUntil": s.get("restrictedUntil") if (s.get("restrictedUntil") or 0) > now else None,
             "appealsOn": bool(ua(db, "safety.appeals")),
-            "removedPosts": [{"id": p.id, "text": (p.text or "")[:140], "at": p.at} for p in removed],
+            "removedPosts": [{"id": p.id, "text": (p.text or "")[:140], "at": p.at} for p in removed if not db.get(M.KV, ("post_deleted", p.id))],
+            "removedItems": [{"id": x["id"], "text": x["label"][:140], "at": x["at"]} for x in reversed(__import__("app.taken_back", fromlist=["x"]).items(db, u.id))],
             "heldMedia": [{"id": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note, "at": m.at} for m in blocked if m.scan_note != "owner deleted"],
             "appeals": [appeal_json(a) for a in apps]}
 
@@ -412,7 +413,7 @@ def appeal_json(a: M.Appeal, u: M.User | None = None) -> dict:
     return d
 
 class AppealIn(BaseModel):
-    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
+    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative|item)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
 @router.post("/appeals")
 def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     if not ua(db, "safety.appeals"): raise HTTPException(403, "Appeals are closed right now")
@@ -429,6 +430,9 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
     elif b.kind == "post":
         p = db.get(M.Post, target)
         if not p or p.author_id != u.id or not p.hidden: raise HTTPException(404, "No removed post with that id")
+    elif b.kind == "item":      # a comment, Mood, Blink, sticker, review, service or add-on text that staff took down
+        from .taken_back import item
+        if not item(db, u.id, target): raise HTTPException(404, "Nothing of yours with that id was taken down")
     elif b.kind in ("campaign", "creative"):  # R114 port (#176): a rejected ad (owner of the business only)
         from .campaign_wizard import appeal_target_ok
         if not appeal_target_ok(db, u, b.kind, target): raise HTTPException(404, f"No rejected {b.kind} of yours with that id")
@@ -449,6 +453,9 @@ def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session 
     for ap, usr in db.execute(q).all():
         d = appeal_json(ap, usr)
         if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
+        if ap.kind == "item":
+            from .taken_back import item
+            if (x := item(db, usr.id, ap.target)): d["content"] = {"text": x["label"]}
         if ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): d["content"] = {"mediaId": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note}
         out.append(d)
     return out
@@ -459,7 +466,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
     ap = db.get(M.Appeal, aid)
     if not ap: raise HTTPException(404, "No such appeal")
     if ap.status != "open": raise HTTPException(409, "Already decided")
-    from .report_desk import kept, other_person; other_person(db, a, ap)
+    from .report_desk import give_back, other_person; other_person(db, a, ap)
     u = db.get(M.User, ap.user_id); moved = False
     if b.decision == "reverse":
         if ap.kind == "ban":
@@ -470,7 +477,8 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
         elif ap.kind == "restrict":
             from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
-        elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False; kept(db, p)
+        elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): give_back(db, p)
+        elif ap.kind == "item": from .taken_back import undo; undo(db, u.id, ap.target)
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
         elif ap.kind in ("campaign", "creative"):
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal

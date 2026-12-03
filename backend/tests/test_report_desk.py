@@ -27,6 +27,14 @@ def test_removed_takes_it_away_and_tells_both(client, admin):
     assert got(M.Post, "d_p").hidden and got(M.Comment, "d_c").held and got(M.Status, "d_m") is None and got(BlinkSticker, "d_k") is None
     from app.blink_rule import Viewer
     with SessionLocal() as db: s = db.get(M.Spark, "d_s"); assert not Viewer(db, db.get(M.User, "u3")).sees(s) and not Viewer(db, db.get(M.User, "u3")).sees(s, kept=True)
+    # each of them can be appealed, and comes back
+    mine = client.get("/me/standing", headers=login(client, "u1@demo.vibeloop.app")).json()["removedItems"]; assert len(mine) == 4 and "comment words" in str(mine)
+    for x in mine:
+        a = client.post("/appeals", headers=login(client, "u1@demo.vibeloop.app"), json={"kind": "item", "target": x["id"], "reason": "This follows the rules."}); assert a.status_code == 200, a.text
+        assert client.post("/appeals", headers=login(client, "u3@demo.vibeloop.app"), json={"kind": "item", "target": x["id"], "reason": "This isn't mine at all."}).status_code == 404
+        r = client.post(f"/admin/appeals/{a.json()['id']}/decide", headers=admin, json={"decision": "reverse"}); assert r.status_code == 200, r.text
+    assert got(M.Status, "d_m").text == "mood words" and got(BlinkSticker, "d_k").config == {"q": "sticker words"} and not got(M.Comment, "d_c").held
+    with SessionLocal() as db: s = db.get(M.Spark, "d_s"); assert s.include_ids is None and s.expires_at > M.now_ms()
     for target in ("user:u1", "ad:cmp_1", "job:x", "gone1"):      # nothing to take down: staff are told so
         add(M.Report(id="z" + target, reporter_id="u3", target=target, reason="Spam"))
         assert client.patch("/admin/reports/z" + target, headers=admin, json={"status": "removed", "reasonCode": "R-SPAM"}).json()["note"], target
@@ -71,3 +79,16 @@ def test_the_urgent_and_the_late_come_first_and_waiting_is_told(client, admin):
         al = RD.waiting(db); assert {a["key"] for a in al if a["firing"]} == {"reports_urgent", "reports_waiting"}
         RD.tell_staff(db, al); db.commit(); RD.tell_staff(db, al); db.commit()
     assert notices("usr_admin").count("Urgent reports are waiting") == 1      # once a day
+
+def test_a_removed_question_comes_back_with_its_answers_and_a_report_about_children_tells_nobody(client, admin):
+    from app.addons.routes_addons_b13 import B13Answer, B13Question
+    need = lambda C, **k: C(**k)      # noqa: E731
+    add(need(B13Question, id="tb_q", user_id="u1", title="Where to eat?", body="In Salem"), need(B13Answer, id="tb_a", question_id="tb_q", user_id="u4", text="At my aunt's"),
+        M.Ticket(id="tb_t", code="TB1", reporter_id="u3", category="harassment", target_type="item", target_id="question:tb_q", at=M.now_ms(), history=[]))
+    assert client.patch("/admin/speakup/tb_t", headers=admin, json={"action": "remove_content"}).status_code == 200 and got(B13Question, "tb_q") is None
+    h = login(client, "u1@demo.vibeloop.app"); x, = client.get("/me/standing", headers=h).json()["removedItems"]
+    a = client.post("/appeals", headers=h, json={"kind": "item", "target": x["id"], "reason": "A harmless question."}).json()["id"]
+    assert client.post(f"/admin/appeals/{a}/decide", headers=admin, json={"decision": "reverse"}).status_code == 200
+    assert got(B13Question, "tb_q").title == "Where to eat?" and got(B13Answer, "tb_a").text == "At my aunt's"
+    n = len(notices("u1")); add(post("ch_p"), M.Report(id="ch_r", reporter_id="u3", target="ch_p", reason="Child safety"))
+    assert client.patch("/admin/reports/ch_r", headers=admin, json={"status": "removed", "reasonCode": "R-CSAM"}).status_code == 200 and got(M.Post, "ch_p").hidden and len(notices("u1")) == n
