@@ -15,11 +15,25 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .config_resolver import BASE
+from .kvutil import kv_lock
 from .security import current_user, audit
 
 router = APIRouter(tags=["creator-money"])
 NS = "creator"
 PAID = ("paid",)
+BASE["features"].setdefault("creatorBooks", False)    # costs, supporters, estimate
+BASE["features"].setdefault("creatorSales", False)    # shop links, thank-you names, sessions, sharing a sale, supporters' Loops
+
+
+def _needs(key: str):
+    def on(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+        from .realtime import feature
+        if not feature(db, u, key): raise HTTPException(404, "Not available")
+    return [Depends(on)]
+
+
+BOOKS, SALES = _needs("creatorBooks"), _needs("creatorSales")   # on the address, not in the function: some of these are called by other code
 
 
 def _get(db: Session, key: str, default=None):
@@ -114,7 +128,7 @@ def set_refund(b: RefundIn, u: M.User = Depends(current_user), db: Session = Dep
 
 
 # ---------- private analytics (PRD-160, PRD-154) ----------
-@router.get("/me/earn/fans")
+@router.get("/me/earn/fans", dependencies=BOOKS)
 def fans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.execute(select(M.Order.user_id, func.sum(M.Order.amount), func.count(), func.min(M.Order.paid_at), func.max(M.Order.paid_at))
                       .where(M.Order.creator_id == u.id, M.Order.status.in_(PAID)).group_by(M.Order.user_id)
@@ -126,7 +140,7 @@ def fans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def _month_start(d: dt.datetime) -> dt.datetime: return dt.datetime(d.year, d.month, 1, tzinfo=dt.timezone.utc)
 
 
-@router.get("/me/earn/forecast")
+@router.get("/me/earn/forecast", dependencies=BOOKS)
 def forecast(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     cur = _month_start(dt.datetime.now(dt.timezone.utc)); months = []
     s = cur
@@ -154,49 +168,59 @@ def _month_bounds(m: str) -> tuple[int, int]:
     return int(a.timestamp() * 1000), int(b.timestamp() * 1000)
 
 
-@router.post("/me/earn/costs")
+@router.post("/me/earn/costs", dependencies=BOOKS)
 def add_cost(b: CostIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = _get(db, f"costs:{u.id}") or []
+    k = kv_lock(db, NS, f"costs:{u.id}"); rows = list(k.value or [])      # a new row starts as {}
     if len(rows) >= 500: raise HTTPException(400, "Too many cost entries")
-    rows.append({"month": b.month, "amount": b.amount, "note": b.note.strip(), "at": int(time.time() * 1000)})
-    _put(db, f"costs:{u.id}", rows); db.commit()
+    rows.append({"month": b.month, "amount": b.amount, "note": b.note.strip(), "at": max(M.now_ms(), max((r["at"] for r in rows), default=0) + 1)})   # at = its name: no two alike
+    k.value = rows; db.commit()
     return costs(b.month, u, db)
 
 
-@router.get("/me/earn/costs")
+@router.delete("/me/earn/costs/{at}", dependencies=BOOKS)
+def remove_cost(at: int, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = _locked(db, f"costs:{u.id}") or []; hit = next((r for r in rows if r["at"] == at), None)
+    if not hit: raise HTTPException(404, "Cost not found")
+    _put(db, f"costs:{u.id}", [r for r in rows if r is not hit]); db.commit()
+    return costs(hit["month"], u, db)
+
+
+@router.get("/me/earn/costs", dependencies=BOOKS)
 def costs(month: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month or ""): raise HTTPException(400, "month must be YYYY-MM")
     a, b = _month_bounds(month)
-    rev = int(db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(
-        M.Order.creator_id == u.id, M.Order.status.in_(PAID), M.Order.paid_at >= a, M.Order.paid_at < b)) or 0)
+    from .ledger import LedgerEntry as E     # what reached the person: after the fee, refunds and shared sales. The rows "Earned this month" adds up
+    net, fee = db.execute(select(func.coalesce(func.sum(E.net), 0), func.coalesce(func.sum(E.commission), 0)).where(
+        E.account == "creator", E.creator_id == u.id, E.at >= a, E.at < b, E.kind.in_(("tip", "gift", "membership", "digital", "refund")))).one()
+    rev = int(net)
     items = [r for r in (_get(db, f"costs:{u.id}") or []) if r["month"] == month]
     spent = sum(r["amount"] for r in items)
-    return {"month": month, "revenue": rev, "costs": spent, "net": rev - spent, "items": items,
-            "note": "revenue is gross paid orders before platform fees"}
+    return {"month": month, "revenue": rev, "costs": spent, "net": rev - spent, "fee": int(fee), "items": items,
+            "note": "revenue is after the platform fee and refunds"}
 
 
 class LinkIn(BaseModel):
     title: str = Field(min_length=1, max_length=60); url: str = Field(max_length=300)
 
 
-@router.put("/me/merch-links")
+@router.put("/me/merch-links", dependencies=SALES)
 def set_links(links: list[LinkIn], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if len(links) > 10: raise HTTPException(400, "Up to 10 links")
     for x in links:
         if not re.match(r"^https://[^\s/]+\.[^\s]+$", x.url): raise HTTPException(400, "Links must start with https://")
-    old = {l["url"]: l.get("clicks", 0) for l in (_get(db, f"merch:{u.id}") or [])}
+    old = {l["url"]: l.get("clicks", 0) for l in (_locked(db, f"merch:{u.id}") or [])}
     _put(db, f"merch:{u.id}", [{"title": x.title, "url": x.url, "clicks": old.get(x.url, 0)} for x in links])
     audit(db, u.id, "merch.set", f"n={len(links)}"); db.commit()
     return _get(db, f"merch:{u.id}")
 
 
-@router.get("/creators/{cid}/merch")
+@router.get("/creators/{cid}/merch", dependencies=SALES)
 def get_links(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _creator(db, cid, u); ls = _get(db, f"merch:{cid}") or []
     return [{"i": i, "title": l["title"], "url": l["url"], **({"clicks": l["clicks"]} if u.id == cid else {})} for i, l in enumerate(ls)]
 
 
-@router.post("/creators/{cid}/merch/{i}/click")
+@router.post("/creators/{cid}/merch/{i}/click", dependencies=SALES)
 def click_link(cid: str, i: int, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, f"merch:{cid}"), with_for_update=True)
     ls = list(r.value) if r else []
@@ -209,21 +233,29 @@ class CreditIn(BaseModel):
     name: str = Field(default="", max_length=40); show: bool = True
 
 
+def _supporter(db: Session, cid: str, uid: str) -> bool:
+    return bool(db.scalar(select(M.Order.id).where(M.Order.creator_id == cid, M.Order.user_id == uid, M.Order.status.in_(PAID)).limit(1)))
+
+
 @router.put("/creators/{cid}/credits/me")
 def credit_optin(cid: str, b: CreditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid, u)
-    if not db.scalar(select(func.count()).select_from(M.Order).where(M.Order.creator_id == cid, M.Order.user_id == u.id, M.Order.status.in_(PAID))):
-        raise HTTPException(403, "Only supporters who have paid can be named in credits")
-    names = _get(db, f"credits:{cid}") or {}
+    from .realtime import feature
+    if b.show:       # taking one's own name away is always possible, whatever is switched off and whoever blocked whom
+        if not feature(db, u, "creatorSales"): raise HTTPException(404, "Not available")
+        _creator(db, cid, u)
+        if not _supporter(db, cid, u.id): raise HTTPException(403, "Only supporters who have paid can be named in credits")
+    elif not (_get(db, f"credits:{cid}") or {}).get(u.id): return {"shown": False}
+    k = kv_lock(db, NS, f"credits:{cid}"); names = dict(k.value or {})
     if b.show: names[u.id] = (b.name.strip() or u.handle or "Supporter")[:40]
     else: names.pop(u.id, None)
-    _put(db, f"credits:{cid}", names); db.commit()
+    k.value = names; db.commit()
     return {"shown": b.show}
 
 
-@router.get("/creators/{cid}/credits")
+@router.get("/creators/{cid}/credits", dependencies=SALES)
 def credits(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid, u); return {"names": sorted((_get(db, f"credits:{cid}") or {}).values(), key=str.lower)}
+    _creator(db, cid, u); names = _get(db, f"credits:{cid}") or {}
+    return {"names": sorted(names.values(), key=str.lower), "mine": names.get(u.id), "canBeNamed": u.id != cid and _supporter(db, cid, u.id)}
 
 
 # ---------- part 3: exclusive Loop for top supporters (PRD-162) ----------
@@ -231,7 +263,7 @@ class TopIn(BaseModel):
     top: int = Field(ge=1, le=50)
 
 
-@router.post("/me/loops/{lid}/invite-top-supporters")
+@router.post("/me/loops/{lid}/invite-top-supporters", dependencies=SALES)
 def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Invite (never auto-add) the creator's top paying supporters. Each one joins only by accepting; invites last 7 days."""
     lp = db.get(M.Loop, lid)
@@ -247,12 +279,29 @@ def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Sessio
     for f in top:
         inv[f["userId"]] = until
         db.add(M.Notice(user_id=f["userId"], kind="system", title=f"{u.name or u.handle} invited you to a supporters-only Loop",
-                        body=lp.title[:120], route="LoopDetail", params={"loop": lp.id, "supporterInvite": True}))
+                        body=lp.title[:120], route="SupporterInvite", params={"id": lp.id}))
     _put(db, f"loopinv:{lid}", inv); audit(db, u.id, "loop.invite_top", f"{lp.id} n={len(top)}"); db.commit()
     return {"invited": len(top), "pending": len(inv), "expiresAt": until}
 
 
-@router.post("/loops/{lid}/accept-supporter-invite")
+@router.get("/loops/{lid}/supporter-invite", dependencies=SALES)
+def see_invite(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What the invited person says yes or no to. Nobody else learns that the Loop exists."""
+    from .routes_loop_extras import why_not_join
+    lp = db.get(M.Loop, lid); until = (_get(db, f"loopinv:{lid}") or {}).get(u.id, 0); why = why_not_join(db, lp, u) if lp and until > M.now_ms() else "gone"
+    if why not in (None, "full"): raise HTTPException(404, "No open invite")
+    o = db.get(M.User, lp.owner_id)
+    return {"title": lp.title, "by": o.name or o.handle, "expiresAt": until, "full": why == "full"}
+
+
+@router.delete("/loops/{lid}/supporter-invite")      # a no is always possible
+def decline_invite(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    inv = dict(_locked(db, f"loopinv:{lid}") or {})
+    if inv.pop(u.id, None) is not None: _put(db, f"loopinv:{lid}", inv)
+    db.commit(); return {"ok": True}
+
+
+@router.post("/loops/{lid}/accept-supporter-invite", dependencies=SALES)
 def accept_invite(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_loop_extras import add_member, live_members, lock_loop, why_not_join
     lp = db.get(M.Loop, lid)
@@ -285,26 +334,52 @@ def _slot_state(db: Session, s: dict) -> str:
     return "open"
 
 
-@router.post("/me/coaching/slots")
+@router.post("/me/coaching/slots", dependencies=SALES)
 def add_slot(b: SlotIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.startAt < M.now_ms() + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")
-    slots = _get(db, f"slots:{u.id}") or []
+    k = kv_lock(db, NS, f"slots:{u.id}")       # a booking writes the same row
+    slots = [s for s in (k.value or []) if s["startAt"] > M.now_ms() - 90 * 86_400_000]    # an old session is no use here: its order keeps the record
     if len(slots) >= 100: raise HTTPException(400, "Up to 100 slots")
     end = b.startAt + b.minutes * 60_000
     if any(s["startAt"] < end and b.startAt < s["startAt"] + s["minutes"] * 60_000 for s in slots): raise HTTPException(409, "Overlaps another slot")
-    s = {"id": M.nid("slot"), **b.model_dump()}; _put(db, f"slots:{u.id}", [*slots, s]); db.commit()
+    s = {"id": M.nid("slot"), **b.model_dump()}; k.value = [*slots, s]; db.commit()
     return s
 
 
-@router.get("/creators/{cid}/coaching")
+@router.delete("/me/coaching/slots/{sid}")
+def remove_slot(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Only a time nobody has taken. A paid one is refunded first (the order), a held one may be paid any minute."""
+    slots = _locked(db, f"slots:{u.id}") or []; s = next((x for x in slots if x["id"] == sid), None)
+    if not s: raise HTTPException(404, "Slot not found")
+    if _slot_state(db, s) != "open": raise HTTPException(409, "Somebody has taken this time")
+    _put(db, f"slots:{u.id}", [x for x in slots if x["id"] != sid]); db.commit()
+    return {"ok": True}
+
+
+def on_coaching_paid(db: Session, o: M.Order):
+    """From mark_paid, once per order: both are told. Paid after the time went to somebody else or was taken away: staff decide about a refund."""
+    from .routes_loop_extras import people_first
+    people_first(db, o.user_id, o.creator_id)       # who gets a notice, before the row that names them (an erasure takes them in that order)
+    s = next((x for x in _locked(db, f"slots:{o.creator_id}") or [] if x["id"] == o.ref_id), None)
+    if not s or s.get("orderId") != o.id:
+        from .pay_orders import alert
+        return alert(db, o, "paid, but this session time is no longer theirs: refund it")
+    who, c = db.get(M.User, o.user_id), db.get(M.User, o.creator_id); at = dt.datetime.fromtimestamp(s["startAt"] / 1000, dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%d-%m-%Y %H:%M")
+    if c: db.add(M.Notice(user_id=c.id, kind="system", title=f"{who.name or who.handle if who else 'Someone'} booked {s['title']}", body=f"{at} (India time), {s['minutes']} minutes", route="CreatorSales", params={"tab": "sessions"}))
+    if who: db.add(M.Notice(user_id=who.id, kind="system", title=f"Booked: {s['title']}", body=f"With {(c.name or c.handle) if c else 'the creator'}, {at} (India time), {s['minutes']} minutes", route="CreatorProfile", params={"id": o.creator_id}))
+
+
+@router.get("/creators/{cid}/coaching", dependencies=SALES)
 def list_slots(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _creator(db, cid, u); now = M.now_ms(); out = []
     for s in _get(db, f"slots:{cid}") or []:
         if s["startAt"] < now: continue
         st = _slot_state(db, s)
         row = {k: s[k] for k in ("id", "startAt", "minutes", "price", "title")} | {"state": st}
-        if u.id == cid and st == "booked": row["bookedBy"] = db.get(M.Order, s["orderId"]).user_id
-        if st == "open" or u.id == cid or (s.get("by") == u.id): out.append(row)
+        if u.id == cid and st == "booked":
+            row["bookedBy"] = db.get(M.Order, s["orderId"]).user_id; b = db.get(M.User, row["bookedBy"]); row["bookedName"] = b and (b.name or b.handle)
+        if s.get("by") == u.id and st in ("booked", "held"): row["mine"] = True
+        if st == "open" or u.id == cid or row.get("mine"): out.append(row)
     return out
 
 
@@ -312,7 +387,7 @@ class BookIn(BaseModel):
     provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
 
 
-@router.post("/creators/{cid}/coaching/{sid}/book")
+@router.post("/creators/{cid}/coaching/{sid}/book", dependencies=SALES)
 def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_money import create_order, gate
     gate(db, u, "tips"); c = _creator(db, cid, u)
@@ -339,7 +414,7 @@ class LoopTipIn(BaseModel):
     provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
 
 
-@router.post("/loops/{lid}/support")
+@router.post("/loops/{lid}/support", dependencies=SALES)
 def loop_support(lid: str, b: LoopTipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A Loop member supports the creator right from the draft they are testing. A normal tip order, tagged with the Loop."""
     from .routes_money import create_order, gate
@@ -364,7 +439,7 @@ def lock_split(db: Session, key: str):
     if db.get_bind().dialect.name == "postgresql": db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": key})
 
 
-@router.put("/me/store/products/{pid}/split")
+@router.put("/me/store/products/{pid}/split", dependencies=SALES)
 def set_split(pid: str, parts: list[SplitPart], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Each collaborator must accept before their share applies; changes apply to future sales only (past ledger rows never move)."""
     p = db.get(M.Product, pid)
@@ -379,7 +454,7 @@ def set_split(pid: str, parts: list[SplitPart], u: M.User = Depends(current_user
     for x in new:
         if not x["accepted"]:
             db.add(M.Notice(user_id=x["userId"], kind="system", title=f"{u.handle} wants to share {x['bps'] / 100:g} % of {p.title[:40]} sales with you",
-                            body="Accept in Earnings to start receiving it.", route="Earnings", params={"product": pid, "split": True}))
+                            body="Say yes or no to it.", route="SaleSplit", params={"id": pid}))
     _put(db, key, new); audit(db, u.id, "split.set", f"{pid} {[(x['userId'], x['bps']) for x in new]}"[:300]); db.commit()
     return new
 
@@ -389,8 +464,10 @@ def get_split(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     p = db.get(M.Product, pid)
     if not p: raise HTTPException(404, "Product not found")
     parts = _get(db, f"split:{p.creator_id}:{pid}") or []
+    if u.id != p.creator_id and u.id not in [x["userId"] for x in parts]: raise HTTPException(404, "Product not found")    # who earns what is between them
     names = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_([x["userId"] for x in parts] or [""])))}
-    return {"creator": p.creator_id, "parts": [{**x, "handle": names.get(x["userId"])} for x in parts],
+    c = db.get(M.User, p.creator_id)
+    return {"creator": p.creator_id, "creatorName": c and (c.name or c.handle), "title": p.title, "parts": [{**x, "handle": names.get(x["userId"])} for x in parts],
             "creatorKeepsBps": 10000 - sum(x["bps"] for x in parts if x["accepted"]), "note": "Shares are of the creator's share, after the platform fee."}
 
 
@@ -408,7 +485,10 @@ def answer_split(pid: str, action: str, b: AnswerIn | None = None, u: M.User = D
     if not me: raise HTTPException(404, "No split for you on this product")
     if action == "accept" and (b is None or b.bps is None): raise HTTPException(422, "Say which share you accept")
     if action == "accept" and b.bps != me["bps"]: raise HTTPException(409, f"The share has changed since you saw it: it is {me['bps'] / 100:g} % now")
-    if action == "accept": me["accepted"] = True
+    if action == "accept":
+        from .realtime import feature
+        if not feature(db, u, "creatorSales"): raise HTTPException(404, "Not available")
+        me["accepted"] = True
     else: parts = [x for x in parts if x["userId"] != u.id]
     r.value = parts; audit(db, u.id, f"split.{action}", pid); db.commit()
     return {"accepted": action == "accept"}

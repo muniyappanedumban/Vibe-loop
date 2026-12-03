@@ -41,6 +41,9 @@ import { Memberships } from '../Memberships';
 Object.assign(ADDON_SCREENS, { Memberships });
 // Tip jar, pausing tips, refund policy, gifts
 import { EarnTools } from '../EarnTools';
+import { CreatorBooks } from '../CreatorBooks';
+import { CreatorSales, SaleSplit, SupporterInvite } from '../CreatorSales';
+Object.assign(ADDON_SCREENS, { CreatorBooks, CreatorSales, SaleSplit, SupporterInvite });
 Object.assign(ADDON_SCREENS, { EarnTools });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
