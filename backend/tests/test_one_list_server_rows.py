@@ -102,9 +102,11 @@ def test_row551_the_legacy_chat_slot_never_serves_and_the_switch_closes_glow_ads
     assert r.status_code == 403 or r.json()["ad"] is None
 
 
-def test_row1520_passwords_are_pbkdf2_sha256_with_310000_rounds_and_a_salt():
+def test_row1520_passwords_are_pbkdf2_sha256_with_310000_rounds_and_a_salt(monkeypatch):
     import base64, hashlib
+    from app import security
     from app.security import hash_password, verify_password
+    monkeypatch.setattr(security, "hashlib", hashlib)      # conftest makes it cheap for the other tests
     a, b = hash_password("Correct-horse-9"), hash_password("Correct-horse-9")
     assert a.startswith("pbkdf2$") and a != b                                    # salted: never the same twice
     _, s, d = a.split("$"); salt = base64.b64decode(s)
