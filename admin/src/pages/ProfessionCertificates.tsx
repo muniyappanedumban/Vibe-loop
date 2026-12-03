@@ -2,7 +2,7 @@
    GST and Udyam can never be Needed. A profession is switched off, never deleted. Server: vibeloop8 /admin/trust/rules (read trust_docs, write config). */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api } from '../api';
+import { api, ApprovalPending } from '../api';
 import { ITEMS, itemName, levelsFor, mergeEdit, professionId, type Level, type Profession, type Professions } from '../professionRules';
 
 const read = async () => (await api<{ professions?: Professions }>('/admin/trust/rules')).professions ?? {};
@@ -18,7 +18,8 @@ export function ProfessionCertificates() {
   const save = async (id: string) => { setBusy(true); setMsg(null);
     try { const m = mergeEdit(await read(), all ?? {}, id, edit[id]);
       if (!m.professions) { drop(id); await load(); setMsg('Someone else changed this profession meanwhile. It is reloaded: make your change again.'); return; }
-      const r = await api<{ approvalRequired?: boolean }>('/admin/trust/rules', { method: 'PUT', body: { professions: m.professions } }); drop(id); await load(); setMsg(r.approvalRequired ? 'Saved. What is now Needed waits for a second person on Approvals.' : 'Saved');
+      let waits = false; try { await api('/admin/trust/rules', { method: 'PUT', body: { professions: m.professions } }); } catch (e) { if (!(e instanceof ApprovalPending)) throw e; waits = true; }
+      drop(id); await load(); setMsg(waits ? 'Saved. What is now Needed waits for a second person on Approvals.' : 'Saved');
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const id = professionId(name); if (!id) { setMsg('Use a name that starts with a letter and has at least 2 characters'); return; }
     if (all?.[id] || edit[id]) { setMsg('That profession is already in the list'); return; }
