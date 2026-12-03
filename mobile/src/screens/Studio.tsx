@@ -1,3 +1,5 @@
+import { VoicePick, stopText } from '../components/VoiceFx';
+import { voiceStop, waitsForVoice } from '../lib/voiceFx';
 import { t as $t } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
 import { FixedFooter, FooterHost } from '../components/UI';
@@ -94,7 +96,7 @@ export function NewPost({ navigation, route }: any) {
   const mediaHelpersOn = useConfig(x => x.cfg.features.mediaHelpers === true);   // R71 area 12 (vibeloop2 e2fc1708), OFF
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
   const extra = tray.items.slice(1).map(x => ({ uri: x.file.uri, mime: x.file.mime, kind: x.file.kind }));
-  useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit({ trimStart: 0, trimEnd: d, speed: 1, captions: [], coverAt: undefined }); }, [first?.id]);
+  useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit(v => ({ trimStart: 0, trimEnd: d, speed: 1, captions: [], coverAt: undefined, ...(v.voice ? { voice: v.voice } : {}) })); }, [first?.id]);
   const { toast, show } = useToast();
   // #103: a one-off celebration for someone's very first Drop
   const [party, setParty] = useState(false); const firstRef = React.useRef(!so.posts.some((p: any) => p.mine || p.by === 'me'));
@@ -198,6 +200,7 @@ export function NewPost({ navigation, route }: any) {
     if (mode === 'story' && heldChoice) return show(`${BLINK_NOT_YET} Choose who sees it again.`, 'err');
     if (captionMissing(text, !!local || tray.items.length > 0 || !!fromHush?.url)) return show(mode === 'story' ? 'Add a line of text, a photo or a video to your Blink' : 'Write something or add a photo or video', 'err');
     if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) return show(`Videos can be up to ${fmtDur(vidMax)} — use Auto Cut or trim`, 'err');
+    const stop = tray.current().some(x => x.file.kind === 'video') ? voiceStop(vEdit, { mode, items: tray.current().length, collab }) : null; if (stop) return show(stopText(stop), 'err');   // never sent with the real voice instead
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a Drop', 'err');
     if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
@@ -236,7 +239,7 @@ export function NewPost({ navigation, route }: any) {
       if ((multi && urls.length > 1) || (described && urls.length)) body.media = described ? newMedia(urls, tray.current(), alts) : urls.map(url => ({ url }));
       if (sched) body.publishAt = schedAt;
       if (sched && isOnline) { await applyDual(await applyEdits(await call<any>('POST', '/posts', body))); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
-      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); p = await applyDual(p); p = await applyShopTags(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
+      if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); p = await applyDual(p); p = await applyShopTags(p); if (waitsForVoice(p)) { if (body.sound) useSoundPick.getState().set(null); draft.discard(); show($t("app.screens.Studio.voice_waits", "Your Drop goes out when its voice effect is ready")); setTimeout(() => navigation.replace('Scheduled'), 900); return; } useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       const firstDrop = firstRef.current; draft.discard(); show(firstDrop ? 'Your first Drop is live' : audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted'); if (firstDrop) setParty(true);
       setTimeout(() => (toChat && isOnline ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: tabAlias('Home') })), firstDrop ? 1500 : 700);
@@ -336,6 +339,7 @@ export function NewPost({ navigation, route }: any) {
                   <Chip label={$t("app.screens.Studio.reduce_background_noise", "Reduce background noise")} active={!!vEdit.denoise} onPress={() => setVEdit(v => ({ ...v, denoise: !v.denoise }))} />
                   <Chip label={$t("app.screens.Studio.even_out_the_volume", "Even out the volume")} active={vEdit.loudness === 'auto'} onPress={() => setVEdit(v => ({ ...v, loudness: v.loudness === 'auto' ? 'off' : 'auto' }))} />
                 </View><Text style={T.small}>{$t("app.screens.Studio.done_on_our_servers", "Done on our servers when the video is made. Nothing is sent to anyone else.")}</Text></> : null}
+              <VoicePick edit={vEdit} drop={mode === 'post' && isOnline} onPick={voice => setVEdit(v => ({ ...v, voice }))} />
               <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Studio.captions", "CAPTIONS")}</Text>
               <Field placeholder={$t("app.screens.Studio.caption_text_shows_on_the_video", "Caption text (shows on the video)")} value={capText} onChangeText={setCapText} maxLength={80} />
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
