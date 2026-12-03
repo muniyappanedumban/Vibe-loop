@@ -10,6 +10,7 @@ import { leadRow } from './csv';
 import { StudioCreatives } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
+import { AppealBox, AudienceReport } from './portal';
 import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
@@ -570,6 +571,7 @@ export function CampaignDetail({ id }: { id: string }) {
         </div>
         <FormError err={a.err} />
         {c.reviewNote && <div className="notice">Reviewer note: {c.reviewNote}</div>}
+        {c.status === 'rejected' && <AppealBox kind="campaign" id={c.id} />}
         <div className="stats">
           <Stat label="Spent" value={rupees(c.spent)} note={`of ${rupees(c.budget)} · ${rupees(c.remaining)} left`} />
           <Stat label="Impressions" value={num(c.impressions)} />
@@ -582,6 +584,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         <DeliveryCard id={c.id} />
+        <AudienceReport id={c.id} />
         <OutcomeBilling c={c} />{/* R135 §8: only while features.adsOutcomeBilling is on */}
         <h2>By day (IST)</h2>
         {c.byDay.length ? (<>
@@ -677,6 +680,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
           </div>
           <p><Status s={cr.status} /> <span className="muted small">{cr.format.replace('_', ' ')}</span></p>
           {cr.reviewNote && <p className="small">Reviewer: {cr.reviewNote}</p>}
+          {cr.status === 'rejected' && <AppealBox kind="creative" id={cr.id} />}
           <div className="row">
             {['draft', 'rejected', 'changes'].includes(cr.status) && <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { await api(`/business/creatives/${cr.id}/submit`, { method: 'POST' }); q.reload(); })}>Submit for review</button>}
             <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Delete this creative?')) a.run(async () => { await api(`/business/creatives/${cr.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button>

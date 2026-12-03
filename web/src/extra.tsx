@@ -4,6 +4,7 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
+import { MemberRole } from './portal';
 import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -63,7 +64,7 @@ export function OrgPage() {
       <div className="stats"><Stat label="Your role" value={o.myRole} /><Stat label="Seats" value={`${o.seatsUsed} / ${o.seats}`} /><Stat label="Business" value={<Status s={o.businessStatus} />} /></div>
       <div className="card"><h2>Members</h2>
         <table className="table"><thead><tr><th>Name</th><th>Role</th><th>Department</th></tr></thead>
-          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td>{m.role}</td><td>{m.department ?? '—'}</td></tr>)}</tbody></table>
+          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td>{m.department ?? '—'}</td></tr>)}</tbody></table>
         {o.invites.length ? <p className="muted small">{o.invites.length} invite(s) waiting for an answer.</p> : null}
       </div>
       {canManage && <form className="card" onSubmit={invite}><h2>Invite someone</h2>
