@@ -287,7 +287,7 @@ def test_seals_show_on_profile_search_posts_and_chats_and_only_then(client, admi
     with SessionLocal() as db: assert T.ad_seals(db, "usr_riya", "glow") == [{"type": "trusted_business"}]      # on ads: only the types the admin allows there
 
 
-def test_activities_ask_only_when_needed(client, admin, riya, staff):
+def test_activities_ask_only_when_needed(client, admin, riya, staff, dated):
     put = lambda b: client.put("/admin/trust/rules", headers=staff, json={"activities": b})  # noqa: E731
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")

@@ -66,9 +66,9 @@ def _clean(*texts: str | None):
 
 def _adult_writer(u: M.User):
     """Posting and applying: adults only for now (child/adolescent labour limits; no teen-suitable flag yet), not while restricted."""
-    from .adult import is_minor
+    from .adult import need_adult
     from .routes_trust import assert_not_restricted
-    if is_minor(u): raise HTTPException(403, "Jobs are for adults (18+) for now")
+    need_adult(u, "Jobs are for adults (18+) for now")
     assert_not_restricted(u)
 
 
