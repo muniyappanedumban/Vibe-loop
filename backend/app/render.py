@@ -202,7 +202,7 @@ def _process(db: Session, job_row: M.KV) -> str:
             except FileNotFoundError: pass
         job["attempts"] = int(job.get("attempts", 0)) + 1
         log.warning("render failed for %s (attempt %s): %s", p.id, job["attempts"], e)
-        return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", str(e)[:300])
+        return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", say(e))
     finally:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
