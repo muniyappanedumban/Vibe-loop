@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Seals } from '../../components/Seals';
 import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
 import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
 import { PlannedStrip } from '../PlannedStrip';
@@ -176,7 +177,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: av, height: av, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={av} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Text style={ct.h3} numberOfLines={1}>{c.title}{c.module === 'glow' ? <Text style={[ct.tiny, { color: CC.inkSoft }]}>{'  · from Glow'}</Text> : null}</Text>
+          <Text style={ct.h3} numberOfLines={1}>{c.title}{c.module === 'glow' ? <Text style={[ct.tiny, { color: CC.inkSoft }]}>{'  · from Glow'}</Text> : null}</Text>{c.group ? null : <Seals of={c.members[0]} side="hush" />}
           {c.pinned ? <Fx on={moPin} kind="pop" changesOnly trigger={c.pinned}><ChatIcon name="pin" size={13} color={CC.teal} /></Fx> : null}{c.locked ? <ChatIcon name="lock" size={13} color={CC.ink} /> : null}{c.muted ? <Fx on={moMute} kind="pop" changesOnly trigger={c.muted}><ChatIcon name="mute" size={13} color={CC.inkSoft} /></Fx> : null}<Mo motionKey="hush.r72_hush_messages_disappearing_timer_icon" trigger={c.fadeSec ?? 0}>{c.fadeSec ? <ChatIcon name="fade" size={13} color={CC.aqua} /> : null}</Mo>
         </View>
         <Text style={ct.small} numberOfLines={look?.lines ?? 1}>{c.locked ? 'Locked chat' : c.request ? 'Message request · tap to review' : c.last ? `${c.last.from === 'me' ? 'You: ' : ''}${parseToken(c.last.text || '') ? 'Sent a card' : /^\[\[(v|b|s):/.test(c.last.text || '') ? 'Sent a sticker' : c.last.text || 'Shared a post'}` : 'Say hi'}</Text>
@@ -299,7 +300,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     // Android draws edge-to-edge, so the window no longer shrinks for the keyboard: the composer is pushed up by padding instead.
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>
       <View style={{ paddingTop: insTop, paddingHorizontal: 18, backgroundColor: CC.bg }}>
-          <CHeader title={c.title} sub={typingNow ? 'typing…' : c.group ? `${c.members.length + 1} members` : c.request ? 'Message request' : c.members[0]?.lastSeen ? (Date.now() - c.members[0].lastSeen < 120_000 ? 'online' : `last seen ${when(c.members[0].lastSeen)}`) : c.fadeSec ? `Fade Chat · ${c.fadeSec / 3600}h` : 'last seen hidden'} right={<View style={{ flexDirection: 'row', gap: 6 }}>
+          <CHeader title={c.title} mark={c.group ? undefined : <Seals of={c.members[0]} side="hush" size={17} />} sub={typingNow ? 'typing…' : c.group ? `${c.members.length + 1} members` : c.request ? 'Message request' : c.members[0]?.lastSeen ? (Date.now() - c.members[0].lastSeen < 120_000 ? 'online' : `last seen ${when(c.members[0].lastSeen)}`) : c.fadeSec ? `Fade Chat · ${c.fadeSec / 3600}h` : 'last seen hidden'} right={<View style={{ flexDirection: 'row', gap: 6 }}>
             {callsOn && groupCallsOn && c.group ? <><CIconBtn name="phone" label={$t("app.chat.screens.Chats.group_voice_call", "Group voice call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'audio', title: c.title })} /><CIconBtn name="video" label={$t("app.chat.screens.Chats.group_video_call", "Group video call")} onPress={() => navigation.navigate('GroupCall', { convId: id, media: 'video', title: c.title })} /></> : null}
             {callsOn && !c.group && !c.request ? <>{audioOk ? <CIconBtn name="phone" label={$t("app.chat.screens.Chats.voice_call", "Voice call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'audio' })} /> : null}{videoOk ? <CIconBtn name="video" label={$t("app.chat.screens.Chats.video_call", "Video call")} onPress={() => navigation.navigate('Call', { peer: c.members[0], media: 'video' })} /> : null}</> : null}
             {c.group ? <CIconBtn name="friends" label={$t("app.chat.screens.Chats.group_info", "Group info")} onPress={() => navigation.navigate('GroupInfo', { id })} /> : null}

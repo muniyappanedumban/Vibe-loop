@@ -50,12 +50,12 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
     </View>
   );
 }
-export function CHeader({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
+export function CHeader({ title, sub, right, mark }: { title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
   const nav = useNavigation<any>(); const shown = useLexTitle(title);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
       {nav.canGoBack() ? <CIconBtn name="back" label={$t("app.chat.ui.back", "Back")} onPress={() => nav.goBack()} /> : null}
-      <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: 20 }]} numberOfLines={1} accessibilityRole="header">{shown}</Text>{sub ? <Text style={ct.small} numberOfLines={1}>{lexText(sub)}</Text> : null}</View>
+      <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[ct.h3, { fontSize: 20, flexShrink: 1 }]} numberOfLines={1} accessibilityRole="header">{shown}</Text>{mark}</View>{sub ? <Text style={ct.small} numberOfLines={1}>{lexText(sub)}</Text> : null}</View>
       {right}
     </View>
   );
