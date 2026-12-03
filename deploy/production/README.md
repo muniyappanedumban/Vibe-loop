@@ -56,9 +56,13 @@ Without the same MASTER_KEY the stored provider keys can't be read; without the 
    The host needs the PostgreSQL 16 tools; without them run it inside the `postgres:16` image.
    It makes a new database, checks it and prints its name: put that in `.env` as DB_NAME. The old database stays as it is.
 3. Upgrade it to this version: `docker compose ... run --rm api alembic upgrade head` (step 4 needs every table).
-4. `docker compose ... run --rm api python -m app.after_restore --check`, read it, then the same without `--check`. It erases again who was erased since, hides who asked for it, and stops
+4. `docker compose ... run --rm api python -m app.after_restore --check`, read it, then the same with `--accounts N` instead, N being its `accountsInAll`. It erases again who was erased since, hides who asked for it, and stops
    planned messages, pushes and campaigns that went out already. Sending real payouts is off afterwards: compare with the provider first, then the owner allows it again.
    Add `--sign-out` if a stolen phone or account may have been signed out since the backup. Everybody then signs in again, which costs one code by SMS for each phone sign-in.
+   With another number it changes nothing. The same step goes before the first start of any copy of the database that uses the same media bucket.
+   The list is renewed every minute. An account erased in the last minute before the restored time may come back without notice: after an RDS restore, look at the erasures of that minute in the old database, if it still opens.
+   A backup from before this version knows no list: add `--list` with the name of the newest `leavers-….json` in the media bucket (under `S3_PREFIX`).
+   Don't restore the media files to the same old time: the list lies with them, and an equally old list shows nothing. Keep the newest `leavers-….json`.
 5. Start: `docker compose ... up -d api worker`. Until step 4 is done the background jobs wait by themselves.
 
 Every host does steps 1 and 5; steps 2 to 4 are done once, on one host. All hosts need the same `.env`.
