@@ -4390,5 +4390,7 @@
  "app.screens.games16.Badminton.other_side": "The other side",
  "app.screens.games16.Badminton.somebody": "Somebody",
  "app.chat.screens.ChatGames.of_4": "of 4 have joined. The first two play together.",
- "app.chat.screens.ChatGames.all_here": "Everybody has joined"
+ "app.chat.screens.ChatGames.all_here": "Everybody has joined",
+ "app.screens.games16.Volleyball.jump": "Jump",
+ "app.screens.games16.Volleyball.jump_to_block": "Jump at the net to block their spike."
 }

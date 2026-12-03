@@ -1,5 +1,6 @@
 // R77 Volleyball (vibeloop6): 2 vs 2, you + a teammate against two computer players, drawn in code (react-native-svg): sand court,
 // lines, net with posts, our own player figures, a striped ball with its shadow (height = shadow gap). Rules/flight: lib/games16/volleyball.
+// Jump at the net to block their attack, or before a spike to hit harder.
 // Hold the arrows to move; Bump / Set keep it on your side (3 touches max), Spike / Tip send it over. The computer team always plays at
 // the hardest setting; there is no level to pick. Switch: chatGames AND game_volleyball (OFF).
 import { t as $t } from '../../lib/config';
@@ -17,16 +18,16 @@ import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { useLiveGame } from '../../lib/useGameLink';
-import { VB_LIVE, vbNew, play, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
+import { VB_LIVE, vbNew, play, jump, high, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
 
 const SAND = '#E8CF98', SAND2 = '#D9B978', LINE = '#FFFFFF';
 const KIT = ['#3E63DD', '#5B8CFF', '#D7263D', '#F05A6A'];
 
-function Player({ x, y, w, h, colour, far, glow, label }: { x: number; y: number; w: number; h: number; colour: string; far?: boolean; glow?: boolean; label?: string }) {
-  const px = x * w, py = y * h, s = w * 0.042;
+function Player({ x, y, w, h, colour, far, glow, label, up = 0 }: { up?: number; x: number; y: number; w: number; h: number; colour: string; far?: boolean; glow?: boolean; label?: string }) {
+  const px = x * w, ground = y * h, py = ground - up * h * 0.05, s = w * 0.042;   // off the ground by `up`, the shadow stays
   return <G>
     {glow ? <Circle cx={px} cy={py} r={w * 0.12} fill="#FFE08A" opacity={0.4} /> : null}
-    <Ellipse cx={px} cy={py + s * 1.2} rx={s * 1.1} ry={s * 0.45} fill="#0003" />
+    <Ellipse cx={px} cy={ground + s * 1.2} rx={s * 1.1} ry={s * 0.45} fill="#0003" />
     <Rect x={px - s * 0.75} y={py - s * 0.2} width={s * 1.5} height={s * 1.5} rx={s * 0.5} fill={colour} />
     <Circle cx={px} cy={py - s * 0.75} r={s * 0.62} fill="#D9A07A" />
     <Path d={`M${px - s * 0.62},${py - s * 0.95} Q${px},${py - s * 1.7} ${px + s * 0.62},${py - s * 0.95}`} fill="#2B1B10" />
@@ -80,9 +81,9 @@ export function GameVolleyball({ route, navigation }: any = {}) {
         {Array.from({ length: 24 }, (_, i) => <Line key={i} x1={(i / 24) * W} y1={NET_Y * H - 6} x2={(i / 24) * W} y2={NET_Y * H + 6} stroke="#333" strokeWidth={0.6} />)}
         <Line x1={0} y1={NET_Y * H - 6} x2={W} y2={NET_Y * H - 6} stroke="#FFFFFF" strokeWidth={3} />
         <Circle cx={4} cy={NET_Y * H} r={4} fill="#555" /><Circle cx={W - 4} cy={NET_Y * H} r={4} fill="#555" />
-        {[2, 3].map(i => <Player key={i} x={s.pl[i].x} y={s.pl[i].y} w={W} h={H} colour={KIT[i]} far />)}
-        <Player x={s.pl[1].x} y={s.pl[1].y} w={W} h={H} colour={KIT[1]} label={$t("app.screens.games16.Volleyball.teammate", "teammate")} />
-        <Player x={s.pl[0].x} y={s.pl[0].y} w={W} h={H} colour={KIT[0]} glow={mine} label={$t("app.screens.games16.Volleyball.you", "you")} />
+        {[2, 3].map(i => <Player key={i} x={s.pl[i].x} y={s.pl[i].y} w={W} h={H} colour={KIT[i]} up={high(s, i)} far />)}
+        <Player x={s.pl[1].x} y={s.pl[1].y} w={W} h={H} colour={KIT[1]} up={high(s, 1)} label={$t("app.screens.games16.Volleyball.teammate", "teammate")} />
+        <Player x={s.pl[0].x} y={s.pl[0].y} w={W} h={H} colour={KIT[0]} up={high(s, 0)} glow={mine} label={$t("app.screens.games16.Volleyball.you", "you")} />
         {p ? <G>
           <Ellipse cx={p.x * W} cy={p.y * H} rx={7} ry={3} fill="#0004" />
           <G transform={`translate(${p.x * W},${p.y * H - lift})`}>
@@ -94,7 +95,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
         <SText x={10} y={H - 12} fill="#5A4420" fontSize={11} fontFamily="sans-serif">{s.ball && s.ball.side === 0 ? `Touches: ${s.touches} of 3` : ''}</SText>
       </Svg>
     </View>
-    <Fx on={moServe && s.ball?.kind === 'serve'} kind="slide" changesOnly trigger={s.ball?.t0}><Fx on={moSpike && s.ball?.kind === 'spike'} kind="wobble" changesOnly trigger={s.ball?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || 'Move to the ball.'}</Text></Fx></Fx></Fx></Fx>
+    <Fx on={moServe && s.ball?.kind === 'serve'} kind="slide" changesOnly trigger={s.ball?.t0}><Fx on={moSpike && s.ball?.kind === 'spike'} kind="wobble" changesOnly trigger={s.ball?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || (s.ball?.side === 1 && s.ball.kind !== 'serve' ? $t("app.screens.games16.Volleyball.jump_to_block", "Jump at the net to block their spike.") : 'Move to the ball.')}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>
@@ -105,6 +106,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         {serving ? <Btn title={$t("app.screens.games16.Volleyball.serve", "Serve")} kind="prism" onPress={() => doShot('serve')} /> :
           (['bump', 'set', 'spike', 'tip'] as Shot[]).map(k => <Btn key={k} title={k[0].toUpperCase() + k.slice(1)} kind={mine ? 'prism' : 'ghost'} onPress={() => doShot(k)} />)}
+        {serving ? null : <Btn title={$t("app.screens.games16.Volleyball.jump", "Jump")} kind="ghost" onPress={() => put.current(jump(cur.current))} />}
       </View>
     </> : matchId ? null : <Btn title={$t("app.screens.games16.Volleyball.play_again", "Play again")} onPress={() => { const n = vbNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
     <GameSound key={live.g?.id} cues={[['hit', s.ball?.t0 ?? 0], ['point', s.score[0] + s.score[1]], ['win', party ? 1 : 0]]} />
