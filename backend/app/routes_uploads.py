@@ -1,7 +1,7 @@
 """v4 resumable uploads (≤ 1 GB): images, video, audio, pdf, zip, office docs, txt.
 Type = extension allowlist AND magic bytes of the first chunk must agree; executables/scripts are rejected (415).
 Chunks must arrive in order (offset == received) — anything else is 409 with the current `received` so clients resume."""
-import hashlib, json, logging, os, secrets, shutil, subprocess
+import codecs, hashlib, json, logging, os, secrets, shutil, subprocess
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -56,10 +56,8 @@ def family(head: bytes) -> str | None:
     if head.startswith(b"%PDF-"): return "pdf"
     if head.startswith(b"PK\x03\x04"): return "zip"
     if b"\x00" not in head[:4096]:
-        try: head[:4096].decode("utf-8"); return "text"
-        except UnicodeDecodeError:
-            try: head[:4092].decode("utf-8"); return "text"  # chunk boundary may split a multibyte char
-            except UnicodeDecodeError: return None
+        try: codecs.getincrementaldecoder("utf-8")().decode(head[:4096]); return "text"      # a letter cut at the end (Hindi: three bytes) is still text
+        except UnicodeDecodeError: return None
     return None
 
 def ext_of(name: str) -> str: return name.rsplit(".", 1)[-1].lower() if "." in name else ""
@@ -157,6 +155,7 @@ def chunk(sid: str, offset: int, req: Request, data: bytes = Depends(_chunk_body
     get_session(db, sid, u)
     # row lock serialises concurrent PUTs (client retries) so two requests can't both pass the offset check and append
     s = db.scalar(select(M.UploadSession).where(M.UploadSession.id == sid).with_for_update().execution_options(populate_existing=True))
+    if not s: raise HTTPException(404, "Upload not found")      # cleaned up while this waited
     if s.done: raise HTTPException(409, "Upload already complete")
     if offset != s.received: return JSONResponse({"detail": "Out-of-order chunk — resume from `received`", "received": s.received}, status_code=409)
     if not data: raise HTTPException(400, "Empty chunk")
