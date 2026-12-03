@@ -86,9 +86,8 @@ class B13Signup(Base):
 # ============================== helpers ==============================
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked plus everyone who blocked me."""
-    from ..leaving import away_ids
-    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
-    return away_ids(db, uid) | (pending_deletion_ids(db) - {uid})
+    from ..leaving import Away     # away_ids() ∪ pending deletions == away_ids() (it holds them): asked about the people in hand, no platform-wide set
+    return Away(db, uid)
 
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
@@ -121,7 +120,8 @@ def question_json(db: Session, q: B13Question, me: M.User, full: bool = False, h
            "answers": n, "solved": q.best_answer_id is not None}
     if full:
         hide = hide if hide is not None else blocked_ids(db, me.id)
-        rows = [a for a in db.scalars(select(B13Answer).where(B13Answer.question_id == q.id)) if a.user_id not in hide]
+        _all = list(db.scalars(select(B13Answer).where(B13Answer.question_id == q.id))); hide.load(a.user_id for a in _all) if hasattr(hide, "load") else None
+        rows = [a for a in _all if a.user_id not in hide]
         rows.sort(key=lambda a: (a.id != q.best_answer_id, -len(a.upvotes or []), a.at))
         out["list"] = [answer_json(db, a, me, q.best_answer_id) for a in rows]
         out["myAnswer"] = next((x for x in out["list"] if x["mine"]), None)
@@ -147,7 +147,8 @@ def q_list(tag: str | None = Query(None, max_length=24), q: str | None = Query(N
     elif filter == "open": s = s.where(B13Question.best_answer_id.is_(None))
     elif filter == "solved": s = s.where(B13Question.best_answer_id.is_not(None))
     t = tag.strip().lstrip("#").lower() if tag else None
-    rows = [x for x in db.scalars(s) if x.user_id not in hide and (not t or t in (x.tags or [])) and visible_user(db, x.user_id)]
+    from ..leaving import pre
+    rows = [x for x in pre(hide, db.scalars(s)) if x.user_id not in hide and (not t or t in (x.tags or [])) and visible_user(db, x.user_id)]
     tags: dict[str, int] = {}
     for x in db.scalars(select(B13Question).order_by(B13Question.at.desc()).limit(300)):
         if x.user_id in hide: continue
@@ -313,7 +314,8 @@ def guide_list(city: str | None = Query(None, max_length=60), view: str = Query(
     if city and city.strip(): s = s.where(B13Guide.city == city_norm(city))
     if view == "mine": s = s.where(B13Guide.user_id == u.id)
     hide = blocked_ids(db, u.id)
-    rows = [g for g in db.scalars(s) if g.user_id not in hide and visible_user(db, g.user_id) and (view != "following" or u.id in (g.followers or []))]
+    from ..leaving import pre
+    rows = [g for g in pre(hide, db.scalars(s)) if g.user_id not in hide and visible_user(db, g.user_id) and (view != "following" or u.id in (g.followers or []))]
     cities = [c for c, in db.execute(select(B13Guide.city).group_by(B13Guide.city).order_by(func.count().desc()).limit(20))]
     return {"cities": cities, "guides": [guide_json(db, g, u) for g in rows[:60]]}
 
@@ -326,7 +328,7 @@ def guide_gem_picks(q: str | None = Query(None, max_length=60), u: M.User = Depe
     if q and q.strip():
         k = f"%{q.strip().replace('%', '').replace('_', '')}%"; s = s.where(or_(G.name.ilike(k), G.area.ilike(k)))
     hide = blocked_ids(db, u.id)
-    return {"enabled": True, "gems": [{"id": g.id, "name": g.name, "area": g.area, "category": g.category} for g in db.scalars(s) if g.user_id not in hide][:40]}
+    return {"enabled": True, "gems": [{"id": g.id, "name": g.name, "area": g.area, "category": g.category} for g in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(s)) if g.user_id not in hide][:40]}
 
 @router.post("/addons/b13/guides")
 def guide_create(b: GuideIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -445,7 +447,7 @@ def lang_matches(lang: str | None = Query(None, max_length=5), u: M.User = Depen
     pending = {r.to_id: r.status for r in db.scalars(select(B13LangRequest).where(B13LangRequest.from_id == u.id))}
     pending.update({r.from_id: ("incoming" if r.status == "pending" else r.status) for r in db.scalars(select(B13LangRequest).where(B13LangRequest.to_id == u.id))})
     out = []
-    for p in db.scalars(select(B13LangProfile).where(B13LangProfile.open == True, B13LangProfile.user_id != u.id).limit(1000)):  # noqa: E712
+    for p in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(select(B13LangProfile).where(B13LangProfile.open == True, B13LangProfile.user_id != u.id).limit(1000))):  # noqa: E712
         if p.user_id in hide or not visible_user(db, p.user_id): continue
         teach_me, teach_them = complement(me, p)
         if not teach_me or not teach_them or (lang and lang not in teach_me): continue
@@ -536,7 +538,7 @@ def need_list(cause: str | None = Query(None, pattern=CAUSE_RE), view: str = Que
     else: s = s.where(B13Need.id.in_(select(B13Signup.need_id).where(B13Signup.user_id == u.id))).order_by(B13Need.starts_at.desc())
     if cause: s = s.where(B13Need.cause == cause)
     hide = blocked_ids(db, u.id)
-    return {"causes": CAUSES, "needs": [need_json(db, n, u) for n in db.scalars(s.limit(200)) if n.user_id not in hide and visible_user(db, n.user_id)][:60]}
+    return {"causes": CAUSES, "needs": [need_json(db, n, u) for n in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(s.limit(200))) if n.user_id not in hide and visible_user(db, n.user_id)][:60]}
 
 class NeedIn(BaseModel):
     cause: str = Field(pattern=CAUSE_RE); title: str = Field(min_length=5, max_length=80); place: str = Field(min_length=2, max_length=120)

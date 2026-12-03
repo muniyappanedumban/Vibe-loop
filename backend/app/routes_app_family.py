@@ -1,4 +1,4 @@
-"""Our apps — the family of apps shown inside VibeLoop (owner request 28 Nov 2026: Dendo, NXA Ride, and more later).
+"""Our apps — the family of apps shown inside VibeLoop (owner request 28 Nov 2026: NXA Ride and more later; R111: the first listing is retired, kept OFF).
 
 A section on Glow Home lists the other apps; each card opens the right store for the phone (Google Play on Android, App
 Store on iPhone, a web link otherwise). Everything is admin-controlled and nothing goes live without a second person's
@@ -23,6 +23,7 @@ links until staff fill them in.
   PUT  /admin/app-family/section                   {enabled, title, subtitle, reason} → pending change
   PUT  /admin/app-family/apps/{aid}                full app record + reason              → pending change
   DELETE /admin/app-family/apps/{aid}?reason=      → pending removal
+  PUT|DELETE /admin/app-family/shops/{sid}        a shop WorthIt shows (worthit_shops.py) → pending change; always a second person
   POST /admin/app-family/changes/{cid}/approve|reject {note}   a different staff member decides (self-approval only while the rule is off)
   POST /admin/app-family/changes/{cid}/withdraw      the proposer takes back their own pending change, any time
   PUT  /admin/app-family/second-person {on, reason, confirm?}   owner role only; turning off needs the confirm text
@@ -52,7 +53,7 @@ SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More fro
                          "android": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""},
                          "ios": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""}, "web": {"url": "", "enabled": False},
                          "updateMessage": "A new version of VibeLoop is available."},
-            "dendo": {"name": "Dendo", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
+            "retired1": {"name": "Retired listing", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
                       "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
             "nxaride": {"name": "NXA Ride", "tagline": "", "iconUrl": "", "enabled": False, "order": 2, "android": {"url": "", "enabled": True},
                         "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}}}}
@@ -69,7 +70,7 @@ def second_person(db: Session) -> bool:
 def live(db: Session) -> dict:
     r = db.get(M.KV, (NS, "live"))
     v = dict(r.value) if r else {}
-    return {"section": {**SEED["section"], **(v.get("section") or {})}, "apps": v.get("apps") if v.get("apps") is not None else dict(SEED["apps"])}
+    return {"section": {**SEED["section"], **(v.get("section") or {})}, "apps": v.get("apps") if v.get("apps") is not None else dict(SEED["apps"]), "shops": dict(v.get("shops") or {})}
 
 def store_kind(url: str) -> str:
     if re.match(r"^https://play\.google\.com/", url or ""): return "play_store"
@@ -136,7 +137,7 @@ def update_info(platform: Literal["android", "ios", "web"] = "android", version:
 # ---------- admin: maker-checker ----------
 class LinkIn(BaseModel):
     url: str = Field(default="", max_length=400); enabled: bool = True
-    appUrl: str = Field(default="", max_length=300)   # opens the app if installed, e.g. dendo://home or an Android intent:// link
+    appUrl: str = Field(default="", max_length=300)   # opens the app if installed, e.g. myapp://home or an Android intent:// link
     latestVersion: str = Field(default="", pattern=r"^(\d+(\.\d+){0,3})?$"); minVersion: str = Field(default="", pattern=r"^(\d+(\.\d+){0,3})?$")
 
 class WhereIn(BaseModel):
@@ -184,19 +185,22 @@ def _check_links(b: AppIn):
         if l.url and not re.match(HTTPS, l.url): raise HTTPException(400, f"{name} link must start with https://")
         if l.appUrl and not re.match(APP_URL, l.appUrl): raise HTTPException(400, f"{name} app link must look like myapp://… or intent://…")
     if b.iconUrl and not (re.match(HTTPS, b.iconUrl) or re.match(r"^/media/[\w.-]+$", b.iconUrl)): raise HTTPException(400, "Icon must be an https link or an uploaded image")
-    if b.where.scope == "regions" and not (b.where.states or b.where.cities): raise HTTPException(400, "Pick at least one state or city, or show it everywhere")
+    _check_where(b.where)
+
+def _check_where(w: WhereIn):
+    if w.scope == "regions" and not (w.states or w.cities): raise HTTPException(400, "Pick at least one state or city, or show it everywhere")
     from .geo_india import STATES
     codes = []
-    for v in b.where.states:
+    for v in w.states:
         c = next((code for code, name, *_ in STATES if v.strip().upper() == code or v.strip().lower() == name.lower()), None)
         if not c: raise HTTPException(400, f"Unknown state: {v}")
         codes.append(c)
-    b.where.states = codes
+    w.states = codes
 
 def _propose(db: Session, a: M.User, kind: str, target: str, payload: dict | None, reason: str) -> dict:
     cid = "afc_" + secrets.token_hex(5)
     ch = {"id": cid, "kind": kind, "target": target, "payload": payload, "reason": reason, "by": a.handle, "byId": a.id, "at": M.now_ms(), "status": "pending",
-          "needsSecond": second_person(db)}
+          "needsSecond": True if kind in ("shop", "shop_remove") else second_person(db)}      # a shop's address always needs the second person
     db.add(M.KV(ns=NS, key=f"change:{cid}", value=ch))
     audit(db, a.handle, "app_family.propose", f"{kind} {target} {cid} · {reason[:120]}"); db.commit()
     return ch
@@ -234,6 +238,24 @@ def propose_remove(aid: str, reason: str = Query(min_length=3, max_length=300), 
     if aid == "vibeloop": raise HTTPException(400, "The VibeLoop entry holds update info — switch its links off instead")
     if aid not in live(db)["apps"]: raise HTTPException(404, "Unknown app")
     return _propose(db, a, "remove", aid, None, reason)
+
+class ShopIn(BaseModel):
+    """A shop WorthIt may show for a product's name: its own search page, with {q} once. Nothing is added to it; no partner mark."""
+    name: str = Field(min_length=2, max_length=60); search: str = Field(min_length=12, max_length=400); enabled: bool = False; order: int = Field(default=10, ge=0, le=999)
+    where: WhereIn = WhereIn(); reason: str = Field(min_length=3, max_length=300)
+
+@router.put("/admin/app-family/shops/{sid}")
+def propose_shop(sid: str, b: ShopIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    from .worthit_shops import search_address
+    if not re.fullmatch(r"[a-z][a-z0-9]{1,30}", sid): raise HTTPException(400, "Shop id: lowercase letters and digits")
+    search_address(b.search); _check_where(b.where); known = live(db)["shops"]
+    if sid not in known and len(known) >= 30: raise HTTPException(400, "At most 30 shops")
+    return _propose(db, a, "shop", sid, b.model_dump(exclude={"reason"}), b.reason)
+
+@router.delete("/admin/app-family/shops/{sid}")
+def propose_shop_remove(sid: str, reason: str = Query(min_length=3, max_length=300), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    if sid not in live(db)["shops"]: raise HTTPException(404, "Unknown shop")
+    return _propose(db, a, "shop_remove", sid, None, reason)
 
 class SecondPersonIn(BaseModel):
     on: bool; reason: str = Field(min_length=3, max_length=300); confirm: str = Field(default="", max_length=60)
@@ -279,10 +301,14 @@ def decide(cid: str, decision: Literal["approve", "reject"], b: DecideIn, a: M.U
         for f in ("iconUrl", "topImageUrl"): _publish(db, (ch["payload"] or {}).get(f) or "", ch["byId"])
         from .kvutil import kv_lock
         row = kv_lock(db, NS, "live", {})
-        cur = live(db) if not row.value else {"section": {**SEED["section"], **(row.value.get("section") or {})}, "apps": dict(row.value.get("apps") if row.value.get("apps") is not None else SEED["apps"])}
+        cur = live(db) if not row.value else {"section": {**SEED["section"], **(row.value.get("section") or {})}, "apps": dict(row.value.get("apps") if row.value.get("apps") is not None else SEED["apps"]), "shops": dict(row.value.get("shops") or {})}
         if ch["kind"] == "section": cur["section"] = ch["payload"]
         elif ch["kind"] == "app": cur["apps"] = {**cur["apps"], ch["target"]: ch["payload"]}
         elif ch["kind"] == "remove": cur["apps"] = {k: v for k, v in cur["apps"].items() if k != ch["target"]}
+        elif ch["kind"] == "shop":
+            from .worthit_shops import search_address
+            search_address(ch["payload"]["search"]); cur["shops"] = {**cur["shops"], ch["target"]: ch["payload"]}
+        elif ch["kind"] == "shop_remove": cur["shops"] = {k: v for k, v in cur["shops"].items() if k != ch["target"]}
         row.value = cur
     ch.update(status="approved" if decision == "approve" else "rejected", decidedBy=a.handle, decidedAt=M.now_ms(), note=b.note, selfApproved=own)
     r.value = ch

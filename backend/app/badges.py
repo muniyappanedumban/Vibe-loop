@@ -55,6 +55,8 @@ class ApplyIn(BaseModel): note: str = Field(default="", max_length=500); orderId
 
 @router.post("/me/badges/{t}/apply")
 def apply(t: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if feature(db, u, "trust"): raise HTTPException(409, "Use Trust & Seals: badges are seals now (R135 §9)")   # one badge system; revoke and admin reads keep working
     _type(db, t)
     from .adult import need_adult; need_adult(u, "Badges are for adults (18+)")
     k = f"{u.id}:{t}"; cur = _kv(db, "badgeReq", k, {})

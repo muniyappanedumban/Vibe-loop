@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, Modal, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
-import { useConfig } from '../lib/config';
+import { useConfig, useStrings } from '../lib/config';
 import { useRoute as useAppRoute, SENSITIVE } from '../lib/guard';
 
 type Item = { key: string; label: string; icon?: string; route?: string; url?: string; enabled?: boolean; order?: number; module?: string };
@@ -19,7 +19,7 @@ export function safeUrl(url: string, allowed: string[] | undefined): boolean {
 
 export function MenuHost({ navigate }: { navigate: (route: string) => void }) {
   const menus = useConfig(s => (s.cfg as any).menus) as { floating?: { enabled?: boolean; label?: string; icon?: string; route?: string }; quick?: Item[]; allowedDomains?: string[] } | undefined;
-  const strings = useConfig(s => (s.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const strings = useStrings();
   const route = useAppRoute(s => s.name); const module = useAppRoute(s => s.module);
   const [open, setOpen] = useState(false);
   const f = menus?.floating; const quick = (menus?.quick ?? []).filter(i => i.enabled !== false && (!i.module || i.module === (module === 'chat' ? 'hush' : 'glow'))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -54,7 +54,7 @@ const DEFAULT_TOP: Item[] = [{ key: 'search', label: 'Search', icon: 'search', r
 
 export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unread?: number; IconBtn: React.ComponentType<any> }) {
   const menus = useConfig(s => (s.cfg as any).menus) as { top?: Item[]; drawer?: Item[]; allowedDomains?: string[] } | undefined;
-  const strings = useConfig(s => (s.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const strings = useStrings();
   const module = useAppRoute(s => s.module); const [drawer, setDrawer] = useState(false);
   const top = menus?.top ? pick(menus.top, module).slice(0, 4) : DEFAULT_TOP;   // at most 4 so the bar never overflows
   const side = pick(menus?.drawer, module);

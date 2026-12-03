@@ -12,7 +12,7 @@ import { useSession } from '../lib/api';
 import { gamesOn } from '../lib/games';
 import { slNew, slMove, JUMPS, type SL } from '../lib/games5/snakeLadder';
 import { cellXY, hopPath, snakePath, ladder, isDark } from '../lib/games5/mokshaGeo';
-import { useReduceMotion, Celebrate } from '../lib/motion';
+import { useReduceMotion, Celebrate, Fx, useMotion } from '../lib/motion';
 import { DUR, EASE } from '../theme/motionTokens';
 
 const SAFFRON = '#F4A62A', CREAM = '#FFF3DC', TERRA = '#C8553D', LEAF = '#2F8F5B', INDIGO = '#2B2D6E';
@@ -46,6 +46,7 @@ export function GameSnakes() {
   const [s, setS] = useState<SL>(() => slNew(2)); const [shown, setShown] = useState<number[]>([0, 0]); const [die, setDie] = useState(1); const [busy, setBusy] = useState(false); const [party, setParty] = useState(false);
   const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const moDice = useMotion('glow.game_snakes_ladders_dice_roll'); const moLadder = useMotion('glow.game_snakes_ladders_ladder_up'); const moSnake = useMotion('glow.game_snakes_ladders_snake_down'); const moWin = useMotion('glow.game_snakes_ladders_reach_100');   // R124 (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
   const roll = () => {
@@ -86,7 +87,7 @@ export function GameSnakes() {
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.MokshaPatam.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || s.winner != null}><Die n={die} spin={spin} /></Pressable>
       <View style={{ minWidth: 0, flexShrink: 1 }}>
         <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{s.winner != null ? `${names[s.winner]} reached the lotus!` : busy ? 'Moving…' : `${names[s.turn]}, tap the die`}</Text>
-        <Text style={T.small}>{s.last ? `Rolled ${s.last.roll}: ${s.last.from || 'start'} → ${s.last.to}${JUMPS[s.last.from + s.last.roll] ? (s.last.to > s.last.from + s.last.roll ? ' · up a ladder' : ' · Naga bit!') : ''}` : 'Exactly 100 wins. A 6 rolls again.'}</Text>
+        <Fx on={moDice} kind="pop" changesOnly trigger={s.last}><Fx on={moLadder && !!s.last && s.last.to > s.last.from + s.last.roll} kind="rise" changesOnly trigger={s.last}><Fx on={moSnake && !!s.last && s.last.to < s.last.from + s.last.roll} kind="wobble" changesOnly trigger={s.last}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={T.small}>{s.last ? `Rolled ${s.last.roll}: ${s.last.from || 'start'} → ${s.last.to}${JUMPS[s.last.from + s.last.roll] ? (s.last.to > s.last.from + s.last.roll ? ' · up a ladder' : ' · Naga bit!') : ''}` : 'Exactly 100 wins. A 6 rolls again.'}</Text></Fx></Fx></Fx></Fx>
       </View>
     </View>
     {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.MokshaPatam.play_again", "Play again")} onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}

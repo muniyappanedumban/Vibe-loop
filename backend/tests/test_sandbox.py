@@ -94,7 +94,7 @@ def test_sandbox_never_in_prod(monkeypatch):
     monkeypatch.setattr(S, "SANDBOX_MONEY", True); monkeypatch.setattr(cfg, "IS_PROD", True)
     assert S.enabled() is False
     from app.config import production_problems
-    good = {"DATABASE_URL": "x", "JWT_SECRET": "j" * 40, "APPROVAL_SECRET": "a" * 40, "OTP_SECRET": "o" * 40, "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://a.b", "DEMO_OTP": "0"}
+    good = {"DATABASE_URL": "x", "JWT_SECRET": "j" * 40, "APPROVAL_SECRET": "a" * 40, "OTP_SECRET": "o" * 40, "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://a.b", "DEMO_OTP": "0", "AI_HASH_KEY": "h" * 40, "PII_INDEX_KEY": "p" * 40}   # + PII_INDEX_KEY (R113, CE)
     assert any("SANDBOX_MONEY" in p for p in production_problems({**good, "SANDBOX_MONEY": "1"}))
 
 

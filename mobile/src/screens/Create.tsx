@@ -7,12 +7,14 @@ import Svg, { Rect, Line } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, Thumb, Section, Field, NotReady, Row, Toggle, useToast, IconBtn, hsl } from '../components/UI';
 import { Icon, IconName } from '../components/Icon';
+import { Fx, useMotion } from '../lib/motion';
 import { useStore } from '../store/useStore';
 import { useConfig } from '../lib/config';
 import { loopScore } from '../lib/score';
 import { uid } from '../lib/util';
 
 export function CreateHub({ navigation }: any) {
+  const moEnter = useMotion('both.r132_screen_create_choose_enter');   // R132 (OFF until the admin)
   const st = useStore();
   const tools: { icon: IconName; t: string; d: string; route: string; c: [string, string] }[] = [
     { icon: 'wand', t: 'Idea Engine', d: 'Hooks, captions & formats from your own wins', route: 'Copilot', c: ['#5B4CF5', '#7C6CFF'] },
@@ -23,16 +25,16 @@ export function CreateHub({ navigation }: any) {
   const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>;  // demo-only screens (Editor/Copilot/Live) are off by default
   return (
     <Screen>
-      <Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} />
+      <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} /></Fx>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {tools.filter(x => screensOn[x.route] !== false).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>
-            <LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
+            <Mo motionKey="glow.r72_create_make_tool_tile_stagger"><LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
               <View style={{ flex: 1 }} />
               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17, letterSpacing: -0.4 }}>{x.t}</Text>
               <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '600', fontSize: 12, marginTop: 4 }}>{x.d}</Text>
-            </LinearGradient>
+            </LinearGradient></Mo>
           </Pressable>
         ))}
       </View>
@@ -41,7 +43,7 @@ export function CreateHub({ navigation }: any) {
           <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, padding: 10 }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
             <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.drafts[0].title}</Text><Text style={T.small}>{l.template} · v{l.drafts.length}</Text></View>
-            <Text style={{ fontWeight: '700', fontSize: 16 }}>{loopScore(l) ?? '—'}</Text>
+            <Text style={{ fontWeight: '700', fontSize: 16, color: C.ink }}>{loopScore(l) ?? '—'}</Text>
           </Card>
         ))}
       </Section>
@@ -80,9 +82,9 @@ export function Copilot() {
       <Screen>
         <Header title={$t("app.screens.Create.idea_engine", "Idea Engine")} sub={$t("app.screens.Create.one_brief_a_multi_format_package", "One brief → a multi-format package")} right={<Tag label={$t("app.screens.Create.on_device", "ON-DEVICE")} color="#0D795C" bg={C.mintSoft} />} />
         <View style={s.bubbleL}><LinearGradient colors={PRISM as any} style={s.botAv}><Icon name="spark" size={16} color="#fff" /></LinearGradient>
-          <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500' }}>{$t("app.screens.Create.tell_me_what_you_want_to_make_i_ll_build", "Tell me what you want to make. I'll build hooks, captions and formats from")} <Text style={{ fontWeight: '700' }}>{$t("app.screens.Create.your_own_winning_loops", "your own winning Loops")}</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
-        {out ? <View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View> : null}
-        {out ? (
+          <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500', color: C.ink }}>{$t("app.screens.Create.tell_me_what_you_want_to_make_i_ll_build", "Tell me what you want to make. I'll build hooks, captions and formats from")} <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Create.your_own_winning_loops", "your own winning Loops")}</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
+        {out ? <Mo motionKey="glow.r72_create_make_brief_typewriter"><View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View></Mo> : null}
+        <Mo motionKey="glow.r72_create_make_idea_cards_deal" trigger={out}>{out ? (
           <View style={{ gap: 12, marginTop: 6 }}>
             {claims.length ? <NotReady always feature="Claim check" why={`Found ${claims.join(', ')}. VibeLoop never invents prices or offers — confirm these are yours before publishing.`} /> : null}
             <Card><Text style={T.tiny}>3 OPENING HOOKS</Text>{out.hooks.map((h, i) => <Row key={h} icon="play" title={h} sub={`Opening option ${i + 1}`} tint={C.violet} />)}</Card>
@@ -95,7 +97,7 @@ export function Copilot() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
             {['Monsoon street food in Pune under ₹200', 'Explaining SIPs to my mom', 'Ep 5 of chai-break comedy'].map(x => <Chip key={x} label={x} onPress={() => setBrief(x)} />)}
           </View>
-        )}
+        )}</Mo>
         <View style={{ marginTop: S.xl }}><Field placeholder={$t("app.screens.Create.describe_your_idea", "Describe your idea…")} value={brief} onChangeText={setBrief} multiline /></View>
         <Btn title={$t("app.screens.Create.build_package", "Build package")} icon="wand" onPress={run} />
       </Screen>
@@ -135,7 +137,7 @@ export function Editor() {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
         <Pressable onPress={() => setPlaying(!playing)} style={s.play} accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} color="#fff" /></Pressable>
-        <Text style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>{t.toFixed(2)}s / {total.toFixed(1)}s</Text>
+        <Text style={{ fontWeight: '700', fontVariant: ['tabular-nums'], color: C.ink }}>{t.toFixed(2)}s / {total.toFixed(1)}s</Text>
         <View style={{ flex: 1 }} />
         {(Object.keys(FORMATS) as (keyof typeof FORMATS)[]).map(f => <Chip key={f} label={f} active={fmt === f} onPress={() => setFmt(f)} />)}
       </View>

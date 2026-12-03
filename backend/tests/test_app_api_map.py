@@ -13,7 +13,7 @@ SKIP_MAX = 45      # calls whose last piece is chosen at run time: the blind spo
                    # +1 on purpose: DELETE /admin/prices/{code}/rules/{rid} (admin PriceParts.tsx; the route exists, two ids end the path)
 PENDING = {
     "GET /posts/X/web-views": "site341 web/app view split (mobile Insights.tsx, failure is silent)",
-    # the Vibe Reach ads-portal calls (audiences, templates, versions, creatives) got their server half with the develop merge (2 Dec)
+    # the Vibe Reach portal's 7 business routes have their server now (vibeloop8 campaign_wizard R114 port): no longer pending
 }
 
 

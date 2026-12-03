@@ -4,16 +4,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { ChatIcon, ChatIconName } from './ChatIcon';
 import { CC } from './theme';
-import { useConfig } from '../lib/config';
+import { useConfig, useStrings } from '../lib/config';
 import { useChat } from './useChat';
 import { NAV } from '../theme/applyTheme';
 import { FloatDock } from '../components/FloatDock';
+import { DesignTabBar } from '../navigation/DesignTabBar';
+import { barFor } from '../theme/designLook';
+import { design } from '../theme/designs';
 import { hushUnread } from '../lib/counts';
 import { useVaultForCounts } from './vault';
 // Chat module tab bar: a light "dock" with square duotone icons (Social uses the dark pill bar).
 export function ChatTabBar({ state, navigation }: BottomTabBarProps) {
-  const ins = useSafeAreaInsets(); const items = useConfig(s => s.cfg.nav.chat); const strings = useConfig(s => s.cfg.languages.strings);
+  const ins = useSafeAreaInsets(); const items = useConfig(s => s.cfg.nav.chat); const strings = useStrings();
   const vault = useVaultForCounts(); const chatBadge = useChat(s => hushUnread(s.convs, vault)); const reqs = useChat(s => s.incoming.length);
+  // R110 (vibeloop1): Hush follows the same design key as Glow; no design = today's Hush dock/pill exactly.
+  const bar = barFor(design());
+  if (bar) return <DesignTabBar kind={bar} accent={CC.teal} items={state.routes.map(r => { const on = state.routes[state.index]?.key === r.key; const it = items.find(x => x.key === r.name);
+    const name = (({ Chats: 'chats', Friends: 'friends', Vibes: 'vibes', Towns: 'towns', ChatMe: 'me', Inbox: 'chats', Rooms: 'hash', Work: 'board', VaultTab: 'lock', HushMe: 'me' } as Record<string, ChatIconName>)[r.name] ?? 'chats');
+    return { key: r.key, name: r.name, icon: 'chat' as any, label: strings[`nav.${r.name}`] ?? it?.label ?? r.name, focused: on, badge: (r.name === 'Chats' || r.name === 'Inbox') ? chatBadge : r.name === 'Friends' ? reqs : 0,
+      iconEl: (color: string, size: number) => <ChatIcon name={name} size={size} color={color} />,
+      onPress: () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name); } }; })} />;
   if (NAV.chat !== 'pill') return (
     <FloatDock primary={CC.teal} ink={CC.ink} muted={CC.inkSoft} canvas={CC.bg} surface={CC.surface} badgeColor={CC.coral} items={state.routes.map((r, i) => {
       const on = state.index === i; const it = items.find(x => x.key === r.name); const label = strings[`nav.${r.name}`] ?? it?.label ?? r.name;

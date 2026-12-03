@@ -8,24 +8,28 @@ import { Screen, Header, Card, Btn, Toggle, Chip } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { Fx, useMotion } from '../lib/motion';
 import { gamesOn } from '../lib/games';
 import { tabAlias } from '../lib/tabs';
+import { mineNow, tookOne, tookRegistry } from '../lib/myGames';
+import { regModes, regRules } from '../lib/gameRegShape';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 
-type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean };
+type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?: boolean };
 /** Which screen plays a game on this phone today (only the built ones). */
 export const LOCAL_ROUTE: Record<string, string> = { badminton: 'GameBadminton', volleyball: 'GameVolleyball', tictactoe: 'GameGrid', memory: 'GameMemory', schoolquiz: 'GameQuiz', dotsboxes: 'GameDots', snakeladder: 'GameSnakes', reaction: 'GameReaction', colorsequence: 'GameColours', maze: 'GameMaze', pallanguzhi: 'GamePallanguzhi', thisorthat: 'GameThisOrThat', emojimystery: 'GameEmoji', riddles: 'GameRiddles', quizduel: 'GameDuel', gillidanda: 'GameGilli', lattu: 'GameLattu', paperplane: 'GamePlane', fivestones: 'GameFiveStones', nondi: 'GameNondi', kancha: 'GameKancha', carromtarget: 'GameCarromTarget', pocketcarrom: 'GamePocketCarrom', paperboat: 'GameBoat', ashtachamma: 'GameAshta', chowkabara: 'GameChowka', kabaddi: 'GameKabaddi', khokho: 'GameKhoKho', lagori: 'GameLagori', antakshari: 'GameAntakshari', drawguess: 'GameDraw', wordchain: 'GameWordChain', ludo: 'GameLudo', mokshapatam: 'GameSnakes', carrom: 'GameCarrom', chess: 'GameChess', cricket: 'GameCricket', football: 'GameFootball' };   // R79: Gilli-Danda (gillidanda2) and Kabaddi hidden: screens kept, no entry
 export function GamesHub({ navigation }: any) {
+  const moEnter = useMotion('both.r132_screen_gaming_section_enter');   // R132 (OFF until the admin)
   const on = useConfig(x => gamesOn(x.cfg.features)); const [reg, setReg] = useState<Reg[] | null>(null); const [group, setGroup] = useState<Group | 'all'>('all');
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { setReg((Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden)); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
+  const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { const rows = (Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden); tookRegistry(rows); setReg(rows.map((g: Reg) => mineNow(g, useConfig.getState().cfg.features as any))); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.GamesHub.games", "Games")} /><Text style={T.small}>{$t("app.screens.GamesHub.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></Screen>;
-  const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine: r?.mine ?? v, open: r?.open } : x)))).catch(e => setErr(e?.message ?? 'Not changed'));
+  const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => { const mine = r?.mine ?? v; tookOne(g.id, mine); setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine, open: r?.open === true && mine } : x))); setErr(null); }).catch(e => setErr(e?.message ?? 'Not changed'));
   // Only what the admin allows is listed (the server's `open` already includes the person's own switch; their switch stays visible to turn back on).
-  const list = (reg ?? []).filter(g => g.open || g.mine === false).filter(g => group === 'all' || g.group === group);
+  const list = (reg ?? []).filter(g => g.open || (g.mine === false && g.admin)).filter(g => group === 'all' || g.group === group);
   return <Screen><View testID="games-hub">
-    <Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} />
+    <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} /></Fx>
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
       <Chip label={$t("app.screens.GamesHub.all", "All")} active={group === 'all'} onPress={() => setGroup('all')} />
@@ -35,7 +39,7 @@ export function GamesHub({ navigation }: any) {
     {list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>
-          <Text style={T.small}>{g.modes.map(m => MODE_NAMES[m]).join(' · ')} · {g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}{g.built ? '' : ' · coming soon'}</Text></View>
+          <Text style={T.small}>{[...regModes(g).map(m => (MODE_NAMES as Record<string, string>)[m]).filter(Boolean), ''].join(' · ')}{g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}{g.built ? '' : ' · coming soon'}</Text></View>
         <Toggle label={`Show ${g.name}`} value={g.mine !== false} onChange={v => toggle(g, v)} />
       </View>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>
@@ -43,7 +47,7 @@ export function GamesHub({ navigation }: any) {
         {g.built && g.open && LOCAL_ROUTE[g.id] ? <Btn small title={$t("app.screens.GamesHub.play_here", "Play here")} onPress={() => navigation.navigate(LOCAL_ROUTE[g.id])} /> : null}
         {g.built && g.open && g.max > 1 ? <Btn small kind="ghost" title={$t("app.screens.GamesHub.play_in_a_chat", "Play in a chat")} onPress={() => navigation.navigate(tabAlias('Chats'))} /> : null}
       </View>
-      {rules === g.id ? <View style={{ marginTop: S.sm }}>{g.rules.map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
+      {rules === g.id ? <View style={{ marginTop: S.sm }}>{regRules(g).map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
     </View></Card>)}
   </View></Screen>;
 }

@@ -1,14 +1,20 @@
+import { remarkFor } from '../lib/remarks';
+import { cardLook, ambientFor, headerLook, avatarLook } from '../theme/designLook';
+import { design } from '../theme/designs';
+import { isDark } from '../theme/appearance';
 import { t as $t } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop } from './ScrollHost';
 import React from 'react';
 import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
+import { buzz, usePlain } from '../lib/comfort';
 import { isRtl } from '../lib/rtl';
 import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Icon, IconName } from './Icon';
 import { useConfig } from '../lib/config';
@@ -33,10 +39,12 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
     if (onEndReached && contentOffset.y + layoutMeasurement.height > contentSize.height - layoutMeasurement.height * 1.5 && Date.now() - lastEnd.current > 800) { lastEnd.current = Date.now(); onEndReached(); }
   } : undefined;
   const sh = useScrollHost(extra);
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
+  const dsg = design(); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, dsg === 'tiles' && inTabs && { paddingRight: (pad ? S.lg + 4 : 0) + 64 }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
+  const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
-  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: C.bg }}>{background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><BackToTop glow show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
+  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: C.bg }}>{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><BackToTop glow show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
 
@@ -44,12 +52,14 @@ export function Header({ title, sub, right, back = true }: { title: string; sub?
   const nav = useNavigation<any>(); const shown = useLexTitle(title);
   // EM-04 #360 header variant: plain (today), large (bigger title) or centered (title always centred)
   const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
-  const center = hv === 'centered' || !(back && nav.canGoBack());
+  const hl = headerLook(design(), isDark());   // R110 (vibeloop4): Saffron / Clean / Midnight titles; null = as before
+  const center = hl?.align ? hl.align === 'center' : hv === 'centered' || !(back && nav.canGoBack());
   return (
     <View style={st.header}>
       {back && nav.canGoBack() ? <IconBtn name="back" onPress={() => nav.goBack()} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
       <View style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
-        <Text style={hv === 'large' ? T.h1 : T.h2} numberOfLines={1} accessibilityRole="header">{shown}</Text>
+        <Text style={[hv === 'large' ? T.h1 : T.h2, hl?.title]} numberOfLines={1} accessibilityRole="header">{shown}</Text>
+        {hl?.bar ? <View style={{ width: 28, height: 3, backgroundColor: hl.bar, marginTop: 4 }} /> : null}
         {sub ? <Text style={[T.small, { marginTop: 2, textAlign: center ? 'center' : 'left' }]}>{lexText(sub)}</Text> : null}
       </View>
       {right}
@@ -67,7 +77,7 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
 }
 
 export function Card({ children, style, dark, onPress }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; dark?: boolean; onPress?: () => void }) {
-  const base = [st.card, dark && { backgroundColor: C.night, borderColor: C.ink }, style];
+  const base = [st.card, cardLook(design(), isDark()), dark && { backgroundColor: C.night, borderColor: C.ink }, style];   // R108: the design's card shape
   return onPress ? <PressScale onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
@@ -108,10 +118,16 @@ export function LoadError({ msg, onRetry, style }: { msg: string; onRetry?: () =
   return <Card style={style}><Text style={T.small}>{msg}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} icon="undo" onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>;
 }
 
+/** R114: the admin's remark for a feature switch, as plain text; nothing when remarks are off or no note is set. */
+export function Remark({ feature, style }: { feature: string; style?: any }) {
+  const r = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature }));
+  return r ? <Text style={[T.small, { color: C.ink, marginTop: 6, textAlign: 'center' }, style]}>{r}</Text> : null;
+}
 /** "Not ready" notice for features that need servers not connected yet. Hidden from users unless the admin switch
  *  features.showNotReady is on (for testers). `always` keeps real warnings/errors visible. */
-export function NotReady({ feature, why, fallback, always }: { feature: string; why: string; fallback?: string; always?: boolean }) {
+export function NotReady({ feature, why, fallback, always, featureKey }: { feature: string; why: string; fallback?: string; always?: boolean; /** R114: the switch key whose admin remark to show */ featureKey?: string }) {
   const show = useConfig(c => (c.cfg.features as any)?.showNotReady === true);
+  const remark = useConfig(c => (featureKey ? remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: featureKey }) : null));
   if (!always && !show) return null;
   return (
     <View style={st.notReady}>
@@ -119,6 +135,7 @@ export function NotReady({ feature, why, fallback, always }: { feature: string; 
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', color: C.ink, fontSize: 13 }}>{feature} — not ready yet</Text>
         <Text style={[T.small, { marginTop: 2 }]}>{why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>
+        {remark ? <Text style={[T.small, { marginTop: 4, color: C.ink }]}>{remark}</Text> : null}
       </View>
     </View>
   );
@@ -142,10 +159,11 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
 }
 
 export function Avatar({ name, hue = 260, size = 36, ring, uri }: { name: string; hue?: number; size?: number; ring?: boolean; uri?: string | null }) {
-  if (uri) return <View style={{ width: size, height: size, borderRadius: size / 2, padding: ring ? 2 : 0, backgroundColor: ring ? C.lime : 'transparent' }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
+  const al = avatarLook(design(), size); const rad = al ? al.radius : size / 2; const ringC = al?.ring ?? C.lime;   // R110 (vibeloop4): Saffron squares; null = today
+  if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: al ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, padding: ring ? 2 : 0, backgroundColor: ring ? C.lime : 'transparent' }}>
-      <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
+    <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}>
+      <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: al ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
         <Text aria-hidden style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{name.slice(0, 1)}</Text>
       </LinearGradient>
     </View>
@@ -187,7 +205,7 @@ export function Bar({ pct, color = C.violet, h = 8, bg = C.line }: { pct: number
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: value ? C.violet : C.line, justifyContent: 'center' }}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { buzz(); onChange(!value); }} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: value ? C.violet : C.line, justifyContent: 'center' }}>
       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }], shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }} />
     </Pressable>
   );

@@ -4,10 +4,12 @@
    the normal signed media route. */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, ApiError, useApi } from '../api';
+import { decisionBody, decisionProblem, isStale, questionLines, REASON_MAX, type HeldForm } from '../leadReview';
 
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
-type Tab = 'jobs' | 'pros' | 'orgs';
+type Tab = 'jobs' | 'pros' | 'orgs' | 'forms';
+const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '—');
 
 function useDecide(reload: () => void) {
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
@@ -29,7 +31,7 @@ function Jobs() {
       <table className="mt"><thead><tr><th>Job</th><th>Employer</th><th>Pay / type</th><th>Reports</th><th>Status</th><th /></tr></thead><tbody>
         {list.data.items.map(j => <tr key={j.id}>
           <td><b>{j.title}</b><div className="small muted" style={{ maxWidth: 360 }}>{(j.description ?? '').slice(0, 240)}</div></td>
-          <td className="small">{j.employer?.name ?? '—'}{j.employer?.verified ? ' ✓' : ''}</td>
+          <td className="small">{j.employer?.name ?? '—'}{j.employer?.verified ? ' · verified' : ''}</td>
           <td className="small">{j.salaryMin ? `₹${j.salaryMin.toLocaleString('en-IN')}` : '—'}{j.salaryMax ? `–₹${j.salaryMax.toLocaleString('en-IN')}` : ''} · {j.jobType} · {j.workMode}{j.state ? ` · ${j.state}` : ''}</td>
           <td className="small">{(j.reportList ?? []).length ? (j.reportList as any[]).map((r, i) => <div key={i}>{r.reason}{r.details ? `: ${r.details}` : ''}</div>) : '—'}</td>
           <td><Pill tone={j.status === 'open' ? 'green' : j.status === 'pending_review' ? 'amber' : 'red'}>{j.status}</Pill><div className="small muted">{when(j.at)}</div></td>
@@ -87,11 +89,38 @@ function Orgs() {
   </Card>;
 }
 
+/** Lead forms held for review (features.leadFormReview): approve, or refuse with a reason the owner sees. */
+function LeadForms() {
+  const { Card } = KIT; const [why, setWhy] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const list = useApi<{ items: HeldForm[] }>('/admin/lead-forms/review?limit=100'); const forms = list.data?.items;
+  const decide = async (f: HeldForm, action: 'approve' | 'refuse') => {
+    setBusy(true); setMsg(null);
+    try { await api(`/admin/lead-forms/${encodeURIComponent(f.id)}/review`, { method: 'POST', body: decisionBody(f, action, why[f.id] ?? '') }); setMsg(`${f.name}: ${action === 'approve' ? 'approved' : 'refused'}`); list.reload(); }
+    catch (e) { const stale = e instanceof ApiError && isStale(e.status); setMsg(stale ? 'The form changed while you were reading it. The list is reloaded: read it again.' : (e as Error).message); if (stale) list.reload(); }
+    finally { setBusy(false); }
+  };
+  return <>
+    {msg || list.error ? <p className="small" role="status">{msg ?? list.error}</p> : null}
+    <Card title={`Lead forms waiting for review · ${forms?.length ?? '…'}`}>
+      <p className="muted small">Only while Lead form review is ON: a new or edited form is held until approved. A refusal needs a reason, which the owner sees; your name is never shown to them.
+        If the owner edits the form while you read it, the decision is refused and the list reloads.</p>
+      <table className="tbl"><thead><tr><th>Form</th><th>Owner</th><th>Questions</th><th>Asked</th><th>Decide</th></tr></thead><tbody>
+        {(forms ?? []).map(f => { const r = why[f.id] ?? ''; return <tr key={`${f.id}:${f.seen}`}><td>{f.name} <span className="muted small">v{f.seen}{f.purpose ? ` · ${f.purpose}` : ''}</span></td>
+          <td>{f.owner.handle ?? f.owner.id}</td><td><ul className="small">{questionLines(f).map((l, i) => <li key={i}>{l}</li>)}</ul></td><td>{day(f.at)}</td>
+          <td><span className="row"><input aria-label={`Reason for ${f.name} (shown to the owner)`} placeholder="Reason (needed to refuse)" maxLength={REASON_MAX} value={r} onChange={e => setWhy({ ...why, [f.id]: e.target.value })} />
+            <button className="btn sm" disabled={busy || !!decisionProblem('approve', r)} onClick={() => decide(f, 'approve')}>Approve</button>
+            <button className="btn sm ghost" disabled={busy || !!decisionProblem('refuse', r)} onClick={() => decide(f, 'refuse')}>Refuse</button></span></td></tr>; })}
+        {forms && !forms.length ? <tr><td colSpan={5} className="muted small">Nothing waiting.</td></tr> : null}
+      </tbody></table>
+    </Card>
+  </>;
+}
+
 export function WorkDesk() {
   const [tab, setTab] = useState<Tab>('jobs');
   return <div className="grid">
-    <div className="row">{([['jobs', 'Job posts'], ['pros', 'Professionals'], ['orgs', 'Organisations']] as const).map(([k, v]) =>
+    <div className="row">{([['jobs', 'Job posts'], ['pros', 'Professionals'], ['orgs', 'Organisations'], ['forms', 'Lead forms']] as const).map(([k, v]) =>
       <button key={k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} onClick={() => setTab(k)}>{v}</button>)}</div>
-    {tab === 'jobs' ? <Jobs /> : tab === 'pros' ? <Pros /> : <Orgs />}
+    {tab === 'jobs' ? <Jobs /> : tab === 'pros' ? <Pros /> : tab === 'orgs' ? <Orgs /> : <LeadForms />}
   </div>;
 }

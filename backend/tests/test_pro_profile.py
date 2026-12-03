@@ -10,7 +10,7 @@ pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's p
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 BODY = {"headline": "Android developer", "skills": ["Kotlin", "kotlin ", "React Native"], "openToWork": True, "jobApplicationsOptIn": True,
-        "experience": [{"title": "Developer", "org": "Dendo", "start": "2023-01", "current": True}], "workModes": ["remote"]}
+        "experience": [{"title": "Developer", "org": "Shopkart", "start": "2023-01", "current": True}], "workModes": ["remote"]}
 
 def me(client, h): return client.get("/me", headers=h).json()
 
@@ -38,10 +38,10 @@ def test_teens_cannot(client, riya):
     assert client.get("/me/pro-profile", headers=riya).json()["eligible"] is False
 
 def test_verification_desk(client, riya, admin):
-    assert client.post("/me/pro-profile/verify", headers=riya, json={"kind": "document", "note": "Offer letter from Dendo attached"}).status_code == 400   # no profile yet
+    assert client.post("/me/pro-profile/verify", headers=riya, json={"kind": "document", "note": "Offer letter from Shopkart attached"}).status_code == 400   # no profile yet
     client.put("/me/pro-profile", headers=riya, json=BODY)
     ev = upload(client, riya, "letter.png", PNG)["url"]
-    r = client.post("/me/pro-profile/verify", headers=riya, json={"kind": "document", "note": "Offer letter from Dendo attached", "evidence": [ev]})
+    r = client.post("/me/pro-profile/verify", headers=riya, json={"kind": "document", "note": "Offer letter from Shopkart attached", "evidence": [ev]})
     assert r.status_code == 200 and r.json()["profile"]["verification"]["status"] == "pending"
     assert client.post("/me/pro-profile/verify", headers=riya, json={"kind": "document", "note": "again please review"}).status_code == 409
     assert client.get("/admin/pro-verifications", headers=riya).status_code == 403

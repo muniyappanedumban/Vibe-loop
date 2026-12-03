@@ -1,2 +1,2 @@
 // The one source for the maker credit in Mission Control (mobile uses mobile/src/components/MadeBy.tsx with the same wording).
-export const MADE_BY = { product: 'A product of Dendo', crafted: 'Crafted in Dharmapuri, Tamil Nadu' } as const;
+export const MADE_BY = { crafted: 'Crafted in Dharmapuri, Tamil Nadu' } as const;   // R111 (owner): no company name in the admin

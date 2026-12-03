@@ -7,7 +7,10 @@ set -euo pipefail
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 DUMP="${1:-$(ls -1t "$BACKUP_DIR"/vibeloop-*.dump | head -1)}"
 [[ -f "$DUMP" ]] || { echo "no dump found"; exit 2; }
-if [[ -f "$DUMP.sha256" ]]; then [[ "$(shasum -a 256 "$DUMP" | awk '{print $1}')" == "$(cat "$DUMP.sha256")" ]] || { echo "CHECKSUM MISMATCH: $DUMP"; exit 3; }; fi
+sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | awk '{print $1}'; fi; }   # postgres image has sha256sum, macOS has shasum
+if [[ -f "$DUMP.sha256" ]]; then [[ "$(sha256_of "$DUMP")" == "$(tr -d '[:space:]' < "$DUMP.sha256")" ]] || { echo "CHECKSUM MISMATCH: $DUMP"; exit 3; }
+elif [[ "${ALLOW_NO_CHECKSUM:-0}" == "1" ]]; then echo "WARNING: no $DUMP.sha256, integrity NOT checked (ALLOW_NO_CHECKSUM=1)" >&2
+else echo "NO CHECKSUM FILE: $DUMP.sha256 missing; refusing (set ALLOW_NO_CHECKSUM=1 to override)"; exit 5; fi
 # This runs against real servers on purpose (the backup jobs), so any host is allowed. What it must never do is restore into, or drop, a
 # database it didn't just create: the address has one exact shape, the new name is random, and the server itself is asked before restoring.
 [[ "$ADMIN_URL" =~ ^(postgres(ql)?://([^@/?#[:space:]\\]+@)?[][A-Za-z0-9.:_-]+)/[A-Za-z0-9_-]{1,63}(\?sslmode=[a-z-]+)?$ ]] \

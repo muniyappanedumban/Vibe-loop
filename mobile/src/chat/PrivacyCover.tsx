@@ -4,6 +4,7 @@
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { AppState, View, Text } from 'react-native';
+import { Icon } from '../components/Icon';
 import { Fx, useMotion } from '../lib/motion';
 import { CC } from './theme';
 import { useSession } from '../lib/api';
@@ -15,7 +16,7 @@ export function PrivacyCover() {
   if (!hidden || module !== 'chat') return null;   // mounted at the app root: an open chat is a stack screen above the Hush tabs
   return (
     <View pointerEvents="none" accessibilityLabel={$t("app.chat.PrivacyCover.hush_hidden", "Hush hidden")} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center', zIndex: 999 }}>
-      <Fx on={mo} kind="pop" trigger={hidden}><Text style={{ fontSize: 48 }}>🙈</Text></Fx>
+      <Fx on={mo} kind="pop" trigger={hidden}><Icon name="lock" size={48} color={CC.ink} /></Fx>
       <Text style={{ color: CC.inkSoft, marginTop: 10, fontWeight: '700' }}>{$t("app.chat.PrivacyCover.hush_is_hidden", "Hush is hidden")}</Text>
     </View>
   );

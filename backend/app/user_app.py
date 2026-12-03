@@ -50,6 +50,17 @@ SETTINGS = [
     _s("limits.assessmentsMinAge", "global", "Assessment Centre: youngest age", "int", 18, True, "R78: follows the platform's minimum age; at 18 or more it needs a confirmed adult.", min=13, max=99),
     _s("limits.assessmentQuestions", "global", "Assessment: questions per test", "int", 10, True, "R78.", min=3, max=50),
     _s("limits.assessmentRetakeHours", "global", "Assessment: hours before the same test again", "int", 24, True, "R78.", min=0, max=720),
+    _s("limits.jobsOpenPerPerson", "global", "Jobs: open posts one person may have", "int", 20, True, "R96 (vibeloop8).", min=1, max=500),
+    _s("limits.jobsInterviewDaysAhead", "global", "Jobs: how far ahead an interview may be set (days)", "int", 90, True, "R96.", min=1, max=365),
+    _s("limits.jobsInterviewCallBeforeMin", "global", "Jobs: the applicant may call this many minutes before the interview", "int", 15, True, "R96.", min=0, max=240),
+    _s("limits.jobsInterviewCallAfterMin", "global", "Jobs: ... and this many minutes after it", "int", 120, True, "R96.", min=15, max=1440),
+    _s("limits.hoodEventsUpcoming", "global", "Hoods: upcoming events per Hood", "int", 50, True, "R96.", min=1, max=1000),
+    _s("limits.hoodEventsKeepDays", "global", "Hoods: days an ended event is kept", "int", 30, True, "R96: reputation counts kept events.", min=1, max=365),
+    _s("limits.hoodRegularMessages", "global", "Hoods: messages for the Regular badge", "int", 50, True, "R96.", min=1, max=100000),
+    _s("limits.hoodOldTimerDays", "global", "Hoods: days a member for the Old-timer badge", "int", 365, True, "R96.", min=1, max=3650),
+    _s("limits.hoodEventGoerEvents", "global", "Hoods: events said yes to for the Event-goer badge", "int", 3, True, "R96.", min=1, max=1000),
+    _s("limits.onetapKeepDays", "global", "OneTap: days a finished order's text is kept", "int", 90, True, "R114 (vibeloop8): then the text and the person go from the row; the owner to confirm the number.", min=1, max=3650),
+    _s("limits.assessmentMinutes", "global", "Assessment: minutes per test", "int", 30, True, "R96.", min=5, max=180),
     _s("limits.reactRatePerUser10m", "global", "Reactions + comment likes per person per 10 min", "int", 300, True, "Scale suite (vibeloop8): over this a person gets 429.", min=10, max=100_000),
     _s("limits.reactRatePerIp10m", "global", "Reactions + comment likes per IP per 10 min", "int", 30000, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=100, max=10_000_000),
     _s("limits.edgeRatePerUser10m", "global", "Follows / likes / saves per person per 10 min", "int", 300, True, "Block and restrict are never counted.", min=10, max=100_000),
@@ -180,6 +191,17 @@ for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
+def _rate_settings():
+    """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""
+    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, rate_keys, rate_range
+    out = []
+    for b, (pu, pi, win) in WRITE_LIMITS.items():
+        if b in ADMIN_KEYS: continue          # edge/react: listed above under their own names
+        ku, ki = rate_keys(b); (ul, uh), (il, ih) = rate_range(b); per = f"{win // 60} min" if win < 3600 else f"{win // 3600} h"
+        out += [_s(ku, "global", f"Rate: {b} per person per {per}", "int", pu, True, "R96 write-rate table: over this a person gets 429. Floor/ceiling keep it from being switched off. Left at the default, it follows the code's value in later releases.", min=ul, max=uh),
+                _s(ki, "global", f"Rate: {b} per IP per {per}", "int", pi, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=il, max=ih)]
+    return out
+SETTINGS += _rate_settings()
 SETTINGS += [_s(f"defaults.{m}.smartFilters.{t}", m, f"Smart filters in {m.title()}: {t}", "bool", False, True,
                 "Shown in this mode only while the master and this collection are on too (Admin → Smart Filters).")
              for m in ("hush", "glow") for t in ("smartText", "time", "location", "mood", "weather", "date", "festival")]
@@ -263,10 +285,17 @@ def unreadable(path: str):
     return safe_side(path) if BY_PATH[path]["type"] == "bool" else copy.deepcopy(BY_PATH[path]["default"])
 def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
 
-def setting(db, path: str, user=None):
-    """Resolved value for this user (layers: base → country → zone → slab → lang)."""
+def limit(db, path: str, default: int, lo: int, hi: int, user=None) -> int:
+    """An admin number key, clamped to its range; the code default when unset or unreadable (R96: no hard-coded user-facing limit)."""
+    v = setting(db, path, user)
+    try: return max(lo, min(int(v if v is not None else default), hi))
+    except (TypeError, ValueError): return default
+
+
+def setting(db, path: str, user=None, mode: str | None = None):
+    """Resolved value for this user (layers: see config_resolver.scope_keys). mode: "hush" | "glow" when the asking surface is known (R96 mode layer)."""
     from .config_resolver import resolve
-    return get(resolve(db, user), path)
+    return get(resolve(db, user, client={"mode": mode} if mode in ("hush", "glow") else None), path)
 
 def deny(code: int, msg: str): raise HTTPException(code, msg)
 

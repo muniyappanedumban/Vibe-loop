@@ -2,10 +2,12 @@ import { t as $t } from '../../lib/config';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 2 (Glow): Vibe Meter · Streak Garden · Micro Challenges · Spotlight Wall · Hot Take Duels · Gratitude Jar.
 // Every screen talks to /addons/b2/* — the server enforces each switch (addons.glow.*) and every rule.
+import { setEdge } from '../../lib/edge';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
+import { Icon } from '../../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
@@ -54,20 +56,20 @@ export function VibeMeter() {
 
 // ---------------- Streak Garden ----------------
 type Garden = { streak: number; wateredToday: boolean; stage: number; stageName: string; nextStageAt: number | null; stages: string[]; freezesLeft: number; canFreezeYesterday: boolean; days: { day: string; state: string }[] };
-const PLANT = ['🟫', '🌰', '🌱', '🪴', '🌷', '🌸', '🌳'];
+const PLANT = ['Soil', 'Seed', 'Sprout', 'Plant', 'Bud', 'Bloom', 'Tree'];   // R135 §1: words, no emoji
 export function StreakGarden() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Garden>('/addons/b2/garden'); const { busy, run } = useAct(show, reload);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B2.streak_garden", "Flame Garden")} sub={$t("app.screens.extras.B2.post_or_answer_something_each_day_to_wat", "Post or answer something each day to water your plant")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
-        <Text style={{ fontSize: 64 }}>{PLANT[d.stage] ?? '🌱'}</Text>
+        <Icon name="spark" size={64} color={C.violet} /><Text style={T.h2}>{PLANT[d.stage] ?? 'Sprout'}</Text>
         <Text style={T.h2}>{d.stageName}</Text>
         <Text style={T.small}>{d.streak}-day streak{d.nextStageAt ? ` · next stage at ${d.nextStageAt} days` : ' · fully grown'}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? C.money : C.pink} /></View>
       </Card>
       <CollapsibleSection screen="StreakGarden" id="last-days" index={0} title={$t("app.screens.extras.B2.last_14_days", "Last 14 days")}><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}><Text style={{ fontSize: 18 }}>{x.state === 'watered' ? '💧' : x.state === 'frozen' ? '❄️' : '·'}</Text><Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
+        {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}>{x.state === 'watered' ? <Icon name="check" size={18} color={C.violet} /> : x.state === 'frozen' ? <Icon name="pause" size={18} color={C.inkSoft} /> : <Text style={{ fontSize: 18, color: C.ink }}>·</Text>}<Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
       </View></Card></CollapsibleSection>
       <CollapsibleSection screen="StreakGarden" id="freeze-tokens" index={1} title={$t("app.screens.extras.B2.freeze_tokens", "Freeze tokens")}><Card>
         <Row icon="shield" title={`${d.freezesLeft} left this month`} sub={$t("app.screens.extras.B2.missed_yesterday_a_freeze_keeps_your_str", "Missed yesterday? A freeze keeps your flame alive.")} />
@@ -125,7 +127,7 @@ export function SpotlightWall() {
     {!d ? <Wait err={err} retry={reload} /> : <Card>
       {d.map(s => <Row key={s.id} icon="star" title={`${s.user?.name ?? 'Creator'} @${s.user?.handle ?? ''}`} sub={s.reason}
         right={s.me ? <Tag label={$t("app.screens.extras.B2.you", "YOU")} /> : <Btn small kind={s.following ? 'ghost' : 'prism'} title={s.following ? 'Following' : 'Follow'} disabled={busy}
-          onPress={() => s.user && run(() => call('POST', `/edges/follow/${s.user!.id}`), s.following ? 'Unfollowed' : 'Following')} />} />)}
+          onPress={() => s.user && run(() => setEdge((p, b) => call('POST', p, b), 'follow', s.user!.id, !s.following), s.following ? 'Unfollowed' : 'Following')} />} />)}
       {!d.length ? <Empty text="The wall is empty right now — new creators are added often." /> : null}
     </Card>}
   </Screen>{toast}</View>;

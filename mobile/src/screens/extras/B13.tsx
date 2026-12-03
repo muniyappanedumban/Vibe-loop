@@ -10,6 +10,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
+import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -34,8 +35,6 @@ const Pill = ({ label, onPress, active, a11y }: { label: string; onPress: () => 
     <Tag label={label} color={active ? C.violet : C.inkSoft} bg={active ? C.violetSoft : C.track} /></Pressable>;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{children}</View>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-// "2026-12-24 09:30" (or "2026-12-24") → epoch ms; NaN when malformed
-const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 9), +(m[5] ?? 0)).getTime() : NaN; };
 
 // ---------------- Curious Corner (Q&A) ----------------
 type Ans = { id: string; text: string; at: number; user: U; mine: boolean; upvotes: number; upvoted: boolean; best: boolean };
@@ -299,7 +298,7 @@ export function LendAHand({ navigation }: any) {
   const [d, err, reload] = useLoad<{ causes: Record<string, string>; needs: VNeed[] }>(`/addons/b13/needs?view=${view}${cause ? `&cause=${cause}` : ''}`);
   const { busy, run } = useAct(show, reload);
   const [f, setF] = useState({ cause: 'community', title: '', place: '', details: '', when: '', slots: '5' }); const [form, setForm] = useState(false);
-  const post = () => { const t = parseWhen(f.when); if (isNaN(t)) return show('Use the format 2026-12-24 09:30', 'err');
+  const post = () => { const t = parseWhen(f.when, 9); if (isNaN(t)) return show('Use the format 24-12-2026 09:30', 'err');
     const slots = parseInt(f.slots, 10); if (!(slots >= 1)) return show('Slots must be a number', 'err');
     run(() => call<VNeed>('POST', '/addons/b13/needs', { cause: f.cause, title: f.title.trim(), place: f.place.trim(), details: f.details.trim(), startsAt: t, slots })
       .then(n => { setForm(false); setF({ ...f, title: '', place: '', details: '', when: '' }); navigation.navigate('LendAHandNeed', { id: n.id }); }), 'Need posted'); };
@@ -310,7 +309,7 @@ export function LendAHand({ navigation }: any) {
       <Chips>{Object.entries(d?.causes ?? {}).map(([k, n]) => <Chip key={k} label={n} active={f.cause === k} onPress={() => setF({ ...f, cause: k })} />)}</Chips>
       <Field label={$t("app.screens.extras.B13.what_help_do_you_need", "What help do you need?")} value={f.title} onChangeText={v => setF({ ...f, title: v })} maxLength={80} placeholder={$t("app.screens.extras.B13.lake_clean_up_drive", "Lake clean-up drive")} />
       <Field label={$t("app.screens.extras.B13.where", "Where")} value={f.place} onChangeText={v => setF({ ...f, place: v })} maxLength={120} placeholder={$t("app.screens.extras.B13.ulsoor_lake_north_gate", "Ulsoor Lake, north gate")} />
-      <Field label={$t("app.screens.extras.B13.when_yyyy_mm_dd_hh_mm", "When (YYYY-MM-DD HH:MM)")} value={f.when} onChangeText={v => setF({ ...f, when: v })} autoCapitalize="none" placeholder="2026-12-24 09:30" />
+      <Field label={$t("app.screens.extras.B13.when_dd_mm_yyyy_hh_mm", "When (DD-MM-YYYY HH:MM)")} value={f.when} onChangeText={v => setF({ ...f, when: v })} autoCapitalize="none" placeholder="24-12-2026 09:30" />
       <Field label={$t("app.screens.extras.B13.volunteer_slots", "Volunteer slots")} value={f.slots} onChangeText={v => setF({ ...f, slots: v.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={3} />
       <Field label={$t("app.screens.extras.B13.details_optional", "Details (optional)")} value={f.details} onChangeText={v => setF({ ...f, details: v })} maxLength={500} multiline placeholder={$t("app.screens.extras.B13.gloves_and_bags_provided", "Gloves and bags provided")} />
       <View style={{ flexDirection: 'row', gap: 8 }}>

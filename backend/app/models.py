@@ -14,7 +14,12 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
-    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),)
+    # R113 (pii.py): email/phone encrypted at rest + a keyed blind index for exact lookups. Written with every change of email/phone (dual
+    # write); read only while security.piiEncrypted is on. The plain columns stay until the owner says otherwise (never dropped by code).
+    email_enc: Mapped[str | None] = mapped_column(Text, nullable=True); email_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    phone_enc: Mapped[str | None] = mapped_column(Text, nullable=True); phone_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),
+                      Index("uq_users_phone_bidx", "phone_bidx", unique=True, postgresql_where=text("phone_bidx IS NOT NULL")))
     handle: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(300))
@@ -327,6 +332,7 @@ class Conv(Base):
     state: Mapped[dict] = mapped_column(JSON, default=dict)  # {userId: {folder, muted, pinned, locked, theme, request, lastRead}}
     fade_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_by: Mapped[str] = mapped_column(String(40), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    last_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)   # R104: newest delivered message (inbox order and paging); None = never since
     module: Mapped[str] = mapped_column(String(8), default="hush", server_default="hush")          # R44: where it was started (badge)
     pair_key: Mapped[str | None] = mapped_column(String(90), nullable=True)           # R44: the one 1:1 chat of two people
     visibility: Mapped[str] = mapped_column(String(10), default="private", server_default="private")  # R44 public groups
@@ -629,6 +635,16 @@ from sqlalchemy import cast
 from sqlalchemy.dialects.postgresql import JSONB
 Index("ix_convs_members_gin", cast(Conv.members, JSONB), postgresql_using="gin")
 Index("ix_chats_members_gin", cast(Chat.members, JSONB), postgresql_using="gin")
+
+# R104 scale (vibeloop2; migration d5e7a9c1b3f4): trigram indexes for search. Expression indexes, so they are written as DDL here too
+# (create_all builds test databases); Alembic's compare skips expression indexes. Skipped quietly where pg_trgm is missing.
+from sqlalchemy import event, DDL
+def _trgm(table, name: str, expr: str):
+    event.listen(table, "after_create", DDL(
+        f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') THEN CREATE INDEX IF NOT EXISTS {name} ON {table.name} USING gin ({expr} gin_trgm_ops); END IF; END $$;"
+    ).execute_if(dialect="postgresql"))
+_trgm(User.__table__, "ix_users_handle_trgm", "lower(handle)"); _trgm(User.__table__, "ix_users_name_trgm", "lower(name)")
+_trgm(Post.__table__, "ix_posts_text_trgm", "lower(text)"); _trgm(Town.__table__, "ix_towns_name_trgm", "lower(name)")
 
 def has_member(col, uid: str):
     """SQL filter: JSON member list contains uid (uses the GIN index above)."""

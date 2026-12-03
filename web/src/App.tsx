@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Brand } from './brand';
-import { LookPicker } from './looks';
+import { Grievance } from './grievance';
+import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Learn } from './learn';
@@ -9,6 +10,10 @@ import { AiInsights } from './ai';
 import { aiOn } from './aiModel';
 import { applyMotion, watchScroll } from './motion/runtime';
 import { learnOn } from './learnModel';
+import { looksOn } from './looksModel';
+import { useAppliedLook } from './looks';
+import { advertiserTypeOn, showSeal, studioCreativesOn, trustcheckOn } from './trustModel';
+import { TrustcheckPage, TrustedSeal, type TrustAccount } from './trust';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
@@ -27,7 +32,7 @@ export default function App() {
   const route = useRoute();
   useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0]>('/app-config').then(applyMotion).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   if (route.startsWith('/hush')) return <HushLanding />;   // separate Hush business landing (no ads)
-  return tok ? <Workspace key={tok} /> : <SignIn />;
+  return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance /></div></>;   // r.3(2): also for people with no account
 }
 
 function Workspace() {
@@ -39,6 +44,8 @@ function Workspace() {
   const seg = route.split('/').filter(Boolean);
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   const learn = learnOn(cfg.data?.features);
+  const looks = looksOn(cfg.data?.features); useAppliedLook(looks);   // R114: off by default; the standard look is untouched
+  const trust = trustcheckOn(cfg.data?.features), advType = advertiserTypeOn(cfg.data?.features), studio = studioCreativesOn(cfg.data?.features);   // R132: all off by default
   const ai = aiOn(cfg.data?.features);   // R71: the AI section is shown only while the admin has it on   // R54 O: shown only while the admin has switched it on
 
   let body;
@@ -63,17 +70,18 @@ function Workspace() {
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'duplicate') body = <CampaignDuplicate id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
-    else if (seg[0] === 'campaigns') body = <Campaigns />;
+    else if (seg[0] === 'campaigns') body = <Campaigns adv={adv} />;
     else if (seg[0] === 'leads') body = <Leads />;
-    else if (seg[0] === 'library') body = <Library />;
+    else if (seg[0] === 'library') body = <Library studio={studio} />;
     else if (seg[0] === 'billing' && seg[1] === 'result') body = <PaymentResult adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'billing') body = <BillingPage adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;
     else if (seg[0] === 'invoices') body = <Invoices />;
     else if (seg[0] === 'profile') body = <Profile adv={adv} />;
-    else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
+    else if (seg[0] === 'settings') body = <Settings signOut={signOut} looks={looks} />;
     else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
+    else if (seg[0] === 'trustcheck' && (trust || advType)) body = <TrustcheckPage showType={advType} account={adv as TrustAccount} />;
     else if (seg[0] === 'ai' && ai) body = <AiInsights />;
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     else body = <Dashboard adv={adv} />;
@@ -83,19 +91,19 @@ function Workspace() {
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
-        <Brand /><LookPicker />
+        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu"><Icon name="menu" size={20} /></button>
+        <Brand />
         <span className="grow" />
-        {acc.data && <span className="muted small biz">{acc.data.businessName}</span>}
+        {acc.data && <span className="muted small biz">{acc.data.businessName}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
         {me.data && <AccountSwitcher current={me.data.handle} />}
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adforge">
-        {[...NAV, ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {[...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
       </nav>
-      <main id="main" tabIndex={-1}>{body}</main>
+      <main id="main" tabIndex={-1}>{body}<Grievance /></main>
     </div>
   );
 }

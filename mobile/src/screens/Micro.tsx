@@ -1,3 +1,6 @@
+import { shown } from '../lib/gone';
+import { mentionQuery, applyMention } from '../lib/mentions';
+import { threadFolded, countReplies } from '../lib/commentThreads';
 import { t as $t } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { Folded } from '../components/Folded';
@@ -11,7 +14,7 @@ import { pickMedia } from '../lib/media';
 import { uploadMedia, isVideoUrl } from '../lib/uploads';
 import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
-import { useFeature } from '../lib/config';
+import { useFeature, useConfig } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState } from '../components/UI';
 import { useSession } from '../lib/api';
@@ -26,13 +29,14 @@ import { ago } from '../lib/util';
 import { VIBEMOJI } from '../lib/vibemoji';
 import { EchoPanel } from '../components/Signature';
 
-type Cm = { id: string; by: any; user?: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean; replyTo?: string | null; editedAt?: number | null; pinned?: boolean; mediaUrl?: string | null; moji?: number | null };
+type Cm = { creatorHeart?: boolean; id: string; by: any; user?: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean; replyTo?: string | null; editedAt?: number | null; pinned?: boolean; mediaUrl?: string | null; moji?: number | null };
 type Sort = 'old' | 'new' | 'top';
 // Comments v2 — threads (one level), reply, edit, author pin, sort Top / Newest / Oldest.
 export function Comments({ route }: any) {
-  const pid = route?.params?.id; const [items, setItems] = useState<Cm[]>([]); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
+  const pid = route?.params?.id; const [all, setItems] = useState<Cm[]>([]); const blocked = useSocial(x => x.blocked); const items = shown(blocked, all); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
   const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
+  const heartOn = useConfig(c => (c.cfg.features as any).creatorHeart === true); const postBy = useSocial(s => s.posts.find(p => p.id === pid)?.by);   // R72 creator heart (vibeloop8 1df194dd3, OFF)
   const commentsOff = useSocial(s => { const q = s.posts.find(p => p.id === pid); return q ? !canComment(q) : false; });
   const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
   // First-page state: spinner while loading, error card + retry on failure, offline note — the empty text only after a successful load.
@@ -40,8 +44,12 @@ export function Comments({ route }: any) {
   const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
   const [sureDel, setSureDel] = useState<string | null>(null);
   useEffect(() => { reload(); }, [pid]);
-  const reset = () => { setTxt(''); setReplyTo(null); setEditing(null); };
+  const reset = () => { if (replyTo) setOpenT(o => ({ ...o, [replyTo.id]: true })); setTxt(''); setReplyTo(null); setEditing(null); };
   // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
+  // R95 @mention suggestions (features.mentionSuggest, OFF): people from /search/v2 while typing "@name".
+  const mentionOn = useConfig(c => (c.cfg.features as any).mentionSuggest === true); const mq = mentionOn ? mentionQuery(txt) : null; const [ment, setMent] = useState<any[]>([]);
+  useEffect(() => { if (!mentionOn || !mq || !online()) { setMent([]); return; } const t = setTimeout(() => call<any>('GET', `/search/v2?q=${encodeURIComponent(mq)}&type=people&limit=5`).then(r => setMent((r?.people ?? []).filter((p: any) => p?.handle).slice(0, 5))).catch(() => setMent([])), 250); return () => clearTimeout(t); }, [mq, mentionOn]);
+  const foldOn = useConfig(c => (c.cfg.features as any).commentThreads === true); const [openT, setOpenT] = useState<Record<string, boolean>>({});
   const richOn = useFeature('richReplies'); const [mojiOpen, setMojiOpen] = useState(false); const [busyPhoto, setBusyPhoto] = useState(false);
   const sendRich = async (extra: { mediaUrl?: string; moji?: number }) => {
     try { await call('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text: txt.trim() || undefined, replyTo: replyTo?.id, ...extra }); reset(); load(); }
@@ -66,13 +74,18 @@ export function Comments({ route }: any) {
   const repliesOf = (id: string) => items.filter(c => c.replyTo === id);
   const byId = (id?: string | null) => items.find(x => x.id === id);
   // Threads nest three levels deep; deeper replies line up under the third level with a "replying to" label.
-  const tree = (c: Cm, depth: number): React.ReactNode => <View key={c.id} style={{ marginLeft: depth === 0 ? 0 : 22 }}>{one(c, depth > 0)}{repliesOf(c.id).map(r => tree(r, Math.min(depth + 1, 2)))}</View>;
+  // R95 collapsible threads (features.commentThreads, OFF): replies fold under "View N replies"; your own reply opens its thread.
+  const tree = (c: Cm, depth: number): React.ReactNode => { const rs = repliesOf(c.id); const folded = foldOn && threadFolded(rs.length, !!openT[c.id]);
+    return <View key={c.id} style={{ marginLeft: depth === 0 ? 0 : 22 }}>{one(c, depth > 0)}
+      {folded ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: true }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{(n => n === 1 ? $t("app.screens.Micro.view_1_reply", "View 1 reply") : $t("app.screens.Micro.view_n_replies", "View {n} replies").replace('{n}', String(n)))(countReplies(items, c.id))}</Text></Pressable>
+        : <>{rs.map(r => tree(r, Math.min(depth + 1, 2)))}{foldOn && rs.length ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: false }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.Micro.hide_replies", "Hide replies")}</Text></Pressable> : null}</>}</View>; };
   const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
     <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
       <View style={{ flex: 1 }}>
         {c.pinned ? <Mo motionKey="glow.r72_glow_feed_comment_pin_slide_top" trigger={c.pinned}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.pinned_by_author", "PINNED BY AUTHOR")}</Text></View></Mo> : null}
-        <Text style={{ fontWeight: '700' }} numberOfLines={1}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}{c.editedAt ? ' · edited' : ''}</Text></Text>
+        <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}{c.editedAt ? ' · edited' : ''}</Text></Text>
+        <Mo motionKey="glow.r72_glow_feed_creator_heart_badge" trigger={!!(heartOn && c.creatorHeart)}>{heartOn && c.creatorHeart ? (() => { const a = typeof postBy === 'string' ? creator(postBy) : null; return <View accessibilityLabel={$t("app.screens.Micro.loved_by_the_creator", "Loved by the creator")} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><Avatar name={a?.name ?? '?'} hue={a?.hue ?? 200} size={16} uri={(a as any)?.avatar} /><Text style={[T.tiny, { color: C.danger }]}>♥ {$t("app.screens.Micro.creator", "Creator")}</Text></View>; })() : null}</Mo>
         {child && byId(c.replyTo) ? <Text style={[T.small, { color: C.violet }]} numberOfLines={1}>↳ {(byId(c.replyTo)!.user ?? creator(byId(c.replyTo)!.by))?.handle ?? ''}</Text> : null}
         {stk ? <VibeMoji id={stk.id} size={44} /> : c.text ? <Folded folded={(c as any).folded} style={{ marginTop: 2, lineHeight: 20 }}>{c.text}</Folded> : null}
         {c.moji ? <View style={{ marginTop: 4 }}><VibeMoji id={c.moji} size={56} /></View> : null}
@@ -105,7 +118,7 @@ export function Comments({ route }: any) {
         <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />
       </View> : null}
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
-      {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
+      {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
     </Screen>{toast}</View>
   );
 }

@@ -26,7 +26,7 @@ Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
 
-// Account mode (dendo-01 #254)
+// Account mode (server lane #254)
 import { AccountMode } from '../AccountMode';
 Object.assign(ADDON_SCREENS, { AccountMode });
 // Store: files you bought (#259)
@@ -59,7 +59,7 @@ import { Jobs, JobDetail, MyApplications, MyMeetings } from '../Jobs';
 Object.assign(ADDON_SCREENS, { Jobs, JobDetail, MyApplications, MyMeetings });
 ADDON_ENTRIES.push({ route: 'Jobs', title: 'Jobs', sub: 'Find work from verified employers', icon: 'user', module: 'glow', flag: 'glow.jobs' });
 
-// Vibe Work professional section (dendo-01; EM-17-098/099/100/105/107, EM-11-012/017, EM-15-004/005/017, EM-21-013)
+// Vibe Work professional section (EM-17-098/099/100/105/107, EM-11-012/017, EM-15-004/005/017, EM-21-013)
 import * as PRO from '../pro/Pro';
 Object.assign(ADDON_SCREENS, { ProHome: PRO.ProHome, ProProfile: PRO.ProProfile, ProVerify: PRO.ProVerify, BusinessRegister: PRO.BusinessRegister,
   EmployerJobs: PRO.EmployerJobs, PostJob: PRO.PostJob, Applicants: PRO.Applicants, LocalJobs: PRO.LocalJobs, Companies: PRO.Companies,
@@ -120,7 +120,7 @@ Object.assign(ADDON_SCREENS, { MutedAndBlocked });
 import { SafeSearch } from '../SafeSearch';
 Object.assign(ADDON_SCREENS, { SafeSearch });
 ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
-// Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
+// Duets (EM-13-052, API server lane the duet branch)
 import { Duet, DuetSettings } from '../Duet';
 Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
 
@@ -214,3 +214,6 @@ Object.assign(ADDON_SCREENS, { FeatureTour });
 // How long we keep things (CAT10K M044.A08)
 import { RetentionView } from '../RetentionView';
 Object.assign(ADDON_SCREENS, { RetentionView });
+import { LOCAL_ROUTE } from '../GamesHub';
+import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
+for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);

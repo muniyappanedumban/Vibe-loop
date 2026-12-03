@@ -110,6 +110,7 @@ WRITE_LIMITS = {
     "message":        (60, 600, 60),     # chat messages / town messages
     "conv_create":    (20, 200, 600),
     "post":           (30, 300, 600),
+    "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
     "comment":        (30, 300, 600),
     "edge":           (300, 30000, 600),   # follow / like / save / block toggles (scale suite: were unlimited)
     "react":          (300, 30000, 600),   # post reactions, comment likes. Per IP high: a college/office NAT or mobile CGNAT is many people
@@ -118,6 +119,7 @@ WRITE_LIMITS = {
     "game_match":     (30, 300, 600),     # R77 matchmaking requests
     "search_click":   (30, 300, 86400),   # R71 search clicks: 30 a day per person count at most
     "report":         (20, 200, 3600),
+    "ad_estimate":    (10, 100, 600),     # R113: a reach estimate can count many accounts (vibeloop2 MED); cached 10 min per targeting
     "assistant":      (60, 600, 3600),
     "insights":       (120, 600, 3600),   # creator insights / growth / audience reads (R53)   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)
     "friend_request": (30, 300, 3600),
@@ -143,15 +145,35 @@ def client_ip(req: Request) -> str:
 ADMIN_KEYS = {"react": ("limits.reactRatePerUser10m", "limits.reactRatePerIp10m"), "edge": ("limits.edgeRatePerUser10m", "limits.edgeRatePerIp10m")}   # R96: admin keys win
 
 
+_REGISTERED = dict(WRITE_LIMITS)   # the values the admin keys were registered with (user_app.SETTINGS defaults), taken once at import
+
+
+def rate_keys(bucket: str) -> tuple[str, str]:
+    """R96 write-rate table: every bucket's admin keys (edge/react keep their earlier names)."""
+    return ADMIN_KEYS.get(bucket) or (f"limits.rate.{bucket}.perUser", f"limits.rate.{bucket}.perIp")
+
+
+def rate_range(bucket: str) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Security floor and ceiling around the code default, so an admin can tune but never switch a limit off or lock people out:
+    per person d/10 .. d*10, per IP d/10 .. d*100 (shared IPs). Reports and game ticks never go below the default: reporting harm is never made harder, and live games need their tick rate."""
+    if bucket == "react" or bucket == "edge": return (10, 100_000), (100, 10_000_000)      # as set when these keys were made (vibeloop8)
+    pu, pi, _ = WRITE_LIMITS[bucket]
+    keep = bucket in ("report", "game_tick")      # never below the default: reporting harm; live games need ~20 ticks a second (vibeloop5)
+    return ((pu if keep else max(1, pu // 10), pu * 10), (pi if keep else max(1, pi // 10), pi * 100))
+
+
 def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
-    """(per person, per IP) from the admin keys of this bucket, clamped to their ranges; None for a bucket without keys."""
-    if bucket not in ADMIN_KEYS: return None
+    """(per person, per IP) from the admin keys of this bucket, clamped to rate_range; the code value when unset or unreadable."""
+    if bucket not in WRITE_LIMITS: return None
     from .user_app import setting
-    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = ADMIN_KEYS[bucket]
-    def get(k, d, lo, hi):
-        try: return max(lo, min(int(setting(db, k, None) or d), hi))   # base layer only: no per-person config resolve (a follower count) on every like, and no zone a person could move into
+    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = rate_keys(bucket); (ul, uh), (il, ih) = rate_range(bucket); ru, ri, _ = _REGISTERED.get(bucket, (None, None, None))
+    def get(k, d, reg, lo, hi):
+        try:
+            v = setting(db, k, None)   # base layer only: no per-person config resolve (a follower count) on every like, and no zone a person could move into
+            if v is None or v == reg: return d   # nothing set by an admin (the registered default): the code's WRITE_LIMITS, read live (one source)
+            return max(lo, min(int(v) or d, hi))
         except (TypeError, ValueError): return d
-    return get(ku, pu, 10, 100_000), get(ki, pi, 100, 10_000_000)
+    return get(ku, pu, ru, ul, uh), get(ki, pi, ri, il, ih)
 
 
 def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
@@ -162,10 +184,14 @@ def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
 
 # ---------- public reads: per client IP only (security O3, denial of service; generous because many people share one IP) ----------
 IP_LIMITS = {                     # (requests per IP, window seconds)
+    "theme_preview": (120, 60),
+    "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
     "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)
     "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
     "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)
-    "sandbox_pay":  (30, 60),       # GET/POST /sandbox/pay/{oid} (staging test checkout)
+    "sandbox_pay":  (30, 60),
+    "public_legal": (60, 60),       # GET /public/legal: the registered business name, cached; a page load asks once (R111a)
+    "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)
 }
 
 def ip_limit(bucket: str):
@@ -179,8 +205,10 @@ def ip_limit(bucket: str):
 def write_limit(bucket: str):
     """FastAPI dependency: authenticated write endpoint limited per user and per IP. Returns the current user."""
     from .security import current_user
-    def dep(req: Request, u=Depends(current_user)):
-        enforce_write(bucket, u.id, client_ip(req))
+    from .db import get_db
+    WRITE_LIMITS[bucket]   # an unknown bucket fails at import
+    def dep(req: Request, u=Depends(current_user), db=Depends(get_db)):
+        enforce_write(bucket, u.id, client_ip(req), db, u)   # R96: the admin's value for this bucket (clamped), else the code's
         if bucket != "report" and (u.profile or {}).get("teen"):  # DPDP s9: under-18 writes wait for guardian consent (switch on); reporting harm never waits
             from .db import SessionLocal
             from .routes_trust import consent_block

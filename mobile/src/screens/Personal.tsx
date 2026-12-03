@@ -1,6 +1,7 @@
 // CAT10K personal tools: Focus modes (M025), Tasks (M036) and Notes (M037).
 // Server: /me/focus*, /me/planner/tasks*, /me/notes*. Each is switched by the admin catalogue (catalog.off in /app-config);
 // the server refuses switched-off actions (403), so the screens only show what is on.
+import { toIsoDate } from '../lib/whenField';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -121,8 +122,8 @@ export function Calendar() {
   const [title, setTitle] = useState(''); const [date, setDate] = useState(''); const [time, setTime] = useState('10:00'); const [kind, setKind] = useState<'event' | 'birthday' | 'anniversary'>('event');
   const bdayOn = useCatalogOn(itemId(35, 3, 1), 'hush'), annOn = useCatalogOn(itemId(35, 4, 1), 'hush'), alertOn = useCatalogOn(itemId(35, 9, 1), 'hush');
   const add = async () => {
-    const at = new Date(`${date}T${time || '00:00'}:00`).getTime();
-    if (!isFinite(at)) { show('Date must look like 2026-12-25', 'err'); return; }
+    const at = new Date(`${toIsoDate(date)}T${time || '00:00'}:00`).getTime();
+    if (!isFinite(at)) { show('Write the date as DD-MM-YYYY, for example 25-12-2026', 'err'); return; }
     try { await call('POST', '/me/planner/events', { title, at, kind, ...(alertOn && kind === 'event' ? { alertMin: 30 } : {}) }); setTitle(''); setDate(''); reload(); show('Added'); } catch (e: any) { show(e.message, 'err'); }
   };
   const rsvp = async (e: Ev, answer: string) => { try { await call('POST', `/me/planner/events/${e.owner}/${e.id}/rsvp`, { answer }); reload(); } catch (x: any) { show(x.message, 'err'); } };
@@ -138,7 +139,7 @@ export function Calendar() {
             {annOn ? <Chip label="Anniversary" active={kind === 'anniversary'} onPress={() => setKind('anniversary')} /> : null}
           </View>
           <Field label="Title" value={title} onChangeText={setTitle} placeholder="Chai with Asha" />
-          <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-12-25" />
+          <Field label="Date (DD-MM-YYYY)" value={date} onChangeText={setDate} placeholder="25-12-2026" />
           {kind === 'event' ? <Field label="Time (HH:MM)" value={time} onChangeText={setTime} placeholder="10:00" /> : null}
           <Btn title="Add" disabled={!title.trim() || !date} onPress={add} />
           {alertOn && kind === 'event' ? <Text style={[T.small, { marginTop: 6 }]}>You'll get a reminder 30 minutes before.</Text> : null}

@@ -83,7 +83,7 @@ class NotifyIn(BaseModel): message: str = Field(min_length=20, max_length=1000)
 def notify(iid: str, b: NotifyIn, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
     i = _get(db, iid); m = meta(db, iid); ids = [u for u in (m.get("userIds") or []) if db.get(M.User, u)]
     if not ids: raise HTTPException(400, "No affected user ids recorded for this breach")
-    for uid in ids: db.add(M.Notice(user_id=uid, kind="system", title="Important: a security incident affected your data", body=b.message, route="Security"))
+    for uid in ids: db.add(M.Notice(user_id=uid, kind="system", title="Important: a security incident affected your data", body=b.message, route="SecurityCenter"))
     m["usersNotifiedAt"] = M.now_ms(); m["usersNotified"] = len(ids); db.merge(M.KV(ns="breach", key=iid, value=m))
     _tl(i, a.handle, f"notified {len(ids)} users"); audit(db, a.handle, "breach.notify_users", f"{iid} {len(ids)}"); db.commit()
     return bj(db, i)

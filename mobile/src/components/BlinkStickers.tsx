@@ -3,7 +3,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { withParams } from './RouteGuard';
 import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
-import { C, S, T } from '../theme/tokens';
+import { C, S, T, INK_ON_LIGHT } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
@@ -58,8 +58,8 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
           return (
             <Pressable key={i} disabled={!can} onPress={() => onAnswer({ option: i })} style={[st.opt, chosen && { borderColor: right ? C.lime : C.danger }]} accessibilityRole="button" accessibilityLabel={`Answer ${o}`}>
               {pct != null ? <View style={[st.fill, { width: `${pct}%`, backgroundColor: right ? 'rgba(200,244,90,.5)' : C.violetSoft }]} /> : null}
-              <Text style={{ fontWeight: '700', flex: 1 }}>{o}{right && s.config.correct != null ? '  ✓' : ''}</Text>
-              {pct != null ? <Text style={{ fontWeight: '700' }}>{pct}%</Text> : null}
+              <Text style={{ fontWeight: '700', flex: 1, color: INK_ON_LIGHT }}>{o}{right && s.config.correct != null ? '  ✓' : ''}</Text>
+              {pct != null ? <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{pct}%</Text> : null}
             </Pressable>
           );
         })}
@@ -105,7 +105,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
   }
   return (
     <Pressable style={[st.card, { alignItems: 'center' }]} onPress={() => { if (can) onAnswer({}); Linking.openURL(s.config.url).catch(() => {}); }} accessibilityRole="link">
-      <Text style={{ fontWeight: '700', color: C.violet }}>🔗 {s.config.label}</Text>
+      <Text style={{ fontWeight: '700', color: C.violet }}>{s.config.label}</Text>
     </Pressable>
   );
 }

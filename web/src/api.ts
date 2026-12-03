@@ -53,7 +53,7 @@ async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
   return t;
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
@@ -88,6 +88,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     }
     throw new ApiError(msg, res.status);
   }
+  opts.onHeaders?.(res.headers);   // R113: paged lists carry the next cursor in X-Next-Cursor
   return data as T;
 }
 
@@ -120,13 +121,13 @@ export interface Invoice { id: string; number: string; kind: string; month: stri
   seller?: { legalName: string; gstin: string; stateCode: string; address: string }; buyer?: { name: string; address: string; gstin: string }; sac?: string;
   lines?: { description: string; taxable: number; rateBps: number }[] }
 export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?: number | null; spendable: number; recharge: { on: boolean; below: number; amount: number }; gstOn: boolean; [k: string]: unknown }
-export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number }
+export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string }   // stage: vibeloop5 23d605a16 (absent on older servers)
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
-export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text'] as const;
+export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad'] as const;   // R90: the last three are OFF until VibeLoop turns them on
 /** Text-ad templates (server TEXT_STYLES). */
 export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
-export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more'] as const;
+export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Join group'] as const;
 export { GOALS } from './goals';  // R90: the goals list lives in goals.ts (same as the server's ads_goals.OBJECTIVES)
 export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow
 // Owner decision 28 Nov: Hush placements exist behind separate admin switches (default OFF); never in threads, calls or Vault.
@@ -144,11 +145,7 @@ export const num = (n: number | null | undefined) => n == null ? '—' : n.toLoc
 /** "2026-12-01T09:00" local input in IST → epoch ms, and back. */
 export const fromIstInput = (v: string) => Date.parse(`${v}:00+05:30`);
 export const toIstInput = (ms: number) => new Date(ms + 5.5 * 3600_000).toISOString().slice(0, 16);
-export function toCsv(rows: Record<string, unknown>[]) {
-  const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
-  const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
-  return [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n');
-}
+export { toCsv } from './csv';   // moved to a pure module (vibeloop5 follow-up), tested in test/csv.test.ts
 
 /** Upload one image/video through the shared media pipeline (/media: type sniffing, size limits, safety scan, EXIF/GPS strip). */
 export async function uploadMedia(file: File): Promise<{ id: string; url: string; kind: string }> {

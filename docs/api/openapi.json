@@ -28631,6 +28631,17 @@
       }
      },
      {
+      "name": "reason",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 5,
+       "maxLength": 300,
+       "title": "Reason"
+      }
+     },
+     {
       "name": "authorization",
       "in": "header",
       "required": false,

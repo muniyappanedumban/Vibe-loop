@@ -114,11 +114,11 @@ tr:nth-child(even) td { background: #faf9fe; }
 `;
 const headerFooter = title => ({
   displayHeaderFooter: true,
-  headerTemplate: `<div style="font-size:7.5px;width:100%;padding:0 16mm;color:#8a86a0;font-family:Helvetica,Arial;display:flex;justify-content:space-between"><span>VibeLoop · ${title}</span><span>A product of Dendo</span></div>`,
+  headerTemplate: `<div style="font-size:7.5px;width:100%;padding:0 16mm;color:#8a86a0;font-family:Helvetica,Arial;display:flex;justify-content:space-between"><span>VibeLoop · ${title}</span><span></span></div>`,
   footerTemplate: `<div style="font-size:7.5px;width:100%;padding:0 16mm;color:#8a86a0;font-family:Helvetica,Arial;display:flex;justify-content:space-between"><span>Generated ${TODAY}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
 });
 const cover = (title, sub, tag) => `<section class="cover"><div class="brand"><i></i>VibeLoop</div><h1>${title}</h1><div class="sub">${sub}</div><div class="tag">${tag}</div>
-  <div class="by">A product of<b>Dendo</b></div></section>`;
+  </section>`;
 const toc = items => `<section class="toc"><h2>Contents</h2><ol>${items.map(([t, s]) => `<li>${esc(t)}<small>${esc(s || '')}</small></li>`).join('')}</ol></section>`;
 const divider = (n, t, s) => `<section class="divider"><div class="n">${String(n).padStart(2, '0')}</div><h2>${esc(t)}</h2><p>${esc(s)}</p></section>`;
 const ul = xs => `<ul>${xs.map(x => `<li>${md(x)}</li>`).join('')}</ul>`;

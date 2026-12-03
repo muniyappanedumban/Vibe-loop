@@ -6,7 +6,7 @@ def test_new_plugs_listed_and_secrets_masked(client, admin):
     r = client.put("/admin/integrations", headers=admin, json={
         "ai": {"provider": "openai", "model": "gpt-x", "apiKey": "sk-secret-123456", "enabled": True},
         "payu": {"merchantKey": "mk", "salt": "salt-secret"},
-        "jioTrueConnect": {"apiKey": "jio-secret", "entityId": "e1", "senderId": "DENDO"},
+        "jioTrueConnect": {"apiKey": "jio-secret", "entityId": "e1", "senderId": "SHOPKT"},
         "smtp": {"host": "smtp.example.com", "port": 587, "fromEmail": "no-reply@example.com", "password": "pw-secret", "tls": True}})
     assert r.status_code == 200, r.text
     d = client.get("/admin/integrations", headers=admin).json()

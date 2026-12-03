@@ -1,10 +1,12 @@
+import { useBusinessName } from '../lib/businessName';
+import { FeaturePrivacy } from '../components/FeaturePrivacy';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Crumbs } from '../components/ui';
 import { COMPANY, GRIEVANCE } from '../content/company';
 import { analyticsAvailable, getConsent, setConsent, type Consent } from '../lib/analytics';
 
-export const LEGAL_UPDATED = '30 November 2026';   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
+export const LEGAL_UPDATED = '3 December 2026';   // covers the R138/R123 sections (VibeLoop ID, Emergency info, Verification documents)   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
 
 function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: { title: string; crumb: string; intro: string; updated?: string; children: React.ReactNode }) {
   return (
@@ -22,10 +24,11 @@ function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: 
 }
 
 function GrievanceBlock() {
+  const COMPANY_LEGAL = useBusinessName();
   return (
     <address style={{ fontStyle: 'normal' }}>
       <strong>Grievance Officer:</strong> {GRIEVANCE.name}, {GRIEVANCE.title}<br />
-      {COMPANY.name}<br />
+      {COMPANY_LEGAL}<br />
       Email: <a href={`mailto:${COMPANY.email}?subject=${encodeURIComponent('Grievance — VibeLoop')}`}>{COMPANY.email}</a> (subject line "Grievance — VibeLoop")<br />
       We acknowledge complaints within 24 hours and resolve them within 15 days of receipt.
     </address>
@@ -33,9 +36,10 @@ function GrievanceBlock() {
 }
 
 function ContactBlock() {
+  const COMPANY_LEGAL = useBusinessName();
   return (
     <address style={{ fontStyle: 'normal' }}>
-      {COMPANY.legalName}<br />
+      {COMPANY_LEGAL}<br />
       Email: <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
     </address>
   );
@@ -43,7 +47,7 @@ function ContactBlock() {
 
 export function Privacy() {
   return (
-    <LegalShell title="Privacy policy" crumb="Privacy" intro={`This policy explains what information the VibeLoop app and this website collect, why, and the choices you have. VibeLoop is provided by ${COMPANY.name} ("Dendo", "we", "us").`}>
+    <LegalShell title="Privacy policy" crumb="Privacy" intro={`This policy explains what information the VibeLoop app and this website collect, why, and the choices you have. VibeLoop is provided by ${COMPANY.name} ("we", "us").`}>
       <h2>1. Who is responsible for your data</h2>
       <p>{COMPANY.name} is the Data Fiduciary for personal data processed through VibeLoop. This policy is published under the Information Technology Act, 2000, the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011, and the Digital Personal Data Protection Act, 2023. Our Grievance Officer's details are at the end of this policy.</p>
 
@@ -86,7 +90,7 @@ export function Privacy() {
       </ul>
 
       <h2>6. Sharing with others</h2>
-      <p>We share personal data only with service providers that help us run VibeLoop (such as hosting, storage, notifications and payments), under contracts that limit their use of it; with other Dendo teams where needed to provide the service; and with authorities when the law requires it.</p>
+      <p>We share personal data only with service providers that help us run VibeLoop (such as hosting, storage, notifications and payments), under contracts that limit their use of it; with other teams of ours where needed to provide the service; and with authorities when the law requires it.</p>
       <p>VibeLoop data is stored on servers located in India.</p>
 
       <h2>7. How long we keep it</h2>
@@ -115,6 +119,8 @@ export function Privacy() {
       <h2>11. This website</h2>
       <p>This website does not set cookies or load third-party trackers. If you use the contact form, your name, email and message are used only to reply to you. See the <Link to="/cookies">cookie policy</Link>.</p>
 
+      <FeaturePrivacy />
+
       <h2>12. Changes to this policy</h2>
       <p>If we make important changes, we'll let you know in the app or on this page before they take effect.</p>
 
@@ -132,7 +138,7 @@ export function Terms() {
       <p>You must be at least 18 years old. You must give accurate account details and keep your password safe. You're responsible for activity on your account.</p>
 
       <h2>2. Your content</h2>
-      <p>You own what you post. By posting on VibeLoop, you give Dendo a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate VibeLoop and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within VibeLoop or we must keep it by law.</p>
+      <p>You own what you post. By posting on VibeLoop, you give us a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate VibeLoop and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within VibeLoop or we must keep it by law.</p>
 
       <h2>3. House rules</h2>
       <p>Be kind and respect others. You must not post, share or send content that:</p>
@@ -149,10 +155,10 @@ export function Terms() {
       <p>You must also not spam, buy or fake engagement, access accounts or data that aren't yours, or interfere with VibeLoop.</p>
 
       <h2>4. Hoods and communities</h2>
-      <p>Hood owners and moderators set house rules for their Hood and can approve members. These terms still apply in every Hood, and Dendo can act on any Hood that breaks them.</p>
+      <p>Hood owners and moderators set house rules for their Hood and can approve members. These terms still apply in every Hood, and we can act on any Hood that breaks them.</p>
 
       <h2>5. Safety and enforcement</h2>
-      <p>Dendo acts as an intermediary under the Information Technology Act, 2000 and follows the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021. You can report content and accounts in the app or to our Grievance Officer. We may remove content, limit features, or suspend or close accounts that break these terms or the law. You can see your account standing in the app and contact us if you think we made a mistake.</p>
+      <p>We act as an intermediary under the Information Technology Act, 2000 and follows the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021. You can report content and accounts in the app or to our Grievance Officer. We may remove content, limit features, or suspend or close accounts that break these terms or the law. You can see your account standing in the app and contact us if you think we made a mistake.</p>
       <p>If content shows you in a state of nudity or a sexual act, or impersonates you, report it to us and we will act on it within 24 hours.</p>
 
       <h2>6. Paid features</h2>
@@ -165,10 +171,10 @@ export function Terms() {
       <p>You can delete your account at any time from your account settings. Deletion has a grace period in which you can change your mind.</p>
 
       <h2>9. Disclaimers and liability</h2>
-      <p>VibeLoop is provided "as is". We work hard to keep it available and safe, but we can't promise it will always be uninterrupted or error-free. To the extent allowed by law, Dendo is not liable for indirect or consequential losses, or for content posted by other users.</p>
+      <p>VibeLoop is provided "as is". We work hard to keep it available and safe, but we can't promise it will always be uninterrupted or error-free. To the extent allowed by law, we are not liable for indirect or consequential losses, or for content posted by other users.</p>
 
       <h2>10. Indemnity</h2>
-      <p>If you break these terms or the law and someone makes a claim against Dendo because of it, you agree to cover the reasonable losses that result, to the extent allowed by law.</p>
+      <p>If you break these terms or the law and someone makes a claim against us because of it, you agree to cover the reasonable losses that result, to the extent allowed by law.</p>
 
       <h2>11. Disputes and governing law</h2>
       <p>If you have a problem, please contact our Grievance Officer first — most issues can be resolved quickly. These terms are governed by the laws of India, and the courts at Dharmapuri, Tamil Nadu have exclusive jurisdiction, subject to any rights you have under the Consumer Protection Act, 2019.</p>
@@ -226,9 +232,10 @@ export function Cookies() {
 export const MONEY_UPDATED = '27 November 2026';
 
 export function Refunds() {
+  const COMPANY_LEGAL = useBusinessName();
   const mail = `mailto:${COMPANY.email}?subject=${encodeURIComponent('Refund request: VibeLoop')}`;
   return (
-    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY.legalName} ("Dendo", "we", "us").`}>
+    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY_LEGAL} ("we", "us").`}>
       <h2>1. What you can pay for</h2>
       <p>Most of VibeLoop is free. Paid features are optional, and every one of them is digital. Depending on what is available to your account, you can pay for:</p>
       <ul>
@@ -291,8 +298,9 @@ export function Refunds() {
 }
 
 export function Delivery() {
+  const COMPANY_LEGAL = useBusinessName();
   return (
-    <LegalShell title="Shipping and delivery" crumb="Delivery" updated={MONEY_UPDATED} intro={`Everything sold on VibeLoop is digital. ${COMPANY.legalName} does not ship physical goods for VibeLoop, so there are no shipping charges, no delivery addresses and no courier.`}>
+    <LegalShell title="Shipping and delivery" crumb="Delivery" updated={MONEY_UPDATED} intro={`Everything sold on VibeLoop is digital. ${COMPANY_LEGAL} does not ship physical goods for VibeLoop, so there are no shipping charges, no delivery addresses and no courier.`}>
       <h2>How paid features are delivered</h2>
       <ul>
         <li>Plans, memberships and store items are added to your VibeLoop account when our payment provider confirms your payment. This normally takes a few minutes.</li>

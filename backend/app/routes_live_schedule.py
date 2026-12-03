@@ -54,12 +54,12 @@ def upcoming(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_u
     _on(db, u)
     # SL3: the visibility rules in SQL first (blocks both ways; followers-only only for followers or the host), so other
     # people's hidden rows can't use up the page; _may_watch still runs on each row (host-removed people)
-    from .leaving import away_ids
+    from .leaving import away_sql
     from sqlalchemy import or_
-    hide = away_ids(db, u); follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
+    follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
     q = select(M.LiveEvent).where(M.LiveEvent.status == "scheduled", M.LiveEvent.at > now_ms() - START_EARLY_MS,
                                   or_(M.LiveEvent.audience == "everyone", M.LiveEvent.author_id == u.id, M.LiveEvent.author_id.in_(follows)))
-    if hide: q = q.where(M.LiveEvent.author_id.not_in(hide))
+    q = q.where(away_sql(M.LiveEvent.author_id, u.id))
     rows = db.scalars(q.order_by(M.LiveEvent.at).limit(limit)).all()
     counts = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "remind", M.Edge.target.in_([v.id for v in rows] or [""])).group_by(M.Edge.target)).all())
     mine = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "remind", M.Edge.target.in_([v.id for v in rows] or [""]))))
@@ -86,8 +86,9 @@ def start_scheduled(lid: str, mode: Literal["video", "audio"] = "video", u: M.Us
     v.status = "live"; v.started_at = now_ms(); v.room = f"{L.AUDIO_PREFIX if mode == 'audio' else 'live_'}{v.id}"
     # SL1: everyone who asked to be reminded gets a notice (and a push, by their own notification settings) — not blocked people
     from .routes_feed import blocked_ids
-    hide = blocked_ids(db, u)
-    for uid in db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "remind", M.Edge.target == v.id)):
+    _rem = list(db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "remind", M.Edge.target == v.id)))
+    hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).load(_rem)
+    for uid in _rem:
         if uid in hide or uid == u.id: continue
         db.add(M.Notice(user_id=uid, kind="live", title=f"{u.name} is live now", body=v.title[:200], route="LiveRoom", params={"id": v.id}))
     audit(db, u.handle, "live.start", v.id); db.commit()

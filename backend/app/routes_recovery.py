@@ -99,7 +99,7 @@ def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db
     enforce("otp_request", u.id, client_ip(req))
     new = b.newEmail.strip().lower(); now = M.now_ms()
     if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
-    if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has the maximum of 5 accounts")
+    if (db.scalar(select(func.count()).select_from(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, new))) or 0) >= 5: raise HTTPException(409, "That email already has the maximum of 5 accounts")
     from .kvutil import kv_lock
     row = kv_lock(db, "email_change", u.id); st = dict(row.value or {})   # locked: parallel starts can't dodge the daily cap or collide
     starts = [t for t in st.get("starts", []) if t > now - DAY]

@@ -10,7 +10,7 @@ def test_live_stats_and_pdf(client, riya):
     client.post(f"/posts/{p['id']}/react", headers=a1, json={"key": "heart"})
     d = client.get("/me/lifereel?period=all", headers=riya).json()
     assert d["glow"]["drops"] >= 1 and d["glow"]["reactions"] >= 1 and "RS Puram" in d["places"]["top"] and d["you"]["handle"] == "@riya.makes"
-    assert d["credit"].startswith("A product of Dendo")
+    assert d["credit"] == "Crafted in Dharmapuri, Tamil Nadu" and "product of" not in d["credit"]   # R111 (CE 2 Dec): no company name
     r = client.get("/me/lifereel.pdf?period=year", headers=riya)
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content[:5] == b"%PDF-" and len(r.content) > 1500
 

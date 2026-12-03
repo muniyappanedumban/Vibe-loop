@@ -78,7 +78,7 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
 /** CAT10K M028: short-lived private-chat unlock token (memory only, never stored). Sent as X-Private-Unlock. */
 export const usePrivateUnlock = create<{ token: string | null; until: number }>(() => ({ token: null, until: 0 }));
 onLeave(() => usePrivateUnlock.setState({ token: null, until: 0 }));   // one account's unlock is never sent as another's
-/** EM-20-006 token rotation (dendo-01): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
+/** EM-20-006 token rotation (server lane): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
 export const refreshOutcome = singleFlight(async (): Promise<RefreshOutcome> => {

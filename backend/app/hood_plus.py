@@ -83,7 +83,9 @@ def _end(v: dict) -> int: return v.get("endAt") or v.get("at", 0) + 3 * 3_600_00
 def _events(db: Session, tid: str) -> list[M.KV]:
     """The Hood's events; those that ended over KEEP_PAST ago are removed here (with their RSVPs), so the rows never pile up."""
     rows, now = list(db.scalars(select(M.KV).where(M.KV.ns == "hoodevent", M.KV.key.startswith(f"{tid}:", autoescape=True)))), M.now_ms()
-    old = [r for r in rows if not isinstance(r.value, dict) or _end(r.value) < now - KEEP_PAST]
+    from .user_app import limit
+    keep = limit(db, "limits.hoodEventsKeepDays", 30, 1, 365) * DAY
+    old = [r for r in rows if not isinstance(r.value, dict) or _end(r.value) < now - keep]
     for r in old:
         eid = r.key.split(":", 1)[1]
         for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrsvp", M.KV.key.startswith(f"{eid}:", autoescape=True))): db.delete(k)
@@ -111,9 +113,11 @@ def _event_json(db: Session, r: M.KV, u: M.User, away: set[str]) -> dict:
 @router.get("/towns/{tid}/events")
 def events(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, _ = _town(db, tid, u, member=False)   # get_town: a closed Hood is 404 to non-members
-    from .leaving import away_ids
-    now, away = M.now_ms(), away_ids(db, u)
-    rows = [r for r in _events(db, t.id) if isinstance(r.value, dict) and _end(r.value) > now and r.value.get("by") not in away]
+    from .leaving import Away
+    now, away = M.now_ms(), Away(db, u.id)
+    evs = [r for r in _events(db, t.id) if isinstance(r.value, dict) and _end(r.value) > now]
+    away.load([r.value.get("by") for r in evs] + [k for r in evs for k in _rsvps(db, r.key.split(":", 1)[1])])
+    rows = [r for r in evs if r.value.get("by") not in away]
     return {"items": [_event_json(db, r, u, away) for r in sorted(rows, key=lambda r: r.value["at"])]}
 
 
@@ -127,14 +131,14 @@ def create_event(tid: str, b: EventIn, u: M.User = Depends(current_user), db: Se
     from .job_board import _clean
     _clean(f"{b.title}\n{b.about}\n{b.place or ''}")
     db.get(M.Town, t.id, with_for_update=True)   # one creator at a time per Hood: two moderators at once can't both pass the cap
-    if sum(1 for r in _events(db, t.id) if isinstance(r.value, dict) and r.value.get("at", 0) > now) >= MAX_EVENTS: raise HTTPException(429, f"A Hood can have {MAX_EVENTS} upcoming events")
+    if sum(1 for r in _events(db, t.id) if isinstance(r.value, dict) and r.value.get("at", 0) > now) >= (most := __import__("app.user_app", fromlist=["limit"]).limit(db, "limits.hoodEventsUpcoming", 50, 1, 1000)): raise HTTPException(429, f"A Hood can have {most} upcoming events")
     eid = M.nid("hev")
     r = M.KV(ns="hoodevent", key=f"{t.id}:{eid}", value={"by": u.id, "title": b.title.strip(), "at": b.at, "endAt": b.endAt, "place": (b.place or "").strip() or None, "about": b.about.strip()})
     db.add(r); audit(db, u.handle, "town.event", f"{t.id} {eid}"); db.commit()
     return _event_json(db, r, u, set())
 
 
-def _event(db: Session, t: M.Town, eid: str) -> M.KV:
+def _get_event(db: Session, t: M.Town, eid: str) -> M.KV:
     r = db.get(M.KV, ("hoodevent", f"{t.id}:{eid}"))
     if not r or not isinstance(r.value, dict): raise HTTPException(404, "Event not found")
     return r
@@ -142,7 +146,7 @@ def _event(db: Session, t: M.Town, eid: str) -> M.KV:
 
 @router.delete("/towns/{tid}/events/{eid}")
 def delete_event(tid: str, eid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    t, mem = _town(db, tid, u); r = _event(db, t, eid)
+    t, mem = _town(db, tid, u); r = _get_event(db, t, eid)
     if r.value.get("by") != u.id and RANK.get(mem.role, 0) < 1: raise HTTPException(403, "Only its maker or a Hood moderator can remove it")
     for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrsvp", M.KV.key.startswith(f"{eid}:", autoescape=True))): db.delete(k)
     db.delete(r); audit(db, u.handle, "town.event_delete", f"{t.id} {eid}"); db.commit(); return {"ok": True}
@@ -153,7 +157,7 @@ class RsvpIn(BaseModel): answer: Literal["yes", "maybe", "no", "clear"]
 
 @router.post("/towns/{tid}/events/{eid}/rsvp")
 def rsvp(tid: str, eid: str, b: RsvpIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    t, _ = _town(db, tid, u); r = _event(db, t, eid)
+    t, _ = _town(db, tid, u); r = _get_event(db, t, eid)
     if _end(r.value) <= M.now_ms(): raise HTTPException(409, "This event is over")
     k = db.get(M.KV, ("hoodrsvp", f"{eid}:{u.id}"), with_for_update=True)
     if b.answer == "clear":
@@ -168,14 +172,16 @@ def reputation(tid: str, uid: str, u: M.User = Depends(current_user), db: Sessio
     t, _ = _town(db, tid, u)
     from .leaving import away_ids, gone_for
     who = db.get(M.User, uid); mem = db.get(M.TownMember, (t.id, uid))
-    if not who or not mem or (uid != u.id and (uid in away_ids(db, u) or gone_for(u, who))): raise HTTPException(404, "Not a member")
+    if not who or not mem or (uid != u.id and (uid in __import__("app.leaving", fromlist=["Away"]).Away(db, u.id) or gone_for(u, who))): raise HTTPException(404, "Not a member")
     msgs = db.scalar(select(func.count()).select_from(M.TownMessage).join(M.TownChannel, M.TownChannel.id == M.TownMessage.channel_id)
                      .where(M.TownChannel.town_id == t.id, M.TownMessage.sender == uid)) or 0
     eids = {r.key.split(":", 1)[1] for r in _events(db, t.id)}   # at most the last 30 days of past events plus upcoming ones
     went = sum(1 for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrsvp", M.KV.key.in_([f"{e}:{uid}" for e in eids]))) if (k.value or {}).get("a") == "yes") if eids else 0
     days = max(0, (M.now_ms() - mem.at) // DAY)
-    badges = [b for b, ok in (("founder", mem.role == "owner"), ("moderator", mem.role in ("moderator", "admin")), ("regular", msgs >= REGULAR_MSGS),
-                              ("oldTimer", days >= OLD_DAYS), ("eventGoer", went >= EVENTS_YES)) if ok]
+    from .user_app import limit
+    reg, old_d, yes = limit(db, "limits.hoodRegularMessages", 50, 1, 100000), limit(db, "limits.hoodOldTimerDays", 365, 1, 3650), limit(db, "limits.hoodEventGoerEvents", 3, 1, 1000)
+    badges = [b for b, ok in (("founder", mem.role == "owner"), ("moderator", mem.role in ("moderator", "admin")), ("regular", msgs >= reg),
+                              ("oldTimer", days >= old_d), ("eventGoer", went >= yes)) if ok]
     return {"userId": uid, "role": mem.role, "memberDays": days, "messages": msgs, "eventsGoing": went, "badges": badges}
 
 

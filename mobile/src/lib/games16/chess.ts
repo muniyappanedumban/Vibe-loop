@@ -66,3 +66,14 @@ export function status(s: Chess): 'play' | 'check' | 'checkmate' | 'stalemate' |
 }
 /** Legal target squares from one square (for highlighting). */
 export const targets = (s: Chess, from: number) => [...new Set(legal(s).filter(m => sq(m.slice(0, 2)) === from).map(m => sq(m.slice(2, 4))))];
+
+/** R79: the server's chess state (game_rules/chess.py: board {"e2": "P", ...}, side "w"/"b", ep "e3"/None) as this file's Chess,
+ *  so the vs-computer game draws with the same board and move hints while the server judges every move. Pure. */
+export function fromServer(st: any): Chess {
+  const b: string[] = Array(64).fill(''); const board = st && typeof st.board === 'object' && st.board ? st.board : {};
+  for (const [k, v] of Object.entries(board)) if (/^[a-h][1-8]$/.test(k) && typeof v === 'string' && /^[pnbrqkPNBRQK]$/.test(v)) b[sq(k)] = v;
+  const castle = typeof st?.castle === 'string' ? st.castle.replace(/[^KQkq]/g, '') : '';
+  const ep = typeof st?.ep === 'string' && /^[a-h][1-8]$/.test(st.ep) ? sq(st.ep) : null;
+  const log = Array.isArray(st?.log) ? st.log : []; const history = log.map((e: any) => e?.uci).filter((u: unknown): u is string => typeof u === 'string');
+  return { b, white: st?.side !== 'b', castle, ep, half: Number(st?.half) || 0, full: Number(st?.full) || 1, history };
+}

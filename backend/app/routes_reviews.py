@@ -42,6 +42,7 @@ def review_on(db: Session, u: M.User | None, kind: str) -> bool:
     f = R.resolve(db, u)["features"]
     if f.get("reviews") is not True: return False
     if kind == "vouch": return f.get("vouches") is True
+    if kind == "posted": return f.get("worthit") is True and f.get("worthitReviews") is True      # routes_worthit; no shop is needed, missing is off
     return f.get("productReviews") is True and bool(f.get("money")) and bool(f.get("store"))  # Real Talk needs Stash on
 def gate(db, u, kind):
     if not review_on(db, u, kind): raise HTTPException(403, "Not enabled")
@@ -81,7 +82,7 @@ def summary(db: Session, u: M.User, type_: str, target: str) -> dict:
     """List, count and average come from the same rows: without whoever is blocked from u, either way, suspended or deleted (else the missing stars could be worked out)."""
     if not readable(db, u, type_, target): return dict(EMPTY)
     w = (M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible", M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None),  # noqa: E712
-         M.Review.author_id.not_in(away_ids(db, u) or {""}))
+         __import__("app.leaving", fromlist=["away_sql"]).away_sql(M.Review.author_id, u.id))
     j = (M.User, M.User.id == M.Review.author_id)
     avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).select_from(M.Review).join(*j).where(*w)).one()  # aggregate in SQL; items capped at 100
     rows = db.scalars(select(M.Review).join(*j).where(*w).order_by(M.Review.at.desc()).limit(100)).all()

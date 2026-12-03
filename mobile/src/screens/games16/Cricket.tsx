@@ -10,7 +10,7 @@ import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
-import { useReduceMotion, Celebrate } from '../../lib/motion';
+import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { DUR } from '../../theme/motionTokens';
 import { delivery, play, matchNew, record, ballNo, overs, OVERS, WICKETS, type Ball, type Shot, type Match } from '../../lib/games16/cricket';
 
@@ -33,6 +33,7 @@ export function GameCricket() {
     if (phase === 'ball' && t >= b.arriveMs + 260) finish(play(b, tapped.current));
     if (phase === 'shot' && t >= (rm ? 0 : DUR.longer)) { setT(0); setPhase('ready'); }
   }, [t, phase]);
+  const moBowl = useMotion('glow.game_cricket_bowl'); const moHit = useMotion('glow.game_cricket_hit'); const moBoundary = useMotion('glow.game_cricket_four_six'); const moWicket = useMotion('glow.game_cricket_wicket'); const moOver = useMotion('glow.game_cricket_over_done'); const moWin = useMotion('glow.game_cricket_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   function finish(s: Shot) { const n = record(m, s); setShot(s); setM(n); setT(0); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }
   const swing = () => { if (phase === 'ball' && tapped.current == null) { tapped.current = t; if (t >= b.arriveMs - 120) finish(play(b, t)); } };
@@ -82,7 +83,7 @@ export function GameCricket() {
         <SText fontFamily="sans-serif" x={10} y={H - 10} fontSize={11} fill="#fff" opacity={0.85}>{b.speed * 3.6 | 0} {$t("app.screens.games16.Cricket.km_h", "km/h ·")} {b.length} · {b.line === 'wide' ? 'wide of off' : `${b.line} stump`}</SText>
       </Svg>
     </Pressable>
-    <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? (m.tie ? 'A tie!' : `${names[m.winner!]} wins!`) : word}</Text>
+    <Fx on={moBowl} kind="slide" changesOnly trigger={m.inn[0].balls + m.inn[1].balls}><Fx on={moHit} kind="pop" changesOnly trigger={m.inn[0].runs + m.inn[1].runs}><Fx on={moBoundary} kind="stamp" changesOnly trigger={m.inn[0].log.concat(m.inn[1].log).filter(x => x.kind === 'four' || x.kind === 'six').length}><Fx on={moWicket} kind="wobble" changesOnly trigger={m.inn[0].wkts + m.inn[1].wkts}><Fx on={moOver} kind="sway" changesOnly trigger={Math.floor(m.inn[0].balls / 6) + Math.floor(m.inn[1].balls / 6)}><Fx on={moWin && m.over} kind="rise" changesOnly trigger={m.over}><Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? (m.tie ? 'A tie!' : `${names[m.winner!]} wins!`) : word}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
     {!m.over ? <Btn title={phase === 'ball' ? 'Swing!' : phase === 'runup' ? 'Bowler running in…' : `Bowl · ball ${inn.balls + 1}`} disabled={phase === 'runup' || phase === 'shot'} onPress={phase === 'ball' ? swing : bowl} style={{ marginTop: S.sm }} />
       : <Btn kind="ghost" title={$t("app.screens.games16.Cricket.new_match", "New match")} onPress={() => { setM(matchNew()); setShot(null); setParty(false); setPhase('ready'); }} style={{ marginTop: S.sm }} />}
     <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{OVERS} {$t("app.screens.games16.Cricket.overs_2", "overs,")} {WICKETS} {$t("app.screens.games16.Cricket.wickets_each_timing_is_everything", "wickets each. Timing is everything.")}</Text>

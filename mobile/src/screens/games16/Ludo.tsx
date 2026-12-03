@@ -8,7 +8,7 @@ import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
-import { useReduceMotion, Celebrate } from '../../lib/motion';
+import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { DUR, EASE } from '../../theme/motionTokens';
 import { ludoNew, ludoRoll, ludoMove, movable, cellOf, ringCells, laneCells, SAFE, type Ludo } from '../../lib/games16/ludo';
 import { Die } from '../MokshaPatam';
@@ -29,6 +29,7 @@ export function GameLudo() {
   const [four, setFour] = useState(false); const [s, setS] = useState<Ludo>(() => ludoNew([0, 2])); const [die, setDie] = useState(1); const [party, setParty] = useState(false); const [busy, setBusy] = useState(false);
   const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const tm = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (tm.current) clearTimeout(tm.current); }, []);
+  const moDice = useMotion('glow.game_ludo_dice_roll'); const moStep = useMotion('glow.game_ludo_token_step'); const moWin = useMotion('glow.game_ludo_win'); const [moves, setMoves] = useState(0);   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const names = (c: number) => (c === s.players[0] ? myName : `${NAME[c]} player`);
   const colour = s.players[s.turn]; const can = s.roll != null ? movable(s, s.roll) : [];
@@ -38,7 +39,7 @@ export function GameLudo() {
     if (rm) return apply();
     setBusy(true); spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: DUR.wobble, easing: EASE.out, useNativeDriver: true }).start(); tm.current = setTimeout(apply, DUR.wobble);
   };
-  const move = (i: number) => { const n = ludoMove(s, i); setS(n); if (n.winner != null) setParty(true); };
+  const move = (i: number) => { const n = ludoMove(s, i); setS(n); setMoves(m => m + 1); if (n.winner != null) setParty(true); };
   const restart = (f: boolean) => { setFour(f); setS(ludoNew(f ? [0, 1, 2, 3] : [0, 2])); setParty(false); };
   const sq = (x: number, y: number, fill: string, k: string) => <Rect key={k} x={x * u} y={y * u} width={u} height={u} fill={fill} stroke="#0001" strokeWidth={0.6} />;
   return <Screen><View testID="game-ludo">
@@ -69,7 +70,7 @@ export function GameLudo() {
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Ludo.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || s.roll != null || s.winner != null}><Die n={die} spin={spin} /></Pressable>
       <View style={{ flexShrink: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: COL[colour] }} /><Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }} numberOfLines={1}>{s.winner != null ? `${names(s.winner)} wins!` : names(colour)}</Text></View>
-        <Text style={T.small}>{s.winner != null ? 'All four pieces home.' : s.roll != null ? `Rolled ${s.roll} · tap a glowing piece` : 'Tap the die. A 6 brings a piece out.'}</Text>
+        <Fx on={moDice} kind="pop" changesOnly trigger={s.roll}><Fx on={moStep} kind="slide" changesOnly trigger={moves}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={T.small}>{s.winner != null ? 'All four pieces home.' : s.roll != null ? `Rolled ${s.roll} · tap a glowing piece` : 'Tap the die. A 6 brings a piece out.'}</Text></Fx></Fx></Fx>
       </View>
     </View>
     {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Ludo.play_again", "Play again")} onPress={() => restart(four)} style={{ marginTop: S.md }} /> : null}

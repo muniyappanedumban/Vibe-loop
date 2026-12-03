@@ -1,10 +1,19 @@
 """Paid content media: raw /media URLs refused for non-owners; signed links work; members-only post media signed."""
+import pytest
 from app.db import SessionLocal
 from app import models as M
 from app import routes_media as RM
 from tests.conftest import login
 from tests.test_earn import on, adult, pay, approve, fake_provider  # noqa: F401
 from tests.test_hardening import PNG
+
+
+@pytest.fixture(autouse=True)
+def members_posts_on(monkeypatch):      # the admin's own switch for members-only posts (off by default)
+    from app import config
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    for k in ("membersPosts", "glow.membersPosts", "earn"): monkeypatch.setitem(BASE["features"], k, True)
 
 
 def test_members_post_media_is_signed_only(client, admin, riya):

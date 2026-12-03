@@ -1,19 +1,21 @@
 // Memberships: what I joined, and (for a creator) my tiers and members. Seeing and cancelling what one has is never behind the money switch; everything that costs is.
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
+import { joinToSee, membersPostsOn, type TierRow } from '../lib/membersPostsRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Field, Header, LoadError, Screen, Section, Segmented, Tag, useToast } from '../components/UI';
+import { Btn, Card, Field, Header, LoadError, Screen, Section, Segmented, Tag, useToast, Remark } from '../components/UI';
 import { call } from '../lib/api';
+import { Fx, useMotion } from '../lib/motion';
 import { checkout, useMoney } from './Money2';
 import { RefundRule } from '../components/RefundRule';
 import { canCancel, day, mayMake, offWords, priceWords, ready, rupees, says, type Draft, type Member, type Mine, type Tier } from '../lib/members';
 
 const EMPTY: Draft = { name: '', price: '', perks: '' };
 export function Memberships({ route }: any) {
-  const [tab, setTab] = useState<'mine' | 'tiers' | 'members'>(route?.params?.tab ?? 'mine'); const { toast, show } = useToast(); const on = useMoney();
+  const [tab, setTab] = useState<'mine' | 'tiers' | 'members'>(route?.params?.tab ?? 'mine'); const { toast, show } = useToast(); const on = useMoney(); const moEnter = useMotion('both.r132_screen_membership_prices_enter');   // R132 (OFF until the admin)
   return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.Memberships.memberships", "Memberships")} /><Segmented value={tab} onChange={setTab as any} options={[{ key: 'mine', label: 'Joined' }, { key: 'tiers', label: 'My tiers' }, { key: 'members', label: 'My members' }] as any} />
-    {tab === 'mine' ? <Joined show={show} on={on} /> : tab === 'tiers' ? <Tiers show={show} on={on} /> : <Members />}</Screen>{toast}</View>;
+    {tab === 'mine' ? <Joined show={show} on={on} /> : tab === 'tiers' ? <Fx on={moEnter} kind="rise"><Tiers show={show} on={on} /></Fx> : <Members />}</Screen>{toast}</View>;
 }
 function useList<X>(path: string) {
   const alive = useRef(true); const [xs, setXs] = useState<X[] | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -55,4 +57,20 @@ export function JoinTiers({ creatorId, show }: { creatorId: string; show: any })
   useEffect(() => { let live = true; setXs([]); if (on) call<Tier[]>('GET', `/creators/${creatorId}/tiers`).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   if (!on || !xs.length) return null;
   return <Section title={$t("app.screens.Memberships.memberships", "Memberships")}>{xs.map(t => <Card key={t.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} {$t("app.screens.Memberships.for_30_days_paid_once_it_isn_t_renewed_b", "for 30 days, paid once. It isn’t renewed by itself.")}</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t("app.screens.Memberships.you_have_this_one", "You have this one.")}</Text> : <><RefundRule creatorId={creatorId} /><Btn small title={`Join for ${rupees(t.price)}`} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></>}</Card>)}</Section>;
+}
+
+/** R105 "Join to see": on a creator's profile when they have members-only posts this person can't see (the server omits them).
+ *  Admin switch OFF = nothing. Joining costs money, so the button follows the money switch like JoinTiers; otherwise it says so. */
+export function MembersJoinCard({ creatorId, show }: { creatorId: string; show: any }) {
+  const features = useConfig(s => s.cfg.features) as any; const money = useMoney(); const [xs, setXs] = useState<TierRow[] | null>(null);
+  const on = membersPostsOn(features);   // admin level; the tiers (creator level, memberPosts) decide the rest
+  useEffect(() => { let live = true; setXs(null); if (on) call<TierRow[]>('GET', `/creators/${creatorId}/tiers`).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
+  const j = on ? joinToSee(features, xs) : null; if (!j) return null;
+  return <Card style={{ marginBottom: S.sm }}>
+    <Text style={T.h3}>{$t("app.r105.locked_title", "🔒 Members-only posts")}</Text>
+    <Text style={[T.small, { marginBottom: 8 }]}>{`${j.count} ${j.count === 1 ? $t("app.r105.post", "post") : $t("app.r105.posts", "posts")} · ${j.upgrade ? $t("app.r105.upgrade_to_see", "upgrade to see them") : $t("app.r105.join_to_see", "join to see them")}`}</Text>
+    {j.offer.map(t => <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{t.name} · {rupees(t.price)}</Text>
+      {money ? <><RefundRule creatorId={creatorId} /><Btn small title={j.upgrade ? $t("app.r105.upgrade", "Upgrade") : $t("app.r105.join", "Join")} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></> : null}</View>)}
+    {!money ? <><Text style={[T.small, { marginTop: 8 }]}>{$t("app.r105.joining_opens_later", "Joining opens once payments are switched on.")}</Text><Remark feature="money" style={{ textAlign: 'left' }} /></> : null}
+  </Card>;
 }

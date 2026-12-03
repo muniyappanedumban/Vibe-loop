@@ -24,9 +24,10 @@ from .perms import perm, user_perms
 router = APIRouter()
 MKT = perm("marketing")
 PROMO_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "toast", "popup")
-AD_FORMATS = ("carousel", "blink", "flick", "click_to_chat", "lead_form", "audio")  # image, video + text are shared with PROMO_FORMATS
+AD_FORMATS = ("carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "event", "group_invite", "banner_ad")  # image, video + text are shared with PROMO_FORMATS
+OFF_UNTIL_ON = ("event", "group_invite", "banner_ad")   # R90 (owner docs ADV §07): new ad formats start OFF; marketing turns each on here
 FORMATS = PROMO_FORMATS + AD_FORMATS
-DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSkipSec": 6, "nonSkipDailyCap": 2, "formats": {f: True for f in FORMATS}}
+DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSkipSec": 6, "nonSkipDailyCap": 2, "formats": {f: f not in OFF_UNTIL_ON for f in FORMATS}}
 
 
 def settings(db: Session) -> dict:
@@ -45,7 +46,7 @@ def format_on(db: Session, fmt: str) -> bool:
     """Is this format switched on? Read once per request (kept on the session) — delivery asks for every candidate."""
     f = db.info.get("promo_formats")
     if f is None: f = db.info["promo_formats"] = settings(db)["formats"]
-    return bool(f.get("toast" if fmt.startswith("toast") else fmt, True))
+    return bool(f.get("toast" if fmt.startswith("toast") else fmt, fmt not in OFF_UNTIL_ON))
 
 def public(db: Session) -> dict:
     from .first_release import no_ads

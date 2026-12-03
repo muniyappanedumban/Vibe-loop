@@ -41,6 +41,8 @@ router.include_router(BILL.router)
 router.include_router(MEAS.router)
 from . import ad_review as _AR  # noqa: E402  Ads Desk hold / archive / assign / two-person approve / staff modify (owner 28 Nov)
 router.include_router(_AR.router)
+from . import ad_outcomes as _AO  # noqa: E402  R135 §8 pay per lead / install / download
+router.include_router(_AO.router)
 FIN = perm("finance")
 MOD = perm("moderation")
 REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
@@ -49,7 +51,20 @@ HOUR = 3_600_000
 from .config_resolver import BASE as _BASE
 _BASE["features"].setdefault("adsManager", False)   # R67: the Ads Manager master; flags_enforce refuses /business/* while OFF (billing records stay open)
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
-RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
+RESTRICTED = ("alcohol", "dating", "finance_risky")  # always adults-only; staff decide case by case
+# R125 row 19: the Promotion and Regulation of Online Gaming Act 2025 bans ads for online money games, directly or indirectly. Never accepted, never served
+# (also campaigns saved before this rule). Betting, casino and fantasy-for-money are money games too. Legal sign-off owed on edge cases; staff refuse those.
+PROHIBITED = ("gambling", "betting", "casino", "online_money_games", "fantasy_money", "rummy", "poker", "lottery", "satta")
+def norm_cat(v) -> str:
+    """Free text as typed: ' Online-Money Games ' -> 'online_money_games' (vibeloop8/vibeloop6 MED: the rule must not be dodged by spelling)."""
+    import re as _re
+    return _re.sub(r"[\s\-]+", "_", str(v or "").strip().lower())
+def prohibited(v) -> bool:
+    c = norm_cat(v); return c in PROHIBITED or any(w in c for w in ("gambl", "betting", "casino", "money_game", "lottery", "rummy", "poker", "satta", "matka", "teen_patti", "wager"))
+NO_GAMBLING = "Ads for online money games, betting or gambling aren't allowed in India (Online Gaming Act 2025)"
+def never_gambling(c) -> None:
+    """R127 (owner): never allowed and no staff override. Asked at every step, so a campaign saved before the rule stops there too."""
+    if prohibited((c.targeting or {}).get("category")): raise HTTPException(400, NO_GAMBLING)
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False}}
@@ -68,7 +83,7 @@ def _stored_policy(db: Session) -> dict:
 # ads policy value is then only a fallback. Lines are seeded OFF, so nothing changes until finance publishes them with a
 # second person (price_book publish). Placeholders stay admin-editable in the price book; the owner sets the real figures.
 PRICE_BOOK_KEYS = {"cpmRate": "ads.cpm_per_1000_valid_impressions", "minBudget": "ads.minimum_campaign_budget"}
-BID_MIN_CODES = {"cpc": "ads.cpc_per_valid_click", "cpv": "ads.cpv_per_qualified_view"}
+BID_MIN_CODES = {"cpc": "ads.cpc_per_valid_click", "cpv": "ads.cpv_per_qualified_view", "cpl": "ads.bid_min.cpl", "cpi": "ads.bid_min.cpi", "cpd": "ads.bid_min.cpd"}
 
 def _live_price(db: Session, code: str) -> int | None:
     from . import price_book as PB
@@ -132,7 +147,29 @@ def advertiser_type(db: Session, a: A.Advertiser) -> str:
 def adv_json(a: A.Advertiser, db: Session) -> dict:
     return {"id": a.id, "advertiserType": advertiser_type(db, a), "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
             "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
-            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at}
+            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at, **_trust_fields(db, a)}
+
+ADV_KINDS = ("individual", "business", "agency", "org", "political", "regulated")   # R132 (vibeloop3 web); advertiserType stays R26's derived normal/professional
+
+def _trust_fields(db: Session, a: A.Advertiser) -> dict:
+    """R132: trustedBusiness = an approved Trustcheck (trusted_business) on the owner while trust is ON; advertiserKind as the business chose."""
+    from .realtime import feature
+    k = db.get(M.KV, ("adv_kind", a.id)); kind = (k.value or {}).get("kind") if k else None
+    slab = None
+    if feature(db, None, "trust"):
+        from .trust_models import TrustCheck
+        slab = db.scalar(select(TrustCheck.slab).where(TrustCheck.user_id == a.owner_id, TrustCheck.kind == "trusted_business", TrustCheck.status == "approved").order_by(TrustCheck.decided_at.desc()).limit(1))
+    return {"trustedBusiness": slab is not None, "trustcheckSlab": slab, "advertiserKind": kind}
+
+class KindIn(BaseModel): kind: Literal[ADV_KINDS]  # type: ignore[valid-type]
+
+@router.put("/business/account/kind")
+def set_kind(b: KindIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u)
+    if b.kind in ("political", "regulated"):
+        from .trust import require; require(db, u, "ads_manager", "regulated_ad")   # a no-op until the admin makes it Needed
+    db.merge(M.KV(ns="adv_kind", key=a.id, value={"kind": b.kind})); audit(db, u.handle, "advertiser.kind", f"{a.id} {b.kind}"); db.commit()
+    return adv_json(a, db)
 
 def cmp_json(c: A.Campaign) -> dict:
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
@@ -195,7 +232,8 @@ class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider:
 @router.post("/business/wallet/topup")
 def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
-    from .routes_money import create_order
+    from .routes_money import create_order, gate
+    gate(db, u, "money"); gate(db, u, "ads")      # off means off: no order and no payment page, also for a business that already has an account
     a = my_adv(db, u); pol = policy(db)
     if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
@@ -286,23 +324,28 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
-    from . import app_installs as AI; AI.validate(b.objective, cr)  # #178 store links
+    _AI.validate(b.objective, cr)  # #178 store links
     validate_targeting(b.targeting or {}, db)
 
-def validate_targeting(t: dict, db: Session) -> dict:
-    """The one targeting check (campaigns and saved audiences): allowed keys, EM-16 extras, radius / map area, ZoneLock zone.
-    Cleans in place (cities, radius, polygon) and returns the ZoneLock-cleaned copy."""
+
+def validate_targeting(t: dict, db: Session | None = None) -> dict:
+    """The one targeting check (campaigns and saved audiences, R114 port of campaign_wizard): allowed keys, language/city/version/hours,
+    ZoneLock zone, India only, radius or map area (checked against the admin's limits when db is given)."""
     bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "radius", "polygon", *AT.KEYS}
     if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly, langs, cities, appVersion, hours)")
-    AT.clean(t)  # EM-16 language / city / app version / dayparting
-    if "radius" in t: t["radius"] = check_radius(db, t["radius"])
-    if "polygon" in t: t["polygon"] = check_polygon(db, t["polygon"])
-    if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
-    t = ZN.clean(t)  # #177 ZoneLock: validated + cleaned (saved audiences keep the cleaned form; create/edit clean again)
+    ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
+    AT.clean(t)  # language / city / app version / dayparting
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if any(str(c).upper() != "IN" for c in t.get("countries", [])): raise HTTPException(400, "Ads can target India only")   # R44 item 11
+    if prohibited(t.get("category")): raise HTTPException(400, NO_GAMBLING)
+    if t.get("category") and norm_cat(t["category"]) not in (*CATEGORIES, "jobs", *RESTRICTED): raise HTTPException(400, "Pick one of the listed ad categories")   # a known one only: a misspelt name can't slip past the rules
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
-    return t
+    if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
+    if db is not None:
+        if "radius" in t: t["radius"] = check_radius(db, t["radius"])
+        if "polygon" in t: t["polygon"] = check_polygon(db, t["polygon"])
+    elif "radius" in t or "polygon" in t: raise HTTPException(400, "A saved audience can't hold a radius or a map area")
+    return ZN.clean(t)
 
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
     a = my_adv(db, u); c = db.get(A.Campaign, cid)
@@ -315,7 +358,7 @@ def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Sessio
     gate(db, u, "ads")  # A13: the money "ads" switch is enforced on every advertiser write
     a = my_adv(db, u); validate_campaign(db, a, b)
     t = ZN.clean(dict(b.targeting or {}))
-    if t.get("category") in RESTRICTED: t["adultsOnly"] = True
+    if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c = A.Campaign(advertiser_id=a.id, name=b.name.strip(), type=b.type, objective=b.objective, post_id=b.postId, creative=b.creative or {}, pricing=b.pricing,
                    budget=b.budget, daily_cap=b.dailyCap, start_at=b.startAt, end_at=b.endAt, targeting=t, placements=list(dict.fromkeys(b.placements)))
     db.add(c); db.flush(); WZ.record(db, c, "create", u.handle); audit(db, u.handle, "campaign.create", f"{c.name} {b.budget}"); db.commit(); return cmp_json(c)
@@ -326,7 +369,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
     validate_campaign(db, a, b)
     t = ZN.clean(dict(b.targeting or {}))
-    if t.get("category") in RESTRICTED: t["adultsOnly"] = True
+    if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
     c.status = "draft"; WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
@@ -344,13 +387,13 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
-        c.status = "pending"
+        never_gambling(c); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
         c.status = "paused"
     elif action == "resume":
         if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
-        c.status = "approved"; _AN.resumed(db, c)
+        never_gambling(c); c.status = "approved"; _AN.resumed(db, c)
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
         c.status = "cancelled"
@@ -393,6 +436,8 @@ def report(db: Session, c: A.Campaign) -> dict:
         x["spend"] += int(cost)
     refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
     extra = {"appInstalls": _AI.funnel(db, c)} if c.objective == "app_installs" else {}
+    from . import ad_outcomes as AO
+    if AO.on(db): extra["outcomes"] = AO.outcomes(db, c.id)
     return {**cmp_json(c), **CR.extended(db, c), **extra, "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
             "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
@@ -425,16 +470,17 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if not c.start_at <= now < c.end_at: return False
     from .adult import is_known_adult
     t = c.targeting or {}; prof = u.profile or {}
-    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and not is_known_adult(u): return False
-    if prof.get("teen") and t.get("category") in RESTRICTED: return False
+    if prohibited(t.get("category")): return False   # R125: never served, whenever it was saved
+    if (t.get("adultsOnly") or norm_cat(t.get("category")) in RESTRICTED) and not is_known_adult(u): return False
+    if prof.get("teen") and norm_cat(t.get("category")) in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
+    if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # language / city / version / hours
     if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
         if not at: return False
         d = km_between(at, (r["lat"], r["lng"]))
         if d > r["km"] or d < float(r.get("minKm") or 0): return False   # ring (annulus) when minKm > 0
     if (g := t.get("polygon")) and (not at or not in_polygon(at, g["points"])): return False
-    if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # EM-16 language / city / version / hours
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
@@ -445,16 +491,32 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1: return False  # no wallet + credit left, or monthly spend limit reached
     return True
 
-def start_if_due(db: Session, c: A.Campaign, now: int):
+def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
+    if c.status in ("approved", "active") and prohibited((c.targeting or {}).get("category")):      # before any charge (a fixed price is taken at the start)
+        c.status, c.review_note = "rejected", NO_GAMBLING; return True
     if c.status == "approved" and now >= c.start_at:
-        if _no_sale(db, c): return  # before the charge: it stays approved, and starts if the deletion is cancelled
-        if c.pricing == "fixed":
-            if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
-            if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
-                c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
+        if _no_sale(db, c): return False  # before the charge: it stays approved, and starts if the deletion is cancelled
+        if c.pricing == "fixed": _start_fixed(db, c, now); return True      # rows locked: the caller commits now
         c.status = "active"
     if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+    return False
+
+def _start_fixed(db: Session, c: A.Campaign, now: int) -> None:
+    """A fixed-price start: the campaign and its advertiser are locked in ad_event's order (campaign, then advertiser), so two starts of one
+    advertiser can't both pass the balance check (HANDOVER_vibeloop3 LOW). The CALLER commits (one start, one transaction): the serving loops
+    below commit after every campaign, so they never hold one advertiser's lock while waiting for another campaign (vibeloop2: serve +
+    ad_event deadlock); a caller that rolls back undoes the start, charge and all."""
+    db.refresh(c, with_for_update=True)
+    if c.status != "approved" or now < c.start_at: return      # another request started (or paused) it meanwhile
+    db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
+    if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget:
+        c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
+    if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
+        c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
+    c.status = "active"
+    if now >= c.end_at: c.status = "completed"
+
 
 def sponsorable(p, owner_id) -> bool:
     """The one rule for a sponsored post, when the campaign is made AND every time it is shown: the owner's own, public, live and not removed."""
@@ -473,7 +535,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
-        start_if_due(db, c, now)
+        if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
         if c.status == "active" and eligible(db, u, c, place, now, at): cands.append(c)
     db.commit()
     w = AU.run(db, u, cands, cfg, now)
@@ -526,7 +588,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     bid = AU.bid_of(db, c)
     billing = tok["t"]
     cost = 0
-    if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}[billing]:
+    if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}.get(billing):   # cpl/cpi/cpd: billed per outcome only
         cost = tok["p"]
         if c.daily_cap:   # ONE LIST 1479: the daily cap is checked again when the event is charged, not only when the slot was served
             spent_today = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == day(now))) or 0
@@ -589,7 +651,7 @@ def placement_report(cid: str, u: M.User = Depends(current_user), db: Session = 
 
 
 class BidIn(BaseModel):
-    bidType: Literal["cpm", "cpc", "cpv"]
+    bidType: Literal["cpm", "cpc", "cpv", "cpl", "cpi", "cpd"]
     maxBid: int = Field(ge=1, le=10_000_000)  # paise: per 1000 impressions (cpm), per click (cpc), per view (cpv)
     freqCapPerDay: int | None = Field(default=None, ge=1, le=50)
     pacing: Literal["even", "asap"] = "even"
@@ -600,6 +662,9 @@ def set_bid(cid: str, b: BidIn, u: M.User = Depends(current_user), db: Session =
     _, c = owned_campaign(db, u, cid)
     if c.status in ("completed", "cancelled", "rejected"): raise HTTPException(409, f"Campaign is {c.status}")
     if c.pricing != "cpm": raise HTTPException(409, "Fixed-price campaigns don't bid")
+    if b.bidType in ("cpl", "cpi", "cpd"):
+        from . import ad_outcomes as AO
+        if not AO.on(db): raise HTTPException(400, "Pay per lead / install / download isn't available")
     floor = AU.settings(policy(db))["floorCpm"]
     if b.bidType == "cpm" and b.maxBid < floor: raise HTTPException(400, f"CPM bid must be at least the floor ₹{floor / 100:g} per 1,000")
     m = bid_minimums(db).get(b.bidType)
@@ -614,7 +679,7 @@ def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     _, c = owned_campaign(db, u, cid); bd = AU.bid_of(db, c); cfg = AU.settings(policy(db)); p_ctr, p_view = AU.rates(db, c.id, cfg)
     return {"campaignId": c.id, "bidType": bd.bid_type, "maxBid": bd.max_bid, "freqCapPerDay": bd.freq_cap_per_day or cfg["defaultFreqCapPerDay"],
             "pacing": bd.pacing, "estimatedCtr": round(p_ctr, 4), "estimatedViewRate": round(p_view, 4), "floorCpm": cfg["floorCpm"],
-            "effectiveCpm": round(AU.ecpm(bd, p_ctr, p_view))}
+            "effectiveCpm": round(AU.ecpm(bd, p_ctr, p_view)), "bidMin": {t: v for t, v in bid_minimums(db).items()}}
 
 
 # ================= staff =================
@@ -720,6 +785,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
                "resume": ("paused",), "cancel": ("draft", "pending", "changes", "approved", "active", "paused")}[b.action]
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
+    if b.action in ("approve", "resume"): never_gambling(c)
     from . import ad_review as AR
     if b.action == "approve" and (waiting := AR.second_approval(db, c, a)): return {**cmp_json(c), **waiting}   # two-person rule above the threshold
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
@@ -729,7 +795,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))
-    WZ.record(db, c, b.action, a.handle, b.note); audit(db, a.handle, f"campaign.{b.action}", f"{cid} {b.note}"); db.commit(); return cmp_json(c)
+    WZ.record(db, c, b.action, a.handle, b.note, staff=True); audit(db, a.handle, f"campaign.{b.action}", f"{cid} {b.note}"); db.commit(); return cmp_json(c)
 
 class RefundIn(BaseModel):
     amount: int = Field(ge=1); reason: str = Field(min_length=3, max_length=200); idempotencyKey: str = Field(min_length=8, max_length=80)
@@ -776,7 +842,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     now = M.now_ms(); cfg = auction_cfg(db)
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
-        start_if_due(db, c, now)
+        if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
         if c.status == "active" and eligible(db, u, c, place, now): cands.append(c)
     db.commit()
     w = AU.run(db, u, cands, cfg, now)

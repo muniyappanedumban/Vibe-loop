@@ -4,6 +4,7 @@ from tests.conftest import login
 
 
 def test_coverage_edit_and_app_config(client, admin):
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
     ov = client.get("/admin/i18n", headers=admin).json()
     ta = next(x for x in ov["languages"] if x["lang"] == "ta"); total = ov["keys"]; before = ta["translated"]
     assert total >= 20 and ta["missing"] == total - before

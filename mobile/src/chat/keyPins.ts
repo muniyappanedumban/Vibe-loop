@@ -5,3 +5,20 @@ export function pinDiff(pins: string[], keys: string[]): { fresh: string[]; chan
   return { fresh, changed: pins.length > 0 && fresh.length > 0 };
 }
 export const keyChangedWarning = (name: string) => `${name}’s security key changed — compare fingerprints in Hush settings`;
+
+// R23 step 4 (design + vibeloop5 review add. 1): in a sealed GROUP every device change of a member is a visible system line, so a
+// device the server (or staff) adds can never join silently. First sight of a member is trusted quietly (TOFU), as above.
+export type DeviceMap = Record<string, string[]>;   // member id -> device ids
+/** System lines for what changed between two snapshots of the group's members' devices. Sorted, stable, no duplicates. */
+export function groupDeviceLines(before: DeviceMap, now: DeviceMap, nameOf: (id: string) => string): string[] {
+  const out: string[] = [];
+  for (const id of Object.keys(now).sort()) {
+    const was = before[id]; if (!was) continue;                     // first time we see this member: trusted quietly
+    const added = now[id].filter(d => !was.includes(d)).length, gone = was.filter(d => !now[id].includes(d)).length;
+    if (added) out.push(`${nameOf(id)} added ${added === 1 ? 'a new device' : `${added} new devices`}`);
+    if (gone) out.push(`${nameOf(id)} removed ${gone === 1 ? 'a device' : `${gone} devices`}`);
+  }
+  return out;
+}
+/** Receive side (closes R22's open half): a message from a device of the sender this person hasn't approved yet. */
+export const unverifiedSenderNote = (name: string) => `Sent from a device of ${name} you haven't checked yet — compare safety numbers in Hush settings`;

@@ -73,7 +73,10 @@ def test_what_is_erased_is_written_down_twice():
     assert set(E.BY_PERSON) == {"notes", "notes_in", "planner", "planner_in", "col_shared", "notif_digest", "enq_open", "pro_profile", "shield_dismiss", "email_change", "email_own", "late_proof", "recovery_cooldown", "acct_mode", "usage_split",
                                 "helpVotes", "leadinv", "ctool", "loopx", "cheer", "guardian", "org_invite", "totpUsed", "signup_from", "recovered", "r78prof", "r78winner", "r78grant",
                                 "audienceReview", "thumbs", "thumbs_busy", "signupReview", "gmatchq", "feedlog", "suggestlog",   # R53/R71/R77 (vibeloop2)
-                                "hoodrules", "hoodrsvp"}   # audit A Hood extras (vibeloop8)
+                                "hoodrules", "hoodrsvp", "quiet_held", "themereport",   # audit A Hood extras (vibeloop8)
+                                "acadone",   # R90 Admin Academy passes (vibeloop5)
+                                "intapp",   # R78 internship applications (vibeloop2)
+                                "trust_subject", "trust_views", "trust_profession"}   # R123 consent subject link, staff file-view counter (vibeloop8)
 
 def test_empty_values_fit_the_columns():
     for c, v in E.POST_EMPTY.items(): assert v is not None or M.Post.__table__.columns[c].nullable, c

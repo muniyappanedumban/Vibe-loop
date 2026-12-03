@@ -15,6 +15,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES, CHAT_REACTIONS } from '../bubblemoji';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, CNotReady, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Status, Town } from '../useChat';
+import { dmWith, mayGoPlain } from '../sealGate';
 import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
@@ -211,7 +212,7 @@ export function StatusView({ navigation, route }: any) {
         </View> : null}
         {!mine ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(m => <Pressable key={m} onPress={() => react(m)} accessibilityLabel={`React ${m}`} style={{ padding: S.xs, borderRadius: 14, backgroundColor: reacted === m ? 'rgba(255,255,255,.3)' : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
         {mine ? <CBtn kind="ghost" title={$t("app.chat.screens.People.delete_mood", "Delete Mood")} icon="close" onPress={() => chat.deleteStatus(v.id).then(() => navigation.goBack()).catch(e => show(e.message, true))} />
-          : <View>{/* EM-12-083: react to a Vibe; arrives in your chat with them */}<View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: S.sm }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`React to this Vibe`} onPress={() => call('POST', `/status/${v.id}/react`, { moji: m }).then(() => show('Reaction sent')).catch(e => show(e.message, true))}><BubbleMoji id={m} size={30} /></Pressable>)}</View><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={`Reply privately to ${by.name.split(' ')[0]}`} value={r} onChangeText={setR} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" onPress={() => r.trim() && chat.replyStatus(v.id, r.trim()).then(() => { setR(''); show('Reply sent to chat'); }).catch(e => show(e.message, true))} /></View></View>}
+          : <View>{/* EM-12-083: react to a Vibe; arrives in your chat with them */}<View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: S.sm }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`React to this Vibe`} onPress={() => mayGoPlain(dmWith(useChat.getState().convs, by.id), 'share').then(() => call('POST', `/status/${v.id}/react`, { moji: m })).then(() => show('Reaction sent')).catch(e => show(e.message, true))}><BubbleMoji id={m} size={30} /></Pressable>)}</View><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={`Reply privately to ${by.name.split(' ')[0]}`} value={r} onChangeText={setR} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" onPress={() => r.trim() && chat.replyStatus(v.id, r.trim(), by.id).then(() => { setR(''); show('Reply sent to chat'); }).catch(e => show(e.message, true))} /></View></View>}
       </CScreen>{reported ? <Fx on={moRep} kind="stamp" trigger={reported} style={{ position: 'absolute', top: 120, alignSelf: 'center' }}><ChatIcon name="check" size={34} color="#fff" /></Fx> : null}{toast}
     </View>
   );
@@ -287,7 +288,7 @@ export function TownRoom({ route, navigation }: any) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.md }}>{t.channels.map(c => <CChip key={c.id} label={c.name} icon="hash" active={ch === c.id} onPress={() => setCh(c.id)} />)}</ScrollView>
       {msgs.map(m => { const by = typeof m.from === 'string' ? { name: 'You', hue: 180 } : m.from; return (
         <Pressable key={m.id} onLongPress={isMod ? () => call('DELETE', `/towns/${id}/messages/${m.id}`).then(() => { show('Message removed'); chat.townMsgs(id, ch!).catch(() => {}); }).catch(e => show(e.message, true)) : undefined} delayLongPress={450} accessibilityHint={isMod ? 'Long-press to remove' : undefined}>
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2 }}>{m.text}</Text></View></View></Pressable>); })}
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2 }}>{m.text}</Text></View></View></Pressable>); })}
       {!msgs.length ? <Text style={ct.small}>{$t("app.chat.screens.People.no_messages_in_this_channel_yet", "No messages in this channel yet.")}</Text> : null}
       {t.role ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={`Message #${t.channels.find(c => c.id === ch)?.name ?? ''}`} value={txt} onChangeText={setTxt} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" style={{ height: 50 }} onPress={() => ch && txt.trim() && chat.townSend(id, ch, txt.trim()).then(() => setTxt('')).catch(e => show(e.message, true))} /></View> : null}
       {admin ? (
@@ -320,7 +321,7 @@ function HoodRequests({ tid, show }: { tid: string; show: (m: string, err?: bool
   const [rows, setRows] = useState<any[] | null>(null);
   const load = () => call<any[]>('GET', `/towns/${tid}/requests`).then(setRows).catch(e => show(e.message, true));
   useEffect(() => { load(); }, [tid]);
-  const decide = (uid: string, d: 'approve' | 'reject') => call('POST', `/towns/${tid}/requests/${uid}/${d}`).then(() => { show(d === 'approve' ? 'Approved — welcome message sent' : 'Request declined'); load(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
+  const decide = (uid: string, d: 'approve' | 'reject') => (d === 'approve' ? call('POST', `/towns/${tid}/requests/${uid}/approve`) : call('POST', `/towns/${tid}/requests/${uid}/reject`)).then(() => { show(d === 'approve' ? 'Approved — welcome message sent' : 'Request declined'); load(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
   if (!rows?.length) return null;
   return (<CCard style={{ marginTop: 14 }}>
     <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.People.join_requests", "Join requests ·")} {rows.length}</Text>

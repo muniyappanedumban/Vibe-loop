@@ -1,9 +1,9 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { CtaBand, Crumbs } from '../components/ui';
-import { ProductCard, StoreButtons } from '../components/DendoFamily';
+import { ProductCard, StoreButtons } from '../components/ProductCard';
 import { ProductGraphic } from '../components/ProductGraphic';
-import { DENDO_APPS } from '../content/company';
+import { OTHER_APPS } from '../content/company';
 import { PRODUCT_PAGES, productPage } from '../content/products';
 
 const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
@@ -11,22 +11,16 @@ const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 
 export function ProductsIndex() {
   return (
     <>
-      <Crumbs trail={[{ label: 'Dendo apps' }]} />
+      <Crumbs trail={[{ label: 'Our other apps' }]} />
       <section className="container page-hero">
-        <span className="eyebrow">The Dendo family</span>
-        <h1>Everyday apps, built as one family.</h1>
-        <p className="lead">Food delivery, rides, parcels and social — every Dendo app is built as a complete system, so customers, restaurants, riders, drivers and creators each get the tools they need.</p>
-      </section>
-      <section className="section section--alt" aria-labelledby="food">
-        <div className="container">
-          <H2 id="food">Food delivery</H2>
-          <div className="grid grid--3">{DENDO_APPS.filter(a => a.id.startsWith('dendo')).map(a => <ProductCard key={a.id} app={a} />)}</div>
-        </div>
+        <span className="eyebrow">Our other apps</span>
+        <h1>Everyday apps, built as complete systems.</h1>
+        <p className="lead">Rides, parcels and social — each app is built as a complete system, so riders, drivers and creators each get the tools they need.</p>
       </section>
       <section className="section" aria-labelledby="rides">
         <div className="container">
           <H2 id="rides">Rides and parcels</H2>
-          <div className="grid grid--3">{DENDO_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
+          <div className="grid grid--3">{OTHER_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="social">
@@ -34,10 +28,10 @@ export function ProductsIndex() {
           <div className="stack">
             <span className="eyebrow">Social</span>
             <H2 id="social">VibeLoop</H2>
-            <p className="lead">The newest Dendo app: Glow for sharing with everyone, Hush for talking with the few who matter, plus Loops, Blinks and Hoods.</p>
+            <p className="lead">Our social app: Glow for sharing with everyone, Hush for talking with the few who matter, plus Loops, Blinks and Hoods.</p>
             <div className="btn-row"><Link to="/" className="btn btn--prism">Discover VibeLoop</Link><Link to="/features" className="btn">All features</Link></div>
           </div>
-          <ProductGraphic kind="order-flow" label="How Dendo apps connect people: from a restaurant, through a rider, to you" />
+          <ProductGraphic kind="order-flow" label="How our apps connect people: from a restaurant, through a rider, to you" />
         </div>
       </section>
     </>
@@ -47,16 +41,16 @@ export function ProductsIndex() {
 export function ProductDetail() {
   const { slug = '' } = useParams();
   const page = productPage(slug);
-  const app = DENDO_APPS.find(a => a.id === slug);
+  const app = OTHER_APPS.find(a => a.id === slug);
   if (!page || !app) return <Navigate to="/404" replace />;
-  const pairs = page.pairsWith.map(id => DENDO_APPS.find(a => a.id === id)).filter(Boolean);
+  const pairs = page.pairsWith.map(id => OTHER_APPS.find(a => a.id === id)).filter(Boolean);
   return (
     <>
-      <Crumbs trail={[{ to: '/products', label: 'Dendo apps' }, { label: app.name }]} />
+      <Crumbs trail={[{ to: '/products', label: 'Our other apps' }, { label: app.name }]} />
       <section className="container product-hero">
         <div>
           <img className="product-hero__logo" src={app.logo} alt="" width={72} height={72} style={{ background: app.logoBg }} />
-          <p className="eyebrow" style={{ marginTop: 'var(--s-4)' }}>{app.kind} · by Dendo</p>
+          <p className="eyebrow" style={{ marginTop: 'var(--s-4)' }}>{app.kind}</p>
           <h1>{app.name}</h1>
           <p className="lead" style={{ marginTop: 'var(--s-3)', fontWeight: 600, color: 'var(--ink)' }}>{page.tagline}</p>
           <p className="lead" style={{ marginTop: 'var(--s-3)' }}>{app.summary}</p>
@@ -104,8 +98,8 @@ export function ProductDetail() {
         </div>
       </section>
 
-      <CtaBand title={`Get ${app.name}.`} body={`${app.name} is published by Dendo on the official app stores. VibeLoop only shows it here: you order and pay inside ${app.name}, with its own account.`}
-        primary={{ to: '/products', label: 'All Dendo apps', id: `product_${app.id}_all` }} secondary={{ to: '/about', label: 'About Dendo', id: `product_${app.id}_about` }} />
+      <CtaBand title={`Get ${app.name}.`} body={`${app.name} is on the official app stores. VibeLoop only shows it here: you book and pay inside ${app.name}, with its own account.`}
+        primary={{ to: '/products', label: 'All our apps', id: `product_${app.id}_all` }} secondary={{ to: '/about', label: 'About VibeLoop', id: `product_${app.id}_about` }} />
     </>
   );
 }

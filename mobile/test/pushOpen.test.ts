@@ -24,3 +24,7 @@ test('the session store keeps its persist middleware, so a tap is never stuck wa
   const fs = await import('node:fs'); const a = __RFS(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
   assert.match(a, /export const useSession = create<Session>\(\)\(persist\(/);
 });
+
+test('server route "Notices" (the Glow digest) opens the Notifications screen; other routes pass through', async () => {
+  const m = await import('../src/lib/pushOpen'); assert.equal(m.routeFor('Notices'), 'Notifications'); assert.equal(m.routeFor('ChatRoom'), 'ChatRoom');
+});

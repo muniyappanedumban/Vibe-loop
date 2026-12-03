@@ -60,7 +60,7 @@ test('a late filter result: only the same, unedited item in a free list', () => 
   assert.equal(t.swapRemote(t.items[0], '/media/n.jpg', 'u'), true); assert.deepEqual([t.items[0].url, t.items[0].file.uri, t.items[0].status], ['/media/n.jpg', 'u', 'done']);
 });
 test('Live Lens leaves only once, and never stays locked with nothing behind it', () => {
-  const s = read('../src/chat/screens/Parity.tsx'); const body = s.slice(s.indexOf('export function LiveCamera')).split(/\nexport /)[0];
+  const s = read('../src/chat/screens/Parity.tsx'); const body = s.slice(s.indexOf('function LiveCameraScreen')).split(/\nexport /)[0];
   assert.equal(/setTimeout\(\(\) => navigation\.goBack/.test(body), false); assert.match(body, /setTimeout\(leave, 600\)/);
   const src = /const leave = (\(\) => \{.*\});/.exec(body)![1];
   const run = (focused: boolean, can: boolean) => { const did: string[] = []; new Function('navigation', `(${src})()`)({ isFocused: () => focused, canGoBack: () => can, goBack: () => did.push('back'), navigate: (n: string) => did.push(n) }); return did; };

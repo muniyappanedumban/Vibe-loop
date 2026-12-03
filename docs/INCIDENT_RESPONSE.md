@@ -41,8 +41,9 @@ That creates an urgent `legal_order` ticket with a 36-hour clock. Act on it with
 ## Log retention (CERT-In)
 
 - Keep API request logs (`vibeloop.request`, which include the request id, path, status and user id), the Paper Trail audit log and the security events for at least **180 days**, on storage in India (AWS ap-south-1).
-- Synchronise server clocks with NTP (Amazon Time Sync Service on EC2, or NTP servers from NIC/NPL).
-- Production log shipping and retention is part of vlq #93 (observability).
+- Server clocks sync to NIC/NPL NTP (samay1/samay2.nic.in, time.nplindia.org) via chrony, set in provision_aws.py user data; Amazon Time Sync is only the last fallback.
+- Production app logs (caddy, web, api, worker) ship to CloudWatch Logs group `vibeloop-prod-app` in ap-south-1 with a 180-day retention policy (provision_aws.py + docker-compose `x-logging`). RDS and S3 stay in ap-south-1.
+- CERT-In point of contact: the Grievance Officer until the owner names one; register the PoC with CERT-In before launch (owner).
 
 ## Templates (fill in the brackets)
 

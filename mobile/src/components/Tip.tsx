@@ -10,7 +10,7 @@ export function Tip({ id, text, app = 'glow', dark }: { id: string; text: string
   if (!show) return null;
   return (
     <View accessibilityRole="text" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, marginBottom: 8, backgroundColor: dark ? '#173B66' : '#EFE9FF' }}>
-      <Text style={{ flex: 1, color: dark ? '#fff' : '#2A1F5C', fontSize: 13 }}>💡 {text}</Text>
+      <Text style={{ flex: 1, color: dark ? '#fff' : '#2A1F5C', fontSize: 13 }}>{text}</Text>
       <Pressable onPress={() => { setShow(false); AsyncStorage.setItem(key, '1').catch(() => {}); }} accessibilityRole="button" hitSlop={8}><Text style={{ fontWeight: '700', color: dark ? '#fff' : '#6C3BFF' }}>Got it</Text></Pressable>
     </View>
   );

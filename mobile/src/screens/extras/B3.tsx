@@ -195,13 +195,13 @@ export function GoalLadder() {
   const { toast, show, busy, run } = useAct(); const [d, err, reload] = useLoad<{ goals: Goal[]; friends: Goal[] }>('/addons/b3/goals');
   const [title, setTitle] = useState(''); const [steps, setSteps] = useState<string[]>(['']);
   const create = () => run(() => call('POST', '/addons/b3/goals', { title: title.trim(), steps: steps.map(s => s.trim()).filter(Boolean) }), 'Goal added', () => { setTitle(''); setSteps(['']); reload(); });
-  const tick = (g: Goal, step: string) => run(async () => { const r = await call<{ celebrate: boolean }>('POST', `/addons/b3/goals/${g.id}/tick`, { step }); if (r.celebrate) show(`🎉 You finished “${g.title}”!`); }, undefined, reload);
+  const tick = (g: Goal, step: string) => run(async () => { const r = await call<{ celebrate: boolean }>('POST', `/addons/b3/goals/${g.id}/tick`, { step }); if (r.celebrate) show(`You finished “${g.title}”!`); }, undefined, reload);
   const GoalCard = ({ g }: { g: Goal }) => <Card style={{ marginBottom: S.sm, backgroundColor: g.complete ? C.violetSoft : undefined }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.h3}>{g.title}</Text>{g.complete ? <Tag label={$t("app.screens.extras.B3.done", "DONE")} color={C.ink} bg={C.lime} /> : null}</View>
     {!g.mine ? <Text style={T.small}>{name(g.user)}</Text> : null}
     <Bar pct={g.total ? (100 * g.done) / g.total : 0} /><Text style={[T.tiny, { marginTop: 4 }]}>{g.done}/{g.total} {$t("app.screens.extras.B3.milestones", "MILESTONES ·")} {g.cheers} {$t("app.screens.extras.B3.cheers", "CHEERS")}</Text>
     {g.steps.map(s => <Pressable key={s.id} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: 4 }}>
-      <Text style={[T.body, { textDecorationLine: s.done ? 'line-through' : 'none' }]}>{s.done ? '☑' : '☐'} {s.text}</Text></Pressable>)}
+      <Text style={[T.body, { textDecorationLine: s.done ? 'line-through' : 'none' }]}>{s.done ? '✓' : '☐'} {s.text}</Text></Pressable>)}
     {g.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B3.remove", "Remove")} onPress={() => run(() => call('DELETE', `/addons/b3/goals/${g.id}`), 'Removed', reload)} />
       : <Btn small kind={g.cheered ? 'ghost' : 'prism'} icon="flame" title={g.cheered ? 'Cheered' : 'Cheer'} onPress={() => run(() => call('POST', `/addons/b3/goals/${g.id}/cheer`), undefined, reload)} />}
   </Card>;

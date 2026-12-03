@@ -1,6 +1,7 @@
 // R44 #8: games played together in a chat, each person on their own phone (vibeloop2 60d776e4). OFF: features.chatGames.
 // Original games only. The server holds the state and refuses stale moves (409) — the app never decides who won.
 import { t as $t } from '../../lib/config';
+import { withVault } from '../../components/VaultGate';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CInput, useCToast, ct } from '../ui';
@@ -11,7 +12,7 @@ import { useConfig } from '../../lib/config';
 import { gamesOn } from '../../lib/games';
 import { GAME_NAMES, MAX_OPEN, STALE, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
 
-export function ChatGamesList({ navigation, route }: any) {
+function ChatGamesListScreen({ navigation, route }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const cid: string = route?.params?.convId ?? ''; const { toast, show } = useCToast();
   const [games, setGames] = useState<ChatGame[] | null>(null);
   const load = () => call<ChatGame[]>('GET', `/conv/${cid}/games`).then(r => setGames(Array.isArray(r) ? r : (r as any)?.items ?? [])).catch(e => show(e?.message ?? 'Could not load', true));
@@ -58,3 +59,4 @@ export function ChatGameRoom({ route }: any) {
     </View> : null}
   </View></CScreen>{toast}</View>;
 }
+export const ChatGamesList = withVault('ChatGamesList', ChatGamesListScreen);

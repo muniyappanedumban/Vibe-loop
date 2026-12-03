@@ -48,7 +48,7 @@ export function Saathi({ navigation, route }: any) {
     <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Saathi.ask_about_your_account_privacy_payments", "Ask about your account, privacy, payments…")} maxLength={1000} />
     <VoiceAsk onText={v => setTxt(x => (x ? x + ' ' : '') + v)} />
     <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || !txt.trim()} onPress={send} />
-    {cid ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}><Chip label="👍 Helpful" onPress={() => feedback(true)} /><Chip label="👎 Not helpful" onPress={() => feedback(false)} /></View> : null}
+    {cid ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}><Chip label="Helpful" onPress={() => feedback(true)} /><Chip label="Not helpful" onPress={() => feedback(false)} /></View> : null}
     {sure && !ticket ? <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Saathi.share_this_chat_with_our_team_a_person_w", "Share this chat with our team? A person will read it and reply in Speak Up.")}</Text> : null}
     {cid ? <Btn small kind="ghost" title={$t("app.screens.Saathi.delete_this_conversation", "Delete this conversation")} onPress={forget} style={{ marginTop: 10 }} /> : null}
   </View></Screen>{toast}</View>;

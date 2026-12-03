@@ -278,7 +278,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
             from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
             vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
-            if not vip and in_quiet_hours(u.settings or {}) and not urgent: return skip("quiet_hours")
+            if not vip and in_quiet_hours(u.settings or {}) and not urgent:
+                NR.hold_for_quiet(db, u, kind, title); return skip("quiet_hours")        # R72: delivered after the window (features.quietHoldDeliver), else as before
             if paused_until(u.settings, M.now_ms()) and not urgent and CATEGORY.get(kind, "account") != "account": return skip("paused")  # curated #038: one-tap pause; account/security alerts still arrive
             budget = push_budget(u.settings)  # proposal P10: you set the ceiling; calls + account alerts are exempt
             if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):

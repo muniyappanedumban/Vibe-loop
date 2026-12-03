@@ -16,7 +16,7 @@ def api_docs_settings(is_prod: bool, override: str | None = None) -> dict:
         return {"docs_url": None, "redoc_url": None, "openapi_url": None}
     return {}
 
-PROD_REQUIRED = ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS")
+PROD_REQUIRED = ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS", "AI_HASH_KEY", "PII_INDEX_KEY")
 MIN_SECRET_LEN = 32
 
 def production_problems(env) -> list[str]:
@@ -27,6 +27,14 @@ def production_problems(env) -> list[str]:
         if v and len(v) < MIN_SECRET_LEN: out.append(f"{k} must be at least {MIN_SECRET_LEN} characters")
     if len({env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET") if env.get(k)}) < len([k for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET") if env.get(k)]):
         out.append("JWT_SECRET, APPROVAL_SECRET and OTP_SECRET must all be different")
+    ai = env.get("AI_HASH_KEY") or ""   # R104 sweep: the AI hashes (search queries/clicks, Saathi learning) have a key of their own, set once, never rotated
+    if ai and len(ai) < MIN_SECRET_LEN: out.append(f"AI_HASH_KEY must be at least {MIN_SECRET_LEN} characters")
+    if ai and ai in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY") if env.get(k)}:
+        out.append("AI_HASH_KEY must differ from JWT_SECRET, APPROVAL_SECRET, OTP_SECRET and MASTER_KEY")
+    pii = env.get("PII_INDEX_KEY") or ""   # R113: the blind index of email/phone (pii.py) has a key of its own, set once, never rotated, never printed
+    if pii and len(pii) < MIN_SECRET_LEN: out.append(f"PII_INDEX_KEY must be at least {MIN_SECRET_LEN} characters")
+    if pii and pii in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY") if env.get(k)}:
+        out.append("PII_INDEX_KEY must differ from JWT_SECRET, APPROVAL_SECRET, OTP_SECRET, MASTER_KEY and AI_HASH_KEY")
     if env.get("DEMO_OTP", "") != "0": out.append("DEMO_OTP must be 0 (demo codes would be returned in API responses)")
     if env.get("SANDBOX_MONEY", "") == "1": out.append("SANDBOX_MONEY must be 0 (the built-in payment sandbox would accept fake payments)")
     origins = [o.strip() for o in (env.get("CORS_ORIGINS") or "").split(",") if o.strip()]
@@ -55,6 +63,8 @@ def _dev_secret(name: str) -> str:
 
 JWT_SECRET = os.environ.get("JWT_SECRET") or _dev_secret("JWT_SECRET")
 APPROVAL_SECRET = os.environ.get("APPROVAL_SECRET") or _dev_secret("APPROVAL_SECRET")
+AI_HASH_KEY = os.environ.get("AI_HASH_KEY") or _dev_secret("AI_HASH_KEY")   # prod: required and its own; dev/test: one kept per checkout
+PII_INDEX_KEY = os.environ.get("PII_INDEX_KEY") or _dev_secret("PII_INDEX_KEY")   # R113 email/phone blind index: prod required and its own; dev/test: one per checkout
 OTP_SECRET = (os.environ.get("OTP_SECRET") or _dev_secret("OTP_SECRET")).encode()
 DEMO_OTP = os.environ.get("DEMO_OTP", "0" if IS_PROD else "1") == "1"
 # Staging/dev money sandbox: with no provider keys configured, payments, refunds and payouts run through a built-in

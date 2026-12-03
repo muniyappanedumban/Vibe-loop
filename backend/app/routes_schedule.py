@@ -37,6 +37,7 @@ def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: 
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
         if mf.kind not in ("image", "video"): raise HTTPException(400, "Posts can only hold photos and videos")
         if mf.scan_status == "blocked": raise HTTPException(400, "This file can't be posted")
+        from .transfer_limits import fits_section; fits_section(db, u, mf, "glow")   # R96: a post is Glow, whatever the upload claimed
         check_video_length(mf, video_max_sec)
         if publish: mark_public(db, url, u)
         else: may(db, url, u)
@@ -105,7 +106,7 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         try: publish_due(db)
         except Exception: log.exception("scheduled-post publish failed"); db.rollback()
         try:
-            from . import planner, notes, notif_rules; planner.remind_due(db); notes.remind_due(db); notif_rules.digest_due(db)  # CAT10K M035/M036 task reminders + event alerts
+            from . import planner, notes, notif_rules; planner.remind_due(db); notes.remind_due(db); notif_rules.digest_due(db); notif_rules.quiet_due(db)  # CAT10K M035/M036 task reminders + event alerts
         except Exception: log.exception("planner reminders failed"); db.rollback()
         finally: db.close()
 

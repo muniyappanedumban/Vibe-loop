@@ -34,7 +34,7 @@ Stored in KV glow/discovery — no migration.
 """
 from typing import Literal
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -53,6 +53,13 @@ DEFAULTS = {"digest": {"hours": [7, 8, 9, 18, 20, 21], "maxItems": 10, "categori
             "timebox": {"durations": [5, 10, 20], "customMaxMin": 60, "maxItems": 30, "photoSec": 8},
             "reset": {"scopes": list(SCOPES)}}
 WINDOW_DAYS = 14
+EMOJI_MAX = 10   # code points: one emoji incl. ZWJ sequences (family, flags); refused above, never cut (vibeloop3 LOW)
+
+
+def _emoji(v) -> str:
+    e = str(v or "")
+    if len(e) > EMOJI_MAX: raise HTTPException(400, f"A mood's emoji is one emoji (at most {EMOJI_MAX} code points)")
+    return e
 
 
 def settings(db: Session) -> dict:
@@ -115,7 +122,7 @@ def pulse(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,3}$"), u: M.User
     return {"state": st, "windowHours": cfg["windowHours"], "finite": True, "items": items}
 
 class MomentIn(BaseModel):
-    startSec: float; endSec: float | None = None
+    startSec: float = Field(ge=0, le=86_400, allow_inf_nan=False); endSec: float | None = Field(default=None, ge=0, le=86_400, allow_inf_nan=False)   # sweep: NaN/inf were a 500
 
 @router.post("/posts/{pid}/moment")
 def moment(pid: str, b: MomentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -181,13 +188,25 @@ def digest_today(u: M.User = Depends(current_user), db: Session = Depends(get_db
     ps = [p for p in db.scalars(q.order_by((M.Post.views + M.Post.shares * 5).desc()).limit(200)) if V.suggest(p)][: int(cfg["maxItems"])]
     return {"ready": True, "finite": True, "items": posts_json(db, ps, u)}
 
+DIGEST_PAGE = 2000
+
+
+def _digest_page(db: Session, after: str) -> list:
+    """Who turned the digest on, one page by id, asked in SQL (PG says "true", SQLite 1). Each person's settings are read again under the
+    lock (fresh_settings) before anything is written."""
+    return db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.settings["digest"]["on"].as_string().in_(("true", "1")), M.User.id > after)
+                      .order_by(M.User.id).limit(DIGEST_PAGE)).all()
+
+
 @router.post("/admin/glow/digest/run")
-def digest_run(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def digest_run(after: str = Query("", max_length=40), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Scale: only people who turned the digest on (asked in SQL), in pages of DIGEST_PAGE by id; call again with ?after=<next> until next is null."""
     from .realtime import feature
     import datetime as dt
     from .private_account import fresh_settings
     h = _ist_hour(); today = (dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d"); sent = 0
-    for u in db.scalars(select(M.User).where(M.User.suspended.is_(False))):
+    page = _digest_page(db, after)
+    for u in page:
         pr = _digest_prefs(u)
         if not pr["on"] or int(pr["hour"]) != h or pr.get("lastSent") == today or not feature(db, u, "dailyDigest"): continue
         try: fresh_settings(db, u, staff=True)   # read anew under the lock; an account erased meanwhile is skipped
@@ -196,7 +215,8 @@ def digest_run(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
         if not pr["on"] or pr.get("lastSent") == today: continue
         db.add(M.Notice(user_id=u.id, module="social", kind="system", title="Your daily digest is ready", body="A short list picked for today", route="DailyDigest", params={}))
         u.settings = {**(u.settings or {}), "digest": {**pr, "lastSent": today}}; sent += 1
-    audit(db, a.handle, "digest.run", str(sent)); db.commit(); return {"sent": sent, "hourIST": h}
+    audit(db, a.handle, "digest.run", str(sent)); db.commit()
+    return {"sent": sent, "hourIST": h, "next": page[-1].id if len(page) == DIGEST_PAGE else None}
 
 @router.get("/discovery/options")
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -231,7 +251,7 @@ def discovery_reset(b: ResetIn, u: M.User = Depends(current_user), db: Session =
     _on(feature(db, u, "discoveryReset")); allowed = settings(db)["reset"]["scopes"]
     want = [s for s in SCOPES if s in allowed] if b.scope == "all" else [b.scope]
     if not want or any(s not in allowed for s in want): raise HTTPException(400, f"Allowed: {', '.join(allowed) or 'none'}")
-    from .private_account import fresh; fresh(db, u)   # the whole row (settings AND social) read anew under the lock before either is rewritten (profile_lock)
+    from .private_account import fresh, fresh_settings; fresh_settings(db, u); fresh(db, u)   # settings lock first (settings_lock), then the whole row (social too) read anew under it (profile_lock)
     done = []
     if "history" in want:
         from . import ranking as RK
@@ -289,7 +309,7 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
             if x["key"].lower() in keys: raise HTTPException(400, f"Duplicate mood {x['key']}")
             keys.add(x["key"].lower())
         if not 1 <= int(mo["maxItems"]) <= 200: raise HTTPException(400, "maxItems 1–200")
-        cur["mood"] = {"maxItems": int(mo["maxItems"]), "moods": [{"key": x["key"].strip(), "label": str(x.get("label") or x["key"])[:30], "emoji": str(x.get("emoji") or "")[:4],
+        cur["mood"] = {"maxItems": int(mo["maxItems"]), "moods": [{"key": x["key"].strip(), "label": str(x.get("label") or x["key"])[:30], "emoji": _emoji(x.get("emoji")),
                                                               "category": str(x.get("category") or "")[:20], "weight": x.get("weight", 0), "on": bool(x.get("on", True))} for x in ms]}
     if "reset" in b:
         sc = (b["reset"] or {}).get("scopes", [])

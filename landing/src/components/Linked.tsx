@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 // Turns the first mention of each product/feature name in a sentence into a link to its page.
 const TERMS: [string, string][] = [
   ['Streamdial', '/features/feed-dial'], ['Vibeworks', '/features/vibe-studio'], ['Looplab', '/features/loops'],
-  ['Nxa Ride Partner', '/products/nxa-ride-partner'], ['Nxa Ride', '/products/nxa-ride'], ['Dendo Restaurant Partner', '/products/dendo-restaurant-partner'], ['Dendo Delivery Partner', '/products/dendo-delivery-partner'], ['Wellbeing', '/features/wellbeing'],
+  ['Nxa Ride Partner', '/products/nxa-ride-partner'], ['Nxa Ride', '/products/nxa-ride'], ['Wellbeing', '/features/wellbeing'],
   ['Festcraft', '/features/festcraft'], ['Cinema Looks', '/features/vibe-studio'], ['Glassview', '/safety'], ['Glow', '/features/glow'], ['Hush', '/features/hush'], ['Blinks', '/features/blinks'], ['Loops', '/features/loops'],
   ['Hoods', '/features/hoods'], ['Moods', '/features/moods'], ['Vault', '/features/vault'], ['Echo', '/features/echo'],
   ['Facets', '/features/personas'], ['Roam', '/features/glow'], ['Flicks', '/features/loops'],

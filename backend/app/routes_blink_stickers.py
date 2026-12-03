@@ -148,7 +148,7 @@ def answer(stid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Sessio
     else: v = {"tap": True}
     db.add(StickerAnswer(sticker_id=st.id, user_id=u.id, value=v))
     if st.kind in ("question", "quiz"):
-        db.add(M.Notice(user_id=s.author_id, kind="blink", title="New answer on your Blink", body=(v.get("text") or "")[:120], route="Blink", params={"id": s.id}))
+        db.add(M.Notice(user_id=s.author_id, kind="blink", title="New answer on your Blink", body=(v.get("text") or "")[:120], route="BlinkStickersEdit", params={"id": s.id}))
     db.commit()
     return sticker_json(db, st, u, False)
 
@@ -157,10 +157,10 @@ def responses(stid: str, u: M.User = Depends(current_user), db: Session = Depend
     st, s = _sticker(db, stid, u)
     if s.author_id != u.id: raise HTTPException(403, "Only the Blink's author sees individual responses")
     rows = db.execute(select(StickerAnswer, M.User.handle).join(M.User, M.User.id == StickerAnswer.user_id).where(StickerAnswer.sticker_id == st.id).order_by(StickerAnswer.at.desc())).all()
-    from .leaving import leaving_ids
+    from .leaving import Leaving
     from .routes_feed import blocked_ids
-    hide = leaving_ids(db) | set(blocked_ids(db, u))      # leaving accounts, and blocked since by either (as in the list of viewers). The counts stay
-    return [{"userId": a.user_id, "handle": h, "value": a.value, "at": a.at} for a, h in rows if a.user_id not in hide]
+    hide, lv = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).load(a.user_id for a, _ in rows), Leaving(db).load(a.user_id for a, _ in rows)     # leaving accounts, and blocked since by either (as in the list of viewers). The counts stay
+    return [{"userId": a.user_id, "handle": h, "value": a.value, "at": a.at} for a, h in rows if a.user_id not in hide and a.user_id not in lv]
 
 
 # ---------- staff moderation ----------

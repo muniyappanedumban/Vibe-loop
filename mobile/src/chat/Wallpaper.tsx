@@ -18,7 +18,7 @@ const presetOf = (value?: string | null): WP | undefined => {
 
 /** Full-bleed background behind the messages. Renders nothing for "plain" or no choice. */
 export function Wallpaper({ value, url }: { value?: string | null; url?: string | null }) {
-  const on = useConfig(s => s.cfg.appearance?.wallpapers?.enabled !== false);
+  const on = useConfig(s => s.cfg.appearance?.wallpapers?.enabled === true);   // R114 port: missing = OFF (strict)
   if (!on || !value) return null;
   if (value.startsWith('color:')) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: value.slice(6) }]} />;
   if (value.startsWith('personal:')) return url ? <Image pointerEvents="none" source={{ uri: absUrl(url) }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null;
@@ -50,7 +50,7 @@ export function HomeWallpaperPicker() {
   const w = useConfig(s => s.cfg.appearance?.wallpapers);
   const { useHomeWallpaper } = require('../theme/homeWallpaper');
   const cur: string = useHomeWallpaper((x: any) => x.value); const set: (v: string) => void = useHomeWallpaper((x: any) => x.set);
-  if (w && w.enabled === false) return null;
+  if (w?.enabled !== true) return null;   // R114 port: missing = OFF (strict)
   const allow = (k: string) => (w?.kinds ?? {})[k] !== false;
   const photo = async () => { try { const [f] = await pickMany('gallery', { allow: 'images', max: 1 }); if (f) set(`personal:${f.uri}`); } catch {} };
   return (
@@ -66,7 +66,7 @@ export function HomeWallpaperPicker() {
 /** Chat settings → Wallpaper. Shows only the kinds the admin allows. */
 export function WallpaperPicker({ c, patch, show }: { c: Conv; patch: (b: any, ok?: string) => Promise<any>; show: (m: string, e?: boolean) => void }) {
   const w = useConfig(s => s.cfg.appearance?.wallpapers);
-  if (w && w.enabled === false) return null;
+  if (w?.enabled !== true) return null;   // R114 port: missing = OFF (strict)
   const kinds = w?.kinds ?? {}; const allow = (k: string) => kinds[k] !== false;
   const cur = c.wallpaper ?? 'none';
   const set = (v: string) => patch({ wallpaper: v }, 'Wallpaper changed');

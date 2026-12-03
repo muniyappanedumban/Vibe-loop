@@ -95,7 +95,13 @@ class FormIn(BaseModel):
 def form_json(f: LeadForm, owner: M.User | None = None, counts: dict | None = None) -> dict:
     return {"id": f.id, "name": f.name, "purpose": f.purpose, "template": f.template, "version": f.version, "fields": f.spec.get("fields", []),
             "questions": f.spec.get("questions", []), "consent": f.spec.get("consent"), "thankYou": f.spec.get("thankYou"), "retentionDays": f.retention_days,
-            "expiresAt": f.expires_at, "targetCount": f.target_count, "status": f.status, "join": f.spec.get("join"), **({"recipient": owner.name} if owner else {}), **(counts or {})}
+            "expiresAt": f.expires_at, "targetCount": f.target_count, "status": f.status,
+            "refused": (f.spec.get("review") or {}).get("reason") if f.status == "refused" else None, "join": f.spec.get("join"), **({"recipient": owner.name} if owner else {}), **(counts or {})}
+
+def _review_on(db: Session, u: M.User | None = None) -> bool:
+    """The platform-wide (base layer) switch only: no zone, plan or rollout layer can skip review for some businesses."""
+    from .config_resolver import BASE, layers
+    return bool(((layers(db).get("base") or {}).get("features") or {}).get("leadFormReview", BASE["features"].get("leadFormReview", False)))
 
 def _spec(b: FormIn) -> dict:
     ids = [q.id for q in b.questions]
@@ -109,7 +115,8 @@ def create_form(b: FormIn, u: M.User = Depends(write_limit("post")), db: Session
     from . import lead_billing as LB
     LB.check_new_form(db, u.id); spec = {**_spec(b), "join": LB.validate_join(db, u, b.join)}
     f = LeadForm(owner_id=u.id, name=b.name.strip(), purpose=b.purpose.strip(), template=b.template, spec=spec, retention_days=b.retentionDays,
-                 expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount)
+                 expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount,
+                 status="held" if _review_on(db, u) else "active")   # held: not shown or answerable until staff approve (R114)
     db.add(f); db.flush(); audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
 
 def _export_form(db: Session, fid: str, u: M.User, req: Request) -> LeadForm:
@@ -143,11 +150,12 @@ def edit_form(fid: str, b: FormIn, u: M.User = Depends(current_user), db: Sessio
     from . import lead_billing as LB
     f.name, f.purpose, f.template, f.spec, f.retention_days = b.name.strip(), b.purpose.strip(), b.template, {**_spec(b), "join": LB.validate_join(db, u, b.join)}, b.retentionDays
     f.expires_at = now_ms() + b.expiresInDays * DAY if b.expiresInDays else None; f.target_count = b.targetCount; f.version += 1
+    if f.status in ("active", "refused", "held") and _review_on(db, u): f.status = "held"   # an edited form is reviewed again
     audit(db, u.handle, "leadform.edit", f"{f.id} v{f.version}"); db.commit(); return form_json(f)
 
 @router.post("/lead-forms/{fid}/close")
 def close_form(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); f = _own(db, fid, u); f.status = "closed"
+    _on(db, u); f = _own(db, fid, u); f.status = "closed"   # held or refused forms can be closed too
     from . import lead_billing as LB; LB.on_close(db, f)  # responses are kept leadFormsDays from the close (retention policy)
     audit(db, u.handle, "leadform.close", f.id); db.commit(); return form_json(f)
 
@@ -340,6 +348,37 @@ def dispute(fid: str, rid: str, b: DisputeIn, u: M.User = Depends(current_user),
 
 # HGV2-31 (#182): lead forms are reportable in the one Speak Up queue (registry from vibeloop3's #386).
 # Guarded so this module works whichever of the two PRs merges first.
+# ---- staff review of lead forms (R114, features.leadFormReview) ----
+from .perms import perm  # noqa: E402
+REVIEWER = perm("moderation")
+
+@router.get("/admin/lead-forms/review")
+def review_queue(after: int | None = Query(None, ge=0), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(REVIEWER), db: Session = Depends(get_db)):
+    """Held forms, oldest first; pass `next` back as `after`."""
+    q = select(LeadForm).where(LeadForm.status == "held")
+    if after is not None: q = q.where(LeadForm.at > after)
+    rows = db.scalars(q.order_by(LeadForm.at, LeadForm.id).limit(limit)).all()
+    owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.owner_id for f in rows})))} if rows else {}
+    return {"items": [{**form_json(f), "seen": f.version, "owner": {"id": f.owner_id, "handle": getattr(owners.get(f.owner_id), "handle", None)}, "at": f.at} for f in rows],
+            "next": rows[-1].at if len(rows) == limit else None}
+
+class ReviewIn(BaseModel):
+    action: Literal["approve", "refuse"]; reason: str = Field(default="", max_length=300)
+    seen: int = Field(ge=1)   # the version staff read in the queue; an edit since then → 409
+
+@router.post("/admin/lead-forms/{fid}/review")
+def review_form(fid: str, b: ReviewIn, a: M.User = Depends(REVIEWER), db: Session = Depends(get_db)):
+    f = db.scalar(select(LeadForm).where(LeadForm.id == fid).with_for_update())
+    if not f: raise HTTPException(404, "Form not found")
+    if f.status != "held": raise HTTPException(409, f"Only a form waiting for review can be decided (this one is {f.status})")
+    if b.action == "refuse" and not b.reason.strip(): raise HTTPException(400, "Tell the owner why")
+    if b.seen != f.version: raise HTTPException(409, "The form changed, reload")
+    f.status = "active" if b.action == "approve" else "refused"
+    f.spec = {**(f.spec or {}), "review": {"reason": b.reason.strip()[:300] if b.action == "refuse" else None, "at": now_ms()}}   # no staff name to the owner
+    db.add(M.Notice(user_id=f.owner_id, kind="business", title=f"Lead form {'approved' if b.action == 'approve' else 'not approved'}: {f.name}",
+                    body=b.reason.strip()[:300], route="Business"))
+    audit(db, a.handle, f"leadform.{b.action}", f"{f.id} {b.reason.strip()[:120]}"); db.commit(); return form_json(f)
+
 def _report_info(db: Session, fid: str):
     f = db.get(LeadForm, fid)
     return {"label": f"Lead form: {f.name}", "userId": f.owner_id, "purpose": f.purpose} if f else None

@@ -20,7 +20,7 @@ const ROWS = Object.fromEntries(CAT.map(r => [r.key, r]));
 function allowed(cfg, key, reduced) { const r = ROWS[key]; if (!r || reduced) return false; const mod = key.startsWith('hush.') ? 'chat' : 'social';
   if (cfg?.theme?.[mod]?.motion?.enabled === false) return false; const m = cfg?.motion ?? {}; if (m.areas?.[r.area] === false) return false;
   const p = m.places?.[key]; return typeof p === 'boolean' ? p : r.default; }
-const lib = fs.readFileSync(path.join(src, 'lib/motion.tsx'), 'utf8');
+const lib = fs.readFileSync(path.join(src, 'lib/motion.tsx'), 'utf8') + fs.readFileSync(path.join(src, 'lib/motionAllow.ts'), 'utf8');   // the switch body lives in motionAllow.ts (R114)
 for (const frag of ["if (!r || reduced) return false", "motion?.enabled === false", "m.areas?.[r.area] === false", "typeof p === 'boolean' ? p : r.default"])
   if (!lib.includes(frag)) bad.push(`lib/motion.tsx: motionAllowed() changed — update this gate (missing: ${frag})`);
 const on = CAT.find(r => r.default); const k = on.key; const mod = k.startsWith('hush.') ? 'chat' : 'social';

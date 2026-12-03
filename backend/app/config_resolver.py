@@ -72,7 +72,7 @@ BASE = {
 
     "limits": {"maxAccounts": 5, "maxGroupSize": 50, "statusHours": 24, "editWindowMin": 15, "undoWindowMin": 60, "soundMaxSec": 300, "noticeGroupWindowMin": 360, "nearbyMaxKm": 25, "orbitTtl1Min": 15, "orbitTtl2Min": 60, "orbitTtl3Min": 480, "orbitMaxViewers": 20, "groupCallMax": 4, "postExpiryMinMin": 10, "postExpiryMaxDays": 365},  # + user_app.SETTINGS (merged below)
     "fees": {"platformFee": 0.0},  # §13: off until approved
-    "languages": {"default": "en", "available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "strings": EN_STRINGS},
+    "languages": {"default": "en", "available": ["en"], "strings": EN_STRINGS},   # R100: English only for the first release; the other codes are in ALL_LANGS for admins
     "banner": None,
     "moduleNames": {"social": "Glow", "chat": "Hush"},
     "rtc": {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},  # v6: public STUN only; TURN creds via GET /rtc/ice
@@ -80,7 +80,23 @@ BASE = {
 BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (owner, 30 Nov); each person can also hide it (settings.showSettingsSearch)
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
+BASE["features"].setdefault("silentMessages", False)  # audit-A H8: silent send (no notice, no push), per section
+BASE["features"].setdefault("languagePacks", False)  # R100: other languages only after a native-speaker review (admin turns it on)
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
+BASE["features"]["tabEditor"] = False  # audit 5C: people reorder / hide optional Glow tabs (vibeloop4); OFF until the admin turns it on
+BASE["features"].setdefault("membersPosts", False)  # R105: members-only posts (with Earn memberships and the creator's own tiers)
+BASE["features"]["languagePacks"] = False  # R100 (owner, 2 Dec): English only until a native reviewer signs off each language; ON = the 18 packs apply
+BASE["features"]["amoledTheme"] = False  # R90: the Black (AMOLED) appearance choice (vibeloop4), OFF until the admin turns it on
+BASE["features"]["emojiSections"] = False  # R90: section chips in the reaction picker (vibeloop4), OFF until the admin turns it on
+BASE["features"]["unreadBrief"] = False  # curated 082: unread catch-up in Hush (on the phone only), OFF until the admin turns it on
+BASE["features"]["actionInbox"] = False  # curated 090: messages that ask you for something, across Hush chats (on the phone only), OFF until the admin turns it on
+BASE["features"]["plainMode"] = False  # curated 048: plain mode in the accessibility settings (app only), OFF until the admin turns it on
+BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, off/light/strong (Android), OFF until the admin turns it on
+BASE["features"]["smartFolders"] = False  # audit-A H11: automatic Unread/Muted chat folders (vibeloop7), OFF until the admin turns it on
+BASE["features"]["catchUp"] = False  # audit-A G9: "You are all caught up" line in the Circle feed (vibeloop7), OFF until the admin turns it on
+BASE["features"]["commentThreads"] = False  # R95: collapsible comment threads (vibeloop7), OFF until the admin turns it on
+BASE["features"]["mentionSuggest"] = False  # R95: @mention suggestions in the comment box (vibeloop7), OFF until the admin turns it on
+BASE["features"]["shareProfileCard"] = False  # R95: share-profile card with QR on Glow Profile (vibeloop7), OFF until the admin turns it on
 BASE["features"]["mediaViewer"] = False  # one photo/video viewer: swipe through a set, zoom, rotate (design A). Off = today's viewer
 BASE["features"]["navV2"] = False  # V2 §0.2 tab sets (vlq #350): GLOW Today/Explore/Create/Spaces/Me, HUSH Inbox/Rooms/Work/Vault/Me
 BASE["features"]["hushToGlow"] = False  # #368: long-press your OWN photo/video in a Hush chat's media → post a public copy to Glow (explicit, confirm)
@@ -92,6 +108,10 @@ BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup fi
 BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
 BASE["features"]["cutroomMix"] = False  # #299 Cutroom music + voice-over mixing (render worker) — off until CPU on staging is measured
 BASE["features"]["leadForms"] = False  # HGV2-13 lead forms (routes_leadforms.py) — off until the app builder ships
+BASE["features"]["leadFormReview"] = False  # R114 (vibeloop1): a new or edited lead form is "held" until staff approve it
+BASE["features"]["adsOutcomeBilling"] = False  # R135 §8 pay per lead / install / download (vibeloop8)
+BASE.setdefault("limits", {})["outcomeDisputeDays"] = 7   # R135 §8 (app-config limits)
+for _k in ("trust", "trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans"): BASE["features"].setdefault(_k, False)  # R123 Trust & Seals (vibeloop8)
 BASE["features"]["groupCallRooms"] = False  # #298 group-call lobby / host controls / screen share / SFU above 6 — off by default
 BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
 BASE["features"]["blueprint"] = False  # EM-03 server-driven screens (routes_blueprint.py) — off until the app renderer ships
@@ -108,6 +128,10 @@ BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
 BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
+BASE["features"]["piiEncrypted"] = False  # R113 lookups by the email/phone blind index (pii.py); ON only after the backfill is verified (owner)
+# R132 + R114 Ads Manager web (Glow side only; the web reads features[k] === true): all OFF until the owner turns them on
+for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks"):
+    BASE["features"].setdefault(_k, False)
 BASE["features"].update(dict.fromkeys(("groupInvites", "collabRequests", "discover", "recall", "postArchive"), True))  # owner 30 Nov: a switch for every section; ON = as today (SECTIONS_WITHOUT_SWITCH_vibeloop2)
 BASE["features"].update({k: True for k in ("createHub", "feedPrefs", "library", "loops", "studioFx", "addonsHub", "catalog", "earn", "insights", "keepers",
                                              "levelUp", "memeMaker", "posterMaker") if k not in BASE["features"]})  # the app hides these sections by them (vibeloop4's Gate); ON = as today.
@@ -139,6 +163,8 @@ THEME_PRESETS = {
 }
 THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
+from . import designs as _DES  # Stage / Aura, admin on/off
+BASE["designs"] = dict(_DES.DEFAULT)
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
 THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}}
 COLOR_KEYS = {"social": ["primary", "secondary", "tertiary", "accent", "bg", "surface", "ink"], "chat": ["primary", "secondary", "accent", "bg", "surface", "ink"]}
@@ -171,7 +197,7 @@ def expand_theme_layer(t):
     return out
 def _expand(layer):
     return {**layer, "theme": expand_theme_layer(layer["theme"])} if isinstance(layer, dict) and "theme" in layer else layer
-def theme_hash(theme): return hashlib.sha1(json.dumps({k: theme[k] for k in ("social", "chat")}, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:10]  # cache key, not security
+def theme_hash(theme): return hashlib.sha1(json.dumps({k: theme[k] for k in ("social", "chat", "designs") if k in theme}, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:10]  # cache key, not security
 
 def validate_theme(theme) -> str | None:
     """Validates a (possibly partial) theme override; contrast is checked on the merged result elsewhere."""
@@ -207,8 +233,8 @@ def validate_theme(theme) -> str | None:
                 if not isinstance(v, dict) or any(t2 not in VARIANTS or x not in VARIANTS[t2] for t2, x in v.items()):
                     return "theme." + m + ".variants: " + "; ".join(f"{a}: {'|'.join(sorted(b))}" for a, b in VARIANTS.items())
             elif k == "dark":
-                if not isinstance(v, dict) or set(v) - {"bg", "surface", "ink", "border", "card"} or any(not isinstance(x, str) or not HEX_RE.match(x) for x in v.values()):
-                    return f"theme.{m}.dark: bg, surface, ink, border, card as #RRGGBB"
+                if not isinstance(v, dict) or set(v) - {"bg", "surface", "ink", "border", "card", "primary"} or any(not isinstance(x, str) or not HEX_RE.match(x) for x in v.values()):
+                    return f"theme.{m}.dark: bg, surface, ink, border, card, primary as #RRGGBB"
             elif k == "logo":
                 if not isinstance(v, str) or not MEDIA_URL_RE.match(v): return f"theme.{m}.logo is an uploaded /media file or https URL"
             elif k == "splash":
@@ -227,6 +253,8 @@ def check_contrast(theme) -> str | None:
         d = t.get("dark") or {}
         if d.get("ink") and d.get("bg") and (r := contrast(d["ink"], d["bg"])) < 4.5:
             return f"theme.{m}.dark: text {d['ink']} on {d['bg']} is {r:.2f}:1 — must be at least 4.5:1"
+        if d.get("primary") and d.get("bg") and (r := contrast(d["primary"], d["bg"])) < 4.5:   # R110: the dark-mode text-primary
+            return f"theme.{m}.dark: primary {d['primary']} on {d['bg']} is {r:.2f}:1 — must be at least 4.5:1"
     return None
 # Owner 28 Nov 2026: VibeLoop is India-only. One country (IN), one currency (INR); zones are Indian regions by state /
 # district / PIN. "IN-ALL" is the all-India catch-all (it replaced the old "Rest of world" zone).
@@ -240,21 +268,25 @@ DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "state
                  "IN-ALL": {"name": "All India", "countries": ["IN", "*"]}}
 DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFollowers": 999}, {"key": "rising", "name": "Rising", "minFollowers": 1000, "maxFollowers": 9999},
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
+ALL_LANGS = ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"]   # every code an admin may turn on (R100)
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
 # Owner 28 Nov 2026 (India-only): the only country layer is country:IN.
 LAYER_RE = re.compile(r"^(base|country:IN|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3}"
-                      r"|role:[a-z_]{2,30}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|user:[A-Za-z0-9_]{2,40})$")
+                      r"|role:[a-z_]{2,30}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|plan:[a-z0-9_-]{1,40}|mode:(hush|glow)|user:[A-Za-z0-9_]{2,40})$")
 # R67 scopes, most general first; a later layer wins: base → country → zone → slab → role → city → device → appver (every one at or below
-# the app's version, lowest first) → lang. A user layer is applied last, per person, and can only turn things OFF (master OFF wins).
-SCOPED = ("role:", "city:", "device:", "appver:")
+# the app's version, lowest first) → plan (the person's active subscription plan, R96) → mode (hush | glow: the surface asking, R96) → lang.
+# A user layer is applied last, per person, and can only turn things OFF (master OFF wins). Nobody without a plan/mode value sees any change.
+# mode comes from the client (vibeloop5 LOW-2): put only comfort limits in a mode: layer, never a security or abuse ceiling. Uploads are
+# held to the section a file is really used in anyway (transfer_limits.upload_cap / fits_section).
+SCOPED = ("role:", "city:", "device:", "appver:", "plan:", "mode:")
 APPVER_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){0,2}$")
 USER_NS = "config_user"   # a person's layer: its own namespace, read by key; saving one never bumps the global version or flushes caches
 
 
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
-TOP_KEYS = {"menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
-TOP_KEYS["appearance"] = dict  # APPEAR-2 (Motion & Graphics "motion" is in TOP_KEYS above; motion_cfg.validate)
+TOP_KEYS = {"designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS["appearance"] = dict  # APPEAR-2
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -322,22 +354,24 @@ def active_campaign(camps: list, zone: str, now: int | None = None) -> dict | No
     now = now or int(time.time() * 1000)
     return next((c for c in camps or [] if c.get("enabled", True) and c["startAt"] <= now < c["endAt"] and (not c.get("zones") or zone in c["zones"])), None)
 
-def scope_keys(ls: dict, country: str, zone: str, slab: str, lang: str, role: str = "", city: str = "", device: str = "", appver: str = "") -> list[str]:
+def scope_keys(ls: dict, country: str, zone: str, slab: str, lang: str, role: str = "", city: str = "", device: str = "", appver: str = "",
+               plan: str = "", mode: str = "") -> list[str]:
     """The layer keys that apply, in order (R67)."""
     from .feature_registry import version_lt
     vers = sorted((k for k in ls if k.startswith("appver:") and appver and not version_lt(appver, k[7:])),
                   key=lambda k: [int(x) for x in k[7:].split(".")])
     return [k for k in (f"country:{country}", f"zone:{zone}", f"slab:{slab}", f"role:{role}" if role else "", f"city:{city}" if city else "",
-                        f"device:{device}" if device else "", *vers, f"lang:{lang}") if k]
+                        f"device:{device}" if device else "", *vers, f"plan:{plan}" if plan else "", f"mode:{mode}" if mode else "", f"lang:{lang}") if k]
 
 
 def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: int = 1, langs: dict | None = None, campaign: dict | None = None,
-                 role: str = "", city: str = "", device: str = "", appver: str = "") -> dict:
+                 role: str = "", city: str = "", device: str = "", appver: str = "", plan: str = "", mode: str = "") -> dict:
     cfg = deep_merge(copy.deepcopy(BASE), copy.deepcopy(_expand(ls.get("base") or {})))  # never mutate the shared BASE
-    for key in scope_keys(ls, country, zone, slab, lang, role, city, device, appver):
+    for key in scope_keys(ls, country, zone, slab, lang, role, city, device, appver, plan, mode):
         if key in ls and not (key.startswith("lang:") and "theme" in ls[key]): cfg = deep_merge(cfg, _expand(ls[key]))
     if campaign:  # a live festival theme sits on top of the layers until its end time, then the normal theme returns
         cfg["theme"] = deep_merge(cfg["theme"], expand_theme_layer(campaign["theme"])); cfg["themeCampaign"] = {"key": campaign["key"], "name": campaign.get("name"), "endAt": campaign["endAt"]}
+    if ds := _DES.resolve(cfg.pop("designs", None), expand_theme_layer(campaign["theme"]) if campaign else None, deep_merge, check_contrast): cfg["theme"]["designs"] = ds
     cfg["theme"]["hash"] = theme_hash(cfg["theme"])
     cfg["sections"] = _sections.clean(cfg.get("sections"))
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
@@ -360,7 +394,8 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     for lst in MENU_LISTS:  # translated menu labels: languages.strings "menu.<list>.<key>"
         for it in (cfg.get("menus") or {}).get(lst, []): it["label"] = strings.get(f"menu.{lst}.{it['key']}", it["label"])
     return {"version": ver, "resolvedFor": {"country": country, "zone": zone, "slab": slab, "lang": lang, **({"role": role} if role else {}),
-                                           **({"city": city} if city else {}), **({"device": device} if device else {}), **({"appVersion": appver} if appver else {})}, **cfg}
+                                           **({"city": city} if city else {}), **({"device": device} if device else {}), **({"appVersion": appver} if appver else {}),
+                                           **({"plan": plan} if plan else {}), **({"mode": mode} if mode else {})}, **cfg}
 
 NAV_V2_KEY = "_navV2"  # internal: never leaves resolve()
 
@@ -395,6 +430,17 @@ def invalidate(db: Session | None = None):
         event.listen(db, "after_commit", _after, once=True)
         event.listen(db, "after_rollback", lambda sess: sess.info.pop("cfg_dirty", None), once=True)
 
+def english_only(ls: dict) -> bool:
+    """R100 (owner, 2 Dec): English only until an admin turns features.languagePacks on in the base layer (after a native-speaker review)."""
+    return (_expand((ls or {}).get("base") or {}).get("features") or {}).get("languagePacks") is not True
+
+
+def english_only_now(db: Session) -> bool:
+    from .cache import cache
+    from .config import CONFIG_CACHE_TTL_SEC as ttl
+    return english_only(cache.get_or_set(META_KEY, 0 if db.info.get("cfg_dirty") else ttl, lambda: _meta(db))["layers"])
+
+
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
             client: dict | None = None) -> dict:
     """Layered config for one viewer. Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
@@ -406,6 +452,8 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     p = (user.profile or {}) if user else {}
     country = COUNTRY  # India-only: every viewer resolves as IN (no foreign country layers)
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
+    eng = english_only(m["layers"])
+    if eng: lang = "en"      # R100: no other language's strings while languagePacks is OFF, whatever the profile says
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
     zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     camp = active_campaign(m.get("camps") or [], zone)
@@ -416,8 +464,10 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     city = ((getattr(user, "city", "") or "").strip().lower().replace(" ", "-")[:40]) if user and any(k.startswith("city:") for k in ls) else ""
     device = plat if plat and any(k.startswith("device:") for k in ls) else ""
     appver = cver if cver and any(k.startswith("appver:") for k in ls) else ""
-    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}", ttl,
-                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], m["langs"], camp, role, city, device, appver))
+    plan = plan_of(db, user) if user and any(k.startswith("plan:") for k in ls) else ""          # only when an admin made a plan layer: no cost otherwise
+    mode = c.get("mode") if c.get("mode") in ("hush", "glow") and any(k.startswith("mode:") for k in ls) else ""
+    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}", ttl,
+                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode))
     if user and (ul := user_layer(db, user.id)): cfg = user_overlay(cfg, ul)
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
@@ -432,9 +482,51 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     cfg = overlay({**cfg, "features": feats})
     return nav_tabs({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"])})
 
+PLAN_TTL = 60   # seconds a person's plan is cached (a new or ended subscription shows within a minute; forget_plan() clears it at once)
+
+
+def plan_of(db: Session, user) -> str:
+    """The person's active subscription plan id ('' = none), from the shared cache: no query per request."""
+    from .cache import cache
+    def look():
+        return db.scalar(select(M.Subscription.plan_id).where(M.Subscription.user_id == user.id, M.Subscription.status == "active",
+                                                               M.Subscription.renews_at > M.now_ms()).order_by(M.Subscription.at.desc()).limit(1)) or ""
+    v = cache.get_or_set(f"plan:{user.id}", PLAN_TTL, lambda: {"p": look()})
+    p = (v or {}).get("p") or ""
+    return p if re.match(r"^[a-z0-9_-]{1,40}$", p) else ""
+
+
+def forget_plan(uid: str) -> None:
+    from .cache import cache
+    cache.delete(f"plan:{uid}")
+
+
+def _plan_changes(db, ctx) -> None:
+    """Any subscription written anywhere (paid, trial, cancelled, expired, refunded): that person's cached plan goes at once."""
+    for x in (*db.new, *db.dirty, *db.deleted):
+        if isinstance(x, M.Subscription) and x.user_id:
+            db.info.setdefault("vl_plan_forget", set()).add(x.user_id)
+            try: forget_plan(x.user_id)
+            except Exception: pass     # the cache is never a reason to fail a payment; the TTL ends it anyway
+
+
+def _plan_committed(db) -> None:
+    """Again after COMMIT (vibeloop5 LOW-1): a request that re-cached the old plan between the flush and the commit is cleared too."""
+    for uid in db.info.pop("vl_plan_forget", set()):
+        try: forget_plan(uid)
+        except Exception: pass
+
+
+from sqlalchemy import event as _sa_event
+from sqlalchemy.orm import Session as _SASession
+_sa_event.listen(_SASession, "after_flush", _plan_changes)
+_sa_event.listen(_SASession, "after_commit", _plan_committed)
+_sa_event.listen(_SASession, "after_rollback", lambda db: db.info.pop("vl_plan_forget", None))
+
+
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
-    if not LAYER_RE.match(key): return "Layer key must be base | country:IN (India-only) | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | user:id"
+    if not LAYER_RE.match(key): return "Layer key must be base | country:IN (India-only) | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | plan:id | mode:hush|glow | user:id"
     if not isinstance(override, dict): return "Layer must be a JSON object"
     if key.startswith("user:") and set(override) - {"features", "modules", "screens"}: return "A person's layer may only turn features, modules or screens off"
     for k, v in override.items():
@@ -455,6 +547,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     if "motion" in override:
         from .motion_cfg import validate as _mv
         if (err := _mv(override["motion"])): return err
+    if err := _DES.validate(override.get("designs")): return err
     if err := validate_menus(override.get("menus")): return err
     if err := _sections.validate(override.get("sections")): return err
     if err := _UA.validate(override): return err

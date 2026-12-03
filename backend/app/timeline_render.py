@@ -118,7 +118,17 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
     if not doc.get("tracks"): return False
     e = p.edit or {}
     doc = _shift(doc, _num(e.get("trimStart"), 0, 3600, 0), _num(e.get("speed"), 0.25, 4, 1))
-    audio = audio_items(doc, path_of)
+    from .media_publish import may_publish
+    from .render import release
+    held: list[str] = []
+    def own_path(url: str) -> str | None:
+        """Only a file this author may publish goes into a public video (never another person's chat or Hush media); its temp copy is released."""
+        mf = db.get(M.MediaFile, (url or "").split("/")[-1].split(".")[0])
+        if not mf or may_publish(db, mf, p.author_id): return None
+        x = path_of(url)
+        if x: held.append(x)
+        return x
+    audio = audio_items(doc, own_path)
     caps = [it for t in doc["tracks"] if t.get("kind") == "captions" and not t.get("hidden") for it in (t.get("items") or [])]
     temps: list[str] = []
     def write_text(s: str) -> str:
@@ -135,3 +145,4 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         for f in temps:
             try: os.remove(f)
             except FileNotFoundError: pass
+        for x in held: release(x)          # s3 mode: the audio files' temp copies go too (MEDIA_DIR files are never removed)

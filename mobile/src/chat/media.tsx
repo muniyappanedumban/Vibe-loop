@@ -4,13 +4,16 @@ import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
 import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions } from 'react-native';
+import { Icon } from '../components/Icon';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useSession } from '../lib/api';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
+import { useCovered } from '../components/VaultGate';
 import { ensurePlaybackMode } from '../lib/sound';
 import { trimOf, correct, nextLook } from '../lib/trim';
 import { EditedMedia } from '../components/EditedMedia';
+import { MediaViewer as SharedViewer, useViewerOn } from '../components/MediaViewer';
 
 // The picker lives in lib/media (one picker for the whole app); re-exported here for existing Hush callers.
 export { MAX_VIDEO_SEC, pickMedia } from '../lib/media';
@@ -37,7 +40,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   if (hold && !pending) return (  // Hush auto-download off for this network: nothing is fetched until the user taps
     <View style={{ width: 230 }}>
       <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={`Load ${kind === 'video' ? 'video' : 'photo'}`} style={[st.frame, { height: 120, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.08)' }]}>
-        <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>⬇ Tap to load {kind === 'video' ? 'video' : 'photo'}</Text>
+        <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>Tap to load {kind === 'video' ? 'video' : 'photo'}</Text>
         {att.size ? <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft, marginTop: 4 }}>{(att.size / 1048576).toFixed(1)} {$t("app.chat.media.mb", "MB")}</Text> : null}
       </Pressable>
       {caption ? <Text style={{ marginTop: 6, color: me ? '#fff' : CC.ink, fontWeight: '600' }}>{caption}</Text> : null}
@@ -47,7 +50,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
     <View style={{ width: 230 }}>
       <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
         {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri }} onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
-        {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Text style={{ color: '#fff', fontSize: 22, marginLeft: 3 }}>▶</Text></View></View> : null}
+        {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Icon name="play" size={22} color="#fff" /></View></View> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
         {pending ? <View style={[st.center, { backgroundColor: 'rgba(0,0,0,.35)' }]}>{failed ? <Text style={st.pendT}>{failed}</Text> : <><ActivityIndicator color="#fff" /><Text style={st.pendT}>{progress ? `Uploading ${Math.round(progress * 100)}%` : 'Waiting to send…'}</Text></>}</View> : null}
       </Pressable>
@@ -91,9 +94,13 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
     {edit ? <EditedMedia uri={uri} edit={edit} width={W} /> : <Image source={{ uri }} resizeMode="contain" style={StyleSheet.absoluteFill} />}</View></View>;
 }
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
-export function MediaViewer({ media, onClose }: { media: ViewMedia | null; onClose: () => void }) {
+export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMedia | null; onClose: () => void; theme?: 'hush' | 'glow' }) {
+  const covered = useCovered(); const shared = useViewerOn();
+  // #685: with the admin's mediaViewer switch on, chat uses the app's one viewer (rotate, pinch, double tap). Off = the simple viewer below.
+  // Hush media closes when the app leaves the screen, and never shows over a cover.
+  if (shared) return <SharedViewer onClose={onClose} source={media && !covered ? { items: [{ key: media.uri, kind: media.kind, uri: absUrl(media.uri), caption: media.caption, edit: media.edit, photoEdit: media.photoEdit }], currentKey: media.uri, set: media.uri, theme, closeOnBackground: theme === 'hush' } : null} />;
   return (
-    <MoModal visible={!!media} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <MoModal visible={!!media && !covered} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} />) : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
@@ -103,9 +110,9 @@ export function MediaViewer({ media, onClose }: { media: ViewMedia | null; onClo
   );
 }
 /** Small hook: `open(...)` + `<viewer />` element to drop in any screen. */
-export function useMediaViewer() {
+export function useMediaViewer(theme: 'hush' | 'glow' = 'hush') {
   const [media, setMedia] = useState<ViewMedia | null>(null);
-  return { open: setMedia, isOpen: !!media, viewer: <MediaViewer media={media} onClose={() => setMedia(null)} /> };
+  return { open: setMedia, isOpen: !!media, viewer: <MediaViewer media={media} theme={theme} onClose={() => setMedia(null)} /> };
 }
 
 /** Autoplaying full-bleed video for Mood viewing (sound on, loops). */
@@ -116,7 +123,7 @@ export function MoodVideo({ uri, h }: { uri: string; h: number }) {
 }
 export function MoodThumb({ uri, kind }: { uri: string; kind: 'image' | 'video' }) {
   if (kind === 'image') return <Image source={{ uri: absUrl(uri) }} style={StyleSheet.absoluteFill} resizeMode="cover" />;
-  return <View style={StyleSheet.absoluteFill}><InlineVideo uri={absUrl(uri)} h={200} /><View style={st.center}><View style={st.play}><Text style={{ color: '#fff', fontSize: 18, marginLeft: 3 }}>▶</Text></View></View></View>;
+  return <View style={StyleSheet.absoluteFill}><InlineVideo uri={absUrl(uri)} h={200} /><View style={st.center}><View style={st.play}><Icon name="play" size={18} color="#fff" /></View></View></View>;
 }
 
 const st = StyleSheet.create({

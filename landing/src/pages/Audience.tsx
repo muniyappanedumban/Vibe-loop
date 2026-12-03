@@ -124,18 +124,6 @@ export function Business() {
         </div>
       </section>
 
-      <section className="section section--alt" aria-labelledby="bdendo">
-        <div className="container grid grid--2" style={{ alignItems: 'center' }}>
-          <div className="stack">
-            <span className="eyebrow">Already a food business?</span>
-            <H2 id="bdendo">Sell on Dendo, too.</H2>
-            <p className="muted">Restaurants, cafés, bakeries and cloud kitchens can take delivery orders through Dendo Restaurant Partner — and reach customers on VibeLoop at the same time.</p>
-            <div className="btn-row"><Link to="/products/dendo-restaurant-partner" className="btn btn--primary">Dendo Restaurant Partner</Link><Link to="/products" className="btn">All Dendo apps</Link></div>
-          </div>
-          <Visual v={{ mock: 'hoods', alt: 'Illustration of a Hood with a notice board, topic rooms and member-approval setting' }} className="phone--sm" />
-        </div>
-      </section>
-
       <CtaBand title="Let's grow together." body="Tell us about your business and what you want to achieve." primary={{ to: '/contact?topic=business', label: 'Contact our team', id: 'business_cta' }} secondary={{ to: '/advertisers', label: 'Advertising', id: 'business_ads' }} />
     </>
   );
