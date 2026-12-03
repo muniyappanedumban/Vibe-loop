@@ -70,7 +70,7 @@ def topic_page(tag: str, cursor: str | None = Query(None, max_length=70), u: M.U
     if cursor:
         at, _, pid = cursor.partition("."); after = (int(at), pid) if at.isdecimal() and len(at) < 16 and pid else None
         if not after: raise HTTPException(400, "Invalid cursor")
-    key = tag_norm(t)[:MAX_TAG]; rows = tag_rows(db, u, key, READ, after); kept = tag_keep(db, u, key, [p for _, p in rows])
+    key = tag_norm(t)[:MAX_TAG]; rows = tag_rows(db, u, key, READ, after, public=True); kept = tag_keep(db, u, key, [p for _, p in rows])
     safe = apply(db, u, {"normalized": n3(t), "results": [{"type": "posts", "id": p.id} for p in kept], "related": []}); ok = {x["id"] for x in safe["results"]}
     kept = [p for p in kept if p.id in ok]; page = kept[:PAGE]; at_of = {p.id: at for at, p in rows}
     last = page[-1] if len(kept) > PAGE else rows[-1][1] if len(rows) == READ else None      # more on the next page: where this one ended
