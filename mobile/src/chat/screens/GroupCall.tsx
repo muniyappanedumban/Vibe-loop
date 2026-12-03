@@ -197,7 +197,7 @@ export function GroupCall({ navigation, route }: any) {
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>{$t("app.chat.screens.GroupCall.waiting_for_others_to_join", "Waiting for others to join…")}</Text> : null}
       </ScrollView>
       {media === 'video' && local.current && RTCView && !camOff ? <RTCView streamURL={local.current.toURL()} style={gs.self} objectFit="cover" mirror /> : null}
-      {onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.big_call_on_the_media_server", "Big call · on the media server")}</Text> : null}
+      {onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.big_call", "Big call")}</Text> : null}
       {Platform.OS === 'web' && media === 'video' && !onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.video_tiles_show_in_the_mobile_app", "Video tiles show in the mobile app")}</Text> : null}
       {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, borderRadius: 14, padding: 10, maxHeight: 220 }}>
         <ScrollView>{lines.length ? lines.map((l, i) => <Text key={i} style={{ color: '#fff', marginBottom: 4 }}><Text style={{ fontWeight: '700', color: '#fff' }}>{l.who}: </Text>{l.text}</Text>) : <Text style={gs.sub}>{$t("app.chat.screens.GroupCall.messages_here_are_only_for_people_in_thi", "Messages here are only for people in this call and aren't saved.")}</Text>}</ScrollView>

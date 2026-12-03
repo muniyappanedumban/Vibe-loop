@@ -293,7 +293,7 @@ export function HushChats({ navigation }: any) {
       <CCard>
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archived_chats", "Archived chats")} sub={`${st.archived} archived`} onPress={() => navigation.navigate('HushArchive')} />
         {fExport ? <CRow icon="share" title={$t("app.chat.screens.HushSettings.export_all_chats", "Export all chats")} sub={$t("app.chat.screens.HushSettings.json_file_encrypted_messages_stay_sealed", "JSON file · encrypted messages stay sealed")} onPress={exportAll} /> : null}
-        <CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_offline_cache", "Clear offline cache")} sub={$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")} onPress={clearCache} />
+        <CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_saved_copies", "Clear saved copies")} sub={$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")} onPress={clearCache} />
       </CCard>
     </CScreen>{toast}</View>
   );
@@ -367,7 +367,7 @@ export function HushSecurity({ navigation }: any) {
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.lockdown_details", "Lockdown details")} sub={$t("app.chat.screens.HushSettings.login_method_codes_this_device", "Login method, codes, this device")} onPress={() => navigation.navigate('ChatSecurity')} />
       </CCard>
       <CBtn kind="coral" icon="close" title={$t("app.chat.screens.HushSettings.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: 16 }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />
-      <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.HushSettings.kicks_every_session_including_this_one_b", "Kicks every session, including this one, by rotating your token version.")}</Text>
+      <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.HushSettings.signs_you_out_everywhere_including_here", "Signs you out everywhere, including here.")}</Text>
     </CScreen>{toast}</View>
   );
 }
@@ -382,7 +382,7 @@ export function HushStorage({ navigation }: any) {
       <CCard>
         <CRow icon="clip" title={$t("app.chat.screens.HushSettings.your_uploads", "Your uploads")} sub={`${st.storage.uploads} files · ${mb(st.storage.bytes)} on VibeLoop`} />
         {fOutbox ? <CRow icon="clock" title={$t("app.chat.screens.HushSettings.outbox", "Outbox")} sub={$t("app.chat.screens.HushSettings.messages_files_waiting_to_send", "Messages & files waiting to send")} onPress={() => navigation.navigate('Outbox')} /> : null}
-        <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chat_settings", "Chat settings")} sub={$t("app.chat.screens.HushSettings.auto_download_cache_export", "Auto-download, cache, export")} onPress={() => navigation.navigate('HushChats')} />
+        <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chat_settings", "Chat settings")} sub={$t("app.chat.screens.HushSettings.auto_download_storage_export", "Auto-download, storage, export")} onPress={() => navigation.navigate('HushChats')} />
       </CCard>
       <StorageBreakdown navigation={navigation} />
     </CScreen>

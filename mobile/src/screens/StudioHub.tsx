@@ -27,9 +27,9 @@ export function StudioHub({ navigation }: any) {
     ]],
     ['Sounds', [{ title: 'Audio Studio', sub: 'Trending sounds, your recordings, use a sound on your next Drop', icon: 'music', route: sounds ? 'Audio' : undefined }]],
     ['Edit', [{ title: 'New Drop', sub: 'Crop, rotate, 47 lenses incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
-              { title: 'Join clips', sub: 'Trim and stitch 2–10 of your videos into one, on the server', icon: 'film', route: 'JoinClips' },
+              { title: 'Join clips', sub: 'Trim and join 2–10 of your videos into one', icon: 'film', route: 'JoinClips' },
               { title: 'Studio effects', sub: 'Audiogram, image to motion, freeze frame, lower third, counter', icon: 'film', route: 'StudioFx' }]],
-    ['Captions', [{ title: 'Captions', sub: captions ? 'Open one of your video Drops → Edit → Captions' : 'Type captions on your video Drops (Edit → Captions); auto captions are off on this server', icon: 'text', note: true }]],
+    ['Captions', [{ title: 'Captions', sub: captions ? 'Open one of your video Drops → Edit → Captions' : 'Type captions on your video Drops: Edit → Captions', icon: 'text', note: true }]],
     ['Memes', [{ title: 'Meme Maker', sub: 'Top and bottom text on your own photo', icon: 'smile', route: 'MemeMaker' }]],
     ['Fest & design', [{ title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
   ];
@@ -43,7 +43,6 @@ export function StudioHub({ navigation }: any) {
             <Row icon={t.icon} title={t.title} sub={t.sub} />
           </Card>)}
         </Section>))}
-      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.StudioHub.everything_here_uses_original_vibeloop_a", "Everything here uses original VibeLoop assets — no celebrity, film or other-platform material.")}</Text>
     </Screen>
   );
 }

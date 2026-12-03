@@ -124,9 +124,9 @@ export function ChatSecurity({ navigation }: any) {
         </View></View>
       </CCard>
       <CCard style={{ marginTop: S.md }}>
-        <CRow icon="key" title={$t("app.chat.screens.Me.login_method", "Login method")} sub={$t("app.chat.screens.Me.one_time_code_to_your_email_no_phone_num", "One-time code to your email · no phone number, no password")} />
-        <CRow icon="lock" title={$t("app.chat.screens.Me.codes", "Codes")} sub="6 digits · 5 min expiry · locked after 5 wrong tries · rate limited" />
-        <CRow icon="phone" title={$t("app.chat.screens.Me.this_device", "This device")} sub={$t("app.chat.screens.Me.session_token_kept_in_the_device_s_secur", "Session token kept in the device's secure storage")} />
+        <CRow icon="key" title={$t("app.chat.screens.Me.login_method", "Login method")} sub={$t("app.chat.screens.Me.one_time_code", "One-time code")} />
+        <CRow icon="lock" title={$t("app.chat.screens.Me.codes", "Codes")} sub="6 digits · work for 5 minutes · locked after 5 wrong tries" />
+        <CRow icon="phone" title={$t("app.chat.screens.Me.this_device", "This device")} sub={$t("app.chat.screens.Me.your_sign_in_is_kept_in_this_phone_s_sec", "Your sign-in is kept in this phone's secure storage")} />
       </CCard>
       <CBtn kind="coral" icon="close" title={$t("app.chat.screens.Me.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: S.lg }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />
     </CScreen>{toast}</View>
