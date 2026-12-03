@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBoostSeen, type SeenEvent } from '../src/lib/boostRules.ts';
+import { boostCount, makeBoostSeen, type SeenEvent } from '../src/lib/boostRules.ts';
 const P = { id: 'p1', boostToken: 'tok1', boostSeen: 'drop' };
 function rig(reply: () => Promise<unknown> = async () => ({})) {
   let now = 0, n = 0, page = 'Home', clear = true; const jobs: { at: number; f: () => void; id: number }[] = []; const sent: SeenEvent[][] = [];
@@ -50,4 +50,8 @@ test('every list with tokens remembers them under its own name, and forgets them
   assert.match(w, /gen\.current\+\+; forgetBoosts\(mine\); \}, \[\]\)/); assert.match(w, /rememberBoosts\(mine, r\.items\.filter\(\(q: any\) => q\.id !== p\?\.id\), !cursor\)/); assert.match(read('src/components/WatchFeed.tsx'), /viewStart\(id, 'feed', list\)/);
   assert.match(s, /rememberBoosts\('blink', \[sp as any\], true\); boostStart\(sp\.id, 'blink'\); return \(\) => boostEnd\(sp\.id\)/);
   assert.match(read('src/lib/views.ts'), /boostStart\(postId, list\)/); assert.match(read('src/lib/boostSeen.ts'), /addEventListener\('change', b\.check\); useRoute\.subscribe\(b\.check\)/);
+});
+test('a hidden boost count says "fewer than 50", never 0; a real or missing count is a number', () => {
+  assert.equal(boostCount(null), 'fewer than 50'); assert.equal(boostCount(0), '0'); assert.equal(boostCount(73), '73'); assert.equal(boostCount(undefined), '0');
+  assert.doesNotMatch(readFileSync('src/screens/Boost.tsx', 'utf8'), /(reach|impressions) \?\? 0/);
 });

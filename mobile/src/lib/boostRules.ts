@@ -52,3 +52,6 @@ export function makeBoostSeen(d: Deps) {
     flush, waiting: () => waiting,
   };
 }
+
+/** A boost's count. null: the server hides it because fewer than 50 people were reached; a missing one is still 0. */
+export const boostCount = (n: number | null | undefined): string => (n === null ? 'fewer than 50' : String(n ?? 0));
