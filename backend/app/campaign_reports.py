@@ -49,7 +49,7 @@ def _fold(counts: dict) -> list[dict]:
 
 def extended(db: Session, c: A.Campaign) -> dict:
     kinds = dict(db.execute(select(A.AdEvent.kind, func.count()).where(A.AdEvent.campaign_id == c.id).group_by(A.AdEvent.kind)).all())
-    view, comp = int(kinds.get("view", 0)), int(kinds.get("complete", 0))
+    view, comp, skips = int(kinds.get("view", 0)), int(kinds.get("complete", 0)), int(kinds.get("skip", 0))
     inv = dict(db.execute(select(A.AdEvent.session, func.count()).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "invalid").group_by(A.AdEvent.session)).all())
     viewers = select(func.distinct(A.AdEvent.user_id)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression").scalar_subquery()
     users = db.execute(select(M.User.id, M.User.state, M.User.city, M.User.settings).where(M.User.id.in_(viewers))).all()
@@ -62,7 +62,7 @@ def extended(db: Session, c: A.Campaign) -> dict:
                        ("language", str((s or {}).get("lang") or (s or {}).get("language") or "unknown").lower()[:8]),
                        ("platform", _platform(latest.get(uid, ("", 0))[0]))):
             by[dim][v] = by[dim].get(v, 0) + 1
-    return {"views": view, "completions": comp,
+    return {"views": view, "completions": comp, "skips": skips, "skipRate": round(skips / view, 4) if view else 0.0,
             "completionRate": round(comp / view, 4) if view else 0.0,
             "invalid": {"total": int(sum(inv.values())), "byReason": {k: int(v) for k, v in inv.items()},
                         "note": "Events the server refused: not counted, not charged."},
