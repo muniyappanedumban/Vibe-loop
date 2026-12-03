@@ -12,6 +12,6 @@ const features = () => useConfig.getState().cfg?.features;
 export const isPlain = () => plainOn(features(), useComfort.getState().plain);
 export function usePlain() { const mine = useComfort(s => s.plain); return useConfig(s => plainOn(s.cfg.features, mine)); }
 /** A short vibration for a tap; nothing unless the admin and the person both turned it on. */
-export function buzz() { const ms = buzzMs(features(), Platform.OS, useComfort.getState().buzz); if (ms) Vibration.vibrate(ms); }
+export function buzz() { const ms = buzzMs(features(), Platform.OS, useComfort.getState().buzz); if (ms) try { Vibration.vibrate(ms); } catch { /* it runs before every tap's own action: a phone that refuses must not stop the button */ } }
 /** Tells the listener whenever the answer of isPlain() may have changed. */
 export function onPlainChange(fn: () => void) { useComfort.subscribe(fn); useConfig.subscribe(fn); }

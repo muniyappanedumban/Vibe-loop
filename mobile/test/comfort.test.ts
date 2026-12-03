@@ -13,3 +13,4 @@ test('wired: animations, backgrounds, Glow home, taps', () => {
   assert.match(src('src/screens/Social.tsx'), /sparkOn && !plain/); assert.match(src('src/lib/motion.tsx'), /buzz\(\)/); assert.match(src('src/components/UI.tsx'), /buzz\(\); onChange\(!value\)/);
 });
 test('both switches are OFF by default on the server', () => { const s = src('../backend/app/config_resolver.py'); for (const k of ['plainMode', 'hapticControls']) assert.ok(s.includes(`BASE["features"]["${k}"] = False`), k); });
+test('a phone that refuses to vibrate never stops a button', () => assert.match(src('src/lib/comfort.ts'), /try \{ Vibration\.vibrate\(ms\); \} catch/));
