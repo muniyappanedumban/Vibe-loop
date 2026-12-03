@@ -32,3 +32,6 @@ export type Pkg = { id: string; name: string; price: number; days: number; objec
 export function pkgSummary(p: Pkg, rupees: (paise: number) => string) {
   return `${rupees(p.price)} · ${p.days} ${p.days === 1 ? 'day' : 'days'} · ${goalLabel(p.objective)}${p.impressions ? ` · about ${p.impressions.toLocaleString('en-IN')} impressions` : ''}`;
 }
+/** The goals to pick from: those the admin left on, and the one already chosen, marked, so that nothing changes unseen. */
+export const goalsOffered = (off: string[] | undefined, now: string): [string, string][] =>
+  GOALS.filter(([g]) => g === now || !off?.includes(g)).map(([g, label]) => [g, off?.includes(g) ? `${label} (not offered now)` : label]);

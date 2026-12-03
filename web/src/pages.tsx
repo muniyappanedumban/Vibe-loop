@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
 import { GoogleSignIn } from './googleSignIn';
 import { Icon } from './icons';
 import { defaultName } from './optional';
@@ -10,12 +10,13 @@ import { leadRow } from './csv';
 import { StudioCreatives } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
-import { AppealBox, AudienceReport } from './portal';
+import { AppealBox, AudienceReport, NotCharged } from './portal';
+import { movedText, movedWhy } from './portalModel';
 import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
-import { GOALS, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
+import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
@@ -472,12 +473,12 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
       <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
-          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
+          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.filter(t => !adv.policy?.goalsOff?.includes(t.objective)).map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
           {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
-          <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{GOALS.map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
+          <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{goalsOffered(adv.policy?.goalsOff, d.objective).map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
           {d.objective === 'app_installs' && <div className="grid2">
             <Field label="Google Play link" hint="https://play.google.com/store/apps/details?id=…"><input type="url" value={d.androidUrl} onChange={e => set('androidUrl', e.target.value)} pattern="https://play\.google\.com/.*" /></Field>
@@ -552,6 +553,12 @@ export function CampaignEdit({ id, adv }: { id: string; adv: Advertiser }) {
     : <section data-mscreen="CampaignEdit" className="page"><Empty title="This campaign can’t be edited">Only drafts or campaigns sent back for changes can be edited. Pause it, or create a new one.</Empty></section>}</Gate>;
 }
 
+/** Screen 14: the report counts live, so its age is the time it was loaded. */
+function Fresh({ of, reload }: { of: unknown; reload: () => void }) {
+  const at = useMemo(() => Date.now(), [of]);      // eslint-disable-line react-hooks/exhaustive-deps
+  return <p className="muted small">Numbers as of {when(at)}. <button className="btn btn--link" onClick={reload}>Update</button></p>;
+}
+
 export function CampaignDetail({ id }: { id: string }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
   const a = useAction();
@@ -587,6 +594,7 @@ export function CampaignDetail({ id }: { id: string }) {
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         <DeliveryCard id={c.id} />
         <AudienceReport id={c.id} />
+        <NotCharged invalid={c.invalid} />
         <OutcomeBilling c={c} />{/* R135 §8: only while features.adsOutcomeBilling is on */}
         <h2>By day (IST)</h2>
         {c.byDay.length ? (<>
@@ -599,6 +607,7 @@ export function CampaignDetail({ id }: { id: string }) {
           <button className="btn" onClick={() => printPdf(`Campaign report: ${c.name}`, dailyRows(c.byDay), 'By day (IST)')}>PDF</button>
         </>) : c.impressions === null && mayHaveRun(c) ? <Empty title="No days to show">Days with too few viewers aren’t shown. What you spent is above.</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         <p className="muted small">{c.metricsNote}</p>
+        <Fresh of={c} reload={q.reload} />
         <Creatives campaign={c} />
         <Versions id={c.id} />
         <h2>Settings</h2>
@@ -856,8 +865,8 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <h2>Wallet history</h2>
       {adv.walletHistory?.length ? (
         <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Note</th></tr></thead>
-          <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td>{when(e.at)}</td><td>{e.kind}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
-            <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>campaign</a> : e.note || '—'}</td></tr>)}</tbody></table></div>
+          <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td>{when(e.at)}</td><td>{movedText(e.kind)}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
+            <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>Campaign</a> : null}{movedWhy(e)}</td></tr>)}</tbody></table></div>
       ) : <Empty title="No wallet activity yet" />}
       <button className="btn btn--link" onClick={refresh}>Refresh balance</button>
       <Refunds adv={adv} />

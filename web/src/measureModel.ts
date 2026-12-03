@@ -2,7 +2,11 @@
 type F = Record<string, unknown> | null | undefined;
 export const measureOn = (f: F) => f?.['adworks.measure'] === true;
 export const adLibraryOn = (f: F) => f?.['adworks.adLibrary'] === true;
-export type Setup = { hasKey: boolean; pixelId?: string | null; events: string[]; attribution: { clickDays: number; viewDays: number } };
+export type Setup = { hasKey: boolean; pixelId?: string | null; events: string[]; attribution: { clickDays: number; viewDays: number }; /** only while adworks.testEvents is on */ tests?: TestEvent[] };
+export type TestEvent = { event: string; eventId: string; value: number; source: string; click: boolean | null; problem: string | null; at: number };
+/** What to tell the advertiser about one test event. click: null = it carried no click ID. */
+export const testResult = (t: TestEvent) => t.problem ? `Not accepted: ${t.problem}.` : t.click === false ? 'Arrived, but its ad click ID is wrong or too old.'
+  : t.click ? 'Arrived, with a working ad click ID.' : 'Arrived, without an ad click ID. That is normal if you didn’t come from an ad.';
 export type LibraryAd = { campaignId: string; sponsor: string; verified: boolean; running: boolean; startAt: number | null; endAt: number | null; spendRange: string; impressionsRange: string;
   creatives: { id: string; title?: string; body?: string; media?: { url?: string; kind?: string }[] }[]; targeting: { countries: string[]; adultsOnly: boolean; interests: boolean } };
 

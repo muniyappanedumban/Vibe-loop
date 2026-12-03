@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PORTAL, ageRows, appealReady, appealText, armText, canStart, latestAppeal, mayChange, portalOn, rolesFor, verdict, type Test } from '../src/portalModel.ts';
+import { PORTAL, ageRows, appealReady, appealText, armText, canStart, latestAppeal, mayChange, movedText, movedWhy, needsWork, portalOn, refusedRows, rolesFor, verdict, type Test } from '../src/portalModel.ts';
 import { WEB_HOOKS } from '../src/configHooks.ts';
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 test('each part is OFF unless its own switch is exactly true, and is in the switch table', () => {
@@ -29,4 +29,12 @@ test('the parts are on the right pages', () => {
 test('the app installs page reads the server\'s own field (appInstalls) and never turns a hidden number into 0', async () => {
   const s = (await import('node:fs')).readFileSync('src/extra.tsx', 'utf8'); assert.match(s, /const f = d\.appInstalls;/); assert.doesNotMatch(s, /(storeVisits|installs|firstOpens) \?\? 0/);
   assert.match((await import('node:fs')).readFileSync('../backend/app/routes_advertisers.py', 'utf8'), /"appInstalls": /);
+});
+test('policy centre, refunds and refused events', () => {
+  assert.deepEqual(needsWork([{ status: 'rejected' }, { status: 'active' }, { status: 'changes' }]).length, 2);
+  assert.equal(movedWhy({ kind: 'spend', campaignId: 'c', note: 'lead x1' }), ''); assert.equal(movedWhy({ kind: 'refund', campaignId: 'c', note: 'Invalid traffic' }), ': Invalid traffic'); assert.equal(movedWhy({ kind: 'topup' }), '—');
+  assert.equal(movedText('refund'), 'Refund'); assert.equal(movedText('toString'), 'toString');
+  assert.deepEqual(refusedRows({ total: null, byReason: {} }), []); assert.deepEqual(refusedRows(undefined), []);
+  assert.deepEqual(refusedRows({ total: 130, byReason: { duplicate: 50, toString: 80 } }), [['Other', 80], ['Counted already', 50]]);
+  const p = read('../src/pages.tsx'); assert.ok(p.includes('<NotCharged invalid={c.invalid} />') && p.includes('<Fresh of={c} reload={q.reload} />')); assert.match(read('../src/App.tsx'), /'policy' && appeals/);
 });
