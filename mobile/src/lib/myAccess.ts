@@ -44,9 +44,10 @@ export function canAsk(i: AccessItem, asks: AccessAsk[]): boolean {
   return !last || (last.status !== 'pending' && last.canResubmit === true);
 }
 /** 409 not_ready: what has to be in place first (vibeloop8, access_requests.py missing()). */
-const NEED: Record<string, string> = { adult: 'confirm that you are 18 or older', mobile: 'confirm your mobile number', verification: 'get the Realmark seal' };
+const NEED: Record<string, string> = { mobile: 'confirm your mobile number', verification: 'get the Realmark seal' };
 export function notReady(body: any): string | null {
   const d = body?.detail; if (d?.code !== 'not_ready' || !Array.isArray(d.missing)) return null;
+  if (d.missing.includes('adult')) return 'This is only for people 18 or older.';   // never an invitation to say so
   const w = d.missing.map((m: unknown) => (typeof m !== 'string' ? '' : m.startsWith('document:') ? `have this document accepted: ${m.slice(9).replace(/_/g, ' ')}` : NEED[m] ?? '')).filter(Boolean);
   return w.length ? `First: ${w.join('; ')}.` : 'Some checks come first.';
 }

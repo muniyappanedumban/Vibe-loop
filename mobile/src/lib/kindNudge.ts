@@ -11,7 +11,7 @@ export const kindly = (send: Send, ask: (why: string) => Promise<boolean> = askK
   try { return await send(method, path, body); }
   catch (e: any) {
     if (e?.status !== 409 || e?.body?.code !== 'kind_nudge') throw e;
-    if (!(await ask(e.message)) || !same(mine)) throw Object.assign(new Error('Not posted. You can change the words and try again.'), { status: 0, kept: true });
+    if (!(await ask(e.message)) || !same(mine)) throw Object.assign(new Error('Not posted. You can change the words and try again.'), { status: 0, kept: same(mine) });
     return send(method, path, { ...body, confirmed: true });
   }
 };

@@ -38,11 +38,11 @@ test('asking again: not while waiting, not after a final no; the newest answer c
 });
 test('campaign cost: an odd answer is not a cost; while the preview is on nothing is sent without one', () => {
   const b = { type: 'fixed', days: 14, lines: [{ code: 'a', label: 'Fee', amount: 150000, unit: 'campaign' }], taxPct: 18, tax: 27000, totalMax: 177000, paymentNeeded: 177000, refundTerms: null, taxIncluded: true };
-  assert.equal(isBill(b), true); assert.equal(lineWords(b.lines[0]), 'Fee: ₹1,500 per campaign'); for (const x of [null, {}, { ...b, totalMax: -1 }, { ...b, totalMax: 1.5 }, { ...b, lines: [{ label: 'x' }] }]) assert.equal(isBill(x), false);
+  assert.equal(isBill(b), true); assert.equal(lineWords(b.lines[0]), 'Fee: ₹1,500'); for (const x of [null, {}, { ...b, totalMax: -1 }, { ...b, totalMax: 1.5 }, { ...b, lines: [{ label: 'x' }] }]) assert.equal(isBill(x), false);
   const s = readFileSync(new URL('../src/screens/Business.tsx', import.meta.url), 'utf8'); assert.match(s, /disabled=\{busy \|\| !bill\.ready\} onPress=\{\(\) => act\('submit'\)\}/); assert.match(readFileSync(new URL('../src/components/BillPreview.tsx', import.meta.url), 'utf8'), /billPreview === true/);
 });
 test('a request that came too early says what comes first', () => {
-  assert.equal(notReady({ detail: { code: 'not_ready', missing: ['mobile', 'document:shop_licence'] } }), 'First: confirm your mobile number; have this document accepted: shop licence.'); assert.equal(notReady({ detail: 'Already waiting' }), null); assert.equal(notReady(undefined), null);
+  assert.equal(notReady({ detail: { code: 'not_ready', missing: ['mobile', 'document:shop_licence'] } }), 'First: confirm your mobile number; have this document accepted: shop licence.'); assert.equal(notReady({ detail: 'Already waiting' }), null); assert.equal(notReady(undefined), null); assert.equal(notReady({ detail: { code: 'not_ready', missing: ['adult', 'mobile'] } }), 'This is only for people 18 or older.');
 });
 test('campaign cost words: GST inside the price, and what an app campaign is billed on', () => {
   const b: any = { type: 'cpi', days: 1, lines: [], taxPct: 18, tax: 27000, totalMax: 177000, paymentNeeded: 0, refundTerms: null, taxIncluded: true };
