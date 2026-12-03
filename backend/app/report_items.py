@@ -86,7 +86,8 @@ def remove(db: Session, i: str) -> str | None:
     k, it, x = _find(db, i)
     if not x: return None
     if it[5]: setattr(x, it[5], GONE)                # somebody else's request, list or points hang on the row
-    elif k == "brief": x.status = "removed"
+    elif k == "brief":
+        from .marketplace import take_down; take_down(db, x, "It was reported and goes against our rules")
     else:
         if k == "answer" and (q := db.get(B13.B13Question, x.question_id)) and q.best_answer_id == x.id: q.best_answer_id = None
         db.delete(x)
