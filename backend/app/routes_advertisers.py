@@ -411,8 +411,8 @@ def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Sessio
 
 @router.put("/business/campaigns/{cid}")
 def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a, c = owned_campaign(db, u, cid)
-    if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
+    a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
+    if not c or c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
     validate_campaign(db, a, b)
     t = ZN.clean(dict(b.targeting or {}))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
@@ -803,7 +803,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
         if k in live: raise HTTPException(409, f"{k} comes from the price book ({live[k]}) while that line is live; change it there")
     ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
               "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
-    for k in ("ctrPrior", "viewPrior"):
+    for k in ("ctrPrior", "viewPrior", "outcomeRate"):
         if k in b and (not isinstance(b[k], (int, float)) or not 0 < b[k] < 1): raise HTTPException(400, f"{k} must be between 0 and 1")
     for k, v in b.items():
         if k in ranges:
@@ -811,7 +811,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
         elif k == "placements":
             if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
-        elif k in ("ctrPrior", "viewPrior"):
+        elif k in ("ctrPrior", "viewPrior", "outcomeRate"):
             pass
         elif k == "radius":  # {enabled, minKm, maxKm}: point + radius targeting (owner 28 Nov)
             if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")

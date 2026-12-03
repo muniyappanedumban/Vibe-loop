@@ -69,7 +69,7 @@ def resume(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     for c in db.scalars(select(A.Campaign).where(A.Campaign.id.in_(s.get("pausedCampaigns") or []), A.Campaign.status == "paused").order_by(A.Campaign.id).with_for_update().execution_options(populate_existing=True)).all():
         if HOLD.kept(db, c.id).get("by") not in (None, "reach"): continue      # paused by somebody else since: theirs
         if HOLD.off(db, c.advertiser_id): HOLD.pause(db, c, "suspension"); continue
-        c.status = "active"; HOLD.forget(db, c); n += 1
+        c.status = "pending" if HOLD.kept(db, c.id).get("from") == "pending" else "active"; HOLD.forget(db, c); n += 1      # staff changed its words meanwhile: reviewed first
     _save(db, {"stopped": False, "resumedAt": M.now_ms(), "by": a.handle, "last": s})
     audit(db, a.handle, "reach.resume", f"resumed {n}; promotions stay killed until unkill"); db.commit()
     return {"stopped": False, "resumedCampaigns": n, "promotionsKilled": bool(PS.settings(db)["killedAt"])}
