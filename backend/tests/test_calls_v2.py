@@ -42,6 +42,7 @@ def test_hold_follows_its_switch_and_can_always_be_let_go(client, riya, admin):
             if on: assert recv_until(ws, "call.state")["state"] == {"held": True}
             else: assert recv_until(rws, "error")["code"] == "disabled"
             rws.send_json({"type": "call.state", "callId": cid, "state": {"held": False}}); assert recv_until(ws, "call.state")["state"] == {"held": False}
+            ws.send_json({"type": "call.state", "callId": cid, "state": {"ask": True}}); assert recv_until(rws, "call.state")["state"] == {"ask": True}      # "are you still on hold?", after a lost connection
             rws.send_json({"type": "call.end", "callId": cid}); recv_until(ws, "call.end")
 
 

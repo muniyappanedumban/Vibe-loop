@@ -44,7 +44,7 @@ async function capBitrate(sender: any, maxBitrate: number) {
   try { const prm = sender?.getParameters?.(); if (!prm) return; if (!prm.encodings?.length) prm.encodings = [{}]; prm.encodings.forEach((e: any) => { e.maxBitrate = maxBitrate; }); await sender.setParameters(prm); } catch { /* not supported on this platform */ }
 }
 type CallState = 'idle' | 'calling' | 'ringing' | 'incoming' | 'connected' | 'reconnecting' | 'ended';
-type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; held?: boolean };
+type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; held?: boolean; ask?: boolean };
 const GIVE_UP_MS = 30_000;  // network gone this long → the call ends
 /** Speaker vs earpiece (Android routes through expo-audio; iOS follows the system route). */
 async function routeAudio(speaker: boolean) {
@@ -62,7 +62,7 @@ export function CallScreen({ navigation, route }: any) {
   const setState = (x: CallState) => { stateRef.current = x; setStateRaw(x); };
   const onCall = state !== 'idle' && state !== 'ended'; useEffect(() => (onCall ? holdCall() : undefined), [onCall]);   // ringing until it ends, even with another screen on top
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
-  const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({}); const [held, setHeld] = useState(false); const canHold = useFeature('callHold') && v2;
+  const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({}); const [held, setHeld] = useState(false); const heldRef = useRef(false); heldRef.current = held; const canHold = useConfig(c => (c.cfg.features as any).callHold === true) && v2;
   const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
   const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const myIce = useRef(holdUntilAnswered<any>(c => rtSend({ type: 'call.ice', callId: callId.current, candidate: c }), !isCaller)); const stream = useRef<any>(null);
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
@@ -125,7 +125,7 @@ export function CallScreen({ navigation, route }: any) {
       onEvent('call.reoffer', async ev => { if (!mine(ev) || !pc.current) return;  // callee side of an ICE restart
         try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),
       onEvent('call.reanswer', async ev => { if (!mine(ev) || !pc.current) return; try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); } catch {} }),
-      onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.reconnecting && isCaller) restart(); }),
+      onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.ask) tell({ held: heldRef.current }); if (ev.state?.reconnecting && isCaller) restart(); }),
       onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); end(false); } }),
       onEvent('call.end', ev => { if (mine(ev)) end(false); }),
       onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
@@ -155,10 +155,10 @@ export function CallScreen({ navigation, route }: any) {
     }, 3000);
     return () => clearInterval(t);
   }, [live]);
-  const onHold = held || !!peerSt.held;   // also after a reconnect: a new remote stream is held again
+  const onHold = held || !!peerSt.held; const everHeld = useRef(false); if (onHold) everHeld.current = true;   // also after a reconnect: a new remote stream is held again
   useEffect(() => { const of = (s: any, k: 'getAudioTracks' | 'getVideoTracks') => s?.[k]?.() ?? [];
     applyHold({ held: onHold, muted, camOff }, { mic: of(local, 'getAudioTracks'), cam: of(local, 'getVideoTracks') }, [...of(remote, 'getAudioTracks'), ...of(remote, 'getVideoTracks')]); }, [onHold, muted, camOff, local, remote]);
-  useEffect(() => { if (rt === 'live' && live && (canHold || held)) tell({ held }); }, [rt]);   // a hold or its end may have been lost with the connection
+  useEffect(() => { if (rt === 'live' && live && (canHold || everHeld.current)) { tell({ held }); tell({ ask: true }); } }, [rt]);   // a hold or its end, on either side, may have been lost with the connection
   const toggleHold = () => { setHeld(!held); tell({ held: !held }); };
   const toggleMute = () => { setMuted(!muted); if (v2) tell({ muted: !muted }); };
   const toggleCam = () => { setCamOff(!camOff); if (v2) tell({ camOff: !camOff }); };
