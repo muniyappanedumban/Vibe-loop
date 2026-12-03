@@ -3319,7 +3319,7 @@ function SpeakUpPage() {
         <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
       <LegalOrderForm onDone={q.reload} />
-      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
+      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 7 days · content-removal requests within 36 h · intimate or morphed imagery within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">

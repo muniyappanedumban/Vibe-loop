@@ -4,8 +4,8 @@
   * Admin IP allow-list: security.adminIpAllow (comma-separated IPs / CIDRs; empty = any). The owner is never locked out —
     the owner is exempt, so a bad list can always be fixed.
   * Scope per staff member (kv ns "staff_scope", key = user id): {modules: [hush|glow], zones: [state codes]}. Module scope is
-    enforced from the admin path (routes tagged hush/glow below, plus ?module=); zone scope is exposed via staff_zones() for
-    region-aware routes and enforced when a request names ?zone= / ?state=. Unscoped staff see everything their role allows.
+    enforced from the admin path (routes tagged hush/glow below, plus ?module=); zone scope is enforced when a request names ?zone= / ?state=
+    or a person ({uid} in the path, ?user= / ?userId=), and filters the member and report lists (staff_zones). Unscoped staff see everything their role allows.
   * Break-glass (emergency access): a security_admin with 2FA can grant themselves full staff permissions for ≤ 60 minutes
     with a reason. The owner and every security admin are notified; it is audited and expires on its own; it can be ended early.
   * Private content: no role, including break-glass, has a permission that reads end-to-end encrypted messages — the server
@@ -73,6 +73,15 @@ def staff_zones(db: Session, u: M.User) -> list[str] | None:
     if u.role == "owner": return None
     z = scope(db, u.id)["zones"]; return z or None
 
+def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
+    """A person whose state is another one, or isn't known, is outside. Nobody there: the route says so itself."""
+    t = db.get(M.User, uid); return bool(t and (t.state or "").upper() not in zones)
+
+def report_in_zones(zones: list[str]):
+    """Reports about a person, or a post by a person, in these zones. Any other target has no known place and is left to staff without a limit."""
+    near = select(M.User.id).where(M.User.state.in_(zones))
+    return M.Report.target.in_(near) | M.Report.target.in_(select(M.Post.id).where(M.Post.author_id.in_(near)))
+
 def _module_of(path: str, query_module: str | None) -> str | None:
     if query_module in ("hush", "glow"): return query_module
     if path.startswith(HUSH_PATHS): return "hush"
@@ -104,6 +113,9 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     if sc["modules"] and mod and mod not in sc["modules"]: raise HTTPException(403, f"Your admin access doesn't cover {mod.capitalize()}")
     z = request.query_params.get("zone") or request.query_params.get("state")
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")
+    if sc["zones"]:
+        for who in {request.path_params.get("uid"), request.query_params.get("user"), request.query_params.get("userId")} - {None, "", u.id}:
+            if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")
 
 
 def break_glass_active(db: Session, u: M.User) -> bool:

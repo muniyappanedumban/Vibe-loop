@@ -14,8 +14,8 @@ export function GrievanceDesk() {
   const [mine, setMine] = useState(false); const [overdue, setOverdue] = useState(false); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null);
   const me = useApi<{ handle: string }>('/me');
   const q = useApi<Item[]>(`/admin/speakup/queue?mine=${mine}&overdue=${overdue}`);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
-  const rep = useApi<Report>(`/admin/speakup/report?month=${month}`);
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7)); const [months, setMonths] = useState(1);
+  const rep = useApi<Report>(`/admin/speakup/report?month=${month}&months=${months}`);
   const canned = useApi<{ id: string; title: string; text: string }[]>('/admin/speakup/canned');
   const [ct, setCt] = useState(''); useEffect(() => { if (canned.data) setCt(JSON.stringify(canned.data, null, 2)); }, [canned.data]);
   const go = async (key: string, fn: () => Promise<unknown>, ok: string) => { if (busy) return; setBusy(key); try { await fn(); setMsg(ok); q.reload(); canned.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(null); } };
@@ -34,7 +34,7 @@ export function GrievanceDesk() {
                 <td>{t.assignee ?? '—'}</td>
                 <td>{me.data && t.assignee !== me.data.handle ? <button className="btn sm ghost" disabled={busy !== null} aria-busy={busy === t.id} onClick={() => go(t.id, () => api(`/admin/speakup/${t.id}/assign`, { method: 'POST', body: { handle: me.data!.handle } }), `${t.code} assigned to you`)}>{busy === t.id ? 'Taking…' : 'Take'}</button> : null}</td></tr>))}</tbody></table>)}
       </Card>
-      <Card title="Monthly compliance report" extra={<input type="month" value={month} onChange={e => setMonth(e.target.value)} />}>
+      <Card title={months === 1 ? 'Monthly compliance report' : 'Six-month transparency report'} extra={<div className="row"><select aria-label="Period" value={months} onChange={e => setMonths(Number(e.target.value))}><option value={1}>One month</option><option value={6}>Six months, ending</option></select><input type="month" aria-label="Month" value={month} onChange={e => setMonth(e.target.value)} /></div>}>
         {!rep.data ? <p className="muted">{rep.error ?? 'Loading…'}</p> : (
           <table><thead><tr><th>Category</th>{keys.map(k => <th key={k}>{k}</th>)}</tr></thead>
             <tbody>{Object.entries(rep.data.byCategory).map(([c, v]) => <tr key={c}><td>{c}</td>{keys.map(k => <td key={k}>{v[k]}</td>)}</tr>)}

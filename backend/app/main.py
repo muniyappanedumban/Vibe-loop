@@ -901,6 +901,8 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
     if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, f"%{q}%"))   # R113: email exact once encrypted
+    from .staff_security import staff_zones
+    if (z := staff_zones(db, a)): s = s.where(M.User.state.in_(z))
     return [user_admin_json(u) for u in db.scalars(s)]
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
@@ -935,12 +937,17 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
 @app.get("/admin/reports")
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     from .report_target import states
-    rows = db.scalars(select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit))).all(); st = states(db, [r.target for r in rows])
+    from .staff_security import report_in_zones, staff_zones
+    s = select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit))
+    if (z := staff_zones(db, a)): s = s.where(report_in_zones(z))
+    rows = db.scalars(s).all(); st = states(db, [r.target for r in rows])
     return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "targetState": st[r.target], "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in rows]
 @app.patch("/admin/reports/{rid}")
 def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     r = db.get(M.Report, rid)
     if not r: raise HTTPException(404, "Not found")
+    from .staff_security import report_in_zones, staff_zones
+    if (z := staff_zones(db, a)) and not db.scalar(select(M.Report.id).where(M.Report.id == rid, report_in_zones(z))): raise HTTPException(403, "Your admin access doesn't cover this report")
     if b.get("status") not in ("approved", "removed", "escalated"): raise HTTPException(400, "Status must be approved/removed/escalated")
     if not b.get("reasonCode") or not isinstance(b["reasonCode"], str) or len(b["reasonCode"]) > 20: raise HTTPException(400, "Reason code required (≤20 chars)")
     r.status, r.reason_code = b["status"], b["reasonCode"]

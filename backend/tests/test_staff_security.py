@@ -91,3 +91,22 @@ def test_r136_old_zone_rows_keep_todays_rights_when_switched_on(client, admin):
     cfg(client, admin, {**b, "features": {**(b.get("features") or {}), "staff_scopes": True}})
     assert client.get("/admin/money/settings", headers=h).status_code == 200
     assert client.get("/admin/money/orders.csv", headers=h).status_code != 403
+
+
+def test_a_zone_limit_covers_people_lists_and_reports_without_naming_a_zone(client, admin):
+    """Before, a limit counted only when the request itself said ?zone=; opening a person or a list ignored it."""
+    h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
+    with SessionLocal() as db:
+        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).limit(2).all(); a.state, b.state = "TN", "KA"; near, far = a.id, b.id
+        ra, rb, rc = M.Report(reporter_id=uid, target=near, reason="x"), M.Report(reporter_id=uid, target=far, reason="x"), M.Report(reporter_id=uid, target="somewhere", reason="x")
+        db.add_all([ra, rb, rc]); db.flush(); ids = [ra.id, rb.id, rc.id]
+        db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
+    seen = {u["id"] for u in client.get("/admin/users", headers=h).json()}
+    assert near in seen and far not in seen
+    assert client.get(f"/admin/users/{near}/security", headers=h).status_code != 403
+    assert "state" in client.get(f"/admin/users/{far}/security", headers=h).json()["detail"]
+    assert {r["id"] for r in client.get("/admin/reports", headers=h).json()} & set(ids) == {ids[0]}
+    assert client.patch(f"/admin/reports/{ids[1]}", headers=h, json={"status": "approved", "reasonCode": "ok"}).status_code == 403
+    assert {near, far} <= {u["id"] for u in client.get("/admin/users", headers=admin).json()}      # the owner is never limited
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()
+    assert far in {u["id"] for u in client.get("/admin/users", headers=h).json()}      # no limit: as before

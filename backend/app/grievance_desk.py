@@ -1,7 +1,8 @@
 """ADMIN-8 grievance/support desk extras on top of Speak Up (support perm, audited; no new tables).
   POST /admin/speakup/{tid}/assign     {handle|null}  assign to a staff member (kept in the ticket history)
   GET  /admin/speakup/queue            open tickets with assignee + SLA, ?mine=true, ?overdue=true
-  GET  /admin/speakup/report?month=    IT Rules 2021 Rule 4(1)(d)-style monthly report (JSON, or format=csv; audited)
+  GET  /admin/speakup/report?month=&months=   IT Rules 2021 Rule 4(1)(d)-style report for a month, or for up to 6 months ending with it (the
+                                       half-yearly transparency report: counts only, nobody named). JSON, or format=csv; audited
   GET/PUT /admin/speakup/canned        canned replies [{id, title, text}] (max 50)"""
 import csv, io
 import datetime as dt
@@ -56,9 +57,10 @@ def _month(m: str) -> tuple[int, int]:
     return int(d.timestamp() * 1000), int(e.timestamp() * 1000)
 
 @router.get("/admin/speakup/report")
-def report(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), format: str = Query("json", pattern="^(json|csv)$"), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+def report(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), format: str = Query("json", pattern="^(json|csv)$"), months: int = Query(1, ge=1, le=6), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
     from .routes_speakup import sla
     s, e = _month(month); cats: dict = {}
+    if months > 1: y, m = divmod(int(month[:4]) * 12 + int(month[5:]) - months, 12); s = _month(f"{y:04d}-{m + 1:02d}")[0]
     for t in db.scalars(select(M.Ticket).where(M.Ticket.at >= s, M.Ticket.at < e).execution_options(yield_per=1000)):   # R80: streamed, not all in memory
         x = sla(t); c = cats.setdefault(t.category, {"received": 0, "acknowledgedInTime": 0, "resolved": 0, "resolvedInTime": 0, "actioned": 0, "pending": 0})
         c["received"] += 1
@@ -69,13 +71,13 @@ def report(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), format: str = Quer
         else: c["pending"] += 1
         if any(h.get("action") for h in t.history or []): c["actioned"] += 1
     tot = {k: sum(c[k] for c in cats.values()) for k in ("received", "acknowledgedInTime", "resolved", "resolvedInTime", "actioned", "pending")}
-    audit(db, a.handle, "speakup.report", f"{month} {format}"); db.commit()
+    audit(db, a.handle, "speakup.report", f"{month} {months}m {format}"); db.commit()
     if format == "csv":
         b = io.StringIO(); w = csv.writer(b); keys = list(tot); w.writerow(["category", *keys])
         for k, c in sorted(cats.items()): w.writerow([k, *(c[x] for x in keys)])
         w.writerow(["TOTAL", *(tot[x] for x in keys)])
         return Response(b.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="grievance-report-{month}.csv"'})
-    return {"month": month, "byCategory": cats, "totals": tot,
+    return {"month": month, "months": months, "byCategory": cats, "totals": tot,
             "note": "Counts of complaints received and actioned in the month (IT Rules 2021, Rule 4(1)(d) monthly compliance report)."}
 
 class Canned(BaseModel):

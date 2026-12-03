@@ -10,15 +10,15 @@ def _age(tid: str, hours: float):
 
 def test_grievance_sla_windows(client, riya):
     g = client.post("/speakup", headers=riya, json={"category": "grievance", "details": "My post was removed without reason"}).json()
-    s = g["sla"]; assert s["windowHours"] == 15 * 24 and s["ackDueAt"] - s["resolveDueAt"] == 24 * HOUR - 15 * 24 * HOUR
+    s = g["sla"]; assert s["windowHours"] == 7 * 24 and s["ackDueAt"] - s["resolveDueAt"] == 24 * HOUR - 7 * 24 * HOUR
     assert s["ackAt"] is None and not s["ackOverdue"] and not s["resolveOverdue"] and "sos" not in g and g["priority"] == "normal"
     ii = client.post("/speakup", headers=riya, json={"category": "intimate_imagery", "targetType": "post", "targetId": "p5", "details": "morphed photo of me"}).json()
     assert ii["priority"] == "urgent" and ii["sla"]["windowHours"] == 2 and "sos" not in ii  # urgent, but SOS only when asked for
     rm = client.post("/speakup", headers=riya, json={"category": "harassment", "targetType": "post", "targetId": "p5", "details": "abusive"}).json()
-    assert rm["sla"]["windowHours"] == 72
+    assert rm["sla"]["windowHours"] == 36
     gen = client.post("/speakup", headers=riya, json={"category": "harassment", "details": "general"}).json()
-    assert gen["sla"]["windowHours"] == 15 * 24  # no target → not a removal request
-    assert client.get("/speakup/mine", headers=riya).json()[0]["sla"]["windowHours"] in (24, 72, 360)
+    assert gen["sla"]["windowHours"] == 7 * 24  # no target → not a removal request
+    assert client.get("/speakup/mine", headers=riya).json()[0]["sla"]["windowHours"] in (24, 36, 168)
 
 def test_overdue_queue_and_ack(client, admin, riya):
     t = client.post("/speakup", headers=riya, json={"category": "grievance", "details": "No reply to my appeal"}).json()
@@ -39,7 +39,7 @@ def test_overdue_queue_and_ack(client, admin, riya):
 
 def test_grievance_officer_page(client, admin):
     r = client.get("/speakup/grievance-officer").json()  # public, no sign-in
-    assert r["configured"] is False and r["ackHours"] == 24 and r["resolveDays"] == 15 and r["removalHours"] == 72 and r["intimateImageryHours"] == 2
+    assert r["configured"] is False and r["ackHours"] == 24 and r["resolveDays"] == 7 and r["removalHours"] == 36 and r["intimateImageryHours"] == 2
     body = {"slug": "grievance-officer", "module": "both", "kind": "page", "title": "Grievance Officer", "summary": "Who handles complaints",
             "body": "Write to our Grievance Officer.", "itemsKind": "contacts", "items": [{"label": "Email", "value": "grievance@example.com", "type": "email"}]}
     assert client.post("/admin/pages", headers=admin, json=body).status_code in (200, 201)

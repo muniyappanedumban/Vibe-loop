@@ -44,3 +44,11 @@ def test_rate_resolved_ticket(client, admin, riya):
     assert r["rating"]["stars"] == 4 and r["sla"]["ackAt"] == before["ackAt"] and r["sla"]["resolvedAt"] == before["resolvedAt"]
     from tests.test_v2 import u
     assert client.post(f"/speakup/{t['id']}/rate", headers=u(client, "u1"), json={"stars": 1}).status_code == 404
+
+
+def test_the_half_yearly_report_covers_six_months(client, admin, riya):
+    t = client.post("/speakup", headers=riya, json={"category": "grievance", "details": "Half-year report check"}).json()
+    with SessionLocal() as db: db.get(M.Ticket, t["id"]).at = int(dt.datetime(2031, 11, 5, tzinfo=dt.timezone.utc).timestamp() * 1000); db.commit()
+    n = lambda **q: client.get("/admin/speakup/report", headers=admin, params=q).json()["totals"]["received"]
+    assert n(month="2032-04") == 0 and n(month="2032-04", months=6) == 1 and n(month="2032-05", months=6) == 0      # November to April, across a year end
+    assert client.get("/admin/speakup/report", headers=admin, params={"month": "2032-04", "months": 7}).status_code == 422
