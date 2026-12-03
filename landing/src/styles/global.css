@@ -185,7 +185,7 @@ a.card:focus-visible { box-shadow: var(--ring); border-radius: var(--r-lg); }
 /* ---------- spotlight ---------- */
 .spot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-7); align-items: center; }
 @media (min-width: 900px) { .spot { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-8); } .spot--flip .spot__media { order: 2; } }
-.spot__media { display: flex; justify-content: center; gap: var(--s-4); position: relative; padding: var(--s-6) var(--s-4); border-radius: var(--r-xl); background: radial-gradient(120% 80% at 50% 0%, var(--spot-tint, rgb(91 76 245 / 0.18)), transparent 70%), var(--surface); border: 1px solid var(--line); overflow: hidden; }
+.spot__media { display: flex; justify-content: center; align-items: flex-start; gap: var(--s-4); position: relative; padding: var(--s-6) var(--s-4); border-radius: var(--r-xl); background: radial-gradient(120% 80% at 50% 0%, var(--spot-tint, rgb(91 76 245 / 0.18)), transparent 70%), var(--surface); border: 1px solid var(--line); overflow: hidden; }
 .spot__media .phone { width: min(64vw, 240px); }
 .spot__media .phone + .phone { display: none; }
 @media (min-width: 560px) { .spot__media .phone + .phone { display: block; margin-top: var(--s-7); } .spot__media .phone { width: 210px; } }
