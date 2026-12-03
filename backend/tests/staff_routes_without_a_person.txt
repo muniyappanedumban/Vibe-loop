@@ -92,6 +92,7 @@
 /admin/compare/offers/{pid}/{partner}/hidden
 /admin/compare/partners/{pid}
 /admin/compare/products/{pid}/hidden
+/admin/competitions/{cid}
 /admin/competitions/{cid}/matches/{mid}/decide
 /admin/competitions/{cid}/{action}
 /admin/config/{layer_key}
@@ -179,6 +180,7 @@
 /admin/r78/rewards/{rid}
 /admin/ranking/rollback/{version}
 /admin/render/{pid}/retry
+/admin/moods/reports/{rid}
 /admin/reports/{rid}
 /admin/reviews/{rid}
 /admin/rights/assets/{aid}
