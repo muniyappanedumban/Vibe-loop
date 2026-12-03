@@ -158,7 +158,9 @@ async function serveStatic(req, res, cfg) {
   const abs = join(cfg.dist, rel);
   if (!abs.startsWith(cfg.dist)) { res.writeHead(400); return res.end(); }
   // Trailing-slash URLs redirect to the canonical form (/about/ → /about).
-  if (rel.length > 1 && rel.endsWith('/')) { res.writeHead(301, { Location: rel.slice(0, -1) + url.search }); return res.end(); }
+  if (rel.length > 1 && rel.endsWith('/')) {      // the address as it was sent, behind exactly one slash: "/%5Cevil.example/" must never become "/\\evil.example", which a browser reads as another site
+    res.writeHead(301, { Location: '/' + url.pathname.replace(/^[/\\]+|(\/|%2f)+$/gi, '') + url.search }); return res.end();
+  }
   let file = await loadFile(abs) || await loadFile(join(abs, 'index.html'));
   let status = 200;
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }
