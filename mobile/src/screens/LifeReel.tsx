@@ -10,6 +10,7 @@ import { C, S, T, VIVID } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Toggle, Segmented, Avatar, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { CountUp, FadeInUp, useReduceMotion, SkeletonCard } from '../lib/motion';
+import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
 import { mayGoPlain } from '../chat/sealGate';
 import { useChat, chat } from '../chat/useChat';
@@ -101,7 +102,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
           </LinearGradient>))}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>{cards.map((c, k) => <View key={c.key} style={{ width: k === i ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === i ? C.lime : C.line }} />)}</View>
-      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LifeReel.swipe", "Swipe ·")} {i + 1} {$t("app.screens.LifeReel.of", "of")} {cards.length}</Text>
+      <Ev motionKey="glow.lifereel_chapters" kind="pop" trigger={i}><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LifeReel.swipe", "Swipe ·")} {i + 1} {$t("app.screens.LifeReel.of", "of")} {cards.length}</Text></Ev>
     </View>
   );
 }
@@ -125,7 +126,7 @@ export function LifeReel({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.LifeReel.lifereel", "LifeReel")} sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your VibeLoop story, in cards'} />
       {!sharedId ? <Segmented options={[{ key: 'all', label: 'All time' }, { key: 'year', label: 'This year' }, { key: 'month', label: 'This month' }]} value={period} onChange={setPeriod} style={{ marginBottom: S.md }} /> : null}
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard /> : <Story d={d} hush={hush} />}
+      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
       {d && !sharedId ? (<>
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} sub={$t("app.screens.LifeReel.messages_calls_and_minutes_never_content", "Messages, calls and minutes — never content. Off unless you turn it on.")} right={<Toggle value={hush} onChange={setHush} label={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} />} />
@@ -144,7 +145,7 @@ export function LifeReel({ navigation, route }: any) {
           <Segmented options={[{ key: 'friends', label: 'My friends' }, { key: 'link', label: 'Anyone with the link' }]} value={aud} onChange={setAud} />
           <Btn title={busy ? 'Sharing…' : shared ? 'Share again' : 'Create share'} icon="link" disabled={busy || !sections.length} style={{ marginTop: 12 }} onPress={share} />
           {shared ? (<>
-            <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.LifeReel.shared_for_90_days", "Shared for 90 days ·")} {aud === 'link' ? 'anyone signed in with the link can open it' : 'your friends can open it'}.</Text>
+            <Ev motionKey="glow.lifereel_share" kind="pop"><Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.LifeReel.shared_for_90_days", "Shared for 90 days ·")} {aud === 'link' ? 'anyone signed in with the link can open it' : 'your friends can open it'}.</Text></Ev>
             <Text style={[T.tiny, { marginTop: 12, marginBottom: 4 }]}>{$t("app.screens.LifeReel.send_to_a_friend", "SEND TO A FRIEND")}</Text>
             <HushLockInline>
             {convs.filter(c => shown(c.id) && !c.request).slice(0, 8).map(c => <Row key={c.id} icon="chat" title={c.title} onPress={() => send(c.id)} right={<Icon name="send" size={16} color={C.violet} />} />)}
