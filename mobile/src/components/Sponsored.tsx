@@ -2,6 +2,7 @@ import { t as $t } from '../lib/config';
 import { Seals } from './Seals';
 import { AudioPlayer } from './AudioPlayer';
 import { adAreaQuery } from '../lib/adArea';
+import { adButton } from '../lib/adButton';
 // #74 In-app ad surfaces — Glow only. Sponsored cards for the feed and explore, a full-screen sponsored page for Flicks
 // and Blinks. Every ad shows a clear "Sponsored" label with Why this ad · Hide · Report. Events go to the server with the
 // sealed delivery token: impression on show, view after ≥2 s on screen, click on the call to action.
@@ -13,7 +14,7 @@ import { sendReport, reportWords, ReportState } from '../lib/report';
 import { useFocus } from '../lib/focusView';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, useWindowDimensions } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AdEvent, AdSeen, onScreen } from '../lib/adSeen';
 import { VideoClip } from './VideoClip';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -22,6 +23,9 @@ import { CC } from '../chat/theme';   // Hush rows use the Hush palette
 import { Card, Btn, Tag } from './UI';
 import { Icon } from './Icon';
 import { call, online, useSession } from '../lib/api';
+import { useConfig } from '../lib/config';
+import { same, scope } from '../lib/accountScope';
+import { joinResult } from '../lib/publicGroups';
 import { useMoney } from '../screens/Money2';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
@@ -60,6 +64,32 @@ export function useAd(place: Place) {
 const adMedia = (ad: Ad | null, kind: string) => ((ad as any)?.creative?.media as { url: string; kind: string; durationSec?: number }[] | undefined)?.find(m => m.kind === kind);
 /** How long a full-screen ad stays before the next Blink: a video may finish (plus time to load), a picture has 6 s. */
 export const adStay = (ad: Ad | null) => { const v = adMedia(ad, 'video'); return v ? (Math.min(v.durationSec || 15, 60) + 4) * 1000 : 6000; };
+
+/** The ad's one button, with a line under it (the number, a question or what went wrong). null: no button. */
+function useAdButton(ad: Ad | null, click: () => void) {
+  const f = useConfig(s => s.cfg.features) as any; const nav = useNavigation<any>(); const b = adButton(ad, f);
+  const [busy, setBusy] = useState(false); const [sure, setSure] = useState(false); const [note, setNote] = useState<string | null>(null);
+  useEffect(() => { setSure(false); setNote(null); }, [ad]);
+  if (!b) return null;
+  const open = async (ask: () => Promise<any>) => {
+    const mine = scope(); setBusy(true); setNote(null);
+    try {
+      await sent;      // the server answers only people it knows were shown this ad
+      const r = await ask(); if (!same(mine)) return; const j = joinResult({ ...r, id: r?.convId ?? r?.id });
+      if ('asked' in j) return setNote($t("app.components.Sponsored.asked_admins", "The group's admins were asked to let you in."));
+      await require('../chat/useChat').chat.refreshConvs(); if (same(mine)) nav.navigate('ChatRoom', { id: j.open });
+    } catch (e: any) { if (same(mine)) setNote(e?.message || $t("app.components.Sponsored.did_not_open", "That didn't open. Try again.")); } finally { setBusy(false); }
+  };
+  const press = () => {
+    if (b.does === 'group' && !sure) return setSure(true);      // joining shows your name to the members: asked first
+    click(); setSure(false);
+    if (b.does === 'chat') open(() => call('POST', `/ads/creatives/${encodeURIComponent(b.id)}/chat`));
+    else if (b.does === 'group') open(() => call('POST', `/groups/${encodeURIComponent(b.id)}/join`));
+    else Linking.openURL(b.url).catch(() => {});
+  };
+  return { title: sure ? $t("app.components.Sponsored.yes_join", "Yes, join") : b.title, link: b.does === 'link', busy, press,
+    under: b.does === 'call' ? b.phone : b.does === 'group' && sure ? `${$t("app.components.Sponsored.join_group_sure", "Join this group? Its members will see you:")} ${b.group}` : note };
+}
 
 /** Reports an ad only while it is on the screen. `page`: a full-screen ad, which its list says is showing; otherwise `box` is measured. */
 function useAdEvents(ad: Ad | null, page?: boolean) {
@@ -114,7 +144,7 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 /** Feed / Explore / Control Room card. Renders nothing without an ad (or in Hush). */
 export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings' }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
-  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const menu = useState<'menu' | 'why' | null>(null);
+  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
   const snd = cr?.media?.find(m => m.kind === 'audio'); const cover = cr?.media?.find(m => m.kind === 'image');
@@ -132,7 +162,8 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings
       <View style={[{ padding: 12 }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}
-        {ad.url ? <Btn small kind="ink" title={ad.cta || 'Learn more'} icon="link" style={{ marginTop: 10 }} onPress={() => { ev.click(); Linking.openURL(ad.url!).catch(() => {}); }} /> : null}
+        {go ? <Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /> : null}
+        {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }, textAd && { color: ts.fg }]}>{go.under}</Text> : null}
       </View>
     </Card></View>
   );
@@ -140,7 +171,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings
 
 /** Full-screen sponsored page between Flicks or Blinks. `ad` comes from useAd(place) in the parent so it can decide where to insert it. */
 export function SponsoredPage({ ad, place, height, onHide, active = true }: { ad: Ad; place: 'flicks' | 'blinks'; height: number; onHide: () => void; /** the page in view: lists build the next one early */ active?: boolean }) {
-  const ev = useAdEvents(ad, active); const clip = abs(adMedia(ad, 'video')?.url); const img = abs(adMedia(ad, 'image')?.url ?? ad.mediaUrl);
+  const ev = useAdEvents(ad, active); const go = useAdButton(ad, ev.click); const clip = abs(adMedia(ad, 'video')?.url); const img = abs(adMedia(ad, 'image')?.url ?? ad.mediaUrl);
   const leave = useRef(() => {}); leave.current = () => { if (clip) ev.leave(); };
   useEffect(() => { if (active) return; const t = setTimeout(() => leave.current(), 1000); return () => clearTimeout(t); }, [active]);   // a half swipe that comes back isn't a skip
   useEffect(() => () => leave.current(), []);
@@ -155,7 +186,8 @@ export function SponsoredPage({ ad, place, height, onHide, active = true }: { ad
       <View style={{ padding: 20, paddingBottom: 120, gap: 6, backgroundColor: 'rgba(0,0,0,.35)' }}>
         {ad.title ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{ad.title}</Text> : null}
         {ad.body ? <Text style={{ color: 'rgba(255,255,255,.9)' }}>{ad.body}</Text> : null}
-        {ad.url ? <Btn small title={ad.cta || 'Learn more'} icon="link" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => { ev.click(); Linking.openURL(ad.url!).catch(() => {}); }} /> : null}
+        {go ? <Btn small title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={go.press} /> : null}
+        {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={{ color: 'rgba(255,255,255,.9)' }}>{go.under}</Text> : null}
       </View>
     </View>
   );
@@ -178,7 +210,7 @@ const st = StyleSheet.create({
 function useTeenOrUnknown() { const { useChat } = require('../chat/useChat'); return useChat((s: any) => !s.profile || !!s.profile.teen); }
 
 export function HushSponsoredRow({ place }: { place: HushPlace }) {
-  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone ? null : ad0; const ev = useAdEvents(ad); const menu = useState<'menu' | 'why' | null>(null);
+  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   const teen = useTeenOrUnknown();
   if (!ad || teen) return null;   // second layer only: the server refuses Hush ads to teens / unknown age
   const img = abs(adMedia(ad, 'image')?.url ?? ad.mediaUrl);
@@ -190,8 +222,9 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
           <Text style={hst.label}>{(ad.label || 'Sponsored').toUpperCase()} · {ad.sponsor || 'Advertiser'}</Text>
           {ad.title ? <Text style={hst.title} numberOfLines={1}>{ad.title}</Text> : null}
           {ad.body ? <Text style={hst.body} numberOfLines={2}>{ad.body}</Text> : null}
+          {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={hst.body}>{go.under}</Text> : null}
         </View>
-        {ad.url ? <Pressable onPress={() => { ev.click(); Linking.openURL(ad.url!).catch(() => {}); }} accessibilityRole="link" style={hst.cta}><Text style={hst.ctaT}>{ad.cta || 'Open'}</Text></Pressable> : null}
+        {go ? <Pressable onPress={go.press} disabled={go.busy} accessibilityRole={go.link ? 'link' : 'button'} style={hst.cta}><Text style={hst.ctaT}>{go.link && !ad.cta ? 'Open' : go.title}</Text></Pressable> : null}
         <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} pal={CC} />
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} pal={CC} />
