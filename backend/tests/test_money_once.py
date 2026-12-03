@@ -130,3 +130,13 @@ def test_what_expires_is_the_credit_that_expired(client):
         W.post(db, "u4", "credit", 100, "stays", "t", "mo_credit_1"); W.post(db, "u4", "credit", 50, "ends", "t", "mo_credit_2", expires_at=M.now_ms() - 1)
         assert W.expire_due(db, "u4") == 50 and W.expire_due(db, "u4") == 0
         assert [(r.reason, n) for r, n in W._unspent_credits(db, "u4")] == [("stays", 100)]
+
+def test_backfill_books_nothing_that_is_booked(client, admin, topup):
+    """A paid lead and a refunded outcome, as lead_billing.charge and ad_outcomes._refund book them."""
+    from app import journal as J
+    aid, _ = topup
+    with SessionLocal() as db:
+        db.add(A.AdWalletEntry(advertiser_id=aid, kind="spend", amount=-500, idem="lead:mo1")); db.add(A.AdWalletEntry(advertiser_id=aid, kind="refund", amount=300, idem="refund:mo2"))
+        J.post(db, "lead_spend", [("advertiser_wallet", aid, 500), ("revenue_ads", None, -500)], idem="lead:mo1")
+        J.on_ad_refund(db, aid, 300, "refund:mo2", "c", "test"); db.commit()
+    n = client.post("/admin/journal/backfill", headers=admin).json(); assert n["adSpend"] == 0 and n["adRefunds"] == 0
