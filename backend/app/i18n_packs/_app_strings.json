@@ -4409,5 +4409,7 @@
  "app.screens.games16.Volleyball.somebody": "Somebody",
  "app.screens.games16.Volleyball.other_side": "The other side",
  "app.screens.games16.Volleyball.partner_has_it": "Your partner has this one.",
- "app.components.FindPlayer.find_3": "Find 3 players"
+ "app.components.FindPlayer.find_3": "Find 3 players",
+ "app.screens.games16.Volleyball.two_phones": "2 phones",
+ "app.screens.games16.Volleyball.four_phones": "4 phones"
 }

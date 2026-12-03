@@ -193,7 +193,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
 
 @router.delete("/games/match/{game}")
 def unmatch(game: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    db.query(M.KV).filter(M.KV.ns == QNS, M.KV.key == u.id).delete(synchronize_session=False); db.commit()
+    db.query(M.KV).filter(M.KV.ns == QNS, M.KV.key == u.id, M.KV.value["game"].as_string() == game).delete(synchronize_session=False); db.commit()   # a search for another game started meanwhile goes on
     return {"status": "left"}
 
 

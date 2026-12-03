@@ -46,7 +46,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.5;
   const [s, setS] = useState<VB>(() => vbNew(Math.floor(Math.random() * 1e6)));
-  const [party, setParty] = useState(false);
+  const [party, setParty] = useState(false); const [quad, setQuad] = useState(false); const finding = useConfig(x => (x.cfg.features as any).gameMatch === true);
   const cur = useRef(s); cur.current = s; const dir = useRef({ move: 0, fwd: 0 }); const raf = useRef<number | null>(null); const last = useRef(Date.now());
   const live = useLiveGame<VB>(matchId, on, navigation, pick, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
   useEffect(() => {
@@ -68,7 +68,10 @@ export function GameVolleyball({ route, navigation }: any = {}) {
   const notice = live.notice(four ? $t("app.screens.games16.Volleyball.other_side", "The other side") : other);
   if (notice) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={somebody} navigation={navigation} route={route} /></Screen>;
   return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><View testID="game-volleyball">
-    {!matchId && navigation ? <><FindPlayer game="volleyball" navigation={navigation} /><FindPlayer game="volleyball4" navigation={navigation} /></> : null}
+    {!matchId && navigation && finding ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
+      <Btn small kind={quad ? 'ghost' : 'prism'} title={$t("app.screens.games16.Volleyball.two_phones", "2 phones")} onPress={() => setQuad(false)} /><Btn small kind={quad ? 'prism' : 'ghost'} title={$t("app.screens.games16.Volleyball.four_phones", "4 phones")} onPress={() => setQuad(true)} />
+    </View> : null}
+    {matchId || !navigation ? null : quad ? <FindPlayer game="volleyball4" key="4" navigation={navigation} /> : <FindPlayer game="volleyball" key="2" navigation={navigation} />}
     {matchId ? <GamePlayers other={other} route={route} four={four} /> : null}
     {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${somebody} isn't answering. The game goes on when they're back.`}</Text> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[four ? `${myName} & ${four[0].name}` : `${myName} + teammate`, 0, KIT[0]], [other, 1, KIT[2]]].map(([n, i, col]) =>
