@@ -36,7 +36,7 @@ def test_off_by_default(client, riya):
     with SessionLocal() as db: assert C.run_once(db) == 0
 
 def test_found_by_colour_and_only_what_one_may_see(client, riya, on):
-    post("p_red", "red"); post("p_blue", "blue"); post("p_hid", "red", hidden=True); post("p_blk", "red", author_id="u2"); post("p_me", "red", author_id="u3", audience="private")
+    post("p_red", "red"); post("p_blue", "blue"); post("p_hid", "red", hidden=True); post("p_blk", "red", author_id="u2"); post("p_me", "red", author_id="u3", audience="quiet"); post("p_circ", "red", author_id="u3", audience="circle")
     with SessionLocal() as db: db.add(M.Edge(user_id="u2", kind="block", target="usr_riya")); db.commit()
     assert ids(find(client, riya)) == ["p_red"] and ids(find(client, riya, "blue")) == ["p_blue"] and find(client, riya, "grey").status_code == 422
 
@@ -50,8 +50,9 @@ def test_pages(client, riya, on, monkeypatch):
     assert got == [f"p_c{i}" for i in range(5)]
 
 @pytest.mark.skipif(not R.FFMPEG, reason="needs FFmpeg")
-def test_the_job_reads_the_photo_once(client, on, monkeypatch, tmp_path):
-    f = tmp_path / "a.png"; subprocess.run([R.FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=0x1E5ADC:s=64x64", "-frames:v", "1", str(f)], check=True)
+def test_the_job_reads_the_photo_once(client, on, monkeypatch):
+    import pathlib, tempfile
+    f = pathlib.Path(tempfile.mkdtemp()) / "a.png"; subprocess.run([R.FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=0x1E5ADC:s=64x64", "-frames:v", "1", str(f)], check=True)
     monkeypatch.setattr(R, "path_of", lambda url: str(f) if "p_new" in url else None); monkeypatch.setattr(R, "release", lambda p: None)
     post("p_new"); post("p_gone"); post("p_circle", audience="circle")
     with SessionLocal() as db:
