@@ -38,7 +38,7 @@ GIVEN = {
     "hoodrsvp": (["*:{u}"], some("a")), "helpVotes": (["*:{u}"], some("helpful")), "loopx": (["note:*:{u}"], some("text", "at")),
     "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*"], _own),
     "assistantConv": (["=user"], some("module", "lang", "at", "messages")), "enq": (["=from"], some("brand", "email", "budget", "message", "status", "at")),
-    "org_enquiry": (["=from"], some("subject", "message", "topic", "contact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "biz_update": (["=by"], some("kind", "text", "until", "at")),
+    "org_enquiry": (["=from"], some("subject", "message", "topic", "contact", "status", "at")), "store_revoked": (["*:{u}"], some("reason", "at")), "biz_page": (["=owner"], some("on", "about")), "biz_update": (["=by"], some("kind", "text", "until", "at")),
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }
 # Not given, and why.
