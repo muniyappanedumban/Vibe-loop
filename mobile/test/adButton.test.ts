@@ -17,6 +17,11 @@ test('Message us and Join group: by the ad\'s format, and a group only while pub
   const g = { url: null, creative: { id: 'cr2', format: 'group_invite', group: { id: 'cv1', title: 'Chess' } } };
   assert.deepEqual(adButton(g, ON), { does: 'group', title: 'Join group', id: 'cv1', group: 'Chess' }); assert.equal(adButton(g, {}), null);
 });
+test('a lead-form ad opens its form only while the switch is ON; otherwise its page', () => {
+  const lead = ad(null, { cta: 'Sign up', creative: { id: 'cr3', format: 'lead_form', leadForm: { fields: ['name'], privacyUrl: 'https://x.in/p' } } });
+  assert.deepEqual(adButton(lead, { adLeadForm: true }), { does: 'form', title: 'Sign up', form: { id: 'cr3', fields: ['name'], privacyUrl: 'https://x.in/p' } });
+  assert.equal(adButton(lead, {})?.does, 'link'); assert.equal(adButton(ad(null), { adLeadForm: true })?.does, 'link');
+});
 test('every ad place uses the one button; joining is asked first', () => {
   const s = readFileSync(new URL('../src/components/Sponsored.tsx', import.meta.url), 'utf8');
   assert.equal((s.match(/useAdButton\(ad, ev\.click\)/g) ?? []).length, 3); assert.equal((s.match(/Linking\.openURL/g) ?? []).length, 1); assert.match(s, /b\.does === 'group' && !sure\) return setSure\(true\)/);

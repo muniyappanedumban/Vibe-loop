@@ -22,6 +22,9 @@ import { C, S, T } from '../theme/tokens';
 import { CC } from '../chat/theme';   // Hush rows use the Hush palette
 import { Card, Btn, Tag } from './UI';
 import { Icon } from './Icon';
+import { AdLeadForm } from './AdLeadForm';
+import { AdCards, AdEventLine } from './AdCards';
+import { adCards } from '../lib/adCards';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { same, scope } from '../lib/accountScope';
@@ -68,8 +71,8 @@ export const adStay = (ad: Ad | null) => { const v = adMedia(ad, 'video'); retur
 /** The ad's one button, with a line under it (the number, a question or what went wrong). null: no button. */
 function useAdButton(ad: Ad | null, click: () => void) {
   const f = useConfig(s => s.cfg.features) as any; const nav = useNavigation<any>(); const b = adButton(ad, f);
-  const [busy, setBusy] = useState(false); const [sure, setSure] = useState(false); const [note, setNote] = useState<string | null>(null);
-  useEffect(() => { setSure(false); setNote(null); }, [ad]);
+  const [busy, setBusy] = useState(false); const [sure, setSure] = useState(false); const [note, setNote] = useState<string | null>(null); const [form, setForm] = useState(false);
+  useEffect(() => { setSure(false); setNote(null); setForm(false); }, [ad]);
   if (!b) return null;
   const open = async (ask: () => Promise<any>) => {
     const mine = scope(); setBusy(true); setNote(null);
@@ -83,11 +86,12 @@ function useAdButton(ad: Ad | null, click: () => void) {
   const press = () => {
     if (b.does === 'group' && !sure) return setSure(true);      // joining shows your name to the members: asked first
     click(); setSure(false);
+    if (b.does === 'form') return setForm(true);
     if (b.does === 'chat') open(() => call('POST', `/ads/creatives/${encodeURIComponent(b.id)}/chat`));
     else if (b.does === 'group') open(() => call('POST', `/groups/${encodeURIComponent(b.id)}/join`));
     else Linking.openURL(b.url).catch(() => {});
   };
-  return { title: sure ? $t("app.components.Sponsored.yes_join", "Yes, join") : b.title, link: b.does === 'link', busy, press,
+  return { title: sure ? $t("app.components.Sponsored.yes_join", "Yes, join") : b.title, link: b.does === 'link', busy, press, form: b.does === 'form' && form ? { form: b.form, shown: () => sent, onClose: () => setForm(false) } : null,
     under: b.does === 'call' ? b.phone : b.does === 'group' && sure ? `${$t("app.components.Sponsored.join_group_sure", "Join this group? Its members will see you:")} ${b.group}` : note };
 }
 
@@ -144,9 +148,11 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 /** Feed / Explore / Control Room card. Renders nothing without an ad (or in Hush). */
 export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings' }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
+  const cards = useConfig(s => (s.cfg.features as any).adCards === true);
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
+  const many = cards ? adCards(ad as any) : null;
   const snd = cr?.media?.find(m => m.kind === 'audio'); const cover = cr?.media?.find(m => m.kind === 'image');
   const clip = abs(adMedia(ad, 'video')?.url); const img = abs(cover?.url ?? ad.mediaUrl); const textAd = cr?.format === 'text'; const ts = TEXT_LOOK[cr?.style ?? 'classic'] ?? TEXT_LOOK.classic;
   return (
@@ -157,12 +163,13 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings
         <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
-      {clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /> : null}
+      {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /> : null}
       {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}   {/* plays only on tap: AudioPlayer never autoplays */}
       <View style={[{ padding: 12 }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}
-        {go ? <Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /> : null}
+        {cards ? <AdEventLine e={(cr as any)?.event} /> : null}
+        {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /> : null}
         {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }, textAd && { color: ts.fg }]}>{go.under}</Text> : null}
       </View>
     </Card></View>
