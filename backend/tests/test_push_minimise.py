@@ -19,7 +19,7 @@ def test_hush_carries_no_text_and_no_name():
     t, b, d = P.minimise("chat", "message", "Riya Kapoor", "see you at 7, my number is 9876543210",
                          {"route": "ChatThread", "params": {"id": "cv_1", "text": "secret"}, "preview": "secret", "from": "Riya Kapoor"})
     assert b == "New message" and "7" not in t + b and d == {"route": "ChatThread", "params": {"id": "cv_1"}}      # title: what the person's settings show (hush_gate)
-    assert P.minimise("hush", "call", "Riya", "calling", {})[1] in ("Incoming call", "New message")
+    assert P.minimise("hush", "call", "Riya", "calling", {})[1] == "Missed call"
 
 
 def test_glow_says_only_what_happened_unless_previews_are_on():
@@ -52,3 +52,14 @@ def test_a_digest_never_carries_other_peoples_words_and_hush_titles_are_names_on
     t, b, _ = P.minimise("chat", "reminder", "CANARY clinic visit", "Starts soon", {}); assert (t, b) == ("VibeLoop", "You have a reminder")
     assert "CANARY" not in "".join(P.minimise("chat", "addon", "CANARY note", "x", {})[:2])
     assert P.minimise("chat", "message", "New message from Riya", "x", {})[0] == "New message from Riya"
+
+
+def test_a_call_says_it_is_a_call_and_names_nobody_when_senders_are_hidden():
+    d = {"route": "Call", "params": {"callId": "call_1"}}
+    assert P.minimise(None, "call_invite", "Riya is calling", "Incoming voice call", d) == ("Riya is calling", "Incoming call", d)
+    assert P.minimise("chat", "call", "Missed voice call from Riya", "", {})[1] == "Missed call"
+    ring = {"route": "GroupCall", "params": {"callId": "c1", "convId": "cv", "media": "video", "ring": True}}
+    assert P.minimise(None, "group_call", "Riya started a group call", "x", {**ring, "params": {**ring["params"], "title": "Family", "from": {"name": "Riya"}}})[2] == ring
+    class U: settings = {"hush": {"notif": {"senders": False}}}
+    assert P.hush_gate(None, U, "call_invite", d) == "private" and P.hush_gate(None, U, "ping", {}) == "private" and P.hush_gate(None, U, "reminder", {}) is True
+    U.settings = {"hush": {"notif": {"calls": False}}}; assert P.hush_gate(None, U, "group_call", {}) is False

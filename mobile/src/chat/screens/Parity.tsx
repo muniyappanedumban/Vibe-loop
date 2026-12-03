@@ -47,7 +47,17 @@ async function routeAudio(speaker: boolean) {
   if (Platform.OS === 'web') return;
   try { const { setAudioModeAsync } = require('expo-audio'); await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, shouldRouteThroughEarpiece: !speaker }); } catch { /* older build */ }
 }
-export function CallScreen({ navigation, route }: any) {
+/** Opened from "X is calling" on a phone that was asleep: it never got the ring, so it asks for it once the connection is there. */
+function CallWaking({ navigation, route }: any) {
+  const id = route?.params?.callId; const rt = useRealtime(s => s.status); const [gone, setGone] = useState(!id);
+  useEffect(() => { connectRealtime(); const t = setTimeout(() => setGone(true), 20_000); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (gone || rt !== 'live') return; const ask = () => rtSend({ type: 'call.wake', callId: id }); ask(); const t = setInterval(ask, 4000); return () => clearInterval(t); }, [rt, gone]);
+  useEffect(() => { const offs = [onEvent('error', ev => { if (ev.ref === 'call.wake') setGone(true); }), onEvent('call.end', ev => { if (ev.callId === id) setGone(true); })]; return () => offs.forEach(f => f()); }, []);
+  return <CScreen><CHeader title={$t("app.chat.screens.Parity.call", "Call")} /><Text style={ct.small} accessibilityLiveRegion="polite">{gone ? $t("app.chat.screens.Parity.call_over", "This call has ended.") : $t("app.chat.screens.Parity.call_waking", "Connecting the call…")}</Text>
+    {gone ? <CBtn small kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))} /> : null}</CScreen>;
+}
+export function CallScreen(p: any) { const r = p.route?.params ?? {}; return r.incoming || r.peer ? <CallRoom {...p} /> : <CallWaking {...p} />; }
+function CallRoom({ navigation, route }: any) {
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
   const { peer, media: m0, incoming } = route?.params ?? {}; const media: 'audio' | 'video' = incoming?.media ?? m0 ?? 'audio';
@@ -116,6 +126,7 @@ export function CallScreen({ navigation, route }: any) {
     const mine = (ev: any) => ev.callId === callId.current;
     const offs = [
       onEvent('call.ringing', ev => mine(ev) && setState('ringing')),
+      onEvent('call.wake', ev => { const d = pc.current?.localDescription; if (mine(ev) && isCaller && d && stateRef.current !== 'connected') rtSend({ type: 'call.again', callId: callId.current, sdp: { type: d.type, sdp: d.sdp } }); }),   // their phone just woke up
       onEvent('call.answer', async ev => { if (!mine(ev) || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); setState('connected'); }),
       onEvent('call.ice', async ev => { if (!mine(ev)) return; if (pc.current?.remoteDescription) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); } catch {} } else pendingIce.current.push(ev.candidate); }),
       onEvent('call.reoffer', async ev => { if (!mine(ev) || !pc.current) return;  // callee side of an ICE restart

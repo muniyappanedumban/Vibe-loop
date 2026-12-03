@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { call } from './api';
 import { feature } from './config';
-import { tapped } from './pushOpen';
+import { landing, tapped } from './pushOpen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** The address this phone gets its notifications at: kept on the phone only, to tell whose a tapped one is (restacked from 05777c3c for vibeloop5; server 05fce019 sends data.for). */
@@ -47,7 +47,8 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   const tap = tapped({ token: ownToken, ready: () => { if (!(useSession as any).persist?.hasHydrated?.()) return false;   // cold start: the saved accounts aren't read yet (vibeloop5)
       const s = useSession.getState(); return !s.activeId || s.mode !== 'online' || !!s.token; },
     active: () => useSession.getState().activeId, here: () => useSession.getState().accounts.map((a: { id: string }) => a.id),
-    switchTo: id => require('./sync').switchAccount(id), go: (r, p) => nav.navigate(r, p), nav: () => nav.isReady(), after: f => setTimeout(f, 0),
+    switchTo: id => require('./sync').switchAccount(id), go: (r, p) => { const to = landing(r, (nav as any).getRootState?.()?.routeNames ?? []);
+      if (to.tab) require('../components/ModuleSwitch').switchModule(nav, to.tab, { screen: to.screen, params: p }); else nav.navigate(to.screen, p); }, nav: () => nav.isReady(), after: f => setTimeout(f, 0),
     say: m => { notify(m); }, wait: ms => new Promise(res => setTimeout(res, ms)) });
   const open = (resp: any) => { tap(resp?.notification?.request?.identifier, resp?.notification?.request?.content?.data ?? {}); };
   Notifications.addNotificationResponseReceivedListener(open);
