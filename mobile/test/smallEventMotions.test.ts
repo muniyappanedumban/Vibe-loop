@@ -31,6 +31,9 @@ const PLAYS: [string, string, string][] = [
   ['screens/AudioStudio', 'both.r132_screen_audio_library_enter', 'kind="rise"'],
   ['screens/Extras', 'both.r132_screen_privacy_enter', 'kind="rise"'],
   ['chat/screens/Me', 'both.r132_screen_language_enter', 'kind="rise"'],
+  ['screens/Studio', 'glow.draft_saved', "when={draft.state === 'saved'} trigger={draft.state}"],
+  ['chat/screens/Parity', 'hush.magic_filter_swipe', 'when={lens === l.key} trigger={lens}'],
+  ['chat/screens/QrJoin', 'hush.scanner', 'kind="pop"'],
   ['components/BlockedPost', 'both.r132_safety_blocked_notice', 'kind="wobble"'],
 ];
 for (const [file, key, rule] of PLAYS) test(`${key} plays on its own event only`, () => {

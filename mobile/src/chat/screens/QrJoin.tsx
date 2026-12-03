@@ -38,7 +38,7 @@ export function QrJoin({ navigation, route }: any) {
       </> : err ? <CCard><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.scan_another", "Scan another")} onPress={() => { setTok(null); setErr(null); }} /></CCard>
         : !pv ? <Text style={ct.small}>{$t("app.chat.screens.QrJoin.checking_the_code", "Checking the code…")}</Text> : (
         <CCard>
-          <Text style={ct.h3}>{pv.target.name}</Text>
+          <Ev motionKey="hush.scanner" kind="pop"><Text style={ct.h3}>{pv.target.name}</Text></Ev>
           <Text style={[ct.small, { marginTop: 4 }]}>{pv.target.kind === 'group' ? `Hush group · ${pv.target.members} members` : 'Hood'}{pv.target.purpose ? ` · ${pv.target.purpose}` : ''}</Text>
           <Text style={[ct.small, { marginTop: 8 }]}>{pv.alreadyMember ? "You're already in." : pv.kind === 'join' ? 'This code adds you straight away.' : 'This code asks an admin to let you in.'}</Text>
           {pv.target.rules && pv.kind === 'join' ? <CToggle label={$t("app.chat.screens.QrJoin.i_accept_the_hood_rules", "I accept the Hood rules")} value={rules} onChange={setRules} /> : null}
