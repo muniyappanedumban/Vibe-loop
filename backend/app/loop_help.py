@@ -44,7 +44,11 @@ def show(db: Session, u: M.User) -> dict:
     return {"note": NOTE, "helpers": names(helpers_of(db, u.id)), "mine": mine, "calls": [{"id": x.id, "user": user_json(db.get(M.User, x.target_id)), "note": x.note, "at": x.answered_at, "my": ans.get(x.id)} for x in calls]}
 
 @router.get("/safe-circle")
-def home(u: M.User = Depends(current_user), db: Session = Depends(get_db)): need(db, u); return show(db, u)
+def home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Also when it was closed in the middle of a call: whoever asked, or was asked, still finds it."""
+    out = show(db, u)
+    if not out["mine"] and not out["calls"]: need(db, u)
+    return out
 
 class HelpIn(BaseModel): note: str = Field(default="", max_length=140)
 
@@ -73,6 +77,8 @@ def answer(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     from .push import queue
     from .v2common import blocked_between
     c = db.get(Check, cid, with_for_update=True, populate_existing=True)
+    if c and c.asker_id == c.target_id and c.answer != "need_help" and u.id in (c.alerted or []) and (r := running(db, c.target_id)):      # they asked again since: this answers the newer call
+        c, cid = db.get(Check, r.id, with_for_update=True, populate_existing=True), r.id
     if not c or c.asker_id != c.target_id or c.answer != "need_help" or u.id not in (c.alerted or []) or blocked_between(db, u.id, c.target_id): raise HTTPException(404, "This call has ended")
     a = db.get(HelpAnswer, (cid, u.id)); new = not a or a.status != b.status
     if a: a.status, a.at = b.status, M.now_ms()
@@ -87,9 +93,11 @@ def end(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     """Always possible. What is still on its way to a helper isn't sent any more (safe_arrival.still_true)."""
     from .push import queue
     from .v2common import blocked_between
+    db.get(M.User, u.id, with_for_update=True, populate_existing=True)      # as ask(): one after the other
     c = db.get(Check, cid, with_for_update=True, populate_existing=True)
     if not c or c.asker_id != u.id or c.target_id != u.id: raise HTTPException(404, "Not found")
+    if c.answer != "need_help" and (r := running(db, u.id)): c = r      # from an older screen: the newer call ends
     first = c.answer == "need_help"; c.answer = "ok"; who = [i for i in c.alerted or [] if not blocked_between(db, u.id, i)]; db.commit()
     if first:
-        for i in who: queue(i, "addon", f"{u.name[:60]} ended their call for help", "They say they're fine now", {"route": "SafeCircle", "params": {}, "must": True})
+        for i in who: queue(i, "addon", f"{u.name[:60]} ended their call for help", "Call them if you're unsure", {"route": "SafeCircle", "params": {}, "must": True})
     return {"ok": True}

@@ -518,6 +518,7 @@ def bulk_mode(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
     if md == "off" and (stuck := [k for k in keys if k in NEVER_LIFTED]): raise HTTPException(400, f"Protected, can't be switched off: {', '.join(stuck)}")
     changed = []
     for k in keys:
+        if md == "off" and k == "safeCircle": continue      # safety is switched off alone, never among others (R152)
         cur = modes(db).get(k) or {"mode": "on"}
         if cur["mode"] == md or (md == "on" and cur["mode"] != "off"): continue      # read only and maintenance are lifted one by one
         _set_mode(db, k, md, cur.get("platforms"), cur.get("minAppVersion"), a, reason); db.flush(); changed.append(k)      # flush: the next switch reads what this one wrote

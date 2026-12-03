@@ -27,7 +27,7 @@ STAFF_ONLY = ("testing", "ready", "approved")
 NEW_DAYS, KEEP_VERSIONS, INFO_TTL, RECENT = 30, 20, 30, 12
 PLATFORM_OK: set[str] = set()      # new modules (feature_registry.NEW_OFF) that guard neither money, privacy nor safety: a platform limit is allowed
 # never remembered as used or pinned: whoever makes a person unlock the phone must not see it
-QUIET = {"hiddenVault", "vaultTap", "duressPin", "chatLock", "emergency_info", "speakUp", "addons.hush.emergencyCard", "addons.hush.safeArrival", "addons.hush.silentCheck"}
+QUIET = {"hiddenVault", "vaultTap", "duressPin", "chatLock", "emergency_info", "speakUp", "addons.hush.emergencyCard", "addons.hush.safeArrival", "addons.hush.silentCheck", "safeCircle"}
 LAYOUT, PREF = "ext_layout", "access_pref"
 ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "access_v2", "extensions", "addons.hush.safeArrival", "addons.hush.emergencyCard",
              "staff_scopes", "adNumbersFloor", "duressPin", "vaultTap", "screenProtection", "chatPrivacyMode", "chatSafety", "sealedGroups", "sealedOnly", "followRequests", "emailOldAddress",
@@ -416,7 +416,7 @@ def own_switch(key: str, b: SwitchIn, a: M.User = Depends(STAFF), db: Session = 
 
 @router.post("/admin/features/center/bulk")
 def bulk(b: BulkIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """dryRun: only what would change. Off never touches an essential or a core feature, nor money (payouts, cancelling): those are switched one by one."""
+    """dryRun: only what would change. Off never touches an essential or a core feature, nor money (payouts, cancelling), nor what protects people (QUIET): those are switched one by one."""
     from .settings_guard import hold_settings, money_switches
     if (b.ids is None) == (b.category is None): raise HTTPException(422, "Give ids or a category")
     hold_settings(db); _, rules = _doc(db); rules = dict(rules); money = {*money_switches(), "payouts", "earn", "subscriptions", "wallet", "credits", "money"}; cat = {k: about(k, rules.get(k))["category"] for k in ids()}
@@ -424,7 +424,7 @@ def bulk(b: BulkIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     want = b.ids or [k for k, c in cat.items() if (c != "core" if b.category == "nonessential" else c == b.category)]; changed, skipped = [], []
     for k in sorted(set(want)):
         cur = rules.get(k) or {}
-        if essential(k) or (not b.enabled and (cat[k] == "core" or k in money)): skipped.append(k); continue
+        if essential(k) or (not b.enabled and (cat[k] == "core" or k in money or k in QUIET)): skipped.append(k); continue
         if (cur.get("enabled") is not False) == b.enabled: continue
         new = {x: y for x, y in cur.items() if x != "enabled"} | ({} if b.enabled else {"enabled": False}); changed.append(k)
         if new: rules[k] = new

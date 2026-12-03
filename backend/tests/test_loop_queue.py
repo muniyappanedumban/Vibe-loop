@@ -53,3 +53,25 @@ def test_a_later_call_for_help_goes_out_again(client, riya, admin, u1):
     m = client.post("/safe-circle", headers=riya, json={}).json()["mine"]; assert m["id"] != a and m["note"] == "At home" and m["people"][0]["status"] == "coming"
     with SessionLocal() as db: assert db.query(DeadLetter).filter(DeadLetter.ref == f"help:{m['id']}:u1").count() == 1
     assert len(client.get("/safe-circle", headers=u1).json()["calls"]) == 1
+
+def _again(client, riya, admin):
+    """(old call, newer call)"""
+    from app.addons.routes_addons_b17 import B17SilentCheck as Check
+    base(client, admin, {"features": {"safeCircle": True}}); client.put("/addons/b17/silent/helpers", headers=riya, json={"ids": ["u1"]})
+    a = client.post("/safe-circle", headers=riya, json={}).json()["mine"]["id"]
+    with SessionLocal() as db: db.get(Check, a).answered_at -= 700_000; db.commit()
+    return a, client.post("/safe-circle", headers=riya, json={}).json()["mine"]["id"]
+
+def test_a_helper_answers_from_an_older_screen(client, riya, admin, u1):
+    a, b = _again(client, riya, admin); assert a != b and client.post(f"/safe-circle/{a}/answer", headers=u1, json={"status": "coming"}).status_code == 200
+    assert client.get("/safe-circle", headers=riya).json()["mine"]["people"][0]["status"] == "coming"
+
+def test_ending_from_an_older_screen_ends_the_newer_call(client, riya, admin, u1):
+    a, _ = _again(client, riya, admin); assert client.post(f"/safe-circle/{a}/end", headers=riya).status_code == 200
+    assert client.get("/safe-circle", headers=riya).json()["mine"] is None and client.get("/safe-circle", headers=u1).json()["calls"] == []
+
+def test_a_running_call_is_found_after_the_module_closed_and_bulk_off_leaves_it(client, riya, admin, u1, u3):
+    _, b = _again(client, riya, admin)
+    r = client.post("/admin/features/center/bulk", headers=admin, json={"ids": ["safeCircle"], "enabled": False, "reason": "quiet evening", "dryRun": True}).json(); assert r["skipped"] == ["safeCircle"]
+    base(client, admin, {"features": {"safeCircle": False}})
+    assert client.get("/safe-circle", headers=riya).json()["mine"]["id"] == b and len(client.get("/safe-circle", headers=u1).json()["calls"]) == 1 and client.get("/safe-circle", headers=u3).status_code == 404
