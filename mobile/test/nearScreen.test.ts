@@ -1,4 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import { callCounter } from '../src/lib/quietRules';
 import { placeOf, nearScreen, atMost, close } from '../src/lib/nearScreen';
 test('on screen, close to it, far away', () => {
   assert.equal(placeOf(undefined, 0, 800), 'far');
@@ -22,4 +23,7 @@ test('many asks become two', async () => {
 test('a message is drawn until it is measured and well off the screen', () => {
   assert.equal(close(undefined, 0, 800), true); assert.equal(close({ y: 3000, h: 60 }, 0, 800), true);
   assert.equal(close({ y: 3300, h: 60 }, 0, 800), false); assert.equal(close({ y: 0, h: 60 }, 2000, 800), true); assert.equal(close({ y: 0, h: 60 }, 2600, 800), false);
+});
+test('the end of the last call is told once', () => {
+  const c = callCounter(); let n = 0; c.over(() => n++); const a = c.hold(), b = c.hold(); a(); a(); assert.equal(n, 0); b(); b(); assert.equal(n, 1);
 });

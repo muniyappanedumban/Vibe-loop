@@ -9,6 +9,7 @@ export const SENSITIVE: ReadonlySet<string> = new Set([
 export const PAYING: ReadonlySet<string> = new Set(['Stash', 'ProductView', 'BackstagePass', 'Props', 'Payments', 'PaymentResult', 'BusinessBilling']);
 /** Calls in progress, counted: a call still counts when another screen is opened over it. */
 export function callCounter() {
-  const live = new Set<symbol>();
-  return { active: () => live.size > 0, hold: () => { const k = Symbol(); live.add(k); return () => { live.delete(k); }; } };
+  const live = new Set<symbol>(); const told = new Set<() => void>();
+  return { active: () => live.size > 0, hold: () => { const k = Symbol(); live.add(k); return () => { if (live.delete(k) && !live.size) told.forEach(f => f()); }; },
+    /** Runs when the last one has ended. */ over: (f: () => void) => { told.add(f); } };
 }

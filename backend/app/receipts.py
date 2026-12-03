@@ -67,6 +67,12 @@ def statuses(db: Session, msgs: list[M.ChatMsg], me: M.User, c: M.Conv) -> dict:
     return out
 
 def caught_up(db: Session, u: M.User, convs: list, pre: dict) -> None:
+    """The list is ready: a message deleted at this moment, or the same receipts written by another request, must not cost it."""
+    from sqlalchemy.exc import SQLAlchemyError
+    try: _caught_up(db, u, convs, pre)
+    except SQLAlchemyError: db.rollback()
+
+def _caught_up(db: Session, u: M.User, convs: list, pre: dict) -> None:
     """The chat list reached this phone, so it has the new messages' words: delivered. A phone holds no live connection in the background, so they were not marked when sent.
     `pre` is prefetch_convs(): one small query while nothing is new; at most the newest 500 (opening a chat marks the rest)."""
     from sqlalchemy import BigInteger, String, column, values
@@ -83,7 +89,7 @@ def caught_up(db: Session, u: M.User, convs: list, pre: dict) -> None:
     rows = db.execute(select(M.ChatMsg.id, M.ChatMsg.sender, M.ChatMsg.conv_id).join(lr, lr.c.cid == M.ChatMsg.conv_id).where(M.ChatMsg.sender != u.id, M.ChatMsg.at > lr.c.lr, live_filter(now))
                       .order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(500)).all()
     if not rows: return
-    got = set(db.scalars(insert(M.MessageReceipt).values([{"message_id": r.id, "user_id": u.id, "delivered_at": now} for r in rows]).on_conflict_do_nothing().returning(M.MessageReceipt.message_id)))
+    got = set(db.scalars(insert(M.MessageReceipt).values([{"message_id": r.id, "user_id": u.id, "delivered_at": now} for r in sorted(rows, key=lambda r: r.id)]).on_conflict_do_nothing().returning(M.MessageReceipt.message_id)))
     newest = {}
     for r in rows:
         if r.id in got: newest.setdefault((r.sender, r.conv_id), r.id)

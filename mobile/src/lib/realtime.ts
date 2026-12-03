@@ -5,7 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { useSession, online } from './api';
 import { feature } from './config';
 import { onLeave } from './accountScope';
-import { inCall } from './guard';
+import { inCall, onCallsOver } from './guard';
 
 type Handler = (ev: any) => void;
 // In the background a phone holds no connection, except during a call: it costs battery, and the server rings a phone that is connected only through it, not with a notification.
@@ -25,7 +25,7 @@ export function connectRealtime() {
   const url = apiUrl.replace(/^http/, 'ws') + `/ws?token=${encodeURIComponent(token)}`;
   try { ws = new WebSocket(url); } catch { return schedule(); }
   const mine = ws;   // a closed socket can still deliver what was on its way: it was another account's
-  ws.onopen = () => { if (ws !== mine) return; opened = Date.now(); useRealtime.setState({ status: 'live' }); clearInterval(pinger); pinger = setInterval(() => { if (away()) disconnectRealtime(); else rtSend({ type: 'ping' }); }, 25_000); };
+  ws.onopen = () => { if (ws !== mine) return; opened = Date.now(); useRealtime.setState({ status: 'live' }); clearInterval(pinger); pinger = setInterval(() => rtSend({ type: 'ping' }), 25_000); };
   ws.onmessage = e => {
     if (ws !== mine) return;
     let ev: any; try { ev = JSON.parse(String(e.data)); } catch { return; }
@@ -45,7 +45,9 @@ export function connectRealtime() {
 function schedule() { clearTimeout(timer); if (opened && Date.now() - opened > 10_000) tries = 0; opened = 0; tries++; useRealtime.setState({ status: 'retrying' }); timer = setTimeout(connectRealtime, Math.min(30_000, 1000 * 2 ** Math.min(tries, 5))); }
 export function disconnectRealtime() { clearTimeout(timer); clearInterval(pinger); tries = 0; const old = ws; ws = null; try { old?.close(); } catch {} useRealtime.setState({ status: 'off', typing: {}, presence: {} }); }
 export const typingIn = (convId: string) => Object.entries(useRealtime.getState().typing[convId] ?? {}).filter(([, t]) => t && Date.now() - t < 6000).map(([u]) => u);
-let leaving: any = null;
-AppState.addEventListener('change', s => { clearTimeout(leaving); if (s === 'active') connectRealtime(); else if (s === 'background') leaving = setTimeout(() => { if (away()) disconnectRealtime(); }, 5000); });   // not for a quick look at another app
+// At once, not after a while: Android stops an app's timers when it is left. Also when the last call ends there.
+const leave = () => { if (away()) disconnectRealtime(); };
+AppState.addEventListener('change', s => { if (s === 'active') connectRealtime(); else leave(); });
+onCallsOver(leave);
 useSession.subscribe((s, p) => { if (s.token !== p.token) { disconnectRealtime(); if (s.token) setTimeout(connectRealtime, 300); } });
 onLeave(disconnectRealtime);
