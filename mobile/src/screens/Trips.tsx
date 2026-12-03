@@ -56,7 +56,7 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side
       {f && !f.id && f.dayId === dy.id ? form : null}
     </View>; })}
     {can && onPlan ? areas ? <View style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Trips.fill_the_empty_days_with_places_in", "Fill the empty days with places in")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{areas.map(a => <Chip key={a} label={a} onPress={() => { setAreas(null); onPlan(a); }} />)}</View><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Trips.sorted_by_distance_check_the_hours", "Sorted by distance. Check the opening hours yourself.")}</Text></View>
-      : <Btn small kind="ghost" icon="sparkle" title={$t("app.screens.Trips.plan_the_empty_days", "Plan the empty days")} disabled={busy} style={{ marginTop: S.md }} onPress={() => call<string[]>('GET', '/travel/trips/areas').then(setAreas).catch(() => setAreas([]))} /> : null}
+      : <Btn small kind="ghost" icon="spark" title={$t("app.screens.Trips.plan_the_empty_days", "Plan the empty days")} disabled={busy} style={{ marginTop: S.md }} onPress={() => call<string[]>('GET', '/travel/trips/areas').then(setAreas).catch(() => setAreas([]))} /> : null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
       {fixed ? null : <Btn small kind="ghost" title={$t("app.screens.extras.B7.add_day", "Add day")} icon="calendar" disabled={busy} onPress={() => patch({ op: 'addDay' }, 'Day added')} style={{ flex: 1 }} />}
       {remove ? <Btn small kind="danger" title={$t("app.screens.extras.B7.delete_trip", "Delete trip")} disabled={busy} onPress={remove} style={{ flex: 1 }} /> : null}
