@@ -60,5 +60,5 @@ def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")
     r.value = new; changed = [k for k in new if new[k] != b.was.model_dump()[k]]
-    audit(db, a.handle, "site.look", f"{site}: {', '.join(changed)} ({b.reason})"[:500]); db.commit(); cache.delete(CACHE_KEY)
+    audit(db, a.handle, "site.look", f"{site} ({b.reason}): " + "; ".join(f"{k}: {str(b.was.model_dump()[k])[:300]} → {str(new[k])[:300]}" for k in changed)); db.commit(); cache.delete(CACHE_KEY)
     return new

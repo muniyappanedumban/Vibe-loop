@@ -32,7 +32,8 @@ def test_the_two_new_notices_are_off_and_told_once(client, admin, monkeypatch):
     from app.price_book import ServiceQuote
     with SessionLocal() as db:
         u = db.scalar(select(M.User).where(M.User.role == "creator", M.User.id.not_in(select(A.Advertiser.owner_id))).limit(1)); now = M.now_ms()
-        db.add(ServiceQuote(id="qte_nw", user_id=u.id, book_version=1, lines=[], subtotal=5000, total=5000, expires_at=now + 5 * 60_000))
+        q = lambda i, at, **k: ServiceQuote(id=i, user_id=u.id, book_version=1, lines=[], subtotal=5000, total=5000, expires_at=now + 5 * 60_000, at=at, **k)  # noqa: E731
+        db.add_all([q("qte_nw", now), q("qte_nv", now - 5), q("qte_nu", now - 9)])      # looked three times: told once
         db.add(A.Advertiser(id="adv_nw", owner_id=u.id, business_name="NW", email="nw@demo.vibeloop.app", category="other")); db.flush()
         for i, spent in (("a", 80), ("b", 79)): db.add(A.Campaign(id="cmp_nw" + i, advertiser_id="adv_nw", name="NW " + i, budget=100, spent=spent, start_at=now, end_at=now + 10**8, status="active"))
         db.commit(); uid = u.id
@@ -40,3 +41,4 @@ def test_the_two_new_notices_are_off_and_told_once(client, admin, monkeypatch):
         NW.remind(db); db.commit(); assert mine() == []      # OFF unless staff turn it on
         real = realtime.feature; monkeypatch.setattr(realtime, "feature", lambda d, p, k, *a: True if k == "moneyReminders" else real(d, p, k, *a))
         NW.remind(db); NW.remind(db); db.commit(); assert sorted(mine()) == sorted([NW.WORDS["quote.ending"][1], NW.WORDS["ads.budget"][1]])
+        db.add_all([q("qte_n1", now + 5), q("qte_n2", now + 9, order_id="ord_x")]); NW.remind(db); db.commit(); assert len(mine()) == 2      # paid through a newer one: nothing more

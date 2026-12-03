@@ -19,6 +19,8 @@ def test_the_pages_show_it_and_go_back(client, admin, riya):
 def test_a_banner_ends_and_bad_links_are_refused(client, admin):
     for bad in ("javascript:alert(1)", "http://example.com", "//example.com", "/\\example.com", "https://user@example.com/", "https://example.com:8443/", 'https://example.com/"x'):
         assert put(client, admin, footer=[{"text": "x", "link": bad}]).status_code == 422, bad
+    r = put(client, admin, hideFromSearch=True); assert "<loc>" not in client.get("/_site/sitemap.xml").text and put(client, admin, was=r.json()).status_code == 200 and "<loc>" in client.get("/_site/sitemap.xml").text
+    assert "hideFromSearch: False → True" in client.get("/admin/audit", headers=admin).text
     r = put(client, admin, banner={"text": "Old news", "link": "", "until": M.now_ms() - 1}); assert r.status_code == 200 and "Old news" not in client.get("/_site/").text
     assert put(client, admin, was=r.json()).status_code == 200
 

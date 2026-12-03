@@ -9,8 +9,8 @@ In-app notices only: nothing here sends an SMS or an email. features.moneyRemind
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import Session, aliased
 from . import models as M, models_ads as A
 from .db import get_db
 from .perms import perm
@@ -60,11 +60,14 @@ def remind(db: Session, now: int | None = None) -> int:
         u = db.get(M.User, uid)
         if not u or not feature(db, u, "moneyReminders") or not _once(db, once): return 0
         t, b = say(db, key, **v); db.add(M.Notice(user_id=uid, kind="payment", title=t, body=b, route=route)); return 1
-    for q in db.scalars(select(ServiceQuote).where(ServiceQuote.order_id.is_(None), ServiceQuote.total > 0, ServiceQuote.expires_at > now + 60_000, ServiceQuote.expires_at <= now + 10 * 60_000).limit(500)):
+    Q, newer = ServiceQuote, aliased(ServiceQuote)      # every price check saves a quote: only the person's newest one counts, so nothing after they looked again or paid
+    for q in db.scalars(select(Q).where(Q.order_id.is_(None), Q.total > 0, Q.expires_at > now + 60_000, Q.expires_at <= now + 10 * 60_000,
+                                        ~select(newer.id).where(newer.user_id == Q.user_id, or_(newer.at > Q.at, and_(newer.at == Q.at, newer.id > Q.id))).exists(),
+                                        ~select(M.KV.key).where(M.KV.ns == "adnote", M.KV.key == "quote:" + Q.id).exists()).order_by(func.random()).limit(2000)):      # random: rows of people with the switch off never hold the others up
         n += tell(q.user_id, "quote.ending", f"quote:{q.id}", "Payments", amount=rs(q.total), minutes=(q.expires_at - now) // 60_000)
     for c, owner in db.execute(select(A.Campaign, A.Advertiser.owner_id).join(A.Advertiser, A.Advertiser.id == A.Campaign.advertiser_id)
                                .where(A.Campaign.status == "active", A.Campaign.pricing == "cpm", A.Campaign.budget > 0, A.Campaign.spent * 1.0 >= A.Campaign.budget * 0.8,
-                                      ~select(M.KV.key).where(M.KV.ns == "adnote", M.KV.key == "budget:" + A.Campaign.id).exists()).limit(500)).all():
+                                      ~select(M.KV.key).where(M.KV.ns == "adnote", M.KV.key == "budget:" + A.Campaign.id).exists()).order_by(func.random()).limit(2000)).all():
         n += tell(owner, "ads.budget", f"budget:{c.id}", "Business", campaign=c.name, spent=rs(c.spent), budget=rs(c.budget))
     return n
 

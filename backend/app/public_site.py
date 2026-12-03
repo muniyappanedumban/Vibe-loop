@@ -151,7 +151,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
     if path == "/": title, desc = look.get("title") or title, look.get("description") or desc
     more = lambda k: "".join(f' <a href="{E(own(x["link"]))}">{E(x["text"])}</a>' for x in look.get(k) or [])      # noqa: E731
     ban = look.get("banner") or {}; words = E(ban.get("text") or "")
-    if words and ban.get("link"): words = f'<a href="{E(own(ban["link"]))}">{words}</a>'
+    if words and ban.get("link"): words = f'<a href="{E(own(ban["link"]))}">{words}</a>'; words = without_off(req, c["base"], words)
     img = og_image or (c["base"] + "/og.png")
     org = {"@context": "https://schema.org", "@type": "Organization", "@id": c["base"] + "/#org", "name": "VibeLoop", "brand": "VibeLoop", "url": c["base"] + "/",
            "logo": c["base"] + "/og.png", "address": {"@type": "PostalAddress", "addressLocality": "Dharmapuri", "addressRegion": "Tamil Nadu", "addressCountry": "IN"}}
@@ -480,6 +480,7 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
+    if (getattr(req.state, "look", None) or {}).get("hideFromSearch"): urls = []
     off = off_sections(req); urls = [x for x in urls if section_of(x[0][len(c["base"]):]) not in off]
     iso = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")
     body = "".join(f"<url><loc>{E(u)}</loc>{f'<lastmod>{iso(m)}</lastmod>' if m else ''}<changefreq>{f}</changefreq></url>" for u, m, f in urls[:45000])
