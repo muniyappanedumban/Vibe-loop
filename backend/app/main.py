@@ -1039,6 +1039,8 @@ def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX,
 @app.get("/admin/kv/{ns}")
 def kv_get(ns: str, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     if ns == "integrations": raise HTTPException(400, "Use /admin/integrations")  # never hand out (even encrypted) provider secrets
+    from .staff_security import SETTINGS_KV
+    if ns not in SETTINGS_KV: raise HTTPException(403, "Only settings can be read here")      # the others hold people's data: voice message texts, addresses, hashes of codes
     return {k.key: k.value for k in db.scalars(select(M.KV).where(M.KV.ns == ns).limit(1000))}
 @app.put("/admin/kv/{ns}/{key}")
 def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):

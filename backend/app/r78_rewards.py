@@ -236,7 +236,7 @@ class ReasonIn(BaseModel): reason: str = Field(max_length=200)
 
 
 @router.post("/admin/r78/details/{uid}")
-def staff_details(uid: str, b: ReasonIn, a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
+def staff_details(uid: str, b: ReasonIn, a: M.User = Depends(perm("users.write")), db: Session = Depends(get_db)):
     """Staff only, with a reason (reward delivery or internship contact); every read is audited, the private part is returned once.
     POST: the reason is free text about a person and must never be in an address (access logs)."""
     reason = b.reason.strip()
