@@ -579,6 +579,7 @@ def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User):
         incident(db, f"Blocklisted file upload attempt by {u.handle}", "critical", "blocked_hash", f"sha256={mf.sha256} label={bh.label}", u.id)
         audit(db, "system", "media.blocked_hash", f"{u.handle} {mf.sha256}"); db.commit()
         raise HTTPException(451, "This file can't be uploaded")
+    from .near_copies import check_later; check_later(db, mf)      # R71: looks like a removed file? (OFF)
     if ua(db, "safety.scanUploads"):
         mf.scan_status = "pending"; mf.scan_note = "waiting for safety check"
         mid = mf.id
@@ -605,14 +606,16 @@ def scan_media(db: Session, mid: str) -> str | None:
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
     v = data.get("verdict"); labels = ",".join(map(str, data.get("labels") or []))[:150]
-    if v == "clean": mf.scan_status, mf.scan_note = "clean", "scanner: clean"
+    from .near_copies import NOTE, remember
+    db.refresh(mf)
+    if v == "clean" and not (mf.scan_note or "").startswith(NOTE): mf.scan_status, mf.scan_note = "clean", "scanner: clean"
     elif v == "block":
         mf.scan_status, mf.scan_note = "blocked", f"scanner: {labels or 'blocked'}"
         u = db.get(M.User, mf.owner_id)
         if u: db.add(M.SpamFlag(user_id=u.id, kind="scanner_block", detail=labels or mf.id))
         if any(k in labels.lower() for k in ("csam", "child")):
             incident(db, f"Scanner flagged child-safety content from {u.handle if u else mf.owner_id}", "critical", "csam", f"media={mf.id} labels={labels}", mf.owner_id)
-            if mf.sha256 and not db.get(M.BlockedHash, mf.sha256): db.add(M.BlockedHash(sha256=mf.sha256, label="scanner: " + labels, added_by="system"))
+            if mf.sha256 and not db.get(M.BlockedHash, mf.sha256): db.add(M.BlockedHash(sha256=mf.sha256, label="scanner: " + labels, added_by="system")); remember(db, mf, "scanner: " + labels)
     else: mf.scan_note = f"needs review {labels}".strip()
     audit(db, "system", "media.scan", f"{mf.id} {mf.scan_status} {labels}"); db.commit()
     return mf.scan_status
@@ -648,7 +651,8 @@ def admin_scan(mid: str, b: ScanIn, a: M.User = Depends(STAFF), db: Session = De
     m.scan_status = b.verdict; m.scan_note = f"{'cleared' if b.verdict == 'clean' else 'blocked'} by {a.handle}" + (f": {b.label}" if b.label else "")
     if b.verdict == "blocked":
         for p in db.scalars(select(M.Post).where(M.Post.media_url.like(f"/media/{m.id}.%"))): p.hidden = True
-        if b.addToBlocklist and m.sha256 and not db.get(M.BlockedHash, m.sha256): db.add(M.BlockedHash(sha256=m.sha256, label=b.label or "moderator block", added_by=a.handle))
+        from .near_copies import remember as from_near
+        if b.addToBlocklist and m.sha256 and not db.get(M.BlockedHash, m.sha256): db.add(M.BlockedHash(sha256=m.sha256, label=b.label or "moderator block", added_by=a.handle)); from_near(db, m, b.label or "moderator block")
         notify(m.owner_id, "A file you uploaded was removed", "It broke the House Rules. You can appeal from Account standing.")
     audit(db, a.handle, f"media.{b.verdict}", m.id); db.commit()
     return {"id": m.id, "status": m.scan_status}
@@ -667,14 +671,16 @@ def hash_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return [{"sha256": h.sha256, "label": h.label, "addedBy": h.added_by, "at": h.at} for h in db.scalars(select(M.BlockedHash).order_by(M.BlockedHash.at.desc()).limit(1000))]
 @router.post("/admin/hash-blocklist")
 def hash_add(b: HashIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .near_copies import remember
     h = b.sha256.lower()
     if not db.get(M.BlockedHash, h): db.add(M.BlockedHash(sha256=h, label=b.label, added_by=a.handle))
     n = 0
-    for m in db.scalars(select(M.MediaFile).where(M.MediaFile.sha256 == h)): m.scan_status = "blocked"; m.scan_note = "on hash blocklist"; n += 1
+    for m in db.scalars(select(M.MediaFile).where(M.MediaFile.sha256 == h)): m.scan_status = "blocked"; m.scan_note = "on hash blocklist"; n += 1; n == 1 and remember(db, m, b.label)
     audit(db, a.handle, "media.hash_add", f"{h} {b.label}"); db.commit(); return {"ok": True, "matchedExisting": n}
 @router.delete("/admin/hash-blocklist/{h}")
 def hash_del(h: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if r := db.get(M.BlockedHash, h.lower()): db.delete(r)
+    from .near_copies import forget; forget(db, h.lower())
     audit(db, a.handle, "media.hash_remove", h); db.commit(); return {"ok": True}
 
 # =====================================================================
