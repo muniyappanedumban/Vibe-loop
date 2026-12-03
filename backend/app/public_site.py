@@ -23,16 +23,71 @@ import html, json, os, re
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response, JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user
+from . import site_settings as SS
 
-router = APIRouter(prefix="/_site", include_in_schema=False)
-me_router = APIRouter()
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
+
+
+# ---------------------------------------------------------------- admin switches (site_settings.py)
+ALWAYS = ("/manifest.webmanifest", "/og.png", "/.well-known/assetlinks.json")   # installed apps and share previews keep working
+
+
+def section_of(path: str) -> str | None:
+    """Which switch owns this /_site path. "legal" has none: it is always up. None = home and machine files."""
+    if path.startswith("/@"): return "profiles"
+    if path.startswith("/p/"): return "posts"
+    if path == "/delete-account" or path.startswith("/legal/"): return "legal"
+    head = path.strip("/").split("/")[0].split("?")[0]
+    return head if head in SS.SECTIONS else None
+
+
+class _Stop(Exception):
+    def __init__(self, response): self.response = response
+
+
+def site_gate(req: Request, db: Session = Depends(get_db)):
+    """Runs before every public page, in the worker threads like the page itself (never on the event loop)."""
+    s = req.state.site = SS.current(db); path = req.url.path[len("/_site"):] or "/"; sec = section_of(path)
+    if path in ALWAYS or sec == "legal": return
+    if not s["enabled"]:
+        raise _Stop(HTMLResponse(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VibeLoop</title></head>'
+                                 f'<body style="font:18px/1.6 system-ui,sans-serif;max-width:520px;margin:20vh auto;padding:0 20px;text-align:center"><h1>VibeLoop</h1><p>{E(s["message"])}</p></body></html>',
+                                 status_code=503, headers={"Cache-Control": "no-store", "Retry-After": "3600"}))
+    if sec and not s["sections"][sec]: raise _Stop(not_found(req))
+
+
+class GateRoute(APIRoute):
+    def get_route_handler(self):
+        inner = super().get_route_handler()
+        async def handler(req: Request):
+            try: return await inner(req)
+            except _Stop as x: return x.response
+        return handler
+
+
+def off_sections(req: Request) -> set:
+    return {k for k, on in (getattr(req.state, "site", None) or {"sections": {}})["sections"].items() if not on}
+
+
+def without_off(req: Request, base: str, markup: str, whole: bool = False) -> str:
+    """Links to a switched-off section go: menu entries and cards whole, a link inside a sentence keeps its words."""
+    off = off_sections(req)
+    if not off: return markup
+    def one(m): return m[0] if section_of(m[2]) not in off else "" if whole or "card" in m[1] else m[3]
+    out = re.sub(r'<a\b([^>]*?)href="' + re.escape(E(base)) + r'(/[^"]*)"[^>]*>(.*?)</a>', one, markup, flags=re.S)
+    return re.sub(r'<form action="' + re.escape(E(base)) + r'/search".*?</form>', "", out, flags=re.S) if "search" in off else out
+
+
+router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute, dependencies=[Depends(site_gate)])
+me_router = APIRouter()
+me_router.include_router(SS.router)   # /admin/site/*
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
 DESC = ("VibeLoop is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
@@ -107,7 +162,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <a href="{E(c['base'])}/legal/privacy">Privacy</a> · <a href="{E(c['base'])}/legal/terms">Terms</a></div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
     hdr = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
-    return HTMLResponse(head + nav + body + foot, status_code=status, headers=hdr)
+    return HTMLResponse(head + without_off(req, c["base"], nav, True) + without_off(req, c["base"], body) + without_off(req, c["base"], foot, True), status_code=status, headers=hdr)
 
 
 CSS = f"""*{{box-sizing:border-box}}body{{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#0E1838;background:{BG}}}
@@ -393,6 +448,7 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
+    off = off_sections(req); urls = [x for x in urls if section_of(x[0][len(c["base"]):]) not in off]
     iso = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")
     body = "".join(f"<url><loc>{E(u)}</loc>{f'<lastmod>{iso(m)}</lastmod>' if m else ''}<changefreq>{f}</changefreq></url>" for u, m, f in urls[:45000])
     return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>', media_type="application/xml",
@@ -405,7 +461,8 @@ def llms(req: Request):
     c = cfg(req)
     feats = "\n".join(f"- [{n}]({c['base']}/{m}): {d}" for n, m, d in FEATURES)
     faq = "\n".join(f"- **{q}** {a}" for q, a in FAQ)
-    return PlainTextResponse(f"""# VibeLoop
+    off = off_sections(req); keep = lambda t: "\n".join(l for l in t.split("\n") if not (m := re.search(r"\]\(" + re.escape(c["base"]) + r"(/[^)]*)\)", l)) or section_of(m[1]) not in off)
+    return PlainTextResponse(keep(f"""# VibeLoop
 
 > {DESC}
 
@@ -423,7 +480,7 @@ VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Androi
 - [Safety]({c['base']}/safety): privacy and safety controls
 - [Help]({c['base']}/help): help centre and FAQs
 - [About]({c['base']}/about): who makes VibeLoop
-""")
+"""))
 
 
 @router.get("/manifest.webmanifest")
