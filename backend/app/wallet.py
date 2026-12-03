@@ -3,7 +3,7 @@
 wallet_entries is append-only. Every row carries prev_balance and new_balance, written under the person's row lock, so the balance is the
 last row's new_balance (and equals the sum of amounts: a test checks it). It is never negative. Every write has an idem_key (UNIQUE): a
 repeat returns the first row and writes nothing. A mistake is fixed with a new 'correction' row, never by editing one.
-Expiry: credits may carry expires_at. Spending uses the oldest credits first, so what expires is the unspent part of a credit (expire_due()).
+Expiry: credits may carry expires_at. Bought and promotional credits are kept apart (C/61, pots()): promotional ones are spent first, the oldest first; what expires is the unspent part of a credit (expire_due()).
 Spending in a purchase: spend() for categories the admin marks eligible (config wallet.eligible, empty by default). A refund goes back to
 the original method unless the person chooses credit (refund_requests decides; this module only books it)."""
 import secrets
@@ -78,18 +78,36 @@ def _last_at(db: Session, uid: str) -> int:
     return int(db.scalar(select(func.max(WalletEntry.at)).where(WalletEntry.user_id == uid)) or 0)
 
 
-def _unspent_credits(db: Session, uid: str) -> list[tuple[WalletEntry, int]]:
-    """FIFO: every debit or expiry uses the oldest credits first. → [(credit row, unspent part)]."""
-    rows = db.scalars(select(WalletEntry).where(WalletEntry.user_id == uid).order_by(WalletEntry.at, WalletEntry.id).limit(20000)).all()
-    pots: list[list] = []
+BOUGHT = ("bought", "refund")      # categories of credits that stand for money: paid for, or chosen instead of a refund. Everything else is promotional (given)
+
+def pots(rows) -> list[list]:
+    """[[credit row, what is left of it, bought?]], from all rows of one person, oldest first. Spending takes promotional credits first, then bought ones, each oldest first. What expires or is corrected
+    comes off the credit it names. A correction that gives back what was spent gives it back as what it was."""
+    out: list[list] = []; by: dict = {}; took: dict = {}
     for r in rows:
-        if r.amount > 0: pots.append([r, r.amount])
-        else:
-            take = -r.amount
-            for p in pots:
-                if take <= 0: break
-                d = min(p[1], take); p[1] -= d; take -= d
-    return [(r, left) for r, left in pots if left > 0]
+        if r.amount > 0:
+            back, left = took.get(r.ref, []) if r.kind == "correction" else [], r.amount
+            while back and left > 0:      # what was taken last comes back first
+                n, bought = back.pop(); m = min(n, left); left -= m; out.append([r, m, bought])
+                if n > m: back.append((n - m, bought))
+            if left > 0:
+                src = by.get(r.ref) if r.kind == "correction" else None
+                p = [r, left, src[2] if src else r.category in BOUGHT]; out.append(p); by[r.id] = p
+            continue
+        take = -r.amount; first = [by[r.ref]] if r.kind in ("expire", "correction") and r.ref in by else []; took[r.id] = []
+        for p in first + sorted((p for p in out if not any(p is f for f in first)), key=lambda p: p[2]):      # sorted keeps the order of age
+            if take <= 0: break
+            d = min(p[1], take)
+            if d > 0: p[1] -= d; take -= d; took[r.id].append((d, p[2]))
+    return out
+
+def _rows(db: Session, uid: str): return db.scalars(select(WalletEntry).where(WalletEntry.user_id == uid).order_by(WalletEntry.at, WalletEntry.id)).all()
+
+def _unspent_credits(db: Session, uid: str) -> list[tuple[WalletEntry, int]]: return [(r, left) for r, left, _ in pots(_rows(db, uid)) if left > 0]
+
+def split(db: Session, uid: str) -> dict:
+    """What is left, bought and promotional apart. Together they are the balance."""
+    p = pots(_rows(db, uid)); return {"bought": sum(x[1] for x in p if x[2]), "promotional": sum(x[1] for x in p if not x[2])}
 
 
 def expire_due(db: Session, uid: str) -> int:
@@ -127,7 +145,7 @@ def mine(before: int | None = None, u: M.User = Depends(current_user), db: Sessi
     q = select(WalletEntry).where(WalletEntry.user_id == u.id).order_by(WalletEntry.at.desc(), WalletEntry.id.desc()).limit(50)
     if before: q = q.where(WalletEntry.at < before)
     bal = balance(db, u.id); exp = -int(db.scalar(select(func.sum(WalletEntry.amount)).where(WalletEntry.user_id == u.id, WalletEntry.kind == "expire")) or 0)
-    return {"balance": bal, "available": bal, "expired": exp, "notCash": NOT_CASH, "history": [_ej(e) for e in db.scalars(q)], "eligible": eligible(db, u)}
+    return {"balance": bal, "available": bal, "split": split(db, u.id), "expired": exp, "notCash": NOT_CASH, "history": [_ej(e) for e in db.scalars(q)], "eligible": eligible(db, u)}
 
 
 class AdjustIn(BaseModel):
@@ -140,6 +158,7 @@ def adjust(uid: str, b: AdjustIn, a: M.User = Depends(FIN), db: Session = Depend
     _on(db, a)
     if uid == a.id: raise HTTPException(403, "Somebody else has to change your own credits")
     if not db.get(M.User, uid): raise HTTPException(404, "Account not found")
+    if b.kind == "credit" and b.category == "bought": raise HTTPException(400, "Only a payment makes bought credits")
     p = {"uid": uid, "kind": b.kind, "amount": b.amount if b.kind == "credit" else -b.amount, "reason": b.reason, "idem": f"adm:{b.idemKey}",
          "expiresAt": b.expiresAt, "category": b.category, "by": a.id}
     if b.amount > _single_max(db):      # vibeloop5 MED-2 / R136: above the limit a second finance person approves (makerchecker)
