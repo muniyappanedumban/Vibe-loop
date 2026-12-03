@@ -1051,14 +1051,21 @@ def get_town_ep(tid: str, u: M.User = Depends(current_user), db: Session = Depen
     t, _ = get_town(db, tid, u); return town_json(db, t, u)
 
 class JoinIn(BaseModel): code: str | None = Field(default=None, max_length=20); acceptRules: bool = False; note: str | None = Field(default=None, max_length=200)
+def _code_ok(t: M.Town, code: str | None) -> bool:
+    return bool(t.invite_code and code and hmac.compare_digest(code.strip().upper().encode(), t.invite_code.encode()))
+
+def _code_try(u: M.User):
+    """Codes can't be tried one after another: 20 in 10 minutes, for looking and for joining together."""
+    from .ratelimit import limiter, _deny
+    if retry := limiter.hit(f"town.invited:{u.id}", 20, 600): _deny(retry)
+
 class InvitedIn(BaseModel): code: str = Field(default="", max_length=20)
 @router.post("/towns/{tid}/invited")
 def invited_to(tid: str, b: InvitedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What somebody with an invitation sees of a closed Hood before joining: its name, words and rules. One answer for every other case."""
-    from .ratelimit import limiter, _deny
-    if retry := limiter.hit(f"town.invited:{u.id}", 20, 600): _deny(retry)      # codes can't be tried one after another
-    t = db.get(M.Town, tid); code = b.code.strip().upper()
-    ok = t and not t.suspended and t.invite_code and code and hmac.compare_digest(code, t.invite_code) and not db.get(M.TownBan, (t.id, u.id))
+    _code_try(u)
+    t = db.get(M.Town, tid)
+    ok = t and not t.suspended and _code_ok(t, b.code) and not db.get(M.TownBan, (t.id, u.id))
     if not ok: raise HTTPException(404, "This invitation is no longer valid")
     return {k: v for k, v in town_json(db, t, u).items() if k in ("id", "name", "about", "members", "rules", "approval", "requested")}
 
@@ -1068,8 +1075,8 @@ def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), d
     if not t or t.suspended: raise HTTPException(404, "Town not found")
     if membership(db, t, u): raise HTTPException(409, "Already a member")
     if db.get(M.TownBan, (t.id, u.id)): raise HTTPException(403, "You've been removed from this Hood by its moderators")
-    code = ((b and b.code) or "").strip().upper()
-    invited = bool(t.invite_code and code and hmac.compare_digest(code, t.invite_code))
+    invited = _code_ok(t, b and b.code)
+    if b and b.code and not invited: _code_try(u)
     if not t.open and not invited: raise HTTPException(403, "This town needs a valid invite code")
     from .realtime import feature
     watch = feature(db, u, "hoodWatch")
