@@ -41,10 +41,10 @@ export function TrustDesk() {
     <Card title={`Checks waiting · ${q?.length ?? '…'}`}>
       <p className="muted small">Oldest first. A refusal or "unable" needs a reason the person sees, and refunds any payment. Your name is never shown to them.</p>
       <table className="tbl"><thead><tr><th>Check</th><th>Person</th><th>Documents</th><th>Asked</th><th>Decide</th></tr></thead><tbody>
-        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{k.scope}</span></td><td><code>{k.userId}</code></td>
+        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{k.scope}</span>{k.first ? <div className="small muted">{k.first === 'you' ? 'You approved it. Somebody else must too.' : 'Approved once. A second person must approve it.'}</div> : null}</td><td><code>{k.userId}</code></td>
           <td>{k.docs.length} <button className="btn sm ghost" onClick={() => { setUser(k.userId); findDocs(k.userId); }}>Open in Document centre</button></td><td>{day(k.at)}</td>
           <td><span className="row">{reasonBox(k.id, 'Reason (needed to refuse)')}
-            <button className="btn sm" disabled={busy} onClick={() => decideCheck(k, 'approve')}>Approve</button>
+            <button className="btn sm" disabled={busy || k.first === 'you'} onClick={() => decideCheck(k, 'approve')}>Approve</button>
             <button className="btn sm ghost" disabled={busy} onClick={() => decideCheck(k, 'refuse')}>Refuse</button>
             <button className="btn sm ghost" disabled={busy} onClick={() => decideCheck(k, 'unable')}>Unable to check</button></span></td></tr>)}
         {q && !q.length ? <tr><td colSpan={5} className="muted small">Nothing waiting.</td></tr> : null}

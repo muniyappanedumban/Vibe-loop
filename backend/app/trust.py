@@ -479,7 +479,7 @@ def queue(kind: str | None = None, after: str | None = Query(None, max_length=80
     if kind: q = q.where(TrustCheck.kind == kind)
     from .paging import oldest
     rows, nxt = oldest(db, q, TrustCheck.at, TrustCheck.id, limit, after)
-    return {"items": [{**check_json(k), "userId": k.user_id, "seen": k.version} for k in rows], "next": nxt}
+    return {"items": [{**check_json(k), "userId": k.user_id, "seen": k.version, **({"first": "you" if f == a.id else "other"} if (f := first_yes(k)) else {})} for k in rows], "next": nxt}
 
 @router.get("/admin/trust/docs")
 def staff_docs(user: str, status: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -551,6 +551,10 @@ def decide_doc(did: str, b: DocDecideIn, a: M.User = Depends(STAFF), db: Session
                     body=b.reason.strip()[:300], route="Badges"))
     audit(db, a.handle, f"trust.doc.{b.action}", f"{did} {b.reason.strip()[:120]}"); db.commit(); return _staff_doc(d)
 
+def first_yes(k: TrustCheck) -> str | None:
+    """R132 screen 36: the staff member who approved first, while a second one is needed. It counts for the version they saw: a changed check starts again."""
+    p = (k.decided_by or "").split(":"); return p[1] if k.status == "in_review" and len(p) == 3 and p[0] == "first" and p[2] == str(k.version) else None
+
 class CheckDecideIn(BaseModel):
     action: Literal["approve", "refuse", "unable"]; reason: str = Field(default="", max_length=300); seen: int = Field(ge=1)
 
@@ -562,6 +566,12 @@ def decide_check(cid: str, b: CheckDecideIn, a: M.User = Depends(STAFF), db: Ses
     if k.status != "in_review": raise HTTPException(409, f"Only a check in review can be decided (this one is {k.status})")
     if b.seen != k.version: raise HTTPException(409, "The check changed, reload")
     if b.action != "approve" and not b.reason.strip(): raise HTTPException(400, "Tell the person why")
+    if b.action == "approve" and (cfg(db)["seals"].get(k.kind) or {}).get("two"):
+        f = first_yes(k)
+        if f == a.id: raise HTTPException(409, "You approved this. Somebody else has to approve it too.")
+        if not f:
+            k.version += 1; k.decided_by = f"first:{a.id}:{k.version}"
+            audit(db, a.handle, "trust.check.first_yes", f"{cid} {k.kind}"); db.commit(); return {**check_json(k), "userId": k.user_id, "seen": k.version, "first": "you"}
     if b.action == "approve":
         now = M.now_ms(); k.status, k.reason, k.decided_at, k.version, k.decided_by = "approved", "", now, k.version + 1, a.handle
         keep = int(cfg(db)["consentKeepDays"]) * DAY
@@ -613,7 +623,7 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
             new[k] = b[k]
     if "seals" in b:
         if not isinstance(b["seals"], dict) or set(b["seals"]) - set(SEAL_TYPES): raise HTTPException(400, f"Seal types: {', '.join(SEAL_TYPES)}")
-        new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads")}} for t, w in b["seals"].items()}}
+        new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads", "two")}} for t, w in b["seals"].items()}}
     if "activities" in b: new["activities"] = {**cur["activities"], **{a: {**cur["activities"][a], **s} for a, s in validate_activities(b["activities"]).items()}}
     newly: dict = {}
     if "professions" in b:

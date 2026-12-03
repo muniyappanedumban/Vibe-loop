@@ -13,9 +13,9 @@ export function TrustRules({ cfg, busy, save }: { cfg: Cfg; busy: boolean; save:
   const rule = (item: string, side: 'glow' | 'hush', l: Level) => save(async () => ({ rules: withRule((await api<Cfg>('/admin/trust/rules')).rules ?? {}, who, item, side, l) }));   // read again: another admin's change stays
   return <>
     <Card title="Seal types">
-      <table className="tbl"><thead><tr><th>Seal</th><th>For</th><th>On</th><th>Glow</th><th>Hush</th><th>Ads</th></tr></thead><tbody>
-        {SEALS.map(([t, name, f]) => { const s = cfg.seals?.[t]; return <tr key={t}><td>{name}</td><td>{f}</td>{(['enabled', 'glow', 'hush', 'ads'] as const).map(k => <td key={k}>
-          <Toggle label={`${name}: ${k === 'enabled' ? 'on' : k}`} on={!!s?.[k]} disabled={busy} onClick={() => save(async () => ({ seals: { [t]: { [k]: !s?.[k] } } }))} /></td>)}</tr>; })}</tbody></table>
+      <table className="tbl"><thead><tr><th>Seal</th><th>For</th><th>On</th><th>Glow</th><th>Hush</th><th>Ads</th><th>Two people approve</th></tr></thead><tbody>
+        {SEALS.map(([t, name, f]) => { const s = cfg.seals?.[t]; return <tr key={t}><td>{name}</td><td>{f}</td>{(['enabled', 'glow', 'hush', 'ads', 'two'] as const).map(k => <td key={k}>
+          <Toggle label={`${name}: ${k === 'enabled' ? 'on' : k === 'two' ? 'two people approve' : k}`} on={!!s?.[k]} disabled={busy} onClick={() => save(async () => ({ seals: { [t]: { [k]: !s?.[k] } } }))} /></td>)}</tr>; })}</tbody></table>
       <p className="small">Plan lengths people can choose</p>
       <div className="row">{['1', '3', '6', '12'].map(m => <span key={m} className="row"><span className="small">{m === '1' ? '1 month' : `${m} months`}</span>
         <Toggle label={`Plan length ${m} months`} on={!!cfg.lengths?.[m]} disabled={busy} onClick={() => save(async () => ({ lengths: { [m]: !cfg.lengths?.[m] } }))} /></span>)}</div>

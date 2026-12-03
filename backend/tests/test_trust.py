@@ -242,6 +242,22 @@ def test_many_views_alarm_and_still_work(client, admin, riya, staff):
         assert client.post(f"/admin/trust/docs/{d}/file/0", headers=staff, json={"reason": "Comparing the name again"}).status_code == 200
         with SessionLocal() as db: assert firing() == [want]
 
+def test_a_seal_can_need_two_people(client, admin, riya, staff):
+    """R132 screen 36: the first yes opens nothing, the same person can't give both, and a changed check starts again."""
+    on(client, admin); _, d = _add_doc(client, riya)
+    assert client.put("/admin/trust/rules", headers=staff, json={"seals": {"maker": {"enabled": True, "two": True}}}).status_code == 200
+    k = client.post("/me/trust/checks", headers=riya, json={"kind": "maker", "docs": [d], "consent": True, "noticeVersion": notice(client)}).json()["id"]
+    with SessionLocal() as db: u = db.get(M.User, "u3"); keep = u.role; u.role = "owner"; db.commit()
+    two = login(client, "u3@demo.vibeloop.app")
+    row = lambda h: next(x for x in client.get("/admin/trust/queue", headers=h).json()["items"] if x["id"] == k)  # noqa: E731
+    yes = lambda h: client.post(f"/admin/trust/checks/{k}/decide", headers=h, json={"action": "approve", "seen": row(h)["seen"]})  # noqa: E731
+    try:
+        assert yes(staff).json()["status"] == "in_review" and row(staff)["first"] == "you" and row(two)["first"] == "other" and yes(staff).status_code == 409
+        with SessionLocal() as db: db.get(TrustCheck, k).version += 1; db.commit()
+        assert "first" not in row(two) and yes(two).json()["status"] == "in_review" and yes(staff).json()["status"] == "approved"
+    finally:
+        with SessionLocal() as db: db.get(M.User, "u3").role = keep; db.commit()
+
 def test_a_refused_check_is_refunded_once(client, admin, riya, staff):
     from app.models_recon import Refund
     from app.price_book import OrderLine
