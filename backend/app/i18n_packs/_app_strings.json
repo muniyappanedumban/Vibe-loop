@@ -1253,7 +1253,7 @@
  "app.screens.Business.close": "Close",
  "app.screens.Business.create_your_business_account": "Create your business account",
  "app.screens.Business.daily_cap_optional": "Daily cap (₹, optional)",
- "app.screens.Business.days_hidden": "Hidden while fewer than 50 people were reached.",
+ "app.screens.Business.days_hidden": "Days with fewer than 50 people aren’t shown.",
  "app.screens.Business.diwali_sale_coimbatore": "Diwali sale · Coimbatore",
  "app.screens.Business.funds_can_be_added_once_your_business_is": "Funds can be added once your business is verified.",
  "app.screens.Business.goal": "GOAL",

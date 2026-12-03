@@ -57,3 +57,9 @@ export function makeBoostSeen(d: Deps) {
 export const boostCount = (n: number | null | undefined): string => (n === null ? 'fewer than 50' : String(n ?? 0));
 /** Views and clicks are hidden with it, but 40 people can make 120 views: no number is claimed. Also for an advertiser's campaign. */
 export const boostViews = (n: number | null | undefined): string => (n === null ? 'Hidden' : (n ?? 0).toLocaleString('en-IN'));
+/** An advertiser's campaign. Hidden numbers come as null (vibeloop2's ad_numbers.py), also for one that hasn't begun: nobody can have seen that yet, so it says 0.
+ *  What was spent can't tell: a campaign paid by click has views before it has cost anything. */
+export function campaignCounts(c: { impressions?: number | null; clicks?: number | null; reach?: number | null; startAt?: number; spent?: number }, now = Date.now()) {
+  const v = (n: number | null | undefined) => (n === null && !c.spent && (c.startAt ?? 0) > now ? 0 : n);
+  return { impressions: boostViews(v(c.impressions)), clicks: boostViews(v(c.clicks)), reach: boostCount(v(c.reach)) };
+}
