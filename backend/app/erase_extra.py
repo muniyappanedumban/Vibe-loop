@@ -186,10 +186,15 @@ def _games(db: Session, uid: str):
         if g.turn == uid: g.turn = g.players[0] if g.players else None
 
 
+def _earlier_texts(db: Session, uid: str):
+    """P18: what they wrote before an edit."""
+    from sqlalchemy import update
+    db.execute(update(M.ChatMsg).where(M.ChatMsg.sender == uid, M.ChatMsg.meta.is_not(None)).values(meta=None).execution_options(synchronize_session=False))
+
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
-    bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
+    bad, mine = [], set(); steps = [("earlier texts", lambda: _earlier_texts(db, uid)), ("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
     steps.append(("ads location", lambda: __import__("app.ad_location", fromlist=["erase"]).erase(db, uid)))   # R144
     steps.append(("emergency info", lambda: __import__("app.emergency", fromlist=["erase"]).erase(db, uid)))   # R138 B: hard delete

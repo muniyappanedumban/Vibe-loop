@@ -101,6 +101,12 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
+def meta_json(db: Session, m: M.ChatMsg, me: M.User) -> dict:
+    """"Forwarded" and "edited n times" (P02/P18): no such fields while their switches are OFF."""
+    from .realtime import feature
+    x = m.meta or {}; n = x.get("fwd") or 0
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if feature(db, me, "forwardLabel") else {}), **({"editCount": len(x.get("hist") or [])} if feature(db, me, "editHistory") else {})}
+
 def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None) -> dict:
     rep = None
     if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)):
@@ -131,7 +137,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
-            "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
+            "pinned": m.pinned, "edited": m.edited, **meta_json(db, m, me), "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
             "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "silent": isinstance(m.ref, dict) and m.ref.get("silent") is True, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
@@ -617,6 +623,9 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
         from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.editWindowMin", u)) * 60_000: raise HTTPException(409, f"Edit window ({w} min) has passed")
+    from .realtime import feature
+    if feature(db, u, "editHistory") and m.text != b.text.strip():
+        m.meta = {**(m.meta or {}), "hist": [*((m.meta or {}).get("hist") or []), {"t": m.text, "at": M.now_ms()}][-5:]}
     m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 @router.delete("/messages/{mid}")
@@ -682,7 +691,18 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     else:
         n = add_message(db, c, u, m.kind, m.text, ref=m.ref, attachment=m.attachment)
         if m.attachment and (url := m.attachment.get("url", "")).startswith("/media/"): grant_media(db, url.split("/")[-1].split(".")[0], c.id)
+    from .realtime import feature
+    if feature(db, u, "forwardLabel"): n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}      # a count only, never whose it was or from which chat
     db.commit(); publish_msg(db, c, n); return msg_json(db, n, u)
+
+@router.get("/messages/{mid}/edits")
+def edit_history(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """P18: the earlier texts of a message, for whoever may read the message itself."""
+    from .realtime import feature
+    if not feature(db, u, "editHistory"): raise HTTPException(404, "Not found")
+    m, _ = get_msg(db, mid, u)
+    if m.deleted or m.enc: return {"versions": [], "current": ""}
+    return {"versions": [{"text": h["t"], "at": h["at"]} for h in (m.meta or {}).get("hist") or []], "current": m.text}
 
 class VoteIn(BaseModel): option: int = Field(ge=0, le=9)
 @router.post("/messages/{mid}/vote")
