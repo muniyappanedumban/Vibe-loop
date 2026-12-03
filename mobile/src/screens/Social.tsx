@@ -448,7 +448,7 @@ export function Home({ navigation }: any) {
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
     </Screen>{watch && nvOn ? <WatchFeed posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
-      who={p => ({ name: creator(p.by, p.authors).name, tag: (p as any).boosted ? (p as any).boostLabel ?? 'Boosted' : undefined })} onClose={closeWatch} onOpen={id => { closeWatch(); navigation.navigate('PostDetail', { id }); }} /> : null}<FlashHost /></View>
+      who={p => ({ name: creator(p.by, p.authors).name, tag: (p as any).boosted ? (p as any).boostLabel ?? 'Boosted' : undefined })} onClose={closeWatch} onOpen={id => { closeWatch(); navigation.navigate('PostDetail', { id }); }} /> : null}</View>
   );
 }
 
@@ -638,7 +638,7 @@ const s = StyleSheet.create({
 const thoughtAr = (a?: string) => a === '16:9' ? { aspectRatio: 16 / 9, minHeight: 0 } : a === '1:1' ? { aspectRatio: 1, minHeight: 0 } : a === '4:5' || a === '9:16' ? { aspectRatio: 4 / 5, minHeight: 0 } : null;
 
 /** vlq #377: the feed's result toast (archive/delete/boost/advertise), with Undo when the action allows it. */
-function FlashHost() {
+export function FlashHost() {
   const f = useFlash(st => st.cur); const ins = useSafeAreaInsets();
   if (!f) return null;
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 96 }}>
