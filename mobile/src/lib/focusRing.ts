@@ -1,10 +1,14 @@
-/** Curated 045: a clear ring on whatever the keyboard is on, in the web app. features.focusRing (OFF). Two colours, so it shows on light and dark; inside the edge, so nothing cuts it off. */
+/** Curated 045: a clear ring on whatever the keyboard is on, in the web app. features.focusRing (OFF). Two colours, so it shows on light and dark.
+ *  Drawn over the item's own content (a bubble inside would cover an outline) and inside its edge, so nothing cuts it off. */
 import { Platform } from 'react-native';
 import { useConfig } from './config';
-const CSS = ':focus-visible:not(input):not(textarea):not([tabindex="-1"]){outline:3px solid #1d4ed8!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 5px #fff!important}';
+const AT = ':focus-visible:not(input):not(textarea):not([tabindex="-1"])';
+const CSS = `${AT}{outline:none!important}${AT}::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:9999;pointer-events:none;border:3px solid #1d4ed8;border-radius:inherit;box-shadow:inset 0 0 0 2px #fff}`;
 export function startFocusRing(): (() => void) | undefined {
   const doc = Platform.OS === 'web' ? (globalThis as any).document : null; if (!doc) return;
   const el = doc.createElement('style'); doc.head.appendChild(el);
   const set = () => { const css = (useConfig.getState().cfg.features as any)?.focusRing === true ? CSS : ''; if (el.textContent !== css) el.textContent = css; };
-  set(); const off = useConfig.subscribe(set); return () => { off(); el.remove(); };
+  const seen = (e: any) => { if (el.textContent && e.target?.matches?.(AT)) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };   // an item half off the edge
+  doc.addEventListener('focusin', seen); set(); const off = useConfig.subscribe(set);
+  return () => { off(); doc.removeEventListener('focusin', seen); el.remove(); };
 }
