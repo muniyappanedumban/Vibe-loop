@@ -75,7 +75,7 @@ def _doc(db: Session, pid: str) -> dict:
 
 @router.get("/posts/{pid}/timeline")
 def get_timeline(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); s = _state(p); return _doc(db, p.id) | s | {"seconds": _seconds(db, s["base"])}
+    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); s = _state(p); out = _doc(db, p.id) | s | {"seconds": _seconds(db, s["base"])}; db.commit(); return out
 
 
 def _seconds(db: Session, url: str | None) -> float | None:
@@ -88,7 +88,7 @@ def _seconds(db: Session, url: str | None) -> float | None:
         if path:
             try: sec = probe_duration(path)
             finally: R.release(path)
-            if sec: mf.duration_sec = sec; db.commit()
+            if sec: mf.duration_sec = sec      # the caller commits: render_edit holds the post's row here
     return float(mf.duration_sec) if mf and mf.duration_sec else None
 
 
