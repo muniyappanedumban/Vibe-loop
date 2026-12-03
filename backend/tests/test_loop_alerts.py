@@ -55,3 +55,14 @@ def test_people_may_vouch_once_both_say_it_is_done(client, riya, admin, u1, u3):
     client.post(f"{url}/choose", headers=riya, json={"userId": "u1"}); assert h("u1") == (False, False)
     client.post(f"{url}/confirm", headers=u1); assert client.post(f"{url}/complete", headers=riya).json()["status"] == "done"
     assert h("u1") == (True, True) and h("u3") == (False, False)
+
+def test_a_clock_job_that_fails_tells_nobody_and_the_next_one_runs(client, monkeypatch):
+    from app import push, realtime
+    from app.loop_sessions import done
+    from app.routes_hiring import each
+    sent, ran = [], []
+    monkeypatch.setattr(push, "queue", lambda *a, **k: sent.append(a)); monkeypatch.setattr(realtime, "publish", lambda *a, **k: sent.append(a))
+    def bad(db): db.info.setdefault("ls_out", []).append(("u1", "Hello", "", {"id": "x"}, "open", "LoopPost", "loopMarket")); raise RuntimeError("x")
+    def good(db): ran.append(1); done(db)
+    with SessionLocal() as db: each(db, bad, good)
+    assert ran == [1] and sent == []

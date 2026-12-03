@@ -73,7 +73,8 @@ def _tell(db: Session, x, owner: str, tell) -> int:
     if x.at < now - 2 * DAY or until < now: return 0      # waited too long to be news
     q = select(LoopAlert).where(LoopAlert.module == x.module, LoopAlert.last_at <= now - GAP, LoopAlert.user_id != owner, away_sql(LoopAlert.user_id, owner))
     qs = [q.where(func.lower(LoopAlert.area) == k) for k in (x.area.strip().lower(), "")] if x.area else [q]      # one by one: each is a short walk along the index
-    for a in [a for s in qs for a in db.scalars(s.order_by(LoopAlert.last_at).limit(PER_ITEM).with_for_update(skip_locked=True))][:PER_ITEM]:
+    due = sorted((a for s in qs for a in db.scalars(s.order_by(LoopAlert.last_at).limit(PER_ITEM).with_for_update(skip_locked=True))), key=lambda a: a.last_at)
+    for a in due[:PER_ITEM]:
         u = db.get(M.User, a.user_id); a.last_at = now
         if not u or not is_known_adult(u) or not on(db, u, x.module): continue
         tell(db, x, u.id, f"New in {MODULES[x.module][0]}", x.title, by=owner); n += 1
