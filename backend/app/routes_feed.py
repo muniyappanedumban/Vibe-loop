@@ -251,7 +251,7 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
 def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Glow Seek: people (name/handle/city/bio) and Drops (caption/mood/interest/place/tags) the caller may see."""
     from .serial import creator_json
-    from .routes_search2 import lk, norm, people, SCAN; nq = norm(q); like = lk(nq); hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
+    from .routes_search2 import has, lk, norm, people, SCAN; nq = norm(q); like = lk(nq); hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
     if not nq: return {"q": q, "people": [], "posts": []}
     users = people(db, u, nq, 20)
     from .leaving import leaving
@@ -269,7 +269,7 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in users])).group_by(M.Edge.target)).all()) if users else {}
     ok = (M.Post.hidden == False, M.Post.publish_at.is_(None), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id))  # noqa: E712
     new = select(M.Post.id).order_by(M.Post.at.desc()).limit(SCAN)      # mood, interest and place have no index: looked for in the newest posts
-    either = [select(M.Post).where(*ok, w).order_by(M.Post.at.desc()).limit(40) for w in (func.lower(M.Post.text).like(like, escape="\\"), M.Post.id.in_(new) & (func.lower(M.Post.mood).like(like, escape="\\")
+    either = [select(M.Post).where(*ok, w).order_by(M.Post.at.desc()).limit(40) for w in (has(func.lower(M.Post.text), nq), M.Post.id.in_(new) & (func.lower(M.Post.mood).like(like, escape="\\")
               | func.lower(M.Post.interest).like(like, escape="\\") | func.lower(func.coalesce(M.Post.place, "")).like(like, escape="\\")))]
     posts = sorted({p.id: p for x in either for p in db.scalars(x)}.values(), key=lambda p: -p.at)[:40]
     posts = __import__("app.leaving", fromlist=["pre"]).pre(hide, posts, "author_id"); _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in posts)   # scale: authors + pending in bounded queries
