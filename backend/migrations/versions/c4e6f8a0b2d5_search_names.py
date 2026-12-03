@@ -18,6 +18,7 @@ INDEXES = [
     ("ix_users_handle_start", "users (lower(handle) text_pattern_ops)"), ("ix_users_name_start", "users (lower(name) text_pattern_ops)"),      # one or two letters typed
     ("ix_users_handle_verified_trgm", "users USING gin (lower(handle) gin_trgm_ops) WHERE verified"), ("ix_users_name_verified_trgm", "users USING gin (lower(name) gin_trgm_ops) WHERE verified"),
     ("ix_loops_title_trgm", "loops USING gin (lower(title) gin_trgm_ops)"), ("ix_towns_about_trgm", "towns USING gin (lower(about) gin_trgm_ops)"),
+    ("ix_notices_campaign", "notices ((params ->> 'campaign'), read) WHERE kind = 'campaign'"),      # who has opened a notification campaign
 ]
 
 
