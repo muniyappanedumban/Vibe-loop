@@ -7,9 +7,10 @@ import { api, ApiError, ApprovalPending } from '../api';
 import { KIT } from '../App';
 import type { PriceRow } from './WorkPricing';
 import { AdPlacePrices } from './OwnerPricing';
+import { HUSH_PLACES, withPlace } from '../hushAds';
 
 type Book = { version: number; items: PriceRow[]; drafts: number };
-type Policy = { usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
+type Policy = { placements?: string[]; usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 /** The lines the Ads Manager reads when the switch is ON (same codes as the server's PRICE_BOOK_KEYS / BID_MIN_CODES). */
 const USED: Record<string, string> = {
@@ -18,7 +19,7 @@ const USED: Record<string, string> = {
 };
 
 export function AdsPricing() {
-  const { Card, Pill } = KIT;
+  const { Card, Pill, Toggle } = KIT;
   const [book, setBook] = useState<Book | null>(null); const [pol, setPol] = useState<Policy | null>(null);
   const [err, setErr] = useState<string | null>(null); const [missing, setMissing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -34,6 +35,12 @@ export function AdsPricing() {
     catch (e) { setMsg((e as Error).message); if (e instanceof ApprovalPending) await load(); } finally { setBusy(false); }
   };
 
+  const hushPlace = (place: string, want: boolean) => run(async () => {
+    const next = withPlace((await api<Policy>('/admin/ads/policy')).placements ?? [], place, want);   // read again: another admin's change stays
+    if (!next) throw new Error('At least one place must stay on');
+    await api('/admin/ads/policy', { method: 'PUT', body: { placements: next } });
+  }, 'Saved');
+
   if (missing) return <Card title="Ads pricing"><p className="muted">The price book isn't on this server yet, so there is nothing to edit.</p></Card>;
   if (!book || !pol) return <Card title="Ads pricing"><p className="muted">{err ?? 'Loading…'}</p></Card>;
   const rows = book.items.filter(i => i.section === 'ads');
@@ -46,6 +53,11 @@ export function AdsPricing() {
         <button className="btn sm prism" disabled={busy} onClick={() => run(() => api('/admin/ads/policy', { method: 'PUT', body: { usePriceBook: !on } }), on ? 'Switched OFF' : 'Switched ON')}>
           Turn {on ? 'OFF' : 'ON'}</button>
         {msg ? <p className="muted">{msg}</p> : null}
+      </Card>
+      <Card title="Ads in Hush">
+        <p className="muted">Paid business ads only, and never inside chats, calls or the Vault. Nothing shows while ads are off for the first release, whatever is set here.</p>
+        {HUSH_PLACES.map(([k, l]) => { const is = !!pol.placements?.includes(k); return <div key={k} className="frow"><div className="grow">{l}</div>
+          <Toggle label={`Ads in Hush: ${l}`} on={is} disabled={busy} onClick={() => hushPlace(k, !is)} /></div>; })}
       </Card>
       <Card title={`Ad rate card · price book v${book.version}`}>
         {rows.length === 0 ? <p className="muted">No ad lines in the price book.</p> : (
