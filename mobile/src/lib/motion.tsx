@@ -19,8 +19,15 @@ const recount = () => { const v = osReduce || adminOff() || isPlain(); if (v ===
 recount(); onPlainChange(recount);
 AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });
-export const reduceMotion = () => reduce;
-export function useReduceMotion() {
+const here = (m: unknown) => (m === 'chat' ? 'chat' as const : 'social' as const);
+export const reduceMotion = () => allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);
+/** The one setting every motion helper reads (motionRules.allStill). */
+export function useReduceMotion(): boolean {
+  const phone = usePhoneStill(); const picks = useMyPicks(); const side = useSession(s => here(s.module));
+  return useConfig(s => allStill(s.cfg, side, picks, phone));
+}
+/** The phone's Reduce Motion, plain mode or the theme's switch alone: useMotion adds the rest per place, by the place's own side. */
+function usePhoneStill() {
   const [v, setV] = useState(reduce);
   useEffect(() => { subs.add(setV); return () => { subs.delete(setV); }; }, []);
   return v;
@@ -126,13 +133,14 @@ export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; l
 // (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
 import CATALOGUE from './motionCatalogue.json';
 import { placeAllowed, type Row } from './motionAllow';
-import type { MotionPicks } from './motionRules';
+import { allStill, type MotionPicks } from './motionRules';
+import { useSession } from './api';
 const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
 export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
 import { useConfig } from './config';
-import { useMyPicks } from './motionPick';
+import { myPicks, useMyPicks } from './motionPick';
 export function useMotion(key: string): boolean {
-  const rm = useReduceMotion(); const picks = useMyPicks();
+  const rm = usePhoneStill(); const picks = useMyPicks();
   return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes
 }
 /** Admin artwork for a slot (GET /motion/assets, cached for the session). null → use the built-in art. */

@@ -23,6 +23,9 @@ export function motionLevel(cfg: any, mod: MotionMod, picks: MotionPicks, phone:
   if (pick === 'off') return 'off';
   return cfg?.motion?.reduced?.[mod] === true || pick === 'reduced' ? 'reduced' : 'full';
 }
+/** Curated 044: what every helper without a catalogue key asks (press, fade-in, count-up, games…): the phone, the app-wide switch, admin
+ *  "reduced" and the person's own choice for the side they are in. Nothing set = only the phone's setting counts, as before. */
+export const allStill = (cfg: any, here: MotionMod, picks: MotionPicks, phone: boolean): boolean => phone || cfg?.motion?.master === false || motionLevel(cfg, here, picks, phone) !== 'full';
 /** Shown before there is a side, or while the side changes: the stricter of the two, never a guess. */
 export const BOTH_SIDES = new Set(['both.glow_hush_switch', 'both.launch_logo', 'both.sign_in_otp_boxes', 'both.otp_success', 'both.maintenance_screen', 'both.update_required']);
 const sides = (key: string, here: MotionMod): MotionMod[] => (BOTH_SIDES.has(key) ? ['social', 'chat'] : [modOf(key, here)]);
