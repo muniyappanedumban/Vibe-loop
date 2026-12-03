@@ -5,7 +5,7 @@ const NOW = 1_800_000_000_000; const c = (o: Partial<C> = {}): C => ({ id: 'a', 
 const m = (id: string, text: string, o: Partial<M> = {}): M => ({ id, from: 'u1', kind: 'text', text, at: NOW - 1000 + Number(id.slice(1)), ...o }); const all = () => true;
 test('only readable text', () => {
   assert.equal(words(m('m1', 'hi'), NOW), 'hi'); assert.equal(words(m('m1', 'x', { enc: {}, plain: 'secret' }), NOW), 'secret'); assert.equal(words(m('m1', 'x', { enc: {} }), NOW), null);
-  for (const o of [{ kind: 'viewonce' }, { kind: 'snap' }, { deleted: true }, { expiresAt: NOW - 1 }, { enc: {}, plain: '🔒 Can’t decrypt on this device' }]) assert.equal(words(m('m1', 'hi', o), NOW), null);
+  for (const o of [{ kind: 'viewonce' }, { kind: 'snap' }, { deleted: true }, { expiresAt: NOW - 1 }, { enc: {}, plain: '🔒 Can’t decrypt on this device' }, { enc: {}, plain: 'Can’t decrypt on this device' }]) assert.equal(words(m('m1', 'hi', o), NOW), null);
 });
 test('reasons', () => { assert.equal(why('hey @riya.k look', '@riya.k'), 'mention'); assert.equal(why('hey @riya.kumar', '@riya.k'), null); assert.equal(why('Can you send the file', ''), 'ask'); assert.equal(why('bhej do', ''), 'ask'); assert.equal(why('see you tomorrow', ''), 'when'); assert.equal(why('nice photo', ''), null); });
 test('hidden, locked, request, archived and Glow chats are never read', () => {
