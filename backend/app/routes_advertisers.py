@@ -206,9 +206,9 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
     from .routes_money import gate
     gate(db, u, "ads")
     from .adult import need_adult; need_adult(u, "Business accounts are for adults")
+    db.get(M.User, u.id, with_for_update=True)      # a second tap, or accepting an invitation, at the same moment waits
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
     from .routes_org import LEAVE_FIRST, member_of
-    db.get(M.User, u.id, with_for_update=True)      # accepting an invitation at the same moment waits
     if member_of(db, u.id): raise HTTPException(409, LEAVE_FIRST)      # their own would hide it: they could neither see nor leave it
     ind = _india_only(b)
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
