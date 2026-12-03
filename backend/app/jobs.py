@@ -113,7 +113,7 @@ def _engine():
         url = os.environ.get("DATABASE_DIRECT_URL", "").strip()
         if not url and PGBOUNCER: log.error("DATABASE_DIRECT_URL isn't set: behind PgBouncer a job may run twice or never")
         _lock_engine = create_engine(url or DATABASE_URL, hide_parameters=True, poolclass=NullPool,
-                                     connect_args={"connect_timeout": 10, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3})
+                                     connect_args={"connect_timeout": 10, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3, "tcp_user_timeout": 30000})
     return _lock_engine
 
 def _drop():
