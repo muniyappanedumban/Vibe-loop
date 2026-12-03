@@ -27,3 +27,8 @@ test('the business check: one size of business is sent with it, GST and Udyam ar
   assert.match(src('screens/MyTrust.tsx'), /x\.kind !== BUSINESS \|\| business/); for (const k of ['gstin', 'udyam']) assert.match(DOCS[k].label, /optional/);
   for (const [kind, number] of [['gstin', '33abcde1234f1z5'], ['udyam', 'UDYAM-TN-01-0000001'], ['business_reg', 'U12345TN2020PTC1']]) assert.equal(docProblem(d({ kind, number, fields: { legalName: 'Lakshmi Bakery' } })), null, kind);
 });
+test('a small shop: its photo first, then a bill; no number is asked for or sent, the name is optional', () => {
+  const s = d({ kind: 'shop_proof', number: 'typed before', fields: {}, files: [] }); assert.match(docProblem(s)!, /photo of your shop first, then a bill/); assert.ok(docProblem({ ...s, files: ['a'] }));
+  assert.equal(docProblem({ ...s, files: ['a', 'b'] }), null); assert.deepEqual(docBody({ ...s, files: ['a', 'b'] }), { kind: 'shop_proof', fields: {}, files: ['a', 'b'] });
+  assert.match(docProblem({ ...s, fields: { legalName: '1234 1234 1234' }, files: ['a', 'b'] })!, /Aadhaar/);
+});
