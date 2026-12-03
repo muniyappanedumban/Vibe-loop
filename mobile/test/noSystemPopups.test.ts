@@ -9,8 +9,10 @@ test('no system pop-ups in the app', () => {
   assert.deepEqual(bad, []);
 });
 test('one question at a time; closing it means no', async () => {
-  const a = confirm({ title: 'A' }), b = confirm({ title: 'B' }), c = notify('C');
-  assert.equal(useDialog.getState().queue[0].title, 'A'); answer(useDialog.getState().queue[0].cancelValue); assert.equal(await a, false);
-  answer(useDialog.getState().queue[0].buttons[1].value); assert.equal(await b, true);
-  answer(undefined); await c; assert.equal(useDialog.getState().queue.length, 0);
+  const top = () => useDialog.getState().queue[0];
+  const a = confirm({ title: 'A' }), b = confirm({ title: 'B' }), c = notify('C'), first = top();
+  assert.equal(first.title, 'A'); answer(first, first.cancelValue); assert.equal(await a, false);
+  answer(first, true); assert.equal(top().title, 'B');      // a second tap leaves the next question open
+  answer(top(), top().buttons[1].value); assert.equal(await b, true);
+  answer(top(), undefined); await c; assert.equal(useDialog.getState().queue.length, 0);
 });
