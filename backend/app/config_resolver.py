@@ -85,6 +85,7 @@ BASE["features"].setdefault("blinkShots", False)  # B5 the author is told about 
 BASE["features"].setdefault("relatedPosts", False)  # G17 "more like this" under a post (related_posts.py)
 BASE["features"].setdefault("contactMatch", False)  # O3 find people by phone number, both sides opted in (contact_match.py)
 BASE["features"].setdefault("commentRules", False)   # who can mention me, slow mode on my Drops (comment_rules.py)
+BASE["features"].setdefault("colourSearch", False)   # G16: find posts by colour (colour_search.py)
 BASE["features"].setdefault("passkeys", False)  # A11 sign in with a passkey (passkeys.py); also needs PASSKEY_RP_ID and PASSKEY_ORIGINS
 BASE["features"].setdefault("imageAlt", False)  # M23: people's own descriptions of their pictures, for screen readers
 BASE["features"].setdefault("editHistory", False)  # P18: earlier texts of an edited Hush message are kept (5) and shown to its readers

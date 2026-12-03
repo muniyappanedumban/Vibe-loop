@@ -88,6 +88,7 @@ def start_loops(stop):
                 with SessionLocal() as db: sweep(db)
             except Exception: import logging; logging.getLogger("vibeloop").exception("ad location sweep")
     jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
+    from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -1100,6 +1101,7 @@ from . import routes_password; app.include_router(routes_password.router)  # cha
 from . import related_posts; app.include_router(related_posts.router)  # G17 more like this (features.relatedPosts, OFF)
 from . import contact_match; app.include_router(contact_match.router)  # O3 people by phone number (features.contactMatch, OFF)
 from . import comment_rules; app.include_router(comment_rules.router)
+from . import colour_search; app.include_router(colour_search.router)
 from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-in (features.passkeys, OFF)
 from . import trusted_devices; app.include_router(trusted_devices.router)  # R114 port: CAT10K M027 trusted devices (checkup = Vibe Shield)
 from . import geo_india_ready; app.include_router(geo_india_ready.router)  # R114 port: two staff declare the place list ready (location_gate asks it)
