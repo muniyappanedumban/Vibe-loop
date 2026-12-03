@@ -22,3 +22,6 @@ test('moved on before the end: skip once; opening the link is not a skip', () =>
 test('the list says which full-screen ad is in view, and a Blink ad video may finish', () => {
   const s = readFileSync('src/screens/Social.tsx', 'utf8'); assert.match(s, /place="flicks" active=\{activeId === p0\.id\}/); assert.match(s, /adStay\(blinkAd\)\)/);
 });
+test('events go one after another, and an ad nobody saw is fetched again before its token ends', () => {
+  const s = readFileSync('src/components/Sponsored.tsx', 'utf8'); assert.match(s, /sent = sent\.then\(\(\) => call\(/); assert.match(s, /if \(!used\.has\(ad\)\) setAgain/); assert.match(s, /FRESH_MS = 50 \* 60_000/);
+});

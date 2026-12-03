@@ -32,17 +32,26 @@ const HIDDEN_KEY = 'vibeloop-hidden-ads';
 let hidden: Set<string> | null = null;
 const loadHidden = async () => { if (hidden) return hidden; try { hidden = new Set(JSON.parse((await AsyncStorage.getItem(HIDDEN_KEY)) || '[]')); } catch { hidden = new Set(); } return hidden; };
 const abs = (u?: string) => (!u ? null : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
-const event = (ad: Ad, type: AdEvent) => { if (ad.campaignId) call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '' }).catch(() => {}); };
+// One after another: the server refuses a "complete" that arrives before its "view".
+let sent: Promise<unknown> = Promise.resolve(); const used = new WeakSet<Ad>();
+const event = (ad: Ad, type: AdEvent) => { used.add(ad); if (ad.campaignId) sent = sent.then(() => call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '' })).catch(() => {}); };
+/** The ad's token lasts an hour on the server: one nobody has seen by then is fetched again. */
+const FRESH_MS = 50 * 60_000;
 
 /** Fetches one ad for a placement. null while loading / when there's none / in Hush / when ads are off. */
 export function useAd(place: Place) {
-  const on = useMoney('ads'); const mod = useSession(s => s.module); const [ad, setAd] = useState<Ad | null>(null);
+  const on = useMoney('ads'); const mod = useSession(s => s.module); const [ad, setAd] = useState<Ad | null>(null); const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (!ad) return; const at = Date.now();
+    const t = setInterval(() => { if (Date.now() - at > FRESH_MS) { clearInterval(t); if (!used.has(ad)) setAgain(n => n + 1); } }, 60_000);
+    return () => clearInterval(t);
+  }, [ad]);
   useEffect(() => {
     if (!on || (mod === 'chat') !== isHush(place) || !online()) { setAd(null); return; }   // each side only asks for its own places
     let alive = true;
     Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
-  }, [on, mod, place]);
+  }, [on, mod, place, again]);
   return (mod === 'chat') !== isHush(place) ? null : ad;
 }
 
