@@ -238,6 +238,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("emergency info", lambda: __import__("app.emergency", fromlist=["erase"]).erase(db, uid)))   # R138 B: hard delete
     steps.append(("studio jobs", lambda: __import__("app.studio_jobs", fromlist=["erase"]).erase(db, uid)))   # R132
     steps.append(("safety warnings", lambda: __import__("app.safety_rules", fromlist=["erase"]).erase(db, uid)))   # R132: the count; alerts go by the retention policy (safetyAlertsDays)
+    steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go. Before the competitions: a move locks its game first, then the competition
     steps.append(("competition teams", lambda: __import__("app.competitions", fromlist=["erase"]).erase(db, uid)))   # R78: off every team; empty teams → walkovers
     steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
     steps.append(("ad phone buttons", lambda: __import__("app.routes_ad_creatives", fromlist=["erase"]).erase(db, uid)))
@@ -248,7 +249,6 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))   # events they made go with EVERYONE's answers to them
-    steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
     steps.append(("user themes", lambda: __import__("app.user_themes", fromlist=["erase"]).erase(db, uid)))      # APPEAR-3: personal colours + published themes
     for ns, f in BY_OWNER.items():
         if ns == "lifereel":      # its cards are emptied in the same step as the shares go: a failure keeps both, and the list, for the retry

@@ -23,7 +23,7 @@ from .security import current_user
 router = APIRouter()
 BASE["features"].setdefault("chatGames", False); BASE["features"].setdefault("gameSounds", False)
 # R51: the 30-game registry. ONE list: app/data/games30.json is a copy of the app's mobile/src/lib/games30.json (a test keeps them equal).
-import json as _json, os as _os, hashlib as _hl
+import logging, json as _json, os as _os, hashlib as _hl
 REGISTRY: list[dict] = _json.load(open(_os.path.join(_os.path.dirname(__file__), "data", "games30.json"), encoding="utf-8"))
 # R77: the owner's new 16 (vibeloop4's list, same shape + "play": turn|realtime) join the registry; the old 30 stay registered and OFF.
 _G16 = _os.path.join(_os.path.dirname(__file__), "data", "games16.json")
@@ -436,11 +436,13 @@ def sweep(db: Session) -> int:
     now = M.now_ms()
     from . import competitions
     for gid in db.scalars(select(M.GameSession.id).where(M.GameSession.conv_id.startswith("comp:"), M.GameSession.status == "open", M.GameSession.expires_at <= now).order_by(M.GameSession.expires_at).limit(500)).all():
-        g = db.get(M.GameSession, gid, with_for_update={"skip_locked": True}, populate_existing=True)      # one at a time: no lock is held from match to match
-        if g and g.status == "open" and g.expires_at <= now:
-            g.status = "expired"
-            if who := overdue(g): competitions.forfeit(db, g, who)
-        db.commit()
+        try:      # one at a time: no lock is held from match to match, and one that fails stops no other
+            g = db.get(M.GameSession, gid, with_for_update={"skip_locked": True}, populate_existing=True)
+            if g and g.status == "open" and g.expires_at <= now:
+                g.status = "expired"
+                if who := overdue(g): competitions.forfeit(db, g, who)
+            db.commit()
+        except Exception: db.rollback(); logging.getLogger("vibeloop").exception("competition match %s could not be closed", gid)
     n = db.execute(update(M.GameSession).where(M.GameSession.status == "open", M.GameSession.expires_at <= now, ~M.GameSession.conv_id.startswith("comp:")).values(status="expired")).rowcount or 0
     from sqlalchemy import delete
     db.execute(delete(M.GameSession).where(M.GameSession.expires_at <= now - 7 * 86_400_000))   # a game is kept a week after its end, then goes (erasure scans that week)
