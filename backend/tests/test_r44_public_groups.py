@@ -64,6 +64,7 @@ def test_approval_groups_take_a_request(client, riya, monkeypatch):
 ALLOW = {
     "routes_chat.py:create_conv": "a new group: everyone in it is picked by its creator, there is no ban list yet",
     "routes_groups.py:create_room": "a room's members are chosen by a group admin among the group's members (need_parent per member is asked in may_join)",
+    "routes_groups.py:rooms_from_template": "new rooms with only the group admin who makes them in it",
     "routes_groups.py:join_room": "admin-only room join; the room's parent membership is the gate",
     "routes_groups.py:_drop": "takes people OUT",
     "routes_chat.py:open_dm": "a 1:1 chat, not a group",
