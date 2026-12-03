@@ -62,8 +62,10 @@ def extended(db: Session, c: A.Campaign) -> dict:
                        ("language", str((s or {}).get("lang") or (s or {}).get("language") or "unknown").lower()[:8]),
                        ("platform", _platform(latest.get(uid, ("", 0))[0]))):
             by[dim][v] = by[dim].get(v, 0) + 1
-    return {"views": view, "completions": comp, "skips": skips, "skipRate": round(skips / view, 4) if view else 0.0,
-            "completionRate": round(comp / view, 4) if view else 0.0,
+    imp, dis = int(kinds.get("impression", 0)), int(kinds.get("dismiss", 0))
+    return {"views": view, "completions": comp, "dismisses": dis, "dismissRate": round(dis / imp, 4) if imp else None,
+            "skips": skips, "skipRate": round(skips / view, 4) if view else None,      # None: no views, so no rate
+            "completionRate": round(comp / view, 4) if view else None,
             "invalid": {"total": int(sum(inv.values())), "byReason": {k: int(v) for k, v in inv.items()},
                         "note": "Events the server refused: not counted, not charged."},
             "breakdowns": {k: _fold(v) for k, v in by.items()},

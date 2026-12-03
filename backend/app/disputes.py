@@ -302,7 +302,7 @@ class ResolveIn(BaseModel):
 def _check_lines(db: Session, d: dict, lines: list[str] | None):
     from . import price_book as PB
     o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
-    if lines is not None and (not o or set(lines) - {PB.line_id(x) for x in PB.media_lines(db, o)}): raise HTTPException(400, "Those lines aren't on this order")
+    if lines is not None and (not o or set(lines) - {x["line"] for x in PB.named_lines(db, o)}): raise HTTPException(400, "Those lines aren't on this order")
 
 
 class LinesIn(BaseModel): lines: list[str] = Field(max_length=20)

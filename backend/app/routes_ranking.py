@@ -92,7 +92,9 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             from sqlalchemy import func
             q = q.where(func.lower(M.Post.mood if mode == "mood" else M.Post.interest) == tag.lower())
         page, nxt = keyset_page(db, u, q, c, size, ctx)
-        return {"mode": mode, "items": posts_json(db, page, u), "next": nxt, "rankVersion": None}
+        items = posts_json(db, page, u)
+        from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
+        return {"mode": mode, "items": items, "next": nxt, "rankVersion": None}
 
     t0 = int(c.get("t0") or M.now_ms()); off = int(c.get("off") or 0)
     window = cfg["trendingWindowHours"] * 3_600_000 if mode == "trending" else cfg["windowDays"] * 86_400_000

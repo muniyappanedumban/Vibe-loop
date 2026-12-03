@@ -190,18 +190,31 @@ def is_paid(db: Session, mid: str) -> bool:
 
 def sync_paid(db: Session, urls: list[str | None]):
     """Mark or unmark each file: paid while at least one product with a price sells it."""
+    from .kvutil import kv_put
     for url in dict.fromkeys(u for u in urls if u):
         if not (mid := _mid(url)): continue
         sold = db.scalar(select(M.Product.id).where(M.Product.media_url == url, M.Product.price > 0).limit(1)) is not None
         r = db.get(M.KV, ("paidMedia", mid))
-        if sold and not r: db.add(M.KV(ns="paidMedia", key=mid, value={"at": M.now_ms()}))
+        if sold and not r: kv_put(db, "paidMedia", mid, {"at": M.now_ms()})      # an upsert: two saves at once can't fail
         elif not sold and r: db.delete(r)
     db.flush()
 
+def unmark_members(db: Session):
+    """Once. The released version marked members-only files as paid, which here would shut paying members out (their viewer link isn't a buyer's link).
+    The order matters: first record who each file is for (media_scope), then take the mark off, so no file is ever open to everybody in between."""
+    from . import media_scope as MS
+    from .kvutil import kv_put
+    if db.get(M.KV, ("paidMedia", "_members")): return
+    for p in db.scalars(select(M.Post).where(M.Post.audience == "members")).all():
+        MS.recompute(db, MS._set_uses(db, "post", p.id, p.author_id, MS._post_files(p), MS._post_audience(db, p))); db.flush()
+        sync_paid(db, [p.media_url, *[x.get("url") for x in (p.media or []) if isinstance(x, dict)]])
+    kv_put(db, "paidMedia", "_members", {"at": M.now_ms()}); db.flush()
+
 def backfill_paid(db: Session):
+    unmark_members(db)
     if db.get(M.KV, ("paidMedia", "_backfilled")): return
     sync_paid(db, list(db.scalars(select(M.Product.media_url).where(M.Product.price > 0, M.Product.media_url.isnot(None)))))
-    db.add(M.KV(ns="paidMedia", key="_backfilled", value={"at": M.now_ms()})); db.flush()
+    from .kvutil import kv_put; kv_put(db, "paidMedia", "_backfilled", {"at": M.now_ms()}); db.flush()
 
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None,
                      gc: str | None = None, gv: str | None = None, gsig: str | None = None) -> bool:

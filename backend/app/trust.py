@@ -374,7 +374,9 @@ def _refund_check(db: Session, k: TrustCheck, why: str) -> None:
     if not o or o.status != "paid" or db.scalar(select(Refund.id).where(Refund.order_id == o.id, Refund.reason.like("Trust check%"))): return
     amount = db.scalar(select(func.coalesce(func.sum(OrderLine.amount), 0)).where(OrderLine.order_id == o.id, OrderLine.status == "paid", OrderLine.code == _sku(k))) or 0      # this check's own line: a plan bought with it stays
     amount = min(int(amount), o.amount - refunded_sum(db, o.id, LIVE))      # never more than is left after refunds already asked for or paid
-    if amount > 0: db.add(Refund(order_id=o.id, amount=amount, reason=f"Trust check {k.kind}: {why}", requested_by="system:trust")); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}")
+    if amount > 0:
+        r = Refund(order_id=o.id, amount=amount, reason=f"Trust check {k.kind}: {why}", requested_by="system:trust"); db.add(r); db.flush()
+        from .service_credits import paid_back; paid_back(db, o, r); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}")
 
 @router.post("/me/trust/checks/{cid}/withdraw")
 def withdraw_check(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

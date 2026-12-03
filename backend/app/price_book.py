@@ -643,11 +643,11 @@ def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
     o = db.get(M.Order, order_id)
     if not o or o.status != "paid": return None
     if db.scalar(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.reason.like(UNREVIEWED + "%"))): return None
-    lines = list(db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.refundable.is_(True), OrderLine.status == "paid")))
+    lines = list(db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.refundable.is_(True), OrderLine.status == "paid", OrderLine.code.not_like("credit_packs.%"))))
     amount = sum(x.amount for x in lines)
     if amount <= 0: return None
     r = RR.Refund(order_id=o.id, amount=min(amount, o.amount), reason=f"{UNREVIEWED}: {reason.strip()}"[:200], requested_by="system:price_book")
-    db.add(r); db.flush()
+    db.add(r); db.flush(); _SC.paid_back(db, o, r)
     audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {r.amount} unreviewed")
     return {"refundId": r.id, "amount": r.amount}
 
@@ -661,7 +661,10 @@ def media_lines(db: Session, o: M.Order) -> list[dict]:
 
 def on_paid(db: Session, o: M.Order):
     """Called from routes_money.mark_paid (verified provider webhook only)."""
-    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")): ln.status = "paid"
+    from . import service_credits as SC
+    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")).all():
+        ln.status = "paid"
+        if ln.code.startswith("credit_packs."): SC.topup(db, o.user_id, ln.amount, o.id, ln.id)      # #173: a paid pack becomes credits, once per line
     lines = media_lines(db, o)
     if not lines: return
     from . import media_rights as MR
@@ -687,12 +690,49 @@ def _refund_line(db: Session, o: M.Order, x: dict):
     amount = min(x["amount"], o.amount - refunded_sum(db, o.id, LIVE))
     if amount <= 0: return
     r = RR.Refund(order_id=o.id, amount=amount, reason=_reason(x), requested_by="system:price_book"); db.add(r); db.flush()
-    db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund requested", body=f"{x['name']}: this media is no longer available. A refund of ₹{amount / 100:g} has been requested.", route="Payments"))
+    if not _SC.paid_back(db, o, r): db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund requested", body=f"{x['name']}: this media is no longer available. A refund of ₹{amount / 100:g} has been requested.", route="Payments"))
     audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {amount} {_reason(x)}"[:300])
 
 # A refund or chargeback takes back exactly the unlocks it paid back. Lines are named by staff, never guessed from an amount.
 def refund_line(db: Session, r) -> str | None:
     k = db.get(M.KV, ("refundline", r.id)); return k.value.get("line") if k else None
+
+def pack_lines(db: Session, o: M.Order) -> list[dict]:
+    """The order's credit packs, with the id staff name them by, as for media lines."""
+    return [{"line": f"{x.code} {x.id}", "name": x.name, "amount": x.amount} for x in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.code.like("credit_packs.%")).order_by(OrderLine.id))] if o.kind == "service" else []
+
+def only_packs(db: Session, o: M.Order) -> bool:
+    return bool(pack_lines(db, o)) and not db.scalar(select(OrderLine.id).where(OrderLine.order_id == o.id, OrderLine.code.not_like("credit_packs.%")).limit(1))
+
+def named_lines(db: Session, o: M.Order) -> list[dict]:
+    """What a part refund or a part chargeback of this order can name (an order of credit packs only: nothing to choose)."""
+    return [{"line": line_id(x), "name": x["name"], "amount": x["amount"]} for x in media_lines(db, o)] + ([] if only_packs(db, o) else pack_lines(db, o))
+
+def credits_in(db: Session, o: M.Order, amount: int, line: str | None, remaining: int) -> int:
+    """How many of the order's credits a refund of this amount pays back."""
+    from . import service_credits as SC
+    packs = pack_lines(db, o)
+    if not packs: return 0
+    left = SC.pack_left(db, o.user_id, o.id)
+    if line: return min(left, amount) if line in [x["line"] for x in packs] else 0
+    if amount >= remaining: return left                                # all that is left of the order
+    return min(left, -(-amount * sum(x["amount"] for x in packs) // o.amount)) if only_packs(db, o) else 0      # a discount: the same share
+
+def _packs_disputed(db: Session, o: M.Order, d: dict, lines: list[str] | None):
+    """open: the unused credits are held · won: they come back · lost: they go, as far as the bank took their money."""
+    from . import service_credits as SC
+    packs = pack_lines(db, o)
+    if not packs: return
+    took = min(d.get("amount") or o.amount, o.amount)
+    def lost(n: int):
+        held = SC.settle_disputed(db, o.user_id, d["id"], n); gone = min(n, sum(x["amount"] for x in packs)) - held - SC.refunded(db, o.user_id, o.id)
+        if gone > 0:
+            from .pay_orders import alert
+            alert(db, o, f"dispute {d['id']} was lost, but {gone} of the service credits it paid for are already used")
+    if d["status"] == "won": SC.settle_disputed(db, o.user_id, d["id"], 0)
+    elif d["status"] != "lost": SC.hold_disputed(db, o.user_id, o.id, d["id"], took)
+    elif lines is not None: lost(sum(x["amount"] for x in packs if x["line"] in lines))
+    elif only_packs(db, o) or took >= o.amount: lost(took)      # a lost part of a mixed order stays held until staff name its lines
 
 def on_refunded(db: Session, o: M.Order, r, full: bool):
     """routes_recon.finalize, refund processed: the named line, or every media line once the whole order is refunded."""
@@ -707,6 +747,7 @@ def on_dispute(db: Session, d: dict, lines: list[str] | None = None):
     from . import media_rights as MR
     o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
     if not o: return
+    _packs_disputed(db, o, d, lines)
     final = d["status"] == "lost" and (lines is not None or d.get("amount", 0) >= o.amount)
     for x in media_lines(db, o):
         if not x.get("media"): continue
@@ -720,7 +761,12 @@ def paused_lines(db: Session, d: dict) -> list[str]:
     from . import media_rights as MR
     o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
     return [line_id(x) for x in (media_lines(db, o) if o else []) if x.get("media")
-            and f"dispute:{d['id']}" in ((MR._grants(db, o.user_id, x["media"]).get(x["kind"]) or {}).get(o.id) or [])]
+            and f"dispute:{d['id']}" in ((MR._grants(db, o.user_id, x["media"]).get(x["kind"]) or {}).get(o.id) or [])] + _packs_held(db, o, d)
+
+def _packs_held(db: Session, o: M.Order | None, d: dict) -> list[str]:
+    from . import service_credits as SC
+    held = o is not None and SC._by_idem(db, f"hold:{d['id']}") and not SC._by_idem(db, f"settle:{d['id']}")
+    return [x["line"] for x in pack_lines(db, o)] if held and not only_packs(db, o) else []
 
 def _lines(db: Session, oid: str) -> list[dict]:
     return [{"code": x.code, "name": x.name, "unitPrice": x.unit_price, "qty": x.qty, "amount": x.amount, "refundable": x.refundable, "status": x.status}
