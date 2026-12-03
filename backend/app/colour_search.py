@@ -1,4 +1,5 @@
-"""G16: find posts by colour. features.colourSearch, OFF.   GET /search/colour?c=red&cursor= → {items: [post], next}
+"""G16: find posts by colour or mood. features.colourSearch and features.moodSearch, OFF.
+  GET /search/colour?c=red&cursor=   GET /search/mood?m=happy&cursor=   → {items: [post], next}
 
 A background job works out the main colour of each public photo post with FFmpeg (the photo shrunk to 32×32, its pixels counted), so uploading
 gets no slower and older photos are covered too, newest first. Kept as KV ns "post_colour", keys "<colour>:<post>" and "done:<post>"; erased with the post's author
@@ -7,7 +8,7 @@ import colorsys, logging, subprocess
 from collections import Counter
 from typing import Literal, get_args
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import exists, literal, or_, select
+from sqlalchemy import exists, func, literal, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
@@ -70,16 +71,26 @@ def loop(stop):
             with SessionLocal() as db: run_once(db)
         except Exception: logging.getLogger("vibeloop").exception("post colours")
 
-@router.get("/search/colour")
-def search(c: Colour, cursor: str | None = Query(None, max_length=400), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def _answer(db: Session, u: M.User, where, cursor: str | None) -> dict:
     from . import ranking as RK, safe_search
-    from .realtime import feature
     from .routes_ranking import _base, dec, keyset_page
     from .serial import posts_json
-    if not feature(db, u, "colourSearch"): raise HTTPException(404, "Colour search is off")
-    q = _base(db, u).where(exists().where(M.KV.ns == NS, M.KV.key == literal(f"{c}:").concat(M.Post.id)))
-    page, nxt = keyset_page(db, u, q, dec(cursor) if cursor else {}, SIZE, RK.user_context(db, u, RK.get_config(db)))
+    page, nxt = keyset_page(db, u, _base(db, u).where(where), dec(cursor) if cursor else {}, SIZE, RK.user_context(db, u, RK.get_config(db)))
     ok = {x["id"] for x in safe_search.apply(db, u, {"normalized": "", "results": [{"type": "posts", "id": p.id} for p in page]})["results"]}
     return {"items": posts_json(db, [p for p in page if p.id in ok], u), "next": nxt}
+
+def _on(db: Session, u: M.User, key: str):
+    from .realtime import feature
+    if not feature(db, u, key): raise HTTPException(404, "This search is off")
+
+@router.get("/search/colour")
+def by_colour(c: Colour, cursor: str | None = Query(None, max_length=400), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "colourSearch"); return _answer(db, u, exists().where(M.KV.ns == NS, M.KV.key == literal(f"{c}:").concat(M.Post.id)), cursor)
+
+@router.get("/search/mood")
+def by_mood(m: Literal["happy", "funny", "inspiring", "relaxing", "emotional"], cursor: str | None = Query(None, max_length=400),
+            u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """By the mood its author chose. Not /feed/v2?mode=mood: that is a feed, without safe search."""
+    _on(db, u, "moodSearch"); return _answer(db, u, func.lower(M.Post.mood) == m, cursor)
 
 COLOURS = get_args(Colour)

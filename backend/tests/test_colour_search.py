@@ -11,7 +11,7 @@ pytestmark = pytest.mark.usefixtures("dated")
 @pytest.fixture()
 def on(client, dated, monkeypatch):
     from app import config
-    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "colourSearch", True); cache.clear()
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); [monkeypatch.setitem(BASE["features"], k, True) for k in ("colourSearch", "moodSearch", "safeSearch")]; cache.clear()
     yield; cache.clear()
 
 def post(pid, colour=None, **k):
@@ -32,7 +32,7 @@ def test_the_main_one():
     assert C.main_colour(red * 30 + white * 70) == "red" and C.main_colour(red * 10 + white * 90) == "white" and C.main_colour(grey * 9 + red) is None and C.main_colour(b"") is None
 
 def test_off_by_default(client, riya):
-    post("p_red", "red"); assert find(client, riya).status_code == 404
+    post("p_red", "red"); assert find(client, riya).status_code == 404 and client.get("/search/mood?m=happy", headers=riya).status_code == 404
     with SessionLocal() as db: assert C.run_once(db) == 0
 
 def test_found_by_colour_and_only_what_one_may_see(client, riya, on):
@@ -59,3 +59,17 @@ def test_the_job_reads_the_photo_once(client, on, monkeypatch):
         assert C.run_once(db, 500) >= 2 and C.run_once(db, 500) == 0
         keys = set(db.scalars(M.KV.__table__.select().with_only_columns(M.KV.key).where(M.KV.ns == C.NS)))
     assert {"done:p_new", "blue:p_new", "done:p_gone"} <= keys and not any(k.endswith("p_circle") for k in keys)
+
+def test_by_mood(client, riya, on):
+    with SessionLocal() as db: db.query(M.Post).update({M.Post.mood: "Other"}); db.commit()
+    post("p_fun", mood="Funny"); post("p_sad", mood="Emotional"); post("p_quiet", mood="Funny", audience="quiet")
+    ask = lambda m: client.get("/search/mood", params={"m": m}, headers=riya)  # noqa: E731
+    assert ids(ask("funny")) == ["p_fun"] and ids(ask("emotional")) == ["p_sad"] and ask("angry").status_code == 422
+
+@pytest.mark.parametrize("where", ["/search/mood?m=funny", "/search/colour?c=red"])
+def test_safe_search_leaves_sensitive_posts_out(client, riya, on, where):
+    with SessionLocal() as db: db.query(M.Post).update({M.Post.mood: "Other"}); db.commit()
+    post("p_ok", "red", mood="Funny"); post("p_sens", "red", mood="Funny")
+    assert set(ids(client.get(where, headers=riya))) == {"p_ok", "p_sens"}
+    with SessionLocal() as db: db.add(M.KV(ns="post_label", key="p_sens", value={"sensitive": True})); db.commit()
+    assert ids(client.get(where, headers=riya)) == ["p_ok"]
