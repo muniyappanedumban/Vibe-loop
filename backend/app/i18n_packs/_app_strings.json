@@ -187,6 +187,7 @@
  "app.chat.screens.Chats.mark_unread": "Mark unread",
  "app.chat.screens.Chats.media_files_links": "Media, files & links",
  "app.chat.screens.Chats.message": "Message",
+ "app.chat.screens.Chats.message_actions": "Message actions",
  "app.chat.screens.Chats.message_unsent": "Message unsent",
  "app.chat.screens.Chats.messages_live_on_the_server_so_friends_c": "Messages live on the server so friends can reach you. Offline demo covers Glow (social) only.",
  "app.chat.screens.Chats.more": "More",
