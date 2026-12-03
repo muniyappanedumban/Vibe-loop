@@ -117,6 +117,17 @@ def delete(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"ok": True}
 
 
+@router.get("/me/emergency-info/openings")
+def openings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Who opened it: one line per request, like the notice. Also while OFF and after the info is deleted. Never the info, the proof or a staff name."""
+    rows = db.execute(select(EmergencyRequest, EmergencyAccessLog).join(EmergencyAccessLog, EmergencyAccessLog.request_id == EmergencyRequest.id)
+                      .where(EmergencyRequest.user_id == u.id, EmergencyAccessLog.action == "view").order_by(EmergencyAccessLog.at)).all()
+    out: dict[str, dict] = {}
+    for r, l in rows:      # the first view counts, with the role held then
+        out.setdefault(r.id, {"id": r.id, "by": l.detail or "staff", "reason": r.reason, "at": l.at, "minutes": VIEW_MS // 60_000})
+    return {"items": list(out.values())[::-1]}
+
+
 def erase(db: Session, uid: str):
     if (r := db.get(EmergencyInfo, uid)): db.delete(r)
 
@@ -193,9 +204,9 @@ def view(rid: str, response: Response, a: M.User = Depends(STAFF), _s=Depends(re
     if (r.approved_until or 0) < M.now_ms(): raise HTTPException(410, "The 15 minutes are over")
     info = db.get(EmergencyInfo, r.user_id)
     first = r.status == "approved"; r.status = "viewed"
-    _log(db, rid, a.id, "view")
+    _log(db, rid, a.id, "view", a.role)
     if first:      # the person is told at the opening (not at the approval): who by role, when, why, for how many minutes
-        db.add(M.Notice(user_id=r.user_id, kind="security", title="Your emergency info was opened",
+        db.add(M.Notice(user_id=r.user_id, kind="security", route="EmergencyInfo", title="Your emergency info was opened",
                         body=f"By VibeLoop staff ({a.role}) for {r.reason.replace('_', ' ')}, for up to 15 minutes."))
     audit(db, a.handle, "emergency.view", rid); db.commit()
     d = _read(info) if info else {}

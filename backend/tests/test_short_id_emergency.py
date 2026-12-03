@@ -92,6 +92,18 @@ def test_break_glass(client, riya, admin, monkeypatch):
         assert db.query(EM.EmergencyAccessLog).filter_by(request_id=rid).count() == 4                                 # request, approve, view, view
         r = db.get(EM.EmergencyRequest, rid); r.approved_until = M.now_ms() - 1; db.commit()
     assert client.get(f"/admin/emergency/requests/{rid}/view", headers=admin).status_code == 410
+    # the person's own list: one line per request, also after deleting the info and while the feature is off; nobody else's
+    assert client.delete("/me/emergency-info", headers=riya).json()["ok"]; monkeypatch.setitem(BASE["features"], "emergency_info", False)
+    with SessionLocal() as db: was = db.get(M.User, "usr_admin").role; db.get(M.User, "usr_admin").role = "support"; db.commit()      # a later change of role changes nothing
+    got = client.get("/me/emergency-info/openings", headers=riya); (o,) = got.json()["items"]
+    assert (o["id"], o["reason"], o["minutes"]) == (rid, "missing_person", 15) and o["by"] == was and o["at"] and "FIR" not in got.text and "Amma" not in got.text and "@" not in got.text
+    assert client.get("/me/emergency-info/openings", headers=login(client, "ad3@vibeloop.app")).json()["items"] == []
+
+
+def test_an_opening_is_never_pushed_to_the_lock_screen():
+    """Whoever holds the phone may be the danger: the notice stays inside the app (vibeloop5, R139). Think before adding this kind to push."""
+    from app import push
+    assert "security" not in push.PUSH_KINDS
 
 
 def test_the_id_shows_only_while_the_switch_is_on(client, riya, admin, monkeypatch):
