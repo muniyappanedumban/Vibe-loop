@@ -122,6 +122,7 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: 
         ok, how = use_totp(db, u, b.totp), "totp"
     elif b.code and (b.channel == "sms" or mail_proved(db, u)):
         from .auth_otp import check
+        db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # the person first, then the code
         try: check(db, u, purpose="step_up", channel=b.channel, code=b.code, ip=client_ip(req)); ok, how = True, b.channel + "_code"
         except HTTPException as e:
             if e.status_code == 429: raise
