@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, Toggle, useToast } from '../../components/UI';
 import { Icon } from '../../components/Icon';
 import { call } from '../../lib/api';
+import { Ev } from '../../lib/motionEvent';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
@@ -201,7 +202,7 @@ function HushDeadlinePollsScreen({ route }: any) {
           </View>
           <Bar pct={pct} color={won ? C.money : C.violet} />
         </Pressable>; })}
-      {p.closed && p.result ? <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.extras.B14.result", "Result:")} {p.result.line}</Text> : null}
+      <Ev motionKey="hush.vote_results" kind="pop" when={p.closed} trigger={p.closed}>{p.closed && p.result ? <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.extras.B14.result", "Result:")} {p.result.line}</Text> : null}</Ev>
       {p.mine && !p.closed ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.close_now", "Close now")} onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/close`, undefined, 'Closed — result posted'))} style={{ marginTop: 10 }} /> : null}
     </Card>)}
     {d && !d.length ? <Empty text="No polls in this chat yet." /> : null}
