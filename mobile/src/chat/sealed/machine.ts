@@ -14,6 +14,7 @@ const lastSenderDevice = new Map<string, string>();
 /** New members waiting for an answer: the id the warning carries -> chat and person. */
 const asked = new Map<string, { conv: string; who: string }>();
 let since = '';   // opaque server cursor (to-device id + device-list change id)
+let sinceKey = '';  // review #318: kept across reloads, beside the key of the same store (keep.ts): they go together. Empty: the machine lives in memory only
 
 /** The device id is this sign-in's session id (the `sid` claim), so revoking a session removes its keys server-side. */
 export function deviceIdFromToken(token: string): string | null {
@@ -41,14 +42,15 @@ async function start(userId: string, token: string): Promise<boolean> {
   await sd.initAsync();
   // One IndexedDB store per account + device, locked with a key of its own (keep.ts); keys never leave the browser except public halves.
   // Where there is no IndexedDB (the node tests, test/real/sealed2.mjs) the machine lives in memory.
-  let m: any;
+  let m: any, from = '', fromKey = '';
   if (typeof (globalThis as any).indexedDB !== 'undefined') {
     await dropOldStores().catch(() => {});
     const key = await storeKey(disk, userId, deviceId), h = await sd.StoreHandle.openWithKey(`vl-sealed2-${userId}-${deviceId}`, key); key.fill(0);
     try { m = await sd.OlmMachine.initFromStore(new sd.UserId(userId), new sd.DeviceId(deviceId), h); } finally { h.free(); }
+    fromKey = `${userId}|since|${deviceId}`; from = (await disk.get(fromKey).catch(() => '')) ?? '';
   } else m = await sd.OlmMachine.initialize(new sd.UserId(userId), new sd.DeviceId(deviceId));
   if (!same(mine)) { m.close(); return false; }
-  stopSealed(); machine = m;
+  stopSealed(); machine = m; since = from; sinceKey = fromKey;
   await pump();
   return m === machine;
 }
@@ -80,6 +82,7 @@ export async function syncSealed(): Promise<void> {
   await m.receiveSyncChanges(JSON.stringify(s.to_device), new sdk.DeviceLists(changed, []), new Map(Object.entries(s.one_time_key_counts)), new Set());
   if (m !== machine) return;
   since = s.next;
+  if (sinceKey) await disk.set(sinceKey, s.next).catch(() => {});   // not saved: the next start only gets the same messages again
   await pump();
 }
 
@@ -87,7 +90,7 @@ export async function syncSealed(): Promise<void> {
 export const sealedReadyFor = (userId: string) => !!machine && machine.userId?.toString?.() === MX(userId);
 
 /** Runs before another account becomes active: the old one's keys leave the memory, and the new one starts its own from the beginning. */
-export function stopSealed() { const m = machine; machine = null; since = ''; lastSenderDevice.clear(); asked.clear(); m?.close?.(); }
+export function stopSealed() { const m = machine; machine = null; since = ''; sinceKey = ''; lastSenderDevice.clear(); asked.clear(); m?.close?.(); }
 onLeave(() => { starting = null; stopSealed(); });
 
 const MX = (uid: string) => `@${uid}:vibeloop`;

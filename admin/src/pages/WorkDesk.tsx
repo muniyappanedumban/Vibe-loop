@@ -9,7 +9,7 @@ import { ApiError, api, useApi } from '../api';
 import { decisionBody, decisionProblem, isStale, questionLines, REASON_MAX, type HeldForm } from '../leadReview';
 
 type Org = { legal?: Record<string, string> | null; orgId: string; name: string; businessStatus: string; seats?: number; members: number; verification: { status?: string; at?: number; note?: string; evidence?: string[] } };
-type Pro = { userId: string; handle: string; name: string; headline?: string; skills: string[]; status?: string; at?: number; note?: string; kind?: string; evidence?: string[] };
+type Pro = { userId: string; handle: string; name: string; headline?: string; skills: string[]; status?: string; at?: number; note?: string; kind?: string; evidence?: string[]; decidedBy?: string; decidedAt?: number };
 type Job = { id: string; title: string; description?: string; employer?: { name?: string; verified?: boolean } | null; salaryMin?: number | null; salaryMax?: number | null; jobType: string; workMode: string; state?: string | null; status: string; at: number; waits?: boolean; reportList?: { reason: string; details?: string }[] };
 const STATUSES = ['pending', 'verified', 'rejected', 'all'] as const;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '—');
@@ -76,9 +76,9 @@ export function WorkDesk() {
     </Card>
     <Card title={`Professional profiles · ${pros?.length ?? '…'}`} extra={tabs(ps, setPs)}>
       <table className="tbl"><thead><tr><th>Person</th><th>Headline</th><th>Skills</th><th>Asked</th><th>Status</th><th>Decide</th></tr></thead><tbody>
-        {(pros ?? []).map(p => <tr key={p.userId}><td>{p.name} <span className="muted small">{p.handle}</span></td><td>{p.headline ?? '—'}<Files urls={p.evidence} of={`person/${encodeURIComponent(p.userId)}`} /></td><td>{p.skills.join(', ') || '—'}</td><td>{day(p.at)}</td>
+        {(pros ?? []).map(p => <tr key={p.userId}><td>{p.name} <span className="muted small">{p.handle}</span></td><td>{p.headline ?? '—'}{p.kind ? <div className="small muted">Proof: {p.kind.replace(/_/g, ' ')}</div> : null}{p.status === 'pending' && p.note ? <div className="small">Their note: {p.note}</div> : null}<Files urls={p.evidence} of={`person/${encodeURIComponent(p.userId)}`} /></td><td>{p.skills.join(', ') || '—'}</td><td>{day(p.at)}</td>
           <td><Pill tone={p.status === 'verified' ? 'mint' : p.status === 'rejected' ? 'coral' : 'amber'}>{p.status ?? '—'}</Pill></td>
-          <td>{p.status === 'pending' ? <Decide busy={busy} onDecide={(d, note) => run(() => api(`/admin/pro-verifications/${encodeURIComponent(p.userId)}`, { method: 'POST', body: { decision: d, note } }), `${p.handle}: ${d}`)} /> : (p.note ?? '')}</td></tr>)}
+          <td>{p.status === 'pending' ? <Decide busy={busy} onDecide={(d, note) => run(() => api(`/admin/pro-verifications/${encodeURIComponent(p.userId)}`, { method: 'POST', body: { decision: d, note } }), `${p.handle}: ${d}`)} /> : <>{p.note ?? ''}{p.decidedBy ? <div className="small muted">{p.decidedBy}, {day(p.decidedAt)}</div> : null}</>}</td></tr>)}
         {pros && !pros.length ? <tr><td colSpan={6} className="muted small">Nothing here.</td></tr> : null}
       </tbody></table>
     </Card>
