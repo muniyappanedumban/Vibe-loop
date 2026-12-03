@@ -439,13 +439,21 @@ def _rank(q: str, u: M.User, followers: int) -> tuple:
 
 @router.get("/search", response_class=HTMLResponse)
 def search(req: Request, q: str = Query("", max_length=60), db: Session = Depends(get_db)):
-    c = cfg(req); qq = q.strip().lstrip("@").lower(); people, posts = [], []
+    from .ratelimit import client_ip, limiter
+    from .routes_search2 import esc, has, norm
+    c = cfg(req); qq = norm(q).lstrip("@"); people, posts = [], []
+    if len(qq) >= 2 and limiter.hit(f"sitesearch:ip:{client_ip(req)}", 120, 60): return page(req, "Search VibeLoop", "", "<h1>Search</h1><p>Too many searches from this connection. Please wait a minute.</p>", "/search", index=False, status=429)
     if len(qq) >= 2:
-        like = f"%{qq.replace('%', '').replace('_', ' ')}%"
-        cand = [u for u in db.scalars(select(M.User).where(or_(func.lower(M.User.handle).like(like), func.lower(M.User.name).like(like))).limit(60)) if indexable_user(u)]
+        e = esc(qq); handle, name = func.lower(M.User.handle), func.lower(M.User.name); found: dict = {}
+        say = lambda col, x: col.like(x, escape="\\")   # noqa: E731
+        # the exact name first, then names that start so, then names that contain it; only people who chose to be found use up a place
+        for w in (or_(say(handle, e), say(handle, "@" + e), say(name, e)), or_(say(handle, e + "%"), say(handle, "@" + e + "%"), say(name, e + "%")), or_(has(handle, qq), has(name, qq))):
+            if len(found) < 60: found.update({u.id: u for u in db.scalars(select(M.User).where(M.User.suspended == False, chose_search(), w).limit(60)) if indexable_user(u)})  # noqa: E712
+        cand = list(found.values())
         fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([u.id for u in cand] or [""])).group_by(M.Edge.target)).all())
         people = sorted(cand, key=lambda u: _rank(qq, u, fol.get(u.id, 0)), reverse=True)[:12]
-        rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", func.lower(M.Post.text).like(like))  # noqa: E712
+        rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", has(func.lower(M.Post.text), qq),  # noqa: E712
+                                                M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
                           .order_by(M.Post.at.desc()).limit(60)).all()
         authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
         posts = [p for p in rows if indexable_user(authors.get(p.author_id))][:12]

@@ -68,7 +68,8 @@ def level(q: str, fields: list[str], via_synonym: bool = False) -> str | None:
 
 def _people(db, u, q, limit):
     from .routes_search2 import people
-    return [(x.id, x.handle, x.name, [x.handle, x.name], {"verified": bool(x.verified), "state": x.state or None}) for x in people(db, u, q, limit * 2)]
+    from .indic_search import heard
+    return [(x.id, x.handle, x.name, [x.handle, x.name, *heard(q, x.name)], {"verified": bool(x.verified), "state": x.state or None}) for x in people(db, u, q, limit * 2)]
 
 def _posts(db, u, q, limit):
     from .routes_search2 import tag_posts, text_posts
@@ -79,7 +80,7 @@ def _posts(db, u, q, limit):
 
 def _tags(db, u, q, limit):
     from .routes_search2 import tags
-    return [(t["tag"], t["tag"], f'{t["posts"]} posts', [t["tag"]], {"posts": t["posts"]}) for t in tags(db, u, q, limit)]
+    return [(t["tag"], t["tag"], f'{t["posts"]}{"+" if t.get("more") else ""} posts', [t["tag"]], {"posts": t["posts"]}) for t in tags(db, u, q, limit)]
 
 def _hoods(db, u, q, limit):
     from .routes_search2 import hoods
@@ -124,15 +125,22 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt:
     syn = [x for x in expand(db, nq, module) if not any(w in n3(x) for w in no)]
     syn += [x for x in more(db, u, nq, no) if x not in syn]      # its Latin spelling (OFF)
     types = [t for t in MODULE_TYPES[module] if type in ("all", t)]
-    best: dict = {}
+    from .routes_search2 import norm
+    raw = norm(q); best: dict = {}      # raw: with the joiners that Malayalam and Marathi names are stored with
     for t in types:
-        for term, via in [(nq, False)] + [(s, True) for s in syn]:
+        for term, via in [(nq, False)] + ([(raw, False)] if ZW.search(raw) else []) + [(s, True) for s in syn]:
             for rid, title, sub, fields, extra in FINDERS[t](db, u, term, limit):
-                lv = level(term, fields, via)
+                lv = level(nq if term == raw else term, fields, via)
                 if lv is None: continue
                 k = (t, rid)
                 if k not in best or RANK[lv] < RANK[best[k]["match"]]:
                     best[k] = {"type": t, "id": rid, "title": title, "sub": sub, "match": lv, **extra}
+    if module == "hush" and (ids := [i for t, i in best if t == "people"]):      # hidden in Hush: friends only, as GET /users/lookup
+        from sqlalchemy import select
+        from .routes_chat import prof
+        mine = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
+        for x in db.scalars(select(M.User).where(M.User.id.in_(ids))):
+            if prof(x)["hidden"] and x.id not in mine: del best["people", x.id]
     if flt:
         from sqlalchemy import select as _sel
         following = set(db.scalars(_sel(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) if flt.get("following") else set()

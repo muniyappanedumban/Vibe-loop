@@ -57,9 +57,10 @@ def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     """Labels that at least PEOPLE visible, public accounts used, counted by person without the asker and whoever is blocked either way; and the asker's own, with their own position.
     A crowd's label is a name only. Any number made of their positions, an average or a middle, can be steered by somebody's own accounts until it tells where one person is."""
     from .private_account import private_rows
-    from .routes_feed import blocked_ids
+    from .routes_search2 import SCAN
     ok = [M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.place.icontains(q, autoescape=True)]  # noqa: E712
-    of = [M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(select(M.User.id).where(private_rows()))]  # noqa: E712
+    of = [M.Post.id.in_(select(M.Post.id).order_by(M.Post.at.desc()).limit(SCAN)),      # place has no index: other people's labels come from the newest posts
+          M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(select(M.User.id).where(private_rows()))]  # noqa: E712
     n = func.count(func.distinct(M.Post.author_id))
     labels = [p for p in db.scalars(select(M.Post.place).where(*ok, *of).group_by(M.Post.place).having(n >= PEOPLE).order_by(n.desc(), M.Post.place).limit(LABELS)) if not COORDS.search(p)]
     used: dict = {}
