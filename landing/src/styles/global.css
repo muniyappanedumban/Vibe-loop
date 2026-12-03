@@ -548,3 +548,7 @@ a.card .card__more { color: var(--accent); }
 @keyframes orbit-a { to { translate: 10px 14px; } }
 @keyframes orbit-b { to { translate: -12px -10px; } }
 .shot-tag { transition: scale var(--dur-2) var(--ease); }
+
+/* C/79: links and a note staff add in the admin */
+.footer-more { margin-top: var(--s-5); display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
+.nav ul { flex-wrap: wrap; }

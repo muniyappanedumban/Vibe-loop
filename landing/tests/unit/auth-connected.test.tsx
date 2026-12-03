@@ -9,7 +9,7 @@ describe('auth when connected', () => {
   async function setup(status: number, body: unknown) {
     vi.stubEnv('VITE_API_BASE_URL', 'https://api.test');
     const calls: [string, RequestInit][] = [];
-    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => { calls.push([url, init]); return Promise.resolve(new Response(JSON.stringify(url.endsWith('/auth/logout') ? { ok: true } : body), { status: url.endsWith('/auth/logout') ? 200 : status })); }));
+    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => { if (!url.endsWith('/web-properties')) calls.push([url, init]);   /* every page reads the site's banner (C/79) */ return Promise.resolve(new Response(JSON.stringify(url.endsWith('/auth/logout') ? { ok: true } : body), { status: url.endsWith('/auth/logout') ? 200 : status })); }));
     const { AppRoutes } = await import('../../src/App');
     render(<MemoryRouter initialEntries={['/signup']}><AppRoutes /></MemoryRouter>);
     const user = userEvent.setup();
