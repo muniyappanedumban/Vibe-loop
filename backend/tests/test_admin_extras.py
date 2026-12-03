@@ -22,3 +22,11 @@ def test_read_only_mode(client, admin, riya):
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": __import__("app.seed", fromlist=["x"]).DEMO_PASSWORD}).status_code == 200  # sign-in exempt
     client.put("/admin/config/base", json={"access": {"readOnly": False}}, headers=admin)
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": "hi"}).status_code == 200
+
+
+def test_read_only_never_closes_the_whole_app(client, admin, riya):
+    """The apps show their maintenance page for any 503 that has Retry-After or says "maint": an admin's own words can do that too."""
+    try:
+        assert client.put("/admin/config/base", json={"access": {"readOnly": True, "readOnlyMessage": "Short maintenance"}}, headers=admin).status_code == 200
+        r = client.post("/posts", json={"text": "x"}, headers=riya); assert r.status_code == 503 and "maint" not in r.text.lower() and "retry-after" not in r.headers
+    finally: client.put("/admin/config/base", json={"access": {"readOnly": False, "readOnlyMessage": ""}}, headers=admin)

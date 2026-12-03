@@ -123,10 +123,10 @@ app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, dependen
 from sqlalchemy.exc import TimeoutError as _PoolTimeout  # noqa: E402
 @app.exception_handler(_PoolTimeout)
 async def _shed(_req, _exc):
-    """LOAD-1: every DB connection is busy. Answer fast with 503 + Retry-After (the apps show "try again") instead of
+    """LOAD-1: every DB connection is busy. Answer fast with 503 (the apps show "try again"; with Retry-After they would show the maintenance page) instead of
     queueing until the 30 s request cap answers 504 — under overload, throughput then stays flat instead of collapsing."""
     from fastapi.responses import JSONResponse as _J
-    return _J({"detail": "Busy right now — please try again in a moment"}, status_code=503, headers={"Retry-After": "2"})
+    return _J({"detail": "Busy right now — please try again in a moment"}, status_code=503)
 from .biz_access import BusinessAccessMiddleware  # noqa: E402
 app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
