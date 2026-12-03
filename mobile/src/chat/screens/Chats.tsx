@@ -1,6 +1,7 @@
 import { t as $t } from '../../lib/config';
 import { linkKey } from '../../lib/linkKey';
 import { canNote } from '../../lib/plans';
+import { same, scope } from '../../lib/accountScope';
 import { AddToPlans, EventPick } from '../EventShare';
 import { Seals } from '../../components/Seals';
 import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
@@ -250,8 +251,8 @@ function ChatRoomScreen({ navigation, route }: any) {
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
   const v3 = !!(sealedOn && c?.e2ee && (!c?.group || sealedGroupsOn) && sealedSupported());
   const [v3Ready, setV3Ready] = useState(false); const [newDevs, setNewDevs] = useState<PendingDevice[]>([]);
-  useEffect(() => { if (!v3) return; const me = useSession.getState().activeId ?? '', tok = useSession.getState().token ?? '';
-    (sealedReadyFor(me) ? Promise.resolve(true) : startSealed(me, tok)).then(ok => setV3Ready(!!ok)).catch(() => setV3Ready(false)); }, [v3]);
+  useEffect(() => { if (!v3) return; const at = scope(), me = useSession.getState().activeId ?? '', tok = useSession.getState().token ?? '';
+    (sealedReadyFor(me) ? Promise.resolve(true) : startSealed(me, tok)).then(ok => { setV3Ready(!!ok); if (ok && same(at)) chat.openSealed(id); }).catch(() => setV3Ready(false)); }, [v3]);
   // R23 step 4: in a sealed group, every member device change since this phone last looked becomes a visible line (never silent).
   const [devLines, setDevLines] = useState<string[]>([]);
   useEffect(() => { if (!v3 || !v3Ready || !c?.group) { setDevLines([]); return; } let live = true; const me = useSession.getState().activeId ?? ''; const key = `vl-sealed-devs-${me}-${id}`;

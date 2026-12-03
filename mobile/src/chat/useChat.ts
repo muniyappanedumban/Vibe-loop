@@ -17,6 +17,7 @@ import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, OLD_PLAIN, outKind, sea
 import { lexText } from '../lib/lexicon';
 import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
+import { forDisk } from '../lib/diskMsgs';
 import { chatSync } from '../lib/chatSync';
 import { onLeave, same, scope, type Scope } from '../lib/accountScope';
 import { openOnce } from './openOnce';
@@ -114,6 +115,8 @@ export const chat = {
   async pulse() { if (!online()) return; const mine = scope(); const pulse = await call<any>('GET', '/pulse'); if (same(mine)) set({ pulse }); },
   async refreshConvs() { if (!online()) return; const mine = scope(), t = ++lists; const convs = await call<Conv[]>('GET', '/conv'); if (same(mine) && t === lists) set({ convs, convsOf: mine }); },
   openConv: (id: string) => wrap(sync.open(id)),
+  /** The Sealed engine is ready: what was loaded before it can be opened now. */
+  openSealed: (id: string) => decryptAll(id, (get().msgs[id] ?? []).filter(m => (m.enc as any)?.v === 3 && (m.plain === undefined || m.plain === CANT_OPEN)).map(m => ({ ...m, plain: undefined }))),
   /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
   loadOlder: (id: string): Promise<void> => (online() ? wrap(sync.loadOlder(id)) : Promise.resolve()),
   /** Reload everything on screen, so deletes and edits made while we weren't listening show. */
@@ -212,7 +215,7 @@ useChat.subscribe(st => {
   const id = useSession.getState().activeId, mine = scope(); if (!id || !st.ready || mine.account !== id) return;
   clearTimeout(saveT); saveT = setTimeout(() => {
     if (!same(mine)) return;
-    const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200)]));
+    const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200).map(forDisk)]));
     AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses, towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
   }, 800);
 });

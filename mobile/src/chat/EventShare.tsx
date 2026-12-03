@@ -30,10 +30,10 @@ export function EventPick({ onSend }: { onSend: (at: number, title: string) => v
 /** Under a received date. Plans are kept on the server, so the same rule as for notes: never from an encrypted, disappearing, locked or hidden chat. */
 export function AddToPlans({ msg, at, title }: { msg: Msg; at: number; title: string }) {
   const on = usePlansOn(); const c = useChat(s => s.convs.find(x => x.id === msg.convId)); const [st, setSt] = useState<'' | 'busy' | 'done' | 'failed'>('');
-  if (!on || !c || at <= Date.now() || !canNote(msg, c, vaultNow())) return null;
+  if (!on || !c || msg.from === 'me' || at <= Date.now() || !canNote(msg, c, vaultNow())) return null;
   const add = () => { if (st === 'busy' || st === 'done') return; setSt('busy'); const who = scope(); call('POST', '/me/planner/events', { title: title.trim().slice(0, 120) || $t("app.chat.EventShare.date", "Date"), at, kind: 'event' }).then(() => { if (same(who)) setSt('done'); }, () => { if (same(who)) setSt('failed'); }); };
   return <View style={{ marginTop: S.sm, gap: 4, alignItems: 'flex-start' }}>
-    {st === 'done' ? <Text style={[ct.small, { color: msg.from === 'me' ? '#fff' : CC.ink }]}>{$t("app.chat.EventShare.added", "It’s in your plans.")}</Text> : <CBtn small kind="ghost" disabled={st === 'busy'} title={$t("app.chat.EventShare.add", "Add to my plans")} onPress={add} />}
-    {st === 'failed' ? <Text accessibilityRole="alert" style={[ct.small, { color: msg.from === 'me' ? '#fff' : CC.ink }]}>{$t("app.chat.EventShare.failed", "That didn’t work. Try again.")}</Text> : null}
+    {st === 'done' ? <Text style={[ct.small, { color: CC.ink }]}>{$t("app.chat.EventShare.added", "It’s in your plans.")}</Text> : <CBtn small kind="ghost" disabled={st === 'busy'} title={$t("app.chat.EventShare.add", "Add to my plans")} onPress={add} />}
+    {st === 'failed' ? <Text accessibilityRole="alert" style={[ct.small, { color: CC.ink }]}>{$t("app.chat.EventShare.failed", "That didn’t work. Try again.")}</Text> : null}
   </View>;
 }
