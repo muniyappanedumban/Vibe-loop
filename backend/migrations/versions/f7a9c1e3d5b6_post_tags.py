@@ -17,7 +17,7 @@ BATCH = 5000
 
 
 def _norm(t):
-    s = str(t or "").strip().lstrip("#").lower()[:40]
+    s = str(t or "").replace("\x00", "").strip().lstrip("#").lower()[:40]      # a JSON column keeps a zero character, a text column refuses it
     return s if s and not s.startswith("@") else None
 
 
