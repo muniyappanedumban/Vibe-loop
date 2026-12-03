@@ -42,11 +42,19 @@ def test_danger_skips_every_rule_and_comes_first(client, admin, riya):
     assert _row(client, admin, t["id"], "?department=billing")                       # every department sees it
 
 
-@pytest.mark.parametrize("text", ["someone is abusing my child", "he will kill me", "self-harm", "S.u.i.c.i.d.e? no: suicide", "they blackmail me with intimate photos", "main khudkushi kar lunga", "मुझे जान से मारने की धमकी"])
+DANGER = """someone is abusing my child|he will kill me|self-harm|they blackmail me with intimate photos|I keep cutting myself|I don't want to live anymore|I don’t want to live|I want to end it all
+I will take my own life|I took an overdose|an adult is messaging my 12 year old daughter|he keeps asking my daughter for photos|my son is being harassed by an adult|a stranger wants to meet my son
+my husband beats me|he is hitting me|i will kill you|it was an acid attack|he leaked my nudes|he is threatening to leak my photos|main khudkushi kar lunga|khudkhushi|mar jaunga|mai jeena nahi chahta
+मुझे जान से मारने की धमकी|मैं मर जाऊंगा|मैं मर जाऊँगा|मैं जीना नहीं चाहता|आत्महत्या|தற்கொலை|ఆత్మహత్య|ആത്മഹത്യ|ಆತ್ಮಹತ್ಯೆ|আত্মহত্যা|આત્મહત્યા|ਖੁਦਕੁਸ਼ੀ|ଆତ୍ମହତ୍ୟା|خودکشی""".replace("\n", "|").split("|")
+ORDINARY = """The app crashes when I open it|I paid twice|Please add a dark theme|My children can't sign in|My daughter can't upload photos|The message did not send to my son|It keeps hitting the limit|My plan ended, please take my money back
+I can't see my private photos|The photo has the wrong colour|How do I follow people|मेरा पैसा वापस कर दो|ऐप नहीं खुल रहा|Someone else used my account|The live video is choking|Please help me, I forgot my password""".replace("\n", "|").split("|")
+
+
+@pytest.mark.parametrize("text", DANGER)
 def test_danger_words(text): assert SR.danger(text)
 
 
-@pytest.mark.parametrize("text", ["The app crashes when I open it", "I paid twice", "Please add a dark theme", "My children can't sign in"])
+@pytest.mark.parametrize("text", ORDINARY)
 def test_ordinary_words(text): assert not SR.danger(text)
 
 

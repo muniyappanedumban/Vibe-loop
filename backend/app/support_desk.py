@@ -228,7 +228,8 @@ def queue(department: str | None = None, status: str | None = None, limit: int =
     from .grievance_desk import assignee
     q = select(M.Ticket).where(M.Ticket.category.in_(SUPPORT_CATS)).order_by(M.Ticket.updated_at.desc()).limit(2000)
     q = q.where(M.Ticket.status == status) if status else q.where(M.Ticket.status.in_(OPEN_STATES))
-    rows = list(db.scalars(q)); ms = metas(db, [t.id for t in rows])
+    # urgent tickets are read on their own: one that has waited long can't drop out behind 2,000 newer ones
+    rows = list({t.id: t for t in [*db.scalars(q.where(M.Ticket.priority == "urgent")), *db.scalars(q)]}.values()); ms = metas(db, [t.id for t in rows])
     if department: rows = [t for t in rows if ms.get(t.id, {}).get("department") == department or ms.get(t.id, {}).get("personFirst")]   # shown to every department
     from .routes_speakup import sla
     rows.sort(key=lambda t: not ms.get(t.id, {}).get("personFirst"))        # a person looks at these first
