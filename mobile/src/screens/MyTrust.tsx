@@ -10,7 +10,7 @@ import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { pickMedia } from '../lib/media';
 import { uploadTrustFile, TRUST_MIME } from '../lib/trustUpload';
-import { CHECKS, DOCS, checkLine, docBody, docLine, docProblem, usable, type Catalogue, type Check, type Doc, type Draft, type MySeal } from '../lib/trust';
+import { BUSINESS, CHECKS, DOCS, SLABS, checkBody, checkLine, docBody, docLine, docProblem, usable, type Catalogue, type Check, type Doc, type Draft, type MySeal } from '../lib/trust';
 
 const on = (k: string) => (x: any) => x.cfg.features.trust === true && x.cfg.features[k] === true;
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>This isn’t available yet.</Text></Screen>;
@@ -69,21 +69,23 @@ export function MyTrustDoc({ navigation }: any) {
 }
 
 export function MyTrustAsk({ navigation }: any) {
-  const seals = useConfig(on('realmark')), vault = useConfig(on('trustVault')); const ready = seals && vault; const account = useSession(s => s.activeId); const { toast, show } = useToast();
+  const seals = useConfig(on('realmark')), vault = useConfig(on('trustVault')); const ready = seals && vault; const business = useConfig(on('trustcheck')); const [slab, setSlab] = useState(''); const account = useSession(s => s.activeId); const { toast, show } = useToast();
   const [c, setC] = useState<Catalogue | null>(null); const [docs, setDocs] = useState<Doc[]>([]); const [needs, setNeeds] = useState<{ item: string; level: string; have: boolean }[]>([]); const [err, setErr] = useState<string | null>(null);
   const [kind, setKind] = useState(''); const [scope, setScope] = useState<'glow' | 'hush' | 'both'>('both'); const [pick, setPick] = useState<string[]>([]); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const asked = useRef(0);
   const load = () => { if (!ready) return; const n = ++asked.current; setErr(null); setOk(false); Promise.all([call<Catalogue>('GET', '/trust/seals/catalogue'), call<Doc[]>('GET', '/me/trust/docs')]).then(([a, b]) => { if (n === asked.current) { setC(a); setDocs(b.filter(usable)); } }).catch(e => { if (n === asked.current) setErr(e.message); }); };
-  useEffect(() => { setC(null); setPick([]); setKind(''); load(); return () => { asked.current++; }; }, [ready, account]);
+  useEffect(() => { setC(null); setPick([]); setKind(''); setSlab(''); load(); return () => { asked.current++; }; }, [ready, account]);
   const purpose = CHECKS.find(x => x.kind === kind)?.purpose;
   useEffect(() => { setNeeds([]); if (!ready || !purpose) return; let live = true; call<any>('GET', `/trust/needs?purpose=${purpose}&side=${scope === 'hush' ? 'hush' : 'glow'}`).then(r => { if (live) setNeeds((r.items ?? []).filter((i: any) => i.level !== 'off')); }).catch(() => {}); return () => { live = false; }; }, [purpose, scope, ready]);
   if (!ready) return <Off title="Ask for a seal" />;
-  const offered = CHECKS.filter(x => c?.seals.some(s => s.type === x.kind));
-  const send = async () => { if (busy || !c?.noticeText) return; if (!kind || !pick.length) return show('Choose a seal and at least one document.', 'err'); if (!ok) return show('Please read the notice and agree first.', 'err'); setBusy(true); const who = account;
-    try { await call('POST', '/me/trust/checks', { kind, scope, docs: pick, consent: true, noticeVersion: c.notice }); if (useSession.getState().activeId === who) navigation.goBack(); }
+  const offered = CHECKS.filter(x => c?.seals.some(s => s.type === x.kind) && (x.kind !== BUSINESS || business));
+  const send = async () => { if (busy || !c?.noticeText) return; if (!kind || !pick.length) return show('Choose a seal and at least one document.', 'err'); if (kind === BUSINESS && !slab) return show('Choose where your business works.', 'err'); if (!ok) return show('Please read the notice and agree first.', 'err'); setBusy(true); const who = account;
+    try { await call('POST', '/me/trust/checks', checkBody({ kind, slab, scope, docs: pick, notice: c.notice })); if (useSession.getState().activeId === who) navigation.goBack(); }
     catch (e: any) { if (e?.status === 402) show('This check has a fee, and payments aren’t open yet. Nothing was sent.', 'err'); else { show(e.message, 'err'); if (e?.status === 409) load(); } } finally { setBusy(false); } };
   return <Screen><Header title="Ask for a seal" sub="A person on our team checks it" />
     {!c ? <LoadState loading={!err} err={err} onRetry={load} /> : !offered.length ? <Text style={T.body}>No seals are open right now.</Text> : <>
       {offered.map(x => <Row key={x.kind} icon={kind === x.kind ? 'check' : 'shield'} title={x.label} onPress={() => { setKind(x.kind); setOk(false); }} right={<Seal kind={x.kind} size={28} />} />)}
+      {kind === BUSINESS ? <Card style={{ marginTop: S.sm }}><Text style={T.small}>One PAN, of the business or its owner, is enough. GSTIN, Udyam and company papers are never needed. Small and home businesses are welcome.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{SLABS.map(([k, l]) => <Chip key={k} label={l} active={slab === k} onPress={() => { setSlab(k); setOk(false); }} />)}</View></Card> : null}
       <Text style={[T.h3, { marginTop: S.md }]}>Show it in</Text><View style={{ flexDirection: 'row', gap: S.xs, marginVertical: S.sm }}>{([['glow', 'Glow'], ['hush', 'Hush'], ['both', 'Both']] as const).map(([k, l]) => <Chip key={k} label={l} active={scope === k} onPress={() => setScope(k)} />)}</View>
       {needs.length ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>What it takes</Text>{needs.map(n => <Text key={n.item} style={T.small}>{DOCS[n.item]?.label ?? n.item.replace(/_/g, ' ')}: {n.have ? 'you have it' : n.level}</Text>)}</Card> : null}
       <Text style={T.h3}>Use these documents</Text>

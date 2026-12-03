@@ -14,9 +14,17 @@ export const DOCS: Record<string, Def> = {
   voter_id: { label: 'Voter ID', num: 'Voter ID number', re: /^[A-Z]{3}\d{7}$/, eg: 'ABC1234567', fields: [['name', 'Name on the card']] },
   professional_licence: { label: 'Professional licence', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TNMC/12345', fields: [['name', 'Name on the licence'], ['council', 'Council or body']] },
   charity_reg: { label: 'Charity registration', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TN/2020/0001', fields: [['legalName', 'Registered name']] },
+  business_reg: { label: 'Company papers', num: 'Registration number', re: /^[A-Z0-9-]{5,30}$/, eg: 'U12345TN2020PTC1', fields: [['legalName', 'Registered name']] },
+  gstin: { label: 'GSTIN (optional)', num: 'GSTIN', re: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, eg: '33ABCDE1234F1Z5', fields: [['legalName', 'Name on the GST certificate']] },
+  udyam: { label: 'Udyam (optional)', num: 'Udyam number', re: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, eg: 'UDYAM-TN-01-0000001', fields: [['legalName', 'Name on the Udyam certificate']] },
 };
 export const CHECKS: { kind: string; label: string; purpose: string }[] = [{ kind: 'realmark', label: 'Realmark: this is really me', purpose: 'just_me' }, { kind: 'maker', label: 'Maker: I make content', purpose: 'content_maker' },
-  { kind: 'inner_circle', label: 'Inner Circle: exclusive content', purpose: 'content_maker' }, { kind: 'pro', label: 'Pro: my profession', purpose: 'professional' }, { kind: 'seva', label: 'Seva: a charity', purpose: 'business' }];
+  { kind: 'inner_circle', label: 'Inner Circle: exclusive content', purpose: 'content_maker' }, { kind: 'pro', label: 'Pro: my profession', purpose: 'professional' }, { kind: 'seva', label: 'Seva: a charity', purpose: 'business' },
+  { kind: 'trusted_business', label: 'Trusted Business', purpose: 'business' }];
+/** Trustcheck (screen 8) is asked for one size of business; every other check has none. */
+export const SLABS: [string, string][] = [['local', 'One town or area'], ['regional', 'One state'], ['national', 'All over India'], ['seva', 'Charity']];
+export const BUSINESS = 'trusted_business';
+export const checkBody = (c: { kind: string; slab: string; scope: string; docs: string[]; notice: string }) => ({ kind: c.kind, ...(c.kind === BUSINESS ? { slab: c.slab } : {}), scope: c.scope, docs: c.docs, consent: true, noticeVersion: c.notice });
 const clean = (s: string) => s.replace(/\s/g, '').toUpperCase(); const long = (s: string) => /\d{12}/.test(s.replace(/[\s-]/g, ''));
 export function docProblem(d: Draft): string | null {
   const k = DOCS[d.kind]; if (!k) return 'Choose a document.';
