@@ -158,6 +158,7 @@ SETTINGS = [
     _s("spam.newAccountHours", "global", "Accounts younger than this are 'new' (hours, 0 = off)", "int", 24, True, min=0, max=720),
     _s("spam.newAccountDmPerHour", "global", "New accounts: max new chats started per hour", "int", 10, True, min=1, max=500),
     _s("spam.bulkSameText", "global", "Flag same message sent to this many chats in 10 min (0 = off)", "int", 8, True, min=0, max=500),
+    _s("safety.minorContacts", "global", "Tell staff when an adult writes first to this many under-18s in 7 days (0 = off)", "int", 5, True, "Only counts people who are not friends. Needs the Safety signals switch.", min=0, max=20),
     _s("spam.autoRestrict", "global", "Auto-restrict flagged spammers for 24 h", "bool", True, True),
     _s("limits.maxAccounts", "global", "Max accounts per email", "int", 5, True, min=1, max=10),
     _s("limits.maxDevices", "hush", "Linked devices per account", "int", 5, True, "R96: was MAX_DEVICES in code", min=1, max=20),

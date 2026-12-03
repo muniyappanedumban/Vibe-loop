@@ -903,7 +903,8 @@ def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = De
     from .user_app import setting as ua_setting
     from .report_desk import hidden_by_reports, kept_at, kept_lately
     if (n := ua_setting(db, "limits.autoHideReports")) > 0 and (p := db.get(M.Post, r.target)) and not p.hidden and not kept_lately(db, p.id):
-        if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target, M.Report.at > kept_at(db, p.id))) >= n:
+        from .safety_signals import reporters
+        if reporters(db, u, p, n, kept_at(db, p.id)) >= n:
             hidden_by_reports(db, p); audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
     db.commit(); return {"id": r.id, "status": r.status, **({"ticket": ticket.code} if ticket else {})}
 def _legacy_can_contact(db: Session, c: M.Chat, u: M.User):

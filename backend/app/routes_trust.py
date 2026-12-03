@@ -204,7 +204,7 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
         if cols is None: missing.append(name); continue
         if not cols: continue
         sp = db.begin_nested()
-        try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
+        try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid, *([table.c.status != "counting"] if name == "spam_flags" else [])).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
         except Exception as e: sp.rollback(); missing.append(name); log.warning("export: %s missing (%s)", name, type(e).__name__); continue
         if len(rows) > EXPORT_ROW_LIMIT: missing.append(f"{name}: first {EXPORT_ROW_LIMIT} rows only")
         if rows: out.setdefault(name, []).extend(dict(r) for r in rows[:EXPORT_ROW_LIMIT])
@@ -560,6 +560,8 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
             if (same + 1) >= n * 3: incident(db, f"Mass messaging by {u.handle}", "medium", "spam", t[:200], u.id)
             db.commit()
             if restricted(u): assert_not_restricted(u)
+    from .safety_signals import first_message
+    first_message(db, u, c)      # last: the checks above commit their own flag and can refuse the message
 
 def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     now = M.now_ms(); score, why = 0, []
@@ -568,7 +570,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     elif age_h < 24 * 7: score += 10; why.append("account < 1 week old")
     if not u.verified: score += 15; why.append("email not verified")
     if not (getattr(u, "avatar_social", None) or getattr(u, "avatar_chat", None)): score += 5; why.append("no avatar")
-    flags = db.scalar(select(func.count()).select_from(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.status != "cleared")) or 0
+    flags = db.scalar(select(func.count()).select_from(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.status.not_in(("cleared", "counting")))) or 0   # counting: safety_signals
     if flags: score += min(40, 20 * flags); why.append(f"{flags} spam flag(s)")
     reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == u.id)) or 0
     if reports: score += min(30, 10 * reports); why.append(f"{reports} report(s)")
@@ -579,7 +581,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
 @router.get("/admin/spam")
 def admin_spam(status: str = "open", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.SpamFlag, M.User).join(M.User, M.User.id == M.SpamFlag.user_id).order_by(M.SpamFlag.at.desc()).limit(200)
-    if status != "all": q = q.where(M.SpamFlag.status == status)
+    q = q.where(M.SpamFlag.status == status) if status not in ("all", "counting") else q.where(M.SpamFlag.status != "counting")
     flags = []
     for f, usr in db.execute(q).all():
         sc, why = suspicion(db, usr)
