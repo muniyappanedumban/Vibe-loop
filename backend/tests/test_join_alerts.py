@@ -32,3 +32,11 @@ def test_joining_by_oneself_counts(client, riya, monkeypatch):
     cid = a_group(client, riya); client.put(f"/conv/{cid}/visibility", headers=riya, json={"visibility": "public", "category": "sports"})
     assert client.post(f"/groups/{cid}/join", headers=login(client, "u5@demo.vibeloop.app")).status_code == 200
     with SessionLocal() as db: assert len(db.get(M.KV, (J.NS, cid)).value["t"]) == 1
+
+
+def test_a_locked_groups_name_stays_hidden(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "joinAlerts", True); cid = a_group(client, riya, "Secret circle"); me = client.get("/me", headers=riya).json()["id"]
+    with SessionLocal() as db:
+        c = db.get(M.Conv, cid); c.state = {**(c.state or {}), me: {**(c.state or {}).get(me, {}), "locked": True}}; db.flush()
+        for i in range(12): J.came(db, c, U(id=f"n{i}", created_at=M.now_ms()))
+        db.flush(); n = db.query(M.Notice).filter(M.Notice.title.like("Many new accounts%")).one(); assert "Secret" not in n.title + n.body and n.route is None and not n.params; db.rollback()

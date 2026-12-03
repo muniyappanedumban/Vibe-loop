@@ -1117,6 +1117,8 @@
  "app.components.PushBundles.never": "Only by time",
  "app.components.PushBundles.sub": "One notification for several updates",
  "app.components.PushBundles.title": "Bundle Glow notifications",
+ "app.components.PushBundles.usual": "When I usually read",
+ "app.components.PushBundles.usual_sub": "We count the hours at which you read notifications. Turning this off deletes the count.",
  "app.components.QuickTaps.edit_quick_taps": "Edit quick taps",
  "app.components.QuickTaps.quick_taps": "Quick taps",
  "app.components.QuickTaps.shortcuts_on_your_home_tap_to_add_or_rem": "shortcuts on your Home. Tap to add or remove; they show in the order you pick.",

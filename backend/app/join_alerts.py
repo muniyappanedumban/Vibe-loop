@@ -23,9 +23,11 @@ def came(db: Session, c: M.Conv, u: M.User) -> None:
     mark = hashlib.sha256(f"{c.id}:{u.id}".encode()).hexdigest()[:8]
     t = [x for x in v.get("t") or [] if now - x[0] < WITHIN and x[2] != mark][-99:] + [[now, int(now - (u.created_at or 0) < NEW), mark]]; told = v.get("told", 0)
     if burst(t, now) and now - told > AGAIN:
+        from .routes_chat import my_state
         from .routes_groups import settings
         g = settings(c); told = now; asks = g.get("approval")
         for uid in {g["owner"], *g["admins"]} & set(c.members):
-            db.add(M.Notice(user_id=uid, kind="system", module="chat", title=f"Many new accounts are coming to {c.title}"[:200], route="GroupInfo", params={"id": c.id},
+            hidden = my_state(c, uid).get("locked")      # a locked chat's name stays behind its PIN
+            db.add(M.Notice(user_id=uid, kind="system", module="chat", title=f"Many new accounts are coming to {'one of your groups' if hidden else c.title}"[:200], **({} if hidden else {"route": "GroupInfo", "params": {"id": c.id}}),
                             body="Look at the requests before you let people in." if asks else "If you don't expect them, open Group info and let people ask before they join."))
     r.value = {"t": t, "told": told}

@@ -460,7 +460,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
             from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
         elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False
-        elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
+        elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"; __import__("app.near_copies", fromlist=["decided"]).decided(db, m.id)
         elif ap.kind in ("campaign", "creative"):
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
@@ -608,6 +608,7 @@ def scan_media(db: Session, mid: str) -> str | None:
     v = data.get("verdict"); labels = ",".join(map(str, data.get("labels") or []))[:150]
     from .near_copies import held, remember
     db.refresh(mf, with_for_update=True)
+    if mf.scan_status != "pending": db.rollback(); return None      # staff decided while the scanner was still answering
     if v == "clean" and not held(db, mid): mf.scan_status, mf.scan_note = "clean", "scanner: clean"
     elif v == "block":
         mf.scan_status, mf.scan_note = "blocked", f"scanner: {labels or 'blocked'}"
