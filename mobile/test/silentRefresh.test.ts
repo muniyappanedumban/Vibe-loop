@@ -79,3 +79,15 @@ test('gate after a token-less refresh: refused → signed out (even though the a
   const s = __RFS('src/lib/api.ts', 'utf8');
   assert.match(s, /await forgetAccount\(activeId\); return \{ why: 'refused' \}/); assert.match(s, /catch \{ return \{ why: 'offline' \}; \}/);
 });
+
+test('signing out of A while somebody switches to B forgets A and leaves B alone', async () => {
+  const s = __RFS('src/lib/sync.ts', 'utf8'); const fn = (n: string) => { const a = s.slice(s.indexOf(`async function ${n}(`)); return a.slice(0, a.search(/\n(\/\*\*|export|\n)/)).replace('id: string | null', 'id'); };
+  for (const [name, path] of [['signOut', '/auth/logout'], ['signOutEverywhere', '/auth/logout-all']]) for (const moves of [true, false]) {
+    const st: any = { activeId: 'A', accounts: [{ id: 'A' }, { id: 'B' }] }; const did: string[] = [];
+    const make = new Function('useSession', 'call', 'forgetAccount', 'useGate', 'useStore', 'useSocial', 'switchAccount', `${fn(name)}\n${fn('leave')}\nreturn ${name};`);
+    await make({ getState: () => st }, async (_m: string, p: string) => { assert.equal(p, path); if (moves) st.activeId = 'B'; },
+      async (id: string) => { did.push('forget ' + id); st.accounts = st.accounts.filter((a: any) => a.id !== id); if (st.activeId === id) st.activeId = null; },
+      { getState: () => ({ kind: null }) }, { getState: () => ({ reset: () => did.push('reset') }) }, { setState: () => {}, getInitialState: () => ({}) }, async (id: string) => { did.push('to ' + id); })();
+    assert.deepEqual(did, moves ? ['forget A'] : ['forget A', 'reset', 'to B'], name);
+  }
+});

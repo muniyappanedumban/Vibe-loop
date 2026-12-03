@@ -85,15 +85,17 @@ export async function switchAccount(id: string) {
   await activateAccount(id); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
 }
 /** Sign out of the active account only; other accounts on the device stay signed in. */
-export async function signOut() {
-  await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
+export async function signOut() { const id = useSession.getState().activeId; await call('POST', '/auth/logout').catch(() => {}); await leave(id); }   // ends this device's session on the server
+/** Invalidate every session of the active account on all devices (server bumps token_version). */
+export async function signOutEverywhere() { const id = useSession.getState().activeId; await call('POST', '/auth/logout-all'); await leave(id); }
+/** `id`: the account they asked for. Somebody may have switched while the server was asked: the account on screen then stays as it is. */
+async function leave(id: string | null) {
+  if (id) await forgetAccount(id);      // forgetAccount drops the account's local lists too
+  if (useSession.getState().activeId) return;
   if (useGate.getState().kind === 'session') useGate.setState({ kind: null, message: '' });      // they asked to sign out: no "You were signed out" over the next account
-  const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);      // forgetAccount drops the account's local lists too
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
 }
-/** Invalidate every session of the active account on all devices (server bumps token_version). */
-export async function signOutEverywhere() { await call('POST', '/auth/logout-all'); await signOut(); }
 
 /** Publish through the server: get a one-time signed approval token, then spend it. */
 export async function publishOnline(loopId: string, visibility: string, rights: Record<string, boolean>) {
