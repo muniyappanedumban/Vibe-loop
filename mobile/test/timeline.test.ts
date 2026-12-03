@@ -42,6 +42,8 @@ test('R49: the document goes to the server and comes back the same; a shorter ve
   assert.equal(s.find(t => t.kind === 'captions')!.items[0].text, 'வணக்கம்'); assert.deepEqual(s.find(t => t.kind === 'video')!.items.map(i => [i.at, i.until, i.cut]), [[30, 60, true]]);
   const back = fromServer(s, 60); assert.equal(back.duration, 60); assert.deepEqual(back.els.map(e => [e.id, e.track]).sort(), [['a', 'animation'], ['c', 'captions'], ['end-cut', 'video'], ['m', 'motion']]); assert.deepEqual(toServer(back), s);
   const again = apply({ past: [], now: back, future: [] }, parse('make a 60 second version')); assert.equal(again.h.now.els.some(e => e.id === 'end-cut'), false);   // longer again after reopening
+  const shut = { ...h, now: { ...h.now, els: h.now.els.map(e => (e.id === 'end-cut' ? { ...e, locked: true } : e)) } };
+  for (const s of ['make a 20 second version', 'make a 60 second version']) { const r = apply(shut, parse(s)); assert.equal(r.h, shut); assert.match(r.said, /locked/); }   // a locked end stays
   const local = apply(hNew(60), parse('make a 30 second version')).h; assert.equal(undo(local).now.duration, 60);
   const fixed = { id: 'music', kind: 'music', locked: true, items: [{ id: 'x', at: 0, until: 5, src: '/media/a.mp3' }] };
   const d = fromServer([fixed], 60); assert.equal(d.els[0].locked, true); assert.deepEqual(toServer(d, [fixed]), [fixed]);

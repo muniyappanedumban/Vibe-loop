@@ -70,7 +70,9 @@ export const setCut = (h: Hist, id: string, cut: boolean): Hist => edit(h, id, f
 export const asOne = (h: Hist, now: Doc): Hist => commit(h, now);
 const END = 'end-cut';
 /** "Make a 30 second version" of a posted video: everything after it is cut out, as an ordinary part that can be kept again. The full length takes the cut away. */
+export const endLocked = (h: Hist) => h.now.els.some(e => e.id === END && e.locked && !e.deleted);
 export const endAt = (h: Hist, seconds: number): Hist => {
+  if (endLocked(h)) return h;
   const els = h.now.els.filter(e => e.id !== END), full = seconds >= h.now.duration;
   if (full && els.length === h.now.els.length) return h;
   return commit(h, { ...h.now, els: full ? els : [...els, clampEl({ id: END, track: 'video', start: seconds, end: h.now.duration, label: 'End', data: { cut: true } }, h.now.duration)] });

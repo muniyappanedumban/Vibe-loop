@@ -1,6 +1,6 @@
 // R49 §11 chat-based editing WITHOUT AI: plain rules turn a typed command (English, Tamil, Hindi words) into timeline edits.
 // Unknown commands are said back as "not understood" — nothing is guessed. Pure (tested).
-import { type Hist, onTrack, add, remove, resize, asOne, endAt, type Track } from './timeline';
+import { type Hist, onTrack, add, remove, resize, asOne, endAt, endLocked, type Track } from './timeline';
 export type Cmd = { kind: 'captionSize'; size: 'bigger' | 'smaller' } | { kind: 'trimTo'; seconds: number } | { kind: 'removeTrack'; track: Track } | { kind: 'addTitle'; text: string } | { kind: 'cutPart'; from: number; to: number } | { kind: 'pauses' } | { kind: 'unknown' };
 const RX: [RegExp, (m: RegExpMatchArray) => Cmd][] = [
   [/\b(bigger|larger|big)\b.*\bcaption|caption.*\b(bigger|larger)\b|பெரிய.*(எழுத்து|caption)|बड़ा.*(कैप्शन|caption)/i, () => ({ kind: 'captionSize', size: 'bigger' })],
@@ -49,7 +49,7 @@ export function apply(h: Hist, c: Cmd): { h: Hist; said: string } {
   switch (c.kind) {
     case 'captionSize': { let n = h; for (const e of onTrack(h.now, 'captions')) { const sz = Number((e.data?.size as number) ?? 28); n = { ...n, now: { ...n.now, els: n.now.els.map(x => (x.id === e.id && !x.locked ? { ...x, data: { ...x.data, size: Math.max(12, Math.min(96, sz + (c.size === 'bigger' ? 6 : -6))) } } : x)) } }; }
       return { h: n === h ? h : { past: [...h.past, h.now].slice(-50), now: n.now, future: [] }, said: `Captions made ${c.size}.` }; }
-    case 'trimTo': { if (h.now.posted && c.seconds >= 1) { const n = endAt(h, c.seconds); return { h: n, said: n === h ? `The video is already ${Math.round(h.now.duration)} s.` : c.seconds >= h.now.duration ? 'The whole video is back.' : `Cut to ${c.seconds} seconds. Undo brings it back.` }; }
+    case 'trimTo': { if (h.now.posted && c.seconds >= 1) { if (endLocked(h)) return { h, said: 'The end of the video is locked. Unlock it first.' }; const n = endAt(h, c.seconds); return { h: n, said: n === h ? `The video is already ${Math.round(h.now.duration)} s.` : c.seconds >= h.now.duration ? 'The whole video is back.' : `Cut to ${c.seconds} seconds. Undo brings it back.` }; }
       if (c.seconds < 1 || c.seconds >= h.now.duration) return { h, said: `The video is already ${Math.round(h.now.duration)} s.` }; let n = h;
       for (const e of h.now.els.filter(x => !x.deleted)) { if (e.start >= c.seconds) n = remove(n, e.id); else if (e.end > c.seconds) n = resize(n, e.id, 'end', c.seconds); }
       return { h: asOne(h, { ...n.now, duration: c.seconds }), said: `Cut to ${c.seconds} seconds. Undo brings it back.` }; }
