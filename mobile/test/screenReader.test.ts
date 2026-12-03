@@ -1,11 +1,10 @@
 // 043: every button a screen reader reaches has a name, and buttons inside a pressable area can be reached on an iPhone (lib/holds.ts).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import ts from 'typescript';
 const root = new URL('../', import.meta.url); const files = (readdirSync(new URL('src', root), { recursive: true }) as string[]).filter(f => f.endsWith('.tsx')).map(f => 'src/' + f);
-const LATER = new Set(['src/chat/screens/Chats.tsx', 'src/screens/Connect.tsx']);   // open in another lane on 3 Dec
 const PRESS = /^(Pressable|PressScale|TouchableOpacity)$/, CARD = /^(Card|CCard)$/, SAYS = /<(\w*Text|Tag|Row|CRow|Stat|Chip|Label)\b|accessibilityLabel|\{children\}|\{inner\}/, BTN = /<(Pressable|PressScale|Btn|CBtn|IconBtn|Chip|CChip|Toggle|TextInput|Segmented)\b/;
 const bad: { name: string[]; inside: string[] } = { name: [], inside: [] };
 for (const f of files) {
-  if (LATER.has(f)) continue; const sf = ts.createSourceFile(f, readFileSync(new URL(f, root), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const sf = ts.createSourceFile(f, readFileSync(new URL(f, root), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const visit = (n: ts.Node): void => {
     if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) {
       const o = ts.isJsxElement(n) ? n.openingElement : n, tag = o.tagName.getText(sf), has = o.attributes.properties.map(a => (ts.isJsxSpreadAttribute(a) ? '...' : a.name!.getText(sf)));

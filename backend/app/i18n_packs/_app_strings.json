@@ -147,6 +147,7 @@
  "app.chat.screens.Chats.group_video_call": "Group video call",
  "app.chat.screens.Chats.group_voice_call": "Group voice call",
  "app.chat.screens.Chats.hush": "Hush",
+ "app.chat.screens.Chats.hush_is_locked": "Hush is locked",
  "app.chat.screens.Chats.hush_needs_your_id": "Hush needs your @ID",
  "app.chat.screens.Chats.hush_tab": "Hush Tab",
  "app.chat.screens.Chats.id_card": "ID Card",
