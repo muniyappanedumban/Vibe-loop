@@ -5,6 +5,7 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "POST /partner-api/compare/feed",      # R143: a partner's server, signed with its own key (price_compare.feed); no person's data in or out; per-IP limit
     "GET /certificates/{no}",      # R78 internship certificate check: programme, partner, date only, never the person (internships.verify; per-IP limit)
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)

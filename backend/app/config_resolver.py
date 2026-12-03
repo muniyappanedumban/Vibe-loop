@@ -140,7 +140,7 @@ for _k in ("lifeReel", "broadcastChannels", "shoppingTags"): BASE["features"].se
 # asked by the server (noticeGrouping) or by the app alone, and ON because the name was missing: same effect, now with a switch. feature_registry.APP_ONLY_ON
 for _k in ("noticeGrouping", "chatCopy", "chatExport", "emojiSuggest", "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips"): BASE["features"].setdefault(_k, True)
 # new sections (owner, 30 Nov): OFF. feature_registry.NEW_OFF
-for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "oneTap", "oneTapFood", "oneTapRide", "oneTapParcel", "oneTapGrocery", "oneTapFlights",
+for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "priceCompare", "partnerReviews", "oneTap", "oneTapFood", "oneTapRide", "oneTapParcel", "oneTapGrocery", "oneTapFlights",
            "oneTapHotels", "oneTapGifts", "oneTapDeals", "oneTapOrders", "location",
            "hinglishTyping", "ticketAutoCategory", "learnReadNext", "mediaHelpers"): BASE["features"].setdefault(_k, False)
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships

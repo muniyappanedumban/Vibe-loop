@@ -192,6 +192,7 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "theme_preview": (120, 60),
     "passkey":       (120, 60),     # POST /auth/passkey/*: nothing to guess, and many people share one IP
     "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
+    "partner_feed": (120, 60),      # POST /partner-api/compare/feed (signed by the partner; 500 products a call)
     "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)
     "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
     "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)

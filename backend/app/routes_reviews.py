@@ -141,7 +141,7 @@ def delete_mine(rid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 # ---------- admin ----------
 @router.get("/admin/reviews")
-def admin_reviews(type: Literal["vouch", "product"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_reviews(type: Literal["vouch", "product", "partner"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.Review).order_by(M.Review.at.desc()).limit(100)
     if type: q = q.where(M.Review.type == type)
     if status: q = q.where(M.Review.status == status)
