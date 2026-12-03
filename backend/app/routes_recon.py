@@ -312,7 +312,8 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     summary = {"orders": count, "paidOrders": real, "gross": gross, "fees": fees, "refunded": refunds, "more": len(rows) >= MOST,
                "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.status == "requested")) or 0,
                "issues": len(issues), "errors": sum(1 for i in issues if i["severity"] == "error"), "currency": "INR",
-               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded." + (f" Only the first {MOST} issues are listed." if len(rows) >= MOST else "")}
+               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded." + (f" There are more issues than these: the counts are minimums." if len(rows) >= MOST else "")}
+    issues.sort(key=lambda i: ("error", "warn", "info").index(i["severity"]))      # a stored run keeps the first 2000
     return summary, issues
 
 def _save(db: Session, a: M.User, kind: str, summary: dict, issues: list) -> dict:
