@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
+import { FindPlayer } from '../../components/FindPlayer';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -59,6 +60,7 @@ export function GameFootball({ route, navigation }: any = {}) {
   const word = phase === 'done' && last ? ({ goal: 'GOAL!', saved: 'Saved!', over: 'Over the bar!', post: 'Off the post!' } as const)[last.result] : '';
   const shooter = s.turn; const dots = (i: 0 | 1) => [...s.kicks[i], ...Array(Math.max(0, 5 - s.kicks[i].length)).fill(null)];
   return <Screen><View testID="game-football">
+    {!matchId && navigation ? <FindPlayer game="football" navigation={navigation} /> : null}
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
     {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{([0, 1] as const).map(i => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: shooter === i && s.winner == null ? 2 : 1, borderColor: shooter === i && s.winner == null ? '#30A46C' : C.line, backgroundColor: shooter === i && s.winner == null ? '#E6F6EC' : C.surface }}>

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Path, Polygon, Text as SText, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Screen, Btn, Chip } from '../../components/UI';
+import { FindPlayer } from '../../components/FindPlayer';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -57,6 +58,7 @@ export function GameLudo({ route, navigation }: any = {}) {
   const restart = (f: boolean) => { setFour(f); setS(ludoNew(f ? [0, 1, 2, 3] : [0, 2])); setParty(false); };
   const sq = (x: number, y: number, fill: string, k: string) => <Rect key={k} x={x * u} y={y * u} width={u} height={u} fill={fill} stroke="#0001" strokeWidth={0.6} />;
   return <Screen><View testID="game-ludo">
+    {!matchId && navigation ? <FindPlayer game="ludo" navigation={navigation} /> : null}
     <View style={{ borderRadius: 20, overflow: 'hidden', marginBottom: S.sm }}>
       <Svg width={size} height={72} viewBox={`0 0 ${size} 72`}><Defs><LinearGradient id="lb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#3E63DD" /><Stop offset="1" stopColor="#B05CE0" /></LinearGradient></Defs>
         <Rect width={size} height={72} fill="url(#lb)" />{COL.map((c, i) => <Circle key={i} cx={size - 110 + i * 26} cy={36} r={10} fill={c} stroke="#fff" strokeWidth={2} />)}

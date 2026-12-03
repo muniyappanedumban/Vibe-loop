@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, G, Path, Circle, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
+import { FindPlayer } from '../../components/FindPlayer';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession, call, online } from '../../lib/api';
@@ -43,8 +44,8 @@ export function cpuResult(r: { winner?: string | null; draw?: boolean; reason?: 
 }
 
 /** A competition match: what its result means for me. Pure. */
-export function matchResult(r: { winner?: string | null; draw?: boolean; reason?: string }, me: string | null, other: string): string {
-  if (r.draw) return `Draw: ${r.reason ?? 'agreed'}. You play again.`;
+export function matchResult(r: { winner?: string | null; draw?: boolean; reason?: string }, me: string | null, other: string, again = true): string {   // again: a competition's draw is played again
+  if (r.draw) return `Draw: ${r.reason ?? 'agreed'}${again ? '. You play again.' : ''}`;
   return `${r.winner === me ? 'You win' : `${other} wins`}${r.reason ? ` (${r.reason})` : ''}`;
 }
 
@@ -85,6 +86,7 @@ export function GameChess({ route, navigation }: any = {}) {
   const side = (w: boolean) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: S.sm }}>
     <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: w ? '#FFFDF6' : '#2A2522', borderWidth: w ? 2 : 0, borderColor: '#3A2E22' }} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }} numberOfLines={1}>{names[w ? 0 : 1]} ({w ? 'white' : 'black'}){s.white === w && !over ? ' · to move' : ''}</Text><Text style={T.small}>{taken(!w).length ? `took ${taken(!w).length}` : ''}</Text></View>;
   return <Screen><View testID="game-chess">
+    {!matchId && cpu?.status !== 'open' && navigation ? <FindPlayer game="chess" navigation={navigation} /> : null}
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]}>{!cpu ? 'Loading…' : cpu.status !== 'open' ? 'This match is over.' : s.white === white ? 'Your turn' : `Waiting for ${other}`}</Text> : <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={vsCpu ? 'prism' : 'ghost'} title={vsCpu ? $t("app.screens.games16.Chess.playing_the_computer", "Playing the computer") : $t("app.screens.games16.Chess.play_the_computer", "Play the computer")} disabled={busy || vsCpu} onPress={startCpu} />
       <Btn small kind={vsCpu ? 'ghost' : 'prism'} title={$t("app.screens.games16.Chess.pass_the_phone", "Pass the phone")} disabled={busy || (vsCpu && cpu?.status === 'open')} onPress={() => { setCpu(null); setSel(null); }} />
@@ -108,7 +110,7 @@ export function GameChess({ route, navigation }: any = {}) {
     {side(white)}
     {/* R124 game motions (area 'games', each OFF until the admin turns it on; master + Reduce Motion stop them). Only the status line moves, never the board. */}
     <Fx on={moCastle && lastSpecial(s) === 'castle'} kind="rise" changesOnly trigger={s.history.length}><Fx on={moPromote && lastSpecial(s) === 'promote'} kind="stamp" changesOnly trigger={s.history.length}><Fx on={moMove} kind="slide" changesOnly trigger={s.history.length}><Fx on={moCapture} kind="pop" changesOnly trigger={captured}><Fx on={moCheck && st === 'check'} kind="pop" changesOnly trigger={s.history.length}><Fx on={moMate && over} kind="rise" changesOnly trigger={over}>
-    <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{vsCpu && cpu?.state?.result ? (matchId ? matchResult(cpu.state.result, myId, other) : cpuResult(cpu.state.result, names)) : st === 'checkmate' ? `Checkmate: ${names[s.white ? 1 : 0]} wins` : st === 'stalemate' ? 'Stalemate: a draw' : st === 'draw50' ? 'Draw: 50 moves without a capture or pawn move' : st === 'check' ? 'Check!' : `${legal(s).length} moves possible`}</Text>
+    <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{vsCpu && cpu?.state?.result ? (matchId ? matchResult(cpu.state.result, myId, other, !!cpu.convId?.startsWith('comp:')) : cpuResult(cpu.state.result, names)) : st === 'checkmate' ? `Checkmate: ${names[s.white ? 1 : 0]} wins` : st === 'stalemate' ? 'Stalemate: a draw' : st === 'draw50' ? 'Draw: 50 moves without a capture or pawn move' : st === 'check' ? 'Check!' : `${legal(s).length} moves possible`}</Text>
     </Fx></Fx></Fx></Fx></Fx></Fx>
     {vsCpu ? (cpu?.status === 'open' ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.resign", "Resign")} disabled={busy} onPress={() => sendCpu({ resign: true })} style={{ marginTop: S.sm }} />
       : matchId ? null : <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game_vs_computer", "New game vs the computer")} disabled={busy} onPress={startCpu} style={{ marginTop: S.sm }} />)

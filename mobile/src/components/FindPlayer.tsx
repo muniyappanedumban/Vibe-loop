@@ -1,29 +1,36 @@
-// R78: play somebody new. The server pairs people (POST /games/match): never across a block, and adults only with adults.
+// "Find a player": a game with somebody you don't know (features.gameMatch, OFF). The server pairs people (game_play.py); no words are exchanged and no name is shown.
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
+import { S, T } from '../theme/tokens';
 import { Btn } from './UI';
-import { T } from '../theme/tokens';
-import { call } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { onEvent } from '../lib/realtime';
-import { t as $t } from '../lib/config';
+import { PHONE_SCREEN } from '../lib/phoneGames';
 
-const EVERY = 20_000, GIVE_UP = 115_000;   // the server forgets a wait after 2 minutes
-export function FindPlayer({ game, onFound }: { game: string; onFound: (gameId: string) => void }) {
-  const [on, setOn] = useState(false); const [msg, setMsg] = useState<string | null>(null); const found = useRef(onFound); found.current = onFound;
+type Ans = { status: 'none' | 'waiting' | 'matched'; game?: { id: string } };
+export function FindPlayer({ game, navigation }: { game: string; navigation: any }) {
+  const on = useConfig(s => (s.cfg.features as any).gameMatch === true && (s.cfg.features as any)[`game_${game}`] === true) && online(); const path = `/games/match/${game}`;
+  const [wait, setWait] = useState(false); const [old, setOld] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null); const waiting = useRef(false); waiting.current = wait; const here = useRef(true);
+  const open = (id: string) => { waiting.current = false; setWait(false); setMsg(null); (navigation.push ?? navigation.navigate)(PHONE_SCREEN[game], { gameId: id }); };   // its own screen: this one may hold a game against the computer
+  const stop = () => { if (waiting.current) { waiting.current = false; setWait(false); call('DELETE', path).catch(() => {}); } };
+  const look = () => { const who = scope(); return call<Ans>('GET', path).then(r => { if (same(who)) setOld(r.game?.id ?? null); return same(who) ? r : null; }); };
+  useEffect(() => { if (!on) return; here.current = true; look().catch(() => {}); const back = navigation.addListener('focus', () => { here.current = true; look().catch(() => {}); }), away = navigation.addListener('blur', () => { here.current = false; stop(); }); return () => { here.current = false; back(); away(); stop(); }; }, [on, game]);   // nobody is paired while they are somewhere else
   useEffect(() => {
-    if (!on) return; const who = scope(); let live = true, asking = false;
-    const stop = (m: string | null) => { if (live) { setOn(false); setMsg(m); } };
-    const ask = async () => {
-      if (asking || !live) return; asking = true;
-      try { const r = await call<{ status: string; game?: { id: string } }>('POST', '/games/match', { game }); if (live && same(who) && r.game) { stop(null); found.current(r.game.id); } }
-      catch (e: any) { if (e?.status !== 409) stop(e?.message ?? 'Could not look for a player'); }   // 409: being paired right now
-      finally { asking = false; }
-    };
-    ask(); const off = onEvent('game.updated', ev => { if (!ev?.convId) ask(); });
-    const every = setInterval(ask, EVERY), end = setTimeout(() => stop($t("app.components.FindPlayer.nobody", "Nobody is free to play right now. Try again later.")), GIVE_UP);
-    return () => { live = false; off(); clearInterval(every); clearTimeout(end); call('DELETE', `/games/match/${game}`).catch(() => {}); };
-  }, [on, game]);
-  return <View><Btn small kind="ghost" title={on ? $t("app.components.FindPlayer.stop", "Looking for a player… Stop") : $t("app.components.FindPlayer.find", "Find a player")} onPress={() => { setMsg(null); setOn(!on); }} />
-    {msg ? <Text style={T.small} accessibilityLiveRegion="polite">{msg}</Text> : null}</View>;
+    if (!wait) return;
+    const check = () => look().then(r => { if (!r || !waiting.current) return; if (r.game) open(r.game.id); else if (r.status === 'none') { setWait(false); setMsg($t("app.components.FindPlayer.nobody", "Nobody is free right now. Try again later.")); } }).catch(() => {});
+    const t = setInterval(check, 5000), off = onEvent('game.updated', ev => { if (!ev?.convId) check(); }); return () => { clearInterval(t); off(); };
+  }, [wait]);
+  if (!on) return null;
+  const find = async () => {
+    setBusy(true); setMsg(null); const who = scope();
+    try { const r = await call<Ans>('POST', '/games/match', { game }); if (!same(who)) return;
+      if (!here.current) { if (!r.game) call('DELETE', path).catch(() => {}); }   // they left while we asked: out of the line; a game already found is offered when they come back
+      else if (r.game) open(r.game.id); else setWait(true); } catch (e: any) { setMsg(e?.message ?? 'Could not look for a player'); } finally { setBusy(false); }
+  };
+  return <View style={{ marginBottom: S.sm }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{wait ? <Btn small kind="ghost" title={$t("app.components.FindPlayer.stop", "Stop looking")} onPress={stop} />
+      : old ? <Btn small title={$t("app.components.FindPlayer.go_on", "Go on with your game")} onPress={() => open(old)} /> : <Btn small kind="ghost" icon="users" title={$t("app.components.FindPlayer.find", "Find a player")} disabled={busy} onPress={find} />}</View>
+    {wait ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 4 }]}>{$t("app.components.FindPlayer.looking", "Looking for a player. Stay on this screen.")}</Text> : msg ? <Text accessibilityRole="alert" style={[T.small, { marginTop: 4 }]}>{msg}</Text> : null}</View>;
 }

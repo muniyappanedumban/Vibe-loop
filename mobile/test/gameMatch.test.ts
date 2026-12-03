@@ -11,7 +11,7 @@ test('cricket: every ball and timing', () => {
   const server = py('print(json.dumps([cricket.play(n, t) for n in range(24) for t in [None, *range(0, 1000, 3)]]))'); let i = 0;
   for (let n = 0; n < 24; n++) for (const t of [null, ...Array.from({ length: 334 }, (_, k) => k * 3)]) assert.deepEqual(server[i++], play(delivery(n), t), `ball ${n}, tap ${t}`);
 });
-import { PHONE_SCREEN, inChat, matchLine } from '../src/lib/phoneGames';
+import { PHONE_SCREEN, boardOf, boardStep, inChat, matchLine } from '../src/lib/phoneGames';
 import { readFileSync } from 'node:fs';
 test('every two-phone game has a screen that takes the game id; others are never offered in a chat', () => {
   const routes = readFileSync(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8');
@@ -24,4 +24,11 @@ test('the line above the board', () => {
   assert.equal(matchLine(g(P), true, 'a', 'Asha'), 'Your turn'); assert.equal(matchLine(g(P), false, 'a', 'Asha'), 'Waiting for Asha');
   assert.equal(matchLine(g({ ...P, result: { winner: 'b' } }, 'done'), false, 'a', 'Asha'), 'Asha wins'); assert.equal(matchLine(g({ ...P, result: { draw: true } }, 'done'), false, 'a', 'Asha'), 'A draw');
   assert.equal(matchLine(g(P, 'done'), false, 'a', 'Asha'), 'This game is over');
+});
+test('what a person can do with a game in their chat', () => {
+  assert.equal(boardOf('toString'), null); assert.equal(boardOf('line3'), null); assert.equal(boardOf('football')?.route, 'GameFootball');
+  assert.deepEqual([['a'], ['b'], ['a', 'b'], ['b', 'c']].map(players => boardStep({ players, seats: 2 }, 'a')), ['wait', 'join', 'play', 'full']);
+});
+test('every two-phone game offers Find a player on its own screen', () => {
+  for (const [id, f] of Object.entries({ chess: 'games16/Chess', ludo: 'games16/Ludo', carrom: 'games16/Carrom', football: 'games16/Football', cricket: 'games16/Cricket', mokshapatam: 'MokshaPatam' })) { assert.ok(id in PHONE_SCREEN, id); assert.ok(readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8').includes(`<FindPlayer game="${id}"`), f); }
 });

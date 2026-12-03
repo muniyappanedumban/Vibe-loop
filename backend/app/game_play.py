@@ -3,6 +3,7 @@
                                                  m ≤ 512 bytes (chat_games.clean_move shape); ~20/s per player (bucket game_tick)
   PUT    /games/{gid}/snapshot {version, state}  realtime games: the host (players[0]) saves the state a reconnecting phone catches up from
   POST   /games/match {game}                     → {status: "waiting"} or the new session (no chat: its players are its members)
+  GET    /games/match/{game}                     the open game I was last paired into, or whether I still wait (features.gameMatch, OFF)
   DELETE /games/match/{game}                     leave the queue
 Matching: same game, the game's switch open for both (admin + their own), never across a block or a leaving account, teens only with
 teens; a wait older than 2 minutes is dropped. Matched sessions carry no words between strangers. Rewards/tournaments: NOT here (R76
@@ -10,7 +11,7 @@ waits for the owner's legal check)."""
 import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -19,7 +20,8 @@ from .security import current_user
 
 router = APIRouter()
 QNS, WAIT_MS, TICK_BYTES, SNAP_BYTES = "gmatchq", 120_000, 512, 32_000
-FOUND = "gmatched"   # person -> the game they were just paired into, so the one who waited gets it too (also after a missed event)
+FOUND, FOUND_MS = "gmatched", 24 * 3600_000   # person -> the last game they were paired into: one lookup finds it again
+G.BASE["features"].setdefault("gameMatch", False)   # pairing people who do not know each other has its own switch
 
 
 class TickIn(BaseModel): seq: int = Field(ge=0, le=2**31); m: dict
@@ -85,7 +87,7 @@ def _at():
 
 def sweep(db: Session) -> int:
     """From the purge loop (not from requests): waits older than 2 minutes go; rows another request holds are skipped."""
-    keys = db.execute(select(M.KV.ns, M.KV.key).where(M.KV.ns.in_((QNS, FOUND)), _at() < M.now_ms() - WAIT_MS).with_for_update(skip_locked=True).limit(500)).all()
+    keys = db.execute(select(M.KV.ns, M.KV.key).where(or_(and_(M.KV.ns == QNS, _at() < M.now_ms() - WAIT_MS), and_(M.KV.ns == FOUND, _at() < M.now_ms() - FOUND_MS))).with_for_update(skip_locked=True).limit(500)).all()
     for ns in (QNS, FOUND):
         mine = [k for n, k in keys if n == ns]
         if mine: db.execute(delete(M.KV).where(M.KV.ns == ns, M.KV.key.in_(mine)))
@@ -104,6 +106,20 @@ def _insert_ignore(db: Session, ns: str, key: str, value: dict):
     db.execute(ins(M.KV).values(ns=ns, key=key, value=value).on_conflict_do_nothing())
 
 
+def _match_on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "gameMatch"): raise HTTPException(403, "Finding a player isn't available right now")
+
+
+@router.get("/games/match/{game}")
+def matched(game: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    G._on(db, u); G._game_on(db, u, game); _match_on(db, u)
+    f = db.get(M.KV, (FOUND, u.id)); g = db.get(M.GameSession, f.value["gid"]) if f else None
+    if g and g.game == game and g.status == "open" and g.expires_at > M.now_ms() and u.id in (g.players or []): return {"status": "matched", "game": G.game_json(g, u)}
+    w = db.get(M.KV, (QNS, u.id)); v = (w.value or {}) if w else {}
+    return {"status": "waiting" if v.get("game") == game and M.now_ms() - int(v.get("at", 0)) <= WAIT_MS else "none"}
+
+
 @router.post("/games/match")
 def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """One queue row per PERSON (key = their id; the game in it), locked first: a second request of theirs while one is matching gets 409,
@@ -113,7 +129,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     from .v2common import blocked_between
     from .leaving import gone_for
     enforce_write("game_match", u.id, client_ip(req))
-    G._on(db, u); G._game_on(db, u, b.game)
+    G._on(db, u); G._game_on(db, u, b.game); _match_on(db, u)
     if b.game not in G.REG: raise HTTPException(404, "No such game")
     band = _band(db, u)
     if band is None: raise HTTPException(403, "Add your date of birth to play with new people")
@@ -123,11 +139,6 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     except OperationalError:
         db.rollback(); raise HTTPException(409, "Still matching your last request")
     if not me: raise HTTPException(409, "Still matching your last request")
-    had = db.get(M.KV, (FOUND, u.id), populate_existing=True)
-    if had:                                                                                              # somebody took me while I waited: the same game, once
-        g = db.get(M.GameSession, had.value["gid"]); db.delete(had)
-        if g and g.status == "open" and g.game == b.game and u.id in g.players and now - had.value["at"] <= WAIT_MS:
-            db.delete(me); db.commit(); return {"status": "matched", "game": G.game_json(g, u)}
     if (me.value or {}).get("game") != b.game: me.value = {"game": b.game, "at": now}                 # one wait per person: the newest game
     rows = db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.key != u.id, M.KV.value["game"].as_string() == b.game)
                       .order_by(_at()).with_for_update(skip_locked=True).limit(50)).all()
@@ -147,7 +158,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     g = M.GameSession(conv_id=f"{G.MATCH}{M.nid('mq')}"[:40], game=b.game, players=players, state=st, turn=players[0], created_by=players[0],
                       expires_at=now + 2 * 3600_000)
     db.add(g); db.flush()
-    for r in mates: db.merge(M.KV(ns=FOUND, key=r.key, value={"gid": g.id, "at": now}))
+    for p in players: db.merge(M.KV(ns=FOUND, key=p, value={"gid": g.id, "at": now}))
     db.commit(); G._tell(db, g); return {"status": "matched", "game": G.game_json(g, u)}
 
 

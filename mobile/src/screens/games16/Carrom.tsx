@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions, PanResponder } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Defs, RadialGradient, LinearGradient, Stop } from 'react-native-svg';
 import { Screen, Btn, Chip } from '../../components/UI';
+import { FindPlayer } from '../../components/FindPlayer';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -59,6 +60,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
   };
   const L = size; const aimLen = 0.12 + power * 0.25;
   return <Screen><View testID="game-carrom">
+    {!matchId && navigation ? <FindPlayer game="carrom" navigation={navigation} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? '#D9A75F' : C.line, backgroundColor: s.turn === i ? '#FFF3DC' : C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: FILL[i ? 'black' : 'white'], borderWidth: 2, borderColor: '#999' }} /><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityLabel={s.queenBy === i ? `${n}, has the queen` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{s.score[i]} {$t("app.screens.games16.Carrom.of_9", "of 9")}{s.queenBy === i ? <> · <Icon name="star" size={12} color="#B7791F" /></> : null}</Text></View></View>)}</View>
     <View testID="game-carrom-board" style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden', transform: [{ rotate: turned ? '180deg' : '0deg' }] }} {...pan.panHandlers}>
