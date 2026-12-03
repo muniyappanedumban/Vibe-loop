@@ -1107,7 +1107,7 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
-from . import business_pages; app.include_router(business_pages.router)
+from . import business_pages, business_site; app.include_router(business_pages.router)
 from . import blink_order; app.include_router(blink_order.router)
 from . import ideas; app.include_router(ideas.router)
 from . import flashcards; app.include_router(flashcards.router)
@@ -1133,7 +1133,7 @@ from . import follow_lists; app.include_router(follow_lists.router)  # followers
 from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
 from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
-from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
+from . import public_site, business_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import media_scope  # noqa: F401  piece two: its before_flush listener narrows in the same transaction
 from . import media_cases; app.include_router(media_cases.router)  # evidence and proofs: each through its own case, never by a link
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)

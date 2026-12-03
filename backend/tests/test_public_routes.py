@@ -16,6 +16,7 @@ PUBLIC = {
     "GET /_site/.well-known/assetlinks.json",
     "GET /_site/@{handle}",
     "GET /_site/about",
+    "GET /_site/b/{oid}",
     "GET /_site/blog",
     "GET /_site/blog/{slug}",
     "GET /_site/delete-account",

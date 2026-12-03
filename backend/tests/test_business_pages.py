@@ -65,3 +65,13 @@ def test_a_restricted_account_writes_nothing(client, riya, shop, on):
     def limit(h):
         with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "restrictedUntil": h and M.now_ms() + h}; db.commit()
     limit(3_600_000); r = client.post(f"/companies/{shop}/enquiries", headers=riya, json={"subject": "Wedding order", "message": "Coffee for 200 people?"}); limit(None); assert r.status_code == 403
+
+def test_the_public_page(client, riya, shop, on, monkeypatch):
+    see = lambda: client.get(f"/_site/b/{shop}")      # noqa: E731
+    put = lambda o: client.put("/org/public-page", headers=owner(client), json={"on": o, "about": "Filter <b>coffee</b> since 1980"}).status_code      # noqa: E731
+    assert see().status_code == 404 and put(True) == 409 and put(False) == 200
+    monkeypatch.setitem(R.BASE["features"], "publicSite.business", True); cache.clear()
+    assert see().status_code == 404 and put(True) == 200; update(client); r = see()
+    assert r.status_code == 200 and "Kaapi Kadai" in r.text and "Tamil Nadu" in r.text and "Fresh filter coffee" in r.text and "&lt;b&gt;coffee" in r.text and "x@y.in" not in r.text
+    state(shop, "pending"); assert see().status_code == 404
+    state(shop, "verified"); put(False); assert see().status_code == 404

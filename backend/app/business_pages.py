@@ -31,10 +31,10 @@ def on(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.Us
     if not feature(db, u, "businessPages"): raise HTTPException(404, "Not available")
     return u
 
-def businesses(u: M.User):
+def businesses(uid: str):
     """Verified, not stopped, the owner's account is there, and no block between us."""
     return (select(A.Advertiser, GSTIN).join(ORG, and_(ORG.ns == "org", ORG.key == A.Advertiser.id)).join(M.User, M.User.id == A.Advertiser.owner_id)
-            .where(ORG.value[("verification", "status")].as_string() == "verified", A.Advertiser.status.not_in(("suspended", "rejected")), M.User.suspended == False, away_sql(A.Advertiser.owner_id, u.id)))  # noqa: E712
+            .where(ORG.value[("verification", "status")].as_string() == "verified", A.Advertiser.status.not_in(("suspended", "rejected")), M.User.suspended == False, away_sql(A.Advertiser.owner_id, uid)))  # noqa: E712
 
 def in_state(code: str):
     if code.upper() not in GST: raise HTTPException(400, "Unknown state")
@@ -43,13 +43,13 @@ def in_state(code: str):
 def card(a: A.Advertiser, gstin: str | None) -> dict: return {"id": a.id, "name": a.business_name, "category": a.category, "state": STATE.get((gstin or "")[:2])}
 
 def one(db: Session, u: M.User, oid: str):
-    r = db.execute(businesses(u).where(A.Advertiser.id == oid)).first()
+    r = db.execute(businesses(u.id).where(A.Advertiser.id == oid)).first()
     if not r: raise HTTPException(404, "Company not found")
     return r
 
 @router.get("/companies")
 def directory(state: str = Query("", max_length=2), category: str = Query("", max_length=40), q: str = Query("", max_length=80), offset: int = Query(0, ge=0, le=5000), limit: int = Query(30, ge=1, le=50), u: M.User = Depends(on), db: Session = Depends(get_db)):
-    s = businesses(u)
+    s = businesses(u.id)
     if state: s = s.where(in_state(state))
     if category: s = s.where(A.Advertiser.category == category)
     if q.strip(): s = s.where(func.lower(A.Advertiser.business_name).contains(q.strip().lower(), autoescape=True))
@@ -92,7 +92,7 @@ def company_updates(oid: str, u: M.User = Depends(on), db: Session = Depends(get
 def local_updates(state: str = Query("", max_length=2), limit: int = Query(30, ge=1, le=50), u: M.User = Depends(on), db: Session = Depends(get_db)):
     """From businesses in this state (default: the one on my profile)."""
     if not (st := state or (u.state or "")): return {"needsState": True, "items": []}
-    rows = db.execute(businesses(u).add_columns(M.KV).join(M.KV, M.KV.value["org"].as_string() == A.Advertiser.id).where(live(M.now_ms()), in_state(st)).order_by(kv_ms("at").desc()).limit(limit)).all()
+    rows = db.execute(businesses(u.id).add_columns(M.KV).join(M.KV, M.KV.value["org"].as_string() == A.Advertiser.id).where(live(M.now_ms()), in_state(st)).order_by(kv_ms("at").desc()).limit(limit)).all()
     return {"needsState": False, "items": [{**update_json(r), "company": card(a, g)} for a, g, r in rows]}
 
 @router.post("/admin/business-updates/{bid}/remove")
