@@ -200,7 +200,7 @@ export function CallLog({ navigation }: any) {
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Parity.ring_log", "Ring Log")} sub={$t("app.chat.screens.Parity.voice_face_calls", "Voice & Face Calls")} />
       {err ? <CNotReady what="Ring Log unavailable" why={err} /> : null}
-      {rows?.map(r => <CRow key={r.id} icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? 'Unknown'} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={() => navigation.navigate('Call', { peer: r.peer, media: r.media })} />)}
+      {rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => <CRow key={r.id} icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? 'Unknown'} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={() => navigation.navigate('Call', { peer: r.peer, media: r.media })} />)}</Ev> : null}
       {rows && !rows.length ? <Text style={ct.small}>{$t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.")}</Text> : null}
     </CScreen>
   );

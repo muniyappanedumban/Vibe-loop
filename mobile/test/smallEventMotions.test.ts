@@ -1,4 +1,4 @@
-// Twenty listed motions, each played by one real change, OFF by default and off under Reduce Motion.
+// Twenty-four listed motions, each played by one real change, OFF by default and off under Reduce Motion.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { placeAllowed } from '../src/lib/motionAllow';
 const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -23,6 +23,9 @@ const PLAYS: [string, string, string][] = [
   ['screens/MyTrust', 'glow.r132_seals_seal_where_shows', "trigger={scope === k}"],
   ['screens/MyTrust', 'glow.r132_trust_eligibility_pass', "when={needs.every(n => n.have)}"],
   ['screens/MyTrust', 'glow.r132_trust_vault_consent', "when={ok} trigger={ok}"],
+  ['chat/screens/People', 'hush.id_card', 'kind="pop"'],
+  ['chat/screens/Parity', 'hush.call_log', 'kind="rise"'],
+  ['chat/Wallpaper', 'both.wallpaper_pick', 'when={active} trigger={active}'],
   ['components/BlockedPost', 'both.r132_safety_blocked_notice', 'kind="wobble"'],
 ];
 for (const [file, key, rule] of PLAYS) test(`${key} plays on its own event only`, () => {
@@ -31,3 +34,4 @@ for (const [file, key, rule] of PLAYS) test(`${key} plays on its own event only`
   const on = { motion: { places: { [key]: true } } };
   assert.equal(placeAllowed(ROWS[key], {}, key, false), false); assert.equal(placeAllowed(ROWS[key], on, key, false), true); assert.equal(placeAllowed(ROWS[key], on, key, true), false);
 });
+test('hush.invite_qr plays for each new invite code', () => assert.ok(at('../src/chat/screens/QrJoin.tsx').includes('<Ev key={fresh.link} motionKey="hush.invite_qr" kind="pop">')));

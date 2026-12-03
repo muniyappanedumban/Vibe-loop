@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { placeAllowed } from '../src/lib/motionAllow';
 const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const ROWS = Object.fromEntries(JSON.parse(at('../src/lib/motionCatalogue.json')).map((r: any) => [r.key, r]));
-const IN = { '../src/screens/PostMedia.tsx': ['glow.carousel_dots'], '../src/chat/screens/Parity.tsx': ['glow.reply_bar', 'glow.viewers_list'] };
+const IN = { '../src/screens/PostMedia.tsx': ['glow.carousel_dots'], '../src/chat/screens/Parity.tsx': ['glow.reply_bar', 'glow.viewers_list', 'hush.call_log'] };
 for (const [f, keys] of Object.entries(IN)) test(`${f}: each has one renderer and is OFF by default`, () => {
   assert.deepEqual([...at(f).matchAll(/<Ev [^>]*?motionKey="([a-z0-9_.]+)"/g)].map(m => m[1]).sort(), [...keys].sort());
   for (const k of keys) { const on = { motion: { places: { [k]: true } } }; assert.equal(placeAllowed(ROWS[k], {}, k, false), false, k); assert.equal(placeAllowed(ROWS[k], on, k, false), true, k); assert.equal(placeAllowed(ROWS[k], on, k, true), false, k); }
