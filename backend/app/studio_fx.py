@@ -270,7 +270,7 @@ def edl(jid: str, format: str = Query("edl", pattern="^(edl|json)$"), u: M.User 
 
 
 # ---- SOC Beat Sync: find the beats in your music so cuts can land on them (signal processing, no AI) ----
-#   GET /studio/beats?audioUrl=   → {bpm, beats: [seconds…], method}   first 180 s; Cutroom/JoinClips can snap cut points
+#   GET /studio/beats?audioUrl= (your own upload) or ?soundId= (music Join clips may use: cutroom.music_url)   → {bpm, beats: [seconds…], method}   first 180 s; Cutroom/JoinClips can snap cut points
 def beats_of(path: str, rate: int = 8000, win: float = 0.05) -> dict:
     import array
     from .render import FFMPEG
@@ -291,12 +291,17 @@ def beats_of(path: str, rate: int = 8000, win: float = 0.05) -> dict:
 
 
 @router.get("/studio/beats")
-def beats(audioUrl: str = Query(..., max_length=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def beats(audioUrl: str | None = Query(default=None, max_length=200), soundId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
     from .ai_stop import refuse
     refuse(db)
-    _mf(db, audioUrl, u, ("audio", "video"))
+    if bool(audioUrl) == bool(soundId): raise HTTPException(400, "Pick a sound or your own audio")
+    if soundId:
+        from .cutroom import MusicIn, music_url
+        if not feature(db, u, "cutroomMix"): raise HTTPException(403, "Music and voice-over mixing is switched off")
+        audioUrl = music_url(db, u, MusicIn(soundId=soundId))
+    else: _mf(db, audioUrl, u, ("audio", "video"))
     from .render import path_of, release, FFMPEG
     if not FFMPEG: raise HTTPException(503, "Audio analysis isn't installed on this server")
     p = path_of(audioUrl)

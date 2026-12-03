@@ -72,3 +72,21 @@ def test_beats(client, riya, admin):
     a = upload(client, riya, "clicks.m4a", clicks)
     r = client.get(f"/studio/beats?audioUrl={a['url']}", headers=riya).json()
     assert len(r["beats"]) >= 6 and r["bpm"] and 100 <= r["bpm"] <= 140, r
+
+
+@pytest.mark.skipif(not FF, reason="ffmpeg not installed")
+def test_beats_of_the_music_join_clips_uses(client, riya, admin):
+    """ONE LIST 952: by soundId, with the rights Join clips asks for, and only while its music switch is on."""
+    from app import models as M   # noqa: F401  (tables are loaded)
+    from app.db import SessionLocal
+    from app.models_sounds import Sound
+    clicks = gen(["-f", "lavfi", "-i", "aevalsrc=sin(2*PI*1000*t)*lt(mod(t\\,0.5)\\,0.04):s=16000:d=6", "-c:a", "aac"], ".m4a")
+    mine, other = upload(client, riya, "m.m4a", clicks), upload(client, admin, "o.m4a", clicks)
+    with SessionLocal() as db:
+        db.add_all([Sound(id="snd_b_mine", title="m", url=mine["url"], source="original", created_by="usr_riya"), Sound(id="snd_b_other", title="o", url=other["url"], source="original", created_by="usr_admin")]); db.commit()
+    ask = lambda q: client.get("/studio/beats" + q, headers=riya)
+    set_features(client, admin, videoRender=True, cutroomMix=False); assert ask("?soundId=snd_b_mine").status_code == 403
+    set_features(client, admin, videoRender=True, cutroomMix=True)
+    r = ask("?soundId=snd_b_mine"); assert r.status_code == 200 and len(r.json()["beats"]) >= 6, r.text
+    assert ask("?soundId=snd_b_other").status_code == 400 and ask("?soundId=nope").status_code == 400
+    assert ask("").status_code == 400 and ask(f"?soundId=snd_b_mine&audioUrl={mine['url']}").status_code == 400
