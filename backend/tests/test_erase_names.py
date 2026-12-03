@@ -11,7 +11,7 @@ def test_copies_go(client):
         db.flush()
         for i, w in (("en_p1", U), ("en_p2", LIKE), ("en_p3", U)): db.add(M.Post(id=i, author_id=OWN, kind="thought", text="t", hue=1, collab="@" + w))      # en_p3: from before there were requests
         for i, w in (("en_p1", U), ("en_p2", LIKE)): db.add(M.KV(ns="collab", key=i, value={"partner": w, "by": OWN, "status": "accepted"}))
-        db.get(M.Post, "en_p2").tags = ["food", "@en_U", "@en_u2", "en_u"]
+        db.flush(); db.get(M.Post, "en_p2").tags = ["food", "@en_U", "@en_u2", "en_u"]
         db.add(M.KV(ns="creator", key="credits:" + OWN, value={U: "N en_u", LIKE: "N en_u2"}))
         db.add(M.KV(ns="lifereel", key="en_r", value={"owner": OWN, "data": {"friends": {"new": 2, "newest": [{"name": "N", "handle": "@en_U"}, {"name": "O", "handle": "@en_u2"}]}}}))
         for n, o in enumerate(ODD):
