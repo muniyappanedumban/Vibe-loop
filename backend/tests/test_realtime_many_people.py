@@ -70,3 +70,22 @@ def test_a_group_message_costs_the_same_however_many_read_it(client, monkeypatch
         return len(q)
     few, many = run(5), run(60)
     assert many <= few + 10, (few, many)
+
+
+def test_a_phone_that_fetches_the_chat_meanwhile_does_not_stop_the_message(client, monkeypatch):
+    import threading
+    from app import models as M, routes_chat as C
+    from app.db import SessionLocal
+    sent = []; monkeypatch.setattr(RT.hub, "publish", lambda uids, evt: sent.extend(uids)); monkeypatch.setattr(RT.hub, "online_many", lambda ids: {"u2"}); monkeypatch.setattr(RT, "feature", lambda *a: True)
+    with SessionLocal() as db:
+        c = M.Conv(title="", group=False, members=["u1", "u2"]); db.add(c); db.flush()
+        m = M.ChatMsg(conv_id=c.id, sender="u1", kind="text", text="hello"); db.add(m); db.commit(); cid, mid = c.id, m.id
+    bad = []
+    def say():
+        try:
+            with SessionLocal() as db: C.publish_msg(db, db.get(M.Conv, cid), db.get(M.ChatMsg, mid))
+        except Exception as e: bad.append(e)
+    with SessionLocal() as phone:
+        phone.add(M.MessageReceipt(message_id=mid, user_id="u2", delivered_at=1)); phone.flush()      # u2's phone, not committed yet
+        t = threading.Thread(target=say); t.start(); t.join(2); phone.commit()
+    t.join(20); assert not bad and set(sent) == {"u1", "u2"}
