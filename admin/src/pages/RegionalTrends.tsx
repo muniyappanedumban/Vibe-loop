@@ -27,14 +27,14 @@ export function RegionalTrends() {
       <Card title="What users see (curated)">{list(r.data?.curated)}</Card>
       <Card title="Raw hashtags">{list(r.data?.tags)}</Card>
       <Card title="Sounds">{list(r.data?.sounds)}</Card>
-      <Card title="Curation (JSON)">
+      {cur.data ? <Card title="Curation (JSON)">
         {msg ? <p className="small">{msg}</p> : null}
         <p className="muted small">{'{"pinned": [{"tag": "pongal", "states": ["TN"], "until": 1767225600000}], "blocked": ["spam"]}'}</p>
         <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={ct} onChange={e => setCt(e.target.value)} />
         <div className="row mt"><button className="btn sm prism" onClick={async () => {
           let v: unknown; try { v = JSON.parse(ct); } catch { setMsg('Not valid JSON'); return; }
           try { await api('/admin/trends/curation', { method: 'PUT', body: v }); setMsg('Saved'); cur.reload(); r.reload(); } catch (e) { setMsg((e as Error).message); } }}>Save</button></div>
-      </Card>
+      </Card> : null}
     </div>
   );
 }

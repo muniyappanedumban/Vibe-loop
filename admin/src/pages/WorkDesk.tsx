@@ -51,10 +51,10 @@ export function WorkDesk() {
   const [os, setOs] = useState<string>('pending'); const [ps, setPs] = useState<string>('pending');
   const [orgs, setOrgs] = useState<Org[] | null>(null); const [pros, setPros] = useState<Pro[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [seat, setSeat] = useState<Record<string, string>>({});
-  const [forms, setForms] = useState<HeldForm[] | null>(null); const [why, setWhy] = useState<Record<string, string>>({});
+  const [noOrgs, setNoOrgs] = useState(false); const [forms, setForms] = useState<HeldForm[] | null>(null); const [why, setWhy] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     try { setForms((await api<{ items: HeldForm[] }>('/admin/lead-forms/review?limit=100')).items); } catch (e) { setForms([]); setMsg((e as Error).message); }
-    try { setOrgs((await api<{ items: Org[] }>(`/admin/orgs?status=${os}`)).items); } catch (e) { setOrgs([]); setMsg((e as Error).message); }
+    try { setOrgs((await api<{ items: Org[] }>(`/admin/orgs?status=${os}`)).items); } catch (e) { if (e instanceof ApiError && e.status === 403) setNoOrgs(true); else { setOrgs([]); setMsg((e as Error).message); } }   // organisations are for finance staff
     try { setPros((await api<{ items: Pro[] }>(`/admin/pro-verifications?status=${ps}`)).items); } catch (e) { setPros([]); setMsg((e as Error).message); }
   }, [os, ps]);
   useEffect(() => { load(); }, [load]);
@@ -65,7 +65,7 @@ export function WorkDesk() {
   const tabs = (v: string, set: (s: string) => void) => <div className="tabs">{STATUSES.map(s => <button key={s} className={v === s ? 'on' : ''} onClick={() => set(s)}>{s}</button>)}</div>;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    <Card title={`Organisations · ${orgs?.length ?? '…'}`} extra={tabs(os, setOs)}>
+    {noOrgs ? null : <Card title={`Organisations · ${orgs?.length ?? '…'}`} extra={tabs(os, setOs)}>
       <table className="tbl"><thead><tr><th>Organisation</th><th>Business</th><th>Members / seats</th><th>Asked</th><th>Status</th><th>Decide</th><th>Seats</th></tr></thead><tbody>
         {(orgs ?? []).map(o => <tr key={o.orgId}><td>{o.name}{o.page ? <div className="small">@{o.page.handle} · {o.page.removed?.hold ? `page taken down: ${o.page.removed.reason}` : o.page.live ? 'page is on' : 'page is off'}{o.page.about ? ` · ${o.page.about}` : ''}{' '}
             <button className="btn sm ghost" disabled={busy} onClick={async () => { const hold = !o.page?.removed?.hold; const reason = (await ask(hold ? 'Why is the page taken down? The business reads this.' : 'Why may it go up again? The business reads this.') ?? '').trim();
@@ -78,7 +78,7 @@ export function WorkDesk() {
               if (reason.trim().length >= 3) run(() => api(`/admin/orgs/${encodeURIComponent(o.orgId)}/seats`, { method: 'PUT', body: { seats: Number(seat[o.orgId]), reason: reason.trim() } }), `${o.name}: seats changed`); }}>Set</button></span></td></tr>)}
         {orgs && !orgs.length ? <tr><td colSpan={7} className="muted small">Nothing here.</td></tr> : null}
       </tbody></table>
-    </Card>
+    </Card>}
     <Card title={`Professional profiles · ${pros?.length ?? '…'}`} extra={tabs(ps, setPs)}>
       <table className="tbl"><thead><tr><th>Person</th><th>Headline</th><th>Skills</th><th>Asked</th><th>Status</th><th>Decide</th></tr></thead><tbody>
         {(pros ?? []).map(p => <tr key={p.userId}><td>{p.name} <span className="muted small">{p.handle}</span></td><td>{p.headline ?? '—'}{p.kind ? <div className="small muted">Proof: {p.kind.replace(/_/g, ' ')}</div> : null}{p.status === 'pending' && p.note ? <div className="small">Their note: {p.note}</div> : null}<Files urls={p.evidence} of={`person/${encodeURIComponent(p.userId)}`} /></td><td>{p.skills.join(', ') || '—'}</td><td>{day(p.at)}</td>

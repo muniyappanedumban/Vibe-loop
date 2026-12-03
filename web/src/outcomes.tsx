@@ -45,7 +45,8 @@ function OutcomeBid({ id, cfg }: { id: string; cfg: Cfg }) {
   const ok = Number.isFinite(paise) && paise > 0;
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); if (!ok) return; setSaved(false);
-      a.run(async () => { await api(`/business/campaigns/${id}/bid`, { method: 'PUT', body: { ...b, bidMin: undefined, bidType: t, maxBid: paise } }); setPrice(''); setType(null); setSaved(true); q.reload(); }); }}>
+      a.run(async () => { const now = await api<Bid>(`/business/campaigns/${id}/bid`);      // the daily limit may have changed on this page since
+        await api(`/business/campaigns/${id}/bid`, { method: 'PUT', body: { ...now, bidMin: undefined, bidType: t, maxBid: paise } }); setPrice(''); setType(null); setSaved(true); q.reload(); }); }}>
       <h2>How you pay</h2>
       <Field label="Pay for"><select value={t} onChange={e => { setType(e.target.value as BidType); setSaved(false); }}>
         {offeredBids(cfg?.features, b.bidType).map(x => <option key={x} value={x}>{BID_LABEL[x]}</option>)}</select></Field>

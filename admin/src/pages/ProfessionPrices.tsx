@@ -2,11 +2,13 @@
    (a second person approves). Never wider than the limits for everybody. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { With } from './SmallCards';
 import { ApprovalPending, api, useApi } from '../api';
 import { paise } from '../tierLimits';
 
 type Range = { min: number; max: number };
-export function ProfessionPrices() {
+export const ProfessionPrices = () => <With perm="trust_docs.read"><With perm="pricing.read"><Prices /></With></With>;      // the server asks for both
+function Prices() {
   const { Card, Gate } = KIT; const prof = useApi<{ professions?: Record<string, { label: string; enabled: boolean }> }>('/admin/trust/rules'); const ranges = useApi<Record<string, Range>>('/admin/prices/ranges');
   const me = useApi<{ perms: string[] }>('/admin/me/permissions'); const can = !!me.data?.perms.includes('pricing.approve');
   const [edit, setEdit] = useState<{ id: string; low: string; high: string } | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');

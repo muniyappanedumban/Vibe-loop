@@ -71,7 +71,7 @@ export function AbTests() {
       <FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy || !canStart(name, ids)}>Start test</button></form>
     <Gate q={q}>{d => d.experiments.length ? <>{d.experiments.map(t => <article key={t.id} className="card"><h2>{t.name}</h2><p>{verdict(t, called)}</p>
       <dl className="dl">{t.arms.map(x => <div key={x.campaignId}><dt>{called(x.campaignId)}</dt><dd>{armText(x)}</dd></div>)}</dl>
-      {t.status === 'running' ? <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { await api(`/business/experiments/${t.id}/end`, { method: 'POST' }); q.reload(); })}>End test</button> : <p className="muted small">Ended</p>}</article>)}</>
+      {t.status === 'running' ? <button className="btn" disabled={a.busy} onClick={async () => { if (await ask('End this test? It can’t be started again.', 'End test')) a.run(async () => { await api(`/business/experiments/${t.id}/end`, { method: 'POST' }); q.reload(); }); }}>End test</button> : <p className="muted small">Ended</p>}</article>)}</>
       : <Empty title="No tests yet">Start one above.</Empty>}</Gate></section>;
 }
 
