@@ -8,11 +8,13 @@ import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
 import { Icon, IconName } from '../components/Icon';
 import { call } from '../lib/api';
+import { linkKey } from '../lib/linkKey';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Mine, Side, TravelItem, TravelView, far, mapLink, spread, streetLink, useTravel, useTravelOn } from '../lib/travel';
 
 const ICON: Record<string, IconName> = { travelSights: 'camera', travelStays: 'home', travelFood: 'heart', travelWays: 'compass', travelHelp: 'shield' };
 const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: '#0D795C', travelHelp: C.danger };
+const TextLink = ({ on, children, style, lines }: { on: () => void; children: React.ReactNode; style?: any; lines?: number }) => <Text onPress={on} {...linkKey(on)} accessibilityRole="link" style={style} numberOfLines={lines}>{children}</Text>;
 const word = (k = '') => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 
 /** On a post: one line that opens its place. */
@@ -40,14 +42,14 @@ export function TravelPlace({ navigation, route }: any) {
         {v.street && here ? <Chip icon="eye" label={$t("app.screens.Travel.street_view", "Street view")} onPress={() => Linking.openURL(streetLink(here.lat, here.lng))} /> : null}
         {v.canSave ? <Chip icon="bookmark" label={saved ? 'On your travel list' : 'Add to travel list'} active={saved} onPress={() => (saved ? navigation.navigate('TravelList', { side }) : save())} /> : null}
       </View>
-      {v.about ? <Card><Text style={{ color: C.ink, lineHeight: 21 }}>{v.about.text}</Text>{v.about.url ? <Text onPress={() => openLinkSafely(v.about!.url)} accessibilityRole="link" style={{ color: C.violet, fontWeight: '700', marginTop: S.sm }}>{$t("app.screens.Travel.read_more", "Read more")}</Text> : null}</Card> : null}
+      {v.about ? <Card><Text style={{ color: C.ink, lineHeight: 21 }}>{v.about.text}</Text>{v.about.url ? <TextLink on={() => openLinkSafely(v.about!.url)} style={{ color: C.violet, fontWeight: '700', marginTop: S.sm }}>{$t("app.screens.Travel.read_more", "Read more")}</TextLink> : null}</Card> : null}
       {pl?.hours || pl?.phone || pl?.site ? <Card style={{ marginTop: S.md }}><Facts i={pl as any} /></Card> : null}
       {here && parts.length ? <Sketch at={here} parts={shown} /> : null}
       {parts.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}><Chip label={$t("app.screens.Travel.all", "All")} active={!tab} onPress={() => setTab('')} />{parts.map(p => <Chip key={p.key} icon={ICON[p.key]} label={p.title} active={tab === p.key} onPress={() => setTab(p.key)} />)}</View> : null}
       {shown.map(p => <Section key={p.key} title={p.title}><Card>{p.items.map((i, n) => <Item key={i.id} i={i} icon={ICON[p.key]} tint={TINT[p.key]} last={n === p.items.length - 1} />)}</Card></Section>)}
       {!parts.length && !v.about ? <Text style={T.small}>{$t("app.screens.Travel.we_have_no_details_for_this_place_yet", "We have no details for this place yet.")}</Text> : null}
       {parts.length && !v.exact ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Travel.distances_are_from_the_middle_of_the_are", "Distances are from the middle of the area.")}</Text> : null}
-      <Text onPress={() => openLinkSafely('https://www.openstreetmap.org/copyright')} accessibilityRole="link" style={[T.small, { marginTop: S.lg }]}>© OpenStreetMap contributors</Text>
+      <TextLink on={() => openLinkSafely('https://www.openstreetmap.org/copyright')} style={[T.small, { marginTop: S.lg }]}>{"\u00a9"} OpenStreetMap contributors</TextLink>
     </> : null}
   </Screen>{toast}</View>;
 }
@@ -55,13 +57,13 @@ function Item({ i, icon, tint, last }: { i: TravelItem; icon: IconName; tint: st
   const [open, setOpen] = useState(false);
   return <View style={last ? null : { borderBottomWidth: 1, borderBottomColor: C.line }}>
     <Row icon={icon} tint={tint} title={i.name} sub={[word(i.kind), far(i.km)].filter(Boolean).join(', ')} onPress={() => setOpen(!open)} />
-    {open ? <View style={{ paddingBottom: S.md }}><Facts i={i} /><Text onPress={() => Linking.openURL(mapLink(i.lat, i.lng))} accessibilityRole="link" style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }}>{$t("app.screens.Travel.open_map", "Open map")}</Text></View> : null}
+    {open ? <View style={{ paddingBottom: S.md }}><Facts i={i} /><TextLink on={() => Linking.openURL(mapLink(i.lat, i.lng))} style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }}>{$t("app.screens.Travel.open_map", "Open map")}</TextLink></View> : null}
   </View>;
 }
 const Facts = ({ i }: { i: { hours?: string; phone?: string; site?: string } }) => <>
   {i.hours ? <Text style={T.small}>{i.hours}</Text> : null}
-  {i.phone ? <Text onPress={() => Linking.openURL(`tel:${i.phone!.replace(/[^+\d]/g, '')}`)} accessibilityRole="link" style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }}>{i.phone}</Text> : null}
-  {i.site ? <Text onPress={() => openLinkSafely(i.site!)} accessibilityRole="link" style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }} numberOfLines={1}>{i.site.replace(/^https?:\/\/(www\.)?/, '')}</Text> : null}</>;
+  {i.phone ? <TextLink on={() => Linking.openURL(`tel:${i.phone!.replace(/[^+\d]/g, '')}`)} style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }}>{i.phone}</TextLink> : null}
+  {i.site ? <TextLink on={() => openLinkSafely(i.site!)} style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }} lines={1}>{i.site.replace(/^https?:\/\/(www\.)?/, '')}</TextLink> : null}</>;
 /** Where things lie around the place. Drawn here: no map company learns what somebody looks at. */
 function Sketch({ at, parts }: { at: { lat: number; lng: number }; parts: TravelView['parts'] }) {
   const all = parts.flatMap(p => p.items.map(i => ({ ...i, tint: TINT[p.key] }))); const dots = spread(at.lat, at.lng, all); const max = Math.max(...all.map(i => i.km ?? 0));

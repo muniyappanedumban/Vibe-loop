@@ -1,4 +1,5 @@
-["AccountActivity",
+[
+ "AccountActivity",
  "AccountStanding",
  "Accounts",
  "AdPreferences",
@@ -83,11 +84,11 @@
  "Highlights",
  "HotTakeDuels",
  "HouseRules",
- "HushCatchUp",
  "HushAbout",
  "HushArchive",
  "HushBlocked",
  "HushCalls",
+ "HushCatchUp",
  "HushChatStreak",
  "HushChats",
  "HushDeadlinePolls",
@@ -133,8 +134,8 @@
  "MyAccess",
  "MyCode",
  "MyData",
- "MyReceipts",
  "MyPlans",
+ "MyReceipts",
  "MyTrust",
  "MyTrustAsk",
  "MyTrustDoc",
@@ -200,6 +201,8 @@
  "TimeZoneBoard",
  "TongueSwap",
  "TownRoom",
+ "TravelList",
+ "TravelSettings",
  "TripPlanner",
  "Trust",
  "TwoFactor",
@@ -215,4 +218,5 @@
  "WatchQueue",
  "Wellbeing",
  "WishShelf",
- "WorkoutPair"]
+ "WorkoutPair"
+]
