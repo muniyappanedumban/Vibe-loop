@@ -14,8 +14,10 @@ export function siteCode(apiUrl: string, pixelId: string): string {
   var c = new URLSearchParams(location.search).get('vlclid');
   try { if (c) sessionStorage.setItem('vlclid', c); else c = sessionStorage.getItem('vlclid'); } catch (e) {}
   window.vibeloopEvent = function (event, id, paise) {
-    new Image().src = ${JSON.stringify(apiUrl.replace(/\/$/, '') + '/measure/px.gif?p=' + pixelId)} + '&e=' + encodeURIComponent(event) +
-      '&eid=' + encodeURIComponent(id) + '&v=' + (paise || 0) + (c ? '&vlclid=' + encodeURIComponent(c) : '');
+    if (id == null || !String(id).trim()) return;
+    var i = new Image(); i.referrerPolicy = 'no-referrer';
+    i.src = ${JSON.stringify(apiUrl.replace(/\/$/, '') + '/measure/px.gif?p=' + pixelId)} + '&e=' + encodeURIComponent(event) +
+      '&eid=' + encodeURIComponent(id) + '&v=' + Math.round(Number(paise) || 0) + (c ? '&vlclid=' + encodeURIComponent(c) : '');
   };
 })();
 </script>`;

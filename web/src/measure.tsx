@@ -9,13 +9,13 @@ export function Measure() {
   const [key, setKey] = useState<string | null>(null); const [sure, setSure] = useState(false); const { busy, err, run } = useAction();
   const make = () => run(async () => { const r = await api<{ apiKey: string }>('/business/measure/keys', { method: 'POST' }); setKey(r.apiKey); setSure(false); q.reload(); });
   return <section className="page narrow"><h1>Website tracking</h1>
-    <p className="muted">See which sales and sign-ups on your own website came from your ads.</p>
+    <p className="muted">See about how many people bought or signed up on your own website after one of your ads. Each campaign’s report gives a number per month, in tens, from 50 people up. It never says who.</p>
     {key ? <div className="card"><h2>Your secret key</h2><p>Copy it now. It isn’t shown again.</p><p><code className="mono">{key}</code> <CopyButton text={key} label="Copy key" /></p></div> : null}
     <Gate q={q}>{s => <>
       {s.pixelId ? <div className="card"><h2>Code for your website</h2>
-        <p>Put this on every page, then call <code>vibeloopEvent('purchase', 'your order number', 49900)</code> when someone buys. The amount is in paise. Ask your visitors for consent first where the law needs it.</p>
+        <p>Add this to your pages only after the visitor has agreed to tracking: it remembers the ad they came from. Then call <code>vibeloopEvent('purchase', 'your order number', 49900)</code> when someone buys. The amount is in paise. Never put a name, email or phone number in the order number.</p>
         <pre className="small" style={{ overflowX: 'auto' }}><code>{siteCode(API_URL, s.pixelId)}</code></pre><CopyButton text={siteCode(API_URL, s.pixelId)} label="Copy code" />
-        <p className="muted small">Events you can send: {s.events.join(', ')}. A sale counts for an ad clicked in the last {s.attribution.clickDays} days, or seen in the last {s.attribution.viewDays === 1 ? 'day' : `${s.attribution.viewDays} days`}.</p></div> : null}
+        <p className="muted small">Events you can send: {s.events.join(', ')}. An event counts for an ad clicked in the last {s.attribution.clickDays} days, or seen in the last {s.attribution.viewDays === 1 ? 'day' : `${s.attribution.viewDays} days`}.</p></div> : null}
       <div className="card"><h2>Secret key for your server</h2>
         <p className="muted">{s.hasKey ? 'You have a key. A new key stops the old one at once.' : 'Create a key to get your tracking code and to send events from your own server.'}</p>
         {sure ? <p><button className="btn btn--danger" disabled={busy} onClick={make}>Yes, replace the key</button> <button className="btn" onClick={() => setSure(false)}>Keep the old key</button></p>
