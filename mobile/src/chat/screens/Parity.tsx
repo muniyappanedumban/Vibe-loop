@@ -128,7 +128,8 @@ export function CallScreen({ navigation, route }: any) {
       onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.reconnecting && isCaller) restart(); }),
       onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); end(false); } }),
       onEvent('call.end', ev => { if (mine(ev)) end(false); }),
-      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
+      onEvent('error', ev => { if (ev.ref === 'call.invite' && stateRef.current === 'calling') cleanup();   // refused: the microphone and the live connection aren't held for it
+        if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
     if (!incoming) start();
     return () => { offs.forEach(f => f()); cleanup(); if (v2Ref.current) routeAudio(true); };
