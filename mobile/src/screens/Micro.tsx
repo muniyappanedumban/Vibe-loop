@@ -35,12 +35,13 @@ type Cm = { creatorHeart?: boolean; id: string; by: any; user?: any; text: strin
 type Sort = 'old' | 'new' | 'top';
 // Comments v2 — threads (one level), reply, edit, author pin, sort Top / Newest / Oldest.
 export function Comments({ route }: any) {
-  const pid = route?.params?.id; const [all, setItems] = useState<Cm[]>([]); const blocked = useSocial(x => x.blocked); const items = shown(blocked, all); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
+  const pid = route?.params?.id; const about: string | undefined = route?.params?.comment;   // opened from a notification: that comment leads the list, marked
+  const [all, setItems] = useState<Cm[]>([]); const blocked = useSocial(x => x.blocked); const items = shown(blocked, all); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
   const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
   const heartOn = useConfig(c => (c.cfg.features as any).creatorHeart === true); const postBy = useSocial(s => s.posts.find(p => p.id === pid)?.by);   // R72 creator heart (vibeloop8 1df194dd3, OFF)
   const commentsOff = useSocial(s => { const q = s.posts.find(p => p.id === pid); return q ? !canComment(q) : false; });
-  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
+  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${about ? `&first=${encodeURIComponent(about)}` : ''}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); if (about) setOpenT(o => { const n = { ...o }; for (let c = r.items.find((x: Cm) => x.id === about); c?.replyTo && !n[c.replyTo]; c = r.items.find((x: Cm) => x.id === c.replyTo)) n[c.replyTo] = true; return n; }); setCursor(r.nextCursor ?? null); };
   // First-page state: spinner while loading, error card + retry on failure, offline note — the empty text only after a successful load.
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [loadErr, setLoadErr] = useState('');
   const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
@@ -82,7 +83,7 @@ export function Comments({ route }: any) {
       {folded ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: true }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{(n => n === 1 ? $t("app.screens.Micro.view_1_reply", "View 1 reply") : $t("app.screens.Micro.view_n_replies", "View {n} replies").replace('{n}', String(n)))(countReplies(items, c.id))}</Text></Pressable>
         : <>{rs.map(r => tree(r, Math.min(depth + 1, 2)))}{foldOn && rs.length ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: false }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.Micro.hide_replies", "Hide replies")}</Text></Pressable> : null}</>}</View>; };
   const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
-    <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+    <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14, ...(c.id === about ? { backgroundColor: C.violetSoft, borderRadius: 14, padding: 8 } : {}) }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
       <View style={{ flex: 1 }}>
         <Mo motionKey="glow.r72_glow_feed_comment_pin_slide_top" trigger={!!c.pinned}>{c.pinned ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.pinned_by_author", "PINNED BY AUTHOR")}</Text></View> : null}</Mo>
