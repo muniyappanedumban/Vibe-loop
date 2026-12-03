@@ -1,3 +1,4 @@
+import { InviteCard } from './LoopInvite';
 import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
 import { ReleaseNotes } from '../components/LoopRelease';
@@ -31,6 +32,7 @@ export function LoopsScreen({ navigation }: any) {
       <Header title={$t("app.screens.Loops.loop_lab", "Loop Lab")} sub={$t("app.screens.Loops.private_test_groups_real_people_only", "Private test groups · real people only")} right={<IconBtn name="plus" label={$t("app.screens.Loops.new_loop", "New Loop")} onPress={() => navigation.navigate('NewLoop')} />} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         {(['all', 'testing', 'released', 'archived'] as const).map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}
+        {online() ? <Chip icon="link" label={$t("app.screens.LoopInvite.have_code", "I have an invite code")} onPress={() => navigation.navigate('JoinLoop')} /> : null}
         {battlesOn ? <Chip icon="bolt" label={$t("app.screens.Loops.loop_battles", "Loop Battles")} onPress={() => navigation.navigate('LoopBattles')} /> : null}
       </View>
       <View style={{ marginTop: S.lg, gap: 12 }}>
@@ -109,7 +111,7 @@ export function NewLoop({ navigation, route }: any) {
 export function LoopDetail({ navigation, route }: any) {
   const id = route?.params?.id ?? 'l1';
   const st = useStore();
-  const l = st.loops.find(x => x.id === id);
+  const l = st.loops.find(x => x.id === id); const [inviting, setInviting] = useState(false);
   const [ver, setVer] = useState<'A' | 'B' | undefined>(undefined);
   const [note, setNote] = useState('');
   const { toast, show } = useToast();
@@ -121,7 +123,8 @@ export function LoopDetail({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label={$t("app.screens.Loops.invite_link", "Invite link")} onPress={() => { const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
+        <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label={$t("app.screens.Loops.invite_link", "Invite link")} onPress={() => { if (online()) return setInviting(x => !x); const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
+        {inviting ? <InviteCard id={l.id} invite={l.invite} onClose={() => setInviting(false)} /> : null}
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
