@@ -21,3 +21,4 @@ test('a tapped reminder opens its own list', async () => {
   assert.deepEqual([{ taskId: 'a' }, { eventId: 'a' }, { noteId: 'a' }, undefined].map(tabOf), ['tasks', 'plans', 'notes', null]);
   const { routeFor } = await import('../src/lib/pushOpen'); assert.deepEqual(['Notes', 'Planner', 'Chat'].map(routeFor), ['MyPlans', 'MyPlans', 'Chat']);
 });
+test('the notices list and push taps read the same table', () => assert.match(readFileSync('src/components/ModuleSwitch.tsx', 'utf8'), /import \{ ROUTE_ALIAS \} from '\.\.\/lib\/pushOpen'/));

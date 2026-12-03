@@ -1,4 +1,5 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
+import { ROUTE_ALIAS } from '../lib/pushOpen';
 import { t as $t } from '../lib/config';
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
@@ -21,8 +22,7 @@ import { Fx, useMotion } from '../lib/motion';
 // Hop Back: each module remembers the screen you were on (e.g. an open chat), so one tap brings you right back.
 const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | undefined> = { social: undefined, chat: undefined };
 const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
-/** Old notice routes → current screen names (server notices written before the rename keep working). */
-export const ROUTE_ALIAS: Record<string, string> = { ChatThread: 'ChatRoom' };
+export { ROUTE_ALIAS };   // old notice routes → current screen names
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
   try { if (useSession.getState().module !== m) require('../lib/telemetry').trackModuleSwitch(m); } catch {}
