@@ -6,7 +6,7 @@
 Only low-risk derived data is purged here (read notifications, search history). Posts, chats and money records are
 never touched by this job; their lifecycle stays with deletion requests and the ledger."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import delete, select, func, text
+from sqlalchemy import delete, select, func, text, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -23,6 +23,7 @@ DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "d
             # India-only admin spec §08 (owner defaults): one place for professional-data retention. Each module reads its
             # window with days(db, key) instead of a constant; until that module ships, the admin page says so.
             "leadFormsDays": 90, "tempGroupsDays": 0, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365,
+            "securityLogsDays": 0,      # sign-in records with a shortened IP address; the law asks for at least a year (a lawyer confirms)
             "safetyAlertsDays": 0}      # no confirmed period: a lawyer gives it, before features.safetyRules or safetyWords goes ON
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
     "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
@@ -79,6 +80,7 @@ def put_policy(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)
             p[k] = v; continue
         if not isinstance(v, int) or isinstance(v, bool) or not LIMITS[0] <= v <= LIMITS[1]: raise HTTPException(400, f"{k} is days, 0 (keep) to 3650")
         if 0 < v < 30: raise HTTPException(400, f"{k}: at least 30 days, or 0 to keep")
+        if k == "securityLogsDays" and 0 < v < 365: raise HTTPException(400, "securityLogsDays: at least 365 days, or 0 to keep")
         if k == "tempGroupsDays" and v != p[k]: p["tempGroupsSet"] = M.now_ms()      # people get the whole period from now on, also for groups that ended long ago
         p[k] = v
     db.merge(M.KV(ns="privacy", key="retention", value=p)); audit(db, a.handle, "retention.policy", str(b)); db.commit(); return p
@@ -92,6 +94,13 @@ def _targets(db: Session, p: dict, now: int):
     if p["searchHistoryDays"]:
         cut = now - p["searchHistoryDays"] * DAY
         out.append(("searchHistory", text("SELECT count(*) FROM search_history WHERE at < :c").bindparams(c=cut), text("DELETE FROM search_history WHERE at < :c").bindparams(c=cut)))
+    if p["securityLogsDays"]:
+        cut = now - p["securityLogsDays"] * DAY; E, O, A = M.SecurityEvent, M.OtpRequest, M.AuthSession
+        out.append(("securityEvents", select(func.count()).select_from(E).where(E.at < cut), delete(E).where(E.at < cut).execution_options(synchronize_session=False)))
+        old = (O.at < cut, O.verified.is_(False))      # a code that came back stays: it proves whose phone number it is (auth_otp); only its address goes
+        out.append(("signInCodes", select(func.count()).select_from(O).where(*old), delete(O).where(*old).execution_options(synchronize_session=False)))
+        for name, T, w in (("codeAddresses", O, (O.at < cut, O.verified.is_(True), O.ip != "")), ("sessionAddresses", A, (A.last_seen < cut, A.ip != ""))):      # a session stays too: without one, a new phone wouldn't be noticed
+            out.append((name, select(func.count()).select_from(T).where(*w), update(T).where(*w).values(ip="").execution_options(synchronize_session=False)))
     if p["safetyAlertsDays"]:      # whoever they are about, an erased account too; an open one waits for staff
         from .safety_rules import closed_before
         w = closed_before(now - p["safetyAlertsDays"] * DAY)
@@ -148,7 +157,8 @@ def public_policy(db: Session = Depends(get_db)):
     p = policy(db); auto = bool(p.get("scheduled"))
     def line(days: int, what: str) -> dict:
         return {"what": what, "days": days or None, "text": (f"Deleted after {days} days" + ("" if auto else " (when staff run the clean-up)")) if days else "Kept until you delete it"}
-    return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history")],
+    return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history"),
+                      *([{"what": "Sign-in and security records", "days": s, "text": f"Deleted after {s} days" + ("" if auto else " (when staff run the clean-up)")}] if (s := int(p["securityLogsDays"])) else [])],
             "always": ["Posts, chats and your files stay until you delete them or delete your account.",
                        "Payment and order records are not removed by this clean-up; they follow VibeLoop's money-records rules."],
             "dataRequestDays": int(p["dsarDueDays"])}
