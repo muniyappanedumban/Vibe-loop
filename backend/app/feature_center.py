@@ -405,7 +405,7 @@ def own_switch(key: str, b: SwitchIn, a: M.User = Depends(STAFF), db: Session = 
     box = base
     for part in key.split(".")[:2] if key.startswith("addons.") else ["features"]: box = box.setdefault(part, {})
     box[key.split(".")[2] if key.startswith("addons.") else key] = b.on
-    audit(db, a.handle, "feature.switch", f"{key} {'on' if b.on else 'off'}: {b.reason}"[:300]); return save_layer(db, a, "base", base)
+    audit(db, a.handle, "feature.switch", f"asked: {key} {'on' if b.on else 'off'}: {b.reason}"[:300]); return save_layer(db, a, "base", base)
 
 @router.post("/admin/features/center/bulk")
 def bulk(b: BulkIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
