@@ -144,3 +144,18 @@ def test_a_reported_staff_member_neither_reads_nor_closes_the_report(client, adm
     assert r not in seen and r in client.get("/admin/reports", headers=admin).text
     assert client.patch(f"/admin/speakup/{l}", headers=h, json={"note": "working on it"}).status_code == 200      # a court order they filed
     assert client.get(f"/admin/speakup/{t}", headers=admin).status_code == 200
+
+
+def test_staff_of_one_state_change_no_records_elsewhere(client):
+    h = login(client, _set("u5", role="super_admin")); _set("usr_riya", state="KA"); f = _flag("usr_riya")
+    with SessionLocal() as db: db.merge(M.KV(ns="staff_scope", key="u5", value={"modules": [], "zones": ["TN"]})); db.commit()
+    say = lambda: str(client.post(f"/admin/spam/{f}", headers=h, json={"action": "dismiss"}).json().get("detail"))  # noqa: E731
+    assert "this person's state" in say()
+    _set("usr_riya", state="TN"); assert "this person's state" not in say()
+
+
+def test_asking_for_fewer_checks_needs_more_than_settings(client, admin):
+    h = login(client, _set("u5", role="config_manager")); put = lambda who, lv: client.put("/admin/trust/rules", headers=who, json={"activities": {a: {"glow": lv}}}).status_code  # noqa: E731
+    from app.trust import ACTIVITIES
+    a = next(k for k, v in ACTIVITIES.items() if v[1] is not None)
+    assert put(h, "needed") == 200 and put(h, "off") == 403 and put(admin, "off") == 200
