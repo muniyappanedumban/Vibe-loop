@@ -480,7 +480,8 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
-        mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
+        from .interest_list import for_ads
+        mine = for_ads(u)
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.spent >= c.budget: return False
     if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False

@@ -22,6 +22,11 @@ def names(db: Session) -> list[str]:
     r = db.get(M.KV, (NS, KEY)) if on(db) else None; v = r.value if r else None
     return list(v) if isinstance(v, list) and v and all(isinstance(x, str) for x in v) else INTERESTS
 
+def for_ads(u: M.User) -> set[str]:
+    """What ads may match, in small letters: only interests of the list in the code. One that staff added (it could be an illness, a religion, a caste, a party) never aims an ad at anybody."""
+    from .routes_onboarding import INTERESTS
+    return {str(x).lower() for x in ((u.social or {}).get("interests") or [])} & {x.lower() for x in INTERESTS}
+
 class ListIn(BaseModel): interests: list[str] = Field(min_length=5, max_length=60)
 
 @router.get("/admin/interests")

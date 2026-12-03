@@ -86,7 +86,8 @@ def report_min(cfg: dict) -> int:
     n = cfg.get("reportMinPeople"); return n if isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= 100_000 else AUCTION_DEFAULTS["reportMinPeople"]
 
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
-    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u, db) else set()
+    from .interest_list import for_ads
+    mine = for_ads(u) if personalized(u, db) else set()
     wanted = {str(x).lower() for x in ((c.targeting or {}).get("interests") or [])}
     relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u, db) else 0.15  # contextual: same for everyone
     engagement = min(p_ctr / cfg["ctrPrior"], 3.0) / 3.0          # 0..1, prior-relative
