@@ -77,7 +77,8 @@ def test_no_after_the_end_and_either_creator_can_stop_it(client, w):
     i = start(client, w)
     with SessionLocal() as db: db.get(LoopBattle, i).ends_at = 1; db.commit()
     assert client.post(f"/loop-battles/{i}/vote", headers=w["cat"], json={"choice": "a"}).status_code == 409
-    assert client.delete(f"/loop-battles/{i}", headers=w["cat"]).status_code == 404 and client.delete(f"/loop-battles/{i}", headers=w["bob"]).status_code == 200 and count(LoopBattle) == 0
+    assert client.delete(f"/loop-battles/{i}", headers=w["cat"]).status_code == 404 and client.delete(f"/loop-battles/{i}", headers=w["bob"]).status_code == 200 and count(LoopBattleVote) == 0
+    assert client.get("/loop-battles", headers=w["bob"]).json()["mine"] == [] and client.delete(f"/loop-battles/{i}", headers=w["bob"]).status_code == 404
 
 
 def test_deleting_the_drop_the_loop_or_the_account_takes_battles_and_votes_along(client, w):
@@ -95,3 +96,56 @@ def test_deleting_the_drop_the_loop_or_the_account_takes_battles_and_votes_along
     assert count(LoopBattle) == 1 and count(LoopBattleVote) == 0      # the voter leaves: only their vote goes
     with SessionLocal() as db: erase_steps(db, "lb_bob"); db.commit()
     assert count(LoopBattle) == 0
+
+
+def test_under_18s_cannot_ask_vote_or_be_asked(client, w):
+    def teen(who, v):
+        with SessionLocal() as db: u = db.get(M.User, f"lb_{who}"); u.profile = {**(u.profile or {}), "teen": v}; db.commit()
+    teen("ann", True); assert ask(client, w).status_code == 403; teen("ann", False)
+    teen("bob", True); r = ask(client, w); assert r.status_code == 404 and r.json()["detail"] == client.post("/loop-battles", headers=w["ann"], json={"postId": "po_ann", "theirPostId": "nope"}).json()["detail"]; teen("bob", False)
+    i = start(client, w); vote = lambda: client.post(f"/loop-battles/{i}/vote", headers=w["cat"], json={"choice": "a"}).status_code  # noqa: E731
+    teen("cat", True); assert vote() == 403 and client.get("/loop-battles", headers=w["cat"]).status_code == 403; teen("cat", False)
+    teen("bob", True); assert vote() == 404 and client.get("/loop-battles", headers=w["cat"]).json()["live"] == []      # a creator found to be under 18 ends it
+
+
+@pytest.mark.parametrize("who,how", [("bob", "no"), ("ann", "delete"), ("bob", "delete")])
+def test_no_asking_again_for_30_days(client, w, who, how):
+    i = ask(client, w).json()["id"]
+    r = client.post(f"/loop-battles/{i}/answer", headers=w[who], json={"accept": False}) if how == "no" else client.delete(f"/loop-battles/{i}", headers=w[who])
+    assert r.status_code == 200 and ask(client, w).status_code == 409 and client.post(f"/loop-battles/{i}/answer", headers=w["bob"], json={"accept": True}).status_code == 404
+    with SessionLocal() as db: db.get(LoopBattle, i).at -= 31 * 86_400_000; db.commit()
+    assert ask(client, w).status_code == 200
+
+
+def test_an_unanswered_ask_ends_after_7_days_and_frees_its_place(client, w, monkeypatch):
+    from app import loop_battles as L
+    monkeypatch.setattr(L, "MAX_OPEN", 1); i = ask(client, w).json()["id"]
+    with SessionLocal() as db:
+        db.add(M.Loop(id="lo_cat", owner_id="lb_cat", title="c", template="t", status="released")); db.add(M.Post(id="po_cat", author_id="lb_cat", kind="photo", text="c")); db.add(M.KV(ns="loopPost", key="po_cat", value="lo_cat")); db.commit()
+    assert ask(client, w, b="po_cat").status_code == 409
+    with SessionLocal() as db: db.add(M.Edge(user_id="lb_bob", kind="block", target="lb_ann")); db.commit()
+    r = ask(client, w, b="po_cat"); assert r.status_code == 200, r.text      # one that can't be opened any more doesn't hold a place
+    with SessionLocal() as db: db.delete(db.get(M.Edge, ("lb_bob", "block", "lb_ann"))); db.get(LoopBattle, i).at -= 8 * 86_400_000; db.commit()
+    assert client.post(f"/loop-battles/{i}/answer", headers=w["bob"], json={"accept": True}).status_code == 409 and client.get("/loop-battles", headers=w["bob"]).json()["mine"] == []
+
+
+def test_restrict_and_notification_choices_silence_the_ask(client, w):
+    with SessionLocal() as db: db.add(M.Edge(user_id="lb_bob", kind="restrict", target="lb_ann")); db.commit()
+    assert ask(client, w).status_code == 200
+    with SessionLocal() as db: assert db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == "lb_bob", M.Notice.route == "LoopBattles")) == 0
+
+
+def test_the_list_costs_the_same_for_one_battle_as_for_many(client, w):
+    from sqlalchemy import event
+    from app.db import engine
+    def cost():
+        n = [0]; hook = lambda *a: n.__setitem__(0, n[0] + 1)  # noqa: E731
+        event.listen(engine, "before_cursor_execute", hook)
+        try: r = client.get("/loop-battles", headers=w["cat"]).json()
+        finally: event.remove(engine, "before_cursor_execute", hook)
+        return n[0], len(r["live"])
+    start(client, w); cost(); a = cost()
+    with SessionLocal() as db:
+        for k in range(8): db.add(LoopBattle(a_user="lb_ann", b_user="lb_bob", a_post="po_ann", b_post="po_bob", a_loop="lo_ann", b_loop="lo_bob", status="live", ends_at=M.now_ms() + 9_000_000))
+        db.commit()
+    b = cost(); assert a[1] == 1 and b[1] == 9 and b[0] <= a[0], (a, b)

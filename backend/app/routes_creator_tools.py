@@ -295,7 +295,7 @@ def decide_removal(rid: str, b: dict = Body(...), u: M.User = Depends(current_us
     x["status"] = st; x["decidedAt"] = M.now_ms()
     if st == "removed":
         p = db.get(M.Post, x["postId"])
-        if p and p.author_id == u.id: p.hidden = True
+        if p and p.author_id == u.id: p.hidden = True; from .loop_battles import forget_post; forget_post(db, p.id)
     row.value = {"items": box}
     db.add(M.Notice(user_id=x["from"], kind="system", title="Your removal request was answered", body="The Drop was taken down" if st == "removed" else "The creator kept the Drop up", route="Notifications"))
     audit(db, u.handle, "removal." + st, x["postId"]); db.commit(); return {"status": st}
