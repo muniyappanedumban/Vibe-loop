@@ -5,13 +5,13 @@ policy can switch either off.
   GET  /admin/access/requests?status&cursor         POST /admin/access/requests/{id}/decide {action: approve|reject, reason}   (never one's own)
   GET  /admin/access/policies                       PUT  /admin/access/policies/{feature}"""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, ForeignKey, Index, String, select, text, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
-from .access import ADM, ADULT_ONLY, AccessGrant
+from .access import ADM, ADULT_ONLY, AccessGrant, may_give
 from .db import Base, get_db
 from .ratelimit import write_limit
 from .security import audit, current_user
@@ -123,7 +123,7 @@ def queue(status: Literal["pending", "approved", "rejected", "withdrawn"] = "pen
 class DecideIn(BaseModel): action: Literal["approve", "reject"]; reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/access/requests/{rid}/decide")
-def decide(rid: str, b: DecideIn, a: M.User = Depends(staff), db: Session = Depends(get_db)):
+def decide(rid: str, b: DecideIn, req: Request, a: M.User = Depends(staff), db: Session = Depends(get_db)):
     r = db.get(AccessRequest, rid[:40], with_for_update=True)
     if not r: raise HTTPException(404, "Not found")
     if r.user_id == a.id: raise HTTPException(403, "Somebody else has to decide your own request")
@@ -131,6 +131,7 @@ def decide(rid: str, b: DecideIn, a: M.User = Depends(staff), db: Session = Depe
     p = policy(db, r.feature); u = db.get(M.User, r.user_id); now = M.now_ms(); why = b.reason.strip()
     if p.admin_approval and a.role not in ("owner", "super_admin", "admin"): raise HTTPException(403, "Only an owner or admin decides this one")
     if b.action == "approve":
+        may_give(db, a, r.feature, "free", req)
         if u.suspended or (u.settings or {}).get("deletedAt"): raise HTTPException(409, "This account is closed or suspended")
         if (m := missing(db, u, r.feature)): raise HTTPException(409, {"code": "not_ready", "missing": m, "message": "Their checks aren't complete any more"})
         db.add(AccessGrant(subject="user", subject_id=u.id, feature=r.feature, mode=r.mode, model="free", start_at=now, end_at=now + p.valid_days * DAY if p.valid_days else None,

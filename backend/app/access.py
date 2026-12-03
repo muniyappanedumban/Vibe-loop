@@ -11,7 +11,7 @@ access(db, user, feature, mode) walks five layers in a fixed order and stops at 
   5 the person's own   pref off → not used. A preference can only narrow, never widen.
 Grants are table rows (access_grants), never edited: a change is a new row, an end is revoked_at. Every admin write needs a reason and is audited."""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, Index, JSON, String, select, or_
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -102,6 +102,15 @@ def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> d
     return out(res["allowed"], res["layer"], res["why"], model=res["model"], parts=res["parts"], endsAt=res["endsAt"], pref=pref)
 
 
+def may_give(db: Session, a: M.User, feature: str, model: str, req: Request):
+    """Giving away what plans are sold for is a money decision: it needs finance too, with the same identity check. Asked by every way to give a feature."""
+    from .entitlements import keys
+    from .perms import money_step_up, user_perms
+    if model not in ("free", "partial") or feature not in keys(): return
+    if a.role != "owner" and "finance.write" not in user_perms(db, a): raise HTTPException(403, "This is a paid feature. Giving it for free requires permission: finance.write")
+    money_step_up(db, a, req)
+
+
 def _on(db: Session, u: M.User | None):
     from .realtime import feature
     if not feature(db, u, "access_v2"): raise HTTPException(404, "Not found")
@@ -138,13 +147,14 @@ class GrantIn(BaseModel):
 
 
 @router.post("/admin/access/grants")
-def add_grant(b: GrantIn, a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+def add_grant(b: GrantIn, req: Request, a: M.User = Depends(ADM), db: Session = Depends(get_db)):
     _on(db, a)
     now = M.now_ms(); start = b.startAt or now
     if b.endAt is not None and b.endAt <= start: raise HTTPException(400, "The end must be after the start")
     if b.model == "partial" and not b.parts: raise HTTPException(400, "A partial grant names its parts")
     if b.model == "paid" and not b.priceCode: raise HTTPException(400, "A paid grant names its price (price book code)")
     if b.subject in ("user", "account", "creator", "employee", "advertiser") and b.subjectId == a.id: raise HTTPException(403, "Somebody else has to grant you access")
+    may_give(db, a, b.feature, b.model, req)
     g = AccessGrant(subject=b.subject, subject_id=b.subjectId, feature=b.feature, mode=b.mode, model=b.model, parts=b.parts, start_at=start,
                     end_at=b.endAt, renew=b.renew, price_code=b.priceCode, reason=b.reason.strip(), by_admin=a.id)
     db.add(g); audit(db, a.handle, "access.grant", f"{b.subject}:{b.subjectId} {b.feature} {b.mode} {b.model} {b.reason[:120]}"); db.commit()

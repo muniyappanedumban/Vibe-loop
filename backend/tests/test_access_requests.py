@@ -62,3 +62,17 @@ def test_adults_only_stays(client, riya, admin, on):
     with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.profile = {k: v for k, v in (u.profile or {}).items() if k != "birthDate"}; db.commit()
     from app.entitlements import keys
     f = next(k for k in keys() if k in AC.ADULT_ONLY); assert "adult" in ask(client, riya, feature=f).json()["detail"]["missing"]
+
+def test_config_staff_cannot_give_away_what_is_sold(client, riya, admin, on):
+    i = ask(client, riya).json()["id"]
+    with SessionLocal() as db: db.get(M.User, "u5").role = "config_manager"; db.commit()
+    from tests.conftest import login
+    c = login(client, "u5@demo.vibeloop.app"); assert client.get("/admin/access/requests", headers=c).status_code == 200
+    assert decide(client, c, i).status_code == 403 and client.post("/admin/access/grants", headers=c, json={"subject": "user", "subjectId": "usr_riya", "feature": F, "model": "free", "reason": "a small gift"}).status_code == 403
+    with SessionLocal() as db: assert db.query(AC.AccessGrant).count() == 0 and db.get(AccessRequest, i).status == "pending"
+    assert decide(client, c, i, "reject").status_code == 200
+
+def test_the_note_is_in_the_export_and_goes_with_the_account(client, riya, on):
+    from app import export_tables as X
+    from app.routes_trust import PURGE_KEEP, _user_fk_columns
+    ask(client, riya, note="my words"); assert "note" in X.OWN["access_requests"] and ("access_requests", "user_id") in _user_fk_columns() and "access_requests" not in PURGE_KEEP
