@@ -1,4 +1,4 @@
-"""R136 item 2: wallet credits. NOT cash: credits can't be withdrawn or sent to anyone, and no endpoint for either exists. features.wallet OFF.
+"""R136 item 2: "Wallet credits" on screen (credits.py holds "Points": never money, never spent here; nothing converts one into the other). NOT cash: credits can't be withdrawn or sent to anyone, and no endpoint for either exists. features.wallet OFF.
 
 wallet_entries is append-only. Every row carries prev_balance and new_balance, written under the person's row lock, so the balance is the
 last row's new_balance (and equals the sum of amounts: a test checks it). It is never negative. Every write has an idem_key (UNIQUE): a
@@ -56,8 +56,14 @@ def post(db: Session, uid: str, kind: str, amount: int, reason: str, by: str, id
     if not isinstance(amount, int) or isinstance(amount, bool) or amount == 0 or abs(amount) > MAX_AMOUNT: raise HTTPException(400, "Amount must be a whole number of credits")
     if (kind == "credit" and amount < 0) or (kind in ("debit", "expire") and amount > 0): raise HTTPException(400, "Wrong sign for this kind")
     if (ex := db.scalar(select(WalletEntry).where(WalletEntry.user_id == uid, WalletEntry.idem_key == idem_key[:80]))): return ex       # repeated for this person: nothing new
-    db.get(M.User, uid, with_for_update=True)                                                         # one writer per person
+    who = db.get(M.User, uid, with_for_update=True, populate_existing=True)                           # one writer per person
+    if not who: raise HTTPException(404, "Account not found")
     prev = balance(db, uid)
+    if amount > 0:      # the same people who may receive points may receive wallet credits (known adult, active, not restricted): one rule, in credits.py
+        from .credits import _may_receive
+        from .user_app import setting
+        _may_receive(who); cap = int(setting(db, "limits.walletMaxBalance") or 100_000)
+        if prev + amount > cap: raise HTTPException(409, f"That would go over the most wallet credits one person can hold ({cap})")
     if prev + amount < 0: raise HTTPException(409, "Not enough credits")
     e = WalletEntry(id=M.nid("we"), user_id=uid, kind=kind, amount=amount, reason=reason[:300], by=by, ref=ref, idem_key=idem_key[:80],
                     prev_balance=prev, new_balance=prev + amount, expires_at=expires_at, category=category, at=max(M.now_ms(), _last_at(db, uid) + 1))

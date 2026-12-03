@@ -6,6 +6,9 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 
 
+pytestmark = pytest.mark.usefixtures("dated")      # wallet credits go only to known adults; the seed has no birth dates
+
+
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     from app import config
@@ -146,3 +149,28 @@ def test_erasure_takes_access_rows_too(client):
         X.run(db, "u1"); db.commit()
         assert {g.subject_id for g in db.query(AC.AccessGrant)} == {"u2", "IN-TN"}
         assert not [n for n in ("ent", "access_pref", "access_groups") if db.get(M.KV, (n, "u1"))]
+
+
+def test_who_may_receive_wallet_credits_and_how_many(client, monkeypatch):
+    from fastapi import HTTPException
+    from app import credits as C
+    n = iter(range(99)); give = lambda db, uid, x=10: W.post(db, uid, "credit", x, "t", "usr_admin", f"r-{next(n)}")
+    with SessionLocal() as db:
+        give(db, "u1"); db.commit()
+        u = db.get(M.User, "u1"); u.profile = {**u.profile, "birthDate": None}; db.commit()
+        with pytest.raises(HTTPException): give(db, "u1")                                    # age not known
+        db.rollback(); assert W.post(db, "u1", "debit", -10, "t", "usr_admin", "r-d").new_balance == 0; db.commit()       # taking back stays possible
+        u = db.get(M.User, "u2"); u.suspended = True; db.commit()
+        with pytest.raises(HTTPException): give(db, "u2")
+        db.rollback(); give(db, "u3", 100_000)
+        with pytest.raises(HTTPException, match="409"): give(db, "u3", 1)                    # the most one person can hold
+        db.rollback()
+
+
+def test_points_and_wallet_credits_never_mix():
+    """vibeloop1's decision: points would become spendable money. Neither module writes, reads or converts the other's balance."""
+    import inspect
+    from app import credits as C
+    w, c = inspect.getsource(W), inspect.getsource(C)
+    assert "CreditEntry" not in w and "credit_entries" not in w and "credits import _may_receive" in w and w.count("credits import") == 1
+    assert "WalletEntry" not in c and "wallet_entries" not in c and "wallet import" not in c
