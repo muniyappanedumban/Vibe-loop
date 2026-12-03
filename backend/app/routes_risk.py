@@ -8,6 +8,7 @@ Detectors (thresholds in KV risk/settings, all admin-editable):
   shared_device      payer and creator signed in from the same device id → self-dealing
   earnings_spike     creator's last-24h earnings far above their 30-day daily average, or a new account earning big
   fake_engagement    a post whose recent reactions mostly come from accounts created in the last 24 h
+  ad_clicks          (adClickCheck, OFF) a campaign clicked mostly by new accounts, or one account clicking very many campaigns in a day
 Flags are deduplicated per detector + subject + day. High-severity creator flags can put payouts on hold automatically
 (ledger payout hold, reason "risk:<flag id>"). Staff review: dismiss, confirm, hold, release, suspend — all audited.
 The scan runs in the background every scanEveryMin (advisory lock) and on demand."""
@@ -31,7 +32,8 @@ LOCK = 0x5B5C0030
 DEFAULTS = {"enabled": True, "scanEveryMin": 15, "autoHoldOnHigh": True,
             "velocityOrdersPerHour": 10, "velocitySpend24h": 2_000_000, "repeatRefunds30d": 3, "creatorRefundRatio": 0.3, "creatorRefundMinSales": 5,
             "spikeMultiplier": 10, "spikeMin24h": 500_000, "newAccountDays": 7, "newAccountEarnings": 200_000,
-            "fakeEngagementWindowH": 6, "fakeEngagementMinReactions": 20, "fakeEngagementNewShare": 0.6}
+            "fakeEngagementWindowH": 6, "fakeEngagementMinReactions": 20, "fakeEngagementNewShare": 0.6,
+            "adClickCheck": False, "adClicksMin": 30, "adClicksNewShare": 0.6, "adClicksPerPerson": 40}
 
 
 class RiskFlag(Base):
@@ -39,7 +41,7 @@ class RiskFlag(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("rf"))
     kind: Mapped[str] = mapped_column(String(20), index=True)
     severity: Mapped[str] = mapped_column(String(6))  # low|medium|high
-    subject_type: Mapped[str] = mapped_column(String(10))  # user|creator|post|order
+    subject_type: Mapped[str] = mapped_column(String(10))  # user|creator|post|order|campaign
     subject_id: Mapped[str] = mapped_column(String(40), index=True)
     evidence: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String(10), default="open", index=True)  # open|confirmed|dismissed
@@ -171,7 +173,28 @@ def d_fake_engagement(db, cfg, now):
             out.append(flag(db, "fake_engagement", "medium", "post", pid, {"reactions": n, "fromNewAccounts": new, "authorId": p.author_id if p else None}, cfg))
     return out
 
-DETECTORS = [d_velocity, d_refunds, d_circular, d_shared_device, d_spike, d_fake_engagement]
+def d_ad_clicks(db, cfg, now):
+    """Paid clicks of yesterday, once a day: the index (campaign, day) also holds the day's impressions, too many to read every few minutes.
+    Counted clicks only: the server has already refused repeats and clicks without a view."""
+    if not cfg["adClickCheck"]: return []
+    from .models_ads import AdEvent as E, Campaign as C
+    from .routes_advertisers import day
+    d = day(now - DAY); done = db.get(M.KV, ("risk", "adClicksDay"))
+    if done and done.value.get("day") == d: return []
+    ran = select(C.id).where(C.status.in_(("active", "paused", "completed")), C.start_at <= now, C.end_at >= now - 2 * DAY)
+    w = (E.campaign_id.in_(ran), E.day == d, E.kind == "click")
+    out = []; new = func.count().filter(M.User.created_at >= now - (cfg["newAccountDays"] + 1) * DAY)
+    for cid, n, fresh in db.execute(select(E.campaign_id, func.count(), new).join(M.User, M.User.id == E.user_id).where(*w).group_by(E.campaign_id)
+                                    .having(func.count() >= cfg["adClicksMin"])).all():
+        if fresh / n >= cfg["adClicksNewShare"]:
+            out.append(flag(db, "ad_clicks", "medium", "campaign", cid, {"clicks": n, "fromNewAccounts": fresh}, cfg, key=d))
+    for uid, n in db.execute(select(E.user_id, func.count(func.distinct(E.campaign_id))).where(*w).group_by(E.user_id)
+                             .having(func.count(func.distinct(E.campaign_id)) >= cfg["adClicksPerPerson"])).all():
+        out.append(flag(db, "ad_clicks", "medium", "user", uid, {"campaigns": n}, cfg, key=d))
+    db.merge(M.KV(ns="risk", key="adClicksDay", value={"day": d}))
+    return out
+
+DETECTORS = [d_velocity, d_refunds, d_circular, d_shared_device, d_spike, d_fake_engagement, d_ad_clicks]
 
 def scan(db: Session, force: bool = False) -> dict | None:
     if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": LOCK}): return None
@@ -206,12 +229,18 @@ def fj(f: RiskFlag, users: dict) -> dict:
 
 @router.get("/admin/risk/flags")
 def list_flags(status: Literal["open", "confirmed", "dismissed"] | None = "open", kind: str | None = None, severity: str | None = None,
-               subjectId: str | None = None, limit: int = Query(100, ge=1, le=500), a: M.User = Depends(RISK), db: Session = Depends(get_db)):
-    q = select(RiskFlag).order_by(RiskFlag.at.desc()).limit(limit)
+               subjectId: str | None = None, limit: int = Query(100, ge=1, le=500), sort: Literal["new", "likely"] = "new", a: M.User = Depends(RISK), db: Session = Depends(get_db)):
+    """sort=likely: the newest 500, the likeliest real ones first (features.ai_fraud; while it is OFF the newest come first as before)."""
+    from . import ai, ai_fraud as AF
+    guess = ai.on(db, a, AF.NAME, "glow")
+    q = select(RiskFlag).order_by(RiskFlag.at.desc()).limit(500 if guess and sort == "likely" else limit)
     for col, v in ((RiskFlag.status, status), (RiskFlag.kind, kind), (RiskFlag.severity, severity), (RiskFlag.subject_id, subjectId)):
         if v: q = q.where(col == v)
-    rows = db.scalars(q).all(); users = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_([r.subject_id for r in rows] or [""])))}
-    return [fj(f, users) for f in rows]
+    rows = db.scalars(q).all()
+    likely = {f.id: ai.answer(db, AF.NAME, "glow", AF.row(f), a) for f in rows} if guess else {}
+    if likely and sort == "likely": rows = sorted(rows, key=lambda f: -likely[f.id]["score"])[:limit]   # equal ones stay newest first
+    users = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_([r.subject_id for r in rows] or [""])))}
+    return [{**fj(f, users), **({"likely": likely[f.id]} if f.id in likely else {})} for f in rows]
 
 @router.get("/admin/risk/summary")
 def summary(a: M.User = Depends(RISK), db: Session = Depends(get_db)):

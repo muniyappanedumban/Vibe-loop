@@ -1276,6 +1276,7 @@ from . import video_edit; app.include_router(video_edit.router)  # R49 edit docu
 from . import dual_camera; app.include_router(dual_camera.router)  # M15 (features.dualCamera OFF)
 from . import ai as _ai; app.include_router(_ai.router)  # R71 own small models: registry, gate, activate, rollback (all OFF)
 from . import ai_suggest  # noqa: F401  R71 people-you-may-know (features.ai_suggest, OFF)
+from . import ai_fraud, ai_spam  # noqa: F401  R71 order of fraud flags, spam comments (features.ai_fraud, features.ai_spam, OFF); loaded here so the AI models page lists them
 from . import ai_feed  # noqa: F401  R71 learned feed weights (features.ai_feed, OFF)
 from . import ai_abuse  # noqa: F401  R71 hurtful-comment fold (features.ai_abuse, OFF)
 from . import ai_saathi  # noqa: F401  R71 Saathi model (registers features.ai_saathi, OFF)

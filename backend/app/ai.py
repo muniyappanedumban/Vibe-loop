@@ -194,6 +194,7 @@ def train(name: str, b: TrainIn, a: M.User = Depends(STAFF), db: Session = Depen
     if name not in SPECS: raise HTTPException(404, "No such model")
     try: m = train_candidate(db, name, b.mode, a.handle)
     except HushLeak as e: audit(db, a.handle, "ai.train_refused", str(e)[:200]); db.commit(); raise HTTPException(409, "Training stopped: private content reached the builder")
+    except ValueError as e: raise HTTPException(409, str(e)[:200])   # too little to learn from yet
     return {**mj(m), "gate": gate(db, m)}
 
 
