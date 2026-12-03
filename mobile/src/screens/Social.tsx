@@ -1,4 +1,4 @@
-import { layoutFor } from '../theme/designLook';
+import { layoutFor, avatarLook } from '../theme/designLook';
 import { design } from '../theme/designs';
 import { isGone } from '../lib/gone';
 import { catchUpIndex, catchUpOn, takeLastVisit, catchUpUserOff, hideCatchUp } from '../lib/catchUp';
@@ -85,6 +85,7 @@ import { OurApps, OurAppsTopButton } from '../components/OurApps';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
+  const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a Blink")}>
@@ -93,7 +94,7 @@ export function SparkRow({ navigation }: any) {
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by, (x as any).authors); const on = !seen.includes(x.id); return (
         <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
-          <Pulse active={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Pulse>
+          <Pulse active={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, sq, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={[s.sparkInner, sq && { borderRadius: sq.borderRadius - 3 }]}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Pulse>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
         </Pressable>); })}
     </ScrollView>
@@ -317,6 +318,8 @@ function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; 
   // Same events as today's list (vibeloop6 read): view pings (each tile's box, offset by the grid's own place on the screen),
   // the catch-up line before the first older Drop, and the in-feed promo/ad slots after the 1st and 3rd Drop, full width.
   const blocked = useSocial(x => x.blocked);   // blocked people's tiles are not drawn; the slots stay, so the catch-up line and ads keep their places (as PostCard does)
+  // The full-width slots come after a whole row of drawn tiles, so they never leave a hole beside a tile.
+  const drawn = posts.filter(p => !isGone(blocked, p)); const row = (n: number) => (drawn[n] ?? drawn[drawn.length - 1] ?? posts[0])?.id; const promoAt = row(1), adAt = posts.length > 2 ? row(3) : null;
   const gy = React.useRef(0); const at = React.useRef<Record<string, { y: number; h: number }>>({});
   const push = () => { for (const [id, b] of Object.entries(at.current)) boxes.current[id] = { y: gy.current + b.y, h: b.h }; };
   return <View onLayout={e => { gy.current = e.nativeEvent.layout.y; push(); }} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }} accessibilityRole="list">
@@ -327,7 +330,7 @@ function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; 
         {uri ? <LinearGradient pointerEvents="none" colors={['rgba(5,8,26,0)', 'rgba(5,8,26,0.8)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 10, paddingTop: 28 }}>
           <Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{c.name}</Text>{p.text ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }} numberOfLines={1}>{p.text}</Text> : null}</LinearGradient> : null}
         {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={{ position: 'absolute', top: 8, right: 8 }}><Icon name="play" size={16} color="#fff" /></View> : null}
-      </Pressable>}{i === 0 ? <View style={{ width: '100%' }}><PromoSlot placement="feed" /></View> : null}{i === 2 ? <View style={{ width: '100%' }}><SponsoredCard place="feed" /></View> : null}</React.Fragment>; })}
+      </Pressable>}{p.id === promoAt ? <View style={{ width: '100%' }}><PromoSlot placement="feed" /></View> : null}{p.id === adAt ? <View style={{ width: '100%' }}><SponsoredCard place="feed" /></View> : null}</React.Fragment>; })}
   </View>;
 }
 

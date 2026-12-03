@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { authLook } from '../src/theme/authLook';
 test('no design keeps today\'s look', () => {
-  assert.deepEqual(authLook(null), { night: ['#24242E', '#0E1838'], hero: ['#1B2F86', '#0B1F24'], heroRadius: 30, blobs: null, align: 'left', moji: true, kicker: false });
+  assert.deepEqual(authLook(null), { night: ['#24242E', '#0E1838'], hero: ['#1B2F86', '#0B1F24'], heroRadius: 30, blobs: null, align: 'left', moji: true, kicker: false, accent: null });
 });
 test('Stage and Aura differ from today and from each other', () => {
   const st = authLook('stage'), au = authLook('aura');

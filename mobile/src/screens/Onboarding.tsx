@@ -81,7 +81,7 @@ export default function Onboarding({ navigation }: any) {
   const rm = useReduceMotion();      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
   if (loading) return <Splash />;
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
-  const last = i === SLIDES.length - 1; const lay = authLayout(design()); const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
+  const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
@@ -97,12 +97,12 @@ export default function Onboarding({ navigation }: any) {
           <ScrollView key={sl.key} style={{ width }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 20 }}>
             <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
             {lay.copyFirst ? null : <Art k={sl.key} />}
-            <Text style={[s.tag, mid]}>{sl.tag}</Text>
-            <Text style={[s.h, mid]}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : C.lime }}>{sl.accent}</Text></Text>
+            <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>
+            <Text style={[s.h, mid]}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : bright }}>{sl.accent}</Text></Text>
             <Text style={[s.p, mid]}>{sl.body}</Text>
             {lay.copyFirst ? <Art k={sl.key} /> : null}
             {sl.points.map(([ic, t]) => (
-              <View key={t} style={[s.point, lay.points]}><View style={s.pointIcon}><Icon name={ic as any} size={18} color={C.lime} /></View><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t}</Text></View>))}
+              <View key={t} style={[s.point, lay.points]}><View style={s.pointIcon}><Icon name={ic as any} size={18} color={bright} /></View><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t}</Text></View>))}
           </ScrollView>))}
       </ScrollView>
       <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>

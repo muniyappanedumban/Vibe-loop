@@ -13,7 +13,7 @@ import { useSession } from '../lib/api';
 import { lexText } from '../lib/lexicon';
 import { design } from '../theme/designs';
 import { isDark } from '../theme/appearance';
-import { profileLook } from '../theme/designLook';
+import { profileLook, avatarLook } from '../theme/designLook';
 
 const abs = (u?: string | null) => (!u ? null : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
 const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
@@ -43,7 +43,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { u
           <View style={st.onCover} pointerEvents="none"><Text style={[T.h1, { color: '#fff' }]} numberOfLines={2} accessibilityRole="header">{user.name}</Text><Text style={[T.small, { color: 'rgba(255,255,255,0.88)' }]} numberOfLines={1}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text></View></> : null}
       </View>
       <View style={[{ paddingHorizontal: 20, marginTop: -48 }, look?.sheet]}>
-        <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, look?.center && { alignSelf: 'center', marginTop: 14 }, { alignItems: 'center', justifyContent: 'center' }]}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></RipplePress>
+        <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { borderRadius: avatarLook(design(), 104)?.radius ?? 60 }, look?.center && { alignSelf: 'center', marginTop: 14 }, { alignItems: 'center', justifyContent: 'center' }]}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></RipplePress>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap', justifyContent: look?.center ? 'center' : 'flex-start' }}>
           {look?.nameOnCover ? null : <Text style={[T.h1, mid]} accessibilityRole="header">{user.name}</Text>}{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>

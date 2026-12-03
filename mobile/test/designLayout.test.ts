@@ -17,7 +17,7 @@ test('design off = today exactly: no bar, no backdrop, no card shape, today\'s m
 });
 test('the tab bar and the screen read the design', () => {
   assert.match(readFileSync(new URL('../src/navigation/TabBar.tsx', import.meta.url), 'utf8'), /const bar = barFor\(design\(\)\)/);
-  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /dsg === 'tiles' && \{ paddingRight: \(pad \? S\.lg \+ 4 : 0\) \+ 64 \}/);
+  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /dsg === 'tiles' && inTabs && \{ paddingRight: \(pad \? S\.lg \+ 4 : 0\) \+ 64 \}/);
 });
 
 test('Hush bubbles: Saffron, Clean light and Midnight shape them; today and the other designs are unchanged', () => {
@@ -78,7 +78,7 @@ test('Tiles grid keeps today\'s feed events: view pings, catch-up line, promo an
   const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8'); const g = s.slice(s.indexOf('function TileGrid('), s.indexOf('export function Home('));
   assert.match(s, /<TileGrid posts=\{list\} navigation=\{navigation\} cuAt=\{cuAt\} catchUp=\{catchUpLine\} boxes=\{boxes\} \/>/);
   assert.match(g, /boxes\.current\[id\] = \{ y: gy\.current \+ b\.y, h: b\.h \}/); assert.match(g, /\{i === cuAt \? <View style=\{\{ width: '100%' \}\}>\{catchUp\}<\/View> : null\}/);
-  assert.match(g, /\{i === 0 \? <View style=\{\{ width: '100%' \}\}><PromoSlot placement="feed" \/><\/View> : null\}\{i === 2 \? <View style=\{\{ width: '100%' \}\}><SponsoredCard place="feed" \/><\/View> : null\}/);
+  assert.match(g, /\{p\.id === promoAt \? <View style=\{\{ width: '100%' \}\}><PromoSlot placement="feed" \/><\/View> : null\}\{p\.id === adAt \? <View style=\{\{ width: '100%' \}\}><SponsoredCard place="feed" \/><\/View> : null\}/);
   assert.match(s, /\{i === cuAt \? catchUpLine : null\}<View onLayout/);   // today's list still draws the same line
 });
 test('Aura feed: the photo has rounded corners inside the glass card; other designs and none keep today\'s square photo', async () => {
