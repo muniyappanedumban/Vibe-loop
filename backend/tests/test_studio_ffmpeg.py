@@ -61,3 +61,33 @@ def test_a_playlist_dressed_as_a_video_is_never_followed():
         job = {"type": "export", "params": {"format": "mp4", "quality": "480p"}}
         r = subprocess.run(SF._cmd(FF, bad, out, job), capture_output=True, text=True, timeout=60)
         assert r.returncode != 0 and not (os.path.exists(out) and os.path.getsize(out)), r.stderr[-300:]
+
+
+def _made(client, riya, body):
+    from app.render import media_dir
+    r = client.post("/studio/jobs", headers=riya, json=body); assert r.status_code == 200, r.text
+    with SessionLocal() as db: SJ.run_once(db, limit=10)
+    j = client.get(f"/studio/jobs/{r.json()['id']}", headers=riya).json(); assert j["status"] == "done", j
+    with SessionLocal() as db: assert db.get(M.MediaFile, j["out"][7:].split(".")[0]).duration_sec or not __import__("shutil").which("ffprobe")
+    return os.path.join(media_dir(), j["out"].split("/")[-1])
+
+
+def _corner(path, sec=0.5):
+    """The colours of the bottom right corner of one picture."""
+    return subprocess.run([FF, "-v", "error", "-ss", str(sec), "-i", path, "-frames:v", "1", "-vf", "crop=iw/4:ih/8:iw-iw/4:ih-ih/8,format=rgb24", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=60).stdout
+
+
+def test_the_watermark_people_are_told_about_is_in_the_picture(client, riya):
+    from app import entitlements as EN
+    src = clip(); body = {"type": "export", "src": src, "quality": "480p", "format": "mp4"}
+    marked = _corner(_made(client, riya, body))
+    with SessionLocal() as db: EN.grant(db, "usr_riya", "watermark_free", "o1", None, "purchase"); db.commit()
+    plain = _corner(_made(client, riya, {**body, "watermark": "none"})); real = _corner(os.path.join(__import__("app.render", fromlist=["x"]).media_dir(), src.split("/")[-1]))
+    off = lambda a: sum(abs(x - y) for x, y in zip(a, real)) / len(real)
+    assert len(marked) == len(plain) == len(real) and off(marked) > 4 * max(off(plain), 0.5)
+
+
+def test_a_part_is_taken_out_and_the_rest_moves_up(client, riya):
+    out = _made(client, riya, {"type": "cut_video", "src": clip(), "start": 1, "end": 3, "cut": "remove", "format": "mp4"})
+    d = float(subprocess.run([os.path.join(os.path.dirname(FF), "ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout)
+    assert 1.7 <= d <= 2.3                                            # 4 seconds without 2

@@ -100,3 +100,44 @@ def test_a_job_left_running_by_a_crash_is_taken_up_again(client, riya, monkeypat
         db.add_all([row("sj_lost", startedAt=1), row("sj_now", startedAt=M.now_ms()), row("sj_last", startedAt=1, tries=SJ.MAX_TRIES - 1)]); db.commit()
         SJ._requeue_lost(db); g = lambda i: db.get(M.KV, (SJ.NS, i), populate_existing=True).value["status"]
         assert (g("sj_lost"), g("sj_now"), g("sj_last")) == ("queued", "running", "failed")
+
+
+def test_the_app_is_told_what_can_be_made(client, riya, admin, monkeypatch):
+    assert client.get("/studio/tools", headers=riya).status_code == 404                              # OFF
+    on(monkeypatch); r = client.get("/studio/tools", headers=riya).json()
+    assert r["ready"] is False and set(r["tools"]) == {"export", "convert_audio", "cut_video", "cut_audio"}      # no engine: the app says so and starts nothing
+    assert [q["id"] for q in r["tools"]["export"]["qualities"]] == list(SJ.QUALITIES) and not any(q["why"] for q in r["tools"]["export"]["qualities"])
+    assert r["watermark"] == "brand" and r["withoutWatermark"] is False
+    assert client.get("/studio/tools?side=hush", headers=riya).json()["tools"] == {}                  # Hush tools are off by default
+    cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    assert client.put("/admin/config/base", headers=admin, json={**cur, "studioTools": {"export": {"maxQuality": "720p"}, "cut_audio": {"on": False}}}).status_code == 200
+    monkeypatch.setitem(BASE, "exports", {"hdPaid": True, "uhdPaid": True}); monkeypatch.setitem(SJ.ENGINE, "name", "fake")
+    r = client.get("/studio/tools", headers=riya).json()
+    assert r["ready"] and "cut_audio" not in r["tools"] and [q["id"] for q in r["tools"]["export"]["qualities"]] == ["480p", "720p"]
+
+
+def test_a_cut_is_no_way_around_the_quality_rules(client, riya, monkeypatch):
+    on(monkeypatch); monkeypatch.setitem(BASE, "exports", {"hdPaid": True, "uhdPaid": True}); src = media()
+    cut = lambda **k: client.post("/studio/jobs", headers=riya, json={"type": "cut_video", "src": src, "start": 1, "end": 5, "format": "mp4", **k}).status_code
+    assert cut(quality="4k") == 402 and cut(quality="8k") == 400 and cut(quality="720p") == 200 and cut() == 200
+
+
+def test_the_right_kind_checked_files_and_something_left(client, riya, monkeypatch):
+    on(monkeypatch); ask = lambda **k: client.post("/studio/jobs", headers=riya, json=k).status_code
+    assert ask(type="export", src=media(kind="audio", ext="mp3"), quality="720p", format="mp4") == 400
+    assert ask(type="convert_audio", src=media(kind="image", ext="png"), format="wav") == 400
+    src = media()
+    assert ask(type="cut_video", src=src, start=0, end=60, cut="remove") == 400 and ask(type="cut_video", src=src, start=0, end=59, cut="remove") == 200
+    with SessionLocal() as db: db.get(M.MediaFile, src[7:].split(".")[0]).scan_status = "pending"; db.commit()
+    assert ask(type="cut_video", src=src, start=1, end=5) == 409
+
+
+def test_a_finished_file_opens_for_its_owner_only_after_the_check(client, riya, monkeypatch):
+    on(monkeypatch); out = media(); monkeypatch.setitem(SJ.ENGINE, "fn", lambda job: {"out": out, "size": 5})
+    jid = client.post("/studio/jobs", headers=riya, json={"type": "convert_audio", "src": media(), "format": "wav"}).json()["id"]
+    get = lambda: client.get(f"/studio/jobs/{jid}", headers=riya).json()
+    assert get()["view"] is None
+    with SessionLocal() as db: assert SJ.run_once(db) == 1
+    assert get()["view"].startswith(out + "?exp=")
+    with SessionLocal() as db: db.get(M.MediaFile, out[7:].split(".")[0]).scan_status = "pending"; db.commit()
+    assert get()["status"] == "done" and get()["view"] is None

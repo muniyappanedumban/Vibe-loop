@@ -19,6 +19,7 @@ from . import models as M
 from .kvutil import kv_ms
 from .db import get_db
 from .perms import perm
+from .media_links import link
 from .ratelimit import write_limit
 from .security import audit, current_user
 
@@ -74,6 +75,7 @@ class JobIn(BaseModel):
     side: Literal["glow", "hush"] = "glow"
     quality: str | None = None; format: str | None = None; bitrate: int | None = None; fps: int | None = Field(default=None, ge=12, le=60)
     start: float | None = Field(default=None, ge=0, le=MAX_SEC); end: float | None = Field(default=None, ge=0, le=MAX_SEC)
+    cut: Literal["keep", "remove"] = "keep"      # what happens to the part from start to end
     text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=8)
     ownsRights: bool = False; forAds: bool = False; aiMade: bool = False
     watermark: Literal["brand", "custom", "none"] | None = None; title: str | None = Field(default=None, max_length=120)
@@ -85,11 +87,13 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
         if not b.src: raise HTTPException(400, "Choose a video or audio of yours")
         mf = db.get(M.MediaFile, b.src[7:].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(404, "Only your own videos and audio can be used")      # never somebody else's
+        if mf.scan_status != "clean": raise HTTPException(409, "This file is still being checked")
+        if mf.kind not in (("video",) if b.type in ("export", "cut_video", "import") else ("video", "audio")): raise HTTPException(400, "Choose a video" if b.type in ("export", "cut_video", "import") else "Choose a video or a sound")
         if (mf.duration_sec or 0) > MAX_SEC: raise HTTPException(400, "Videos and audio up to 2 hours")
     if b.type == "import" and not b.ownsRights: raise HTTPException(400, "You must own the video or have the right to use it")
-    if b.type in ("export",):
+    if b.type == "export" or (b.type in ("cut_video", "import") and b.quality):      # a cut is a new video too: its quality follows the same rules
         if b.quality not in QUALITIES or QUALITIES.index(b.quality) > QUALITIES.index(c["maxQuality"]): raise HTTPException(400, f"Quality up to {c['maxQuality']}")
-        if b.format not in VIDEO_FORMATS: raise HTTPException(400, f"Format: {', '.join(VIDEO_FORMATS)}")
+        if b.format not in VIDEO_FORMATS and (b.format or b.type == "export"): raise HTTPException(400, f"Format: {', '.join(VIDEO_FORMATS)}")
         from .entitlements import export_allowed
         if (why := export_allowed(db, u, b.quality)): raise HTTPException(402, why)      # R135 §5: paid HD, told before anything is made
     from .studio_ffmpeg import can_make      # R142: a format the installed FFmpeg can't make is refused now, never failed later
@@ -101,6 +105,7 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
     if b.type in ("cut_video", "cut_audio"):
         if b.start is None or b.end is None or b.end <= b.start: raise HTTPException(400, "Choose a start before the end")
         if mf and mf.duration_sec and b.end > mf.duration_sec + 0.5: raise HTTPException(400, "The end is after the video ends")
+        if b.cut == "remove" and b.start <= 0 and mf and mf.duration_sec and b.end >= mf.duration_sec: raise HTTPException(400, "That would remove everything")
     if b.type == "tts" and not (b.text or "").strip(): raise HTTPException(400, "Write the text to read out")
     return mf
 
@@ -124,6 +129,24 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
     return _out(job)
 
 
+@router.get("/studio/tools")
+def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What this person can make now, for the app's Studio tools: only tools that are on, and only formats the engine really makes. No engine yet: ready is false."""
+    from .entitlements import export_allowed, watermark_for
+    from .realtime import feature
+    from .studio_ffmpeg import can_make
+    if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
+    out = {}
+    for t in ("export", "convert_audio", "cut_video", "cut_audio"):      # text to sound waits for a voice model
+        try: c = _tool(db, u, t, side)
+        except HTTPException: continue
+        video = t in ("export", "cut_video"); f = [x for x in (VIDEO_FORMATS if video else AUDIO_FORMATS) if can_make(x, "video" if video else "audio")]
+        if f: out[t] = {"formats": f, **({"qualities": [{"id": q, "why": export_allowed(db, u, q)} for q in QUALITIES[:QUALITIES.index(c["maxQuality"]) + 1]]} if t == "export" else {})}
+    try: watermark_for(db, u, "none"); free = True
+    except PermissionError: free = False
+    return {"ready": ENGINE["name"] != "stub", "tools": out, "bitrates": BITRATES, "maxSec": MAX_SEC, "watermark": watermark_for(db, u, None)["mark"], "withoutWatermark": free}
+
+
 def _out(j: dict) -> dict:
     return {k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}
 
@@ -138,7 +161,9 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, jid[:40]))
     if not r or r.value.get("owner") != u.id: raise HTTPException(404, "Not found")
-    return _out(r.value)
+    v = r.value
+    view = link(db, v["out"], u.id) if v.get("out") else None
+    return {**_out(v), "view": view if view != v.get("out") else None}      # opens the private file for a few minutes, never stored; None while the file is still being checked
 
 
 def _requeue_lost(db: Session):
