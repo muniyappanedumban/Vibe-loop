@@ -117,3 +117,20 @@ def test_an_employer_sees_only_what_the_person_shows(client, admin, dated):
     j = client.post("/jobs", headers=boss, json={"title": "Shop helper", "open": True}).json()["id"]; client.post(f"/jobs/{j}/apply", headers=h, json={})
     tests = lambda: client.get(f"/jobs/{j}/applications", headers=boss).json()["items"][0]["tests"]  # noqa: E731
     assert tests() == []; client.put(f"/me/assessments/{t['id']}/shown", headers=h, json={"shown": True}); assert [x["area"] for x in tests()] == ["logic"]
+
+
+def test_one_test_is_in_one_language(client, admin, dated):
+    from app.assessments import AssessmentAttempt, AssessmentItem
+    on(client, admin, {"assessmentQuestions": 3}); area = {"area": "job", "level": 5}
+    ta = set(bank(client, admin, 2, **area)); h = u(client, "u2")
+    with SessionLocal() as db:
+        for i in ta: db.get(AssessmentItem, i).lang = "ta"
+        db.commit()
+    en = set(bank(client, admin, 2, **area))
+    level = lambda: next(x for x in client.get("/assessments", headers=h).json()["areas"] if x["area"] == "job")["levels"][4]["open"]  # noqa: E731
+    assert not level() and client.post("/assessments/start", headers=h, json=area).status_code == 409      # four questions, but only two in each language
+    en |= set(bank(client, admin, 1, **area)); assert level()
+    t = client.post("/assessments/start", headers=h, json={**area, "lang": "ta"}).json(); assert {i["id"] for i in t["items"]} == en      # not enough in Tamil: English
+    client.post(f"/assessments/{t['id']}/finish", headers=h)
+    with SessionLocal() as db: db.get(AssessmentAttempt, t["id"]).finished_at = 1; db.get(AssessmentItem, next(iter(en))).lang = "ta"; db.commit()
+    t = client.post("/assessments/start", headers=h, json={**area, "lang": "ta-IN"}).json(); assert len(t["items"]) == 3 and not {i["id"] for i in t["items"]} <= en
