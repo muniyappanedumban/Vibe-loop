@@ -210,8 +210,8 @@ def photo_vote(eid: str, u: M.User = Depends(current_user), db: Session = Depend
     if not e: raise HTTPException(404, "Entry not found")
     if e.week != week_of(): raise HTTPException(409, "Voting for that week has closed")
     if e.user_id == u.id: raise HTTPException(400, "You can't vote for your own photo")
-    if personal_hidden(db, u.id, e.user_id): raise HTTPException(403, "You can't vote on this entry")
     v = db.scalar(select(B4PhotoVote).where(B4PhotoVote.entry_id == eid, B4PhotoVote.user_id == u.id))
+    if not v and personal_hidden(db, u.id, e.user_id): raise HTTPException(403, "You can't vote on this entry")      # one's own vote can be taken back
     if v: db.delete(v); voted = False
     else:
         used = db.scalar(select(func.count()).select_from(B4PhotoVote).where(B4PhotoVote.week == e.week, B4PhotoVote.user_id == u.id)) or 0

@@ -563,5 +563,6 @@ def resolve(cid: str, rid: str, b: ResolveIn, u: M.User = Depends(current_user),
         m = db.get(M.ChatMsg, r["messageId"])
         if m and m.conv_id == c.id and not m.deleted:
             m.deleted, m.text = True, ""
+            from .taken_back import take_back; take_back(db, c.id, [m.attachment])
             changed(db, c, u, f"{u.name} (admin) removed a reported message"); return {"ok": True, "removed": True}
     db.commit(); return {"ok": True, "removed": False}

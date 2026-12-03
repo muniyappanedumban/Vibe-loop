@@ -281,7 +281,9 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     if action == "remove_content":
         ty, tid = t.target_type, t.target_id
         if ty == "post": db.get(M.Post, tid).hidden = True
-        elif ty == "message": m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
+        elif ty == "message":
+            m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
+            from .taken_back import take_back; take_back(db, m.conv_id, [m.attachment])
         elif ty == "product": db.get(M.Product, tid).active = False
         elif ty == "hood": db.get(M.Town, tid).suspended = True
         elif ty in REPORT_TARGETS and REPORT_TARGETS[ty]["remove"]:

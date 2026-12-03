@@ -163,7 +163,8 @@ def swap_share(cid: str, b: SwapIn, u: M.User = Depends(current_user), db: Sessi
     if b.recipeId:
         from .routes_addons_b4 import B4Recipe
         src = db.get(B4Recipe, b.recipeId)
-        if not src or blocked_between(db, u.id, src.user_id): raise HTTPException(404, "Recipe not found")
+        from ..follow_only import personal_hidden
+        if not src or personal_hidden(db, u.id, src.user_id): raise HTTPException(404, "Recipe not found")
         card = B16RecipeCard(conv_id=c.id, user_id=u.id, source_id=src.id, title=src.title, minutes=src.minutes, servings=src.servings,
                              ingredients=list(src.ingredients or []), steps=list(src.steps or []), note=b.note.strip())
     else:

@@ -12,7 +12,7 @@ from datetime import datetime, timezone, timedelta
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import delete, select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, SessionLocal, Base
 from ..v2common import by_itself
@@ -271,6 +271,9 @@ def jar_json(db: Session, j: JarItem, me: M.User) -> dict:
 @router.get("/addons/b8/convs/{cid}/jar")
 def jar_list(cid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.memoryJar", "Memory Jar"); conv_of(db, cid, u)
+    from ..routes_chat import live_filter
+    # Unsent, removed or faded in the chat: out of the jar as well (its words are a copy).
+    if db.execute(delete(JarItem).where(JarItem.conv_id == cid, JarItem.msg_id.not_in(select(M.ChatMsg.id).where(M.ChatMsg.conv_id == cid, M.ChatMsg.deleted.is_(False), live_filter(now_ms()))))).rowcount: db.commit()
     rows = db.scalars(select(JarItem).where(JarItem.conv_id == cid).order_by(JarItem.at.desc()).offset(cursor).limit(30)).all()
     total = db.scalar(select(func.count()).select_from(JarItem).where(JarItem.conv_id == cid)) or 0
     return {"items": [jar_json(db, j, u) for j in rows], "total": total, "nextCursor": cursor + 30 if len(rows) == 30 else None}

@@ -667,17 +667,18 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
 
 @router.delete("/messages/{mid}")
 def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .taken_back import take_back
     m, _ = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only unsend your own messages")
     from .chat_due import waiting
     if waiting(m) or not_sent(m):     # planned or never sent: cancelled any time, and only its writer hears of it
         m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None
         if r := db.get(M.KV, ("chat_due", m.id)): db.delete(r)
-        db.commit()
+        take_back(db, m.conv_id, [m.attachment]); db.commit()
         from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.undoWindowMin", u)) * 60_000: raise HTTPException(409, f"Undo window ({w} min) has passed")
-    m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None; take_back(db, m.conv_id, [m.attachment]); db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 @router.post("/messages/{mid}/react")
