@@ -1,7 +1,9 @@
 """Audit A/S15 (API contract), vibeloop6: an app that is already installed keeps working after a server change.
 docs/api/openapi.json is the saved contract (scripts/gen_docs.py writes it). The server may add routes and optional fields freely. It may
 not remove or rename a saved route, or start to require something a saved request doesn't send. If a change is meant: regenerate the
-file in the same commit, after every app version that uses the old form is gone, and say so in CHANGED_EXPECTATIONS."""
+file in the same commit, after every app version that uses the old form is gone, and say so in CHANGED_EXPECTATIONS.
+Not seen yet, and these can break an installed app too: a narrower list of allowed values, a changed type, a lower maximum length, and a
+newly required field inside a nested object."""
 import json
 import pathlib
 from app.main import app

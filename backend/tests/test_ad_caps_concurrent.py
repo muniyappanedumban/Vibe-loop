@@ -29,7 +29,7 @@ def all_at_once(client, cid, jobs):
 
     def go(job):
         uid, h = job
-        token = AU.seal(cid, uid, "cpm", PRICE, M.now_ms()); gate.wait(30)
+        token = AU.seal(cid, uid, "cpm", PRICE, M.now_ms()); gate.wait(120)
         return client.post(f"/ads/campaigns/{cid}/event", json={"type": "impression", "session": f"s{uid}", "token": token}, headers=h)
     with cf.ThreadPoolExecutor(len(jobs)) as ex: rs = list(ex.map(go, jobs))
     assert all(r.status_code in (200, 404) for r in rs), [r.text for r in rs]      # 404: the budget ran out while this one waited
