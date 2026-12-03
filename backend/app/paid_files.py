@@ -56,10 +56,10 @@ def _staff(db: Session, a: M.User) -> bool: return a.role == "owner" or "finance
 def _can_manage(db: Session, a: M.User, p: M.Product):
     if a.id != p.creator_id and not _staff(db, a): raise HTTPException(403, "Only the creator or finance staff can do this")
 
-def _bought(pid: str):
-    """Who paid for it or took it for free."""
-    return union(select(M.Order.user_id.label("uid")).where(M.Order.kind == "product", M.Order.ref_id == pid, M.Order.status == "paid"),
-                 select(M.StoreClaim.user_id.label("uid")).where(M.StoreClaim.product_id == pid)).subquery()
+def _bought(p: M.Product):
+    """Who paid for it or took it for free. By creator first: that column has an index, ref_id has none."""
+    return union(select(M.Order.user_id.label("uid")).where(M.Order.creator_id == p.creator_id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid"),
+                 select(M.StoreClaim.user_id.label("uid")).where(M.StoreClaim.product_id == p.id)).subquery()
 
 def _may_restore(db: Session, a: M.User, r: ProductRevocation) -> bool:
     """The creator undoes their own removals, also under an earlier handle; what staff removed, staff give back."""
@@ -73,9 +73,9 @@ def history(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/store/products/{pid}/buyers")
 def buyers(pid: str, after: str = Query("", max_length=40), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A page in a fixed order; the next one starts after the last userId."""
-    p = _product(db, pid); _can_manage(db, u, p); b = _bought(pid)
+    p = _product(db, pid); _can_manage(db, u, p); b = _bought(p)
     ids = list(db.scalars(select(b.c.uid).where(b.c.uid > after).order_by(b.c.uid).limit(limit)))
-    paid = {o.user_id: o for o in db.scalars(select(M.Order).where(M.Order.kind == "product", M.Order.ref_id == pid, M.Order.status == "paid", M.Order.user_id.in_(ids)))}
+    paid = {o.user_id: o for o in db.scalars(select(M.Order).where(M.Order.creator_id == p.creator_id, M.Order.kind == "product", M.Order.ref_id == pid, M.Order.status == "paid", M.Order.user_id.in_(ids)))}
     counts = dict(db.execute(select(ProductAccess.user_id, func.count()).where(ProductAccess.product_id == pid, ProductAccess.user_id.in_(ids)).group_by(ProductAccess.user_id)).all())
     rev = {r.user_id: r for r in db.scalars(select(ProductRevocation).where(ProductRevocation.product_id == pid, ProductRevocation.user_id.in_(ids)))}
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
@@ -87,7 +87,7 @@ class RevokeIn(BaseModel): userId: str = Field(max_length=40); reason: str = Fie
 @router.post("/store/products/{pid}/revoke")
 def revoke(pid: str, b: RevokeIn, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
     from .routes_meetings import check_words
-    p = _product(db, pid); _can_manage(db, u, p); got = _bought(pid)
+    p = _product(db, pid); _can_manage(db, u, p); got = _bought(p)
     if b.userId == p.creator_id: raise HTTPException(400, "The creator always keeps access")
     if not db.scalar(select(got.c.uid).where(got.c.uid == b.userId)): raise HTTPException(404, "This person hasn't bought it")
     check_words(b.reason); r = db.get(ProductRevocation, (pid, b.userId))      # the buyer reads it
