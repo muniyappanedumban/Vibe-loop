@@ -170,6 +170,7 @@ app.include_router(routes_config.router)
 from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
 from . import ai_stop as _ai_stop; app.include_router(_ai_stop.router)  # a person's own AI switch
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
+from . import settings_health as _settings_health; app.include_router(_settings_health.router)  # R67 settings health (OFF)
 from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
 from . import gst_series as _gst_series; app.include_router(_gst_series.router)  # R82 GST number series (OFF)
 from . import ads_goals as _ads_goals; app.include_router(_ads_goals.router)  # R90 goals, results, packages, archive (before /business/campaigns/{cid})
