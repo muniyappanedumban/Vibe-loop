@@ -189,6 +189,7 @@ def respond(mid: str, b: RespondIn, u: M.User = Depends(current_user), db: Sessi
     from .adult import is_known_adult
     if b.response != "decline" and (b.response or b.recordingConsent) and not is_known_adult(u): raise HTTPException(403, "Official meetings are for adults (18+)")      # the date of birth may have been corrected since
     if not b.response and b.recordingConsent is None: raise HTTPException(400, "Choose an answer")
+    if M.now_ms() > m.starts_at + m.duration_min * 60_000 and (b.response or b.recordingConsent): raise HTTPException(409, "This meeting is over")      # taking back an agreement to record stays possible
     if b.response == "propose": _soon(b.proposeAt or 0)
     if m.recording and p.recording_consent and b.recordingConsent is False: _tell(db, m, m.host_id, f"{u.name} doesn't agree to a recording any more · {m.title}", f"{ist(m.starts_at)} · Meeting {m.code}")      # the host stops it
     if b.recordingConsent is not None: p.recording_consent = b.recordingConsent
@@ -197,7 +198,7 @@ def respond(mid: str, b: RespondIn, u: M.User = Depends(current_user), db: Sessi
         p.response, p.proposed_at = {"accept": "accepted", "decline": "declined", "propose": "proposed"}[b.response], b.proposeAt if b.response == "propose" else None
         _confirm_if_ready(db, m)
         notify = [x.user_id for x in _parts(db, m.id) if x.user_id != u.id] if p.role == "host" else [m.host_id]
-        for to in notify if was != (p.response, p.proposed_at) else (): _tell(db, m, to, f"{u.name} {p.response} · {m.title}", f"{ist(m.starts_at)} · Meeting {m.code}")      # the same answer again tells nobody
+        for to in notify if was != (p.response, p.proposed_at) else (): _tell(db, m, to, f"{u.name} {p.response} · {m.title}", f"{ist(p.proposed_at or m.starts_at)} · Meeting {m.code}")      # the same answer again tells nobody
     m.updated_at = M.now_ms()
     audit(db, u.handle, "meeting.respond", f"{m.code} {p.response}"); db.commit()
     return meeting_json(db, m, p)
@@ -213,6 +214,7 @@ def reschedule(mid: str, b: RescheduleIn, u: M.User = Depends(current_user), db:
     _soon(b.startsAt)
     m.starts_at, m.status, m.reminded, m.updated_at = b.startsAt, "scheduled", False, M.now_ms()
     if b.durationMin: m.duration_min = b.durationMin
+    me.response, me.proposed_at = "accepted", None      # choosing the time is agreeing to it, also for a booking they had declined
     for p in _parts(db, m.id):
         if p.role != "host":
             p.response, p.proposed_at = "pending", None

@@ -9,7 +9,7 @@ import { useGet } from '../lib/useGet';
 import { openLinkSafely } from '../lib/linkSafety';
 import { ist } from '../lib/locale';
 import { MyMeetings } from './Jobs';
-import { canJoin, handles, istDay, istTime, link, open, soon, started, type Item, type Meeting, type Person } from '../lib/meetings';
+import { canJoin, handles, istDay, istTime, link, open, over, soon, started, type Item, type Meeting, type Person } from '../lib/meetings';
 
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md } as const;
 const KINDS = () => [['business', $t("app.screens.Meetings.business", "Business")], ['it', $t("app.screens.Meetings.it", "IT")], ['office', $t("app.screens.Meetings.office", "Office")], ['recruitment', $t("app.screens.Meetings.recruitment", "Recruitment")]] as const;
@@ -62,7 +62,7 @@ export function MeetingView({ route }: any) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [now, setNow] = useState(Date.now());
   const [move, setMove] = useState(false); const [day, setDay] = useState(''); const [time, setTime] = useState(''); const [sure, setSure] = useState(false);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
-  const live = !!m && open(m) && started(m, now); useEffect(() => { if (live) load(); }, [live, now, load]);   // who agrees to a recording can change while it runs
+  const live = !!m && open(m) && started(m, now) && !over(m, now); useEffect(() => { if (live) load(); }, [live, now, load]);   // who agrees to a recording can change while it runs
   useEffect(() => { setMove(false); setSure(false); setDay(''); setTime(''); }, [id]);
   const run = async (what: string, body: object = {}) => {
     if (busy) return false; setBusy(true);
@@ -81,7 +81,7 @@ export function MeetingView({ route }: any) {
       <Text style={[T.small, { marginTop: 4 }]} selectable>{$t("app.screens.Meetings.id", "Meeting ID")} {m.code}</Text>
       {m.agenda ? <Text style={[T.body, { marginTop: 8 }]}>{m.agenda}</Text> : null}
       {m.recording ? <Text style={[T.small, { marginTop: 8 }]}>{m.recordingAllowed ? $t("app.screens.Meetings.rec_yes", "Everybody agreed to a recording.") : $t("app.screens.Meetings.rec_no", "The host asked to record. Not everybody has agreed, so recording isn’t allowed.")}</Text> : null}
-      {m.recording && !host && open(m) ? <Row title={$t("app.screens.Meetings.agree", "I agree to a recording")} sub={$t("app.screens.Meetings.agree_sub", "You can change this until the meeting ends")} right={<Toggle label={$t("app.screens.Meetings.agree", "I agree to a recording")} value={m.myRecordingConsent === true} onChange={recordingConsent => { run('respond', { recordingConsent }); }} />} /> : null}
+      {m.recording && !host && open(m) && !over(m, now) ? <Row title={$t("app.screens.Meetings.agree", "I agree to a recording")} sub={$t("app.screens.Meetings.agree_sub", "You can change this until the meeting ends")} right={<Toggle label={$t("app.screens.Meetings.agree", "I agree to a recording")} value={m.myRecordingConsent === true} onChange={recordingConsent => { run('respond', { recordingConsent }); }} />} /> : null}
       {canJoin(m, now) ? <Btn title={url ? $t("app.screens.Meetings.join", "Join") : $t("app.screens.Meetings.here", "I’m here")} disabled={busy} onPress={join} style={{ marginTop: S.md }} /> : null}
     </Card>
     {(!host || asked) && open(m) && !on ? <Card style={{ marginBottom: S.md }}>

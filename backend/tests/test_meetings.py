@@ -159,6 +159,16 @@ def test_a_recording_is_agreed_to_alone_and_taken_back(client, riya):
     r = answer(b, recordingConsent=True).json(); assert r["recordingAllowed"] and r["myRecordingConsent"] and all("recordingConsent" not in p for p in r["participants"])
     assert not answer(b, recordingConsent=False).json()["recordingAllowed"] and len(said(host, "doesn't agree to a recording any more")) == 1
     answer(a, response="accept"); answer(a, response="accept"); got = said(host, "accepted"); assert len(got) == 1 and "IST" in got[0]      # the same answer again tells nobody
+    at = later(30); answer(b, response="propose", proposeAt=at); from app.routes_meetings import ist; assert ist(at) in said(host, "proposed")[0]      # the time they ask for, not the old one
+    set_start(m["id"], M.now_ms() - HOUR); assert answer(b, recordingConsent=True).status_code == 409 and answer(b, response="accept").status_code == 409
+    assert answer(a, recordingConsent=False).json()["myRecordingConsent"] is False      # over: an agreement can still be taken back
+
+def test_a_booking_declined_and_moved_can_be_confirmed(client, riya):
+    (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json()["id"]
+    with SessionLocal() as db: db.get(H.MeetingParticipant, (m, me(client, riya)["id"])).response = "pending"; db.commit()      # as a booking starts (routes_services.py)
+    assert client.post(f"/meetings/{m}/respond", headers=riya, json={"response": "decline"}).json()["myResponse"] == "declined"
+    assert client.post(f"/meetings/{m}/reschedule", headers=riya, json={"startsAt": later(48)}).json()["myResponse"] == "accepted"
+    assert client.post(f"/meetings/{m}/respond", headers=a, json={"response": "accept"}).json()["status"] == "confirmed"
 
 def test_times_the_list_and_reminders(client, riya):
     a, b = host_and(client, riya, "u1", "u2"); ids = [me(client, w)["id"] for w in (a, b)]

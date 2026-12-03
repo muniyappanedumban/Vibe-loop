@@ -20,4 +20,5 @@ export const link = (place: string): string | null => /^https:\/\/[^\s/]+\.[^\s]
 export const canJoin = (m: Meeting, now: number) => open(m) && m.myResponse !== 'declined' && now >= m.startsAt - 15 * MIN && now <= m.startsAt + m.durationMin * MIN;
 export const open = (m: Meeting) => m.status === 'scheduled' || m.status === 'confirmed';
 export const started = (m: Meeting, now: number) => m.status !== 'cancelled' && m.startsAt <= now;
+export const over = (m: Meeting, now: number) => now > m.startsAt + m.durationMin * MIN;
 export const soon = (at: number, now: number) => at >= now + 5 * MIN && at <= now + 365 * 1440 * MIN;
