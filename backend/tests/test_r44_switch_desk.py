@@ -51,3 +51,13 @@ def test_putting_back_follows_todays_rules(client, admin, monkeypatch):
     monkeypatch.setattr(FR, "NO_CLIENT_LIMIT", FR.NO_CLIENT_LIMIT | {K})
     r = client.post(f"/admin/features/history/{K}/rollback", headers=admin, json={"index": 0, **R}); assert r.status_code == 422 and "platform" in r.text
     assert view(client, admin)["mode"] == {"mode": "on"}
+
+
+def test_what_it_needs_and_what_stops_with_it(client, admin, monkeypatch):
+    from app import feature_registry as F
+    from app.config_resolver import BASE
+    monkeypatch.setitem(F.META, "loops", (*F.META.get("loops", ("glow", "", "normal", []))[:3], ["blog"])); monkeypatch.setitem(BASE["features"], "loops", True); monkeypatch.setitem(BASE["features"], "blog", True)
+    assert view(client, admin, "loops")["needsOff"] == [] and "loops" in view(client, admin, "blog")["stopsWithIt"]
+    client.put("/admin/features/holds/blog", headers=admin, json={"kind": "safety", "reason": "for the test"})
+    try: assert view(client, admin, "loops")["needsOff"] == ["blog"] and "loops" not in view(client, admin, "blog")["stopsWithIt"]
+    finally: client.request("DELETE", "/admin/features/holds/blog", headers=admin, json={"reason": "for the test"})

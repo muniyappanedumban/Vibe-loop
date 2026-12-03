@@ -589,7 +589,16 @@ def switch_view(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_
             "clientLimitAllowed": not (key in NO_CLIENT_LIMIT or ALIASES.get(key) in NO_CLIENT_LIMIT or key in PROTECTED),
             "sides": sides, "mode": modes(db).get(key) or {"mode": "on"}, "sideModes": {s: modes(db).get(k) or {"mode": "on"} for s, k in sides.items()},
             "hold": holds(db).get(key), "rollout": rollouts(db).get(key), "userToggle": user_may_toggle(db, key),
-            "history": history(db).get(key, [])}
+            "history": history(db).get(key, []), **_around(db, key)}
+
+def _around(db: Session, key: str) -> dict:
+    """What this feature needs that is OFF, and what is ON now and stops with it. As for everybody: the base layer, holds and modes (no zone, role or rollout)."""
+    from .config_resolver import BASE, layers
+    f = {**BASE["features"], **((layers(db).get("base") or {}).get("features") or {})}; hs, ms = holds(db), modes(db)
+    on = lambda k, seen=(): k in seen or bool(f.get(k)) and k not in hs and (ms.get(k) or {}).get("mode") != "off" and all(on(d, (*seen, k)) for d in META.get(k, ("", "", "", []))[3])  # noqa: E731
+    stops, more = set(), {key}
+    while more: more = {k for k, m in META.items() if more & set(m[3])} - stops - {key}; stops |= more
+    return {"needsOff": [d for d in META.get(key, ("", "", "", []))[3] if not on(d)], "stopsWithIt": sorted(k for k in stops if on(k))}
 
 @router.post("/admin/features/history/{key}/rollback")
 def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
