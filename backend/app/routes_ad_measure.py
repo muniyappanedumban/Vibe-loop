@@ -293,7 +293,8 @@ def campaign_report(db: Session, c: A.Campaign) -> dict:
 def my_campaign_measurement(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import owned_campaign
     _, c = owned_campaign(db, u, cid)
-    return campaign_report(db, c)
+    from .ad_numbers import quiet
+    return quiet(db, c, campaign_report(db, c))
 
 def age_band(u: M.User) -> str:
     """Of a known adult; anybody else has no band."""
@@ -312,12 +313,15 @@ def audience(cid: str, u: M.User = Depends(current_user), db: Session = Depends(
     _, c = owned_campaign(db, u, cid)
     ids = db.scalars(select(A.AdEvent.user_id).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "impression").distinct()).all()
     people = [p for p in db.scalars(select(M.User).where(M.User.id.in_(ids))).all() if known_adult(p)] if ids else []
+    from . import ad_numbers as NUM, small_groups as SG
+    few = NUM.on(db)
     def bucket(key):
         counts: dict = {}
         for p in people: counts[key(p)] = counts.get(key(p), 0) + 1
+        if few: return SG.folded(counts) if len(people) >= SG.FLOOR else {}
         return {k: (v if v >= K_MIN else f"<{K_MIN}") for k, v in sorted(counts.items())}
-    return {"reach": len(people) if len(people) >= K_MIN else f"<{K_MIN}", "byCountry": bucket(country_of), "byAge": bucket(age_band),
-            "note": f"Aggregate only; groups under {K_MIN} people are hidden. No interests, messages or moods are reported."}
+    return {"reach": (NUM.reach(len(people)) or f"<{SG.FLOOR}") if few else len(people) if len(people) >= K_MIN else f"<{K_MIN}", "byCountry": bucket(country_of), "byAge": bucket(age_band),
+            "note": f"Aggregate only; groups under {SG.FLOOR if few else K_MIN} people are hidden. No interests, messages or moods are reported."}
 
 
 # ---------------- A/B tests ----------------
@@ -353,6 +357,7 @@ def allowed(db: Session, cid: str, u: M.User) -> bool:
     return x is None or arm_of(x, u.id) == cid
 
 def exp_json(db: Session, x: AdExperiment) -> dict:
+    from . import ad_numbers as NUM
     arms = []
     for cid in x.campaign_ids:
         reach = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "impression")) or 0
@@ -360,6 +365,7 @@ def exp_json(db: Session, x: AdExperiment) -> dict:
             conv = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "click")) or 0
         else:
             conv = None   # an arm's conversions would be a small group: a test by conversions has no numbers for the advertiser
+        if NUM.on(db): reach, conv = NUM.reach(reach), NUM.reach(conv) if conv is not None else None
         arms.append({"campaignId": cid, "reach": reach, "conversions": conv, "rate": round(conv / reach, 4) if reach and conv is not None else 0.0})
     best = max(arms, key=lambda r: r["rate"]); rest = [r for r in arms if r is not best]
     conf = None
