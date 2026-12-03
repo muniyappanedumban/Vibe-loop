@@ -237,7 +237,7 @@ def apply(jid: str, b: ApplyIn, req: Request, u: M.User = Depends(current_user),
     except IntegrityError:
         db.rollback(); mine = db.scalar(select(H.Application).where(H.Application.job_id == j.id, H.Application.applicant_id == u.id))
         raise HTTPException(409, {"message": "You already applied to this job", "applicationId": mine.id if mine else None})
-    db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"New applicant for {j.title}", body=f"{u.name} applied via {b.source}.", route="HiringJob", params={"jobId": j.id}))
+    db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"New applicant for {j.title}", body=f"{u.name} applied via {b.source}.", route="Applicants", params={"id": j.id}))
     audit(db, u.handle, "hiring.apply", f"{j.id} {a.id} {b.source}"); db.commit()
     return {"id": a.id, "jobId": j.id, "status": a.status}
 
@@ -281,9 +281,9 @@ def job_applications(jid: str, status: str | None = None, u: M.User = Depends(cu
     j = _my_job(db, u, jid)
     s = select(H.Application).where(H.Application.job_id == j.id)
     if status: s = s.where(H.Application.status == status)
-    from .leaving import leaving_ids
-    gone = leaving_ids(db) - {u.id}   # an applicant who is leaving is not shown to the employer (cancelling brings the application back)
-    return {"job": job_json(j, db, True), "items": [app_json(a, db, True) for a in db.scalars(s.order_by(H.Application.at)) if a.applicant_id not in gone]}
+    from .leaving import Leaving, pre
+    gone = Leaving(db, but=u.id)   # an applicant who is leaving is not shown to the employer (cancelling brings the application back)
+    return {"job": job_json(j, db, True), "items": [app_json(a, db, True) for a in pre(gone, db.scalars(s.order_by(H.Application.at)), "applicant_id") if a.applicant_id not in gone]}
 
 class StatusIn(BaseModel):
     status: str = Field(pattern="^(shortlisted|interview|offer|hired|rejected)$"); note: str = Field(default="", max_length=500)
@@ -300,7 +300,7 @@ def set_status(aid: str, b: StatusIn, u: M.User = Depends(current_user), db: Ses
                               **({"message": b.messageToCandidate} if b.messageToCandidate else {})}]
     titles = {"shortlisted": "You're shortlisted", "interview": "Interview stage", "offer": "You have an offer", "hired": "You're hired", "rejected": "Application update"}
     db.add(M.Notice(user_id=a.applicant_id, kind="hiring", title=f"{titles[b.status]} — {j.title}", body=b.messageToCandidate or "Open Hiring to see the update.",
-                    route="HiringApplication", params={"applicationId": a.id}))
+                    route="MyApplications", params={"applicationId": a.id}))
     if b.status == "rejected":
         from .routes_meetings import end_interviews; end_interviews(db, a.id, by=u.id)
     audit(db, u.handle, "hiring.status", f"{a.id} → {b.status}"); db.commit()

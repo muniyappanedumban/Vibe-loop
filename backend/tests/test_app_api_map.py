@@ -27,7 +27,7 @@ def server():
 
 def norm(path: str) -> str | None:
     if path.count("${") > path.count("}"): path = path[:path.rfind("${")]      # a nested template (`${q ? `?q=...` : ''}`) was cut by the scan: keep the part before it
-    if re.search(r"/\$\{[^}]*\}\$\{|\$\{[^}]*\}$", path.split("?")[0]) and path.split("?")[0].rstrip("/").endswith("}") and path.count("${") > 1:
+    if re.search(r"/\$\{[^}]*\}\$\{|\$\{[^}]*\}$", path.split("?")[0]) and path.split("?")[0].rstrip("/").endswith("}") and path.split("?")[0].count("${") > 1:
         return None      # the action itself is a template: not readable
     p = re.sub(r"\$\{[^}]*\}", "X", path).split("?")[0]
     if "${" in path.split("?")[0] and re.search(r"[^/]X|X[^/]", p): return None      # a template glued to text (query built inline)

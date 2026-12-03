@@ -1,0 +1,21 @@
+{
+ "meta": {
+  "source": "machine",
+  "reviewed": false,
+  "updatedAt": "2026-11-28",
+  "by": "vibeloop2",
+  "notes": "Tab names only (transliterated, Perso-Arabic script). Action words need a native translator — they fall back to English. Right-to-left: the app layout is not RTL-mirrored yet."
+ },
+ "strings": {
+  "nav.Home": "هب",
+  "nav.Explore": "ڊرفٽ",
+  "nav.Create": "ميڪ",
+  "nav.Motion": "فلڪس",
+  "nav.Profile": "مان",
+  "nav.Chats": "هش",
+  "nav.Friends": "اسڪواڊ",
+  "nav.Vibes": "موڊز",
+  "nav.Towns": "هڊز",
+  "nav.ChatMe": "مان"
+ }
+}

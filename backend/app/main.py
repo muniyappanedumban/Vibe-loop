@@ -1077,16 +1077,19 @@ def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depe
     audit(db, a.handle, "announcement.broadcast", x.title); db.commit(); return {"id": x.id}
 @app.get("/admin/search")
 def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
+    """Sections the caller can't open elsewhere come back empty and are not queried (same permissions as their own pages)."""
+    from .perms import user_perms
+    mine = user_perms(db, a)
     like = f"%{q}%"
     from .staff_security import staff_zones
     z = staff_zones(db, a); near = M.User.state.in_(z) if z else M.User.id.is_not(None)      # staff with a state limit: people of those states and what they made, and no audit rows or uploads
     theirs = lambda col: col.in_(select(M.User.id).where(near)) if z else col.is_not(None)      # noqa: E731
     return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(near, __import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, like)).limit(20))],
-            "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like), theirs(M.Post.author_id)).limit(20))],
-            "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like), theirs(M.Loop.owner_id)).limit(20))],
-            "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(0 if z else 20))],
-            "promos": [{"id": x.id, "title": x.title, "active": x.active, "placement": x.placement} for x in db.scalars(select(M.Promo).where(or_(M.Promo.title.ilike(like), M.Promo.body.ilike(like), M.Promo.id.ilike(like))).limit(20))],
-            "uploads": [{"id": m.id, "name": m.name, "kind": m.kind, "mime": m.mime, "size": m.size} for m in db.scalars(select(M.MediaFile).where(or_(M.MediaFile.name.ilike(like), M.MediaFile.id.ilike(like))).limit(0 if z else 20))]}
+            "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like), theirs(M.Post.author_id), *([] if "moderation.read" in mine else [M.Post.hidden.is_(False)])).limit(20))] if "content.read" in mine else [],
+            "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like), theirs(M.Loop.owner_id)).limit(20))] if "content.read" in mine else [],
+            "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(0 if z else 20))] if "audit.read" in mine else [],
+            "promos": [{"id": x.id, "title": x.title, "active": x.active, "placement": x.placement} for x in db.scalars(select(M.Promo).where(or_(M.Promo.title.ilike(like), M.Promo.body.ilike(like), M.Promo.id.ilike(like))).limit(20))] if "marketing.read" in mine else [],
+            "uploads": [{"id": m.id, "name": m.name, "kind": m.kind, "mime": m.mime, "size": m.size} for m in db.scalars(select(M.MediaFile).where(or_(M.MediaFile.name.ilike(like), M.MediaFile.id.ilike(like))).limit(0 if z else 20))] if "ops.read" in mine else []}
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)

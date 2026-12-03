@@ -44,7 +44,9 @@ def transcribe(b: SpeechIn, u: M.User = Depends(current_user), db: Session = Dep
     m = db.get(M.MediaFile, mid) if mid.isalnum() else None
     if not m or m.owner_id != u.id or m.kind not in ("audio", "video"): raise HTTPException(404, "Voice clip not found")
     if m.duration_sec and m.duration_sec > MAX_SEC: raise HTTPException(400, f"Keep it under {MAX_SEC} seconds")
-    if not (FFMPEG and captions.capable()): raise HTTPException(503, "Voice typing isn't available on this server yet — please type instead.")
+    from .ai_stop import WORDS, stopped
+    if why := WORDS if stopped(db) else None if FFMPEG and captions.capable() else "Voice typing isn't available on this server yet — please type instead.":
+        _drop(db, m, None); raise HTTPException(503, why)      # what somebody said isn't kept because we couldn't read it
     src = path_of(b.url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
         if not src: raise HTTPException(404, "Voice clip not found")
@@ -84,6 +86,7 @@ def transcript(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     get_conv(db, m.conv_id, u)   # 404 unless you're in this chat
     row = db.get(M.KV, ("transcript", mid))
     if row: return row.value
+    from .ai_stop import refuse; refuse(db)      # one that is made already can still be read
     if not (FFMPEG and captions.capable()): raise HTTPException(503, "Transcripts aren't available on this server yet.")
     src = path_of(m.attachment.get("url", "")); base = os.path.join(media_dir(), f"vt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:

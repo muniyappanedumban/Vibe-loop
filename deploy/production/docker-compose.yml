@@ -84,6 +84,13 @@ services:
     build: { context: ../.., dockerfile: deploy/Dockerfile }
     environment: { <<: *api-env }
     command: ["python", "-m", "app.worker"]
+    # the image's own check calls the API port, which the worker doesn't serve (always "unhealthy"); healthy = a loop heartbeat in the last 10 min
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; from app import jobs; b = jobs.beats(); sys.exit(0 if b and min(d['ageSec'] for d in b.values()) < 600 else 1)"]
+      interval: 60s
+      timeout: 15s
+      start_period: 120s
+      retries: 3
     volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media"]
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped

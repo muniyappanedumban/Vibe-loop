@@ -71,7 +71,7 @@ def _tell(db: Session, m: H.Meeting, uid: str, title: str, body: str, link: bool
     """A notice about a meeting, unless the host and this person no longer see each other."""
     u = db.get(M.User, uid)
     if u and not _hidden(db, u, [m.host_id]):
-        db.add(M.Notice(user_id=uid, kind="meeting", title=title, body=body, **({"route": "Meeting", "params": {"meetingId": m.id}} if link else {})))
+        db.add(M.Notice(user_id=uid, kind="meeting", title=title, body=body, **({"route": "MyMeetings", "params": {"meetingId": m.id}} if link else {})))
 
 def _mine(db: Session, u: M.User, mid: str, host: bool = False, lock: bool = False) -> tuple[H.Meeting, H.MeetingParticipant]:
     m = db.get(H.Meeting, mid, with_for_update=lock or None)
@@ -146,7 +146,7 @@ def create(b: MeetIn, u: M.User = Depends(write_limit("post")), db: Session = De
     for t, role in people:
         db.add(H.MeetingParticipant(meeting_id=m.id, user_id=t.id, role=role))
         db.add(M.Notice(user_id=t.id, kind="meeting", title=f"Meeting invite: {m.title}", body=f"{u.name} invited you · ID {m.code}" + (" · will be recorded if everyone agrees" if b.recording else ""),
-                        route="Meeting", params={"meetingId": m.id}))
+                        route="MyMeetings", params={"meetingId": m.id}))
     audit(db, u.handle, "meeting.create", f"{m.code} {m.kind} people={len(people)}"); db.commit()
     return meeting_json(db, m, db.get(H.MeetingParticipant, (m.id, u.id)))
 

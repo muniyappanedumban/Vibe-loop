@@ -231,7 +231,6 @@ def test_a01_onboard_and_draft(client, admin, riya):
 
 
 # ---------- A13 admin switch enforced + audited ----------
-@pytest.mark.xfail(strict=True, reason="A12/A13 fixed in #487")
 def test_a13_admin_switch_enforced_and_audited(client, admin, riya):
     c = live(client, admin, riya)
     v = login(client, "u4@demo.vibeloop.app")
@@ -249,11 +248,9 @@ def test_a13_admin_switch_enforced_and_audited(client, admin, riya):
     with SessionLocal() as db:
         from sqlalchemy import select
         a = db.scalars(select(M.Audit).where(M.Audit.action == "money.settings").order_by(M.Audit.id.desc())).first()
-        assert a and a.actor and '"ads": false' in a.detail                                              # actor recorded
+        assert a and a.actor and "ads: True → False" in a.detail                                              # actor recorded
     client.put("/admin/money/settings", json={"ads": True, "reason": "test setup"}, headers=admin)
     assert blocked_new, f"with ads switched off a new campaign could still be submitted for review (HTTP {sub})"
-    print("A13 PARTIAL: switch enforced at API + client config and audited with actor; no free-text 'reason' on money/settings; "
-          "price-book version/rollback covered by tests/test_price_book.py::test_drafts_publish_versions_rollback")
 
 
 # ---------- A15 payment failure / cancel recovery, no raw card data ----------

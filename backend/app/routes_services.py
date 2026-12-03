@@ -79,6 +79,6 @@ def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(write_limit("post
     db.add(m); db.flush()
     db.add(H.MeetingParticipant(meeting_id=m.id, user_id=t.id, role="host", response="pending"))   # the provider must accept
     db.add(H.MeetingParticipant(meeting_id=m.id, user_id=u.id, role="guest", response="accepted"))
-    db.add(M.Notice(user_id=t.id, kind="meeting", title=f"Booking request: {svc['title']}", body=f"{u.name} asked for {m.code}", route="Meeting", params={"meetingId": m.id}))
+    db.add(M.Notice(user_id=t.id, kind="meeting", title=f"Booking request: {svc['title']}", body=f"{u.name} asked for {m.code}", route="MyMeetings", params={"meetingId": m.id}))
     audit(db, u.handle, "services.book", f"{t.handle} {sid} {m.code}"); db.commit()
     return {"meetingId": m.id, "code": m.code, "status": m.status}

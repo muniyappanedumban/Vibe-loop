@@ -105,14 +105,24 @@ def test_a_meeting_that_took_place_stays(client, riya):
     assert client.post(url + "/reschedule", headers=riya, json={"startsAt": later()}).status_code == client.post(url + "/cancel", headers=riya).status_code == 409
     assert client.post(url + "/complete", headers=riya).json()["status"] == "completed"
 
-def test_withdrawing_cancels_the_interview(client, admin, riya):
+@pytest.mark.parametrize("over", ["withdrawn", "rejected"])
+def test_an_application_that_is_over_cancels_the_next_interview(client, admin, riya, over):
     verified_employer(client, admin, riya); j = live_job(client, admin, riya); c = candidate(client)
     a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=c, json={"answers": ["3"], "consent": True}).json()
-    client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": "shortlisted"})
+    status = lambda s: client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": s}); status("shortlisted")      # noqa: E731
     body = {"kind": "interview", "title": "Android interview", "startsAt": later(), "mode": "video", "applicationId": a["id"]}
     held, next_ = (client.post("/meetings", headers=riya, json=body).json()["id"] for _ in range(2)); set_start(held, M.now_ms() - 60_000)
-    assert client.post(f"/hiring/applications/{a['id']}/withdraw", headers=c).status_code == 200
+    assert (status("rejected") if over == "rejected" else client.post(f"/hiring/applications/{a['id']}/withdraw", headers=c)).status_code == 200
     assert [client.get(f"/meetings/{x}", headers=riya).json()["status"] for x in (held, next_)] == ["scheduled", "cancelled"]
+
+def test_what_is_refused(client, riya):
+    a, = host_and(client, riya, "u1"); b = {"kind": "business", "title": "Vendor sync", "startsAt": later(), "mode": "video", "invite": []}
+    assert client.post("/meetings", headers=riya, json={**b, "mode": "in_person"}).status_code == 400 == client.post("/meetings", headers=riya, json={**b, "kind": "interview"}).status_code
+    url = f"/meetings/{invite(client, riya, a).json()['id']}"
+    assert client.post(url + "/cancel", headers=a).status_code == 404                                  # a guest
+    assert client.post(url + "/minutes", headers=riya, json={"minutes": "x"}).status_code == 409       # before the start
+    assert client.post(url + "/feedback", headers=riya, json={"userId": me(client, a)["id"], "rating": 4, "recommend": "hire"}).status_code == 404      # not a candidate
+    set_start(url.split("/")[-1], M.now_ms() - 60_000); client.post(url + "/complete", headers=riya); assert client.post(url + "/cancel", headers=riya).status_code == 409
 
 def test_adults_only(client, riya):
     a, = host_and(client, riya, "u1"); r = invite(client, riya, a); assert r.status_code == 200

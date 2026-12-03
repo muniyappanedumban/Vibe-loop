@@ -6,6 +6,8 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call } from '../lib/api';
+import { confirm } from '../lib/dialog';
+import { parseWhen } from '../lib/whenField';
 
 const MODES: Record<string, string> = { onsite: 'On-site', remote: 'Remote', hybrid: 'Hybrid' };
 const TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', internship: 'Internship', freelance: 'Freelance' };
@@ -116,6 +118,12 @@ export function MyMeetings() {
   useEffect(load, [tab]);
   const upd = (m: any) => setRows(r => (r ?? []).map(x => x.id === m.id ? m : x));
   const respond = (id: string, response: 'accept' | 'decline') => call<any>('POST', `/meetings/${id}/respond`, { response }).then(upd).catch(e => show(e.message, 'err'));
+  // A new time: the host sets it and everybody answers again; a guest suggests it and the host decides.
+  const [moving, setMoving] = useState<string | null>(null); const [time, setTime] = useState(''); const [busy, setBusy] = useState(false);
+  const act = async (id: string, path: string, body: object, said: string) => { if (busy) return; setBusy(true); try { upd(await call<any>('POST', `/meetings/${id}/${path}`, body)); setMoving(null); setTime(''); show(said); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const move = (m: any) => { const at = parseWhen(time, 18); if (isNaN(at)) return show('Write the date like 24-12-2026 18:30', 'err');
+    act(m.id, ...(m.myRole === 'host' ? ['reschedule', { startsAt: at }, 'New time sent'] : ['respond', { response: 'propose', proposeAt: at }, 'Time suggested']) as [string, object, string]); };
+  const cancel = async (m: any) => { if (await confirm({ title: 'Cancel this meeting?', ok: 'Cancel meeting', cancel: 'Keep it', destructive: true })) act(m.id, 'cancel', {}, 'Cancelled'); };
   const join = (id: string) => call<any>('POST', `/meetings/${id}/join`).then(m => { upd(m); show('Joined — marked as attended'); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -127,10 +135,15 @@ export function MyMeetings() {
           <Text style={T.small}>{when(m.startsAt)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status}</Text>
           {m.agenda ? <Text style={[T.small, { marginTop: 4 }]} numberOfLines={3}>{m.agenda}</Text> : null}
           {tab === 'upcoming' && m.status !== 'cancelled' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-            {m.myRole !== 'host' && m.myResponse !== 'accepted' ? <Btn small title="Accept" onPress={() => respond(m.id, 'accept')} /> : null}
-            {m.myRole !== 'host' && m.myResponse !== 'declined' ? <Btn small kind="ghost" title="Decline" onPress={() => respond(m.id, 'decline')} /> : null}
+            {(m.myRole !== 'host' ? m.myResponse !== 'accepted' : m.myResponse === 'pending') ? <Btn small title="Accept" onPress={() => respond(m.id, 'accept')} /> : null}
+            {(m.myRole !== 'host' ? m.myResponse !== 'declined' : m.myResponse === 'pending') ? <Btn small kind="ghost" title="Decline" onPress={() => respond(m.id, 'decline')} /> : null}
             {m.myResponse !== 'declined' ? <Btn small kind="ghost" title="Join" onPress={() => join(m.id)} /> : null}
+            {m.startsAt > Date.now() && m.status !== 'completed' ? <Btn small kind="ghost" title={m.myRole === 'host' ? 'Change time' : 'Suggest a time'} onPress={() => { setMoving(moving === m.id ? null : m.id); setTime(''); }} /> : null}
+            {m.startsAt > Date.now() && m.status !== 'completed' && m.myRole === 'host' && m.myResponse !== 'pending' ? <Btn small kind="danger" title="Cancel" disabled={busy} onPress={() => cancel(m)} /> : null}
           </View> : null}
+          {moving === m.id ? <View style={{ marginTop: 8 }}><Field label="New date and time" value={time} onChangeText={setTime} placeholder="24-12-2026 18:30" maxLength={20} /><Btn small title="Send" disabled={busy || !time.trim()} onPress={() => move(m)} /></View> : null}
+          {tab === 'upcoming' && m.myRole === 'host' && m.status !== 'cancelled' ? (m.participants ?? []).filter((p: any) => p.proposedAt > Date.now()).map((p: any) => <View key={p.userId} style={{ marginTop: 8 }}>
+            <Text style={T.small}>{p.name} suggests {when(p.proposedAt)}</Text><Btn small title="Use this time" disabled={busy} onPress={() => act(m.id, 'reschedule', { startsAt: p.proposedAt }, 'New time sent')} style={{ marginTop: 4 }} /></View>) : null}
         </Card>)}
     </Screen>{toast}</View>
   );
