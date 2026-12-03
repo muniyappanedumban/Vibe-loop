@@ -63,6 +63,7 @@ def start_loops(stop):
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     from .watch import database_loop; jobs.start("dbwatch", database_loop, stop, leader=False)  # tells the webhook when the database doesn't answer
+    from .after_restore import loop as leavers_loop; jobs.start("leavers", leavers_loop, stop)  # who was erased, kept outside the database: a restored backup has forgotten it
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
@@ -109,7 +110,7 @@ async def lifespan(_app):
     if n: import logging; logging.getLogger("vibeloop").warning("removed %d abandoned upload sessions", n)
     from .routes_app_feedback import blur_at_start; blur_at_start()
     import threading as _thr
-    _stop = _thr.Event(); start_loops(_stop)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
+    _stop = _thr.Event(); from .after_restore import when_ready; when_ready(_stop, start_loops)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
     yield
     _stop.set()
     # Graceful shutdown (SIGTERM from gunicorn/k8s): the server has stopped accepting and drained in-flight requests by now.

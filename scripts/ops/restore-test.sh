@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Proves the newest backup actually restores: checksum → restore into a throwaway database → sanity counts → drop it.
 #   ADMIN_URL=postgresql://user:pass@host:5432/postgres BACKUP_DIR=/backups ./scripts/ops/restore-test.sh [dump]
+# KEEP=1: the real restore. The new database stays (vibeloop_restored_…) and its name is printed; nothing that exists is touched.
 # Exit code ≠ 0 means the backup is NOT usable — open an incident.
 set -euo pipefail
 : "${ADMIN_URL:?set ADMIN_URL (a role that may CREATE DATABASE)}"
@@ -15,9 +16,11 @@ else echo "NO CHECKSUM FILE: $DUMP.sha256 missing; refusing (set ALLOW_NO_CHECKS
 # database it didn't just create: the address has one exact shape, the new name is random, and the server itself is asked before restoring.
 [[ "$ADMIN_URL" =~ ^(postgres(ql)?://([^@/?#[:space:]\\]+@)?[][A-Za-z0-9.:_-]+)/[A-Za-z0-9_-]{1,63}(\?sslmode=[a-z-]+)?$ ]] \
   || { echo "ADMIN_URL must be postgresql://user:password@host:port/database, with nothing after it but ?sslmode=…"; exit 5; }
-BASE="${BASH_REMATCH[1]}"; OPT="${BASH_REMATCH[4]}"; DB="vibeloop_restore_test_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
-[[ "$DB" =~ ^vibeloop_restore_test_[0-9a-f]{16}$ ]] || { echo "could not make a database name"; exit 5; }
+BASE="${BASH_REMATCH[1]}"; OPT="${BASH_REMATCH[4]}"; KIND=restore_test; [[ "${KEEP:-0}" == 1 ]] && KIND=restored
+DB="vibeloop_${KIND}_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+[[ "$DB" =~ ^vibeloop_(restore_test|restored)_[0-9a-f]{16}$ ]] || { echo "could not make a database name"; exit 5; }
 psql "$ADMIN_URL" -qc "CREATE DATABASE $DB" >/dev/null   # fails if it exists: then nothing below runs, and nothing is dropped
+[[ "${KEEP:-0}" == 1 ]] && echo "restoring into $DB"
 trap 'psql "$ADMIN_URL" -qc "DROP DATABASE IF EXISTS $DB" >/dev/null' EXIT
 [[ "$(psql "$BASE/$DB$OPT" -tAc "select current_database() || ':' || (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public')")" == "$DB:0" ]] \
   || { echo "the connection did not reach the new, empty database: nothing was restored"; exit 6; }
@@ -26,3 +29,4 @@ q() { psql "$BASE/$DB$OPT" -tAc "$1"; }
 USERS=$(q "select count(*) from users"); VER=$(q "select version_num from alembic_version" || echo "?")
 [[ "$USERS" -gt 0 ]] || { echo "RESTORE EMPTY: users=0"; exit 4; }
 echo "restore ok: $(basename "$DUMP") → users=$USERS posts=$(q 'select count(*) from posts') messages=$(q 'select count(*) from chat_messages' 2>/dev/null || echo '?') schema=$VER"
+if [[ "${KEEP:-0}" == 1 ]]; then trap - EXIT; echo "kept: $DB"; fi

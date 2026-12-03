@@ -7,7 +7,8 @@ def main():
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set()); signal.signal(signal.SIGINT, lambda *_: stop.set())
     from .main import start_loops
-    jobs.MODE = "all"; start_loops(stop)
+    from .after_restore import when_ready
+    jobs.MODE = "all"; when_ready(stop, start_loops)
     stop.wait()
 
 if __name__ == "__main__": main()

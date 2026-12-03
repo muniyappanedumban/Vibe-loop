@@ -104,6 +104,8 @@ def _certs(db: Session) -> dict:
 def rules(db: Session) -> list[dict]:
     """One rule that fails says so, and the others still run."""
     out = []
+    from .after_restore import alert as restored
+    out += guard(db, "restored", lambda: [restored(db)])
     for f in (_disks, _redis, _waiting, _senders, _certs): out += guard(db, f.__name__.strip("_"), lambda f=f: [f(db)])
     return out
 
