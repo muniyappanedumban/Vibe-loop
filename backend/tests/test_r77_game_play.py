@@ -64,6 +64,19 @@ def test_a_missed_event_costs_nobody_their_game(client, riya, monkeypatch):
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
 
 
+def test_play_again_needs_both(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app"); third = login(client, "u3@demo.vibeloop.app")
+    client.post("/games/match", headers=riya, json={"game": "football"}); g = client.post("/games/match", headers=two, json={"game": "football"}).json()["game"]
+    again = lambda h, gid=g["id"]: client.post(f"/games/{gid}/again", headers=h)
+    assert again(riya).status_code == 409                                                                                         # still being played
+    with SessionLocal() as db: db.get(M.GameSession, g["id"]).status = "done"; db.commit()
+    n = again(riya).json(); assert n["players"] == ["usr_riya"] and again(riya).json()["id"] == n["id"]                                # one new game, only who asked
+    assert client.get(f"/games/{g['id']}", headers=two).json()["again"] == n["id"] and again(third).status_code == 404
+    j = again(two).json(); assert j["id"] == n["id"] and len(j["players"]) == 2 and j["state"]["kicks"] == [[], []] and j["turn"] == "usr_riya"
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([g["id"], n["id"]])).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
+
+
 def test_turn_game_in_a_match_and_no_match_across_a_block_or_bands(client, riya, monkeypatch):
     from tests.conftest import login
     _on(monkeypatch, "chess"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")

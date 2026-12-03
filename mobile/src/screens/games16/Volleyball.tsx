@@ -13,6 +13,7 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { Celebrate, Fx, useMotion } from '../../lib/motion';
 import { FindPlayer } from '../../components/FindPlayer';
+import { PlayAgain } from '../../components/PlayAgain';
 import { useLiveGame } from '../../lib/useGameLink';
 import { VB_LIVE, vbNew, play, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
 
@@ -58,7 +59,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
   const lift = p ? p.z * H * 0.05 : 0;
   const notice = live.notice(other);
-  if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}</Screen>;
+  if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
   return <Screen><View testID="game-volleyball">
     {!matchId && navigation ? <FindPlayer game="volleyball" navigation={navigation} /> : null}
     {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}

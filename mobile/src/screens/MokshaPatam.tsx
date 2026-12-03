@@ -7,6 +7,7 @@ import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-nati
 import Svg, { Rect, Text as SText, Path, Line, Circle, G, Defs, LinearGradient, Stop, Ellipse } from 'react-native-svg';
 import { Screen, Btn } from '../components/UI';
 import { FindPlayer } from '../components/FindPlayer';
+import { PlayAgain } from '../components/PlayAgain';
 import { C, T, S } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
@@ -78,6 +79,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
   const jumps = Object.entries(JUMPS).map(([a, b]) => [Number(a), b] as const);
   return <Screen><View testID="game-snakeladder">
     {!matchId && navigation ? <FindPlayer game="mokshapatam" navigation={navigation} /> : null}
+    {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
     <Banner w={size} />
     <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
       {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? '#FFF3DC' : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>

@@ -803,6 +803,7 @@
  "app.chat.screens.ChatGames.cancel_board": "Cancel",
  "app.chat.screens.ChatGames.join_board": "Join",
  "app.chat.screens.ChatGames.open_board": "Open the board",
+ "app.components.PlayAgain.again": "Play again",
  "app.components.FindPlayer.find": "Find a player",
  "app.components.FindPlayer.go_on": "Go on with your game",
  "app.components.FindPlayer.looking": "Looking for a player. Stay on this screen.",

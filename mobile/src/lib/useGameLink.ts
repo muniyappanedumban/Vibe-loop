@@ -52,5 +52,5 @@ export function useLiveGame<G extends { winner: number | null }>(id: string | un
   const end = g?.state?.log?.slice(-1)[0]; const lost: string | null = end?.m?.end ? end.by : null;
   /** Shown instead of the board while there is nothing to play. */
   const notice = (other: string) => (!id || playing ? null : msg ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : lost === me ? `${other} wins the match.` : 'You win the match!'));
-  return { playing, put, notice, failed: !!msg, load, here: link.here };
+  return { g, playing, put, notice, failed: !!msg, load, here: link.here };
 }
