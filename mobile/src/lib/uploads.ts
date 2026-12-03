@@ -73,13 +73,15 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
         return putOnce(send, refreshAccess);
       },
       complete: id => (mine(), call<any>('POST', `/uploads/${id}/complete`, undefined, COMPLETE_MS)),
-    }, st, onState, { chunk: CHUNK, max: currentUploadMax(), onProgress });
+    }, st, onState, { chunk: CHUNK, max: currentUploadMax(), onProgress, beforeChunk: () => { if (paused?.()) throw new UploadPaused(); } });
   } catch (e) { throw e instanceof UploadError ? new ApiError(e.status, e.message, e.retryAfter) : e; }
 }
 
 /** One-shot helper for Glow (Drops, Blinks, avatar/cover): resumable upload of a picked photo/video → { url, kind }. */
 export async function uploadMedia(uri: string, mime: string, name: string, onProgress?: (p: number) => void): Promise<{ url: string; kind: string; mime: string; durationSec?: number }> {
   const size = await fileSize(uri);
+  const { okToUploadNow } = require('./netWarn');
+  if (!(await okToUploadNow(size, 'glow'))) throw new ApiError(0, 'Upload cancelled — send it on Wi-Fi');
   return uploadResumable({ uri, name, mime, size }, {}, () => {}, onProgress);
 }
 export const isVideoUrl = (u?: string | null) => !!u && /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);

@@ -5,6 +5,7 @@
 // Admins choose which steps run (defaults.onboarding.steps); a step the server doesn't list is skipped here too.
 import { t as $t } from '../lib/config';
 import { registerPush } from '../lib/push';
+import { catalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -25,12 +26,19 @@ const abs = (u?: string | null) => (u ? (u.startsWith('/') ? useSession.getState
 
 /** Shown on your profile until onboarding is done (or skipped). Renders nothing when it isn't needed. */
 export function GetStartedCard({ navigation }: any) {
-  const on = useFeature('onboardingV2'); const [need, setNeed] = useState(false);
-  useEffect(() => { if (on && online()) call<Ob>('GET', '/onboarding').then(r => setNeed(!r.done)).catch(() => setNeed(false)); }, [on]);
+  const on = useFeature('onboardingV2'); const [need, setNeed] = useState(false); const [pct, setPct] = useState<number | null>(null);
+  useEffect(() => { if (on && online()) call<Ob>('GET', '/onboarding').then(r => {
+    setNeed(!r.done);
+    // CAT10K M054.A10: how far along you are (steps the server runs; the current step counts as not done yet)
+    const i = (r.steps ?? []).indexOf(r.step ?? ""); setPct(r.steps?.length && i >= 0 ? Math.round((100 * i) / r.steps.length) : null);
+  }).catch(() => setNeed(false)); }, [on]);
   if (!need) return null;
   return (
     <Card style={{ marginTop: S.md }} onPress={() => navigation.navigate('GetStarted')}>
       <Row icon="spark" title={$t("app.screens.GetStarted.finish_setting_up", "Finish setting up")} sub={$t("app.screens.GetStarted.pick_what_you_re_into_and_follow_a_few_p", "Pick what you're into and follow a few people, so your Stream has something for you")} />
+      {pct != null && catalogOn(itemId(54, 10, 1), 'glow') ? <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }} style={{ marginTop: 8 }}>
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}><View style={{ width: `${Math.max(4, pct)}%`, height: 6, borderRadius: 3, backgroundColor: C.violet }} /></View>
+        <Text style={[T.tiny, { marginTop: 4 }]}>{pct}% done</Text></View> : null}
     </Card>
   );
 }

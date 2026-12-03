@@ -140,7 +140,7 @@ NOT_OPENED = {          # routes no id opens in this test: the canary says nothi
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
     "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}"}
-PARTS = 18      # about 20 s each alone: far from the time limit, also on a loaded machine
+PARTS = 23      # 45 addresses after the develop merge (2 Dec), about 30-55 s each with the larger id list: two per part, under the 300 s mark below
 def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
 
 def test_the_parts_are_every_address_once():

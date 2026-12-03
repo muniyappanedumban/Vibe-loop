@@ -63,6 +63,8 @@ import { Explore } from './src/screens/Discover';
 import { Notifications, Settings } from './src/screens/System';
 import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/screens/Security';
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
+import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Personal';
+import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
 import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
@@ -129,6 +131,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
   LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites,
+  FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
   Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
   CreatorHub, OneTap, WorthIt, WorthItCompare, WorthItEdit, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,

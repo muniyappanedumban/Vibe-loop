@@ -239,7 +239,8 @@ def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, d
     picked = []
     for sid, b in bs.items():
         sp = may.get(sid)
-        if not sp or (sp.expires_at or sp.at + DAY) <= now or not viewer_ok(db, u, b.author_id): continue
+        from .blink_audience import public_to_boost
+        if not sp or (sp.expires_at or sp.at + DAY) <= now or not viewer_ok(db, u, b.author_id) or not public_to_boost(sp): continue  # never leak close/custom
         picked.append((sp, b))
         if len(picked) >= int(s["maxPerPage"]): break
     if not picked: return sparks, {}
@@ -267,6 +268,8 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
         if (t.expires_at or t.at + DAY) <= M.now_ms(): raise HTTPException(400, "This Blink has expired")
         if root and private(db, root.author_id): raise HTTPException(400, "Posts and Blinks of a private account can't be boosted")
     if private(db, t.author_id): raise HTTPException(400, "Posts and Blinks of a private account can't be boosted")
+    from .blink_audience import public_to_boost   # EM-13-072: close friends, custom audience or hidden from anyone: never boosted
+    if kind == "blink" and not public_to_boost(t): raise HTTPException(400, "Only Blinks shared with everyone can be boosted")
     return t
 
 def boost_json(db: Session, b: SparkBoost) -> dict:

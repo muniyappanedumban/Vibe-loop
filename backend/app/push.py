@@ -79,9 +79,9 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
         cid = params.get("convId") if kind == "addon" else params.get("id")
         c = db.get(M.Conv, cid) if cid else None
         if not n["groups" if c is not None and c.group else "messages"]: return False
+        if not n["senders"]: return "private"  # curated #035: hide sender + chat name as well as the text
         from . import private_chats as PCx  # CAT10K M028: locked chats push without a preview
         if c is not None and PCx.no_preview(db, u, c): return "nopreview"
-        if not n["senders"]: return "private"  # curated #035: hide sender + chat name as well as the text
         return True if n["previews"] else "nopreview"
     if kind == "screenshot" and not n["messages"]: return False
     if kind in ("call", "call_invite") and not n["calls"]: return False
@@ -240,6 +240,18 @@ def _farewell(uid: str, tokens: list[str], words: str = "out"):
         log.warning("sign-out push failed (%s)", type(e).__name__); db.rollback()
     finally: db.close()
 
+PAUSE_MAX_MIN = 7 * 24 * 60
+
+def paused_until(settings: dict | None, now: int) -> int | None:
+    """When the pause ends, or None. A stored value that isn't a time within the limit is no pause: people get their notifications."""
+    t = (settings or {}).get("pushPausedUntil")
+    return t if type(t) is int and now < t <= now + PAUSE_MAX_MIN * 60_000 else None
+
+def push_budget(settings: dict | None) -> int | None:
+    """Pushes an hour the person allows, or None for no limit. Anything that isn't 1-60 is no limit."""
+    p = (settings or {}).get("push"); n = p.get("budgetPerHour") if isinstance(p, dict) else None
+    return n if type(n) is int and 1 <= n <= 60 else None
+
 def _drop(db: Session, token: str):
     """A phone that isn't registered any more. Held by an erasure or a sign-out: it goes with that, and no push worker waits for it."""
     if t := db.scalar(select(M.PushToken).where(M.PushToken.token == token).with_for_update(skip_locked=True)): db.execute(delete(M.PushToken).where(M.PushToken.token == t.token)); _drop_caps(db, [token])
@@ -337,7 +349,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         return said
     try:
         u = db.get(M.User, uid)
-        if not u: return said
+        if not u: return no("account_unavailable")
         from .session_end import live
         toks = live(db, u)   # only phones that are still signed in; suspended and deleted people have none
         from .duress import push_tokens; toks = push_tokens(db, uid, toks, data)   # never a hidden chat's push to a decoy session's phone
@@ -504,8 +516,8 @@ def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_
     return {"categories": {c: p.get(c) is not False for c in CATEGORIES}, "budgetPerHour": p.get("budgetPerHour"),
             "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0,
             "quietHours": (u.settings or {}).get("quietHours") or {"on": False},
-            "pausedUntil": p_until if (p_until := (u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() else None}
-class PauseIn(BaseModel): minutes: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # None = resume now
+            "pausedUntil": paused_until(u.settings, M.now_ms())}
+class PauseIn(BaseModel): minutes: int | None = Field(default=None, ge=1, le=PAUSE_MAX_MIN)  # None = resume now
 
 @router.put("/me/push-pause")
 def pause_push(b: PauseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

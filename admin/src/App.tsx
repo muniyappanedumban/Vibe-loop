@@ -5,6 +5,7 @@ import { PendingPlans } from './pages/PriceParts';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { AppFamily } from './pages/AppFamily';
+import { WorkDesk } from './pages/WorkDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
@@ -51,11 +52,13 @@ import { BadgeDesk } from './pages/BadgeDesk';
 import { MotionGraphics } from './pages/MotionGraphics';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
+import { AppearancePage } from './pages/Appearance';
 import { RegionalTrends } from './pages/RegionalTrends';
 import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
+import { PromoLinks } from './pages/PromoLinks';
 import { ReachOverview } from './pages/ReachOverview';
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
@@ -83,6 +86,7 @@ import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
 import { ConnectPage } from './pages/ConnectPage';
 import { StatusNoticesPage } from './pages/StatusNotices';
+import { AppFeedbackPage } from './pages/AppFeedback';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
@@ -121,6 +125,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['gifs', 'GIF Review'],
   ['connect', 'Vibe Connect'],
   ['statusnotices', 'Status Page'],
+  ['appfeedback', 'App Feedback'],
   ['location', 'Maps & Location'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
@@ -129,6 +134,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['navigation', 'Nav Builder'],
   ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
+  ['appearance', 'Appearance'],
   ['presets', 'Filter Presets'],
   ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
@@ -178,6 +184,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['adspricing', 'Ads Pricing'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
+  ['promolinks', 'Short links'],
   ['reach', 'Vibe Reach'],
   ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
@@ -202,6 +209,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promos', 'Promos'],
   ['appfamily', 'Our Apps'],
   ['uploads', 'Uploads'],
+  ['workdesk', 'Vibe Work Desk'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
   ['reviews', 'Reviews Desk'],
@@ -227,6 +235,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfamily: 'marketing.read',
   users: 'users.read',
+  workdesk: 'moderation.read',
   moderation: 'moderation.read',
   payouts: 'finance.read',
   kyc: 'finance.read',
@@ -235,6 +244,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   approvals: 'finance.read',
   txmon: 'finance.read',
   adsdesk: 'finance.read',
+  promolinks: 'marketing.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
@@ -261,6 +271,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
+  appearance: 'config.read',
   presets: 'config.read',
   userapp: 'config.read',
   sections: 'config.read',
@@ -314,6 +325,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   gifs: 'content.read',
   connect: 'config.read',
   statusnotices: 'ops.read',
+  appfeedback: 'analytics.read',
   location: 'privacy.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -1385,9 +1397,9 @@ type LE = ReturnType<typeof useLayerEditor>;
 
 function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
   const [kind, val] = e.layer.includes(':') ? e.layer.split(':') : ['base', ''];
-  const [cc, setCc] = useState(kind === 'country' ? val : 'US');
+  const [cc, setCc] = useState(kind === 'country' ? val : 'IN');
   const zs = Object.keys(e.zones.data!); const ss = e.slabs.data!.map(s => s.key); const ls = e.langs.data!.available.filter(l => l !== 'en');
-  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'US'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
+  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'IN'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
   const go = (k: string) => setHp('layer', k === 'base' ? null : k);
   return <Card className="layerbar" title="Config layer" extra={<div className="row"><LivePill /><Pill tone="violet">config v{e.lr.data!.version}</Pill>
     {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New layer · not saved</Pill>}</div>}>
@@ -1395,7 +1407,7 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     <div className="row">
       <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{k}</button>)}</div>
       {kind === 'country' && <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Za-z]{2}$/.test(cc)) go('country:' + cc.toUpperCase()); }}>
-        <input className="cc" aria-label="Country code" value={cc} maxLength={2} onChange={ev => setCc(ev.target.value.toUpperCase())} placeholder="US" /><button className="btn sm ghost" disabled={!/^[A-Za-z]{2}$/.test(cc)}>Open</button></form>}
+        <input className="cc" aria-label="Country code" value={cc} maxLength={2} onChange={ev => setCc(ev.target.value.toUpperCase())} placeholder="IN" /><button className="btn sm ghost" disabled={!/^[A-Za-z]{2}$/.test(cc)}>Open</button></form>}
       {kind === 'zone' && <select aria-label="Zone" value={val} onChange={ev => go('zone:' + ev.target.value)}>{zs.map(z => <option key={z} value={z}>{z} · {e.zones.data![z].name}</option>)}</select>}
       {kind === 'slab' && <select aria-label="Slab" value={val} onChange={ev => go('slab:' + ev.target.value)}>{e.slabs.data!.map(s => <option key={s.key} value={s.key}>{s.key} · {s.name}</option>)}</select>}
       {kind === 'lang' && <select aria-label="Language" value={val} onChange={ev => go('lang:' + ev.target.value)}>{ls.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>}
@@ -1997,7 +2009,7 @@ function MoneyPage() {
         <Field label="Minimum Cashout" hint="Smallest balance a creator can withdraw."><span className="muted">₹</span><input type="number" min={0} value={d.minPayout / 100} onChange={e => set({ minPayout: Math.round(+e.target.value * 100) })} /></Field>
         <Field label="Base currency" hint="Prices are stored in paise. Other countries use the Country pricing table."><select value={d.currency} onChange={e => set({ currency: e.target.value })}><option>INR</option></select></Field>
         <SaveBar dirty={dirty} busy={busy} msg="Saving mirrors the switches into the config base layer (features.*) and bumps the config version." onDiscard={() => setD(clone2(st.data!))}
-          onSave={() => run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: d }), 'Money settings saved', st.reload)} label="Save money settings" />
+          onSave={() => { const adsChanged = (d as any).ads !== (st.data as any).ads; const reason = adsChanged ? (window.prompt(`Reason for turning ads ${(d as any).ads ? 'on' : 'off'} (recorded in the audit log)`) ?? '').trim() : ''; if (adsChanged && reason.length < 5) { alert('A reason of at least 5 characters is needed to change the ads switch.'); return; } run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: { ...d, ...(reason ? { reason } : {}) } }), 'Money settings saved', st.reload); }} label="Save money settings" />
       </Card>
     </>;
   }}</Gate>;
@@ -2910,6 +2922,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   blueprint: Blueprint,
   abuse: Abuse,
   adsdesk: AdsDesk,
+  promolinks: PromoLinks,
   reach: ReachOverview,
   monetization: MonetizationEligibility,
   allkeys: AllKeys,
@@ -2951,6 +2964,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   identity: IdentityPage,
   incidents: Incidents,
   kyc: KycDesk,
+  workdesk: WorkDesk,
   languages: LanguagesPage,
   learn: LearnPage,
   limits: LimitsPage,
@@ -3018,6 +3032,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   gifs: GifReviewPage,
   connect: ConnectPage,
   statusnotices: StatusNoticesPage,
+  appfeedback: AppFeedbackPage,
   sparkboost: BoostsDesk,
   speakup: SpeakUpPage,
   stash: StashPage,
@@ -3025,6 +3040,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   sections: SectionsPage,
   switches: AllSwitchesPage,
   themes: ThemesPage,
+  appearance: AppearancePage,
   trends: RegionalTrends,
   txmon: TxMonitor,
   uploadrights: UploadRights,

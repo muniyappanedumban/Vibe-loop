@@ -84,10 +84,10 @@ function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: stri
   }
 }
 /** Photo (if uploaded) or generated cover art, with the lens applied. */
-export function Media({ uri, hue, lens, city, h = 340, radius = 0, children }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode }) {
+export function Media({ uri, hue, lens, city, h = 340, radius = 0, children, alt }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode; alt?: string }) {
   const fx = lensFx(lens);
   return (
-    <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: '#0E1838' }}>
+    <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: '#0E1838' }} accessible={!!alt} accessibilityRole={alt ? 'image' : undefined} accessibilityLabel={alt || undefined}>
       {uri ? <SlowZoom on={!!fx.zoom}><Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={fx.blur} accessibilityIgnoresInvertColors />
         {fx.portrait ? <View pointerEvents="none" style={{ position: 'absolute', left: `${PW.left * 100}%`, top: `${PW.top * 100}%`, width: `${PW.width * 100}%`, height: `${PW.height * 100}%`, borderRadius: 999, overflow: 'hidden' }}>
           <Image source={{ uri }} resizeMode="cover" style={{ position: 'absolute', left: `${(-PW.left / PW.width) * 100}%`, top: `${(-PW.top / PW.height) * 100}%`, width: `${100 / PW.width}%`, height: `${100 / PW.height}%` }} accessibilityIgnoresInvertColors />

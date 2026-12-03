@@ -161,9 +161,9 @@ def test_module_names_layers(client, admin):
     cfg = client.get("/app-config?country=IN&lang=en").json()
     assert cfg["moduleNames"] == {"social": "Glow", "chat": "Hush"} and cfg["languages"]["strings"]["module.chat"] == "Hush"
     for bad in ({"social": ""}, {"social": "x" * 17}, {"chat": " Hush"}, {"chat": "🔥🔥"}, {"other": "Nope"}):
-        assert client.put("/admin/config/country:US", json={"moduleNames": bad}, headers=admin).status_code == 400
-    assert client.put("/admin/config/country:US", json={"moduleNames": {"chat": "Whisper"}}, headers=admin).status_code == 200
-    us = client.get("/app-config?country=US&lang=en").json()
+        assert client.put("/admin/config/country:IN", json={"moduleNames": bad}, headers=admin).status_code == 400
+    assert client.put("/admin/config/country:IN", json={"moduleNames": {"chat": "Whisper"}}, headers=admin).status_code == 200
+    us = client.get("/app-config?lang=en").json()
     assert us["moduleNames"] == {"social": "Glow", "chat": "Whisper"} and us["languages"]["strings"]["module.chat"] == "Whisper"
     assert us["languages"]["strings"]["module.social"] == "Glow"
     # a lang layer override wins over moduleNames; lang layers may not set moduleNames

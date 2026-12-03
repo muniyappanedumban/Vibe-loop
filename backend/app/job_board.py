@@ -271,8 +271,7 @@ def _end_interview(db: Session, a: M.JobApplication, j: M.JobPost):
 
 
 def _moved(db: Session, a: M.JobApplication):
-    from .meetings import moved
-    moved(db, a)      # an official meeting for this interview follows its time
+    """An official meeting for this interview follows its time. JOIN: our meetings.py is out, the released server (routes_meetings.py) has no such step yet (vibeloop8)."""
 
 
 @router.post("/jobs/applications/{aid}/interview")

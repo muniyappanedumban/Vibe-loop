@@ -36,6 +36,8 @@ KEPT = {
     "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events, service_quotes": "money records (tax and accounting law; a quote is the price an order was made at)",
     "payout_transfers, refunds, tax_snapshots, approval_requests, recon_runs, webhook_events, audit, KV disputes": "money and decision records, kept on purpose; how long is a question for the owner, a CA and a lawyer",
     "orders.note, gifts.note": "the person's own words on a money record: OPEN, emptying them is proposed (vibeloop3), not decided",
+    "service_quotes, service_credit_accounts, service_credit_entries": "money records: price-book quotes point at orders; the service-credit ledger (tax and accounting law)",
+    "marketplace_briefs": "the advertiser's brief (business record); the person's own pitches go (marketplace_applications)",
     "boost_impressions": "counts an advertiser was charged for", "creator_kyc, pro_verify": "identity checks: how long is a legal question for the owner",
     "chat_messages, messages, town_messages": "they stay with the other people and show 'Deleted account' (documented above)", "consent_records": "proof of consent", "rights_strikes, copyright_notices, upload_declarations, incidents": "safety and rights records",
     "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers this person gave to a business stay with it / its measurement stays without the person: a legal question for the owner. Answers to THIS person's own forms go with lead_forms (the database cascades): owner question 45",
@@ -190,6 +192,11 @@ def left_list(db: Session) -> list[dict]:
         v = r.value if isinstance(r.value, dict) else {}; since, at = int(v.get("since") or 0), int(v.get("at") or 0); t = int(v.get("tries") or 1)
         out.append({"userId": r.key, "steps": v.get("left") or [], "since": since, "ageHours": max(0, now - since) // HOUR if since else None, "tries": t, "lastTry": at, "nextTry": at + pause(t)})
     return sorted(out, key=lambda x: x["since"])
+
+def _user_themes(db: Session, uid: str):
+    from . import user_themes   # APPEAR-3: personal colours + published themes
+    user_themes.erase(db, uid)
+
 
 def _ask_votes(db: Session, uid: str):
     """Their votes leave, and each ask they voted on is counted again from the votes that are left (so 'top' isn't inflated)."""

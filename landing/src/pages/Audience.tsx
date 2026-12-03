@@ -1,4 +1,5 @@
 import { Icon } from '../components/Icon';
+import { config } from '../config';
 import { Link } from 'react-router-dom';
 import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual } from '../components/ui';
 
@@ -137,7 +138,35 @@ export function Advertisers() {
         <h1>Advertising that respects the people you reach.</h1>
         <p className="lead">Run ads yourself with <strong>Adforge</strong>, the VibeLoop Ads Manager inside the app: set up a business account, get verified, top up an ad wallet and launch campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
-          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant="prism">Talk to our ads team</CtaLink>
+          {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Adforge on the web</a> : null}
+          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
+        </div>
+      </section>
+      <section className="section" aria-labelledby="aweb">
+        <div className="container">
+          <H2 id="aweb">Adforge on the web</H2>
+          <p className="lead">The same Ads Manager as in the app, on a bigger screen — for shop owners, creators and agencies who plan campaigns at a desk.</p>
+          <div className="grid grid--3">
+            {[
+              ['One VibeLoop account', 'Sign in with the VibeLoop account you already use. There is no separate advertiser password, and two-step sign-in works here too.'],
+              ['Campaigns end to end', 'Draft, pick a Drop or your profile, choose an objective, audience (state, district, PIN code, language, interests) and budget in ₹, then submit for review.'],
+              ['Prepaid ad wallet', 'Top up in rupees through a licensed payment provider. The wallet is credited only after the provider confirms the payment — never on a screenshot.'],
+              ['Leads and app installs', 'Consent-based lead forms with a receipt for the person who answers, and app-install campaigns that count an install only when it is verified.'],
+              ['GST invoices', 'Add your GSTIN for tax invoices with input credit. Monthly statements and invoices stay in Billing.'],
+              ['Teams and agencies', 'Invite colleagues with roles, switch between the businesses you manage, and keep each client separate.'],
+            ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="megaphone" size={18} /> {h}</h3><p>{p}</p></article>)}
+          </div>
+          <div className="grid grid--2" style={{ marginTop: 'var(--s-6)' }}>
+            {[
+              ['adforge-create', 'Create: ad campaign, post to Glow, app installs or a lead form'],
+              ['adforge-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices'],
+            ].map(([f, cap]) => (
+              <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
+                <picture><source srcSet={`/screens/${f}.webp`} type="image/webp" /><img src={`/screens/${f}.jpg`} alt={`Adforge on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
+                <figcaption className="muted" style={{ padding: 'var(--s-3) var(--s-4)' }}>{cap}</figcaption>
+              </figure>))}
+          </div>
+          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from the staging build of Adforge on the web. Payments there run in test mode until VibeLoop switches on live payments.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="arules">

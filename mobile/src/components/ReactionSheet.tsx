@@ -1,7 +1,9 @@
 // Full reaction library picker: 1000 VibeMoji (Glow) or 1000 BubbleMoji (Hush), searchable, lazily rendered small.
 import { t as $t, useConfig } from '../lib/config';
 import { MoModal } from '../lib/motion';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { catalogOn, itemId } from '../lib/catalog10k';
 import { View, Text, Pressable, FlatList, TextInput, Modal, StyleSheet } from 'react-native';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES } from '../lib/vibemoji';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../chat/bubblemoji';
@@ -27,7 +29,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
           renderItem={({ item: c }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: cat === c }} onPress={() => setCat(c)} style={[s.chip, cat === c && s.chipOn]}><Text style={{ fontWeight: '700', color: cat === c ? C.white : C.ink }}>{c === 'All' ? $t("app.components.ReactionSheet.all", "All") : catLabel(c)}</Text></Pressable>} /> : null}
         <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: 30 }}
           renderItem={({ item }) => (
-            <Pressable accessibilityRole="button" onPress={() => { onPick(item.id); onClose(); }} style={s.cell} accessibilityLabel={item.name}>
+            <Pressable accessibilityRole="button" onPress={() => { onPick(item.id); onClose(); }} onLongPress={prevOn ? () => setPeek({ id: item.id, name: item.name }) : undefined} style={s.cell} accessibilityLabel={item.name} accessibilityHint={prevOn ? 'Long-press to preview' : undefined}>
               {kind === 'vibe' ? <VibeMoji id={item.id} size={34} /> : <BubbleMoji id={item.id} size={34} />}
             </Pressable>)} />
       </View>

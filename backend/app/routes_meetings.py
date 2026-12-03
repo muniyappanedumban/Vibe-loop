@@ -1,0 +1,269 @@
+"""Official meetings + interview scheduling (HGV2-21, vlq #172; V2 spec §06). Only for legitimate IT, office, business and
+recruitment purposes — hosts must be in a professional/organisation account mode or manage a verified workspace. Candidates
+never pay; paid business meetings wait for checkout (#157) and are refused until then rather than half-built.
+
+  POST /meetings                            {kind, title, agenda, startsAt, durationMin, mode, place, invite: [handles], applicationId?, recording?}
+  GET  /meetings?when=upcoming|past         mine (host or participant) · GET /meetings/{id}
+  POST /meetings/{id}/respond               {response: accept|decline|propose, proposeAt?, recordingConsent?}
+  POST /meetings/{id}/reschedule            host: new time → everyone answers again
+  POST /meetings/{id}/cancel                host
+  POST /meetings/{id}/join                  participant marks attendance (from 15 min before start to the end)
+  POST /meetings/{id}/attendance            host: {userId, attended}
+  POST /meetings/{id}/minutes               host: {minutes, actionItems: [{text, owner?, due?}]}
+  POST /meetings/{id}/feedback              host side: {userId, rating 1–5, notes, recommend} about a candidate (never shown to them)
+  POST /meetings/{id}/complete              host
+Recording: off by default; "recordingAllowed" only when every participant consented — and the app shows an indicator.
+Retention (owner decision 13): minutes, action items and feedback are removed 1 year after the meeting (prune_meetings).
+Reminders: one notice to everyone ~1 hour before a confirmed meeting (remind_meetings, from the hiring loop).
+"""
+import secrets
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from . import models_hiring as H
+from .security import current_user, audit
+
+router = APIRouter()
+KINDS = ("interview", "business", "it", "office", "recruitment")
+JOIN_EARLY_MS = 15 * 60_000
+KEEP_MS = 365 * 86_400_000
+_CODE = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+
+def _code() -> str:
+    s = "".join(secrets.choice(_CODE) for _ in range(8)); return f"VLM-{s[:4]}-{s[4:]}"
+
+def can_host(db: Session, u: M.User) -> tuple[bool, str | None]:
+    from .routes_trust import is_teen
+    from .routes_hiring import poster_org
+    if is_teen(u) or u.suspended: return False, None
+    if (oid := poster_org(db, u)): return True, oid
+    mode = db.get(M.KV, ("acct_mode", u.id))
+    return ((mode.value or {}).get("mode") in ("professional", "organisation") if mode else False), None
+
+def _parts(db: Session, mid: str) -> list[H.MeetingParticipant]:
+    return db.scalars(select(H.MeetingParticipant).where(H.MeetingParticipant.meeting_id == mid)).all()
+
+def _mine(db: Session, u: M.User, mid: str, host: bool = False, lock: bool = False) -> tuple[H.Meeting, H.MeetingParticipant]:
+    m = db.get(H.Meeting, mid, with_for_update=lock or None)
+    p = db.get(H.MeetingParticipant, (mid, u.id)) if m else None
+    if not m or not p or (host and p.role != "host"): raise HTTPException(404, "Meeting not found")
+    return m, p
+
+def meeting_json(db: Session, m: H.Meeting, me: H.MeetingParticipant) -> dict:
+    parts = _parts(db, m.id); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p.user_id for p in parts])))}
+    consent = m.recording and all(p.recording_consent for p in parts)   # asked of everyone, before anyone is hidden
+    from .leaving import gone_for
+    viewer = users.get(me.user_id)   # somebody leaving (or gone) is not shown to the others in the meeting; nobody is hidden from themselves
+    parts = [p for p in parts if p.user_id == me.user_id or not gone_for(viewer, users.get(p.user_id))]
+    host_side = me.role == "host"
+    out = {"id": m.id, "code": m.code, "kind": m.kind, "title": m.title, "agenda": m.agenda, "startsAt": m.starts_at, "durationMin": m.duration_min,
+           "endsAt": m.starts_at + m.duration_min * 60_000, "mode": m.mode, "place": m.place, "status": m.status, "myRole": me.role, "myResponse": me.response,
+           "recording": m.recording, "recordingAllowed": consent,
+           "minutes": m.minutes, "actionItems": m.action_items, "applicationId": m.application_id if host_side else None,
+           "participants": [{"userId": p.user_id, "handle": users[p.user_id].handle if p.user_id in users else None, "name": users[p.user_id].name if p.user_id in users else None,
+                             "role": p.role, "response": p.response, "proposedAt": p.proposed_at, "attended": p.attended, "recordingConsent": p.recording_consent,
+                             **({"feedback": p.feedback} if host_side and p.feedback else {})} for p in parts]}
+    return out
+
+
+class MeetIn(BaseModel):
+    kind: str = Field(pattern="^(" + "|".join(KINDS) + ")$"); title: str = Field(min_length=3, max_length=120); agenda: str = Field(default="", max_length=4000)
+    startsAt: int = Field(ge=0); durationMin: int = Field(default=30, ge=5, le=480); mode: str = Field(pattern="^(video|in_person|phone)$")
+    place: str = Field(default="", max_length=300); invite: list[str] = Field(default_factory=list, max_length=50)
+    applicationId: str | None = Field(default=None, max_length=40); recording: bool = False; feeInr: int = Field(default=0, ge=0)
+
+@router.post("/meetings")
+def create(b: MeetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    ok, oid = can_host(db, u)
+    if not ok: raise HTTPException(403, "Official meetings need a professional or organisation account")
+    if b.feeInr:
+        if b.kind in ("interview", "recruitment"): raise HTTPException(400, "Candidates never pay for interviews")
+        raise HTTPException(409, "Paid meetings open with checkout — not available yet")
+    if b.startsAt < M.now_ms() + 5 * 60_000: raise HTTPException(400, "Pick a time at least 5 minutes from now")
+    if b.mode == "in_person" and len(b.place.strip()) < 5: raise HTTPException(400, "Add the address")
+    from .v2common import find_by_handle
+    guests, cand = [], None
+    for h in dict.fromkeys(x.strip() for x in b.invite if x.strip()):
+        t = find_by_handle(db, h)
+        if not t or t.suspended or t.id == u.id: raise HTTPException(400, f"Can't invite {h}")
+        guests.append(t)
+    if b.kind == "interview":
+        if not b.applicationId: raise HTTPException(400, "Interviews are scheduled from an application")
+        a = db.get(H.Application, b.applicationId, with_for_update=True); j = db.get(H.Job, a.job_id) if a else None
+        from .routes_hiring import _manages
+        if not a or not j or not _manages(db, u, j): raise HTTPException(404, "Application not found")
+        if a.status not in ("shortlisted", "interview"): raise HTTPException(409, "Shortlist the candidate first")
+        cand = db.get(M.User, a.applicant_id)
+        if a.status == "shortlisted":
+            a.status, a.updated_at = "interview", M.now_ms(); a.history = [*a.history, {"at": M.now_ms(), "status": "interview", "by": u.handle}]
+    m = None
+    for _ in range(5):
+        m = H.Meeting(code=_code(), host_id=u.id, org_id=oid, kind=b.kind, title=b.title.strip(), agenda=b.agenda.strip(), starts_at=b.startsAt,
+                      duration_min=b.durationMin, mode=b.mode, place=b.place.strip(), application_id=b.applicationId if b.kind == "interview" else None, recording=b.recording)
+        db.add(m)
+        try: db.flush(); break
+        except IntegrityError: db.rollback(); m = None
+    if not m: raise HTTPException(503, "Try again")
+    db.add(H.MeetingParticipant(meeting_id=m.id, user_id=u.id, role="host", response="accepted", recording_consent=True if b.recording else None))
+    people = [(g, "guest") for g in guests if not cand or g.id != cand.id] + ([(cand, "candidate")] if cand else [])
+    for t, role in people:
+        db.add(H.MeetingParticipant(meeting_id=m.id, user_id=t.id, role=role))
+        db.add(M.Notice(user_id=t.id, kind="meeting", title=f"Meeting invite: {m.title}", body=f"{u.name} invited you · ID {m.code}" + (" · will be recorded if everyone agrees" if b.recording else ""),
+                        route="Meeting", params={"meetingId": m.id}))
+    audit(db, u.handle, "meeting.create", f"{m.code} {m.kind} people={len(people)}"); db.commit()
+    return meeting_json(db, m, db.get(H.MeetingParticipant, (m.id, u.id)))
+
+@router.get("/meetings")
+def list_mine(when: str = Query("upcoming", pattern="^(upcoming|past)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    now = M.now_ms()
+    s = select(H.Meeting, H.MeetingParticipant).join(H.MeetingParticipant, H.MeetingParticipant.meeting_id == H.Meeting.id).where(H.MeetingParticipant.user_id == u.id)
+    s = s.where(H.Meeting.starts_at >= now - 4 * 3_600_000).order_by(H.Meeting.starts_at) if when == "upcoming" else s.where(H.Meeting.starts_at < now).order_by(H.Meeting.starts_at.desc())
+    return {"items": [meeting_json(db, m, p) for m, p in db.execute(s.limit(100)).all()]}
+
+@router.get("/meetings/{mid}")
+def get_one(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, p = _mine(db, u, mid); return meeting_json(db, m, p)
+
+
+def _confirm_if_ready(db: Session, m: H.Meeting):
+    parts = _parts(db, m.id)   # a booked service starts with the host (provider) pending too — everyone must accept
+    if m.status == "scheduled" and len(parts) > 1 and all(p.response == "accepted" for p in parts): m.status = "confirmed"
+
+class RespondIn(BaseModel):
+    response: str = Field(pattern="^(accept|decline|propose)$"); proposeAt: int | None = None; recordingConsent: bool | None = None
+
+@router.post("/meetings/{mid}/respond")
+def respond(mid: str, b: RespondIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, p = _mine(db, u, mid, lock=True)
+    if p.role == "host" and p.response != "pending": raise HTTPException(400, "You're hosting this meeting")   # pending host = a booking request to accept
+    if m.status in ("cancelled", "completed"): raise HTTPException(409, f"This meeting is {m.status}")
+    if b.response == "propose":
+        if not b.proposeAt or b.proposeAt < M.now_ms() + 5 * 60_000: raise HTTPException(400, "Propose a time at least 5 minutes from now")
+        p.response, p.proposed_at = "proposed", b.proposeAt
+    else: p.response, p.proposed_at = {"accept": "accepted", "decline": "declined"}[b.response], None
+    if b.recordingConsent is not None: p.recording_consent = b.recordingConsent
+    _confirm_if_ready(db, m); m.updated_at = M.now_ms()
+    notify = [x.user_id for x in _parts(db, m.id) if x.user_id != u.id] if p.role == "host" else [m.host_id]
+    for to in notify: db.add(M.Notice(user_id=to, kind="meeting", title=f"{u.name} {p.response} · {m.title}", body=f"Meeting {m.code}", route="Meeting", params={"meetingId": m.id}))
+    audit(db, u.handle, "meeting.respond", f"{m.code} {p.response}"); db.commit()
+    return meeting_json(db, m, p)
+
+class RescheduleIn(BaseModel): startsAt: int; durationMin: int | None = Field(default=None, ge=5, le=480)
+
+@router.post("/meetings/{mid}/reschedule")
+def reschedule(mid: str, b: RescheduleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, me = _mine(db, u, mid, host=True, lock=True)
+    if m.status in ("cancelled", "completed"): raise HTTPException(409, f"This meeting is {m.status}")
+    if b.startsAt < M.now_ms() + 5 * 60_000: raise HTTPException(400, "Pick a time at least 5 minutes from now")
+    m.starts_at, m.status, m.reminded, m.updated_at = b.startsAt, "scheduled", False, M.now_ms()
+    if b.durationMin: m.duration_min = b.durationMin
+    for p in _parts(db, m.id):
+        if p.role != "host":
+            p.response, p.proposed_at = "pending", None
+            db.add(M.Notice(user_id=p.user_id, kind="meeting", title=f"Rescheduled: {m.title}", body=f"New time for meeting {m.code} — please answer again.", route="Meeting", params={"meetingId": m.id}))
+    audit(db, u.handle, "meeting.reschedule", m.code); db.commit()
+    return meeting_json(db, m, me)
+
+@router.post("/meetings/{mid}/cancel")
+def cancel(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, me = _mine(db, u, mid, host=True, lock=True)
+    if m.status in ("cancelled", "completed"): raise HTTPException(409, f"Already {m.status}")
+    m.status, m.updated_at = "cancelled", M.now_ms()
+    for p in _parts(db, m.id):
+        if p.role != "host": db.add(M.Notice(user_id=p.user_id, kind="meeting", title=f"Cancelled: {m.title}", body=f"Meeting {m.code} was cancelled."))
+    audit(db, u.handle, "meeting.cancel", m.code); db.commit()
+    return meeting_json(db, m, me)
+
+@router.post("/meetings/{mid}/join")
+def join(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, p = _mine(db, u, mid)
+    now = M.now_ms()
+    if m.status in ("cancelled", "completed"): raise HTTPException(409, f"This meeting is {m.status}")
+    if not (m.starts_at - JOIN_EARLY_MS <= now <= m.starts_at + m.duration_min * 60_000): raise HTTPException(409, "You can join from 15 minutes before the start until the end")
+    if p.response == "declined": raise HTTPException(409, "You declined this meeting")
+    p.attended, p.joined_at = True, p.joined_at or now
+    audit(db, u.handle, "meeting.join", m.code); db.commit()
+    return meeting_json(db, m, p)
+
+class AttIn(BaseModel): userId: str; attended: bool
+
+@router.post("/meetings/{mid}/attendance")
+def attendance(mid: str, b: AttIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, me = _mine(db, u, mid, host=True)
+    p = db.get(H.MeetingParticipant, (mid, b.userId))
+    if not p: raise HTTPException(404, "Not a participant")
+    if m.starts_at > M.now_ms(): raise HTTPException(409, "Attendance is recorded once the meeting has started")
+    p.attended = b.attended; audit(db, u.handle, "meeting.attendance", f"{m.code} {b.userId}={b.attended}"); db.commit()
+    return meeting_json(db, m, me)
+
+class Item(BaseModel): text: str = Field(min_length=1, max_length=300); owner: str | None = Field(default=None, max_length=60); due: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+class MinutesIn(BaseModel): minutes: str = Field(default="", max_length=20_000); actionItems: list[Item] = Field(default_factory=list, max_length=50)
+
+@router.post("/meetings/{mid}/minutes")
+def minutes(mid: str, b: MinutesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, me = _mine(db, u, mid, host=True)
+    if m.starts_at > M.now_ms() or m.status == "cancelled": raise HTTPException(409, "Minutes can be written once the meeting has started")
+    m.minutes, m.action_items, m.updated_at = b.minutes, [i.model_dump() for i in b.actionItems], M.now_ms()
+    audit(db, u.handle, "meeting.minutes", m.code); db.commit()
+    return meeting_json(db, m, me)
+
+class FeedbackIn(BaseModel):
+    userId: str; rating: int = Field(ge=1, le=5); notes: str = Field(default="", max_length=3000); recommend: str = Field(pattern="^(hire|maybe|no)$")
+
+@router.post("/meetings/{mid}/feedback")
+def feedback(mid: str, b: FeedbackIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, me = _mine(db, u, mid, host=True)
+    p = db.get(H.MeetingParticipant, (mid, b.userId))
+    if not p or p.role != "candidate": raise HTTPException(404, "Feedback is for the candidate in an interview")
+    if m.starts_at > M.now_ms(): raise HTTPException(409, "Feedback after the interview has started")
+    p.feedback = {"rating": b.rating, "notes": b.notes, "recommend": b.recommend, "by": u.handle, "at": M.now_ms()}
+    audit(db, u.handle, "meeting.feedback", f"{m.code} {b.userId} {b.rating}"); db.commit()
+    return meeting_json(db, m, me)
+
+@router.post("/meetings/{mid}/complete")
+def complete(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m, me = _mine(db, u, mid, host=True, lock=True)
+    if m.status in ("cancelled", "completed"): raise HTTPException(409, f"Already {m.status}")
+    if m.starts_at > M.now_ms(): raise HTTPException(409, "The meeting hasn't started yet")
+    m.status, m.updated_at = "completed", M.now_ms(); audit(db, u.handle, "meeting.complete", m.code); db.commit()
+    return meeting_json(db, m, me)
+
+
+# ---------- background (called from the hiring loop) ----------
+def remind_meetings(db: Session) -> int:
+    now, n = M.now_ms(), 0
+    for m in db.scalars(select(H.Meeting).where(H.Meeting.status == "confirmed", H.Meeting.reminded == False, H.Meeting.starts_at.between(now, now + 3_600_000))):  # noqa: E712
+        for p in _parts(db, m.id):
+            if p.response != "declined": db.add(M.Notice(user_id=p.user_id, kind="meeting", title=f"Starting within an hour: {m.title}", body=f"Meeting {m.code}", route="Meeting", params={"meetingId": m.id}))
+        m.reminded = True; n += 1
+    db.commit(); return n
+
+def prune_meetings(db: Session) -> int:
+    cut, n = M.now_ms() - KEEP_MS, 0
+    for m in db.scalars(select(H.Meeting).where(H.Meeting.starts_at < cut, H.Meeting.pruned == False)):  # noqa: E712
+        m.minutes, m.action_items, m.pruned = "", [], True
+        for p in _parts(db, m.id): p.feedback = None
+        n += 1
+    db.commit(); return n
+
+
+# ---------- report targets in the one staff queue (vibeloop3 #386 registry; no-op until it is merged) ----------
+def _register_report_targets():
+    try: from .routes_speakup import register_target
+    except ImportError: return
+    def job_info(db, i):
+        j = db.get(H.Job, i); return j and {"label": j.title, "userId": j.poster_id, "status": j.status}
+    def job_remove(db, i):
+        j = db.get(H.Job, i)
+        if j: j.status = "removed"; return f"removed job:{i}"
+    register_target("job", info=job_info, visible=lambda db, u, i: (j := db.get(H.Job, i)) is not None and j.status in ("open", "paused"), remove=job_remove)
+    def mtg_info(db, i):
+        m = db.get(H.Meeting, i); return m and {"label": f"{m.title} ({m.code})", "userId": m.host_id, "status": m.status}
+    register_target("meeting", info=mtg_info, visible=lambda db, u, i: db.get(H.MeetingParticipant, (i, u.id)) is not None, remove=None)
+
+_register_report_targets()

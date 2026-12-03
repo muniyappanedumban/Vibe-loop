@@ -47,3 +47,12 @@ def test_earn_apply_gated_by_criteria(client, admin, riya):
     assert r.status_code == 403 and r.json()["detail"]["code"] == "not_eligible" and r.json()["detail"]["rules"][0]["id"] == "followers"
     client.put("/admin/monetization/eligibility", json={"enabled": False, "minAccountDays": 0, "minFollowers": 0, "minPosts": 0, "maxCopyrightStrikes": 0, "reason": "test"}, headers=admin)
     assert client.post("/me/earn/apply", json={"features": ["gifts"]}, headers=riya).status_code == 200
+
+
+def test_tips_need_an_eligible_recipient(client, admin, riya):
+    from app.db import SessionLocal
+    from app import models as M
+    client.put("/admin/money/settings", json={"money": True, "tips": True}, headers=admin)
+    client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    with SessionLocal() as db: u = db.get(M.User, "u4"); u.profile = {**(u.profile or {}), "teen": True}; db.commit()
+    assert client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya).status_code == 409

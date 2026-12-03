@@ -212,7 +212,7 @@ class Req:
 def writers(mp):
     import time
     from app import ads_auction, focus_modes as F, notif_rules as NR, privacy_rules as PR, public_site as PS, push, routes_advertisers as RA, routes_duet as RD, routes_hush_settings as HS, \
-        routes_onboarding as OB, routes_ranking as RR, routes_security as SEC, routes_signals as SIG, routes_social2 as S2, routes_trust as RT, safe_search as SS, security, storage_tools as ST
+        routes_onboarding as OB, interests as INT, routes_ranking as RR, routes_security as SEC, routes_signals as SIG, routes_social2 as S2, routes_trust as RT, safe_search as SS, security, storage_tools as ST
     for mod in (F, NR, PR, ST):
         for n in ("guard", "need"): mp.setattr(mod, n, lambda *a, **k: None, raising=False)
         mp.setattr(mod, "on", lambda *a, **k: True, raising=False)
@@ -245,7 +245,7 @@ def writers(mp):
                               me.__setattr__("totp_secret", None), SEC.mfa_enable(SEC.CodeIn(code="123456"), Req(), me, db))),   # a used code is kept in its own row now, not in settings; switching on is what writes them
            ("search engines", lambda: PS.put_seo(PS.SeoIn(indexProfile=True), me, db)), ("hide ad", lambda: RA.hide_ad("c", me, db)), ("unhide ad", lambda: RA.unhide_ad("c", me, db)),
            ("ad prefs", lambda: RA.put_ad_prefs(RA.AdPrefsIn(personalized=False), me, db)), ("feed dial", lambda: S2.put_dial(S2.DialIn(friends=0.4, hype=1.0, boosts=False), me, db) if hasattr(S2, "put_dial") else None),
-           ("quiz", lambda: OB.quiz(OB.QuizIn(answers={q["id"]: q["options"][0]["id"] for q in OB.QUIZ}), me, db)), ("interests", lambda: OB.put_interests(OB.InterestsIn(interests=OB.INTERESTS[:3]), me, db)),
+           ("quiz", lambda: OB.quiz(OB.QuizIn(answers={q["id"]: q["options"][0]["id"] for q in OB.QUIZ}), me, db)), ("interests", lambda: (mp.setattr(INT, "mine", lambda *a: [(None, INT.Interest(id=n.lower(), names={"en": n})) for n in ("Food", "Travel", "Art")]), INT._mirror(db, me))),   # FSI-2 (#185): /me/interests moved to interests.py; it mirrors the Glow picks here
            ("onboarding", lambda: OB.progress(OB.ProgressIn(step="interests", done=True), me, db)), *[(f"preset {p}", lambda p=p: OB.privacy_preset(OB.PresetIn(preset=p), me, db)) for p in OB.PRESETS],
            ("erase", lambda: me.__setattr__("settings", {"deletedAt": M.now_ms(), "deletedBy": "system"}))]
     return me, out

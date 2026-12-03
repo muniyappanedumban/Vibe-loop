@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
 import { enqueue, flush, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
 import { UploadFile } from '../lib/uploads';
-import { feature } from '../lib/config';
+import { feature, useConfig } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
 import { CHAT_UNKNOWN } from '../lib/sealRule';
@@ -98,6 +98,12 @@ export const chat = {
     set({ ...saved, convsOf: null, ready: true, error: 'Offline — showing saved chats' }); } catch {} },
   /** Load chat data if a chat screen is opened directly (deep link, notification, Smart Jump). */
   ensure() { if (!get().ready && online()) return chat.loadAll().catch((e: any) => set({ error: e?.message ?? 'Couldn’t load chats' })); return Promise.resolve(); },
+  /** Start the Sealed machine once per signed-in account (web + features.sealed). */
+  async ensureSealed(): Promise<boolean> {
+    const { activeId, token } = useSession.getState() as any; if (!activeId || !token) return false;
+    if ((chat as any)._sealedFor === activeId) return true;
+    try { const S = require('./sealed/machine'); if (!S.sealedSupported() || !feature('sealed')) return false; const ok = await S.startSealed(`@${activeId}:vibeloop`, token); if (ok) (chat as any)._sealedFor = activeId; return !!ok; } catch { return false; }
+  },
   async loadAll() {
     if (!online()) return; const mine = scope(), turn = ++loads;
     await chat.hydrate(); if (!same(mine)) return; const list = ++lists;

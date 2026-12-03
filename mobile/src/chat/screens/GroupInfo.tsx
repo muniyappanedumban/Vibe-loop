@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, Share } from 'react-native';
+import { GroupExtrasCard } from '../cat10kCards';  // CAT10K M029/M030 extras
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { useConfig } from '../../lib/config';
 import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
@@ -82,6 +83,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       <CollapsibleSection hush screen="GroupInfo" id="rooms" index={3} title={$t("app.chat.screens.GroupInfo.rooms_plans", "Rooms & plans")}>
       {!(g as any).parent ? <RoomsPanel cid={id} members={g.members} admin={admin} navigation={navigation} /> : null}
       <CCard style={{ marginBottom: 10 }}><CRow icon="clock" title={$t("app.chat.screens.GroupInfo.plans_events", "Plans & events")} sub={$t("app.chat.screens.GroupInfo.make_a_plan_everyone_answers_yes_maybe_n", "Make a plan, everyone answers Yes / Maybe / No")} onPress={() => navigation.navigate('PlanBoard', { convId: id })} /></CCard>
+      <GroupExtrasCard cid={id} members={g.members.filter(m => g.roles[m.id] === 'member')} admin={admin} show={show} />
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="community" index={4} title={$t("app.chat.screens.GroupInfo.community", "Community")}>
       {admin ? <CCard style={{ marginBottom: 10 }}>

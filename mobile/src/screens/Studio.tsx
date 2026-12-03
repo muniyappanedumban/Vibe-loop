@@ -4,6 +4,7 @@ import { FixedFooter, FooterHost } from '../components/UI';
 import { captionMissing } from '../lib/captionRule';
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import { tabAlias } from '../lib/tabs';
+import { catalogOn, itemId } from '../lib/catalog10k';
 import { takeHandOver } from '../lib/liveShot';
 import { Pair, stillPair, takePair } from '../lib/dual';
 import { MagicFilters } from '../components/MagicFilters';
@@ -295,6 +296,7 @@ export function NewPost({ navigation, route }: any) {
             {mode === 'post' ? <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} /> : null}
             <MagicFilters tray={tray} onError={m => show(m, 'err')} onSwap={(was, now) => setAlts(a => moved(a, was, now))} />
             {mode === 'story' && !heldChoice && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
+            {altOn && mode !== 'story' ? tray.items.filter((x: any) => x.kind !== 'video').map((x: any, i: number) => <Field key={x.id} label={`Describe photo ${i + 1} (for people using screen readers)`} value={alts[x.id] ?? ''} maxLength={420} onChangeText={v => setAlts(a => ({ ...a, [x.id]: v }))} placeholder="e.g. Two friends sharing chai at a street stall" />) : null}
             {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} {$t("app.screens.Studio.items", "items →")} {tray.items.length} {$t("app.screens.Studio.blinks_posted_in_this_order", "Blinks, posted in this order")}</Text> : null}
             {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
           </View>

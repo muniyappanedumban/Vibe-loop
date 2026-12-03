@@ -17,7 +17,7 @@ def fake_provider(monkeypatch):
     monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/" + k["order_id"]})
 
 def on(c, admin, **pol):
-    c.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
+    c.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
     c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     if pol: assert c.put("/admin/ads/policy", json=pol, headers=admin).status_code == 200
 

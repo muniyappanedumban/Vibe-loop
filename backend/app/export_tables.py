@@ -9,8 +9,6 @@ OWN = {t: cols.split() for t, cols in {
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "b10_countdowns": "id owner_id title event_at reminded at",
     "credit_entries": "id user_id delta reason ref at",
-    "meetings": "id code host_id kind title agenda starts_at duration_min mode place status recording minutes action_items at updated_at",   # audit B-33
-    "meeting_participants": "meeting_id user_id role response proposed_at recording_consent attended joined_at",
     "access_requests": "id user_id feature mode note status reason sent_at decided_at",   # R136
     "badges": "id user_id code source ref at",                                   # R78
     "assessment_attempts": "id user_id area level score shown started_at finished_at",   # R78: no item ids or picks (they point at the bank)
@@ -129,6 +127,8 @@ OWN = {t: cols.split() for t, cols in {
     "group_calls": "id conv_id started_by media started_at ended_at",
     "handle_changes": "id user_id old new at",
     "highlights": "id owner_id title hue spark_ids position at",
+    "hiring_applications": "id job_id applicant_id status answers cover_note resume_url source consent_at pruned at updated_at",   # HGV2-20: the applicant's own
+    "hiring_jobs": "id poster_id org_id title category description skills salary_min salary_max exp_min exp_max vacancies work_mode job_type duration_months location state deadline_at screening platform status at updated_at closed_at",
     "hush_channel_reactions": "post_id user_id emoji at",
     "hush_channel_subs": "channel_id user_id muted at",
     "hush_channels": "id owner_id name about public suspended posts last_post_at at",
@@ -137,6 +137,8 @@ OWN = {t: cols.split() for t, cols in {
     "live_comments": "id live_id user_id text at",
     "live_events": "id author_id title at hue status started_at ended_at peak_viewers",
     "loops": "id owner_id title template size_limit min_score window_hours status opened_at silent paid_only fail_reason demo",
+    "meeting_participants": "meeting_id user_id role response proposed_at recording_consent attended joined_at",   # HGV2-21
+    "meetings": "id code host_id org_id kind title agenda starts_at duration_min mode place application_id status recording minutes reminded pruned at updated_at",
     "message_receipts": "message_id user_id delivered_at read_at",
     "notices": "id user_id kind route read at module",
     "orbit_positions": "owner_id lat lng at",
@@ -166,7 +168,7 @@ OWN = {t: cols.split() for t, cols in {
     "status_views": "status_id viewer_id at moji",
     "statuses": "id user_id kind text moji bg at media",
     "store_claims": "user_id product_id creator_id at",
-    "store_products": "id creator_id title desc price currency media_url kind stock active demo at",
+    "store_products": "id creator_id title desc price currency media_url kind stock active demo at preview_url rights_declared_at",
     "subscriptions": "id user_id plan_id status renews_at order_id at",
     "tabs": "id conv_id paid_by title amount currency at",
     "town_bans": "town_id user_id at",
@@ -236,9 +238,13 @@ DROP = {t: cols.split() for t, cols in {
     "capsules": "audience",
     "creator_monetization": "note reviewed_by",
     "group_calls": "participants",
+    "hiring_applications": "history",   # the employer's status changes, handles and private notes
+    "hiring_jobs": "review_note reviewed_by reports",   # staff review; other people's reports
     "hush_channels": "subscribers",
     "live_events": "room audience",
     "loops": "drafts members notes dna invite",
+    "meeting_participants": "feedback",   # the host's notes about a candidate, never shown to them
+    "meetings": "action_items",   # can name other people as owners
     "notices": "title body params",
     "pacts": "items",
     "payouts": "token_id reviewed_by",

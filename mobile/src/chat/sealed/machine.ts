@@ -14,6 +14,8 @@ const lastSenderDevice = new Map<string, string>();
 /** New members waiting for an answer: the id the warning carries -> chat and person. */
 const asked = new Map<string, { conv: string; who: string }>();
 let since = '';   // opaque server cursor (to-device id + device-list change id)
+let sinceKey = '';  // review #318: kept across reloads (per account + device) so a reload doesn't replay or miss to-device messages
+const ls = () => (typeof globalThis !== 'undefined' ? (globalThis as any).localStorage : undefined);
 
 /** The device id is this sign-in's session id (the `sid` claim), so revoking a session removes its keys server-side. */
 export function deviceIdFromToken(token: string): string | null {

@@ -241,7 +241,7 @@ export function HushLanding() {
           <li><a href={app('Channels')}>Broadcast channels</a>: people subscribe to your updates and can leave any time.</li>
           <li><a href={app('Chats')}>Message requests</a>: customers start the chat; you reply from your business account.</li>
         </ul>
-        <p className="muted small">Every ad is labelled Sponsored with your business name, and people can hide or report it. Ads go to adults only. <a href="#/">Open Adworks</a></p>
+        <p className="muted small">Every ad is labelled Sponsored with your business name, and people can hide or report it. Ads go to adults only. <a href="#/">Open Adforge</a></p>
       </div>
     </main>
   );

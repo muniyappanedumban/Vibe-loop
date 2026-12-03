@@ -5,6 +5,8 @@ import { useConfig } from '../lib/config';
 import { normSearch, isSaved } from '../lib/savedSearches';
 import { Fx, useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
+import { Tip } from '../components/Tip';
+import { useCatalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Rise, Shake, Mo } from '../lib/motionKit';
 import { call, online, useSession } from '../lib/api';
@@ -33,6 +35,9 @@ export function Search({ navigation, route }: any) {
   useEffect(() => { if (!online() || !k) { setSrv(null); return; } const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(sidOn && isShortId(k) ? normSid(k) : k)}`).then(setSrv).catch(() => setSrv(null)), 250); return () => clearTimeout(t); }, [k, sidOn]);
   // Search v2 (server): hashtags, Hoods, Loops, typo-tolerant people; private history + type-ahead suggestions.
   const [v2, setV2] = useState<{ people?: any[]; tags?: any[]; hoods?: any[]; loops?: any[]; fuzzy?: boolean } | null>(null);
+  // CAT10K M047.A08 result filters (client-side over the results already fetched)
+  const filtOn = useCatalogOn(itemId(47, 8, 1), 'glow'); const [only, setOnly] = useState<'' | 'people' | 'posts' | 'tags' | 'hoods' | 'loops'>('');
+  const showSec = (k: string) => !filtOn || !only || only === k;
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
   const loadHist = () => { if (online()) call<any[]>('GET', '/me/search-history').then(setHist).catch(() => {}); };
   useEffect(loadHist, []);
@@ -83,6 +88,8 @@ export function Search({ navigation, route }: any) {
       {savedOn && k ? <Pressable onPress={toggleSaved} disabled={savingQ} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4 }}>
         <Text style={{ color: C.violet, fontWeight: '700' }}>{isSaved(saved, q) ? '★ Saved — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
       {savedOn && k && savedErr ? <Text style={[T.small, { color: C.danger }]}>{savedErr}</Text> : null}
+      {k ? <Tip id="search-save" text="Search for something often? Save it — saved searches show up here next time." /> : null}
+      {k && filtOn && !v3 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 6 }}>{([['', 'All'], ['people', 'People'], ['posts', 'Posts'], ['tags', 'Hashtags'], ['hoods', 'Hoods'], ['loops', 'Loops']] as const).map(([kk, l]) => <Chip key={kk || 'all'} label={l} active={only === kk} onPress={() => setOnly(kk)} />)}</ScrollView> : null}
       {savedOn && !k && saved.length ? <Section title={$t("app.screens.Connect.saved_searches", "Saved searches")}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(h => <Chip key={h.q} label={h.q} icon="star" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}

@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, Krishna35250]   # every merge is tested; Krishna35250 = the one working branch (R43); deploying is a separate, manual workflow
+    branches: [main, develop, Krishna35250]   # every merge is tested; Krishna35250 = the Mac's one working branch (R43); parthiban is tested by its pull request (no second push run); deploying is a separate, manual workflow
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
   workflow_dispatch:      # run on demand (e.g. the final tip, since commits carry [skip ci])
@@ -21,9 +21,14 @@ permissions:
 
 jobs:
   backend:
-    name: Backend tests
+    name: Backend tests (${{ matrix.shard }}/10)
     runs-on: ubuntu-latest
-    timeout-minutes: 75      # 39 min of tests alone on 29 Nov 2026 (1,393 cases); stop a hung job instead of waiting hours
+    # 579 test files after the Krishna35250 merge (2 Dec): one job went past 120 min; 6 shards still hit 60 min (leaving sweep). Ten shards, each its own runner and Postgres,
+    # split by file (every 10th file), ~15-25 min each. fail-fast off: every shard reports its own failures.
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
+    timeout-minutes: 75
     services:
       postgres:
         image: postgres:16-alpine
@@ -76,7 +81,26 @@ jobs:
       - name: No placeholders in shipped code (EM-23-021)
         run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
-      - run: python -m pytest -q -n 4 -rs --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
+      - name: pytest (this shard's files)
+        env: { SHARD: "${{ matrix.shard }}" }
+        run: |
+          mapfile -t files < <(find tests -name 'test_*.py' | LC_ALL=C sort | awk -v n=10 -v s="$SHARD" '(NR - 1) % n == s - 1')
+          echo "shard $SHARD/10: ${#files[@]} files"
+          # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
+          python -m pytest -q -n 4 -rs --durations=15 --timeout=120 "${files[@]}"
+
+  backend-all:
+    name: Backend tests   # main's branch protection requires this exact name: passes only if every shard passed
+    needs: backend
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { RESULT: "${{ needs.backend.result }}" }
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::a backend shard did not pass ($RESULT)"; exit 1
+          fi
 
   admin:
     name: Admin build

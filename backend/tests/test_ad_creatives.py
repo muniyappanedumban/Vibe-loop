@@ -15,7 +15,7 @@ def fake_provider(monkeypatch):
     monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
 
 def setup(c, admin, h, placements=("feed",)):
-    c.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
+    c.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
     c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     c.put("/admin/ads/policy", json={"maxPerUserDay": 50, "maxPerSession": 20, "placements": ["feed", "explore", "flicks", "blinks"]}, headers=admin)
     a = c.post("/business/account", json={"businessName": "Dosa Corner", "email": "a@b.co", "category": "food"}, headers=h).json()

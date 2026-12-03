@@ -7,7 +7,7 @@ import json, pathlib, re
 from app.main import app
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SKIP_MAX = 40      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e,
+SKIP_MAX = 45      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e,  45 after the develop merge (2 Dec): develop's screens add 5 run-time calls
                    # +2 on purpose (vibeloop4 7e85ed1c): PUT and DELETE /conv/{cid}/bans/{uid} (app GroupInfo.tsx, public groups;
                    # server route on vibeloop2 d3c20a46; two ids end the path)
                    # +1 on purpose: DELETE /admin/prices/{code}/rules/{rid} (admin PriceParts.tsx; the route exists, two ids end the path)

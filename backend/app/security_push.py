@@ -22,6 +22,7 @@ EVENTS = {  # SecurityEvent.kind -> (title, body)
     "device_trusted": ("A device is now trusted", "If this wasn't you, sign out your other devices in Settings → Security."),   # R114 trusted devices: a stolen sign-in marking itself trusted is told
     "device_untrusted": ("A device is no longer trusted", "If this wasn't you, sign out your other devices in Settings → Security."),
     "sessions_revoked_by_staff": ("VibeLoop signed you out everywhere", "Sign in again. If you need help, contact support."),
+    # trusted devices (CAT10K M027): a trusted device survives "sign out untrusted devices", so a change is told like 2-step on/off
 }
 
 

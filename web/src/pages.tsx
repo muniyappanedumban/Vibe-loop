@@ -53,8 +53,23 @@ type CampaignAction = keyof typeof CAMPAIGN_ACTION;
 export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
+  const [g, setG] = useState<{ enabled: boolean; clientId: string | null } | null>(null); const [gNote, setGNote] = useState<string | null>(null);
   const a = useAction();
   const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token, n.refreshToken); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
+  useEffect(() => { api<{ enabled: boolean; clientId: string | null }>('/auth/google/config').then(setG).catch(() => setG({ enabled: false, clientId: null })); }, []);
+  useEffect(() => {   // the official Google button, only on the first step and only when the admin switched Google sign-in on
+    if (step.kind !== 'ask' || !g?.enabled || !g.clientId) return;
+    const mount = () => {
+      const el = document.getElementById('g-btn'); if (!el || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({ client_id: g.clientId, callback: (resp: { credential: string }) => a.run(async () => {
+        try { done(await api<SignInAnswer>('/auth/google', { method: 'POST', body: { idToken: resp.credential } })); }
+        catch (e) { if (e instanceof ApiError && e.status === 404) { setGNote('No VibeLoop account uses this Google email yet. Create one in Glow on the web first, then sign in here.'); return; } throw e; }
+      }) });
+      window.google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
+    };
+    if (window.google?.accounts?.id) { mount(); return; }
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = mount; document.head.appendChild(s);
+  }, [step.kind, g]);  // eslint-disable-line react-hooks/exhaustive-deps
   const submit = (e: FormEvent) => {
     e.preventDefault();
     a.run(async () => {
@@ -69,8 +84,9 @@ export function SignIn() {
   const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
-      <form data-mscreen="SignIn" className="card auth__card" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand">Glow <b>Adworks</b></p>
+      <div className="auth__glow" aria-hidden /><LookPicker />
+      <form data-mscreen="SignIn" className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
+        <p className="brand brand--lg"><Logo size={36} /> <span>VibeLoop <b>Adforge</b></span></p>
         <h1 id="auth-h">{title}</h1>
         <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a VibeLoop account, a 6-digit code is on its way.` : 'Use your VibeLoop account. There is no separate advertiser password.'}</p>
         {step.kind === 'mfa' ? (
@@ -1054,7 +1070,7 @@ export function Support() {
       <h1>Help &amp; support</h1>
       <div className="card">
         <ul className="list">
-          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adworks%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
+          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adforge%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
           <li><b>Campaign review:</b> the reviewer note on the campaign tells you what to change; edit and submit again.</li>
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>

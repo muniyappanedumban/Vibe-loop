@@ -161,7 +161,7 @@ def fill(db, uid, other):
         if t.name == "loop_battles" and v["a_user"] == v["b_user"]: v["b_user"] = "u_third"      # ck_loop_battle_two_people
         db.execute(t.insert().values(**v)); return v
     made = set()
-    for t, c in steps():
+    for t, c in dict.fromkeys(steps()):   # a table listed twice (assessment_attempts: a user FK and erase_extra.TABLES) gets one row
         if t == "users": continue
         r = row(md[t], {c: uid}); made.add((t, c))
         for ch in md.values():

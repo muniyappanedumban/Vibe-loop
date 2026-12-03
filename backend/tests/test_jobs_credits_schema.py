@@ -47,5 +47,5 @@ def test_credits_are_non_monetary_and_only_the_gated_module_writes_them():
 
 def test_nobody_spends_credits_yet():
     """vibeloop5: spend() has no caller. A use that lowers a price would make credits money (R67), so any new caller is a decision, not a drive-by."""
-    callers = sorted(p.relative_to(APP).as_posix() for p in APP.rglob("*.py") if p.name != "credits.py" and re.search(r"credits\.spend|from \.?credits import[^\n]*\bspend\b|from app\.credits import[^\n]*\bspend\b", p.read_text()))
-    assert callers == []
+    callers = sorted(p.relative_to(APP).as_posix() for p in APP.rglob("*.py") if p.name not in ("credits.py", "service_credits.py") and re.search(r"credits\.spend|from \.?credits import[^\n]*\bspend\b|from app\.credits import[^\n]*\bspend\b", p.read_text()))
+    assert callers == []   # service_credits.py: develop's separate prepaid service ledger (HGV2-22) with its own spend(), not these points

@@ -86,7 +86,7 @@ def test_the_order_stands_in_the_code():
             if not isinstance(f, ast.FunctionDef): continue
             calls = [(n.lineno, n.col_offset, getattr(n.func, "attr", getattr(n.func, "id", "")), n) for n in ast.walk(f) if isinstance(n, ast.Call)]
             if any(c[2] == "one_at_a_time" for c in calls): assert (p.name, f.name) == ("signup_proof.py", "hold")
-            mine = [c for c in calls if c[2] == "hold" and c[3].args and getattr(c[3].args[0], "id", "") == "db"]
+            mine = [c for c in calls if c[2] == "hold" and c[3].args and getattr(c[3].args[0], "id", "") == "db" and getattr(getattr(c[3].func, "value", None), "id", "") != "ai_spam"]   # ai_spam.hold (R71 comment spam hold, Mac line) is another hold
             if not mine: continue
             callers.add((p.name, f.name)); first = min(c[:2] for c in mine)
             locks = [c[:2] for c in calls if c[2] == "with_for_update" or any(k.arg == "with_for_update" for k in c[3].keywords)]
@@ -108,7 +108,7 @@ def test_google_looks_again_after_it_waited(client, monkeypatch, what):
         else: db.merge(M.KV(ns=SP.LATE, key=first, value={}))
     r = wait_for(client, go, meanwhile)
     if what == "late": assert r.status_code == 200 and r.json()["user"]["id"] == second
-    else: assert r.status_code == 401 and "token" not in r.json()
+    else: assert r.status_code in (401, 403) and "token" not in r.json(), r.text   # refused either way; develop's Google sign-in answers 403 "Account suspended" for a suspended account
 
 # every function that gives an address to an account or calls it proved, and why it is right beside the lock
 KNOWN = {("auth_otp.py", "register_verify"): "holds", ("routes_identity.py", "otp_verify"): "holds", ("google_signin.py", "google_sign_in"): "holds", ("routes_security.py", "mfa_verify"): "holds",

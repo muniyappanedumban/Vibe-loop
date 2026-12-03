@@ -34,11 +34,9 @@ def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hus
     # coarse ~1 km, used for this request only, never stored; and only for a person who agreed to personalised ads (an adult with consent on
     # record, while the admin has them on: R32). Anyone else: the point is ignored, so radius / map-area ads are never shown (vibeloop3 MED)
     at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None and personalized(u, db) else None
-    from .ads_auction import HUSH_PLACEMENTS
-    from .routes_advertisers import policy as ad_policy
-    if place in HUSH_PLACEMENTS:   # Hush: paid campaigns only, and only while the admin has that placement switched on
-        return (campaign_for_slot(db, u, place, at) if place in ad_policy(db)["placements"] else None) or {"ad": None, "slab": None}
+    # Hush: paid campaigns only, and only while the admin has that placement open (campaign_for_slot checks hush_on + known adult)
     if (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
+    if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: no house ads
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712

@@ -23,6 +23,8 @@ from . import routes_txmon as _TX  # noqa: E402  ADMIN-3 transaction monitor
 router.include_router(_TX.router)
 from . import pay_methods as _PM  # noqa: E402  ADMIN-4 payment methods
 router.include_router(_PM.router)
+from . import marketplace as _MKT  # noqa: E402  #180 creator / promoter marketplace
+router.include_router(_MKT.router)
 from . import price_book as _PB  # noqa: E402  HGV2-07 price book, quotes, service orders
 router.include_router(_PB.router)
 from .perms import perm
@@ -37,10 +39,10 @@ def kvget(db, ns, key, default):
     r = db.get(M.KV, (ns, key)); return r.value if r else default
 def settings(db: Session) -> dict: return {**DEFAULT_SETTINGS, **kvget(db, "money", "settings", {})}
 def countries(db: Session) -> dict:
-    """India only (R90): an older stored table with other countries is read as IN alone."""
+    """India only (owner 28 Nov / R90): an older stored table with other countries is read as IN alone."""
     v = kvget(db, "money", "countries", DEFAULT_COUNTRIES) or DEFAULT_COUNTRIES
     return {"IN": v.get("IN") or DEFAULT_COUNTRIES["IN"]}
-def country_of(u: M.User) -> str: return ((u.profile or {}).get("country") or "IN").upper()[:2]
+def country_of(u: M.User) -> str: return "IN"   # India-only (owner 28 Nov 2026): every viewer is IN, whatever the profile says
 
 def feature_on(db: Session, u: M.User | None, flag: str) -> bool:
     f = R.resolve(db, u)["features"]
@@ -228,6 +230,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
     sp = ledger.record_paid_order(db, o)
     if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]
+    if o.kind == "brief":
+        from .marketplace import on_paid as _brief_paid; _brief_paid(db, o)  # #180: partnership paid after verified work
     if o.kind == "service":
         from .price_book import on_paid; on_paid(db, o)  # HGV2-07: order lines paid (services activate from here, never from the client)
     if o.kind in ("gift", "membership"):
@@ -273,6 +277,8 @@ def tip(b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     to = db.get(M.User, b.to)
     if gone_for(u, to): raise HTTPException(404, "User not found")
     if to.id == u.id: raise HTTPException(400, "You can't tip yourself")
+    from . import monetize_eligibility as _ME  # EM-13-115: the recipient must be allowed to earn (teen / suspended → never; criteria when on)
+    if not _ME.eligible(db, to): raise HTTPException(409, "This creator can't receive tips yet")
     from .routes_creator_money import paused
     if paused(db, to.id): raise HTTPException(409, "This creator has paused tips")
     return create_order(db, u, kind="tip", ref_id=to.id, creator_id=to.id, amount=b.amount, currency="INR", provider=b.provider, description=f"Props for {to.handle}", note=b.note)
@@ -387,7 +393,9 @@ def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): ret
 @router.put("/admin/money/settings")
 def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .settings_guard import hold_settings; hold_settings(db)      # onto the settings as they are now, not as they were when this request began
-    s = settings(db); before = dict(s)
+    s = settings(db); before = dict(s); b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]
+    changes = {k: (s.get(k), v) for k, v in b.items() if s.get(k) != v}
+    if "ads" in changes and len(reason) < 5: raise HTTPException(400, "Turning ads on or off needs a reason (≥ 5 characters)")  # A13 master kill switch
     for k, v in b.items():
         if k in FLAGS:
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
@@ -403,7 +411,7 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
         s[k] = v
     if s["feePercent"] != before["feePercent"] or s["platformFees"] != before["platformFees"]:   # R29: the fee needs a second person when maker-checker is on
         from . import makerchecker as MC
-        if (g := MC.gate(db, a, "fee", "money.settings", b, 0, f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}")): return g
+        if (g := MC.gate(db, a, "fee", "money.settings", {**b, **({"reason": reason} if reason else {})}, 0, f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}")): return g
     db.merge(M.KV(ns="money", key="settings", value=s))
     # mirror into the config base layer so the app (and server gates) see the same switches
     layers = R.layers(db); base = dict(layers.get("base") or {})
@@ -412,7 +420,7 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
     if err := R.validate_layer("base", base, layers): raise HTTPException(400, err)
     db.merge(M.KV(ns="config", key="base", value=base))
     from .routes_config import bump
-    v = bump(db); audit(db, a.handle, "money.settings", f"{json.dumps({k: s[k] for k in FLAGS})} fee {s['feePercent']}% v{v}"); db.commit()
+    v = bump(db); audit(db, a.handle, "money.settings", (f"{reason} · " if reason else "") + "; ".join(f"{k}: {o} → {n}" for k, (o, n) in changes.items()) + f" · v{v}"); db.commit()
     return {**s, "configVersion": v}
 
 class PlanIn(BaseModel):
@@ -506,9 +514,9 @@ _register_plans()
 def get_countries(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return countries(db)
 @router.put("/admin/money/country-pricing")
 def put_countries(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    if "IN" not in b: raise HTTPException(400, "IN (INR) is the base country and must stay")
+    if set(b) != {"IN"} or (b["IN"] or {}).get("currency", "INR").upper() != "INR":
+        raise HTTPException(400, "VibeLoop is India-only: the only country is IN and the only currency is INR (₹)")
     for c, v in b.items():
-        if not (len(c) == 2 and c.isalpha() and c.isupper()): raise HTTPException(400, f"{c}: use an ISO2 code like US")
         if not isinstance(v, dict) or not isinstance(v.get("currency"), str) or len(v["currency"]) != 3 or not isinstance(v.get("symbol"), str) or not 1 <= len(v["symbol"]) <= 5:
             raise HTTPException(400, f"{c}: needs a 3-letter currency and a symbol")
     val = {c: {"currency": v["currency"].upper(), "symbol": v["symbol"]} for c, v in b.items()}

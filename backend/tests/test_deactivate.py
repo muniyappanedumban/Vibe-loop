@@ -104,6 +104,7 @@ def test_back_with_google(client, riya, admin, monkeypatch):
     with SessionLocal() as db:   # the seed's second account on this address (usr_riya_chat) is active, and Google picks an active one first
         if x := db.get(M.User, "usr_riya_chat"): x.email = "riya.chat@example.com"; db.commit()
     uid = me(client, riya)["id"]; off(client, riya)
+    staff("speakup or risk", "usr_riya_chat")   # the seed's second account on this email is active and Google would pick it first
     r = client.post("/auth/google", json={"idToken": TG.tok()}); assert r.status_code == 200, r.text
     with SessionLocal() as db: assert not db.get(M.User, uid).suspended
     staff("speakup or risk", uid); assert client.post("/auth/google", json={"idToken": TG.tok()}).status_code == 403

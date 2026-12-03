@@ -83,6 +83,7 @@ import { WatchFeed } from '../components/WatchFeed';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
 import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
+import { BrandDropsRail } from './BrandDrops';
 import { Linking, Platform, Alert } from 'react-native';
 import { chat } from '../chat/useChat'; import { hopChat } from '../chat/starRules'; import { vaultNow } from '../chat/vault'; import { shownChat } from '../lib/vaultRules'; import { hushIsOpen } from '../components/HushLock';
 import { online, useSession } from '../lib/api';

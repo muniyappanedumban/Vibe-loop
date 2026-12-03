@@ -224,6 +224,12 @@ function MotionCard() {
     </Card>
   );
 }
+const LOOKS = [
+  { key: 'light', label: 'Both light', v: { social: 'light', chat: 'light' } },
+  { key: 'dark', label: 'Both dark', v: { social: 'dark', chat: 'dark' } },
+  { key: 'mix', label: 'Glow light · Hush dark', v: { social: 'light', chat: 'dark' } },
+  { key: 'system', label: 'Follow phone', v: { social: 'system', chat: 'system' } },
+] as const;
 function AppearanceCard() {
   const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
   const blackOn = useConfig(x => (x.cfg.features as any).amoledTheme === true);   // R90 AMOLED (OFF by default)
@@ -345,6 +351,12 @@ export function SettingsHub({ navigation }: any) {
         {growthOn ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_growth", "Creator Growth")} sub={$t("app.screens.Extras.guides_reach_over_time_audience_growth", "Guides, reach over time, audience growth")} onPress={() => navigation.navigate('CreatorGrowth', { mode: 'glow' })} /> : null}
         {gamesHubOn ? <Row icon="star" tint={C.violet} title={$t("app.screens.Extras.games", "Games")} sub="30 classic and new games" onPress={() => navigation.navigate('GamesHub')} /> : null}
         {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title={$t("app.screens.Extras.wellbeing", "Wellbeing")} sub={$t("app.screens.Extras.daily_limit_break_reminders_bedtime_quie", "Daily limit, break reminders, bedtime, quiet mode")} onPress={() => navigation.navigate('Wellbeing')} /> : null}
+        {keep('FocusModes') ? <Row icon="bell" tint={C.violet} title="Focus modes" sub="Work, study, sleep — hold back notifications" onPress={() => navigation.navigate('FocusModes')} /> : null}
+        {keep('Tasks') ? <Row icon="check" tint="#14B88D" title="Tasks" sub="To-dos, shared lists, reminders" onPress={() => navigation.navigate('Tasks')} /> : null}
+        {keep('Calendar') ? <Row icon="clock" tint={C.violet} title="Calendar" sub="Plans, birthdays, countdowns, invites" onPress={() => navigation.navigate('Calendar')} /> : null}
+        {keep('Timers') ? <Row icon="clock" tint={C.pink} title="Timers" sub="Focus and study sessions, weekly summary" onPress={() => navigation.navigate('Timers')} /> : null}
+        {keep('Notes') ? <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} /> : null}
+        {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title="Private chats" sub="PIN for locked chats, hide them, no previews" onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_insights", "Creator insights")} sub={$t("app.screens.Extras.views_engagement_followers_earnings", "Views, engagement, followers, earnings")} onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.Extras.blink_archive_highlights", "Blink archive & glints")} sub={$t("app.screens.Extras.expired_blinks_profile_highlights_sticke", "Expired Blinks, profile glints, stickers")} onPress={() => navigation.navigate('BlinkArchive')} /> : null}
         {keep('Copyright') ? <Row icon="flag" tint={C.danger} title={$t("app.screens.Extras.copyright", "Copyright")} sub={$t("app.screens.Extras.file_a_notice_or_answer_one_about_your_p", "File a notice or answer one about your post")} onPress={() => navigation.navigate('Copyright')} /> : null}

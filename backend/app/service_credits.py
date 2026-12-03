@@ -1,0 +1,190 @@
+"""HGV2-22 (vlq #173) · Service credits: prepaid, non-transferable credit for small platform services (owner decision 4).
+
+Credits come only from credit packs (₹10–₹1,000, price_book section "credit_packs") paid through a verified provider
+webhook. 1 credit = 1 paisa, so a ₹5 job post costs 500 credits. They pay for ₹1–₹9 services that are too small to pay
+directly. Never transferable, never cashed out (there is no endpoint for either). The ad wallet (advertisers) stays separate.
+
+Balance = append-only entries (idempotent by `idem`), split into available and reserved:
+  topup    +available            pack paid
+  reserve  −available +reserved  hold for a service that is being set up
+  release  +available −reserved  hold given back (service not created)
+  capture  −reserved             hold spent
+  spend    −available            immediate spend (quote paid with credits)
+  adjust   ±available            staff correction (finance.write; maker-checker "adjustment")
+Every movement takes a row lock on the person's service_credit_accounts row, so two requests can't spend the same credit.
+Limits: balance cap (MAX_BALANCE) so this never works as a stored-value wallet; a frozen account can't spend or top up.
+
+  GET  /me/service-credits                           available, reserved, frozen, recent entries
+  POST /pricing/quotes/{id}/pay-credits              pay a quote with credits → paid service order (provider "credits")
+  GET  /admin/service-credits/{userId}               finance.read
+  POST /admin/service-credits/{userId}/freeze|unfreeze {reason}   finance.write, audited
+  POST /admin/service-credits/{userId}/adjust {amount, reason}    finance.write, audited, second person above the maker-checker limit
+Internal: reserve(), capture(), release() for modules that hold credits while they set something up."""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, Boolean, select, func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from .security import audit, current_user
+from .perms import perm
+
+router = APIRouter()
+MAX_BALANCE = 200_000  # credits (= ₹2,000): two Enterprise packs; above that a top-up is refused
+KINDS = ("topup", "reserve", "release", "capture", "spend", "adjust")
+
+
+class CreditAccount(Base):
+    __tablename__ = "service_credit_accounts"
+    user_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    frozen: Mapped[bool] = mapped_column(Boolean, default=False); freeze_reason: Mapped[str] = mapped_column(String(200), default="")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+class ServiceCreditEntry(Base):
+    __tablename__ = "service_credit_entries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(40), index=True); kind: Mapped[str] = mapped_column(String(8))
+    available: Mapped[int] = mapped_column(Integer, default=0); reserved: Mapped[int] = mapped_column(Integer, default=0)  # deltas
+    ref: Mapped[str] = mapped_column(String(80), default="", index=True); idem: Mapped[str] = mapped_column(String(120), unique=True)
+    note: Mapped[str] = mapped_column(String(200), default=""); by: Mapped[str] = mapped_column(String(120), default="")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
+
+
+def _lock(db: Session, uid: str) -> CreditAccount:
+    a = db.get(CreditAccount, uid, with_for_update=True)
+    if not a:
+        try:
+            with db.begin_nested(): db.add(CreditAccount(user_id=uid)); db.flush()
+        except IntegrityError: pass
+        a = db.get(CreditAccount, uid, with_for_update=True, populate_existing=True)
+    return a
+
+def balance(db: Session, uid: str) -> dict:
+    av, rs = db.execute(select(func.coalesce(func.sum(ServiceCreditEntry.available), 0), func.coalesce(func.sum(ServiceCreditEntry.reserved), 0))
+                        .where(ServiceCreditEntry.user_id == uid)).one()
+    return {"available": int(av), "reserved": int(rs)}
+
+def _entry(db: Session, uid: str, kind: str, idem: str, *, available: int = 0, reserved: int = 0, ref: str = "", note: str = "", by: str = "") -> ServiceCreditEntry | None:
+    if db.scalar(select(ServiceCreditEntry.id).where(ServiceCreditEntry.idem == idem)): return None
+    e = ServiceCreditEntry(user_id=uid, kind=kind, available=available, reserved=reserved, ref=ref[:80], idem=idem[:120], note=note[:200], by=by[:120])
+    try:
+        with db.begin_nested(): db.add(e); db.flush()
+    except IntegrityError: return None
+    return e
+
+def _usable(a: CreditAccount):
+    if a.frozen: raise HTTPException(423, "Service credits on this account are frozen — contact support")
+
+def topup(db: Session, uid: str, amount: int, order_id: str, line: int) -> ServiceCreditEntry | None:
+    """Pack paid (called from the verified-webhook path only). Frozen accounts still receive what they paid for."""
+    _lock(db, uid)
+    return _entry(db, uid, "topup", f"topup:{order_id}:{line}", available=amount, ref=order_id, note="credit pack")
+
+def spend(db: Session, uid: str, amount: int, ref: str, note: str = "") -> ServiceCreditEntry:
+    a = _lock(db, uid); _usable(a)
+    if amount <= 0: raise HTTPException(400, "Nothing to pay")
+    if balance(db, uid)["available"] < amount: raise HTTPException(402, "Not enough service credits — buy a credit pack")
+    e = _entry(db, uid, "spend", f"spend:{ref}", available=-amount, ref=ref, note=note)
+    if not e: raise HTTPException(409, "Already paid")
+    return e
+
+def reserve(db: Session, uid: str, amount: int, ref: str, note: str = "") -> ServiceCreditEntry:
+    a = _lock(db, uid); _usable(a)
+    if amount <= 0: raise HTTPException(400, "Nothing to reserve")
+    if balance(db, uid)["available"] < amount: raise HTTPException(402, "Not enough service credits — buy a credit pack")
+    e = _entry(db, uid, "reserve", f"reserve:{ref}", available=-amount, reserved=amount, ref=ref, note=note)
+    if not e: raise HTTPException(409, "Already reserved")
+    return e
+
+def _held(db: Session, uid: str, ref: str) -> int:
+    r = db.scalar(select(ServiceCreditEntry).where(ServiceCreditEntry.idem == f"reserve:{ref}", ServiceCreditEntry.user_id == uid))
+    done = db.scalar(select(ServiceCreditEntry.id).where(ServiceCreditEntry.idem.in_((f"capture:{ref}", f"release:{ref}"))))
+    return 0 if not r or done else r.reserved
+
+def capture(db: Session, uid: str, ref: str) -> ServiceCreditEntry | None:
+    _lock(db, uid); n = _held(db, uid, ref)
+    return _entry(db, uid, "capture", f"capture:{ref}", reserved=-n, ref=ref) if n else None
+
+def release(db: Session, uid: str, ref: str) -> ServiceCreditEntry | None:
+    _lock(db, uid); n = _held(db, uid, ref)
+    return _entry(db, uid, "release", f"release:{ref}", available=n, reserved=-n, ref=ref) if n else None
+
+def ej(e: ServiceCreditEntry) -> dict:
+    return {"id": e.id, "kind": e.kind, "available": e.available, "reserved": e.reserved, "ref": e.ref, "note": e.note, "at": e.at}
+
+def summary(db: Session, uid: str, admin: bool = False) -> dict:
+    a = db.get(CreditAccount, uid)
+    rows = db.scalars(select(ServiceCreditEntry).where(ServiceCreditEntry.user_id == uid).order_by(ServiceCreditEntry.id.desc()).limit(100))
+    d = {**balance(db, uid), "frozen": bool(a and a.frozen), "max": MAX_BALANCE, "unit": "paise",
+         "note": "Prepaid service credits: non-transferable, no cash-out.", "entries": [ej(e) for e in rows]}
+    if admin: d["freezeReason"] = (a.freeze_reason or None) if a else None
+    return d
+
+
+@router.get("/me/service-credits")
+def my_credits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return summary(db, u.id)
+
+@router.post("/pricing/quotes/{qid}/pay-credits")
+def pay_with_credits(qid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from . import price_book as PB
+    q = db.get(PB.ServiceQuote, qid, with_for_update=True)
+    if not q or q.user_id != u.id: raise HTTPException(404, "Quote not found")
+    if q.order_id: raise HTTPException(409, "This quote already has an order")
+    if q.expires_at < M.now_ms(): raise HTTPException(409, "This quote has expired — get a new one")
+    if q.book_version != PB.ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
+    if any(x["code"].startswith("credit_packs.") for x in q.lines): raise HTTPException(400, "Credit packs are bought with a payment, not with credits")
+    from .money_settled import may_begin; may_begin(db, u.id)   # a paid order is begun: same check as every other way to pay
+    spend(db, u.id, q.total, f"quote:{q.id}", note=", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:200])
+    o = M.Order(user_id=u.id, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider="credits",
+                test_mode=False, status="paid", paid_at=M.now_ms(), note="paid with service credits")
+    db.add(o); db.flush(); q.order_id = o.id
+    db.add_all(PB.OrderLine(order_id=o.id, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"],
+                            refundable=x["refundable"], status="paid") for x in q.lines)
+    audit(db, u.handle, "credits.spend", f"{o.id} {q.total}"); db.commit()
+    return {"orderId": o.id, "status": "paid", "provider": "credits", **balance(db, u.id)}
+
+
+FIN = perm("finance")
+class ReasonIn(BaseModel): reason: str = Field(min_length=3, max_length=200)
+class AdjustIn(BaseModel):
+    amount: int = Field(ge=-MAX_BALANCE, le=MAX_BALANCE); reason: str = Field(min_length=3, max_length=200)
+    key: str = Field(default="", max_length=60)
+
+def _user(db: Session, uid: str) -> M.User:
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "User not found")
+    return u
+
+@router.get("/admin/service-credits/{uid}")
+def admin_get(uid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    _user(db, uid); return summary(db, uid, True)
+
+@router.post("/admin/service-credits/{uid}/adjust")
+def admin_adjust(uid: str, b: AdjustIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+    _user(db, uid)
+    if b.amount == 0: raise HTTPException(400, "Amount can't be zero")
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "adjustment", "credits.adjust", {"uid": uid, **b.model_dump()}, abs(b.amount), f"credits {uid} {b.amount:+} {b.reason}"[:300])): return g
+    return _adjust(db, a, uid, b)
+
+@router.post("/admin/service-credits/{uid}/{action}")
+def admin_freeze(uid: str, action: str, b: ReasonIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+    if action not in ("freeze", "unfreeze"): raise HTTPException(404, "Unknown action")
+    _user(db, uid); acc = _lock(db, uid)
+    acc.frozen, acc.freeze_reason = action == "freeze", b.reason if action == "freeze" else ""
+    audit(db, a.handle, f"credits.{action}", f"{uid} {b.reason}"[:300]); db.commit(); return summary(db, uid, True)
+
+def _adjust(db: Session, a: M.User, uid: str, b: AdjustIn):
+    _lock(db, uid); bal = balance(db, uid)["available"]
+    if bal + b.amount < 0: raise HTTPException(409, "That would make the balance negative")
+    if b.amount > 0 and bal + b.amount > MAX_BALANCE: raise HTTPException(409, "Above the balance cap")
+    e = _entry(db, uid, "adjust", f"adjust:{uid}:{b.key or M.now_ms()}", available=b.amount, note=b.reason, by=a.handle)
+    if not e: raise HTTPException(409, "Already applied")
+    audit(db, a.handle, "credits.adjust", f"{uid} {b.amount:+} {b.reason}"[:300]); db.commit(); return summary(db, uid, True)
+
+def _register():
+    from . import makerchecker as MC
+    MC.register("credits.adjust")(lambda db, p, ap: _adjust(db, ap, p["uid"], AdjustIn(**{k: v for k, v in p.items() if k != "uid"})))
+_register()

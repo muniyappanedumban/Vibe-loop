@@ -3,7 +3,7 @@ steps run in User App Settings → defaults.onboarding.steps.
 
   GET  /onboarding                   the steps to run, the user's progress, the Vibe Quiz, the interest catalogue, privacy presets
   POST /onboarding/quiz              answers → a vibe, suggested interests, and a suggested Feed Dial
-  PUT  /me/interests                 the interests the user picked (≤10); feed "interests" tab + privacy-safe ad targeting
+  PUT  /me/interests                 see interests.py (FSI-2): catalogue managed in admin, separate lists for Glow and Hush
   POST /me/privacy-preset            open | balanced | ghost → sets the Glow and Hush privacy switches in one go
   GET  /onboarding/suggestions       people to follow: matching interests first, then popular creators
   POST /onboarding/follow            follow several people at once (a private account gets a follow request instead)
@@ -25,8 +25,9 @@ from .v2common import user_json, blocked_between, prof
 router = APIRouter()
 
 STEPS = ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"]
-INTERESTS = ["Food", "Travel", "Comedy", "Music", "Art", "Finance", "Tech", "Sports", "Fitness", "Fashion",
-             "Gaming", "Movies", "Books", "Education", "Nature", "Life"]
+from . import interests as _INT  # noqa: E402  FSI-2 catalogue (replaces the hardcoded list)
+router.include_router(_INT.router)
+INTERESTS = _INT.SEED   # the starting list: public pages and ad targeting still read it
 
 # Each option feeds interests and a vibe vote; `pace` sets Feed Dial "hype" and `circle` sets "friends".
 QUIZ = [
@@ -98,7 +99,8 @@ def _preset_of(u: M.User) -> str | None:
 def get_onboarding(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); s = u.social or {}; ob = s.get("onboarding") or {}
     return {"steps": _steps(db, u), "step": ob.get("step"), "done": bool(ob.get("doneAt")), "doneAt": ob.get("doneAt"),
-            "vibe": s.get("vibe"), "interests": s.get("interests") or [], "catalog": INTERESTS, "preset": _preset_of(u),
+            "vibe": s.get("vibe"), "interests": s.get("interests") or [], "catalog": [i["name"] for i in _INT.catalog(db, "glow", "en", u.state or None)],
+            "interestCatalog": _INT.catalog(db, "glow", "en", u.state or None), "interestSettings": _INT.settings(db), "preset": _preset_of(u),
             "quiz": [{"id": q["id"], "q": q["q"], "options": [{"id": o["id"], "label": o["label"]} for o in q["options"]]} for q in QUIZ],
             "presets": [{"id": k, "label": v["label"], "blurb": v["blurb"]} for k, v in PRESETS.items()]}
 
@@ -125,21 +127,7 @@ def quiz(b: QuizIn, u: M.User = Depends(current_user), db: Session = Depends(get
     return {"vibe": vibe, "interests": ints, "feedDial": dial}
 
 
-class InterestsIn(BaseModel):
-    interests: list[str] = Field(max_length=10)
-
-@router.put("/me/interests")
-def put_interests(b: InterestsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .private_account import fresh; fresh(db, u)
-    canon = {i.lower(): i for i in INTERESTS}
-    bad = [i for i in b.interests if i.lower() not in canon]
-    if bad: raise HTTPException(400, f"Unknown interest: {', '.join(bad[:3])}")
-    out = list(dict.fromkeys(canon[i.lower()] for i in b.interests))
-    _social(u, interests=out); db.commit(); return {"interests": out}
-
-@router.get("/me/interests")
-def get_interests(u: M.User = Depends(current_user)):
-    return {"interests": (u.social or {}).get("interests") or [], "catalog": INTERESTS}
+# /me/interests (GET/PUT/DELETE) lives in interests.py (FSI-2): admin catalogue, per-module lists.
 
 
 class PresetIn(BaseModel):

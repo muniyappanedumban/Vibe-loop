@@ -149,6 +149,7 @@ export function HushPrivacy({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.vibe_check_who_gets_in", "Vibe check who gets in")} />
+      <PrivacyExceptionsCard />
       {moodCircleOn && muted.length ? <CCard style={{ marginBottom: 12 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.HushSettings.muted_moods", "Muted Moods ·")} {muted.length}</Text>
         {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
@@ -225,6 +226,7 @@ export function HushNotifications() {
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushNotifications" id="push" index={1} title={$t("app.chat.screens.HushSettings.push_on_this_account_glow_hush", "Push on this account · Glow + Hush")}>
       {fPush ? <PushPrefsCard /> : null}
+      {fPush ? <NotifRulesCard /> : null}
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushNotifications" id="quiet-hours" index={2} title={$t("app.chat.screens.HushSettings.quiet_hours", "Quiet hours")} summary={q.on ? `${q.from}:00–${q.to}:00` : 'Off'}>
       <CCard>
@@ -268,10 +270,11 @@ export function HushChats({ navigation }: any) {
       show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
-  const clearCache = async () => { const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
+  const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.how_hush_looks_behaves", "How Hush looks & behaves")} />
+      <FeedbackPrompt app="hush" />
       {fFade ? <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.default_fade_timer_for_new_chats", "Default fade timer for new chats")}</Text>
         <Chips opts={[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']]} value={s.defaultFadeSec} onPick={v => patch({ defaultFadeSec: v })} />
@@ -295,7 +298,7 @@ export function HushChats({ navigation }: any) {
       <CCard>
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archived_chats", "Archived chats")} sub={`${st.archived} archived`} onPress={() => navigation.navigate('HushArchive')} />
         {fExport ? <CRow icon="share" title={$t("app.chat.screens.HushSettings.export_all_chats", "Export all chats")} sub={$t("app.chat.screens.HushSettings.json_file_encrypted_messages_stay_sealed", "JSON file · encrypted messages stay sealed")} onPress={exportAll} /> : null}
-        <CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_offline_cache", "Clear offline cache")} sub={$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")} onPress={clearCache} />
+        <CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_offline_cache", "Clear offline cache")} sub={`${$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")}${cacheKB != null && catalogOn(itemId(46, 7, 1), 'hush') ? ` · using ${cacheKB >= 1024 ? (cacheKB / 1024).toFixed(1) + ' MB' : cacheKB + ' KB'}` : ''}`} onPress={clearCache} />
       </CCard>
     </CScreen>{toast}</View>
   );
@@ -386,6 +389,7 @@ export function HushStorage({ navigation }: any) {
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chat_settings", "Chat settings")} sub={$t("app.chat.screens.HushSettings.auto_download_cache_export", "Auto-download, cache, export")} onPress={() => navigation.navigate('HushChats')} />
       </CCard>
       <StorageBreakdown navigation={navigation} />
+      <StorageToolsCard />
     </CScreen>
   );
 }

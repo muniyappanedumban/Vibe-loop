@@ -12,6 +12,7 @@ import { dmWith, mayGoPlain } from './sealGate'; import { useChat } from './useC
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { useFeature } from '../lib/config';
+import { unsealedSendBlock } from './sealed/policy';
 
 /** Same keys as backend routes_v6.TEMPLATES (the server owns the final text). */
 const TEMPLATES: [string, string][] = [['love_this', 'Love this! 😍'], ['where', 'Where is this? 📍'], ['same', 'Same here 🙌'], ['congrats', 'Congrats! 🎉'], ['lol', 'Haha 😂'], ['need_this', 'I need this 🔥']];

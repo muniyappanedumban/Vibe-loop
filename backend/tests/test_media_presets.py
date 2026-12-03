@@ -18,7 +18,7 @@ def test_put_validate_and_serve(client, admin):
     r = client.put("/admin/media/presets", json=P, headers=admin); assert r.status_code == 200 and r.json()["configVersion"]
     ids = lambda cfg: [p["id"] for p in cfg["media"]["presets"]]  # noqa: E731
     north = client.get("/app-config?country=XX").json()
-    assert ids(north) == ["no_teens", "chai_glow"]  # sorted by sort then id; disabled + other-zone hidden
+    assert ids(north) == ["no_teens", "chai_glow"]  # sorted by sort then id; disabled + other-zone hidden (no state known → All India, never a region)
     db = SessionLocal(); assert db.query(M.Audit).filter_by(action="media.presets").count() == 1; db.close()
 
 def test_teen_hidden_and_rbac(client, admin):

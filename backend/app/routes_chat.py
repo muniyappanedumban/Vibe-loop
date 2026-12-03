@@ -272,7 +272,7 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
     db.commit(); return conv_json(db, c, u)
 
 # ---------- curated #023: your own chat lists (beside friends / family / work / groups) ----------
-def my_lists(u: M.User) -> list[dict]: return list((u.settings or {}).get("chatLists") or [])
+def my_lists(u: M.User) -> list[dict]: return [x for x in (u.settings or {}).get("chatLists") or [] if x.get("id") and x.get("name")]
 
 class ListIn(BaseModel): name: str = Field(min_length=1, max_length=24)
 
@@ -677,7 +677,7 @@ def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depend
         from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.undoWindowMin", u)) * 60_000: raise HTTPException(409, f"Undo window ({w} min) has passed")
-    m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 @router.post("/messages/{mid}/react")

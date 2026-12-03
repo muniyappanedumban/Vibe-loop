@@ -68,9 +68,15 @@ export function LeadForms() {
 
 function FormBuilder({ done }: { done: () => void }) {
   const [f, setF] = useState({ name: '', purpose: '', template: 'local_service', fields: ['name', 'phone'] as string[], consent: '', retentionDays: 90 });
-  const a = useAction();
+  const [join, setJoin] = useState(''); const a = useAction();
+  // #347: people who answer may tick a separate box to join one of YOUR Hush groups or Towns (admin caps members per group).
+  const places = useLoad(() => Promise.all([
+    api<{ id: string; title?: string; group?: boolean; members?: unknown[] }[]>('/conv').catch(() => []),
+    api<{ id: string; name: string; mine?: boolean; role?: string }[] | { towns: { id: string; name: string }[] }>('/towns').catch(() => []),
+  ]).then(([cs, ts]) => [...cs.filter(c => c.group || (c.members?.length ?? 0) > 2).map(c => ({ v: `group:${c.id}`, label: `Hush group · ${c.title ?? c.id}` })),
+    ...(Array.isArray(ts) ? ts : ts.towns ?? []).map(t => ({ v: `town:${t.id}`, label: `Town · ${t.name}` }))]), []);
   return (
-    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose) } }); done(); }); }}>
+    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const [kind, refId] = join.split(':'); await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose), ...(join ? { join: { kind, refId } } : {}) } }); done(); }); }}>
       <div className="grid2">
         <Field label="Form name" hint="Optional. Left empty, it's named after the purpose."><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} maxLength={80} /></Field>
         <Field label="Template"><select value={f.template} onChange={e => setF({ ...f, template: e.target.value })}>{TEMPLATES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}</select></Field>
@@ -79,6 +85,7 @@ function FormBuilder({ done }: { done: () => void }) {
       <fieldset className="field"><legend className="field__label">Details to ask for (ask only what you need)</legend>
         {STD.map(x => <label key={x} className="check"><input type="checkbox" checked={f.fields.includes(x)} onChange={e => setF({ ...f, fields: e.target.checked ? [...f.fields, x] : f.fields.filter(y => y !== x) })} /> {x}</label>)}</fieldset>
       <Field label="Consent text *" hint="Name your business, the purpose and how long you keep answers."><textarea value={f.consent} onChange={e => setF({ ...f, consent: e.target.value })} required minLength={10} maxLength={500} rows={2} /></Field>
+      <Field label="Let people join a group (optional)" hint="Shown as a separate unticked box. Only groups and Towns you run. Hush and Glow each have an admin member cap."><select value={join} onChange={e => setJoin(e.target.value)}><option value="">No group</option>{(places.data ?? []).map(p => <option key={p.v} value={p.v}>{p.label}</option>)}</select></Field>
       <Field label="Keep answers for (days)"><input type="number" min={7} max={365} value={f.retentionDays} onChange={e => setF({ ...f, retentionDays: Number(e.target.value) || 90 })} /></Field>
       <FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy || !f.fields.length}>{a.busy ? 'Saving…' : 'Create form'}</button>
     </form>
@@ -94,6 +101,8 @@ function FormInbox({ id }: { id: string }) {
       <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
         <button className="btn" onClick={() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`).catch(() => undefined)}>Export CSV</button>
+        <button className="btn" onClick={() => download(`/lead-forms/${id}/export.xlsx`, `lead-form-${id}.xlsx`).catch(e => a.run(async () => { throw missing(e) ? new Error('Excel export arrives with the next server update') : e; }))}>Excel</button>
+        <button className="btn" onClick={() => download(`/lead-forms/${id}/export.pdf`, `lead-form-${id}.pdf`).catch(e => a.run(async () => { throw missing(e) ? new Error('PDF export arrives with the next server update') : e; }))}>PDF</button>
         <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Close this form? People can no longer answer.')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
       {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
       <FormError err={a.err} />

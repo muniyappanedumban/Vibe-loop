@@ -19,6 +19,11 @@ if _first and os.environ.get("PYTEST_XDIST_WORKER"):
 from fastapi.testclient import TestClient
 from app import seed
 from app.main import app
+# Tests never reach the real Expo. Sends run on a background pool, so a push that a test doesn't stub went out for real, and Expo answers
+# "DeviceNotRegistered" for the made-up tokens, which makes push.py delete them in the middle of a test (test_push_session::test_theft failed so in CI,
+# depending on timing). Here every unstubbed send fails at once, as on a machine without a network. Tests that stub httpx.post are unchanged.
+from app import push as _push
+_push.EXPO_URL = _push.RECEIPT_URL = "http://127.0.0.1:9/no-expo-in-tests"
 
 @pytest.fixture()
 def client():
@@ -38,7 +43,10 @@ def _ads_manager_on(request, monkeypatch):
     OFF default (vibeloop6's review)."""
     f = getattr(request.module, "__file__", "") or ""
     if f not in _ADS_MODULES:
-        _ADS_MODULES[f] = (not f.endswith("test_r67_ads_master.py")) and "/business/" in open(f, encoding="utf-8").read()
+        src = open(f, encoding="utf-8").read()
+        # also modules that reach /business/ only through a helper of these files (develop's hiring/enquiry/buzz/marketplace tests, 2 Dec merge)
+        helpers = ("tests.test_hiring import", "tests.test_org import", "tests.test_adworks import", "tests.test_ad_zones import")
+        _ADS_MODULES[f] = (not f.endswith("test_r67_ads_master.py")) and ("/business/" in src or any(h in src for h in helpers))
     if _ADS_MODULES[f]:
         from app.config_resolver import BASE
         monkeypatch.setitem(BASE["features"], "adsManager", True)

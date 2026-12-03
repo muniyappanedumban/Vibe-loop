@@ -7,7 +7,8 @@ import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
 import { useFeature } from '../../lib/config';
 import { Alert, Platform } from 'react-native';
-import { CScreen, CHeader, CCard, CRow, CSegmented, ct, when } from '../ui';
+import { CScreen, CHeader, CCard, CRow, CSegmented, CInput, ct, when } from '../ui';
+import { useCatalogOn, itemId } from '../../lib/catalog10k';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { chat } from '../useChat';
@@ -23,12 +24,17 @@ function ChatMediaScreen({ route, navigation }: any) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
   const load = (before?: number | null) => { setBusy(true); setErr(null);
     chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? 'Could not load')).finally(() => setBusy(false)); };
-  useEffect(() => { setItems([]); load(null); }, [kind, id]);
+  useEffect(() => { setItems([]); setQ(''); load(null); }, [kind, id]);
+  // CAT10K M052.A05: filter the loaded files by name (links by address). Loads more pages as you scroll, as before.
+  const findOn = useCatalogOn(itemId(52, 5, 1), 'hush'); const [q, setQ] = useState('');
+  const k = q.trim().toLowerCase();
+  const shown = !k ? items : items.filter(x => kind === 'files' ? String(x.attachment?.name ?? '').toLowerCase().includes(k) : (x.links ?? []).some((l: string) => l.toLowerCase().includes(k)));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.ChatMedia.media_files_links", "Media, files & links")} sub={title} />
       <CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} />
       {err ? <Text style={ct.small}>{err}</Text> : null}
+      {findOn && kind !== 'media' ? <CInput placeholder={kind === 'files' ? 'Find a file by name' : 'Find a link'} value={q} onChangeText={setQ} accessibilityLabel={kind === 'files' ? 'Find a file by name' : 'Find a link'} /> : null}
       {kind === 'media' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {items.map(x => { const a = x.attachment ?? {}; const vid = a.kind === 'video' || String(a.mime ?? '').startsWith('video/'); return (
@@ -39,10 +45,10 @@ function ChatMediaScreen({ route, navigation }: any) {
         </View>
       ) : (
         <CCard>
-          {items.map(x => kind === 'files'
+          {shown.map(x => kind === 'files'
             ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => x.attachment?.url && Linking.openURL(absUrl(x.attachment.url)).catch(() => {})} />
             : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => openLinkSafely(l)} />))}
-          {!items.length && !busy ? <Text style={ct.small}>{$t("app.chat.screens.ChatMedia.nothing_here_yet", "Nothing here yet.")}</Text> : null}
+          {!shown.length && !busy ? <Text style={ct.small}>{k ? `Nothing matches “${q.trim()}” in what's loaded${next ? ' — tap Load older to look further back' : ''}.` : $t("app.chat.screens.ChatMedia.nothing_here_yet", "Nothing here yet.")}</Text> : null}
         </CCard>)}
       {kind === 'media' && !items.length && !busy ? <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.ChatMedia.photos_and_videos_you_share_in_this_chat", "Photos and videos you share in this chat show up here.")}</Text> : null}
       {busy ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{[0, 1, 2].map(k => <Skeleton key={k} w="32.5%" h={110} r={10} />)}</View> : next ? <Pressable onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.ChatMedia.load_older", "Load older")}</Text></Pressable> : null}

@@ -29,6 +29,7 @@ from .security import current_user, audit
 from .perms import perm
 
 from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
+from . import ad_targeting as AT  # noqa: E402  EM-16 extra targeting
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
 router.include_router(ZN.router)
@@ -66,7 +67,14 @@ def never_gambling(c) -> None:
     """R127 (owner): never allowed and no staff override. Asked at every step, so a campaign saved before the rule stops there too."""
     if prohibited((c.targeting or {}).get("category")): raise HTTPException(400, NO_GAMBLING)
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
-                   "placements": ["feed", "explore"], "requireVerified": True, "personalization": False}   # R32: admin-only, OFF
+                   "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
+                   "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False}}
+
+
+def hush_on(pol: dict, place: str) -> bool:
+    """Is this Hush placement open? Both admin controls stay OFF by default: the place is in the policy's placements (owner R26,
+    1 Dec), or the Hush master switch AND that placement's own switch are on (owner 28 Nov, OWNER_DECISION_HUSH_ADS)."""
+    return place in (pol.get("placements") or []) or (bool(pol.get("hushAds")) and bool((pol.get("hushPlacements") or {}).get(place)))
 
 
 def _stored_policy(db: Session) -> dict:
@@ -354,6 +362,8 @@ def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Ca
 
 @router.post("/business/campaigns")
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_money import gate
+    gate(db, u, "ads")  # A13: the money "ads" switch is enforced on every advertiser write
     a = my_adv(db, u); validate_campaign(db, a, b)
     t = ZN.clean(dict(b.targeting or {}))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
@@ -487,6 +497,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         d = km_between(at, (r["lat"], r["lng"]))
         if d > r["km"] or d < float(r.get("minKm") or 0): return False   # ring (annulus) when minKm > 0
     if (g := t.get("polygon")) and (not at or not in_polygon(at, g["points"])): return False
+    if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # EM-16 language / city / version / hours
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
@@ -572,6 +583,10 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     from .reach_stop import stopped
     if stopped(db): return None      # also one that started in the same moment as the stop
     now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol)
+    if place in AU.HUSH_PLACEMENTS:
+        from .adult import is_known_adult
+        if not hush_on(pol, place): return None
+        if not is_known_adult(u): return None  # Hush ads: known adults only
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []
@@ -632,7 +647,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         if not has_imp(): CR.record_invalid(db, cid, u.id, "no_impression", now); return {"counted": False, "reason": "no impression"}
         if b.type == "complete" and not db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "view")):
             CR.record_invalid(db, cid, u.id, "no_view", now); return {"counted": False, "reason": "no view"}
-        key = f"{'o' if b.type == 'complete' else b.type[0]}:{cid}:{u.id}:{day(now)}"
+        key = f"{ {'complete': 'o', 'skip': 'k'}.get(b.type, b.type[0])}:{cid}:{u.id}:{day(now)}"  # skip ≠ 's' (store visits use s:)
     if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); CR.record_invalid(db, cid, u.id, "duplicate", now); return {"counted": False, "reason": "duplicate"}
     bid = AU.bid_of(db, c)
     billing = tok["t"]
@@ -654,6 +669,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         return {"counted": False, "reason": "duplicate"}
     if b.type == "impression": c.impressions += 1
     elif b.type == "click": c.clicks += 1
+    _count_place(db, cid, tok.get("pl") or "feed", b.type, cost)
     if cost:
         c.spent += cost
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
@@ -662,6 +678,41 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         if c.spent >= c.budget: c.status = "completed"
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
+
+PLACE_SHARDS = 8
+
+
+def _count_place(db: Session, cid: str, place: str, kind: str, cost: int):
+    """Per-placement delivery + billing (Glow and each Hush placement reported separately). KV ads/place:<campaign>."""
+    import random
+    key = f"{cid}:{random.randrange(PLACE_SHARDS)}"  # sharded: concurrent events rarely touch the same row
+    r = db.get(M.KV, ("adplace", key), with_for_update=True); v = {k: dict(x) for k, x in ((r.value if r else None) or {}).items()}
+    row = v.setdefault(place, {}); row[kind] = row.get(kind, 0) + 1; row["cost"] = row.get("cost", 0) + cost
+    if r: r.value = v
+    else:
+        try:
+            with db.begin_nested(): db.add(M.KV(ns="adplace", key=key, value=v)); db.flush()
+        except IntegrityError:  # another event created this shard first: add to it
+            r = db.get(M.KV, ("adplace", key), with_for_update=True, populate_existing=True); w = {k: dict(x) for k, x in (r.value or {}).items()}
+            row = w.setdefault(place, {}); row[kind] = row.get(kind, 0) + 1; row["cost"] = row.get("cost", 0) + cost; r.value = w
+
+
+@router.get("/business/campaigns/{cid}/placements")
+def placement_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid); adv = db.get(A.Advertiser, c.advertiser_id) if c else None
+    if not c or not adv or adv.owner_id != u.id: raise HTTPException(404, "Campaign not found")
+    tot: dict = {}
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "adplace", M.KV.key.like(f"{cid}:%"))):
+        for pl, x in (r.value or {}).items():
+            t = tot.setdefault(pl, {})
+            for k, n in x.items(): t[k] = t.get(k, 0) + n
+    out = []
+    for pl, x in sorted(tot.items()):
+        imp = x.get("impression", 0); clk = x.get("click", 0)
+        out.append({"placement": pl, "app": "hush" if pl.startswith("hush_") else "glow", "impressions": imp, "clicks": clk, "views": x.get("view", 0),
+                    "spent": x.get("cost", 0), "ctr": round(clk / imp, 4) if imp else None})
+    return {"placements": out, "note": "Each placement is billed and reported separately; None = no impressions yet."}
+
 
 class BidIn(BaseModel):
     bidType: Literal["cpm", "cpc", "cpv", "cpl", "cpi", "cpd"]
@@ -704,6 +755,8 @@ def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return 
 @router.put("/admin/ads/policy")
 def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     p = _stored_policy(db); live = policy(db)["fromPriceBook"]
+    b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]; changes: dict = {}
+    if ({"hushAds", "hushPlacements"} & set(b)) and len(reason) < 5: raise HTTPException(400, "Changing Hush ad switches needs a reason (≥ 5 characters)")
     if b.get("usePriceBook") is True and not p.get("usePriceBook"):   # it changes what advertisers pay: a second person; switching OFF never waits
         from . import makerchecker as MC
         if (g := MC.gate(db, a, "policy", "ads.policy", b, 0, "Ads Manager starts using price book rates", always=True)): return g
@@ -735,9 +788,16 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             from . import ad_pricing as _AP; v = _AP.check(k, v)
         elif k in ("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
+        elif k == "hushAds":
+            if not isinstance(v, bool): raise HTTPException(400, "hushAds must be true/false")
+        elif k == "hushPlacements":
+            from .ads_auction import HUSH_PLACEMENTS as _HP
+            if not isinstance(v, dict) or set(v) - set(_HP) or any(not isinstance(x, bool) for x in v.values()): raise HTTPException(400, f"hushPlacements: {', '.join(_HP)} → true/false")
+            v = {**p.get("hushPlacements", {}), **v}
         else: raise HTTPException(400, f"Unknown setting: {k}")
-        p[k] = v
-    db.merge(M.KV(ns="ads", key="policy", value=p)); audit(db, a.handle, "ads.policy", str(p)); db.commit(); return p
+        changes[k] = (p.get(k), v); p[k] = v
+    db.merge(M.KV(ns="ads", key="policy", value=p))
+    audit(db, a.handle, "ads.policy", (f"{reason} · " if reason else "") + "; ".join(f"{k}: {o} → {n}" for k, (o, n) in changes.items())[:900]); db.commit(); return p
 
 @router.get("/admin/advertisers")
 def list_advertisers(status: str | None = None, type: str | None = Query(default=None, pattern="^(normal|professional)$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -874,6 +934,12 @@ def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     if not db.get(A.Campaign, cid): raise HTTPException(404, "Ad not found")
     soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
     ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid][-499:] + [cid]; soc["adPrefs"] = ap; u.social = soc
+    # §16 dismiss metric: counted once per person per campaign, only after a real impression; never charged
+    seen = db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression"))
+    if seen and not db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == f"x:{cid}:{u.id}")):
+        try:
+            with db.begin_nested(): db.add(A.AdEvent(campaign_id=cid, user_id=u.id, kind="dismiss", dedupe=f"x:{cid}:{u.id}", cost=0, day=day(M.now_ms()))); db.flush()
+        except IntegrityError: pass
     db.commit(); return {"ok": True, "hidden": len(ap["hidden"])}
 
 @router.delete("/ads/{cid}/hide")

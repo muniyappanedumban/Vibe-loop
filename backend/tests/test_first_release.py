@@ -88,7 +88,7 @@ def test_the_same_ad_shows_without_the_release(client, riya, monkeypatch):
 @pytest.mark.parametrize("env,off", [("NO_PAYMENTS", lambda c: [c["features"].get(k) for k in F.MONEY]), ("NO_HEALTH", lambda c: [c["addons"]["hush"][k] for k in F.HEALTH]), ("NO_LIFEREEL", lambda c: [c["features"]["lifeReel"]])])
 def test_the_resolved_config_says_off_for_everybody_and_the_cache_isnt_changed(client, admin, monkeypatch, env, off):
     from app import config_resolver as R
-    assert client.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "subscriptions": True, "ads": True}, headers=admin).status_code == 200
+    assert client.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "subscriptions": True, "ads": True, "reason": "test setup"}, headers=admin).status_code == 200
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); monkeypatch.delenv(env, raising=False); assert any(off(R.resolve(db, u)))
         monkeypatch.setenv(env, "1")

@@ -130,9 +130,11 @@ export function CNotReady({ what, why, featureKey }: { what: string; why: string
   return <View style={s.nr}><ChatIcon name="clock" size={18} color="#C98A00" /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{what} — not ready yet</Text><Text style={ct.small}>{why}</Text>{remark ? <Text style={[ct.small, { color: CC.ink, marginTop: 4 }]}>{remark}</Text> : null}</View></View>;
 }
 export function useCToast() {
-  const [t, setT] = React.useState<{ m: string; err?: boolean } | null>(null);
-  const show = (m: string, err?: boolean) => { setT({ m, err }); setTimeout(() => setT(null), 2600); };
-  const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }]}><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={t.err ? '#fff' : CC.sun} /><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t.m}</Text></View> : null;
+  const [t, setT] = React.useState<{ m: string; err?: boolean; undo?: () => void } | null>(null); const tm = React.useRef<any>(null);
+  /** EM-14-017 Vibe Undo: pass `undo` to offer a 5-second Undo button. */
+  const show = (m: string, err?: boolean, undo?: () => void) => { clearTimeout(tm.current); setT({ m, err, undo }); tm.current = setTimeout(() => setT(null), undo ? 5000 : 2600); };
+  const toast = t ? <View style={[s.toast, { backgroundColor: t.err ? CC.coral : CC.ink }]} accessibilityLiveRegion="polite"><ChatIcon name={t.err ? 'close' : 'check'} size={16} color={t.err ? '#fff' : CC.sun} /><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t.m}</Text>
+    {t.undo ? <Text onPress={() => { const u = t.undo; clearTimeout(tm.current); setT(null); u?.(); }} accessibilityRole="button" style={{ color: CC.sun, fontWeight: '800', paddingHorizontal: 8 }}>Undo</Text> : null}</View> : null;
   return { toast, show };
 }
 /** v6 pill segmented control for Hush (grey-sea track, white raised selection). */

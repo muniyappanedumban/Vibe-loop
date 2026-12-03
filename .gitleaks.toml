@@ -9,6 +9,15 @@ paths = [
   '''backend/tests/test_keys\.py''',
   '''backend/tests/test_plugs_all_keys\.py''',
   '''backend/tests/test_v3\.py''',
+  # Fake idempotency keys ('pay_fedcba9876543210') in the checkout state-machine tests (task/checkout-logic-dendo-80).
+  '''mobile/test/checkout\.test\.ts''',
+  # Motion catalogue (R72, Krishna35250 merge): animation place names like "glow.live_badge_discover" in "key" fields, not secrets (owner approved 2 Dec 2026).
+  '''backend/app/data/motion_catalogue\.json''',
+  '''mobile/src/lib/motionCatalogue\.json''',
+  # motionKey="glow.…" props naming those same animation places (owner approved 2 Dec 2026).
+  '''mobile/src/screens/LiveLane\.tsx''',
+  # Deliberately planted fake secrets ("whsecPLANTo5qq") that the test proves never reach the logs (owner approved 2 Dec 2026).
+  '''backend/tests/test_o5_no_secrets_in_logs\.py''',
   # Firebase Android client config: its API key is a public app identifier by design (Google: "not a secret").
   # It must be restricted to package app.vibeloop.mobile in Google Cloud Console (owner action).
   '''mobile/google-services\.json''',

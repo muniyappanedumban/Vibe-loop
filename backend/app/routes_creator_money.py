@@ -318,6 +318,8 @@ def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: S
     gate(db, u, "tips"); c = _creator(db, cid, u)
     if c.id == u.id: raise HTTPException(400, "You can't book yourself")
     if paused(db, cid): raise HTTPException(409, "This creator has paused paid features")
+    from . import monetize_eligibility as _ME  # EM-13-115: a coach must be allowed to earn (teen / suspended → never)
+    if not _ME.eligible(db, c): raise HTTPException(409, "This creator can't take paid bookings yet")
     r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)
     slots = list(r.value) if r else []
     s = next((x for x in slots if x["id"] == sid), None)

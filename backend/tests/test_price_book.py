@@ -22,13 +22,17 @@ def _pay(client, r):
     client.post(r["payUrl"][r["payUrl"].index("/sandbox/"):], data={"result": "paid"})
 
 
-def test_appendix_b_seeded_active(client, riya):
+def test_appendix_b_seeded_active(client, riya, admin):
     r = client.get("/pricing").json()
     codes = {i["code"]: i for i in r["items"]}
+    every = {i["code"]: i for i in client.get("/admin/prices", headers=admin).json()["items"]}
     live = [x for x in PB.SEED if PB.status_of(x[0], PB.code_of(x[0], x[2])) == "approved"]
-    assert len(codes) == len(live) and r["gstInclusive"] and r["minDirect"] == 1000
+    assert len(every) == len(PB.SEED) and len(codes) == len(live) and r["gstInclusive"] and r["minDirect"] == 1000
+    # only the approved amounts are live (owner spec 28 Nov, develop's tests/test_pricing_policy.py); the rest exist as disabled sandbox SKUs
+    assert set(codes) == {c for c, i in every.items() if i["active"]} and set(codes) < set(every)
     assert codes["jobs.individual_job_posting"]["price"] == 500
     assert codes["verification.company_verification_review"]["price"] == 4900 and codes["verification.company_verification_review"]["refundable"]
+    assert every["company_installs.target_1000000_installations"]["price"] == 999900 and not every["company_installs.target_1000000_installations"]["active"]
     assert not any(c.split(".")[0] in PB.HISTORICAL for c in codes)  # §12 historical lines never sold
     assert codes["leads.valid_lead_response"]["price"] == 100 and codes["company_jobs.bulk_recruitment_campaign_setup"]["price"] == 900
     assert [i["price"] for i in r["items"] if i["section"] == "credit_packs"] == [1000, 2500, 5000, 10000, 25000, 50000, 100000]

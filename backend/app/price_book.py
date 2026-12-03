@@ -1,11 +1,12 @@
 """HGV2-07 (vlq #157) · Price book, server quote, order lines, confirm step, receipts.
 
-Prices are the owner's Appendix B launch prices (spec .coord/OWNER_SPEC_HUSH_GLOW_V2.md §3–§17), loaded ACTIVE on first use
-(owner decision relayed 27 Nov: launch prices live, admin-editable). Amounts are paise, GST-inclusive (same rule as gst.py).
+Prices are the owner's Appendix B launch prices (spec .coord/OWNER_SPEC_HUSH_GLOW_V2.md §3–§17), loaded on first use
+(owner decision relayed 27 Nov: launch prices live, admin-editable) — only those inside the approved live ranges (check_live, owner spec 28 Nov);
+the rest are seeded OFF as sandbox SKUs. Amounts are paise, GST-inclusive (same rule as gst.py).
 "Target" install counts are targets, not guarantees (owner decision) — the label says so. The ₹49 verification review is
 refundable (owner decision).
 
-Admin (finance perm, audited):
+Admin (pricing perm — drafts need pricing.write, publish/rollback pricing.approve — audited):
   GET  /admin/prices                          every item: live values + any unpublished draft, book version
   PUT  /admin/prices/{code}                   save a DRAFT {price?, active?, name?} — nothing changes for users yet
   DELETE /admin/prices/{code}/draft           drop the draft
@@ -30,7 +31,9 @@ from .security import audit, current_user
 from .perms import perm
 
 router = APIRouter()
-FIN = perm("pricing")  # §9 finance roles: finance_viewer/pricing_editor/finance_approver
+from . import service_credits as _SC  # noqa: E402  #173 credits (pay small services, packs top up)
+router.include_router(_SC.router)
+FIN = perm("pricing")  # §9 finance roles: finance_viewer/pricing_editor/finance_approver (drafts pricing.write, approving pricing.approve)
 QUOTE_TTL = 30 * 60_000
 MAX_QTY = 100
 MIN_DIRECT = 1000  # paise: the smallest amount paid directly (₹10 = the smallest credit pack)
@@ -172,6 +175,13 @@ NOTE = {"downloads": "One photo or video, no watermark. The creator chooses whet
         "company_jobs": "Media budget, if any, is separate", "company_meetings": "Candidates never pay an interview fee", "verification": "Refunded if no review is carried out; paying does not guarantee approval",
         "credit_packs": "Prepaid service credits: non-transferable, no cash-out"}
 
+def _seed_live(section: str, code: str, price: int) -> bool:
+    """Only approved prices are live (owner India pricing spec 28 Nov, vlq #323): a seeded line starts ON only if check_live would let it
+    go live (approved status, inside the approved range / the owner-approved amount). Everything else is seeded OFF as a sandbox SKU;
+    publishing it as active is refused (409) and a rollback can't switch it back on (_rollback_plan)."""
+    try: check_live(section, code, price, True); return True
+    except HTTPException: return False
+
 def code_of(section: str, name: str) -> str: return TRUST_NAMES[name] if section == "trust" and name in TRUST_NAMES else f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
 
 
@@ -240,7 +250,8 @@ def ensure(db: Session) -> int:
     items = []
     for n, (s, aud, name, rupees, ref) in enumerate(SEED):
         c = code_of(s, name)
-        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref, active=status_of(s, c) == "approved", order_no=n))
+        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref,
+                                                     active=_seed_live(s, c, rupees * 100), order_no=n))
     db.add_all(items); db.flush()
     db.add(PriceBookVersion(version=1, snapshot=_snap(db.scalars(select(PriceItem))), note="Appendix B launch prices", by="system")); db.flush()
     return 1
@@ -558,7 +569,8 @@ def _gst(db: Session, total: int) -> dict:
 def qj(db: Session, q: ServiceQuote) -> dict:
     return {"id": q.id, "bookVersion": q.book_version, "lines": q.lines, "subtotal": q.subtotal, "discount": q.discount, "gst": _gst(db, q.total),
             "total": q.total, "expiresAt": q.expires_at, "orderId": q.order_id, "payDirect": q.total >= MIN_DIRECT,
-            "message": None if q.total >= MIN_DIRECT else "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)."}
+            "payWithCredits": not any(x["code"].startswith("credit_packs.") for x in q.lines),
+            "message": None if q.total >= MIN_DIRECT else "Amounts under ₹10 are paid with service credits (POST /pricing/quotes/{id}/pay-credits) — buy a credit pack (from ₹10) if you have none."}
 
 @router.post("/pricing/quote")
 def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -586,6 +598,10 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
             x["amount"], x["slab"] = r["total"], {"type": r["type"], "lines": r["lines"]}  # frozen into the quote
         else: x["amount"] = x["unitPrice"] * x["qty"]
     sub = sum(x["amount"] for x in lines.values())
+    packs = sum(x["amount"] for x in lines.values() if x["code"].startswith("credit_packs."))
+    if packs:
+        from . import service_credits as SC
+        if SC.balance(db, u.id)["available"] + packs > SC.MAX_BALANCE: raise HTTPException(400, f"Service credits are capped at ₹{SC.MAX_BALANCE // 100:,} — use some first")
     q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
     db.add(q); db.commit(); return qj(db, q)
 
@@ -780,12 +796,13 @@ def _new_version(db: Session, a: M.User, note: str) -> int:
     db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note=note[:300], by=a.handle)); return v
 
 @router.post("/admin/prices/publish")
-def publish(b: PublishIn, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
+def publish(b: PublishIn, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):   # asks; the approver needs pricing.approve (may_approve_prices)
     ensure(db)
     drafts = db.scalars(select(PriceItem).where(PriceItem.draft.is_not(None))).all()
     drafts = [i for i in drafts if i.draft]
     if not drafts: raise HTTPException(409, "No drafts to publish")
     from . import makerchecker as MC
+    # only approved amounts may go live (owner spec 28 Nov): an active draft outside the approved ranges / status is refused (409)
     for i in drafts: check_live(i.section, i.code, i.draft.get("price", i.price), i.draft.get("active", i.active), i.draft["slab"] if "slab" in i.draft else slab_of(db, i.code))
     # Owner, 29 Nov: publishing base prices always needs a second person, the owner included. Asking changes nothing live and keeps every draft.
     if not MC._executing.get(): _one_pending(db)
@@ -818,7 +835,7 @@ def rollback(b: RollbackIn, a: M.User = Depends(perm("pricing.approve")), db: Se
     if (g := MC.gate(db, a, "policy", "prices.rollback", {**b.model_dump(), "from": _book_version(db), "seen": _seen_drafts(db, [i for i in db.scalars(select(PriceItem)) if i.draft]), "plan": _rollback_plan(db, x), "book": _book(db)}, 0, f"roll prices back to v{b.version}", always=True)): return g
     plan = _rollback_plan(db, x)
     for i in db.scalars(select(PriceItem)):
-        if (p := plan.get(i.code)):
+        if (p := plan.get(i.code)):   # _rollback_plan ran check_live: a line no longer allowed comes back OFF (never reactivated)
             i.price, i.active, i.name = p["to"]["price"], p["to"]["active"], p["to"]["name"]
             if p["to"]["slab"] != p["live"]["slab"]: _set_slab(db, i.code, p["to"]["slab"])
         _clear_authors(db, i.code); i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()

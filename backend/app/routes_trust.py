@@ -119,7 +119,7 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
                 ("upload_sessions", "owner_id"), ("message_receipts", "user_id"), ("collections", "owner_id"), ("auth_sessions", "user_id"),
                 ("recovery_codes", "user_id"), ("comments", "by"), ("sparks", "author_id"), ("reviews", "author_id"),
                 # analytics + account history: purge keeps an anonymised users row, so FK cascades never fire — list them here
-                ("active_days", "user_id"), ("post_views", "viewer_id"), ("usage_days", "user_id"), ("search_history", "user_id"), ("content_prefs", "user_id"),
+                ("active_days", "user_id"), ("post_views", "viewer_id"), ("usage_days", "user_id"), ("search_history", "user_id"), ("content_prefs", "user_id"), ("search_feedback", "user_id"), ("user_interests", "user_id"),
                 ("security_events", "user_id"), ("status_views", "viewer_id"), ("wellbeing_prefs", "user_id"),
                 ("hush_channel_reactions", "user_id"), ("hush_channel_subs", "user_id"), ("hush_channels", "owner_id")]  # owned channels: posts/subs cascade
 
@@ -141,7 +141,10 @@ PURGE_KEEP = {
     "approval_tokens": "security audit of signed approvals",
 }
 # Columns without a foreign key that still hold a user id (erased by name).
-PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id")]
+PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
+               ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
+               ("marketplace_applications", "creator_id"),  # #180 pitches are personal; the payment order is kept
+               ]
 
 def _user_fk_columns() -> list[tuple[str, str]]:
     from .db import Base
@@ -158,15 +161,24 @@ EXPORT_SKIP_TABLES = {"posts", "comments", "media_files", "security_events", "au
 EXPORT_SECRET_COLS = ("hash", "_enc", "secret", "token", "password", "public_key", "sig", "otp")
 EXPORT_ROW_LIMIT = 1000
 
+# Rows that are the person's own but hold their id without a foreign key (export_tables covers foreign-key tables only):
+# table -> (user-id column, the columns they get). The other party's id/handle is never given.
+EXPORT_EXTRA = {"product_access": ("user_id", "product_id mode at"),            # HGV2-23 paid files: your opens / downloads
+                "product_revocations": ("user_id", "product_id reason at"),     # HGV2-23: access removed from you, and why
+                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at")}  # #180 your pitches
+
 def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
     """(rows by table, what is missing). export_tables says what each side of a row may have; a table it doesn't know is left out and named."""
     from sqlalchemy import select as _select
     from .db import Base
     from . import export_tables as X
     out: dict = {}; missing: list = []
-    for name, col in _user_fk_columns():
+    extra = [(n, c, cols.split()) for n, (c, cols) in EXPORT_EXTRA.items()]
+    for name, col, given in [*((n, c, None) for n, c in _user_fk_columns()), *extra]:
         if name in EXPORT_SKIP_TABLES or name == "users": continue
-        table = Base.metadata.tables[name]; cols = X.columns(table, col)
+        table = Base.metadata.tables.get(name)
+        if table is None: missing.append(name); continue
+        cols = X.columns(table, col) if given is None else [c for c in given if c in table.c]
         if cols is None: missing.append(name); continue
         if not cols: continue
         sp = db.begin_nested()
@@ -320,7 +332,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             chats = _H.collect_chats(u, db, own_only); sp.commit()
             audit(db, by, "hush.export", str(len(chats)) if by == u.handle else f"user {u.id}: {len(chats)} chats, own messages only")
         except Exception as e: sp.rollback(); incomplete.append("chats"); log.warning("export: chats missing (%s)", type(e).__name__)
-    settings = {k: v for k, v in st(u).items() if not k.startswith("totp")}
+    settings = {k: v for k, v in st(u).items() if not k.startswith("totp") and k != "privateChats"}  # privateChats holds PIN/recovery/unlock-token hashes (CAT10K M028)
     if (gc := _gc(u, db)):  # export the consent record, not the one-time code material
         settings["guardianConsent"] = {k: v for k, v in gc.items() if k not in ("codeHash", "codeExp", "tries", "sends")}
     from sqlalchemy import text as _sql
@@ -332,6 +344,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "usageMinutes": raw('SELECT day, minutes FROM usage_days WHERE user_id = :u ORDER BY day DESC LIMIT 400', u=u.id),
                 "searchHistory": raw('SELECT module, q, at FROM search_history WHERE user_id = :u ORDER BY at DESC', u=u.id),
                 "contentPreferences": raw('SELECT module, kind, target_type AS "targetType", target, scope, reason, until, at FROM content_prefs WHERE user_id = :u ORDER BY at DESC', u=u.id),
+                "interests": raw('SELECT module, interest_id AS "interest", level, until, at FROM user_interests WHERE user_id = :u', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
