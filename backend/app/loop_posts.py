@@ -18,11 +18,13 @@ from . import models as M
 from .db import Base, get_db
 from .feature_center import PLATFORM_OK, limit, may
 from .loop_modules import GLOW_ONLY, KINDS, MODULES, POST_MODULES, POST_TYPES, QUOTES, TALKS, VOTES
-from .loop_sessions import STAFF, StaffIn, adult, done, hidden
+from .loop_sessions import StaffIn, adult, done, hidden
 from .ratelimit import write_limit
+from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["loop-posts"])
+STAFF = perm("moderation")
 PLATFORM_OK.update(POST_MODULES)
 DAY, OPEN_MAX, REPLIES_MAX = 86_400_000, 10, 200
 VOTES_SHOWN = 3      # fewer votes would say whose they are
