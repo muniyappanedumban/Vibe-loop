@@ -705,6 +705,7 @@ class IncidentPatch(BaseModel):
 def update_incident(iid: str, b: IncidentPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     i = db.get(M.Incident, iid)
     if not i: raise HTTPException(404, "No such incident")
+    if i.kind == "data_breach" and b.status: raise HTTPException(409, "A personal-data breach is closed on the Personal-Data Breaches page")      # the Board and the people first
     parts = []
     if b.status and b.status != i.status: parts.append(f"status → {b.status}"); i.status = b.status; i.resolved_at = M.now_ms() if b.status == "resolved" else None
     if b.severity and b.severity != i.severity: parts.append(f"severity → {b.severity}"); i.severity = b.severity

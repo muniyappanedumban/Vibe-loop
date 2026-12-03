@@ -52,6 +52,7 @@ class BreachIn(BaseModel):
 @router.post("/admin/privacy/breaches")
 def open_breach(b: BreachIn, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
     i = M.Incident(severity="critical", kind="data_breach", title=b.title.strip(), detail=b.detail, status="investigating")
+    b.userIds = list(dict.fromkeys(b.userIds))      # nobody gets the notice twice
     db.add(i); db.flush(); _tl(i, a.handle, "breach opened")
     db.merge(M.KV(ns="breach", key=i.id, value={"discoveredAt": b.discoveredAt or M.now_ms(), "dataTypes": [x[:40] for x in b.dataTypes],
                                                "usersAffected": max(b.usersAffected, len(b.userIds)), "userIds": b.userIds}))
@@ -75,12 +76,13 @@ def _get(db, iid) -> M.Incident:
 
 @router.patch("/admin/privacy/breaches/{iid}")
 def patch(iid: str, b: BreachPatch, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
-    i = _get(db, iid); row = kv_lock(db, "breach", iid); m = dict(row.value or {}); ch = b.model_dump(exclude_none=True)
+    i = _get(db, iid); row = kv_lock(db, "breach", iid); db.refresh(i); m = dict(row.value or {}); ch = b.model_dump(exclude_none=True)
     if more := ch.pop("addUserIds", None):
         have = m.get("userIds") or []; m["sentTo"] = told(m)      # new people only at the end: "sentTo" counts from the start
         m["userIds"] = have + sorted(set(more) - set(have)); m["usersAffected"] = max(m.get("usersAffected") or 0, len(m["userIds"]))
         if len(m["userIds"]) > 100_000: raise HTTPException(400, "At most 100,000 people per breach")
     if ch.get("status") == "resolved" and not (m.get("boardNotifiedAt") or ch.get("boardNotifiedAt")): raise HTTPException(400, "Record the Board notice before resolving")
+    if ch.get("status") == "resolved" and len(m.get("userIds") or []) > told(m): raise HTTPException(400, "Tell the affected people before resolving")
     st = ch.pop("status", None)
     m.update(ch); row.value = m; ch |= {"addUserIds": 1} if more else {}
     if st: i.status = st; i.resolved_at = M.now_ms() if st == "resolved" else None
@@ -91,13 +93,13 @@ class NotifyIn(BaseModel): message: str = Field(min_length=20, max_length=1000)
 
 @router.post("/admin/privacy/breaches/{iid}/notify-users")
 def notify(iid: str, b: NotifyIn, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
-    i = _get(db, iid); row = kv_lock(db, "breach", iid); m = dict(row.value or {}); listed = m.get("userIds") or []
+    i = _get(db, iid); row = kv_lock(db, "breach", iid); db.refresh(i); m = dict(row.value or {}); listed = m.get("userIds") or []
     if not listed: raise HTTPException(400, "No affected user ids recorded for this breach")
     new = listed[told(m):]
     if not new: raise HTTPException(409, "Everybody on the list has had this notice")      # a second press never sends it twice
     ids = [u for k in range(0, len(new), 5000) for u in db.scalars(select(M.User.id).where(M.User.id.in_(new[k:k + 5000])))]
-    if not ids: raise HTTPException(400, "None of the listed people have an account here")
     for uid in ids: db.add(M.Notice(user_id=uid, kind="system", title="Important: a security incident affected your data", body=b.message, route="SecurityCenter"))
-    m["usersNotifiedAt"] = M.now_ms(); m["usersNotified"] = (m.get("usersNotified") or 0) + len(ids); m["sentTo"] = len(listed); row.value = m
+    if ids: m["usersNotifiedAt"] = M.now_ms()
+    m["usersNotified"] = (m.get("usersNotified") or 0) + len(ids); m["sentTo"] = len(listed); row.value = m
     _tl(i, a.handle, f"notified {len(ids)} users"); audit(db, a.handle, "breach.notify_users", f"{iid} {len(ids)}"); db.commit()
-    return bj(db, i)
+    return {**bj(db, i), "sentNow": len(ids)}      # 0: none of them has an account here (any more)

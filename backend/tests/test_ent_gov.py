@@ -29,12 +29,16 @@ def test_breach_register(client, admin, riya):
     from app import alert_sink as AS
     db = SessionLocal(); assert any(a["key"] == "breach_board_notice" and a["firing"] for a in AS.current_alerts(db)); db.close()
     assert client.patch(f"/admin/privacy/breaches/{b['id']}", json={"status": "resolved"}, headers=admin).status_code == 400
+    assert client.patch(f"/admin/incidents/{b['id']}", json={"status": "resolved"}, headers=admin).status_code == 409      # nor by the general page
     client.post(f"/admin/privacy/breaches/{b['id']}/notify-users", json={"message": "We found an exposed file that included your email and phone. Change your password."}, headers=admin)
     db = SessionLocal(); assert db.query(M.Notice).filter(M.Notice.user_id == "usr_riya", M.Notice.title.like("%security incident%")).count() == 1; db.close()
     url = f"/admin/privacy/breaches/{b['id']}"; say = {"message": "Please change your password today, and read the notice."}
     assert client.post(url + "/notify-users", json=say, headers=admin).status_code == 409      # a second press sends nothing
     r = client.patch(url, json={"addUserIds": ["u5", "usr_riya", "gone"]}, headers=admin).json(); assert r["usersPending"] and r["usersListed"] == 3
+    assert client.patch(url, json={"boardNotifiedAt": M.now_ms(), "status": "resolved"}, headers=admin).status_code == 400      # somebody hasn't been told
     assert client.post(url + "/notify-users", json=say, headers=admin).json()["usersNotified"] == 2      # only the new person
+    client.patch(url, json={"addUserIds": ["gone2"]}, headers=admin); r = client.post(url + "/notify-users", json=say, headers=admin).json()
+    assert r["sentNow"] == 0 and not r["usersPending"]      # no such account: the list still ends
     db = SessionLocal(); assert [db.query(M.Notice).filter(M.Notice.user_id == x, M.Notice.title.like("%security incident%")).count() for x in ("usr_riya", "u5")] == [1, 1]; db.close()
     r = client.patch(f"/admin/privacy/breaches/{b['id']}", json={"boardNotifiedAt": M.now_ms(), "boardReference": "DPB-123", "status": "resolved"}, headers=admin).json()
     assert r["status"] == "resolved" and not r["boardOverdue"] and r["usersNotified"] == 2
