@@ -250,8 +250,7 @@ _EMAIL = _re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
 _ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
 DATA_KEEP = {"kind", "route", "params", "sound", "vibration", "noticeId", "category"}
-PARAMS_KEEP = {"arrivalId", "as", "gen", "help",      # is_alarm reads these after minimise, and again at a retry: ids and role words only
-               "id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent"}
+PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent"}
 
 
 def _scrub(t: str) -> str:
@@ -363,6 +362,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         title, body, data = push_text(db, uid, title, body, data)
         from .user_app import setting as _setting
         system = (force and kind != "digest") or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
+        full = data      # what it is about (an alarm, whose arrival) is read from this one, here and at a retry; Expo gets only the minimised copy
         title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
@@ -376,7 +376,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             from . import notif_rules as NR
             snd, vib = NR.style(db, u, data) if not force else ("default", "default")
             data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
-            alarm = is_alarm(data, force); loud = with_safety(db, [t.token for t in expo]) if alarm else set()
+            alarm = is_alarm(full, force); loud = with_safety(db, [t.token for t in expo]) if alarm else set()
             msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else cat,
                      "priority": "high" if cat in ("messages", "calls") or alarm else "default"} for t in expo]
             try:
@@ -398,10 +398,10 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 if errc == "DeviceNotRegistered": _drop(db, t.token)
                 elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
                     if camp: db.flush()
-                    if _keep_letter(db, uid, kind, title, body, {**data, "campaign": camp} if camp else data, module, force, errc, by, {"tokenKey": _cap(t.token), "row": row.id} if camp else None) and said == "none": said = "stored"
+                    if _keep_letter(db, uid, kind, title, body, {**full, "campaign": camp} if camp else full, module, force, errc, by, {"tokenKey": _cap(t.token), "row": row.id} if camp else None) and said == "none": said = "stored"
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
-            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, data)   # tests call _receipts directly
+            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, full)   # tests call _receipts directly
         db.commit(); return said
     except Exception as e:
         if strict: db.rollback(); raise
