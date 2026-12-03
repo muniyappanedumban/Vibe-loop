@@ -5,8 +5,8 @@ the event loop it lives on and sends are scheduled there without waiting. With R
 Redis channel "vl:rt" and every process delivers to its own sockets (one subscriber thread per process).
 
 No event goes to a socket, and no frame from one is handled, without asking the database whether its sign-in still counts (ended(), the rules of security.signed_in):
- - a delivery: deliver_local() only puts it into this process's queue and never asks the database or waits for anything slow (with Redis, publish() itself still waits for Redis, as
-   before, without a timeout of its own). It is often called inside a commit, where a query would need a second connection, and nothing in it may fail a request whose data is saved.
+ - a delivery: deliver_local() only puts it into this process's queue and never asks the database or waits for anything slow (with Redis, publish() itself waits for Redis, at most
+   REDIS_SEC a call). It is often called inside a commit, where a query would need a second connection, and nothing in it may fail a request whose data is saved.
    ONE thread per process takes what is waiting (up to BATCH), asks ONE query for all the sockets it concerns (one more per 1000 people) and puts each event into the sockets' own
    queues. A process without a socket of these people asks nothing. With Redis every process does this for its own sockets.
  - a socket's own queue keeps the order and is limited (OUT_MAX, OUT_CHARS); one task sends from it. An event that was checked more than MAX_AGE seconds ago is asked about again
@@ -76,11 +76,16 @@ class Conn:
 # first gets what it missed, in order, then live frames; if the gap is older than the buffer it gets {"type": "resync"}
 # and the app reloads. Moment-only frames (typing, presence, calls, watch parties) get no seq and are never replayed.
 REPLAY_MAX, REPLAY_MS = 500, 10 * 60_000
-_STAMP_LUA = """local n = redis.call('INCR', KEYS[1])
-local f = cjson.decode(ARGV[1]); f['seq'] = n
-redis.call('RPUSH', KEYS[2], cjson.encode(f)); redis.call('LTRIM', KEYS[2], -tonumber(ARGV[2]), -1)
-redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3])); redis.call('EXPIRE', KEYS[1], 2592000)
-return n"""
+# KEYS: each person's counter and buffer, in pairs. ARGV[1]: the frame without its first "{"; it is stored as written (cjson would turn [] into {}).
+_STAMP_LUA = """local out = {}
+for i = 1, #KEYS, 2 do
+  local n = redis.call('INCR', KEYS[i])
+  redis.call('RPUSH', KEYS[i+1], '{"seq":' .. string.format('%d', n) .. ',' .. ARGV[1]); redis.call('LTRIM', KEYS[i+1], -tonumber(ARGV[2]), -1)
+  redis.call('EXPIRE', KEYS[i+1], tonumber(ARGV[3])); redis.call('EXPIRE', KEYS[i], 2592000)
+  out[#out+1] = n
+end
+return out"""
+STAMP_MANY, REDIS_SEC, REDIS_REST = 500, 1, 5      # people per call; seconds a call may take; seconds publish() leaves Redis alone after one failed
 _pub_lock = threading.Lock()   # within one process, numbers are handed out and published (put in the queue) in the same order
 
 def epoch() -> str:
@@ -110,7 +115,7 @@ class Hub:
     def __init__(self):
         self.lock = threading.Lock(); self.conns: dict[str, set[Conn]] = {}
         self.events = deque(maxlen=200_000)  # (ts, type) — honest in-process counters for the admin monitor
-        self.redis = None; self.sub_started = False
+        self.redis = None; self.sub_started = False; self.rest = 0.0      # rest: until when publish() doesn't ask Redis
         self.seqs: dict[str, int] = {}; self.bufs: dict[str, deque] = {}   # in-process replay (no REDIS_URL)
         self.waiting = queue.Queue(WAITING_MAX); self.sender: threading.Thread | None = None
         self.size_lock = threading.Lock(); self.chars = 0      # characters in self.waiting
@@ -124,12 +129,14 @@ class Hub:
         if ephemeral(evt): return {}
         now = M.now_ms(); out = {}
         if REDIS_URL:
+            if time.monotonic() < self.rest: return {}
             try:
-                r = self._redis()
-                for u in uids:   # one atomic step per person: the number and its place in the buffer can't be split (vibeloop3 R1)
-                    out[u] = int(r.eval(_STAMP_LUA, 2, "vl:seq:" + u, "vl:buf:" + u, json.dumps({"at": now, "evt": evt}), REPLAY_MAX, REPLAY_MS // 1000 + 60))
+                r = self._redis(); row = json.dumps({"at": now, "evt": evt})[1:]; uids = list(uids)
+                for i in range(0, len(uids), STAMP_MANY):   # one step for many people (publish() holds a lock); a number and its place in the buffer can't be split (vibeloop3 R1)
+                    part = uids[i:i + STAMP_MANY]
+                    out.update(zip(part, map(int, r.eval(_STAMP_LUA, 2 * len(part), *(k + u for u in part for k in ("vl:seq:", "vl:buf:")), row, REPLAY_MAX, REPLAY_MS // 1000 + 60))))
                 return out
-            except Exception as e: log.warning("realtime seq failed (%s); frames go without seq", type(e).__name__); return {}
+            except Exception as e: self.rest = time.monotonic() + REDIS_REST; log.warning("realtime seq failed (%s); frames go without seq", type(e).__name__); return {}
         with self.lock:
             for u in uids:
                 n = self.seqs.get(u, 0) + 1; self.seqs[u] = n; out[u] = n
@@ -346,15 +353,15 @@ class Hub:
         if not uids: return
         with _pub_lock:
             seqs = self.stamp(uids, evt)
-            if REDIS_URL:
+            if REDIS_URL and time.monotonic() >= self.rest:
                 try:
                     self._redis().publish(CHANNEL, json.dumps({"to": uids, "evt": evt, "seqs": seqs, "node": NODE})); return
-                except Exception as e: log.warning("realtime redis publish failed (%s) — delivering locally", type(e).__name__)
+                except Exception as e: self.rest = time.monotonic() + REDIS_REST; log.warning("realtime redis publish failed (%s) — delivering locally", type(e).__name__)
             self.deliver_local(uids, evt, seqs)
 
     def _redis(self):
         if self.redis is None:
-            import redis; self.redis = redis.Redis.from_url(REDIS_URL)
+            import redis; self.redis = redis.Redis.from_url(REDIS_URL, socket_timeout=REDIS_SEC, socket_connect_timeout=REDIS_SEC, retry=redis.retry.Retry(redis.backoff.NoBackoff(), 1))
         return self.redis
 
     def start_subscriber(self):
@@ -363,7 +370,7 @@ class Hub:
         def run():
             while True:
                 try:
-                    ps = self._redis().pubsub(); ps.subscribe(CHANNEL)
+                    import redis; ps = redis.Redis.from_url(REDIS_URL, socket_timeout=None, socket_keepalive=True).pubsub(); ps.subscribe(CHANNEL)      # it waits for events as long as it takes
                     for m in ps.listen():
                         if m.get("type") == "message":
                             d = json.loads(m["data"]); self.deliver_local(d["to"], d["evt"], d.get("seqs"))
