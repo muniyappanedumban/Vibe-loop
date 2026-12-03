@@ -16,6 +16,8 @@ import { KycStatusCard } from './PayoutDetails';
 import { confirmsHandle } from '../lib/confirmHandle';
 import { useUploadQuality, UPLOAD_QUALITY, qualitySub, qualityNote } from '../lib/uploadQuality';
 import { useConfig } from '../lib/config';
+import { mayChange } from '../lib/askPerson';
+import { thisPhone } from '../lib/thisPhone';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
@@ -129,6 +131,12 @@ export function Settings({ route, navigation }: any) {
   const { toast, show } = useToast();
   const demo = useSession(x => x.mode === 'demo'); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
   const [ask, setAsk] = useState(false); const [typed, setTyped] = useState(''); const [sending, setSending] = useState(false);
+  const asks = s.biometric !== false; const [busyAsk, setBusyAsk] = useState(false);   // R114 port (owner's question 56)
+  const setAsks = async (v: boolean) => {
+    if (busyAsk) return; setBusyAsk(true); const who = useSession.getState().activeId;
+    try { const r = await mayChange(thisPhone, v); if (!r.ok) return show(r.say!, 'err'); if (useSession.getState().activeId !== who) return; if (online()) await call('PUT', '/settings', { biometric: v }); if (useSession.getState().activeId === who) useStore.setState(x => ({ settings: { ...x.settings, biometric: v } })); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusyAsk(false); }
+  };
   const requestDeletion = () => {
     if (sending || !confirmsHandle(typed, handle)) return; st.log('privacy.deletion_request', st.user.handle);
     if (!online()) return show('Offline demo: request logged on this device only');
@@ -143,6 +151,7 @@ export function Settings({ route, navigation }: any) {
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
+            <Row icon="fingerprint" title="Ask before cash-out" sub="This phone’s fingerprint, face or screen lock, each time. Not asked in a browser." right={<Toggle value={asks} onChange={setAsks} label="Ask before cash-out" />} />
             <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
             <Row icon="layers" title={$t("app.screens.System.your_devices", "Your devices")} sub={$t("app.screens.System.where_you_re_signed_in", "Where you're signed in")} onPress={() => navigation.navigate('Devices')} />
             <Row icon="clock" title={$t("app.screens.System.account_activity", "Account activity")} sub={$t("app.screens.System.sign_ins_and_security_changes", "Sign-ins and security changes")} onPress={() => navigation.navigate('AccountActivity')} />

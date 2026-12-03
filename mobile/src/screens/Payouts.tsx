@@ -14,7 +14,9 @@ import { loopScore } from '../lib/score';
 import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
-import { online, call } from '../lib/api';
+import { online, call, useSession } from '../lib/api';
+import { mayCashOut } from '../lib/askPerson';
+import { thisPhone } from '../lib/thisPhone';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
 import { RELEASE_AS, RELEASE_SAYS, releasedAs } from '../lib/release';
@@ -156,6 +158,8 @@ export function Payout({ navigation }: any) {
         </Card>
         <View style={{ marginTop: S.xl }}>
           <SignButton title={$t("app.screens.Payouts.hold_to_sign_request", "Hold to sign request")} disabled={n <= 0 || (live && (!srv || !srv.canRequestPayout || n > bal || n < minPayout))} onSigned={async () => {
+            const who = useSession.getState().activeId; const may = await mayCashOut(thisPhone, st.settings.biometric !== false); if (!may.ok) return show(may.say!, 'err');
+            if (useSession.getState().activeId !== who) return show('The account was changed. Nothing was sent.', 'err');
             if (online()) { try { await payoutOnline(n); show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } catch (e: any) { show(e.message, 'err'); } return; }
             const tok = st.issueToken('payout', `payout:${n}`); const r = st.requestPayout(n, tok.id);
             if (r.ok) { show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } else show(r.reason!, 'err');

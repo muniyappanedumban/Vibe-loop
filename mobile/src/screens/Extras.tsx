@@ -15,6 +15,7 @@ import { MadeBy } from '../components/MadeBy';
 import { SettingsFinder, SettingsSearchToggle } from './SettingsFinder';
 import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
+import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -359,7 +360,7 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? `Signed in · ${ss.email || ss.accounts.find(a => a.id === ss.activeId)?.handle || 'your account'}` : 'Offline demo mode'} sub={on ? `${ss.apiUrl} · ${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Offline demo mode'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
         <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />

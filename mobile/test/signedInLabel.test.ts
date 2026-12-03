@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { signedInLabel } from '../src/lib/signedInLabel';
+test('sync card never says "null": @ID first, then email, then a neutral word', () => {
+  assert.equal(signedInLabel('@riya.makes', null), 'Signed in · @riya.makes');
+  assert.equal(signedInLabel(null, 'a@b.co'), 'Signed in · a@b.co');
+  assert.equal(signedInLabel(undefined, null), 'Signed in · your account');
+});
+import { readFileSync } from 'node:fs';
+test('the server address shows only in developer builds', () => {
+  assert.match(readFileSync('src/screens/Extras.tsx', 'utf8'), /\$\{__DEV__ \? ss\.apiUrl \+ ' · ' : ''\}/);
+});
+test('Our Apps: the list of one account is never shown to the next, also when its answer comes late', () => {
+  const s = readFileSync('src/components/OurApps.tsx', 'utf8'); assert.match(s, /onLeave\(\(\) => \{ cache = null; \}\)/); assert.match(s, /if \(!same\(who\)\) return; cache =/);
+});
