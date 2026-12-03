@@ -101,9 +101,10 @@ def check(db: Session, cr: AdCreative, c: A.Campaign) -> list[dict]:
     letters = [ch for ch in text if ch.isalpha()]
     if len(letters) >= 12 and sum(ch.isupper() for ch in letters) / len(letters) > s["maxCapsRatio"]:
         flags.append({"level": "review", "code": "shouting", "detail": "mostly capital letters"})
-    from .routes_advertisers import RESTRICTED
+    from .routes_advertisers import RESTRICTED, norm_cat, prohibited, NO_GAMBLING
     t = c.targeting or {}
-    if t.get("category") in RESTRICTED and not t.get("adultsOnly"):
+    if prohibited(t.get("category")): flags.append({"level": "block", "code": "gambling", "detail": NO_GAMBLING})
+    if norm_cat(t.get("category")) in RESTRICTED and not t.get("adultsOnly"):
         flags.append({"level": "block", "code": "restricted_category", "detail": f"{t['category']} ads must target adults only"})
     for u in [cr.url, *[(m or {}).get("url") or "" for m in cr.media or []], (cr.lead_form or {}).get("privacyUrl") or ""]:
         if not u: continue
