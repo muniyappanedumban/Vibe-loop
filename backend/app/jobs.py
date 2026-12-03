@@ -1,7 +1,7 @@
 """ENT-05 background jobs: one leader per loop, heartbeats, and an optional dedicated worker.
 
 Every background loop (purge, addons, render, schedule, risk, subs, recon, alerts) runs through `start(name, fn, stop)`:
-  * leader: the thread first takes a Postgres session advisory lock for that loop name on its own connection; only the
+  * leader: the thread first takes a Postgres session advisory lock for that loop name (one connection per process holds them all); only the
     holder runs the loop, so with 3 API replicas (or API + worker) each loop runs exactly once. Others retry every 30 s and
     take over if the leader dies (its connection — and lock — go away).
   * heartbeat: the loop gets a wrapped stop Event; each `stop.wait(interval)` records "ran at T, next within interval" in
@@ -33,12 +33,17 @@ def _redis():
 
 class _Errors(logging.Handler):
     """Errors that a job logs reach the admin's error list (observability.capture), at most one every 10 minutes for each job, and the alert "Background job failing"."""
+    def handle(self, r: logging.LogRecord):      # without the handler's lock (no shared stream): a slow Redis must not hold up every request that logs an error
+        if (ok := self.filter(r)): self.emit(r)
+        return ok
+    def filter(self, r: logging.LogRecord):
+        name = threading.current_thread().name
+        if name not in _expected or r.levelno < logging.ERROR: return False
+        _erred.add(name)
+        if time.time() - _told.get(name, 0) < 600: return False
+        _told[name] = time.time(); return True
     def emit(self, r: logging.LogRecord):
         name = threading.current_thread().name
-        if name not in _expected: return
-        _erred.add(name)
-        if time.time() - _told.get(name, 0) < 600: return
-        _told[name] = time.time()
         try:
             import traceback
             from .observability import capture
@@ -79,54 +84,85 @@ def beats() -> dict[str, dict]:
 
 class _Beat:
     """Looks like threading.Event to the loop; records a heartbeat on every wait()."""
-    def __init__(self, name: str, ev: threading.Event): self.name, self.ev = name, ev
+    def __init__(self, name: str, ev: threading.Event, token=None): self.name, self.ev, self.token = name, ev, token
     def wait(self, timeout=None):
         _fails[self.name] = _fails.get(self.name, 0) + 1 if self.name in _erred else 0; _erred.discard(self.name)
-        beat(self.name, timeout or 60, _fails[self.name]); return self.ev.wait(timeout)
+        beat(self.name, timeout or 60, _fails[self.name])
+        done = self.ev.wait(timeout)
+        if not done and self.token is not None and not _still(self.name, self.token): raise LostLock(self.name)
+        return done
     def is_set(self): return self.ev.is_set()
     def set(self): self.ev.set()
 
+class LostLock(Exception): """The connection with the leader locks ended: another process may lead this job now."""
+
 _lock_engine = None
+_conn = None                          # ONE connection holds the leader locks of every job in this process
+_conn_lock = threading.RLock()
+_held: dict[str, object] = {}
+_seen_alive = 0.0
+
 def _engine():
     """Leader locks are session advisory locks, which PgBouncer transaction pooling can't hold: use DATABASE_DIRECT_URL
-    (straight to Postgres) when set, else DATABASE_URL. Always a pool of its own: more than 20 jobs each keep a connection, which requests would miss."""
+    (straight to Postgres) when set, else DATABASE_URL. Not the pool that serves requests."""
     global _lock_engine
     if _lock_engine is None:
+        from sqlalchemy import create_engine
+        from sqlalchemy.pool import NullPool
         from .config import DATABASE_URL, PGBOUNCER
         url = os.environ.get("DATABASE_DIRECT_URL", "").strip()
         if not url and PGBOUNCER: log.error("DATABASE_DIRECT_URL isn't set: behind PgBouncer a job may run twice or never")
-        url = url or DATABASE_URL
-        if not url.startswith("sqlite"):
-            from sqlalchemy import create_engine
-            # every leader loop keeps ONE connection for as long as it runs (the session lock lives on it), so this pool must
-            # hold all loops at once: 2 + 10 starved the 13th loop onward on production (payorders, chatdue, postexpiry,
-            # hiring, mediascope retried forever with QueuePool TimeoutError, 2 Dec)
-            _lock_engine = create_engine(url, hide_parameters=True, pool_size=2, max_overflow=int(os.environ.get("LOCK_POOL_MAX_OVERFLOW", "48")),
-                                         pool_pre_ping=True)
-        else:
-            from .db import engine as _lock_engine  # noqa: F811
+        _lock_engine = create_engine(url or DATABASE_URL, hide_parameters=True, poolclass=NullPool,
+                                     connect_args={"connect_timeout": 10, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3})
     return _lock_engine
 
+def _drop():
+    """The session really ends, and every lock with it. Each job notices at its next wait() and asks for its lock again."""
+    global _conn
+    c, _conn = _conn, None; _held.clear()
+    if c is not None:
+        try: c.invalidate(); c.close()
+        except Exception: pass
+
+def _ask(sql: str, **kw):
+    global _conn, _seen_alive
+    try:
+        if _conn is None: _conn = _engine().connect()
+        v = _conn.execute(text(sql), kw).scalar(); _conn.commit(); _seen_alive = time.time(); return v
+    except Exception: _drop(); raise
+
+def _take(name: str):
+    """A token while this process leads the job, else None. Postgres gives one session the same lock twice, so _held is asked first."""
+    with _conn_lock:
+        if name in _held or not _ask("SELECT pg_try_advisory_lock(:k)", k=_key(name)): return None
+        _held[name] = t = object(); return t
+
+def _give(name: str, token) -> None:
+    with _conn_lock:
+        if _held.get(name) is not token: return
+        del _held[name]
+        try: _ask("SELECT pg_advisory_unlock(:k)", k=_key(name))
+        except Exception: pass        # the session ended, and the lock with it
+
+def _still(name: str, token) -> bool:
+    with _conn_lock:
+        if _held.get(name) is token and time.time() - _seen_alive > 30:
+            try: _ask("SELECT 1")
+            except Exception: pass
+        return _held.get(name) is token
+
 def _run(name: str, fn, stop: threading.Event, args: tuple, leader: bool = True):
-    engine = _engine()
-    while not leader and not stop.is_set():  # concurrent-safe loops (e.g. render claims jobs with SKIP LOCKED): every process runs one, heartbeats only
-        try: return fn(_Beat(name, stop), *args)
-        except Exception: log.exception("job %s crashed — retrying", name); stop.wait(30)
-    while leader and not stop.is_set():
-        conn = None
+    while not stop.is_set():
+        token = None
         try:
-            conn = engine.connect()
-            if conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": _key(name)}).scalar():
-                conn.commit(); _elsewhere.discard(name); log.info("job %s: leader in pid %s", name, os.getpid())
-                beat(name, 60)
-                fn(_Beat(name, stop), *args)
-                return
-            _elsewhere.add(name)
+            if leader and (token := _take(name)) is None: _elsewhere.add(name)
+            else:      # leader=False: every process runs one (e.g. render claims jobs with SKIP LOCKED), heartbeats only
+                if leader: _elsewhere.discard(name); beat(name, 60); log.info("job %s: leader in pid %s", name, os.getpid())
+                return fn(_Beat(name, stop, token), *args)
+        except LostLock: log.warning("job %s: the lock connection ended, asking again", name)
         except Exception: log.exception("job %s crashed — retrying", name)
         finally:
-            if conn is not None:
-                try: conn.invalidate(); conn.close()  # the session really ends, and its lock with it: a connection only handed back to the pool would keep the lock
-                except Exception: pass
+            if token is not None: _give(name, token)
         stop.wait(30)
 
 def start(name: str, fn, stop: threading.Event, *args, leader: bool = True, everywhere: bool = False):

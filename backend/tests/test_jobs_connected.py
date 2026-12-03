@@ -36,7 +36,7 @@ def test_one_leader_for_what_tells_people(monkeypatch):
 
 
 def test_a_crashed_loop_without_a_leader_starts_again(monkeypatch):
-    n = []; stop = threading.Event(); monkeypatch.setattr(jobs, "_engine", lambda: None); monkeypatch.setattr(stop, "wait", lambda s=None: False)
+    n = []; stop = threading.Event(); monkeypatch.setattr(stop, "wait", lambda s=None: False)
     def fn(_st):
         n.append(1)
         if len(n) < 3: raise RuntimeError("x")
@@ -57,7 +57,7 @@ def test_one_step_that_fails_does_not_stop_the_next():
 def test_a_failing_job_reaches_the_admin(monkeypatch):
     from app import observability as O
     got = []; monkeypatch.setattr(O, "capture", lambda source, message, stack="", **k: got.append((source, message, stack)))
-    monkeypatch.setattr(jobs, "_redis", lambda: None); monkeypatch.setattr(jobs, "MODE", "all"); monkeypatch.setattr(jobs, "_engine", lambda: None)
+    monkeypatch.setattr(jobs, "_redis", lambda: None); monkeypatch.setattr(jobs, "MODE", "all")
     runs = []; stop = threading.Event()
     monkeypatch.setattr(stop, "wait", lambda s=None: False)
     def fn(st):
