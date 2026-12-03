@@ -54,6 +54,7 @@ def test_emergency_stop(client, admin, riya, run):
     c, d = run()["id"], run()["id"]; slot(client); put(c, "active"); put(d, "active"); client.post("/admin/reach/stop", json={"reason": "look"}, headers=admin)
     assert (st(c), st(d)) == ("paused", "paused") and biz(client, riya, c, "resume").status_code == 403 and staff(client, admin, c, "resume").status_code == 409
     e = run(pricing="fixed", budget=80000)["id"]; assert slot(client) is None and st(e) == "approved"      # what is due doesn't start, and nothing is charged
+    put(e, "active"); assert slot(client) is None; put(e, "approved")                                      # started in the same moment as the stop: not shown
     staff(client, admin, d, "pause"); client.post("/admin/reach/resume", headers=admin); assert (st(c), st(d)) == ("active", "paused")
 
 def test_looking_charges_nothing(client, admin, riya, run):

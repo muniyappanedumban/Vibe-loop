@@ -51,7 +51,7 @@ def stop(b: StopIn, a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     ps = PS.settings(db)
     if not ps["killedAt"]: ps["killedAt"] = M.now_ms(); PS._save(db, ps)
     paused = []
-    for c in db.scalars(select(A.Campaign).where(A.Campaign.status == "active").with_for_update()).all():
+    for c in db.scalars(select(A.Campaign).where(A.Campaign.status == "active").order_by(A.Campaign.id).with_for_update()).all():
         HOLD.pause(db, c, "reach"); paused.append(c.id)
     s = {"stopped": True, "at": M.now_ms(), "by": a.handle, "reason": b.reason, "pausedCampaigns": paused}
     _save(db, s); audit(db, a.handle, "reach.stop", f"{b.reason} · paused {len(paused)}"[:300]); db.commit()

@@ -470,7 +470,6 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     from .routes_money import country_of
     if place not in (c.placements or []): return False
     if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
-    if HOLD.off(db, c.advertiser_id): return False  # suspended or rejected
     if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
@@ -551,6 +550,10 @@ def _start_fixed(db: Session, c: A.Campaign, now: int) -> None:
     if now >= c.end_at: c.status = "completed"
 
 
+def running(db: Session) -> list[A.Campaign]:
+    """Approved or active, and their business may advertise (asked once for all)."""
+    return list(db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")), A.Campaign.advertiser_id.not_in(select(A.Advertiser.id).where(A.Advertiser.status.in_(HOLD.OFF))))))
+
 def would_run(db: Session, c: A.Campaign, now: int) -> bool:
     """What start_if_due would make of it, without doing it: looking starts and charges nothing."""
     from .reach_stop import stopped
@@ -566,11 +569,13 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
     if place not in AU.PLACEMENTS: return None  # never Hush, calls, Vault
+    from .reach_stop import stopped
+    if stopped(db): return None      # also one that started in the same moment as the stop
     now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol)
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []
-    for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
+    for c in running(db):
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
         if c.status != "active" or not eligible(db, u, c, place, now, at): continue
         if SEEN.same(db, c): cands.append(c)
@@ -847,7 +852,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     if not u: raise HTTPException(404, "User not found")
     now = M.now_ms(); cfg = auction_cfg(db)
     cands = []
-    for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
+    for c in running(db):
         if would_run(db, c, now) and eligible(db, u, c, place, now) and SEEN.same(db, c): cands.append(c)
     w = AU.run(db, u, cands, cfg, now)
     rows = []
