@@ -63,3 +63,24 @@ def test_erasing_a_player_leaves_no_name_in_a_judged_game():
         _games(db, "u2"); db.commit(); g = db.get(M.GameSession, gid)
         assert "u2" not in str(g.state) and g.players == ["u1", "u3"] and g.state["players"] == ["u1", "gone1", "u3"] and g.status == "open"
         db.delete(g); db.commit()
+
+
+def test_carrom_takes_a_shot_and_never_a_claim():
+    from app.game_rules import Illegal, carrom
+    st = carrom.start(["a", "b"])
+    with pytest.raises(Illegal, match="update VibeLoop"): carrom.check(st, "a", {"pocketed": ["w"] * 6})
+    new, _, res = carrom.check(st, "a", {"x": 0.5, "angle": -1.57, "power": 1.0}); assert res is None and new["log"][-1]["by"] == "a"
+
+
+def test_a_carrom_match_from_before_is_known_by_its_state():
+    g = table("carrom", ["a", "b"]); assert not G.outdated(g)
+    g.state = {**g.state, "v": 1}; assert G.outdated(g)
+    assert not G.outdated(table("chess", ["a", "b"])) and "carrom" in C.GAMES
+
+
+def test_who_loses_a_match_whose_time_ran_out(monkeypatch):
+    from types import SimpleNamespace
+    g = table("carrom", ["a", "b"]); assert G.overdue(g) == "a"
+    g.state = {**g.state, "v": 1}; assert G.overdue(g) is None      # it could not be played on: staff decide
+    live = M.GameSession(game="badminton", players=["a", "b"], turn="a", state={}); monkeypatch.setattr(G, "REFEREES", {}, raising=False); assert G.overdue(live) is None
+    monkeypatch.setattr(G, "REFEREES", {"badminton": SimpleNamespace(absent=lambda st: "b")}, raising=False); assert G.overdue(live) == "b"

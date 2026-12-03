@@ -308,6 +308,19 @@ def left(g: M.GameSession, uid: str) -> None:
     elif g.turn == uid: g.turn = g.players[0]
 
 
+def outdated(g: M.GameSession) -> bool:
+    """A carrom match from before the server played the shots: its state can't be played on."""
+    return g.game == "carrom" and judged("carrom") and (g.state or {}).get("v", 2) < RULES["carrom"].V
+
+
+def overdue(g: M.GameSession) -> str | None:
+    """Who loses a competition match whose time ran out: whoever had to move; played live, the one who never came (the referee says). None: staff decide."""
+    if outdated(g): return None
+    if judged(g.game): return g.turn
+    absent = getattr(globals().get("REFEREES", {}).get(g.game), "absent", None)
+    return absent(g.state or {}) if absent else None
+
+
 def _relay(g: M.GameSession, uid: str, move) -> None:
     """A registry game the server doesn't judge yet: moves are kept in order (turn and version checked); the players' phones play it.
     {"end": true, "winner"?: a player} ends it. Nothing is claimed about who won unless the move says so."""
@@ -387,11 +400,11 @@ def again(gid: str, req: Request, u: M.User = Depends(current_user), db: Session
 def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     g = _get(db, gid, u, lock=True)
     if u.id not in g.players: raise HTTPException(409, "You're not playing")
-    late = g.turn if g.status == "expired" and judged(g.game) else None      # its time ran out: whoever had to move lost it, not whoever tidies up
+    loser = u.id if g.status == "open" else overdue(g)      # its time ran out: not whoever tidies up
     g.players = [p for p in g.players if p != u.id]; g.version += 1
     if g.status == "open": left(g, u.id)
     if g.conv_id.startswith("comp:"):
-        from . import competitions; competitions.forfeit(db, g, late or u.id)      # R78: leaving a competition game hands the match to the other side
+        from . import competitions; loser and competitions.forfeit(db, g, loser)      # R78: leaving a competition game hands the match to the other side
     db.commit(); _tell(db, g); return game_json(g, u)
 
 
@@ -405,6 +418,10 @@ def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/games/{gid}")
 def one(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); g = _get(db, gid, u); _game_on(db, u, g.game)       # OFF (admin or the person's own): not readable either
+    if g.status == "open" and g.conv_id.startswith("comp:") and outdated(g):      # a competition match that began before the server played the shots starts again
+        db.refresh(g, with_for_update=True)
+        if g.status == "open" and outdated(g): g.state = new_state(g.game, g.players); g.turn = g.players[0]; g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + TTL_MS)
+        db.commit(); _tell(db, g)
     return game_json(g, u)
 
 
@@ -422,7 +439,7 @@ def sweep(db: Session) -> int:
         g = db.get(M.GameSession, gid, with_for_update={"skip_locked": True}, populate_existing=True)      # one at a time: no lock is held from match to match
         if g and g.status == "open" and g.expires_at <= now:
             g.status = "expired"
-            if judged(g.game): competitions.forfeit(db, g, g.turn)      # played live, "turn" says nothing about who was missing: staff decide
+            if who := overdue(g): competitions.forfeit(db, g, who)
         db.commit()
     n = db.execute(update(M.GameSession).where(M.GameSession.status == "open", M.GameSession.expires_at <= now, ~M.GameSession.conv_id.startswith("comp:")).values(status="expired")).rowcount or 0
     from sqlalchemy import delete
