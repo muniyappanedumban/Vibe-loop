@@ -70,7 +70,7 @@ import { INK_ON_LIGHT } from '../../theme/tokens';
 import { suggest as hinglish, apply as applyHinglish } from '../../lib/hinglish';
 import * as Location from 'expo-location';
 import { Share } from 'react-native';
-import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
+import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';
 import { BackupNudge } from './ChatBackup';
 import { GifPicker } from '../GifPicker';
@@ -107,7 +107,7 @@ export function SignInNeeded({ navigation }: any) {
 }
 
 const FOLDERS = [['all', 'All'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
-const NOTE_RING = 48 * 0.36 + 4.5;   // the note picture's own corner (CAvatar) plus the ring around it, so it fits in every design
+const noteRing = () => faceR(48) + (faceR(48) > 4 ? 4.5 : 0);   // the note picture's own corner plus the ring around it, so it fits in every design
 export function ChatList({ navigation }: any) {
   const sideRoom = useSideRoom();
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
@@ -135,13 +135,13 @@ export function ChatList({ navigation }: any) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 6 }} style={{ marginBottom: 14 }}>
               <Pressable onPress={() => (mine ? navigation.navigate('StatusView', { id: mine.id }) : navigation.navigate('StatusCompose'))} style={st2.noteCell} accessibilityRole="button" accessibilityLabel={note(mine) ? `Your note: ${note(mine)}` : 'Leave a note'}>
                 <View style={[st2.bubble, !note(mine) && { backgroundColor: CC.tealSoft }]}><Text style={[st2.bubbleT, !note(mine) && { color: CC.teal }]} numberOfLines={2}>{note(mine) ?? '+ Note'}</Text></View>
-                <View style={{ padding: 2.5, borderRadius: NOTE_RING, borderWidth: 2, borderColor: mine ? CC.teal : CC.line }}><CAvatar name={meAcct?.name ?? 'You'} h={meAcct?.hue ?? 180} size={48} /></View>
+                <View style={{ padding: 2.5, borderRadius: noteRing(), borderWidth: 2, borderColor: mine ? CC.teal : CC.line }}><CAvatar name={meAcct?.name ?? 'You'} h={meAcct?.hue ?? 180} size={48} /></View>
                 <Text style={[ct.small, { fontSize: 11, marginTop: S.xs }]} numberOfLines={1}>{$t("app.chat.screens.Chats.your_note", "Your note")}</Text>
               </Pressable>
               {others.map(s => { const by = s.by as Exclude<Status['by'], string>; const t = note(s); return (
                 <Pressable key={s.id} onPress={() => navigation.navigate('StatusView', { id: s.id })} style={st2.noteCell} accessibilityRole="button" accessibilityLabel={t ? `${by.name}'s note: ${t}` : `${by.name}'s Mood`}>
                   {t ? <View style={st2.bubble}><Text style={st2.bubbleT} numberOfLines={2}>{t}</Text></View> : <View style={{ height: 34 }} />}
-                  <LinearGradient colors={AQUA as any} style={{ padding: 2.5, borderRadius: NOTE_RING }}><View style={{ backgroundColor: CC.bg, borderRadius: 20, padding: 2 }}><CAvatar name={by.name} h={by.hue} size={46} /></View></LinearGradient>
+                  <LinearGradient colors={AQUA as any} style={{ padding: 2.5, borderRadius: noteRing() }}><View style={{ backgroundColor: CC.bg, borderRadius: Math.max(0, noteRing() - 2.5), padding: 2 }}><CAvatar name={by.name} h={by.hue} size={46} /></View></LinearGradient>
                   <Text style={[ct.small, { fontSize: 11, marginTop: S.xs }]} numberOfLines={1}>{by.name.split(' ')[0]}</Text>
                 </Pressable>); })}
             </ScrollView>);

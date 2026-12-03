@@ -41,15 +41,22 @@ function Pic({ p, h, play = false, radius = 0, words }: { p: Post; h: number; pl
     {isVideo(p) && !play ? <View pointerEvents="none" style={{ position: 'absolute', top: 10, left: 10 }}><Icon name="play" size={18} color="#fff" /></View> : null}
   </View>;
 }
+/** The full card (its menu, who can see it, pinned, the large picture) opens under the short one. */
+const Wide = React.createContext<{ ids: string[]; flip: (id: string) => void }>({ ids: [], flip: () => {} });
+function More({ p, size = 20, color = C.ink, style }: { p: Post; size?: number; color?: string; style?: ViewStyle }) {
+  const { ids, flip } = React.useContext(Wide); const on = ids.includes(p.id);
+  return <Pressable onPress={() => flip(p.id)} style={[{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, style]} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={$t("app.components.ElevenFeed.more", "More")}><Icon name="more" size={size} color={color} /></Pressable>;
+}
 /** Like, comments and save, with the same movement keys as the full card. */
 function Acts({ p, nav, color = C.ink, size = 22, col = false, save = true }: { p: Post; nav: Nav; color?: string; size?: number; col?: boolean; save?: boolean }) {
   const react = useSocial(s => s.react); const keep = useSocial(s => s.save); const mine = useSocial(s => s.myReacts[p.id]); const kept = useSocial(s => s.saved.includes(p.id));
   const moLike = useMotion('glow.like'); const moSave = useMotion('glow.save_post');
   const b: ViewStyle = { minWidth: 44, minHeight: 44, flexDirection: col ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: col ? 2 : 6 }; const n: TextStyle = { color, fontSize: 13, fontWeight: '600' };
-  return <View style={{ flexDirection: col ? 'column' : 'row', alignItems: 'center', gap: col ? 4 : 8 }}>
+  return <View style={{ flexDirection: col ? 'column' : 'row', alignItems: 'center', gap: col ? 4 : save ? 8 : 0 }}>
     {canLike(p) ? <Pressable onPress={() => react(p.id, 'heart')} style={b} accessibilityRole="button" accessibilityState={{ selected: !!mine }} accessibilityLabel={$t("app.components.ElevenFeed.like", "Like")}><Fx on={moLike} kind="pop" changesOnly trigger={mine ?? ''}><Icon name="heart" size={size} color={mine ? C.pink : color} stroke={mine ? 3 : 2} /></Fx><Text style={n}>{reactionText(p, compact)}</Text></Pressable> : null}
     <Pressable onPress={() => nav.navigate('Comments', { id: p.id })} style={b} accessibilityRole="button" accessibilityLabel={$t("app.components.ElevenFeed.comments", "Comments")}><Icon name="comment" size={size} color={color} /><Text style={n}>{p.comments.length}</Text></Pressable>
     {save ? <Pressable onPress={() => keep(p.id)} style={b} accessibilityRole="button" accessibilityState={{ selected: kept }} accessibilityLabel={$t("app.components.ElevenFeed.save", "Save")}><Fx on={moSave} kind="pop" changesOnly trigger={kept}><Icon name="bookmark" size={size} color={kept ? C.pink : color} stroke={kept ? 3 : 2} /></Fx></Pressable> : null}
+    <More p={p} size={size} color={color} />
   </View>;
 }
 function Who({ p, nav, size = 34, color = C.ink, soft = C.inkSoft, face = true, style }: { p: Post; nav: Nav; size?: number; color?: string; soft?: string; face?: boolean; style?: ViewStyle }) {
@@ -112,6 +119,7 @@ const Loop = ({ b, w, c, big, show }: One) => { const [at, setAt] = React.useSta
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 48 }}>{knob(-1, $t("app.components.ElevenFeed.previous", "Previous Drop"))}<View style={{ alignItems: 'center' }}><Acts p={p} nav={c.nav} /><Text style={T.small}>{`${i + 1}/${n}`}</Text></View>{knob(1, $t("app.components.ElevenFeed.next", "Next Drop"))}</View></View>; };
 // 9 Yours Truly: a board of blocks, each as big as its place.
 const Yours = ({ b, w, c, big }: One) => { const g = 10; const half = (w - g) / 2; const tall = w * 0.98; const cell = (p: Post, cw: number, h: number) => <View key={p.id} style={{ width: cw, height: h, borderRadius: 20, overflow: 'hidden', backgroundColor: C.surface }}><Tap p={p} nav={c.nav}><Pic p={p} h={h - 50} play={c.play && h === tall} words={big} /></Tap>
+    <More p={p} style={{ position: 'absolute', right: 6, bottom: 56, borderRadius: 22, backgroundColor: C.surface + 'E6' }} />
     <View style={{ flexDirection: 'row', alignItems: 'center', height: 50, paddingLeft: 12 }}><Text style={[{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '700' }, big]} numberOfLines={1}>{who(p).name}</Text><Acts1 p={p} /></View></View>;
   const q = b.posts; return <View style={{ marginBottom: g, flexDirection: 'row', gap: g }}>{q.length === 1 ? cell(q[0], w, w * 0.7) : q.length === 2 ? <>{cell(q[0], half, half * 1.15)}{cell(q[1], half, half * 1.15)}</>
     : <>{cell(q[0], half * 1.16, tall)}<View style={{ gap: g }}>{cell(q[1], half * 0.84, (tall - g) / 2)}{cell(q[2], half * 0.84, (tall - g) / 2)}</View></>}</View>; };
@@ -136,11 +144,15 @@ export function ElevenFeed({ d, mid, posts, navigation, cuAt, catchUp, boxes, pl
   const blocked = useSocial(x => x.blocked); const [w, setW] = React.useState(0); const gy = React.useRef(0);
   const at = React.useRef<Record<string, { y: number; h: number }>>({}); const some = React.useRef<Record<string, string[]>>({});   // a shelf or a deck shows only some of its Drops
   const blocks = blocksOf(d, posts, cuAt >= 0 ? posts[cuAt]?.id ?? null : null, p => isGone(blocked, p)); const now = React.useRef(blocks); now.current = blocks;
-  const push = () => { for (const b of now.current) { const k = b.posts[0].id; const box = at.current[k]; const only = some.current[k]; for (const p of b.posts) { if (box && (!only || only.includes(p.id))) boxes.current[p.id] = { y: gy.current + box.y, h: box.h }; else delete boxes.current[p.id]; } } };
+  const seen = React.useRef<string[]>([]); const [ids, setIds] = React.useState<string[]>([]);
+  const wide = React.useMemo(() => ({ ids, flip: (id: string) => setIds(x => (x.includes(id) ? x.filter(y => y !== id) : [...x, id])) }), [ids]);
+  const push = () => { const here = now.current.flatMap(b => b.posts.map(p => p.id)); for (const id of seen.current) if (!here.includes(id)) delete boxes.current[id]; seen.current = here;
+    for (const b of now.current) { const k = b.posts[0].id; const box = at.current[k]; const only = some.current[k]; for (const p of b.posts) { if (box && (!only || only.includes(p.id))) boxes.current[p.id] = { y: gy.current + box.y, h: box.h }; else delete boxes.current[p.id]; } } };
+  const all = posts.map(p => p.id).join(); React.useEffect(() => { push(); }, [all]); React.useEffect(() => () => { for (const id of seen.current) delete boxes.current[id]; }, []);   // a Drop that left is not counted as seen
   const Draw = DRAW[d]; const c: Ctx = { nav: navigation, play, full }; const big = font(d);
-  return <View onLayout={e => { gy.current = e.nativeEvent.layout.y; setW(e.nativeEvent.layout.width); push(); }}>
+  return <Wide.Provider value={wide}><View onLayout={e => { gy.current = e.nativeEvent.layout.y; setW(e.nativeEvent.layout.width); push(); }}>
     {w ? blocks.map((b, i) => { const k = b.posts[0].id; return <React.Fragment key={k}>{b.catchUp ? catchUp : null}
-      <View onLayout={e => { at.current[k] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }}><FadeInUp index={i}>{b.card ? full(b.posts[0]) : <Draw b={b} w={w} c={c} big={big} show={ids => { some.current[k] = ids; push(); }} />}</FadeInUp></View>
+      <View onLayout={e => { at.current[k] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }}><FadeInUp index={i}>{b.card ? full(b.posts[0]) : <Draw b={b} w={w} c={c} big={big} show={ids => { some.current[k] = ids; push(); }} />}{b.card ? null : b.posts.filter(p => ids.includes(p.id)).map(p => <React.Fragment key={p.id}>{full(p)}</React.Fragment>)}</FadeInUp></View>
       {b.promo ? promo : null}{i === 0 ? mid : null}{b.ad ? ad : null}</React.Fragment>; }) : null}{w && !blocks.length ? mid : null}
-  </View>;
+  </View></Wide.Provider>;
 }

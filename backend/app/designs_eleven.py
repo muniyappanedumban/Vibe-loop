@@ -37,3 +37,13 @@ def _look(m, c, radius, nav, weight, scale):
 NAMES = tuple(ROWS)
 LOOKS = {n: {"social": _look("social", a, *rest), "chat": _look("chat", b, *rest)} for n, (a, b, *rest) in ROWS.items()}
 PARTS = ("bar", "feed", "profile", "chats")      # each can be taken from another of the eleven
+
+# What mobile/src/theme/eleven.ts draws behind text in a fixed colour (glass = as it looks over its ground): (light, dark). An admin's text colours must be readable here too.
+GROUNDS = {
+    "frontrow": {"social": [("#EEF1FF", "#161D52")], "chat": [("#CDF1E3", "#0B3D33")]},
+    "monsoon": {"social": [("#E5F1EF", "#133643"), ("#BFDCD8", "#103440")], "chat": [("#E9F3F2", "#1F2147"), ("#BFDCD8", "#103440")]},
+    "raga": {"social": [("#EEE6EE", "#301527")], "chat": [("#EEE6EE", "#301527")]},
+    "intheloop": {"social": [("#F4FBFF", "#0E2F66")], "chat": [("#F5F2FC", "#2B2150")]},
+    "yours": {"social": [("#FFFFFF", "#1A3022")], "chat": [("#FFFFFF", "#20232F")]},
+    "atrium": {"social": [("#DCE6EC", "#15222C")], "chat": [("#DCE6EC", "#15222C")]},
+}

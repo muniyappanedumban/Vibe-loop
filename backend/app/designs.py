@@ -75,6 +75,9 @@ def _edit_error(edit) -> str | None:
             for what, a, b, need in (("button text", "#FFFFFF", t["primary"], 4.5), ("main colour on the page", t["primary"], t["bg"], 4.5), ("main colour on cards", t["primary"], t["surface"], 4.5), ("text on cards", t["ink"], t["surface"], 4.5),
                                      ("dark text on cards", d["ink"], d["surface"], 4.5), ("dark main colour on cards", d["primary"], d["surface"], 4.5), ("dark button text", "#FFFFFF", d["primary"], 3)):
                 if (c := contrast(a, b)) < need: return f"designs.edit.{n}.{m}: {what} can't be read well ({c:.1f}:1, needs {need}:1)"
+            for light, dark in X.GROUNDS.get(n, {}).get(m, []):
+                for what, a, b in (("text", t["ink"], light), ("dark text", d["ink"], dark)):
+                    if (c := contrast(a, b)) < 4.5: return f"designs.edit.{n}.{m}: {what} can't be read on this design's own cards and background ({c:.1f}:1, needs 4.5:1)"
     return None
 
 def validate(v) -> str | None:

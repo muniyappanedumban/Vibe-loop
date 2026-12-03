@@ -171,3 +171,12 @@ def test_staff_change_a_design_and_unreadable_changes_are_refused():
     assert d["social"]["accent"] == "#7A1F4B" and d["social"]["radius"] == "round" and d["parts"] == {"bar": "orbit"} and D.LOOKS["still"]["social"]["accent"] != "#7A1F4B"
     for bad in ({"comic": {}}, {"still": {"social": {"ink": "#EEEEEE"}}}, {"still": {"social": {"primary": "#FFEE88"}}}, {"still": {"social": {"primary": "red"}}}, {"still": {"social": {"logo": "/media/x"}}},
                 {"still": {"parts": {"bar": "stage"}}}, {"stage": {"parts": {"bar": "still"}}}, {"still": {"parts": {"menu": "orbit"}}}, {"still": []}, []): assert D.validate({"edit": bad}), bad
+
+
+def test_edited_text_must_be_readable_on_the_designs_own_fixed_colours():
+    """vibeloop5: a dark surface with light text passed, and then stood on a white card."""
+    assert set(D.X.GROUNDS) <= set(D.X.NAMES)
+    for n in D.X.GROUNDS:      # as they come, all eleven can be edited
+        assert D.validate({"edit": {n: {"social": {"radius": "soft"}, "chat": {"radius": "soft"}}}}) is None, n
+    bad = D.validate({"edit": {"yours": {"social": {"bg": "#000000", "surface": "#000000", "primary": "#767676", "ink": "#FFFFFF"}}}})
+    assert bad and "this design's own cards" in bad

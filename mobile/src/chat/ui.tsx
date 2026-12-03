@@ -52,7 +52,7 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
         {right}
       </View>
       <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 40 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
-      {sub ? <Text style={[ct.small, { marginTop: 2 }]}>{sub}</Text> : null}
+      {sub ? <Text style={[ct.small, { marginTop: 2 }, eleven() && { textAlign: headerLook(design(), false)!.align ?? undefined }]}>{sub}</Text> : null}
     </View>
   );
 }
@@ -74,8 +74,10 @@ export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size = 42
     </Pressable>
   );
 }
+/** The corner of a person's picture in this design. */
+export const faceR = (size: number) => size * (eleven()?.face ?? (eleven() ? 0.5 : 0.36));
 export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { name: string; h?: number; size?: number; ring?: boolean; online?: boolean; uri?: string | null }) {
-  const e = eleven(); const r = size * (e ? e.face ?? 0.5 : 0.36);
+  const r = faceR(size);
   if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: r, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
   return (
     <View style={{ width: size, height: size }}>
