@@ -89,9 +89,6 @@ def _targets(db: Session, p: dict, now: int):
     if p["searchHistoryDays"]:
         cut = now - p["searchHistoryDays"] * DAY
         out.append(("searchHistory", text("SELECT count(*) FROM search_history WHERE at < :c").bindparams(c=cut), text("DELETE FROM search_history WHERE at < :c").bindparams(c=cut)))
-    if p["cvAfterJobCloseDays"]:      # applications to a job that closed that long ago, with the note and the contact details; the applicant's own file stays theirs
-        J, A = M.JobPost, M.JobApplication; w = A.job_id.in_(select(J.id).where(J.status == "closed", J.closed_at < now - p["cvAfterJobCloseDays"] * DAY))
-        out.append(("jobApplications", select(func.count()).select_from(A).where(w), delete(A).where(w).execution_options(synchronize_session=False)))
     if p["safetyAlertsDays"]:      # whoever they are about, an erased account too; an open one waits for staff
         from .safety_rules import closed_before
         w = closed_before(now - p["safetyAlertsDays"] * DAY)
@@ -104,6 +101,8 @@ def execute(db: Session, dry: bool, by: str) -> dict:
         res[name] = int(db.scalar(count_q) or 0) if dry else int(db.execute(del_q).rowcount or 0)
     from . import temp_group_purge  # #302: wrapped-up groups past tempGroupsDays
     res["tempGroups"] = temp_group_purge.run(db, dry, now)
+    from . import job_expire
+    res["jobApplications"] = job_expire.run(db, dry, now, p["cvAfterJobCloseDays"])
     audit(db, by, "retention.dry_run" if dry else "retention.run", f"{p} → {res}"); db.commit()
     return {"dryRun": dry, "policy": p, ("wouldDelete" if dry else "deleted"): res}
 
