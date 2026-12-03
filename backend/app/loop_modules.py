@@ -19,9 +19,10 @@ _SESSION |= {"tasks": "Tasks and materials"}
 # Kinds of activity; each is a function of its own ("kind_<key>"), so staff open them one by one. A module without kinds has none to choose.
 KINDS = {"companionMatch": {"trek": "Trekking", "photo": "Photography", "sights": "Sightseeing", "food": "Food", "sport": "Sports", "culture": "Culture"},
          "eventPulse": {"talk": "Talks", "music": "Music", "workshop": "Workshops", "community": "Community"},
-         "volunteerNow": {"nature": "Nature", "teach": "Teaching", "health": "Health", "animals": "Animals", "elders": "Older people", "relief": "Relief work"}}
-SESSION_MODULES = ("skillSwap", "companionMatch", "eventPulse", "focusRooms", "learnLive", "volunteerNow")
-ORG_HOSTS = ("volunteerNow",)      # in Glow only a verified organisation publishes; "anyHost" doesn't lift it
+         "volunteerNow": {"nature": "Nature", "teach": "Teaching", "health": "Health", "animals": "Animals", "elders": "Older people", "relief": "Relief work"},
+         "shiftConnect": {"shop": "Shop", "food": "Food service", "event": "Events", "delivery": "Delivery", "office": "Office"}}
+SESSION_MODULES = ("skillSwap", "companionMatch", "eventPulse", "focusRooms", "learnLive", "volunteerNow", "shiftConnect", "liveCart")
+ORG_HOSTS = ("volunteerNow", "shiftConnect", "liveCart")      # in Glow only a verified organisation publishes; "anyHost" doesn't lift it
 FUNCTIONS: dict[str, dict] = {m: {**{k: v for k, v in _SESSION.items() if not (m in ORG_HOSTS and k == "anyHost")}, **{f"kind_{k}": v for k, v in KINDS.get(m, {}).items()}} for m in SESSION_MODULES}
 
 # Modules on shared posts (loop_posts.py)

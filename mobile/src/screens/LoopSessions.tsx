@@ -24,7 +24,7 @@ const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric'
 const line = (s: Session) => [s.kind, when(s.startsAt), `${s.minutes} min`, howName(s.how), s.area, `${s.taken}/${s.seats}`].filter(Boolean).join(' · ');
 
 /** The way in, on the module's own page: nothing at all while the admin has it off. */
-export const SESSION_MODULES: Record<string, string> = { skillSwap: 'SkillSwap', companionMatch: 'Activity Companion', eventPulse: 'EventPulse', focusRooms: 'FocusRooms', learnLive: 'LearnLive', volunteerNow: 'VolunteerNow' };
+export const SESSION_MODULES: Record<string, string> = { skillSwap: 'SkillSwap', companionMatch: 'Activity Companion', eventPulse: 'EventPulse', focusRooms: 'FocusRooms', learnLive: 'LearnLive', volunteerNow: 'VolunteerNow', shiftConnect: 'ShiftConnect', liveCart: 'LiveCart' };
 export function SessionsLink({ module, navigation }: { module: string; navigation: any }) {
   const on = useConfig(s => s.cfg.features[module] === true && (s.cfg.features[`glow.${module}`] === true || s.cfg.features[`hush.${module}`] === true));
   return on ? <Card style={{ marginBottom: S.md }}><Row icon="calendar" title={SESSION_MODULES[module]} sub={$t(K + 'link_sub', 'Plan a session or join one')} onPress={() => navigation.navigate('LoopSessions', { module })} /></Card> : null;
