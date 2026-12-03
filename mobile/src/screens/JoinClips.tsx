@@ -13,6 +13,7 @@ import { AudioPlayer, mediaUri } from '../components/AudioPlayer';
 import { LevelBar } from '../components/LevelBar';
 import { VideoClip } from '../components/VideoClip';
 import { LEVELS, mixBody, type Levels } from '../lib/mixLevels';
+import { cutToBeats } from '../lib/beatCuts';
 import { uploadMedia } from '../lib/uploads';
 import { StudioProjects } from '../components/StudioProjects';
 import type { Clip, Edit } from '../lib/studioProject';
@@ -23,6 +24,15 @@ export function JoinClips({ navigation }: any) {
   // #299 music mix (admin switch cutroomMix): pick a cleared library sound; music ducks under your voice, mix is loudness-normalised.
   const mixOn = useFeature('cutroomMix'); const [sounds, setSounds] = useState<{ id: string; title: string; artist: string; url: string; durationSec?: number }[] | null>(null); const [music, setMusic] = useState<{ id: string; title: string } | null>(null);
   const [levels, setLevels] = useState<Levels>(LEVELS); const [hear, setHear] = useState<string | null>(null); const song = sounds?.find(x => x.id === (music?.id ?? hear));   // RA2
+  // ONE LIST 952: each clip ends on a beat of the chosen music. Undo is offered until the clips are changed again.
+  const latest = useRef(clips); latest.current = clips; const [cut, setCut] = useState<{ now: Clip[]; was: Clip[] } | null>(null); const [listening, setListening] = useState(false);
+  const toBeat = async (id: string) => {
+    setListening(true);
+    try {
+      const r = await call<{ beats: number[] }>('GET', `/studio/beats?soundId=${encodeURIComponent(id)}`); const was = latest.current, now = cutToBeats(was, speed, r.beats);
+      if (!now.some((c, i) => c !== was[i])) return show(r.beats.length ? 'Your clips are already on the beat, or too short to move' : 'No clear beat in this music'); setClips(now); setCut({ now, was }); show('Clips now change on the beat');
+    } catch (e: any) { show(e.message, 'err'); } finally { setListening(false); }
+  };
   const loadSounds = () => call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err'));
   const { useVoiceRecorder } = require('../chat/VoiceNote'); const rec = useVoiceRecorder((f: { uri: string }) => setVo({ uri: f.uri }), (m: string) => show(m, 'err'));
   const [out, setOut] = useState<{ mediaUrl: string; view?: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
@@ -105,6 +115,10 @@ export function JoinClips({ navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} active={hear === x.id} onPress={() => setHear(x.id)} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
           {song ? <View style={{ marginTop: 10 }}><AudioPlayer key={song.id} url={song.url} title={song.title} sub={song.artist} durationSec={song.durationSec} /></View> : null}
           {song && !music ? <Btn small title={$t("app.screens.JoinClips.use_this_music", "Use this music")} onPress={() => setMusic({ id: song.id, title: song.title })} /> : null}
+          {music && clips.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginVertical: 6 }}>
+            <Btn small kind="ghost" icon="music" title={listening ? $t("app.screens.JoinClips.finding_the_beat", "Finding the beat…") : $t("app.screens.JoinClips.cut_to_the_beat", "Cut to the beat")} disabled={listening || phase === 'working'} onPress={() => toBeat(music.id)} />
+            {cut && cut.now === clips ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.undo_cuts", "Undo cuts")} disabled={phase === 'working'} onPress={() => { setClips(cut.was); setCut(null); }} /> : null}
+          </View> : null}
           {music ? <LevelBar label={$t("app.screens.JoinClips.music_volume", "Music")} min={5} value={levels.music} disabled={phase === 'working'} onChange={v => setLevels(l => ({ ...l, music: v }))} /> : null}
           {vo ? <LevelBar label={$t("app.screens.JoinClips.voice_volume", "Your voice")} min={5} value={levels.voice} disabled={phase === 'working'} onChange={v => setLevels(l => ({ ...l, voice: v }))} /> : null}
           {(music || vo) && keepOrig ? <LevelBar label={$t("app.screens.JoinClips.clip_volume", "Clip sound")} value={levels.clips} disabled={phase === 'working'} onChange={v => setLevels(l => ({ ...l, clips: v }))} /> : null}
