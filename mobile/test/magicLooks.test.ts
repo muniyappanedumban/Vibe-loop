@@ -12,7 +12,8 @@ test('a place is only words, never numbers', () => { assert.ok(K.magicLayers(roa
 test('a new look replaces the last one and leaves the person’s own pieces', () => {
   const mine: Layer = { kind: 'text', value: 'mine', x: 0, y: 0 }, a = K.magicLayers(camp, 'a', null), b = K.magicLayers(road, 'b', null);
   const one = K.swapLook([mine], [], a, 10)!, two = K.swapLook(one, a, b, 10)!; assert.deepEqual(two, [mine, ...b]); assert.deepEqual(K.swapLook(two, b, [], 10), [mine]); assert.equal(K.swapLook([mine], [], a, 2), null);
-  assert.equal(K.swapLook([{ kind: 'theme', value: 'rain', x: 0, y: 0 }], [], a, 10)!.filter(l => l.kind === 'theme').length, 1); });
+  const rain: Layer = { kind: 'theme', value: 'rain', x: 0, y: 0 }, on = K.swapLook([rain], [], a, 10)!; assert.deepEqual(on.filter(l => l.kind === 'theme'), [rain]);   // their own moving theme stays…
+  assert.deepEqual(K.swapLook(on, a, [], 10), [rain]); });   // …also after the look is taken off
 test('admin templates: filled on the phone, skipped when a blank has nothing', () => {
   const t: any = { id: '1', type: 'location', name: 'x', text: { en: 'In {city}' }, style: { animation: 'slide', size: 26 } }, f = { now: 0, auto: { time: true, place: true } };
   assert.equal(K.templateLayer(t, 'en', f, false), null); const l = K.templateLayer(t, 'en', { ...f, city: 'Salem' }, false)!; assert.deepEqual([l.value, l.anim, l.tag, l.scale], ['In Salem', 'rise', 'place', 1]); assert.equal(K.templateLayer(t, 'en', { ...f, city: 'Salem' }, true), null); });

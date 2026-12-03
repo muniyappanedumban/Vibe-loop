@@ -1,6 +1,6 @@
 // Magic looks (owner R150): one tap puts a ready look on a photo: a lens, a moving theme, our own drawings and a line of words that moves.
 // Only parts that exist already (Lens, Theme, CanvasArt, layers), so the server and every viewer know them. Pure. Switch: features.magicLooks (off).
-import { layerBody, MAX_TEXT, placeOk, withTheme, type Anim, type ArtKey, type Layer, type ThemeKey } from './layers';
+import { layerBody, MAX_TEXT, placeOk, type Anim, type ArtKey, type Layer, type ThemeKey } from './layers';
 import { fillTokens, safeStyle, pickText, type Fill, type SfTemplate } from './smartFilters';
 
 export const GROUPS = ['travel', 'outing', 'mood', 'season'] as const;
@@ -27,8 +27,8 @@ export function magicLayers(k: Magic, words: string, place: string | null): Laye
 }
 /** The look before goes (pieces the person has changed since are theirs and stay); null when the new one doesn't fit. */
 export function swapLook(list: Layer[], before: readonly Layer[], next: Layer[], max: number): Layer[] | null {
-  const mine = list.filter(l => !before.includes(l)), t = next.find(l => l.kind === 'theme');
-  const out = [...(t ? withTheme(mine, null) : mine), ...next];
+  const mine = list.filter(l => !before.includes(l)), own = mine.some(l => l.kind === 'theme');   // one theme per picture: the person's own stays
+  const out = [...mine, ...next.filter(l => !own || l.kind !== 'theme')];
   return out.length > max ? null : out;
 }
 const ANIM: Record<string, Anim | null> = { none: null, fade: 'fade', pop: 'pop', slide: 'rise', typewriter: 'type', pulse: 'wave' };
