@@ -1,3 +1,5 @@
+import { ModuleLinks } from './LoopPosts';
+import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -11,7 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../components/UI';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 import { ADDON_ENTRIES } from './extras/index';
@@ -39,12 +41,14 @@ export function GlowExtras({ navigation }: any) {
     ...ADDON_ENTRIES.filter(e => e.module === 'glow').map(e => ({ k: e.flag, route: e.route, icon: e.icon, title: e.title, sub: e.sub })),
   ].filter(i => addon(i.k));
   return <Screen><Header title={$t("app.screens.Addons.glow_extras", "Glow Extras")} sub={`${items.length} extras · little rituals that make Glow yours`} />
+    <ModuleLinks side="glow" navigation={navigation} />
     <Card>{items.map(i => <Row key={i.route} icon={i.icon as any} title={i.title} sub={i.sub} onPress={() => navigation.navigate(i.route)} />)}
       {!items.length ? <Text style={T.small}>{$t("app.screens.Addons.extras_are_switched_off_right_now", "Extras are switched off right now.")}</Text> : null}</Card></Screen>;
 }
 export function HushExtras({ navigation }: any) {
   const sa = addon('hush.safeArrival');
   return <Screen><Header title={$t("app.screens.Addons.hush_extras", "Hush Extras")} sub={$t("app.screens.Addons.practical_tools_for_your_people", "Practical tools for your people")} />
+    <ModuleLinks side="hush" navigation={navigation} />
     <Card>
       {sa ? <Row icon="clock" title={$t("app.screens.Addons.safe_arrival", "Safe Arrival")} sub={$t("app.screens.Addons.check_in_when_you_get_there_or_your_peop", "Check in when you get there — or your people get a nudge")} onPress={() => navigation.navigate('SafeArrival')} /> : null}
       {addon('hush.pacts') ? <Row icon="check" title={$t("app.screens.Addons.pacts", "Pacts")} sub={$t("app.screens.Addons.shared_checklists_open_any_chat_pacts", "Shared checklists — open any chat › ⋯ › Pacts")} /> : null}
@@ -161,9 +165,9 @@ function PactsScreen({ route }: any) {
 export const Pacts = withVault('Pacts', PactsScreen);
 
 // ---------------- Hush · Tab ----------------
-type TabT = { id: string; title: string; amount: number; currency: string; at: number; paidBy: U; split: { user: U; share: number; settled: boolean }[] };
+type TabT = { id: string; title: string; amount: number; currency: string; at: number; mine?: boolean; paidBy: U; split: { user: U; share: number; settled: boolean }[] };
 function HushTabScreen({ route }: any) {
-  const cid = route?.params?.convId; const { toast, show } = useToast();
+  const cid = route?.params?.convId; const { toast, show } = useToast(); const me = useSession(x => x.activeId);
   const [d, err, reload] = useLoad<{ tabs: TabT[]; balances: { user: U; net: number }[]; myNet: number }>(cid ? `/addons/convs/${cid}/tabs` : null);
   const [title, setTitle] = useState(''); const [amt, setAmt] = useState('');
   const add = () => { const minor = Math.round(parseFloat(amt) * 100); if (!(minor > 0)) return show('Enter an amount', 'err');
@@ -183,7 +187,9 @@ function HushTabScreen({ route }: any) {
       <Text style={T.small}>{$t("app.screens.Addons.paid_by", "Paid by")} {t.paidBy?.name} · {ago(t.at)}</Text>
       {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? C.money : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
         right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color="#0D795C" bg={C.mintSoft} />} />)}
+      {t.mine && t.split.some(s => !s.settled) ? <RemindButton tabId={t.id} show={show} /> : null}
     </Card>)}
+    {d ? <ShareTabs rows={d.tabs.map(t => { const s = t.split.find(x => x.user?.id === me); return { title: t.title, total: money(t.amount, t.currency), mine: s ? money(s.share, t.currency) : '', settled: !!s?.settled }; })} /> : null}
     {d && !d.tabs.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Addons.nothing_on_the_tab_yet", "Nothing on the Tab yet.")}</Text> : null}
   </Screen>{toast}</View>;
 }

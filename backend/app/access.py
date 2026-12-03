@@ -62,6 +62,9 @@ def _switch(db: Session, u: M.User, feature: str, mode: str) -> bool:
     if feature in BASE["features"]:
         from .realtime import feature as f
         return f(db, u, feature, mode if mode in ("glow", "hush") else None) is True
+    if feature.startswith("addons."):
+        from .feature_center import may
+        return may(db, u, feature, mode)
     return master_on(db, u, feature)
 
 
@@ -90,11 +93,13 @@ def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> d
         best = min(LEVEL[r.subject] for r in rows); top = [r for r in rows if LEVEL[r.subject] == best]
         decided = next((r for r in top if r.model == "denied"), None) or max(top, key=lambda r: r.at)
         if decided.model == "denied": return out(False, 3, "denied", model="denied", endsAt=decided.end_at)
-    from .entitlements import has
+    from .entitlements import has, keys
+    from .feature_center import ids
     if decided and decided.model in ("free", "partial"):
         res = dict(allowed=True, layer=3, why="granted", model=decided.model, parts=decided.parts, endsAt=decided.end_at)
     elif has(db, u, feature):
-        res = dict(allowed=True, layer=4, why="plan", model="paid")
+        res = dict(allowed=True, layer=4, why="plan", model="paid", parts=None, endsAt=None)
+    elif not decided and feature not in keys() and feature in ids(): res = dict(allowed=True, layer=4, why="ok", model=None, parts=None, endsAt=None)      # nobody sells it: its switch and its rule (feature_center) decided above
     else:
         price = _price(db, u, decided) if decided and decided.price_code else None
         return out(False, 4, "not_entitled", model="paid" if decided else None, price=price, pref=pref)
@@ -158,6 +163,7 @@ def add_grant(b: GrantIn, req: Request, a: M.User = Depends(ADM), db: Session = 
     g = AccessGrant(subject=b.subject, subject_id=b.subjectId, feature=b.feature, mode=b.mode, model=b.model, parts=b.parts, start_at=start,
                     end_at=b.endAt, renew=b.renew, price_code=b.priceCode, reason=b.reason.strip(), by_admin=a.id)
     db.add(g); audit(db, a.handle, "access.grant", f"{b.subject}:{b.subjectId} {b.feature} {b.mode} {b.model} {b.reason[:120]}"); db.commit()
+    from .feature_center import forget; forget(b.subjectId)      # a group or zone follows within half a minute
     return _gj(g)
 
 
@@ -181,7 +187,8 @@ def end_grant(gid: str, reason: str = Query(min_length=5, max_length=300), a: M.
     _on(db, a)
     g = db.get(AccessGrant, gid, with_for_update=True)
     if not g or g.revoked_at: raise HTTPException(404, "Grant not found")
-    g.revoked_at = M.now_ms(); audit(db, a.handle, "access.revoke", f"{gid} {reason[:200]}"); db.commit(); return _gj(g)
+    g.revoked_at = M.now_ms(); audit(db, a.handle, "access.revoke", f"{gid} {reason[:200]}"); db.commit()
+    from .feature_center import forget; forget(g.subject_id); return _gj(g)
 
 
 @router.get("/admin/access/explain")

@@ -17,7 +17,7 @@ professional profile (#153). Adults only. Who can apply: adults who opted in on 
 Retention (owner decision): resumes and answers are removed 180 days after the job closes (prune_closed).
 Switch: Admin → User app → hiring.enabled.
 """
-import re, threading
+import logging, re, threading
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_
@@ -376,6 +376,12 @@ def prune_closed(db: Session) -> int:
             a.resume_url, a.answers, a.cover_note, a.pruned = None, [], "", True; n += 1
     db.commit(); return n
 
+def each(db: Session, *jobs):
+    """One that fails doesn't stop the rest, and nobody is told about work that was rolled back (ls_out: loop_sessions.done)."""
+    for f in jobs:
+        try: f(db)
+        except Exception: db.rollback(); db.info.pop("ls_out", None); logging.getLogger("vibeloop").exception("%s.%s", f.__module__, f.__name__)
+
 def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meeting reminders go out ~1 h ahead
     while not stop.wait(every_sec):
         db = SessionLocal()
@@ -383,8 +389,9 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
             # deadline passed → closed (so retention can start counting)
             for j in db.scalars(select(H.Job).where(H.Job.status.in_(("open", "paused")), H.Job.deadline_at < M.now_ms())): j.status, j.closed_at = "closed", M.now_ms()
             db.commit(); prune_closed(db)
+            from . import loop_alerts, loop_chat, loop_posts, loop_queue, loop_sessions
             from .routes_meetings import remind_meetings, prune_meetings
-            remind_meetings(db); prune_meetings(db)
+            each(db, remind_meetings, prune_meetings, loop_sessions.tidy, loop_posts.tidy, loop_chat.tidy, loop_alerts.tidy, loop_queue.tidy)
         except Exception: db.rollback()
         finally: db.close()
 

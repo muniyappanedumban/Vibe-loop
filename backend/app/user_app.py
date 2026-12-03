@@ -200,6 +200,8 @@ import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
+from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
+SETTINGS += _SES
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
 def _rate_settings():
     """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""
@@ -305,7 +307,11 @@ def limit(db, path: str, default: int, lo: int, hi: int, user=None) -> int:
 def setting(db, path: str, user=None, mode: str | None = None):
     """Resolved value for this user (layers: see config_resolver.scope_keys). mode: "hush" | "glow" when the asking surface is known (R96 mode layer)."""
     from .config_resolver import resolve
-    return get(resolve(db, user, client={"mode": mode} if mode in ("hush", "glow") else None), path)
+    v = get(resolve(db, user, client={"mode": mode} if mode in ("hush", "glow") else None), path)
+    if path.startswith("addons.") and isinstance(v, bool):
+        from .v2common import ASKED
+        ASKED.set(path)
+    return v
 
 def deny(code: int, msg: str): raise HTTPException(code, msg)
 

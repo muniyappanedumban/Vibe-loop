@@ -34,3 +34,15 @@ def test_money_tables_are_never_rewritten():
 def test_progress_is_owner_only(client, admin, riya):
     assert client.get("/admin/security/reencrypt", headers=riya).status_code == 403
     assert "state" in client.get("/admin/security/reencrypt", headers=admin).json()
+
+
+def test_progress_is_shared_and_a_dead_run_can_be_started_again(client, admin, monkeypatch):
+    import app.key_rotation as K
+    ran = []; monkeypatch.setattr(K, "_run", lambda who: ran.append(who) or {"state": "done"})
+    K._save({"state": "running", "rotated": 7})                                   # as another server process would
+    assert client.get("/admin/security/reencrypt", headers=admin).json()["rotated"] == 7
+    assert client.post("/admin/security/reencrypt?wait=true", headers=admin).json()["running"] is True and not ran
+    with SessionLocal() as db: db.get(M.KV, K.STATE).value = {"state": "running", "at": M.now_ms() - K.STALE_MS - 1}; db.commit()
+    assert client.get("/admin/security/reencrypt", headers=admin).json()["state"] == "stopped"
+    assert client.post("/admin/security/reencrypt?wait=true", headers=admin).json()["state"] == "done" and len(ran) == 1
+    with SessionLocal() as db: db.delete(db.get(M.KV, K.STATE)); db.commit()

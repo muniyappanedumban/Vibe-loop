@@ -9,7 +9,7 @@
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, BigInteger, Boolean, Integer, JSON, ForeignKey, UniqueConstraint, select, func, update
+from sqlalchemy import String, Text, BigInteger, Boolean, Integer, JSON, ForeignKey, UniqueConstraint, false, select, func, update
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..leaving import gone_for
 from ..db import get_db
@@ -19,6 +19,7 @@ from ..adult import may_meet
 from ..security import current_user, require, audit
 from ..v2common import find_by_handle
 from ..leaving import blocked_between
+from ..feature_center import usable
 from ..routes_addons import on, need, push, who, DAY, push_always
 
 router = APIRouter()
@@ -353,13 +354,14 @@ def mood_json(db: Session, b: Moodboard, me: M.User, pins=True) -> dict:
 
 def mood_get(db: Session, bid: str, me: M.User, owner=False) -> Moodboard:
     b = db.get(Moodboard, bid)
-    if not b or not (b.owner_id == me.id or (b.public and not owner and not blocked_between(db, me.id, b.owner_id))): raise HTTPException(404, "Moodboard not found")
+    if not b or not (b.owner_id == me.id or (b.public and not owner and usable(db, F_MOOD, "public") and not blocked_between(db, me.id, b.owner_id))): raise HTTPException(404, "Moodboard not found")
     return b
 
 class BoardIn(BaseModel): name: str = Field(min_length=1, max_length=60); public: bool = False
 @router.post("/addons/b5/moodboards")
 def mood_create(b: BoardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_MOOD, "Moodboard Pins")
+    if b.public and not usable(db, F_MOOD, "public"): raise HTTPException(403, "Public moodboards are turned off")
     if (db.scalar(select(func.count()).select_from(Moodboard).where(Moodboard.owner_id == u.id)) or 0) >= 50: raise HTTPException(400, "Up to 50 moodboards")
     m = Moodboard(owner_id=u.id, name=b.name.strip(), public=b.public); db.add(m); db.commit(); return mood_json(db, m, u)
 
@@ -370,7 +372,7 @@ def mood_list(user: str | None = Query(None, max_length=60), u: M.User = Depends
         t = db.get(M.User, user) or find_by_handle(db, user)
         if not t or blocked_between(db, u.id, t.id): raise HTTPException(404, "No one with that @ID")
         q = select(Moodboard).where(Moodboard.owner_id == t.id)
-        if t.id != u.id: q = q.where(Moodboard.public)
+        if t.id != u.id: q = q.where(Moodboard.public if usable(db, F_MOOD, "public") else false())
     else: q = select(Moodboard).where(Moodboard.owner_id == u.id)
     return [mood_json(db, b, u, pins=False) for b in db.scalars(q.order_by(Moodboard.at.desc()))]
 
@@ -382,6 +384,7 @@ class BoardPatch(BaseModel): name: str | None = Field(default=None, min_length=1
 @router.patch("/addons/b5/moodboards/{bid}")
 def mood_patch(bid: str, b: BoardPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_MOOD, "Moodboard Pins"); m = mood_get(db, bid, u, owner=True)
+    if b.public and not usable(db, F_MOOD, "public"): raise HTTPException(403, "Public moodboards are turned off")
     if b.name: m.name = b.name.strip()
     if b.public is not None:
         m.public = b.public

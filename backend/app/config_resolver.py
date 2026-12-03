@@ -156,6 +156,8 @@ for _k in ("noticeGrouping", "chatCopy", "chatExport", "emojiSuggest", "hopBack"
 for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "priceCompare", "partnerReviews", "oneTap", "oneTapFood", "oneTapRide", "oneTapParcel", "oneTapGrocery", "oneTapFlights",
            "oneTapHotels", "oneTapGifts", "oneTapDeals", "oneTapOrders", "location",
            "hinglishTyping", "ticketAutoCategory", "learnReadNext", "mediaHelpers"): BASE["features"].setdefault(_k, False)
+from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155
+for _k in _LOOP_MODULES: BASE["features"].setdefault(_k, False)
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
@@ -493,7 +495,7 @@ def _meta(db: Session) -> dict:
     return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db),
             "camps": (kv(db, "appcfg", "themeCampaigns") or {}).get("items", []),
             "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
-            "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}}
+            "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {}}
 
 def invalidate(db: Session | None = None):
     """Drop the cached config inputs. Called by every config write (routes_config.bump). With a session, the session is marked
@@ -558,6 +560,8 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": only_true(cfg.get("screens"), BASE["screens"])}
     from .first_release import overlay
     if not narrow: return nav_tabs(overlay(cfg))
+    from .feature_center import narrow as _rules      # R152: who may use what; before the registry, so that what depends on a closed feature closes too
+    cfg = _rules(db, cfg, m.get("rules"), user, client)
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client)

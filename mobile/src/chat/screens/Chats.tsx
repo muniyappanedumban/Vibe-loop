@@ -1,3 +1,4 @@
+import { useChatModules } from '../../screens/LoopChat';
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
 import { linkKey } from '../../lib/linkKey';
@@ -596,6 +597,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
 const fadeLabel = (v: number | null) => v == null ? 'Off' : v % 86400 === 0 ? `${v / 86400} day${v === 86400 ? '' : 's'}` : v % 3600 === 0 ? `${v / 3600} hour${v === 3600 ? '' : 's'}` : `${Math.round(v / 60)} min`;
 function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: (m: string, e?: boolean) => void }) {
   const safetyOn = useChatSafety();   // P11
+  const modules = useChatModules();   // R155
   const convs = useChat(x => x.convs); const shown = useShown(); const sortPrefs = useChatPrefs(); const noSort = !!sortPrefs.noSort?.includes(c.id);
   const sorts = smartOn(useConfig(x => x.cfg.features) as any, sortPrefs.smartFolders); const fell = sorts && !c.folder ? autoFolders(convs.filter(x => shown(x.id)), sortPrefs.noSort)[c.id] : undefined;
   const patch = (b: any, ok?: string) => chat.patchConv(c.id, b).then(() => ok && show(ok)).catch(e => show(e.message, true));
@@ -613,6 +615,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <CRow icon="poll" title={$t("app.chat.screens.Chats.decisions", "Decisions")} sub={$t("app.chat.screens.Chats.what_this_chat_decided_in_polls", "What this chat decided in polls")} onPress={() => { onDone(); nav.navigate('ChatDecisions', { id: c.id, title: c.title }); }} />
       {addons?.pacts !== false ? <CRow icon="check" title={$t("app.chat.screens.Chats.pacts", "Pacts")} sub={$t("app.chat.screens.Chats.shared_checklists_for_this_chat", "Shared checklists for this chat")} onPress={() => nav.navigate('Pacts', { convId: c.id })} /> : null}
       {addons?.tab !== false ? <CRow icon="board" title={$t("app.chat.screens.Chats.hush_tab", "Hush Tab")} sub={$t("app.chat.screens.Chats.split_costs_who_owes_what", "Split costs · who owes what")} onPress={() => nav.navigate('HushTab', { convId: c.id })} /> : null}
+      {modules.map(m => <CRow key={m.route} icon="check" title={m.title} sub={m.sub} onPress={() => nav.navigate(m.route, { convId: c.id })} />)}
       {ADDON_ENTRIES.filter(e => e.needsConv && (addons as any)?.[e.flag.split('.')[1]] !== false).map(e => <CRow key={e.route} icon="spark" title={e.title} sub={e.sub} onPress={() => nav.navigate(e.route, { convId: c.id })} />)}
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatInfo" id="controls" index={1} title={$t("app.chat.screens.Chats.chat_controls", "Chat controls")}>

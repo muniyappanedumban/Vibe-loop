@@ -5,6 +5,20 @@ is not plainly known to both."""
 # The row is the person's own: the columns they get. Every column is here or in DROP (a new one is left out, and the test fails until it is placed).
 OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
+    "loop_sessions": "id module side host_id title about kind how area place starts_at minutes seats status at",
+    "loop_posts": "id module side type kind owner_id title about area price photo options status expires_at at",
+    "loop_help_answers": "check_id user_id status at",
+    "loop_queues": "id owner_id title area open most last at",
+    "loop_tickets": "id queue_id user_id number status at",
+    "loop_records": "id module conv_id user_id title about status due_at file_id at",
+    "loop_record_people": "record_id user_id step status text at",
+    "loop_post_replies": "post_id user_id status text amount confirmed at",
+    "loop_post_comments": "id post_id user_id text at",
+    "loop_session_people": "session_id user_id status swap note rating feedback attended at",
+    "loop_session_items": "id session_id user_id done at",
+    "loop_alerts": "user_id module area at",
+    "loop_quizzes": "id session_id host_id q options correct status at",
+    "loop_quiz_answers": "quiz_id user_id choice at",
     "loop_battle_votes": "battle_id user_id choice at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "b10_countdowns": "id owner_id title event_at reminded at",
@@ -183,6 +197,11 @@ OWN = {t: cols.split() for t, cols in {
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
     "meetings": "application_id reminded pruned",
+    "loop_sessions": "conv_id reminded alerted",
+    "loop_posts": "chosen_id alerted",
+    "loop_queues": "stopped",
+    "loop_records": "reminded",
+    "loop_session_items": "text",   # the host's words
     "meeting_participants": "feedback",   # the host's notes about a candidate
     "access_requests": "decided_by",   # R136: the staff member who decided
     "badges": "verified_by",  # R78: a staff handle or "server"

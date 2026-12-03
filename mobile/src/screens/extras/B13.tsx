@@ -1,3 +1,4 @@
+import { SessionsLink } from '../LoopSessions';
 import { t as $t } from '../../lib/config';
 import { FixedFooter, FooterHost } from '../../components/UI';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -268,7 +269,7 @@ export function TongueSwap({ navigation }: any) {
       </View>)}
     </Card></CollapsibleSection> : null}
     {d.buddies.length ? <CollapsibleSection screen="TongueSwap" id="your-buddies" index={1} title={$t("app.screens.extras.B13.your_buddies", "Your buddies")}><Card>
-      {d.buddies.map(r => <Row key={r.id} icon="chat" title={r.user?.name ?? 'Buddy'} sub={`@${r.user?.handle ?? ''} · say hi in chat`}
+      {d.buddies.map(r => <Row key={r.id} icon="chat" title={r.user?.name ?? 'Buddy'} sub={`${r.user?.handle ?? ''} · say hi in chat`}
         onPress={() => r.user && navigation.navigate('CreatorProfile', { id: r.user.id })}
         right={<Pill label={$t("app.screens.extras.B13.end", "End")} a11y={`End buddy pair with ${r.user?.name ?? 'buddy'}`} onPress={() => !busy && run(() => call('DELETE', `/addons/b13/lang/requests/${r.id}`), 'Buddy pair ended')} />} />)}
     </Card></CollapsibleSection> : null}
@@ -304,6 +305,7 @@ export function LendAHand({ navigation }: any) {
       .then(n => { setForm(false); setF({ ...f, title: '', place: '', details: '', when: '' }); navigation.navigate('LendAHandNeed', { id: n.id }); }), 'Need posted'); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B13.lend_a_hand", "Lend-a-Hand")} sub={$t("app.screens.extras.B13.volunteer_near_you_or_ask_for_helping_ha", "Volunteer near you — or ask for helping hands")} />
+    <SessionsLink module="volunteerNow" navigation={navigation} />
     {!form ? <Btn title={$t("app.screens.extras.B13.post_a_need", "Post a need")} icon="plus" onPress={() => setForm(true)} /> : <Card>
       <Text style={T.tiny}>{$t("app.screens.extras.B13.cause", "CAUSE")}</Text>
       <Chips>{Object.entries(d?.causes ?? {}).map(([k, n]) => <Chip key={k} label={n} active={f.cause === k} onPress={() => setF({ ...f, cause: k })} />)}</Chips>

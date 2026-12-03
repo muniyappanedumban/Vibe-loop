@@ -18,6 +18,7 @@ def _readers_blob() -> str:
             for f in fs:
                 if f.endswith(exts) and f not in DEFINE_ONLY:
                     out += [ln for ln in open(os.path.join(d, f), errors="ignore").read().splitlines() if not DEFINING.search(ln)]
+    out += open(os.path.join(ROOT, "mobile", "App.tsx")).read().splitlines()      # the tab bar reads switches too (chatBubble)
     return "\n".join(out)
 
 

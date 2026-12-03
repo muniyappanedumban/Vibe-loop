@@ -328,7 +328,7 @@ export function CreatorMilestone({ route }: any) {
     <Header title={$t("app.screens.extras.B12.milestone", "Milestone")} sub={d ? ago(d.at) : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
-        <Icon name="trophy" size={48} color={C.violet} /><Text style={T.h2}>{d.label}</Text><Text style={T.small}>{d.user?.name ?? 'Creator'} @{d.user?.handle ?? ''}</Text>
+        <Icon name="trophy" size={48} color={C.violet} /><Text style={T.h2}>{d.label}</Text><Text style={T.small}>{d.user?.name ?? 'Creator'} {d.user?.handle ?? ''}</Text>
       </Card>
       {!d.mine ? <Card style={{ marginTop: S.md }}>
         <Field label={d.congratulated ? 'Change your note' : 'Say congrats'} value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B12.well_deserved", "Well deserved!")} />

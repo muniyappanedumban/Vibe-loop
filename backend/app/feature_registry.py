@@ -12,7 +12,7 @@ Rollout lifecycle: draft → review → published ⇄ paused → archived → (r
 member (maker ≠ checker). Every publish is versioned; rollback restores the previous published version and
 "last known good" is the version staff marked good. Stored in KV (appcfg / featureRollouts, featureHolds): no migration.
 """
-import hashlib, logging, re, secrets, time
+import contextvars, hashlib, logging, re, secrets, time
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 from . import models as M
@@ -21,6 +21,7 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["feature-registry"])
+CLIENT: contextvars.ContextVar = contextvars.ContextVar("vl_client", default=None)      # {platform, version} of the request being answered (flags_enforce)
 STAFF = perm("config")
 
 # key → (module, owner lane, sensitivity, depends on). Anything in BASE["features"] not listed is module "core",
@@ -65,6 +66,8 @@ NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthi
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
+from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155: 21 modules, each with a Hush and a Glow side, all OFF
+NEW_OFF.update({k: [] for k in _LOOP_MODULES})
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
 META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
@@ -353,6 +356,8 @@ def inspect(uid: str | None = None, country: str | None = None, lang: str | None
     u = db.get(M.User, uid) if uid else None
     if uid and not u: raise HTTPException(404, "No such user")
     layered = R.resolve(db, u, country=country, lang=lang, narrow=False)
+    from .feature_center import narrow; CLIENT.set(None)      # the platform asked about, not the admin's own
+    layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None)
     eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
                      {"platform": platform, "version": appVersion} if platform or appVersion else None)
     return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}
@@ -513,6 +518,7 @@ def bulk_mode(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
     if md == "off" and (stuck := [k for k in keys if k in NEVER_LIFTED]): raise HTTPException(400, f"Protected, can't be switched off: {', '.join(stuck)}")
     changed = []
     for k in keys:
+        if md == "off" and k == "safeCircle": continue      # safety is switched off alone, never among others (R152)
         cur = modes(db).get(k) or {"mode": "on"}
         if cur["mode"] == md or (md == "on" and cur["mode"] != "off"): continue      # read only and maintenance are lifted one by one
         _set_mode(db, k, md, cur.get("platforms"), cur.get("minAppVersion"), a, reason); db.flush(); changed.append(k)      # flush: the next switch reads what this one wrote

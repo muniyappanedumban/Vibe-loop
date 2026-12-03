@@ -1,0 +1,37 @@
+"""R152: which add-on has which control. Only what is listed here can be set, so no control is shown that does nothing (tests/test_feature_controls.py reads the code and compares)."""
+from .loop_modules import FUNCTIONS      # R155: their screens are shared, so the push itself names its module ("feature")
+# Hush add-ons that work in one-to-one chats and in groups: each can be closed
+CHATS = {f"addons.hush.{k}" for k in (
+    "birthdayBuddy choreRotation countdownTogether deadlinePolls decisionDice expenseCards giftPool lendLog meetingNotes memoryJar packingKits pacts "
+    "placeNoteDrop planBoard pollOfPlans readLaterShelf recipeSwap rideRota sharedBudget sharedNotesPad shopList studySprint tab timeZoneBoard tripPlanner "
+    "voiceNoteNotes voteToPin watchQueue workoutPair ").split()}
+# what people can make public
+PUBLIC = {"addons.glow.moodboards"}
+# the screen a push opens: its add-on. Safe Arrival, Silent Check and the Emergency Card aren't here: their pushes can't be switched off
+SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
+    "AskBox=glow.askBox BirthdayBuddy=hush.birthdayBuddy BucketBoard=glow.bucketBoard CheckInCircle=hush.checkInCircle ChoreRotation=hush.choreRotation "
+    "CollabCanvas=glow.collabCanvas ComplimentCards=glow.complimentCards ComplimentShelf=glow.complimentCards ConfessionBox=hush.confessionBox "
+    "CountdownTogether=hush.countdownTogether CreatorMilestones=glow.creatorMilestones CreatorPollsOf=glow.creatorPollsBoard "
+    "CuriousQuestion=glow.curiousCorner DailyDoodlePrompt=glow.dailyDoodle DailySpark=glow.dailySpark DecisionDice=hush.decisionDice "
+    "EventCountdowns=glow.eventCountdowns ExpenseCards=hush.expenseCards FanMissions=glow.fanMissions FitCheckPost=glow.fitCheck GiftPool=hush.giftPool "
+    "GoalLadder=glow.goalLadder GratitudeRound=hush.gratitudeRound GroupAnniversary=hush.groupAnniversary HabitBuddies=hush.habitBuddies "
+    "HiddenGems=glow.hiddenGems HotTakeDuels=glow.hotTakeDuels HouseRules=hush.houseRules HushDeadlinePolls=hush.deadlinePolls "
+    "HushGroupRoles=hush.groupRoles HushNightOwl=hush.nightOwl HushTab=hush.tab KindnessStreak=hush.kindnessStreak Kudos=glow.kudos "
+    "LendAHand=glow.lendAHand LendAHandNeed=glow.lendAHand LendLog=hush.lendLog LocalDealsBoard=glow.localDeals LostFoundBoard=hush.lostFound "
+    "MeetingNotes=hush.meetingNotes MeetupBoard=glow.meetupBoard MentorMatch=glow.mentorMatch MentorNotes=glow.mentorMatch "
+    "MicroChallenges=glow.microChallenges MoodWeather=hush.moodWeather NeighbourNod=glow.neighbourNod NightQuestion=hush.nightQuestion "
+    "OfficeHours=glow.officeHours PackingKits=hush.packingKits Pacts=hush.pacts PetCornerPet=glow.petCorner PhotoPrompt=glow.photoPrompt "
+    "PlaceNoteDrop=hush.placeNoteDrop PlanBoard=hush.planBoard PlaylistPins=glow.playlistPins PollOfPlans=hush.pollOfPlans "
+    "ReadLaterShelf=hush.readLaterShelf RecipeBox=glow.recipeBox RecipeSwap=hush.recipeSwap RemindThem=hush.remindThem RemixRelayChain=glow.remixRelay "
+    "RideRota=hush.rideRota SecretSanta=hush.secretSanta SharedBudget=hush.sharedBudget ShoutoutSwap=glow.shoutoutSwap SkillSwapBoard=glow.skillSwap "
+    "SpotlightWall=glow.spotlightWall StudyNoteView=glow.studyNotes StudySprint=hush.studySprint ThankYouStories=glow.thankYouStories "
+    "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
+    "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
+# switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
+NOBODY = {
+    "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
+    "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "officialMeetings", "realmark", "sealsGlow",
+    "sealsHush", "short_id", "trust"}
+
+def controls(key: str) -> list[str]:
+    return [*(["use.private", "use.group"] if key in CHATS else []), *(["use.public"] if key in PUBLIC else []), *(["notifications"] if key in SCREENS.values() or key in FUNCTIONS else [])]

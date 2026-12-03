@@ -128,6 +128,12 @@ def openings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"items": list(out.values())[::-1]}
 
 
+def export(db: Session, uid: str) -> dict | None:
+    r = db.get(EmergencyInfo, uid)
+    if not r: return None
+    d = _read(r); return {**d, "readable": bool(d), "consentedAt": r.consented_at, "updatedAt": r.updated_at}
+
+
 def erase(db: Session, uid: str):
     if (r := db.get(EmergencyInfo, uid)): db.delete(r)
 

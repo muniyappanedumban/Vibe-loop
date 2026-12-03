@@ -95,6 +95,8 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/child-safety/cases/", "cid", lambda: (M.Incident, "user_id")),
            ("/admin/access/requests/", "rid", lambda: (__import__("app.access_requests", fromlist=["AccessRequest"]).AccessRequest, "user_id")),
            ("/admin/access/grants/", "gid", lambda: (__import__("app.access", fromlist=["AccessGrant"]).AccessGrant, "subject_id")),
+           ("/admin/loop-sessions/", "sid", lambda: (__import__("app.loop_sessions", fromlist=["LoopSession"]).LoopSession, "host_id")),
+           ("/admin/loop-posts/", "pid", lambda: (__import__("app.loop_posts", fromlist=["LoopPost"]).LoopPost, "owner_id")),
            ("/admin/appeals/", "aid", lambda: (M.Appeal, "user_id")), ("/admin/privacy/", "rid", lambda: (M.PrivacyRequest, "user_id")))
 SETTINGS_KV = ("flag", "kill", "settings", "emoji", "feature", "reserved")      # no people in these (the ones PUT /admin/kv takes)
 BODY_PEOPLE = ("userId", "user_id", "uid", "creatorId")

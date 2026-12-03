@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../../components/UI';
 import { call } from '../../lib/api';
+import { SessionsLink } from '../LoopSessions';
 import { ago } from '../../lib/util';
 import { uploadMedia } from '../../lib/uploads';
 import { pickMedia } from '../../chat/media';
@@ -259,7 +260,7 @@ export function BookNook() {
 // ---------------- Meetup Board ----------------
 type Meet = { id: string; title: string; place: string; startsAt: number; capacity: number; note: string; status: string; host: U; isHost: boolean; going: number; waitlist: number; my: string | null; myWaitPos: number | null };
 const STARTS = [{ l: 'In 3 hours', h: 3 }, { l: 'Tomorrow', h: 24 }, { l: 'In 3 days', h: 72 }, { l: 'Next week', h: 168 }];
-export function MeetupBoard() {
+export function MeetupBoard({ navigation }: any) {
   const { toast, busy, run } = useAct();
   const [d, err, reload] = useLoad<{ upcoming: Meet[]; mine: Meet[]; maxCapacity: number }>('/addons/b4/meetups');
   const [f, setF] = useState({ title: '', place: '', hours: 24, capacity: '8', note: '' });
@@ -277,6 +278,7 @@ export function MeetupBoard() {
       : <Btn small title={m.going >= m.capacity ? 'Waitlist' : 'RSVP'} disabled={busy} onPress={() => rsvp(m)} />} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B4.meetup_board", "Meetup Board")} sub={$t("app.screens.extras.B4.small_local_in_person", "Small, local, in person")} />
+    <SessionsLink module="companionMatch" navigation={navigation} /><SessionsLink module="eventPulse" navigation={navigation} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
         <Field label={$t("app.screens.extras.B4.what_s_happening", "What’s happening")} value={f.title} onChangeText={t => setF({ ...f, title: t })} maxLength={80} placeholder={$t("app.screens.extras.B4.sunday_sketch_walk", "Sunday sketch walk")} />

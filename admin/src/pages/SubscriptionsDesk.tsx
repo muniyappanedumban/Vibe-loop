@@ -42,7 +42,7 @@ export function SubscriptionsDesk() {
     <Card title="Subscriptions">
       <select aria-label="Status" value={status} onChange={e => { setFrom(0); setStatus(e.target.value); }}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Person</th><th>Plan</th><th>Renews or ends</th><th>Notes</th><th /></tr></thead><tbody>
-        {(rows ?? []).map(s => <tr key={s.id}><td>{s.handle ? `@${s.handle}` : <code>{s.userId}</code>}</td><td>{s.planName}</td><td>{day(s.renewsAt)}</td>
+        {(rows ?? []).map(s => <tr key={s.id}><td>{s.handle ? s.handle : <code>{s.userId}</code>}</td><td>{s.planName}</td><td>{day(s.renewsAt)}</td>
           <td>{s.cancelAtPeriodEnd ? <Pill tone="gray">won't renew</Pill> : null} {s.graceUntil ? <Pill tone="amber">{`can pay until ${day(s.graceUntil)}`}</Pill> : null} {s.failedRenewals ? `${s.failedRenewals} failed` : ''}</td>
           <td><span className="row"><button className="btn sm ghost" disabled={busy} onClick={() => act(s, 'extend')}>Add days</button>
             {s.status === 'active' || s.status === 'past_due' ? <button className="btn sm danger" disabled={busy} onClick={() => act(s, 'cancel_now')}>Cancel now</button>

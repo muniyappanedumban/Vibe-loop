@@ -263,7 +263,7 @@ export function VibeSwap() {
           : <Btn title={busy ? 'Joining…' : `Join ${d.pairedThisMonth ? 'next month' : 'this month'}`} disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/join'), 'You\'re in')} />}
       </Card>
       <CollapsibleSection screen="VibeSwap" id="partner" index={0} title={`Your partner · ${d.month}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
-        <Row icon="user" title={d.pair.partner ? `${d.pair.partner.name} @${d.pair.partner.handle}` : 'Partner unavailable'} sub={d.pair.complete ? 'Swap complete' : d.pair.theySent ? 'They sent theirs — send yours to unlock it' : 'Waiting on their recommendation'} />
+        <Row icon="user" title={d.pair.partner ? `${d.pair.partner.name} ${d.pair.partner.handle}` : 'Partner unavailable'} sub={d.pair.complete ? 'Swap complete' : d.pair.theySent ? 'They sent theirs — send yours to unlock it' : 'Waiting on their recommendation'} />
         {d.pair.theirs ? <View style={{ marginTop: 6 }}><Text style={T.tiny}>{$t("app.screens.extras.B11.they_recommend", "THEY RECOMMEND")}</Text><RecView r={d.pair.theirs} show={show} /></View> : null}
         {d.pair.mine ? <View style={{ marginTop: 10 }}><Text style={T.tiny}>{$t("app.screens.extras.B11.you_sent", "YOU SENT")}</Text><RecView r={d.pair.mine} show={show} /></View> : null}
         {d.pair.partner ? <View style={{ marginTop: 10 }}>
@@ -306,7 +306,7 @@ export function ShoutoutSwap() {
     </>}
     <CollapsibleSection screen="ShoutoutSwap" id="creators-in-your-range" index={3} title={$t("app.screens.extras.B11.creators_in_your_range", "Creators in your range")}>{!m ? <Wait err={merr} retry={mreload} /> : <Card>
       <Field label={$t("app.screens.extras.B11.note_with_your_request_optional", "Note with your request (optional)")} value={note} onChangeText={setNote} maxLength={200} placeholder={$t("app.screens.extras.B11.collab_week_i_ll_share_your_latest_reel", "Collab week? I'll share your latest reel.")} />
-      {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} @${x.user?.handle ?? ''}`} sub={`${x.followers} Fans`}
+      {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} ${x.user?.handle ?? ''}`} sub={`${x.followers} Fans`}
         right={open_.has(x.user?.id) ? <Tag label={$t("app.screens.extras.B11.open", "OPEN")} color={C.inkSoft} bg={C.track} /> : <Act label={$t("app.screens.extras.B11.ask", "Ask")} a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
       {!m.length ? <Empty text="No creators in your range right now." /> : null}
     </Card>}</CollapsibleSection>

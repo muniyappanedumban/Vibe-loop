@@ -6,22 +6,35 @@ under the current MASTER_KEY. Safe while the app is live (vibeloop2's read):
 - it runs in the background; the endpoint starts it and reports progress; it is idempotent, so a stopped run is simply started again.
 Run it on staging first, after a fresh backup, on the owner's word.
   POST /admin/security/reencrypt   (owner only) start → {started} | {running}   (?wait=true runs it in the request: tests, one-off scripts)
-  GET  /admin/security/reencrypt   (owner only) progress {state, rotated, unreadable, rows, tables, error?}"""
-import threading
+  GET  /admin/security/reencrypt   (owner only) progress {state, rotated, unreadable, rows, tables, previousKey, error?}
+The progress is in the database, because production runs several server processes. A run without a sign of life for STALE_MS counts as stopped."""
+import os, threading
 from fastapi import APIRouter, Depends
 from sqlalchemy import JSON, String, Text, cast, select, update
 from sqlalchemy.orm import Session
 from . import models as M
 from .crypto_store import PREFIX, rotate
 from .db import Base, SessionLocal, get_db
+from .kvutil import kv_lock
 from .routes_roles import owner_only
 from .security import audit
+from .stepup import require_step_up as _stepup
 
 router = APIRouter(tags=["security"])
 SKIP = {"journal_entries", "journal_lines", "ledger_entries"}    # booked money is never rewritten (R67)
 BATCH = 500
-_state: dict = {"state": "idle"}
-_lock = threading.Lock()
+STATE = ("keyrotation", "state")
+STALE_MS = 60 * 60_000     # one search through a very large table gives no sign of life
+
+
+def _load(db: Session) -> dict:
+    row = db.get(M.KV, STATE); v = dict(row.value) if row else {"state": "idle"}
+    if v["state"] == "running" and M.now_ms() - v.get("at", 0) > STALE_MS: v["state"] = "stopped"
+    return v
+
+
+def _save(v: dict):
+    with SessionLocal() as db: db.merge(M.KV(ns=STATE[0], key=STATE[1], value={**v, "at": M.now_ms()})); db.commit()
 
 
 def _walk(v, stats):
@@ -34,7 +47,7 @@ def _walk(v, stats):
     return v
 
 
-def reencrypt_all(stats: dict | None = None) -> dict:
+def reencrypt_all(stats: dict | None = None, beat=lambda: None) -> dict:
     stats = stats if stats is not None else {}
     stats.update({"rotated": 0, "unreadable": 0, "rows": 0, "tables": 0})
     for t in Base.metadata.sorted_tables:
@@ -54,29 +67,34 @@ def reencrypt_all(stats: dict | None = None) -> dict:
                         new = _walk(val, stats)
                         if new != val: db.execute(update(t).where(*cond).values({c.name: new})); stats["rows"] += 1; touched = True
                     db.commit()
+                beat()
         if touched: stats["tables"] += 1
     return stats
 
 
-def _run(who: str):
+def _run(who: str) -> dict:
+    st: dict = {"state": "running"}
     try:
-        s = reencrypt_all(_state)
-        with SessionLocal() as db: audit(db, who, "security.reencrypt", f"rotated {s['rotated']}, unreadable {s['unreadable']}, rows {s['rows']}"); db.commit()
-        _state["state"] = "done"
+        reencrypt_all(st, lambda: _save(st))
+        with SessionLocal() as db: audit(db, who, "security.reencrypt", f"rotated {st['rotated']}, unreadable {st['unreadable']}, rows {st['rows']}"); db.commit()
+        st["state"] = "done"
     except Exception as e:
-        _state.update({"state": "failed", "error": type(e).__name__})
+        st.update({"state": "failed", "error": type(e).__name__})
+    _save(st)
+    return st
 
 
 @router.post("/admin/security/reencrypt")
-def start(wait: bool = False, a: M.User = Depends(owner_only), db: Session = Depends(get_db)):
-    with _lock:
-        if _state.get("state") == "running": return {"running": True, **_state}
-        _state.clear(); _state["state"] = "running"
+def start(wait: bool = False, a: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+    kv_lock(db, *STATE, {"state": "idle"}); v = _load(db)
+    if v["state"] == "running": return {"running": True, **v}
+    db.merge(M.KV(ns=STATE[0], key=STATE[1], value={"state": "running", "at": M.now_ms()}))
     audit(db, a.handle, "security.reencrypt.start", "re-encrypt under the current key"); db.commit()
-    if wait: _run(a.handle); return dict(_state)
+    if wait: return _run(a.handle)
     threading.Thread(target=_run, args=(a.handle,), daemon=True).start()
     return {"started": True}
 
 
 @router.get("/admin/security/reencrypt")
-def progress(a: M.User = Depends(owner_only)): return dict(_state)
+def progress(a: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+    return {**_load(db), "previousKey": bool(os.environ.get("MASTER_KEY_PREVIOUS"))}

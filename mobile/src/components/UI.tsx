@@ -104,8 +104,8 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
 export function Chip({ label, active, onPress, color = C.violet, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, active && { backgroundColor: C.pink, borderColor: C.pink }]}>
-      {icon ? <Icon name={icon} size={14} color={active ? '#fff' : color} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}><Lx s={label} /></Text>
+      {icon ? <Icon name={icon} size={14} color={active ? inkOn(C.pink) : color} /> : null}
+      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? inkOn(C.pink) : C.ink }}><Lx s={label} /></Text>
     </Pressable>
   );
 }

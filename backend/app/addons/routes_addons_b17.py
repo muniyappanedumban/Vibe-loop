@@ -9,7 +9,7 @@ from datetime import datetime, timezone, date
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Header, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
+from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
@@ -107,7 +107,7 @@ def call_for_help(db: Session, u: M.User, c) -> tuple[list[int], list]:
     """The duty to tell, written down with the answer: one letter and one notice each. Nothing is dropped: the first five in an hour from this person to this one go past every switch, later ones are
     ordinary pushes. The note stays off the push: it may name a place, and this stands on a locked screen."""
     from ..deadletter import DeadLetter
-    before = [x for a in db.scalars(select(B17SilentCheck.alerted).where(B17SilentCheck.target_id == u.id, B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - HELP_HOUR_MS, B17SilentCheck.id != c.id)) for x in a or []]
+    before = [x for a in db.scalars(select(B17SilentCheck.alerted).where(B17SilentCheck.target_id == u.id, or_(B17SilentCheck.answer == "need_help", B17SilentCheck.asker_id == u.id), B17SilentCheck.answered_at >= now_ms() - HELP_HOUR_MS, B17SilentCheck.id != c.id)) for x in a or []]
     title, body = f"{u.name[:60]} needs help", "They asked for help in Silent Check. Open it for their words, and reach out now."
     rows = [DeadLetter(source="push", ref=f"help:{c.id}:{h}"[:80], next_at=now_ms(), payload={"uid": h, "by": u.id, "kind": "addon", "title": title, "body": body, "data": {"route": "SilentCheck", "params": {"help": c.id}}, "module": None, "force": before.count(h) < LOUD_PER_HOUR}) for h in c.alerted]
     db.add_all(rows); db.flush()
@@ -127,10 +127,10 @@ def check_json(db: Session, c: B17SilentCheck, u: M.User) -> dict:
 def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SC, "Silent Check")
     since = now_ms() - 30 * DAY
-    incoming = db.scalars(select(B17SilentCheck).where(B17SilentCheck.target_id == u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
-    sent = db.scalars(select(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
+    incoming = db.scalars(select(B17SilentCheck).where(B17SilentCheck.target_id == u.id, B17SilentCheck.asker_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
+    sent = db.scalars(select(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.target_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
     # help alerts: checks where *I* was one of the helpers alerted (JSON list membership checked in Python — small, recent set)
-    recent_help = db.scalars(select(B17SilentCheck).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - 7 * DAY)
+    recent_help = db.scalars(select(B17SilentCheck).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - 7 * DAY, cast(B17SilentCheck.alerted, String).contains(u.id))
                              .order_by(B17SilentCheck.answered_at.desc()).limit(500)).all()
     from ..v2common import blocked_between
     cut = {c.id for c in incoming if blocked_between(db, u.id, c.asker_id)}

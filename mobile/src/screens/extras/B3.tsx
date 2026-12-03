@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, Toggle, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
+import { SessionsLink } from '../LoopSessions';
 import { ago } from '../../lib/util';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
@@ -24,7 +25,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B3.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { paddingVertical: 8 }]}>{text}</Text>;
-const name = (u: U) => u ? `@${u.handle}` : 'Someone';
+const name = (u: U) => u ? u.handle : 'Someone';
 function useAct() {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string, after?: () => void) => {
@@ -71,7 +72,7 @@ export function LocalPulse() {
 // ---------------- Skill Swap Board ----------------
 type Skill = { id: string; teach: string; learn: string; note: string; open: boolean; at: number; user: U; mine: boolean; score?: number; perfect?: boolean };
 type Swap = { id: string; status: string; message: string; at: number; from: U; to: U; incoming: boolean; listing: { teach: string; learn: string } | null };
-export function SkillSwapBoard() {
+export function SkillSwapBoard({ navigation }: any) {
   const { toast, busy, run } = useAct(); const [q, setQ] = useState('');
   const [d, err, reload] = useLoad<{ board: Skill[]; mine: Skill[] }>('/addons/b3/skills');
   const [swaps, , reloadSwaps] = useLoad<Swap[]>('/addons/b3/swaps');
@@ -90,6 +91,7 @@ export function SkillSwapBoard() {
   </Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.skill_swap_board", "Skill Swap Board")} sub={$t("app.screens.extras.B3.teach_one_thing_learn_another", "Teach one thing, learn another")} />
+    <SessionsLink module="skillSwap" navigation={navigation} />
     <Card>
       <Field label={$t("app.screens.extras.B3.i_can_teach", "I can teach")} value={teach} onChangeText={setTeach} maxLength={60} placeholder={$t("app.screens.extras.B3.guitar", "Guitar")} />
       <Field label={$t("app.screens.extras.B3.i_want_to_learn", "I want to learn")} value={learn} onChangeText={setLearn} maxLength={60} placeholder={$t("app.screens.extras.B3.python", "Python")} />

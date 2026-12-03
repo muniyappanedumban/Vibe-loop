@@ -63,7 +63,13 @@ def collab_together(db: Session, a: M.User, b: M.User) -> bool:
                                     and_(M.Post.author_id == b.id, func.lower(func.ltrim(M.Post.collab, "@")) == ha))).limit(1)
     return db.scalar(q) is not None
 def interacted(db: Session, a: M.User, b: M.User) -> bool:
-    return are_friends(db, a.id, b.id) or collab_together(db, a, b) or bought_from(db, a.id, b.id)
+    return are_friends(db, a.id, b.id) or collab_together(db, a, b) or bought_from(db, a.id, b.id) or helped(db, a.id, b.id)
+
+def helped(db: Session, a: str, b: str) -> bool:
+    """R155: a post one of them published and the other was chosen for, done, and both said so."""
+    from .loop_posts import LoopPost as P, LoopReply as R
+    return bool(db.scalar(select(P.id).join(R, and_(R.post_id == P.id, R.user_id == P.chosen_id)).where(P.status == "done", R.confirmed.is_(True),
+                          or_(and_(P.owner_id == a, P.chosen_id == b), and_(P.owner_id == b, P.chosen_id == a))).limit(1)))
 
 def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: str, **kw) -> tuple[M.Review, bool]:
     q = select(M.Review).where(M.Review.type == type_, M.Review.author_id == u.id, M.Review.target_id == target)

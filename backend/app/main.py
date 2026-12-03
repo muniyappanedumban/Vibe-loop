@@ -172,7 +172,7 @@ app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
 from . import ai_stop as _ai_stop; app.include_router(_ai_stop.router)  # a person's own AI switch
-from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
+from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router); from . import feature_center as _fc; app.include_router(_fc.router)  # §04 feature registry + rollouts
 from . import person_billing as _person_billing; app.include_router(_person_billing.router)  # R67 one person's billing for staff (OFF)
 from . import settings_health as _settings_health; app.include_router(_settings_health.router)  # R67 settings health (OFF)
 from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
@@ -1184,6 +1184,12 @@ from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organ
 from . import models_hiring  # noqa: E402,F401  hiring tables
 from . import routes_hiring; app.include_router(routes_hiring.router)  # HGV2-19/20 hiring: jobs, applications, pipeline, reports
 from . import routes_meetings; app.include_router(routes_meetings.router)  # HGV2-21 official meetings + interviews
+from . import loop_sessions; app.include_router(loop_sessions.router)  # R155 shared sessions (OFF)
+from . import loop_quiz; app.include_router(loop_quiz.router)  # R155 LearnLive quizzes (OFF)
+from . import loop_posts; app.include_router(loop_posts.router)  # R155 shared posts (OFF)
+from . import loop_help, loop_queue; app.include_router(loop_help.router); app.include_router(loop_queue.router)  # R155 SafeCircle, QueueLive (OFF)
+from . import loop_alerts; app.include_router(loop_alerts.router)  # R155 alerts for new public ones (OFF), numbers for staff
+from . import loop_chat; app.include_router(loop_chat.router)  # R155 tasks, approvals and expense reminders in a chat (OFF)
 from . import routes_services; app.include_router(routes_services.router)  # EM-21-013 professional service offerings → meeting bookings
 from . import routes_company_enquiry; app.include_router(routes_company_enquiry.router)  # EM-15-011 business enquiry form
 from . import routes_directory; app.include_router(routes_directory.router)  # EM-11-017 regional business directory

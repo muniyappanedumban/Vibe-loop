@@ -70,6 +70,8 @@ def test_ask_box(client, riya, admin):
     assert client.get("/admin/addons/b3/ask", headers=admin).json()[0]["asker"]["id"] == "usr_riya"     # never to staff
     assert client.post(f"/addons/b3/ask/q/{q['id']}/answer", headers=riya, json={"text": "hijack"}).status_code == 404
     assert client.get("/addons/b3/ask/box/u1", headers=riya).json()["answered"] == []
+    box = client.get("/addons/b3/ask/box/u1", headers=riya).json()["owner"]
+    for ref in (box["handle"], box["handle"].lstrip("@")): assert client.get(f"/addons/b3/ask/box/{ref}", headers=riya).json()["owner"]["id"] == "u1"   # by @ID too
     assert client.post(f"/addons/b3/ask/q/{q['id']}/answer", headers=o, json={"text": "Doodling in class"}).status_code == 200
     box = client.get("/addons/b3/ask/box/u1", headers=u(client, "u2")).json()["answered"]
     assert box[0]["answer"] == "Doodling in class" and box[0]["asker"] is None
