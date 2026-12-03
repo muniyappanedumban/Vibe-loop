@@ -252,6 +252,7 @@ BASE["features"]["roomTemplates"] = False  # audit B/13: several group rooms fro
 BASE["features"]["boostSeen"] = False  # owner decision 51: boosts are charged when seen; ON only once the app reports it
 BASE["features"]["vibemojiPictures"] = False  # V4: VibeMoji with a picture staff uploaded (vibemoji_art.py)
 BASE["features"]["soundClips"] = False  # Soundlab: crop a song, take the audio out of a video (sound_clip.py)
+BASE["features"]["motionLibrary"] = False  # R132 screen 23: 220 ready movements in Studio effects (motion_presets.py, studio_fx.py op=preset)
 BASE["features"]["studioJobs"] = False  # R132 Studio job queue: exports up to 4K, converters, cutters, import (studio_jobs.py); engines are downloads (owner yes)
 BASE["features"]["studioWrite"] = False  # R132 screens 26, 71: a first script, caption, title or description from our own text model (studio_write.py)
 BASE["features"].setdefault("adworks.studioCreatives", False)  # R132: Studio-made creatives in the Ads Manager library (vibeloop3 web)

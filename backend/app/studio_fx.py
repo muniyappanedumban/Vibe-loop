@@ -8,6 +8,7 @@ Your own uploads in, a new private upload out. FFmpeg only — no AI, no outside
     op=lowerthird {videoUrl, title, subtitle?, from?, seconds?} PRD-096 lower-third title card (needs a font on the server)
     op=counter    {videoUrl, from, to, label?, seconds?}        PRD-096 animated counter overlay
     op=boomerang  {videoUrl, start?, seconds 1–6, times 1–4}     SOC Loop Magic: forward-then-backward seamless loop
+    op=preset     {preset, videoUrl | imageUrl, seconds 3–15}    R132 a movement of the motion library (features.motionLibrary, OFF); GET /studio/motions
     op=frame      {imageUrl, style: polaroid|film|border|split2, color?, imageUrl2? (split2)}  SOC Frame Magic → a framed PNG
   Every op takes height: 720|1080|1440 (default 720). PRD-105: a height above the source's own height is refused, so an
   export is never upscaled and labelled "HD".
@@ -99,6 +100,11 @@ def build_cmd(op: str, v: dict, inp: dict, out: str) -> list[str]:
              "parallax": "zoompan=z='1.1+0.1*on/{n}':d={n}:x='(iw-iw/zoom)*(0.5+0.3*sin(on/{n}*3.14))':y='(ih-ih/zoom)*0.5'"}[e].format(n=n)
         fg = f"[0:v]scale={w * 2}:-2,{z}:s={w}x{h}:fps=30,format=yuv420p[v];anullsrc=r=44100:cl=stereo,atrim=duration={s}[a]"
         return c + ["-loop", "1", "-i", inp["image"], "-filter_complex", fg, "-map", "[v]", "-map", "[a]", *enc, "-t", str(s), out]
+    if op == "preset":
+        from .motion_presets import graph
+        s = float(v["seconds"])
+        src, aud = (["-loop", "1", "-i", inp["image"], "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"], "1:a") if inp.get("image") else (["-i", inp["video"]], "0:a?")
+        return c + [*src, "-filter_complex", f"[0:v]{_scale(h)},fps=30,{graph(v['preset'], w, h, s)}", "-map", "[v]", "-map", aud, *enc, "-t", str(s), out]
     if op == "freeze":
         at, hold = float(v["at"]), float(v["hold"])
         zoom = ",zoompan=z='min(1+0.02*on,1.35)':d=1:s={w}x{h}:fps=30".format(w=w, h=h) if v.get("zoom") else ""
@@ -157,6 +163,20 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
         s = b.get("seconds", 6)
         if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")
         v.update(effect=b["effect"], seconds=s)
+    elif op == "preset":
+        from .motion_presets import PRESETS
+        if not feature(db, u, "motionLibrary"): raise HTTPException(404, "Not available")
+        if b.get("preset") not in PRESETS: raise HTTPException(400, "Choose a movement from the list")
+        s = b.get("seconds", 6); v["preset"] = b["preset"]
+        if b.get("videoUrl"):
+            mf = _mf(db, b["videoUrl"], u, ("video",)); v["videoUrl"] = b["videoUrl"]; s = mf.duration_sec
+            if not s: raise HTTPException(400, "The length of this video isn't known, so it can't be used here")
+            if s > 60: raise HTTPException(400, "Videos up to 60 seconds")
+            if s > 30 and v["height"] > 720: raise HTTPException(400, "Above 720p: videos up to 30 seconds")      # a render stops after 5 minutes
+        else:
+            _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
+            if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")
+        v["seconds"] = float(s)
     elif op == "frame":
         _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
         if b.get("style") not in ("polaroid", "film", "border", "split2"): raise HTTPException(400, "style: polaroid, film, border or split2")
@@ -187,7 +207,7 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
                 a, z = b.get("from_n"), b.get("to_n")
                 if not all(isinstance(x, int) and 0 <= x <= 10_000_000 for x in (a, z)): raise HTTPException(400, "from_n and to_n: whole numbers 0–10,000,000")
                 v.update(from_n=a, to_n=z, label=str(b.get("label", "")).strip()[:20])
-    else: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird, counter, boomerang or frame")
+    else: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird, counter, boomerang, frame or preset")
     from .render import path_of, release
     src = v.get("videoUrl") or v.get("imageUrl")
     p = path_of(src) if src and v["height"] > 720 else None
@@ -196,6 +216,20 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
     jid = M.nid("fx"); db.add(M.KV(ns=NS, key=jid, value={**v, "owner": u.id, "status": "queued", "at": M.now_ms()})); db.commit()
     threading.Thread(target=_run, args=(jid,), daemon=True).start()
     return {"id": jid, "status": "queued"}
+
+
+@router.get("/studio/motions")
+def motions(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The motion library (R132 screen 23): groups, names and the few numbers that move each small preview."""
+    from .realtime import feature
+    from .motion_presets import library
+    if not feature(db, u, "motionLibrary"): raise HTTPException(404, "Not available")
+    global _LIB
+    if _LIB is None: _LIB = library()
+    return {"groups": _LIB}
+
+
+_LIB: list | None = None
 
 
 @router.get("/studio/fx/{jid}")

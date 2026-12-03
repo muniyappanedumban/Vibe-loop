@@ -4107,6 +4107,9 @@
  "app.screens.StudioFx.start_at_second": "Start at second",
  "app.screens.StudioFx.studio_effects": "Studio effects",
  "app.screens.StudioFx.to": "To",
+ "app.screens.StudioFx.on_a_photo": "On a photo",
+ "app.screens.StudioFx.on_a_video": "On a video",
+ "app.screens.StudioFx.up_to_60": "Videos up to 60 seconds",
  "app.screens.StudioHub.everything_you_can_make_or_start": "Everything you can make or start",
  "app.screens.StudioHub.studio": "Studio",
  "app.screens.SupportTickets.a_person_on_our_team_replies_here": "A person on our team replies here",
@@ -5683,5 +5686,9 @@
  "app.components.WriteHelp.head": "Help me write",
  "app.components.WriteHelp.sub": "Free. Written by AI on our own computers, in English, from your words above.",
  "app.components.WriteHelp.writing": "Writing",
- "app.components.WriteHelp.made": "Made with AI. Check it and change what isn't true"
+ "app.components.WriteHelp.made": "Made with AI. Check it and change what isn't true",
+ "app.components.MotionLibrary.again": "Try again",
+ "app.components.MotionLibrary.chosen": "Chosen:",
+ "app.components.MotionLibrary.loading": "Loading",
+ "app.components.MotionLibrary.no_load": "The movements couldn't be loaded."
 }
