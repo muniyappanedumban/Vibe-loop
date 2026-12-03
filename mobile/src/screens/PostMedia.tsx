@@ -93,8 +93,8 @@ function PostDetailScreen({ navigation, route }: any) {
   const w = useDropWatch(navigation, p); const gone = useSocial(s => isGone(s.blocked, p));
   // Opened from a shared moment: only that part plays here until the person asks for the whole Drop.
   const focus = useFocus(); const moments = useMoments(); const { t: mt, end: mEnd } = route?.params ?? {}; const [whole, setWhole] = useState(false); useEffect(() => { setWhole(false); }, [id, mt, mEnd]);
-  const cut = React.useMemo(() => (moments && !whole && p && (p as any).mediaKind === 'video' ? momentTrim((p as any).edit, mt, mEnd) : null), [moments, whole, p, mt, mEnd]);
-  const shownPost = React.useMemo(() => (cut && p ? ({ ...p, edit: { ...((p as any).edit ?? {}), ...cut } } as Post) : p), [cut, p]);
+  const cut = React.useMemo(() => (moments && !whole && p && (p as any).mediaKind === 'video' && !(p as any).edit?.duetOf ? momentTrim((p as any).edit, mt, mEnd) : null), [moments, whole, p, mt, mEnd]);
+  const shownPost = React.useMemo(() => (cut && p ? ({ ...p, edit: { ...((p as any).edit ?? {}), ...cut, own: { trimStart: (p as any).edit?.trimStart ?? 0, trimEnd: (p as any).edit?.trimEnd ?? 0 } } } as Post) : p), [cut, p]);
   return (
     <Screen>
       {w.view}

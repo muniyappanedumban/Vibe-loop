@@ -1,5 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { inTrim, momentOf, momentTrim, seconds } from '../src/lib/moment';
+import { ownEdit, pastEnd } from '../src/lib/trim';
 import { parseIncoming } from '../src/lib/incoming';
 import { focusHides } from '../src/lib/focusRules';
 test('a moment never shows what the author cut', () => {
@@ -25,4 +26,10 @@ test('Focus Viewing hides only listed panels, with both switches on', () => {
   const f = { focusViewing: true };
   assert.equal(focusHides(f, true, ['counts'], 'counts'), true); assert.equal(focusHides(f, true, ['counts'], 'sponsored'), false);
   assert.equal(focusHides(f, false, ['counts'], 'counts'), false); assert.equal(focusHides({}, true, ['counts'], 'counts'), false); assert.equal(focusHides(f, true, null, 'counts'), false);
+});
+test('a moment past the end gives back the author’s own trim, never the uncut video', () => {
+  const e = { speed: 1, trimStart: 99999, trimEnd: 0, own: { trimStart: 5, trimEnd: 20 } };
+  assert.equal(pastEnd(e, 30), true); assert.equal(pastEnd(e, 0), false); assert.equal(pastEnd(e, NaN), false); assert.equal(pastEnd({ ...e, trimStart: 8 }, 30), false);
+  assert.equal(pastEnd({ trimStart: 99 }, 30), false);   // an ordinary Drop is left alone
+  const o = ownEdit(e); assert.equal(o.trimStart, 5); assert.equal(o.trimEnd, 20); assert.equal(o.own, undefined); assert.equal(ownEdit(null), null);
 });
