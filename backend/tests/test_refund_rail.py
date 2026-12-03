@@ -108,3 +108,20 @@ def test_scheduled_recon_settings_and_run(client, admin, riya, provider):
     assert runs[0]["kind"] == "scheduled"
     from app.routes_recon import scheduled_run
     db = SessionLocal(); assert scheduled_run(db) is None; db.close()  # not the configured hour / already ran today
+
+
+def test_money_comes_back_while_every_purchase_is_stopped(client, admin, provider, monkeypatch):
+    """Audit C-62: the money switch off, NO_PAYMENTS, and the emergency off, all at once: nothing new can be bought, and a refund still goes out and settles."""
+    from tests.conftest import login
+    setup(client, admin); oid = paid(); fan = login(client, "u4@demo.vibeloop.app")
+    client.put("/admin/money/settings", json={"money": False}, headers=admin); monkeypatch.setenv("NO_PAYMENTS", "1")
+    with SessionLocal() as db: db.merge(M.KV(ns="connect", key="global", value={"emergencyOff": True, "reason": "test"})); db.commit()
+    from app.cache import cache; cache.clear()
+    assert client.post("/money/tips", json={"to": "usr_riya", "amount": 5000}, headers=fan).status_code >= 400 and provider["calls"] == []
+    q = client.post("/me/refund-requests", headers=fan, json={"orderId": oid, "reason": "accidental"}); assert q.status_code == 200, q.text
+    a = client.post(f"/admin/money/refund-requests/{q.json()['id']}/approve", headers=admin, json={}).json(); rid = a["refund"]["id"]
+    s = client.post(f"/admin/money/refunds/{rid}/send", headers=admin); assert s.status_code == 200 and s.json()["status"] == "processing", s.text
+    ev = json.dumps({"event": "refund.processed", "payload": {"refund": {"entity": {"id": "rfnd_abc", "notes": {"refundId": rid}}}}}).encode()
+    h = {"X-Razorpay-Signature": hmac.new(b"rzp_wh", ev, hashlib.sha256).hexdigest(), "X-Razorpay-Event-Id": "evt_r62"}
+    assert client.post("/webhooks/razorpay", content=ev, headers=h).json()["status"] == "processed" and refund_row(rid)[0] == "processed"
+    assert client.get("/me/refund-requests", headers=fan).json()[0]["status"] == "refunded"
