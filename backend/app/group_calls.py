@@ -85,7 +85,9 @@ def active_for(db: Session, conv_id: str) -> GroupCall | None:
 
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, publish, err, hub
-    if not feature(db, u, "groupCalls"): return err("disabled", "Group calls are switched off", t)
+    from .calls import ENDS, may_start
+    if t not in ENDS and not (may_start(db, u, msg, "calls", "groupCalls") if t == "call.group.start" else feature(db, u, "groupCalls")):
+        return err("disabled", "Group calls are switched off", t)
     if t == "call.group.start":
         conv = db.get(M.Conv, str(msg.get("convId", ""))[:40]); media = msg.get("media")
         if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
