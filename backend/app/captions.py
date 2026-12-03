@@ -109,10 +109,10 @@ def process(db: Session, row: M.KV) -> str:
     if not p or p.hidden: return finish("dropped", "Post removed")
     if not capable(): return finish("unavailable", UNAVAILABLE)
     job["src"] = used = p.media_url or ""   # what people see now: after a render that is the rendered clip
+    db.commit()      # nothing is held while S3 and whisper work
     src = path_of(used)
     if not src: return finish("failed", "Video file is missing")
     base = os.path.join(media_dir(), f"cap-{secrets.token_hex(6)}"); wav = base + ".wav"
-    db.commit()      # nothing is held while whisper listens
     try:
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=120, capture_output=True)
         subprocess.run([whisper_bin(), "-m", whisper_model(), "-f", wav, "-oj", "-of", base, "-l", "auto", "-t", str(THREADS), "-np"], check=True, timeout=TIMEOUT_SEC, capture_output=True)

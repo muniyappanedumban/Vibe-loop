@@ -61,7 +61,7 @@ def voice_off(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_trust import assert_not_restricted
     from .v2common import publishing_open
     publishing_open(db); assert_not_restricted(u)
-    job = db.scalar(select(M.KV).where(M.KV.ns == R.NS, M.KV.key == pid[:40]).with_for_update(skip_locked=True).execution_options(populate_existing=True))      # the worker keeps it locked for the whole render: never wait for it
+    job = db.scalar(select(M.KV).where(M.KV.ns == R.NS, M.KV.key == pid[:40]).with_for_update(skip_locked=True).execution_options(populate_existing=True))      # a worker that takes it just now keeps it locked: never wait for it
     p = db.get(M.Post, pid[:40], populate_existing=True)
     if not p or p.author_id != u.id or p.hidden or not waiting(p): raise HTTPException(404, "Post not found")
     if not job or job.value.get("status") in ("queued", "running"): raise HTTPException(409, "The voice effect is still being made")

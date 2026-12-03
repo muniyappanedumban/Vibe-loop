@@ -127,4 +127,13 @@ def test_a_video_is_prepared_without_an_open_transaction(people, monkeypatch, tm
         monkeypatch.setattr(render, "run", run)
         row = render.take_job(db); assert not db.in_transaction() and row.value["status"] == "running"      # a worker that dies leaves it for requeue_stale
         assert render.process(db, row) == "queued" and seen == [False]
+        made = []; monkeypatch.setattr(render, "_new_media", lambda *a: made.append(a))
+        def while_it_works(cmd):      # the author changes it, then deletes it
+            with SessionLocal() as other:
+                q = other.get(M.Post, "p-ag"); q.edit = {**(q.edit or {}), "captions": [{"text": "new", "at": 0}]}; q.hidden = stop != "fails"; other.commit()
+            for f in (cmd[-1],): open(f, "w").close()
+            if stop == "fails": raise RuntimeError("no")
+        monkeypatch.setattr(render, "run", while_it_works)
+        stop = "fails"; assert render.process(db, row) == "queued" and db.get(M.Post, "p-ag", populate_existing=True).edit["captions"][0]["text"] == "new"
+        stop = "deleted"; assert render.process(db, row) == "dropped" and not made and not list(tmp_path.glob("render-*"))
         db.delete(row); db.delete(db.get(M.MediaFile, "agv")); db.commit()

@@ -174,7 +174,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     for url in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else []):   # what comes out is public, so what goes in must be allowed to be
         mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
         if not mf or may_publish(db, mf, p.author_id): return finish("failed", "This video can't be used. Upload it again")
-    src_path = path_of(job["src"])
+    db.commit(); src_path = path_of(job["src"])      # with S3 the file is fetched first
     if not src_path: return finish("failed", "Source video file is missing")
     src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
@@ -185,7 +185,10 @@ def _process(db: Session, job_row: M.KV) -> str:
     if held:
         if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")
         edit["voice"] = p.edit["voice"]
-    other_path = None
+    other_path, pid = None, p.id
+    def again():      # the post as it is now: somebody may have changed or deleted it while ffmpeg worked
+        nonlocal p
+        p = db.get(M.Post, pid, populate_existing=True)
     def go(cmd): db.commit(); return run(cmd)      # nothing is held while ffmpeg works: the database ends a transaction that idles for a minute
     try:
         if duet:
@@ -202,14 +205,20 @@ def _process(db: Session, job_row: M.KV) -> str:
             try: os.remove(f)
             except FileNotFoundError: pass
         job["attempts"] = int(job.get("attempts", 0)) + 1
-        log.warning("render failed for %s (attempt %s): %s", p.id, job["attempts"], e)
+        log.warning("render failed for %s (attempt %s): %s", pid, job["attempts"], e); db.rollback(); again()
         return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", say(e))
     finally:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
-    if not db.scalar(select(M.Post.id).where(M.Post.id == p.id)):
-        os.remove(tmp_vid); os.remove(tmp_jpg); p = None; return finish("dropped", "Post removed")      # while ffmpeg worked
-    db.refresh(p)
+    again()
+    srcs = [db.get(M.MediaFile, x.split("/")[-1].split(".")[0], populate_existing=True) for x in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else [])]
+    if not p or p.hidden or any(x is None or x.scan_status == "blocked" or not x.size for x in srcs):      # size 0: its account was erased
+        for f in (tmp_vid, tmp_jpg):
+            try: os.remove(f)
+            except FileNotFoundError: pass
+        return finish("dropped", "Post removed")
+    src_mf, wish = srcs[0], (p.edit or {}).get("goLive")
+    edit = {**{k: v for k, v in edit.items() if k != "captions"}, **({"captions": p.edit["captions"]} if (p.edit or {}).get("captions") else {})}
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
     # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
     from .user_app import setting as _ua

@@ -47,8 +47,8 @@ def transcribe(b: SpeechIn, u: M.User = Depends(write_limit("assistant")), db: S
     from .ai_stop import WORDS, stopped
     if why := WORDS if stopped(db) else None if FFMPEG and captions.capable() else "Voice typing isn't available on this server yet — please type instead.":
         _drop(db, m, None); raise HTTPException(503, why)      # what somebody said isn't kept because we couldn't read it
+    db.commit()      # nothing is held while S3 and whisper work
     src = path_of(b.url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
-    db.commit()      # nothing is held while whisper listens
     try:
         if not src: raise HTTPException(404, "Voice clip not found")
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", str(MAX_SEC), "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
@@ -92,8 +92,8 @@ def transcript(mid: str, u: M.User = Depends(write_limit("assistant")), db: Sess
     if kept := (m.meta or {}).get("said"): return kept
     from .ai_stop import refuse; refuse(db)      # one that is made already can still be read
     if not (FFMPEG and captions.capable()): raise HTTPException(503, "Transcripts aren't available on this server yet.")
+    db.commit()      # nothing is held while S3 and whisper work: the database ends a transaction that idles for a minute
     src = path_of(m.attachment.get("url", "")); base = os.path.join(media_dir(), f"vt-{secrets.token_hex(6)}"); wav = base + ".wav"
-    db.commit()      # nothing is held while whisper listens: the database ends a transaction that idles for a minute
     try:
         if not src: raise HTTPException(404, "Voice file is missing")
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", "300", "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
