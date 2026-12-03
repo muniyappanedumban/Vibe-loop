@@ -80,6 +80,7 @@ BASE = {
 BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (owner, 30 Nov); each person can also hide it (settings.showSettingsSearch)
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
+BASE["features"].setdefault("blinkShots", False)  # B5 the author is told about a screenshot of a Blink (routes_v6.py); the app has to report it
 BASE["features"].setdefault("relatedPosts", False)  # G17 "more like this" under a post (related_posts.py)
 BASE["features"].setdefault("contactMatch", False)  # O3 find people by phone number, both sides opted in (contact_match.py)
 BASE["features"].setdefault("passkeys", False)  # A11 sign in with a passkey (passkeys.py); also needs PASSKEY_RP_ID and PASSKEY_ORIGINS
