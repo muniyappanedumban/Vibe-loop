@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { ShortIds, WalletFix } from './StaffTools';
-import { WalletGiven, WhoseNumber } from './SmallCards';
+import { PersonGroups, WalletGiven, WhoseNumber } from './SmallCards';
 import { AccessRequests } from './AccessRequests';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, stateOf, type Credit, type Grant } from '../accessGrants';
@@ -59,6 +59,7 @@ export function AccessDesk() {
         <td>{s === 'active' || s === 'not started' ? <button className="btn sm ghost" disabled={busy} onClick={() => end(g)}>End</button> : null}</td></tr>; })}
       {items && !items.length ? <tr><td colSpan={7} className="muted small">No access rules.</td></tr> : null}</tbody></table></div>
     </Card>
+    <PersonGroups />
     <WhoseNumber />
     <ShortIds />
     <AccessRequests />

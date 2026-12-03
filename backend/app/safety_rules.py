@@ -35,7 +35,7 @@ NS_ALERT, NS_WARN = "safety_alert", "safety_warn"
 
 
 def validate(override: dict) -> str | None:
-    """A layer may only make an action stricter; a locked rule can never be removed, loosened or switched off."""
+    """A layer may only make an action stricter; a locked rule can never be removed, loosened or switched off. newAccountDays is extra on top: the narrower layer's number counts, also 0."""
     s = override.get("contentRules")
     if s is None: return None
     if not isinstance(s, dict) or set(s) - set(DEFAULT): return "contentRules has rules, warningsBeforeSuspend and newAccountDays"

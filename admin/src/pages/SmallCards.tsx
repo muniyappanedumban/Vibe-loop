@@ -65,3 +65,21 @@ function NumberCard() {
     <form className="row" onSubmit={e => { e.preventDefault(); run(async () => { const r = await api<{ found: boolean; userId?: string; handle?: string; phoneVerified?: boolean }>('/admin/access/lookup', { method: 'POST', body: { mobile: mobile.trim() } }); setMobile(''); return r.found ? `${r.handle} · ${r.userId} · number ${r.phoneVerified ? 'confirmed' : 'not confirmed'}` : 'No account has this number.'; }); }}>
       <input aria-label="Mobile number" type="tel" autoComplete="off" placeholder="Mobile number" maxLength={16} value={mobile} onChange={e => setMobile(e.target.value)} /><button className="btn sm" disabled={busy || mobile.trim().length < 8}>Find</button></form></Card>;
 }
+
+type Groups = { userId: string; handle: string; groups: string[] };
+/** R132 screen 57: who a group's access rules are for (say "doctors", after staff have seen the licence). */
+export function PersonGroups() {
+  const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState(''); const [p, setP] = useState<Groups | null>(null); const [add, setAdd] = useState('');
+  const path = (uid: string) => `/admin/access/people/${encodeURIComponent(uid)}/groups`;
+  const save = (groups: string[]) => run(async () => { if (!p) return; const reason = await why('Why do their groups change?', 5); if (!reason) return;
+    setP(await api<Groups>(path(p.userId), { method: 'PUT', body: { groups, reason } })); setAdd(''); return 'Saved'; });
+  const name = add.trim().toLowerCase().replace(/\s+/g, '-');
+  return <Card title="Groups of one person"><p className="note">An access rule for a group counts for everyone in it. Put somebody in a profession’s group only after their papers were checked.</p>{said}
+    <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Person id for groups" placeholder="Person id" maxLength={40} value={id} onChange={e => { setId(e.target.value); setP(null); }} />
+      <button className="btn sm" disabled={busy || !id.trim()} onClick={() => run(async () => { setP(await api<Groups>(path(id.trim()))); })}>Show</button></div>
+    {p ? <div className="mt"><b>{p.handle}</b>{p.groups.length ? null : <span className="small muted"> · in no group</span>}
+      {p.groups.map(g => <div key={g} className="frow"><span className="grow">{g}</span><button className="btn sm ghost" disabled={busy} aria-label={`Take out of ${g}`} onClick={() => save(p.groups.filter(x => x !== g))}>Take out</button></div>)}
+      <div className="row mt" style={{ flexWrap: 'wrap' }}><input aria-label="Group to add" placeholder="Group, for example doctors" maxLength={40} value={add} onChange={e => setAdd(e.target.value)} />
+        <button className="btn sm" disabled={busy || !/^[a-z0-9][a-z0-9_-]{1,39}$/.test(name) || p.groups.includes(name) || p.groups.length >= 20} onClick={() => save([...p.groups, name])}>Add</button></div></div> : null}
+  </Card>;
+}

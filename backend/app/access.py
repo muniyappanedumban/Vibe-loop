@@ -10,7 +10,7 @@ access(db, user, feature, mode) walks five layers in a fixed order and stops at 
   4 entitlement        entitlements.has() (a plan, the admin's free list, a seat, a one-time grant).
   5 the person's own   pref off → not used. A preference can only narrow, never widen.
 Grants are table rows (access_grants), never edited: a change is a new row, an end is revoked_at. Every admin write needs a reason and is audited."""
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, Index, JSON, String, select, or_
@@ -192,6 +192,35 @@ def explain(user: str = Query(max_length=40), feature: str = Query(max_length=60
     if not u: raise HTTPException(404, "Account not found")
     audit(db, a.handle, "access.explain", f"{user} {feature} {mode}"); db.commit()
     return {**access(db, u, feature, mode), "order": ["1 legal/security", "2 global switch", "3 admin grant/deny", "4 entitlement", "5 own preference"]}
+
+
+GROUP = r"^[a-z0-9][a-z0-9_-]{1,39}$"
+
+class GroupsIn(BaseModel):
+    groups: list[Annotated[str, Field(pattern=GROUP)]] = Field(max_length=20); reason: str = Field(min_length=5, max_length=300)
+
+@router.get("/admin/access/people/{uid}/groups")
+def groups_of(uid: str, a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+    _on(db, a)
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "Account not found")
+    r = db.get(M.KV, ("access_groups", uid)); return {"userId": uid, "handle": u.handle, "groups": ((r.value if r else None) or {}).get("groups") or []}
+
+@router.put("/admin/access/people/{uid}/groups")
+def set_groups(uid: str, b: GroupsIn, req: Request, a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+    """R132 screen 57: the people a group's rules are for (a profession whose papers staff have seen, a team). Joining a group gives what the group has,
+    so it asks the same permission as giving those features one by one."""
+    _on(db, a)
+    if uid == a.id: raise HTTPException(403, "Somebody else has to change your own groups")
+    if not db.get(M.User, uid): raise HTTPException(404, "Account not found")
+    from .kvutil import kv_lock
+    r = kv_lock(db, "access_groups", uid); was = (r.value or {}).get("groups") or []; now = sorted(set(b.groups))
+    t = M.now_ms(); touched = set(was) ^ set(now)      # leaving counts too: it can end a refusal
+    for f, m in db.execute(select(AccessGrant.feature, AccessGrant.model).distinct().where(AccessGrant.subject == "group", AccessGrant.subject_id.in_(touched), AccessGrant.revoked_at.is_(None),
+                                                                                     or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > t))).all():
+        may_give(db, a, f, "free" if m == "denied" else m, req)
+    r.value = {"groups": now, "at": t, "by": a.id}
+    audit(db, a.handle, "access.groups", f"{uid} {','.join(was) or '-'} -> {','.join(now) or '-'} {b.reason.strip()[:120]}"); db.commit(); return groups_of(uid, a, db)
 
 
 class NumberIn(BaseModel):

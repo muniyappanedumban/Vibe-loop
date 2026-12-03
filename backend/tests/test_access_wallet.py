@@ -175,3 +175,27 @@ def test_points_and_wallet_credits_never_mix():
     w, c = inspect.getsource(W), inspect.getsource(C)
     assert "CreditEntry" not in w and "credit_entries" not in w and "credits import _may_receive" in w and w.count("credits import") == 1
     assert "WalletEntry" not in c and "wallet_entries" not in c and "wallet import" not in c
+
+
+def test_a_group_rule_reaches_the_people_staff_put_in_it(client, riya, admin, monkeypatch):
+    """R132 screen 57."""
+    on(monkeypatch, "access_v2"); url = "/admin/access/people/usr_riya/groups"
+    may = lambda: client.get("/me/access", headers=riya).json()["items"]
+    hd = lambda: next(i for i in may() if i["feature"] == "hd_export")["allowed"]
+    put = lambda g, uid="usr_riya", h=admin: client.put(f"/admin/access/people/{uid}/groups", headers=h, json={"groups": g, "reason": "licence seen by staff"})
+    grant(client, admin, subject="group", subjectId="doctors", feature="hd_export", model="free"); assert hd() is False
+    assert put(["doctors"]).json()["groups"] == ["doctors"] and hd() is True and client.get(url, headers=admin).json()["groups"] == ["doctors"]
+    assert put([]).json()["groups"] == [] and hd() is False
+    assert put(["Not A Group"]).status_code == 422 and put(["doctors"], uid="usr_admin").status_code == 403 and put(["doctors"], uid="nobody").status_code == 404
+    assert put(["doctors"], h=riya).status_code == 403 and client.get(url, headers=riya).status_code == 403
+
+
+def test_joining_a_group_with_a_paid_feature_asks_for_the_money_permission(client, admin, monkeypatch):
+    from fastapi import HTTPException
+    on(monkeypatch, "access_v2"); asked = []
+    def no(db, a, feature, model, req): asked.append((feature, model)); raise HTTPException(403, "finance")
+    grant(client, admin, subject="group", subjectId="doctors", feature="hd_export", model="free")
+    monkeypatch.setattr(AC, "may_give", no)
+    r = client.put("/admin/access/people/usr_riya/groups", headers=admin, json={"groups": ["doctors"], "reason": "licence seen by staff"})
+    assert r.status_code == 403 and asked == [("hd_export", "free")]
+    assert client.get("/admin/access/people/usr_riya/groups", headers=admin).json()["groups"] == []
