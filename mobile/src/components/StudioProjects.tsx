@@ -17,7 +17,7 @@ export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: 
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const fail = (e: any) => { if (here.current) setMsg(e?.message ?? $t("app.components.StudioProjects.did_not_work", "That didn't work. Try again.")); };
   const load = () => call<{ items: Project[] }>('GET', '/me/drafts?kind=studio').then(r => { if (here.current) setItems(r.items); });
-  const dirty = edit.clips.length > 0 && !same(toBody(title, edit), saved);
+  const some = edit.clips.length > 0 || !!edit.voice; const dirty = some && !same(toBody(title, edit), saved);
 
   const save = async (force = false) => {
     if (busy) return; setBusy(true); setMsg('');
@@ -26,13 +26,13 @@ export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: 
       const body = toBody(title, await upload());
       const d = await call<Project>('PUT', `/me/drafts/${id}`, { kind: 'studio', body, baseVersion: cur?.version, force, device: DEVICE });
       if (!here.current) return;
-      setCur({ id, version: d.version }); setSaved(body); setNewer(null); setMsg($t("app.components.StudioProjects.saved", "Saved. You can open it on any phone you sign in on."));
+      setCur({ id, version: d.version }); setSaved(body); setNewer(null); setFresh(false); setMsg($t("app.components.StudioProjects.saved", "Saved. You can open it on any phone you sign in on."));
       if (items) load().catch(() => {});
     } catch (e: any) { if (here.current && e?.status === 409 && e?.body?.current) setNewer(e.body.current); else fail(e); } finally { if (here.current) setBusy(false); }
   };
   const open = (p: Project) => {
     const e = fromBody(p.body); const name = String(p.body?.title ?? ''); onOpen(e);
-    setTitle(name); setCur({ id: p.id, version: p.version }); setSaved(toBody(name, e)); setNewer(null); setAsk(null); setItems(null); setMsg('');
+    setTitle(name); setCur({ id: p.id, version: p.version }); setSaved(toBody(name, e)); setNewer(null); setFresh(false); setAsk(null); setItems(null); setMsg('');
   };
   /** The saved project stays as it is; what comes next is saved as another one. */
   const start = () => { onOpen(fromBody(null)); setTitle(''); setCur(null); setSaved(null); setNewer(null); setAsk(null); setFresh(false); setMsg(''); };
@@ -48,7 +48,7 @@ export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: 
     <View style={row}>
       <Btn small title={$t("app.components.StudioProjects.save", "Save project")} disabled={busy || !dirty} onPress={() => save()} />
       <Btn small kind="ghost" title={$t("app.components.StudioProjects.mine", "My projects")} disabled={busy} onPress={() => { setMsg(''); if (items) setItems(null); else load().catch(fail); }} />
-      {cur || edit.clips.length ? <Btn small kind="ghost" title={$t("app.components.StudioProjects.new", "New project")} disabled={busy} onPress={() => (dirty ? setFresh(true) : start())} /> : null}
+      {cur || some ? <Btn small kind="ghost" title={$t("app.components.StudioProjects.new", "New project")} disabled={busy} onPress={() => (dirty ? setFresh(true) : start())} /> : null}
     </View>
     {fresh ? <View><Text style={[T.small, { marginTop: 6 }]}>{$t("app.components.StudioProjects.new_sure", "Start a new project? What you haven't saved here is lost.")}</Text><View style={row}>
       <Btn small title={$t("app.components.StudioProjects.start_new", "Start new")} disabled={busy} onPress={start} />
