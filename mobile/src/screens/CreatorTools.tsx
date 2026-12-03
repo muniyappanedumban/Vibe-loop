@@ -8,6 +8,7 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { LearnRows } from './CreatorLearn';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e?.message ?? 'Something went wrong');
@@ -45,6 +46,7 @@ export function CreatorTools({ navigation }: any) {
     {fans.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.closest_fans", "Closest fans")}</Text>{fans.slice(0, 5).map(f => <Row key={f.handle} icon="heart" title={f.name} sub={`${f.handle} · strength ${f.strength}`} />)}</Card> : null}
     {gaps.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.topics_you_ve_drifted_from", "Topics you've drifted from")}</Text>{gaps.slice(0, 5).map(g => <Row key={g.tag} icon="clock" title={`#${g.tag}`} sub={`${g.drops} Drops · last ${g.daysSince} days ago`} />)}</Card> : null}
     <Card><Row icon="film" title={$t("app.screens.CreatorTools.planning", "Planning")} sub={$t("app.screens.CreatorTools.series_outlines_reviews", "Series, outlines and reviews")} onPress={() => navigation.navigate('CreatorPlan')} />
+      <LearnRows navigation={navigation} />
       <Row icon="flag" title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} sub={$t("app.screens.CreatorTools.people_asking_you_to_take_a_drop_down", "People asking you to take a Drop down")} onPress={() => navigation.navigate('RemovalRequests')} />
       <Row icon="book" title={$t("app.screens.CreatorTools.research_notes", "Research notes")} sub={$t("app.screens.CreatorTools.claims_with_a_source_and_date", "Claims with a source and date")} onPress={() => navigation.navigate('ResearchNotes')} /></Card>
   </Screen>{toast}</View>);

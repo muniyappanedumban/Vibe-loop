@@ -19,7 +19,7 @@ def test_creator_tools(client, riya, monkeypatch):
     from app.db import SessionLocal
     from app.routes_creator_tools import is_experimental
     db = SessionLocal(); assert is_experimental(db, a) is True; db.close()
-    assert client.get(f"/posts/{a}/creator-tags", headers=fan).json() == {"experimental": True, "realVoice": True}
+    assert client.get(f"/posts/{a}/creator-tags", headers=fan).json() == {"experimental": True, "realVoice": True, "series": None, "mine": False}
     assert a in client.get("/me/experimental", headers=riya).json()["items"]
     # settings
     assert client.put("/me/watermark", headers=riya, json={"corner": "xx"}).status_code == 400
@@ -58,6 +58,8 @@ def test_creator_tools_batch2(client, riya, monkeypatch):
     b = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Episode 2"}).json()["id"]
     s = client.post("/me/series", headers=riya, json={"title": "Chai chronicles", "plan": [{"title": "Pilot"}, {"title": "Two"}]}).json()
     assert client.put(f"/me/series/{s['id']}", headers=riya, json={"posts": [a, b]}).json()["posts"] == [a, b]
+    t = client.get(f"/posts/{a}/creator-tags", headers=fan).json(); assert t["series"] == {"id": s["id"], "title": "Chai chronicles"} and t["mine"] is False
+    assert client.get(f"/posts/{a}/creator-tags", headers=riya).json()["mine"] is True
     pub = client.get(f"/series/{s['id']}", headers=fan).json(); assert [e["id"] for e in pub["episodes"]] == [a, b] and pub["planned"] is None
     assert client.put(f"/posts/{b}/source", headers=riya, json={"fromPostId": a}).json() == {"fromPostId": a}
     assert client.put(f"/posts/{a}/source", headers=riya, json={"fromPostId": b}).status_code == 400          # no cycles
