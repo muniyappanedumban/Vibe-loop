@@ -972,6 +972,7 @@
  "app.components.PlanBuy.get_the_pass": "Get the pass",
  "app.components.PlanBuy.have_a_code": "Have a code?",
  "app.components.PlanBuy.instead_of": "instead of",
+ "app.components.PlanBuy.or_without": "Clear the field to buy without a code.",
  "app.components.PostKinds.answer": "Answer",
  "app.components.PostKinds.answer_this_question": "Answer this question",
  "app.components.PostKinds.opens_outside": "Opens outside",
