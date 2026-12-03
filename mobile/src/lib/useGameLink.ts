@@ -51,7 +51,8 @@ export function useLiveGame<G extends { winner: number | null }>(id: string | un
   useEffect(() => { if (!playing) return; let was = '', at = 0; const t = setInterval(() => { const p = rules.stand(cur.current); if (p.join() !== was || Date.now() - at > 3000) { was = p.join(); at = Date.now(); link.stand(p); } }, 200); return () => clearInterval(t); }, [playing]);
   const put = (n: G) => { const was = cur.current; set(n); if (!playing) return; const ev = rules.event(was, n); if (ev) { link.send(ev); keep(); } if (n.winner === 1 && was.winner == null) send({ end: true }); };
   const end = g?.state?.log?.slice(-1)[0]; const lost: string | null = end?.m?.end ? end.by : null;
+  const bad = g && g.status !== 'open' ? null : msg;   // a finished match shows its result, also when the partner's phone ended it first
   /** Shown instead of the board while there is nothing to play. */
-  const notice = (other: string) => (!id || playing ? null : msg ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : side(lost) === side(me) ? `${other} wins the match.` : 'You win the match!'));
-  return { g, playing, put, notice, failed: !!msg, load, here: link.here };
+  const notice = (other: string) => (!id || playing ? null : bad ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : side(lost) === side(me) ? `${other} wins the match.` : 'You win the match!'));
+  return { g, playing, put, notice, failed: !!bad, load, here: link.here };
 }
