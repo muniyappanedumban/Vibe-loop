@@ -91,7 +91,7 @@ def _may_watch(db: Session, v: M.LiveEvent, u: M.User):
     from .v2common import blocked_between
     from .leaving import gone_for
     if v.author_id != u.id and (blocked_between(db, u.id, v.author_id) or gone_for(u, db.get(M.User, v.author_id))): raise HTTPException(404, "Live not found")
-    if v.audience == HR.HOOD and not HR.inside(db, v, u.id): raise HTTPException(404, "Live not found")
+    if v.audience == HR.HOOD and not HR.inside(db, v, u): raise HTTPException(404, "Live not found")
     if v.audience == "followers" and v.author_id != u.id and not db.get(M.Edge, (u.id, "follow", v.author_id)):
         raise HTTPException(403, "This live is for followers")
     if v.author_id != u.id and u.id in _mod(db, v.id).get("removed", []): raise HTTPException(403, "The host removed you from this live")
@@ -124,7 +124,7 @@ def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = De
 @router.get("/live")
 def live_now(limit: int = Query(30, ge=1, le=100), town: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    which = M.LiveEvent.id.in_(HR.ids(town)) if town else M.LiveEvent.audience != HR.HOOD      # a Hood's rooms are listed in the Hood only
+    which = M.LiveEvent.id.in_(HR.running(town)) if town else M.LiveEvent.audience != HR.HOOD      # a Hood's rooms are listed in the Hood only
     rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == "live", which).order_by(M.LiveEvent.started_at.desc()).limit(limit)).all()
     hosts = {h.id: h for h in db.scalars(select(M.User).where(M.User.id.in_([v.author_id for v in rows] or [""])))}
     out = []
@@ -177,8 +177,10 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
     away = Leaving(db, but=u.id).load(c.user_id for c, _ in rows)
     return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if c.user_id not in away and not blocked_between(db, u.id, c.user_id)]
 
-def _finish(db: Session, v: M.LiveEvent, status: str) -> bool:
+def _finish(db: Session, v: M.LiveEvent, status: str, close: bool = True) -> bool:
     v.status = status; v.ended_at = now_ms()
+    if v.audience == HR.HOOD and (r := db.get(M.KV, (HR.NS, v.id))): db.delete(r)
+    if not close: return False      # the caller does it
     from .routes_integrations import get_config
     cfg = get_config(db, "livekit")
     return close_room(cfg, v.room) if cfg else False
@@ -404,6 +406,7 @@ def remove_participant(cfg: dict, room: str, identity: str) -> bool:
 
 def _can_moderate(db: Session, v: M.LiveEvent, u: M.User) -> bool:
     """EM-13-080: the host, or someone the host made a moderator of this live."""
+    if v.audience == HR.HOOD and not HR.inside(db, v, u): return False      # out of the Hood: no powers in its room
     return v.author_id == u.id or u.id in _mod(db, v.id).get("mods", []) or HR.staff(db, v, u.id)
 
 def _host_live(db: Session, lid: str, u: M.User, mods_ok: bool = False) -> M.LiveEvent:

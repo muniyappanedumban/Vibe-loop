@@ -50,3 +50,20 @@ def test_a_suspended_hood_closes_its_rooms(client, room):
 def test_the_hoods_staff_may_end_it(client, riya, room):
     lid, member, _, _, boss = room; assert client.post(f"/live/{lid}/end", headers=member).status_code == 403 and client.post(f"/live/{lid}/end", headers=boss).status_code == 200
     assert client.post(f"/live/{lid}/replay", headers=riya, json={"mediaUrl": "/media/x.mp4"}).status_code == 409
+
+def test_a_moderator_who_left_the_hood_has_no_powers(client, riya, room):
+    lid, member, _, _, _ = room; assert client.post(f"/live/{lid}/mods", headers=riya, json={"handle": "usr_hr_m"}).status_code == 200
+    assert client.put(f"/live/{lid}/filter", headers=member, json={"words": ["spam"]}).status_code == 200 and client.post("/towns/town_chai/leave", headers=member).status_code == 200
+    assert client.put(f"/live/{lid}/filter", headers=member, json={"words": []}).status_code == 403
+
+def test_switched_off_is_an_emergency_stop(client, riya, room, monkeypatch):
+    from app.cache import cache
+    lid, member, _, _, _ = room; monkeypatch.setitem(H.BASE["features"], "hoodRooms", False); cache.clear()
+    assert client.post(f"/live/{lid}/join", headers=member).status_code == 404 and shown(client, member, "?town=town_chai") == []
+    assert client.post(f"/live/{lid}/end", headers=riya).status_code == 200      # the host can still end it
+    with SessionLocal() as db: assert db.get(M.KV, (H.NS, lid)) is None
+
+def test_leaving_a_hood_without_a_room_asks_nobody(client, room, monkeypatch):
+    monkeypatch.setattr(H, "clear", lambda *a: pytest.fail("no room there"))
+    with SessionLocal() as db: db.add(M.TownMember(town_id="town_indie", user_id="usr_hr_o", role="member")); db.commit()
+    assert client.post("/towns/town_indie/leave", headers=room[2]).status_code == 200
