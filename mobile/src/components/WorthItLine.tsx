@@ -4,6 +4,7 @@ import { Pressable, Text } from 'react-native';
 import { C, R, T } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { Ev } from '../lib/motionEvent';
 import { Product } from '../lib/worthitApp';
 
 export function WorthItLine({ postId, mine, navigation }: { postId: string; mine: boolean; navigation: any }) {
@@ -15,9 +16,9 @@ export function WorthItLine({ postId, mine, navigation }: { postId: string; mine
   }, [on, postId]);
   if (!on || !p || p.of !== postId || (!p.v && !mine)) return null;
   return (
-    <Pressable accessibilityRole="button" onPress={() => navigation.navigate(p.v ? 'WorthIt' : 'WorthItEdit', { id: postId })}
+    <Ev motionKey="both.moment_worthit_01" kind="rise"><Pressable accessibilityRole="button" onPress={() => navigation.navigate(p.v ? 'WorthIt' : 'WorthItEdit', { id: postId })}
       style={{ marginHorizontal: 14, marginTop: 10, padding: 12, minHeight: 44, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
       <Text style={T.tiny}>WORTHIT</Text><Text style={T.body} numberOfLines={2}>{p.v ? p.v.name : 'Name the product in this Drop'}</Text>
-    </Pressable>
+    </Pressable></Ev>
   );
 }
