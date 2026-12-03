@@ -22,6 +22,7 @@ def _norm(t):
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")      # the foreign key locks posts: it gives up instead of holding up every post, and can be run again
     op.create_table("post_tags",
         sa.Column("tag", sa.String(40), nullable=False),
         sa.Column("post_id", sa.String(40), sa.ForeignKey("posts.id", ondelete="CASCADE"), nullable=False),

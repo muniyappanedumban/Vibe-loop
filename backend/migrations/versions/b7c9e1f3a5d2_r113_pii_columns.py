@@ -43,4 +43,5 @@ def downgrade() -> None:
             for name, _ in reversed(INDEXES): op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")
     else:
         for name, _ in reversed(INDEXES): op.drop_index(name, table_name="users")
+    if bind.dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")
     for name, _ in reversed(COLS): op.drop_column("users", name)
