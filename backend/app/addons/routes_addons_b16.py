@@ -191,10 +191,11 @@ def swap_saved(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     need(db, u, F_RS, "Recipe Swap Chat")
     rows = db.scalars(select(B16RecipeCard).join(B16RecipeKeep, B16RecipeKeep.card_id == B16RecipeCard.id)
                       .where(B16RecipeKeep.user_id == u.id).order_by(B16RecipeKeep.at.desc()).limit(100)).all()
+    from ..private_chats import shut
     out = []
     for r in rows:
         c = db.get(M.Conv, r.conv_id)
-        if c and u.id in c.members: out.append(card_json(db, r, u))
+        if c and u.id in c.members and not shut(db, u, c): out.append(card_json(db, r, u))
     return out
 
 @router.delete("/addons/b16/recipes/{rid}")

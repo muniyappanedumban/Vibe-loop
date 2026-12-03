@@ -12,13 +12,7 @@ from .ratelimit import write_limit
 from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, waiting_count
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
-from contextvars import ContextVar
-UNLOCK: ContextVar[str] = ContextVar("vl_chat_unlock", default="")
-async def _unlock(x_private_unlock: str = Header(default="")): UNLOCK.set(x_private_unlock)   # async: set in the request's own context (a sync dependency would set a thrown-away copy)   # get_msg asks the chat lock with it (security sweep 3)
-def reading(db: Session, u: M.User, c: M.Conv):
-    """Whatever else shows a chat's words or files asks as reading its messages does (a chat locked with the private PIN). Its router sets UNLOCK: dependencies=[Depends(_unlock)]."""
-    from . import private_chats as PCx; PCx.guard(db, u, c, UNLOCK.get())
-router = APIRouter(dependencies=[Depends(_unlock)])
+router = APIRouter()
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
@@ -349,12 +343,12 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), peek: bool = False, planned: Literal["inline", "apart"] = "inline", u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), peek: bool = False, planned: Literal["inline", "apart"] = "inline", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
     beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order).
     peek=1: the same rows, but reading them marks nothing read or delivered and tells nobody (chat backup)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
-    from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)  # CAT10K M028: locked chat needs an unlock token
+    from . import private_chats as PCx; PCx.reading(db, u, c)  # CAT10K M028: locked chat needs an unlock token
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
     if planned == "apart": q = q.where(or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now))   # noqa: E711  (newer apps show them in GET /conv/{cid}/planned)
@@ -379,9 +373,9 @@ from .receipts import mark_delivered_ids, statuses
 
 class ReadIn(BaseModel): upTo: str = Field(min_length=1, max_length=40)
 @router.post("/conv/{cid}/read")
-def read_upto(cid: str, b: ReadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+def read_upto(cid: str, b: ReadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u)                                               # sweep 3: a decoy session can't mark a locked chat read
-    from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)
+    from . import private_chats as PCx; PCx.reading(db, u, c)
     from .receipts import mark
     return {"ok": True, "at": mark(db, u, cid, b.upTo, "read")}
 
@@ -636,7 +630,7 @@ def get_msg(db: Session, mid: str, u: M.User) -> tuple[M.ChatMsg, M.Conv]:
     if my_state(c, u.id).get("locked"):                                   # sweep 3: a message is no way round its chat's lock
         from .duress import decoy
         if decoy(db): raise HTTPException(404, "Message not found")      # a decoy session: the locked chat isn't there
-    from . import private_chats as PCx; PCx.guard(db, u, c, UNLOCK.get())
+    from . import private_chats as PCx; PCx.reading(db, u, c)
     return m, c
 
 class EditIn(BaseModel): text: str = Field(min_length=1, max_length=4000)
@@ -644,6 +638,7 @@ class EditIn(BaseModel): text: str = Field(min_length=1, max_length=4000)
 def planned_strip(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Your own planned (and never-sent) messages in this chat, by their time: the "planned" strip, so they don't sit at the top of the chat."""
     c = get_conv(db, cid, u)
+    from . import private_chats as PCx; PCx.reading(db, u, c)
     from .chat_due import waiting, due_at
     rows = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.deleted == False, M.ChatMsg.send_at > M.now_ms()).limit(100)) if waiting(m) or not_sent(m)]  # noqa: E712
     return [msg_json(db, m, u) for m in sorted(rows, key=lambda m: (not_sent(m), due_at(m) or 0))]

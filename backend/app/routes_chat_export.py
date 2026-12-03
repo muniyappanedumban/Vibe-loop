@@ -14,9 +14,10 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
-from .routes_chat import _unlock, get_conv, my_state, reading
+from .routes_chat import get_conv, my_state
+from .private_chats import reading
 
-router = APIRouter(tags=["chat"], dependencies=[Depends(_unlock)])
+router = APIRouter(tags=["chat"])
 MAX_MSGS = 5000
 SKIP_KINDS = {"viewonce", "snap", "ping", "system"}
 

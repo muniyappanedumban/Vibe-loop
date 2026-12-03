@@ -9,7 +9,7 @@
   Chat Streak           consecutive days on which BOTH people in a 1:1 sent at least one message — computed from the messages.
 """
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
 from sqlalchemy.orm import Session, Mapped, mapped_column
@@ -402,9 +402,8 @@ def vnote_row(db: Session, m: M.ChatMsg, n: B14VoiceNote | None, u: M.User) -> d
             "note": {"text": n.text, "at": n.at} if n else None}
 
 @router.get("/addons/b14/convs/{cid}/voice-notes")
-def vnote_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+def vnote_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_VN, "Voice Note Notes"); c = conv_for(db, cid, u)
-    from ..private_chats import guard; guard(db, u, db.get(M.Conv, cid), x_private_unlock)      # the chat's own words
     from ..routes_chat import visible
     t = now_ms()
     msgs = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.kind == "voice", M.ChatMsg.deleted == False, M.ChatMsg.at <= now_ms())  # noqa: E712

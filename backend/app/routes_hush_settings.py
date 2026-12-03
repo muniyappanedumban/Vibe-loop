@@ -4,7 +4,7 @@ Stored in User.settings["hush"] (partial-merge); quiet hours live in User.settin
 """
 import copy
 from typing import Literal
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -134,10 +134,10 @@ def set_archive(cid: str, b: ArchiveIn, u: M.User = Depends(current_user), db: S
 
 # ---------- export ----------
 @router.get("/me/hush-export")
-def export_all(u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+def export_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import private_chats as PCx
     from .routes_chat import my_convs
-    if PCx.active(db, u) and not PCx.unlocked(db, u, x_private_unlock) and any(PCx.is_locked(db, u, c) for c in my_convs(db, u)): raise HTTPException(423, "Unlock your private chats first")
+    if PCx.active(db, u) and any(PCx.shut(db, u, c) for c in my_convs(db, u)): raise HTTPException(423, "Unlock your private chats first")
     now = M.now_ms(); out = collect_chats(u, db)
     audit(db, u.handle, "hush.export", str(len(out))); db.commit()
     return {"exportedAt": now, "handle": u.handle, "conversations": out}
