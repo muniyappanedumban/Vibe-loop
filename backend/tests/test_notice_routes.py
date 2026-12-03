@@ -45,7 +45,7 @@ APP_ROUTES = {
     "SupportTicket", "ThankYouStories", "ThrowbackThursday", "TimeLockPolls", "TimeZoneBoard", "Today", "TongueSwap", "TownRoom", "Towns", "TripPlanner",
     "Trust", "TwoFactor", "TwoTruthsGame", "TwoTruthsRound", "Vault", "VaultTab", "VibeMeter", "VibeSafe", "VibeSwap", "Vibes", "VideoTimeline",
     "VoteToPin", "WakeUpBuddy", "WanderList", "WanderListEdit", "WanderLists", "WatchParty", "WatchQueue", "Wellbeing", "WishShelf", "Work", "WorkWithMe",
-    "WorkoutPair",
+    "WorkoutPair", "Applicants", "MyApplications", "MyMeetings", "OrgEnquiries", "ProProfile", "ProVerify",      # hiring, meetings and companies (screens/Jobs.tsx, screens/pro)
 }
 
 # Routes the server writes that the app has no screen for at R114. The d6db847e6 port does not touch them (outside its scope);
@@ -55,6 +55,8 @@ KNOWN_MISSING = {
     "OrgInvites",       # routes_org.py invitation notice
     "JobApplication",   # job_board.py push
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
+    "Meetings", "HiringNewJob",      # routes_pro_hub.py next steps: Pro.tsx opens MyMeetings and PostJob for them
+    "Marketplace",      # marketplace.py notices about briefs: the app has no briefs screen
 }
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
