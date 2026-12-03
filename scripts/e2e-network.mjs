@@ -16,7 +16,7 @@ const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?
   r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' }); if (q.method === 'HEAD') return r.end(); fs.createReadStream(p).pipe(r); }).listen(4178);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
 assertLocal(API);
-const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: 'Vibeloop2026' })).token;
+const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })() })).token;
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
 const b = await chromium.launch(ENGINE === 'chromium' ? { channel: 'chrome' } : {}); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const lock = await lockToLocal(ctx); const pg = await ctx.newPage();
 const base = 'http://localhost:4178';

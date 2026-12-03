@@ -13,7 +13,7 @@ def verify_password(pw: str, h: str) -> bool:
         _, s, d = h.split("$"); dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), base64.b64decode(s), 310_000)
         return hmac.compare_digest(dk, base64.b64decode(d))
     except Exception: return False
-RETIRED = {"5ba7b91dcb16111cbe33a108fc900ea8fcebb8ba94a85267a8fcccd764588a67"}      # SHA-256 of passwords that stood in the repository: nobody may choose one
+from .seed_password import RETIRED      # passwords that stood in the repository (hashes): nobody may choose one
 def password_ok(pw: str) -> str | None:
     if hashlib.sha256(pw.encode()).hexdigest() in RETIRED: return "This password was published. Choose another one"
     if len(pw) < 8: return "Password must be at least 8 characters"

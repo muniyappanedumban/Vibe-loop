@@ -1,5 +1,6 @@
-import os
+import os, secrets
 import pytest
+os.environ["SEED_PASSWORD"] = "Aa1" + secrets.token_urlsafe(24)      # new every run; never a fixed value
 from tests.db_guard import apply as _guard
 if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly

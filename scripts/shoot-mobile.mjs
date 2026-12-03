@@ -26,7 +26,7 @@ if (!only) { for (const d of [...Object.values(DIRS), path.join(root, 'screensho
 for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true });
 // Money features are admin-switchable and OFF by default. Turn them on for the shoot (so Stash/Backstage Pass/Props/Cash Flow/Boosts show), restore after.
 const apiJ = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b && JSON.stringify(b) })).json();
-const ADM = (await apiJ('POST', '/auth/login', { email: 'admin@vibeloop.app', password: 'Vibeloop2026' })).token;
+const ADM = (await apiJ('POST', '/auth/login', { email: 'admin@vibeloop.app', password: process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })() })).token;
 const moneyBefore = await apiJ('GET', '/admin/money/settings', null, ADM);
 await apiJ('PUT', '/admin/money/settings', { ...moneyBefore, money: true, subscriptions: true, store: true, tips: true, ads: true, platformFees: true }, ADM);
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -61,7 +61,7 @@ for (const s of SCREENS.filter(x => !only || x.folder.startsWith(only))) {
 // ---- Server-driven theme variant: same account switched to country US → admin's US theme (Ocean social / Coral chat) ----
 if (!only) {
   const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b && JSON.stringify(b) })).json();
-  const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: 'Vibeloop2026' })).token;
+  const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })() })).token;
   await api('PATCH', '/me/profile', { country: 'US' }, T);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/?s=Home`, { waitUntil: 'networkidle' }); await page.waitForTimeout(2500);            // config arrives → theme changed → app reloads itself

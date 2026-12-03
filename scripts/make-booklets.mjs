@@ -573,7 +573,7 @@ async function adminGuide() {
   parts.push(divider(13, 'Demo credentials', 'TEST ONLY — seed data for local development.'));
   parts.push(`<section><h2>Demo credentials</h2>${note('These accounts exist only in the development seed (`python -m app.seed`). Never use them in production — change or delete them before launch (production checklist item 10). Demo OTP codes are shown only when DEMO_OTP=1.', 'warn')}
     ${tbl(['Where', 'Login', 'How'], [
-      ['Admin Panel', '<code>admin@vibeloop.app</code> / <code>Vibeloop2026</code>', 'Email + password on the admin login page'],
+      ['Admin Panel', '<code>admin@vibeloop.app</code> / set with <code>python -m app.set_password</code>', 'Email + password on the admin login page'],
       ['App — account 1', '<code>@riya.makes</code>', '"Send login code" → tap <b>Use</b> on the demo code'],
       ['App — account 2', '<code>@riya.chats</code>', 'Add another account → same demo-code flow']])}
     <p>The app also has an "Offline demo" button on sign-in while the <code>demoMode</code> flag is on — switch it off for launch.</p></section>`);

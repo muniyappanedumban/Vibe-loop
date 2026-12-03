@@ -1,18 +1,26 @@
 """Create tables and load labelled demo data. Usage: python -m app.seed [--reset]"""
-import sys, time
+import os, sys, time
 from .db import engine, SessionLocal, Base
 from . import models as M
 from .security import hash_password
 H, D = 3600_000, 86_400_000
-DEMO_PASSWORD = "Vibeloop2026"  # dev-only seed credential, documented in README; change in any shared environment
+from . import seed_password as SP
+DEMO_PASSWORD = SP.from_env()      # SEED_PASSWORD; "" = every seeded account gets its own random password nobody sees
 
 def run(reset=False):
+    if why := SP.refusal(os.environ, engine.url, reset):
+        if reset: raise RuntimeError(f"Refusing to drop every table: {why}")
+        from sqlalchemy import inspect, text
+        with engine.connect() as c: seeded = inspect(c).has_table("users") and c.execute(text("select 1 from users where id = 'usr_riya'")).first()
+        if seeded: print("already seeded"); return      # left alone, as before
+        raise RuntimeError(f"Refusing to add demo accounts: {why}. Set SEED_DEMO_ON_SERVER=yes only if that is really wanted")
+    if DEMO_PASSWORD and (p := SP.problem(DEMO_PASSWORD)): raise RuntimeError(f"SEED_PASSWORD: {p}")
     if reset: Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     db = SessionLocal()
     if db.get(M.User, "usr_riya"): db.close(); print("already seeded"); return   # close: an open read would hold its locks for the life of the process
-    t = int(time.time() * 1000); pw = hash_password(DEMO_PASSWORD)
-    U = lambda id, email, handle, name, role, hue=280, **k: M.User(id=id, email=email, handle=handle, name=name, role=role, hue=hue, password_hash=pw, verified=True, **k)
+    t = int(time.time() * 1000); shared = hash_password(DEMO_PASSWORD) if DEMO_PASSWORD else None
+    U = lambda id, email, handle, name, role, hue=280, **k: M.User(id=id, email=email, handle=handle, name=name, role=role, hue=hue, password_hash=shared or hash_password(SP.generate()), verified=True, **k)
     db.add_all([
         U("usr_admin", "admin@vibeloop.app", "@vibeloop.staff", "VibeLoop Staff", "owner", 250),
         U("usr_riya", "riya@vibeloop.app", "@riya.makes", "Riya Kapoor", "creator", 280, bio="Comedy shorts about office chai life · testing everything in Loops first",
@@ -89,7 +97,7 @@ def run(reset=False):
     seed_v5(db, t)
     seed_v6(db, t)
     db.add(M.Audit(actor="system", action="seed", detail="demo data loaded"))
-    db.commit(); print("seeded. demo logins: riya@vibeloop.app / admin@vibeloop.app, password", DEMO_PASSWORD)
+    db.commit(); print("seeded. demo accounts: riya@vibeloop.app / admin@vibeloop.app, password:", "SEED_PASSWORD" if DEMO_PASSWORD else "random, set one with python -m app.set_password")
 
 def seed_v2(db, t):
     """v2: multi-account, chat world, towns, statuses, server-driven config."""
