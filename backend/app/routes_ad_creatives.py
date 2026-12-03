@@ -118,7 +118,9 @@ def check(db: Session, cr: AdCreative, c: A.Campaign) -> list[dict]:
 
 
 # ---------------- validation ----------------
-def media_url(mf: M.MediaFile) -> str: return f"/media/{mf.id}.{EXT.get(mf.mime, 'bin')}"
+def media_url(mf: M.MediaFile) -> str:
+    from .routes_uploads import ALL_EXT      # sounds too: an audio ad's file was asked for as .bin, which doesn't exist
+    return f"/media/{mf.id}.{EXT.get(mf.mime) or ALL_EXT.get(mf.mime, 'bin')}"
 
 def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None:
     n = len(media)

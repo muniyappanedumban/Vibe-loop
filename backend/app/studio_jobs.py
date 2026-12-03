@@ -140,6 +140,7 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
         from .entitlements import watermark_for
         try: mark = watermark_for(db, u, b.watermark)                       # R135 §4: what the file will carry, decided and shown now
         except PermissionError as e: raise HTTPException(402, str(e))
+        if mark["mark"] == "custom": raise HTTPException(400, "Your own watermark can't be made yet")      # nobody can save one: never promise it and draw ours
     day = M.now_ms() - 86_400_000
     mine = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), kv_ms("at") > day).limit(1001))]
     if sum(1 for j in mine if j.get("type") == b.type) + len(runs) > c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
@@ -198,7 +199,8 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 def _requeue_lost(db: Session):
     """A server that stopped mid-way leaves its jobs "running": past the longest a batch may take, each counts as one failed try."""
     from .studio_ffmpeg import TIMEOUT
-    old = M.now_ms() - (4 * TIMEOUT + 600) * 1000
+    # a batch is 4 jobs, and cutting silence runs the engine twice
+    old = M.now_ms() - (8 * TIMEOUT + 600) * 1000
     for r in db.scalars(select(M.KV).where(*_where("status", "running")).limit(200).with_for_update(skip_locked=True)):
         if int(r.value.get("startedAt") or 0) > old: continue
         t = int(r.value.get("tries") or 0) + 1; fail = t >= MAX_TRIES

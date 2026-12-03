@@ -158,3 +158,9 @@ def test_split_and_photos_make_one_job_for_each_file_and_all_count(client, riya,
     assert post(type="photos", start=60, format="jpg").status_code == 400 and post(type="photos", start=5, format="mp4").status_code == 400 and post(type="photos", start=9, end=2, parts=2, format="jpg").status_code == 400
     assert post(type="photos", start=0, end=60, parts=10, format="jpg").status_code == 200        # 12 of 20 today
     assert post(type="photos", start=0, end=60, parts=9, format="jpg").status_code == 429         # 21 would be too many
+
+
+def test_an_own_watermark_is_refused_until_it_can_be_drawn(client, riya, monkeypatch):
+    from app import entitlements as EN
+    on(monkeypatch); monkeypatch.setitem(BASE, "watermark", {**EN.WATERMARK, "custom": True})
+    r = client.post("/studio/jobs", headers=riya, json={"type": "export", "src": media(), "quality": "720p", "format": "mp4", "watermark": "custom"}); assert r.status_code == 400, r.text

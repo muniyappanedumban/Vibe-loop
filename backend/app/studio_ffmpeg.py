@@ -9,7 +9,7 @@ from . import models as M
 
 HEIGHT = {"480p": 480, "720p": 720, "1080p": 1080, "2k": 1440, "4k": 2160}
 VIDEO = {"mp4": ("mpeg4", "aac", "video/mp4"), "mov": ("mpeg4", "aac", "video/quicktime")}
-AUDIO = {"aac": ("aac", "audio/aac", "m4a"), "wav": ("pcm_s16le", "audio/wav", "wav"), "ogg": ("vorbis", "audio/ogg", "ogg"), "mp3": ("libmp3lame", "audio/mpeg", "mp3")}
+AUDIO = {"aac": ("aac", "audio/mp4", "m4a"), "wav": ("pcm_s16le", "audio/wav", "wav"), "ogg": ("vorbis", "audio/ogg", "ogg"), "mp3": ("libmp3lame", "audio/mpeg", "mp3")}
 TIMEOUT = int(os.environ.get("STUDIO_TIMEOUT_SEC", "1800"))
 
 

@@ -53,6 +53,7 @@ def test_audio_and_text_formats(client, admin, riya):
     assert client.post(base, json={"format": "audio", "media": [{"mediaId": audio(a["ownerId"], 90)}]}, headers=riya).status_code == 400  # too long
     r = client.post(base, json={"format": "audio", "title": "Dosa jingle", "url": "https://dosa.example.in", "media": [{"mediaId": audio(a["ownerId"], 30)}, {"mediaId": upload(client, riya)}]}, headers=riya)
     assert r.status_code == 200, r.text; assert r.json()["placements"] == ["feed", "explore"]
+    assert r.json()["media"][0]["url"].endswith(".mp3")      # the name the sound is stored under
     assert client.post(base, json={"format": "text", "title": "Hi", "body": "short"}, headers=riya).status_code == 400
     assert client.post(base, json={"format": "text", "title": "Now hiring", "body": "Cooks wanted in Gandhipuram.", "style": "neon"}, headers=riya).status_code == 400
     t = client.post(base, json={"format": "text", "title": "Now hiring", "body": "Cooks wanted in Gandhipuram, apply today.", "style": "hiring"}, headers=riya)
