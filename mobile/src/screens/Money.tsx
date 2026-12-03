@@ -1,3 +1,4 @@
+import { design } from '../theme/designs';
 import { ShareProfileCard } from '../components/ShareProfileCard';
 import { t as $t } from '../lib/config';
 import { lensOf } from '../lib/config';
@@ -50,7 +51,8 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
 // EM-04 variants.profile: grid (3 across, default) · cover (2 across, bigger) · list (one per row)
 const PROFILE_W = (() => { try { const v = require('../theme/applyTheme').TOKENS.social?.variants?.profile; return v === 'list' ? '100%' : v === 'cover' ? '49%' : '32%'; } catch { return '32%'; } })() as any;
 export function Profile({ navigation }: any) {
-  const narrowMe = useWindowDimensions().width < 400;  // vlq #374: keep 'New Drop' on one line on small phones
+  const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0); const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
+  const narrowMe = room < 400;  // vlq #374: keep 'New Drop' on one line on small phones
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
   const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings();
   // same switches the hard-coded rows use: money for Cash Flow, screen switches, follow requests and live camera features
@@ -86,8 +88,8 @@ export function Profile({ navigation }: any) {
         {shareCardOn ? <View style={{ flexDirection: 'row', marginTop: S.sm }}><Chip icon="link" label={$t("app.screens.Money.share_profile", "Share profile")} active={showShare} onPress={() => setShowShare(v => !v)} /></View> : null}
         {shareCardOn && showShare ? <ShareProfileCard name={prof?.name ?? acct?.name ?? st.user.name} handle={prof?.handle ?? acct?.handle ?? st.user.handle} /> : null}
         {/* vlq #374: one even row — same 42 px height for buttons and icon buttons; "New Drop" never wraps */}
-        <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 14, alignItems: 'center' }}>
-          <Btn small title={$t("app.screens.Money.edit_profile", "Edit profile")} kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
+        <View style={[{ flexDirection: 'row', gap: S.sm, marginTop: 14, alignItems: 'center' }, tight && { flexWrap: 'wrap' }]}>
+          <Btn small title={$t("app.screens.Money.edit_profile", "Edit profile")} kind="ink" style={{ flex: 1, minWidth: tight ? 92 : undefined }} onPress={() => navigation.navigate('EditProfile')} />
           {personasOn && online() ? <IconBtn size={42} name="users" label={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
           {reelOn && online() ? <IconBtn size={42} name="spark" label={$t("app.screens.Money.lifereel", "LifeReel")} onPress={() => navigation.navigate('LifeReel')} /> : null}
           {adsOn && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
