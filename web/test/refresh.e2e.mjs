@@ -2,7 +2,7 @@
 // Silent refresh in the real Adworks build, API stubbed in the browser: an expired token is swapped once for every parallel call.
 import { chromium } from 'playwright';
 const base = process.argv[2]; let fail = 0; const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) fail++; };
-const b = await chromium.launch();
+const b = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
 async function run(refreshOk) {
   const p = await b.newPage(); const seen = { refresh: 0, bodies: [], auths: [] };
   await p.addInitScript(() => { sessionStorage.setItem('vibeloop.adworks.token', 'old'); sessionStorage.setItem('vibeloop.adworks.token.refresh', 'rt-1'); });
@@ -24,4 +24,21 @@ ok(a.signin === 0, 'still signed in (the workspace shows, not the sign-in card)'
 const c = await run(false);
 ok(c.seen.refresh === 1, `a refused refresh is asked once (${c.seen.refresh})`);
 ok(c.st[0] === null && c.st[1] === null && c.signin === 1, 'a refused refresh signs out: both tokens gone, sign-in shown');
+// The token runs out while somebody fills in a form: what they wrote stays.
+{
+  const p = await b.newPage(); let good = 'one';
+  await p.addInitScript(() => { if (!sessionStorage.getItem('vibeloop.adworks.token')) { sessionStorage.setItem('vibeloop.adworks.token', 'one'); sessionStorage.setItem('vibeloop.adworks.token.refresh', 'rt-1'); } });
+  await p.route('**/auth/refresh', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ token: good, refreshToken: 'rt-2' }) }));
+  await p.route(u => !/\/auth\//.test(u.pathname) && u.port === '8787', r => {
+    const path = new URL(r.request().url()).pathname, json = (status, body) => r.fulfill({ status, contentType: 'application/json', body });
+    if (r.request().headers().authorization !== 'Bearer ' + good) return json(401, '{"detail":"Token expired"}');
+    if (r.request().method() === 'POST') return json(400, '{"detail":"Please try again"}');
+    json(200, path === '/me' ? '{"handle":"@d","name":"D"}' : path === '/business/account' ? '{"id":"a","businessName":"Demo","status":"verified","wallet":0,"at":0}' : '[]'); });
+  await p.goto(base + '/#/support'); const box = p.locator('textarea').first(); await box.waitFor();
+  for (const i of await p.locator('form input:not([type=file]):not([type=checkbox])').all()) await i.fill('Invoice question');
+  await box.fill('Half an hour of typing that must not be lost'); good = 'two';
+  await box.locator('xpath=ancestor::form').locator('button:not([type=button])').last().click(); await p.waitForTimeout(1500);
+  ok(await p.evaluate(() => sessionStorage.getItem('vibeloop.adworks.token')) === 'two', 'the token was renewed while the form was open');
+  ok(await p.locator('textarea').first().inputValue() === 'Half an hour of typing that must not be lost', 'the half-filled form is still there');
+}
 await b.close(); console.log(fail ? `${fail} failed` : 'all passed'); process.exit(fail ? 1 : 0);

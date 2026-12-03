@@ -95,7 +95,7 @@ function FormInbox({ id }: { id: string }) {
     <div data-mscreen="FormInbox" className="card">
       <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
-        <button className="btn" onClick={() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`).catch(() => undefined)}>Export CSV</button>
+        <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`))}>Export CSV</button>
         <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask('Close this form? People can no longer answer.', 'Close form')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
       {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
       <FormError err={a.err} />

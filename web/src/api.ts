@@ -1,7 +1,7 @@
 /** Adworks web — API client. Uses the shared VibeLoop identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
-import { after401, makeRefresher, type RefreshDeps } from './tokenRefresh';
+import { after401, makeRefresher, sendFresh, type RefreshDeps } from './tokenRefresh';
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
 export const WEB_APP_URL: string = (import.meta.env.VITE_WEB_APP_URL as string | undefined) || '/app/';
 const KEY = 'vibeloop.adworks.token';
@@ -15,12 +15,13 @@ export const getToken = () => { try { return sessionStorage.getItem(KEY); } catc
 const RT = KEY + '.refresh';      // the refresh token: same rule, sessionStorage only
 export const getRefresh = () => { try { return sessionStorage.getItem(RT); } catch { return null; } };
 /** Sign in as `t` (with its refresh token when the server gave one), or sign out with null (both are dropped). */
-export function setToken(t: string | null, refresh?: string | null) {
+export function setToken(t: string | null, refresh?: string | null) { keep(t, refresh); dispatchEvent(new Event('vl-auth')); }
+/** Stores the pair without saying that somebody signed in or out: the pages start again on 'vl-auth', and a renewed token must not empty a half-filled form. */
+function keep(t: string | null, refresh?: string | null) {
   try {
     if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY);
     if (t && refresh) sessionStorage.setItem(RT, refresh); else if (!t || refresh === null) sessionStorage.removeItem(RT);
   } catch { /* storage blocked */ }
-  dispatchEvent(new Event('vl-auth'));
 }
 
 /** Security O1: an expired access token is swapped once for a new pair (POST /auth/refresh) and the call is sent again.
@@ -31,7 +32,7 @@ const refreshDeps: RefreshDeps = {
     const r = await fetch(API_URL + '/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }), cache: 'no-store', credentials: 'omit' });
     return { status: r.status, data: await r.json().catch(() => null) };
   },
-  save: (t, rt, was) => { setToken(t, rt); dispatchEvent(new CustomEvent('vl-token-rotated', { detail: { was, now: t, refresh: rt } })); },
+  save: (t, rt, was) => { keep(t, rt); dispatchEvent(new CustomEvent('vl-token-rotated', { detail: { was, now: t, refresh: rt } })); },
   saveFor: (was, t, rt) => { dispatchEvent(new CustomEvent('vl-token-rotated', { detail: { was, now: t, refresh: rt } })); },
   signOut: () => setToken(null),
 };
@@ -48,7 +49,8 @@ function needOf(status: number, data: unknown): StepUpNeed | null {
 }
 async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
   const t = ask ? await ask(n) : null;
-  if (getToken() !== began) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
+  const now = getToken();
+  if (now !== began && refresh.rotated.get(began ?? '') !== now) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
   if (!t) throw new ApiError(n.message ?? "Confirm it's you to continue", 401);
   return t;
 }
@@ -94,11 +96,15 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 
 /** Download an authenticated text/CSV endpoint without putting the token in a URL. */
 export async function download(path: string, filename: string, stepUp?: string): Promise<void> {
-  const tok = getToken();
-  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${tok ?? ''}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' });
-  const need = res.ok ? null : needOf(res.status, await res.json().catch(() => null));
-  if (need && !stepUp) return download(path, filename, await confirmed(need, tok));
-  if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
+  const began = getToken(); let res: Response;
+  try {
+    res = await sendFresh(refreshDeps, refresh, path, tok => fetch(API_URL + path, { headers: { Authorization: `Bearer ${tok}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' }), d => !!needOf(401, d));
+  } catch { throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0); }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null), need = needOf(res.status, data);
+    if (need && !stepUp) return download(path, filename, await confirmed(need, began));
+    throw new ApiError(need?.message ?? (typeof data?.detail === 'string' ? data.detail : `Download failed (${res.status})`), res.status);
+  }
   saveBlob(await res.blob(), filename);
 }
 export function saveBlob(b: Blob, filename: string) {
@@ -151,7 +157,7 @@ export { toCsv } from './csv';   // moved to a pure module (vibeloop5 follow-up)
 export async function uploadMedia(file: File): Promise<{ id: string; url: string; kind: string }> {
   const fd = new FormData(); fd.append('file', file);
   let res: Response;
-  try { res = await fetch(API_URL + '/media', { method: 'POST', headers: { Authorization: `Bearer ${getToken() ?? ''}` }, body: fd }); }
+  try { res = await sendFresh(refreshDeps, refresh, '/media', tok => fetch(API_URL + '/media', { method: 'POST', headers: { Authorization: `Bearer ${tok}` }, body: fd })); }
   catch { throw new ApiError('Upload failed — check your connection and try again.', 0); }
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(typeof data?.detail === 'string' ? data.detail : `Upload failed (${res.status})`, res.status);

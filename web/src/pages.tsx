@@ -604,7 +604,7 @@ export function CampaignDetail({ id }: { id: string }) {
         {c.byDay.length ? (<>
           <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
             <tbody>{c.byDay.map(r => <tr key={r.day}><td>{r.day}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div>
-          <button className="btn" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`).catch(() => undefined)}>Full report CSV</button>
+          <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`))}>Full report CSV</button>
           <button className="btn" onClick={() => saveBlob(new Blob([toCsv(dailyRows(c.byDay))], { type: 'text/csv' }), `campaign-${c.id}-daily.csv`)}>Export CSV</button>
           {/* R114 port (owner 28 Nov): the same daily rows as Excel, and as a printable page for "Save as PDF" */}
           <button className="btn" onClick={() => saveBlob(toXlsx(dailyRows(c.byDay).map(r => ({ ...r, spend_inr: Number(r.spend_inr) })), 'Daily'), `campaign-${c.id}-daily.xlsx`)}>Excel</button>
@@ -1005,7 +1005,7 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
       <div className="card"><h2>Security</h2>
         <p className="muted small">2-step verification, devices and password are managed in your VibeLoop account (shared with the app). This tab keeps you signed in only until you close it.</p>
         <div className="row"><a className="btn" href={`${WEB_APP_URL}?space=glow`}>Open account settings</a>
-          <button className="btn btn--danger" disabled={a.busy} onClick={() => a.run(async () => { await api('/auth/logout-all', { method: 'POST' }).catch(() => undefined); signOut(); })}>Sign out everywhere</button></div>
+          <button className="btn btn--danger" disabled={a.busy} onClick={() => a.run(async () => { await api('/auth/logout-all', { method: 'POST' }); signOut(); })}>Sign out everywhere</button></div>
         <FormError err={a.err} />
       </div>
       <Devices signOut={signOut} />
