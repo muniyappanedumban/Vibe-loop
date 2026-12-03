@@ -146,6 +146,29 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
     if orders := {o for o in orders if isinstance(o, str)}: out |= set(db.scalars(select(M.Order.user_id).where(M.Order.id.in_(orders))))
     return out - {None, ""}
 
+# Records that name a person but aren't limited by state (RECORDS): whose a case is, so nobody decides their own.
+CASES = (("/admin/spam/", "fid", lambda: (M.SpamFlag, "user_id")), ("/admin/incidents/", "iid", lambda: (M.Incident, "user_id")), ("/admin/media/", "mid", lambda: (M.MediaFile, "owner_id")),
+         ("/admin/copyright/", "nid", lambda: (__import__("app.routes_copyright", fromlist=["CopyrightNotice"]).CopyrightNotice, "author_id")))
+OWN_OK = ("/admin/location/testers", "/admin/push/test")      # staff's own accounts are what these are for
+STAFF_CASES = ("/admin/users/", "/admin/spam/", "/admin/appeals/")      # suspending, limiting, or lifting that
+
+def not_about_yourself(db: Session, a: M.User, request: Request, path: str) -> None:
+    """Every change staff make (the owner isn't asked): never in a case about themselves, and other staff's accounts only by the owner."""
+    who = people_named(db, request, path); p = request.path_params
+    for start, name, of in CASES:
+        if path.startswith(start) and p.get(name):
+            m, col = of(); i = str(p[name])
+            if m.id.type.python_type is not int: who.add(db.scalar(select(getattr(m, col)).where(m.id == i)))
+            elif i.isdigit() and len(i) < 10: who.add(db.scalar(select(getattr(m, col)).where(m.id == int(i))))
+    if path.startswith("/admin/campaigns/") and p.get("cid"):
+        from .models_ads import Advertiser, Campaign
+        who.add(db.scalar(select(Advertiser.owner_id).join(Campaign, Campaign.advertiser_id == Advertiser.id).where(Campaign.id == str(p["cid"]))))
+    if a.id in who and not path.startswith(OWN_OK) and not path.endswith("/sessions/revoke") and not (path.startswith("/admin/approvals/") and not path.endswith("/approve")):
+        raise HTTPException(403, "Somebody else has to decide what is about you")
+    if path.startswith(STAFF_CASES) and (others := who - {a.id, None, ""}):
+        from .perms import STAFF_ROLES
+        if db.scalar(select(M.User.id).where(M.User.id.in_(others), M.User.role.in_(STAFF_ROLES)).limit(1)): raise HTTPException(403, "Only the owner can change staff accounts")
+
 # The lists staff read: whose each row is. While somebody with a state limit reads (GET), every query on these tables leaves the others out.
 LISTS = {"Payout": "creator_id", "PayoutHold": "creator_id", "CreatorKyc": "creator_id", "CreatorMonetization": "creator_id", "LedgerEntry": "creator_id", "Order": "user_id", "Subscription": "user_id",
          "OneTapOrder": "user_id", "StoreClaim": "user_id", "CreditEntry": "user_id", "Ticket": "reporter_id", "Appeal": "user_id", "PrivacyRequest": "user_id", "ConsentRecord": "user_id",
@@ -226,6 +249,7 @@ def enforce_staff(db: Session, u: M.User, request: Request):
         for who in people_named(db, request, route_path(request.scope)) - {u.id}:
             if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")
         if request.method in ("GET", "HEAD"): narrow(db, sc["zones"])      # after the questions above: they must see the other people's records
+    if request.method not in ("GET", "HEAD") and (path := route_path(request.scope)).startswith("/admin/"): not_about_yourself(db, u, request, path)
 
 
 def break_glass_active(db: Session, u: M.User) -> bool:
