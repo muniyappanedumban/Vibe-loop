@@ -18,3 +18,8 @@ for (const [file, keys] of Object.entries(WHERE)) test(`${file}: its motions are
     assert.equal(placeAllowed(ROWS[k], {}, k, false), false, k); assert.equal(placeAllowed(ROWS[k], on, k, false), true, k); assert.equal(placeAllowed(ROWS[k], on, k, true), false, k); }
 });
 test('"All sent" moves only when something was waiting', () => assert.match(at('../src/screens/OutboxScreen.tsx'), /outbox_cleared_fade" kind="rise" when=\{had\.current\}/));
+test('a live room\'s older comments stay still when it opens; only new ones move', () => {
+  const s = readFileSync(new URL('../src/screens/LiveRoom.tsx', import.meta.url), 'utf8');
+  assert.ok(s.includes('motionKey="glow.live_comments" kind="rise" when={m.at > (opened.current ?? Infinity)}'));
+  assert.ok(s.indexOf('if (opened.current === null) opened.current') < s.indexOf('setMsgs(m => [...m, ...r]'));
+});

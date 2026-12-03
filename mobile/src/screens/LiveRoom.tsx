@@ -43,7 +43,7 @@ export function LiveRoom({ navigation, route }: any) {
   const [v, setV] = useState<Live | null>(route?.params?.live ?? null); const [err, setErr] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<{ id: number; text: string; by: string; at: number }[]>([]); const [txt, setTxt] = useState('');
   const [media, setMedia] = useState<'none' | 'connecting' | 'on' | 'unsupported'>('none'); const roomRef = useRef<any>(null); const box = useRef<any>(null);
-  const after = useRef(0);
+  const after = useRef(0); const opened = useRef<number | null>(null);   // the newest comment when the room opened: only later ones move
   const mine = v?.token && route?.params?.live;  // came from Go live
   useEffect(() => {
     let alive = true;
@@ -63,7 +63,7 @@ export function LiveRoom({ navigation, route }: any) {
         setMedia('on');
       } catch (e: any) { setErr(e?.status === 410 ? 'This live has ended.' : e?.message ?? 'Could not join'); }
     })();
-    const poll = setInterval(() => { call<any[]>('GET', `/live/${id}/comments?after=${after.current}`).then(r => { if (r.length) { after.current = r[r.length - 1].at; setMsgs(m => [...m, ...r].slice(-200)); } }).catch(() => {}); }, 3000);
+    const poll = setInterval(() => { call<any[]>('GET', `/live/${id}/comments?after=${after.current}`).then(r => { if (opened.current === null) opened.current = r.length ? r[r.length - 1].at : 0; if (r.length) { after.current = r[r.length - 1].at; setMsgs(m => [...m, ...r].slice(-200)); } }).catch(() => {}); }, 3000);
     const peak = setInterval(() => { const n = roomRef.current?.remoteParticipants?.size; if (mine && typeof n === 'number') call('POST', `/live/${id}/viewers`, { viewers: n }).catch(() => {}); }, 15000);
     return () => { alive = false; clearInterval(poll); clearInterval(peak); try { roomRef.current?.disconnect(); } catch {} };
   }, [id]);
@@ -90,7 +90,7 @@ export function LiveRoom({ navigation, route }: any) {
         <LiveExtras id={id} host={!!mine} show={show} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
         {(v as any)?.guest ? <Ev motionKey="glow.host_joins_guest" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.LiveRoom.you_re_a_guest_on_this_live_your_camera_", "You're a guest on this live — your camera and mic are on.")}</Text></Ev> : null}
-        <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Ev key={m.id} motionKey="glow.live_comments" kind="rise"><Text style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text></Ev>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_comments_yet", "No comments yet.")}</Text>}</ScrollView></Card>
+        <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Ev key={m.id} motionKey="glow.live_comments" kind="rise" when={m.at > (opened.current ?? Infinity)}><Text style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text></Ev>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_comments_yet", "No comments yet.")}</Text>}</ScrollView></Card>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.LiveRoom.say_something_nice", "Say something nice")} maxLength={300} /></View><Btn small title={$t("app.screens.LiveRoom.send", "Send")} onPress={send} /></View>
         {mine && !ended ? <Btn kind="ghost" title={$t("app.screens.LiveRoom.end_live", "End live")} style={{ marginTop: S.md }} onPress={end} /> : null}
         {mine && ended ? <Ev motionKey="glow.end_of_live_summary" kind="rise"><Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.LiveRoom.post_a_replay", "Post a replay?")}</Text>
