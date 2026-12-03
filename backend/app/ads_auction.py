@@ -99,12 +99,13 @@ def ecpm(b: AdBid, p_ctr: float, p_view: float, rate: float = AUCTION_DEFAULTS["
     return {"cpm": float(b.max_bid), "cpc": b.max_bid * p_ctr * 1000, "cpv": b.max_bid * p_view * 1000}[b.bid_type]
 
 def paced_out(db: Session, c, b: AdBid, now: int) -> bool:
-    """Even pacing: don't spend ahead of the day's clock by more than 10% (+ one impression of slack)."""
+    """Even pacing: don't spend ahead of the day's clock by more than 10% (+ one impression of slack). A lead, install or download that can't be paid for now: not shown."""
+    if b.bid_type in ("cpl", "cpi", "cpd"):
+        from .ad_outcomes import room
+        if room(db, c, now) < b.max_bid: return True
     if b.pacing != "even" or not c.daily_cap: return False
-    from . import models_ads as A
-    from .routes_advertisers import day
-    spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0
-    return spent > c.daily_cap * day_fraction(now) * 1.1 + 50
+    from .routes_advertisers import day, spent_on
+    return spent_on(db, c.id, day(now)) > c.daily_cap * day_fraction(now) * 1.1 + 50
 
 def day_fraction(now: int) -> float:
     """How much of the India day (IST) is gone at epoch ms `now`; the spend day is an India day too (F-DAY)."""
