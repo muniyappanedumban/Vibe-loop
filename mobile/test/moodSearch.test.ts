@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 const read = (f: string) => readFileSync(f, 'utf8');
 const s = read('src/components/MoodSearch.tsx');
 test('posts by mood and colour: strict switches, the moods Make offers, a late or another account\'s answer dropped', () => {
-  assert.match(s, /moodSearch === true/); assert.match(s, /colourSearch === true/); assert.match(s, /mine === turn\.current && same\(who\)/);
-  const m = (t: string) => t.match(/const MOODS = \[([^\]]+)\]/)![1]; assert.equal(m(s), m(read('src/screens/Studio.tsx')));
+  assert.match(s, /moodSearch === true/); assert.match(s, /e\?\.status === 404\) setNext\(null\); else setErr\(true\)/); assert.match(s, /colourSearch === true/); assert.match(s, /\/search\/mood\?m=/); assert.doesNotMatch(s, /feed\/v2/); assert.match(s, /mine === turn\.current && same\(who\)/);
+  assert.match(s, /options=\{moods\}/);
   assert.match(read('src/screens/Connect.tsx'), /\{!k \? <><MoodSearch navigation=\{navigation\} \/><ColourSearch navigation=\{navigation\} \/><\/> : null\}/);
 });
 test('an empty page with more behind it is skipped, five pages at most, and not after the person moved on', async () => {
