@@ -7,12 +7,14 @@ import Svg, { Rect, Line } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, Thumb, Section, Field, NotReady, Row, Toggle, useToast, IconBtn, hsl } from '../components/UI';
 import { Icon, IconName } from '../components/Icon';
+import { Fx, useMotion } from '../lib/motion';
 import { useStore } from '../store/useStore';
 import { useConfig } from '../lib/config';
 import { loopScore } from '../lib/score';
 import { uid } from '../lib/util';
 
 export function CreateHub({ navigation }: any) {
+  const moEnter = useMotion('both.r132_screen_create_choose_enter');   // R132 (OFF until the admin)
   const st = useStore();
   const tools: { icon: IconName; t: string; d: string; route: string; c: [string, string] }[] = [
     { icon: 'wand', t: 'Idea Engine', d: 'Hooks, captions & formats from your own wins', route: 'Copilot', c: ['#5B4CF5', '#7C6CFF'] },
@@ -23,7 +25,7 @@ export function CreateHub({ navigation }: any) {
   const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>;  // demo-only screens (Editor/Copilot/Live) are off by default
   return (
     <Screen>
-      <Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} />
+      <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} /></Fx>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {tools.filter(x => screensOn[x.route] !== false).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>

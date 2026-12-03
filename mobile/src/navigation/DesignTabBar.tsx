@@ -2,7 +2,7 @@
 // Stage = a floating frosted bar with the app's mark in the middle; Tiles = a slim bar of square tiles on the right edge; Aura = a glass
 // dock with the Create orb lifted out of it. Same tabs, same order, same presses as today's bar; only the drawing differs.
 import React from 'react';
-import { View, Pressable, Text, StyleSheet } from 'react-native';
+import { Image, View, Pressable, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../components/Icon';
@@ -21,8 +21,9 @@ export function DesignTabBar({ kind, items, accent }: { kind: import('../theme/d
   const ins = useSafeAreaInsets(); const dark = isDark();
   const orb = (it: TabItem, size: number) => (
     <Pressable key={it.key} onPress={it.onPress} accessibilityRole="button" accessibilityLabel={$t("app.navigation.DesignTabBar.create", "Create")} style={{ marginTop: kind === 'aura' ? -size / 2 : 0 }}>
-      <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: kind === 'tiles' ? 16 : size / 2.6, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="plus" size={size * 0.42} color="#fff" stroke={2.6} duo={false} />
+      <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: kind === 'tiles' ? 16 : size / 2.6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        {kind === 'stage' ? <Image source={require('../../assets/android-icon-foreground.png')} style={{ width: size * 1.6, height: size * 1.6 }} accessibilityIgnoresInvertColors />   /* R110 picture: the app's logo in the middle */
+          : <Icon name="plus" size={size * 0.42} color="#fff" stroke={2.6} duo={false} />}
       </LinearGradient>
     </Pressable>
   );

@@ -27,6 +27,8 @@ import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
+import { design } from '../theme/designs';
+import { settingsTiles } from '../theme/designLook';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
@@ -201,10 +203,11 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
  *  The phone's own Reduce Motion always wins. Nothing shown = nothing changes. */
 function MotionCard() {
   const cfg = useConfig(c => c.cfg); const picks = useMyPicks(); const set = useMotionPick(s => s.set); const mods = MOTION_MODS.filter(m => pickShown(cfg, m.key));
+  const moPreview = useMotion('both.r132_settings_motion_setting_preview');   // R132 (OFF until the admin): the title moves when a choice changes, so the person sees what they picked
   if (!mods.length) return null;
   return (
     <Card style={{ marginBottom: 12 }}>
-      <Text style={T.h3}>{$t("app.screens.Extras.motion", "Motion")}</Text>
+      <Fx on={moPreview} kind="rise" changesOnly trigger={mods.map(m => picks[m.key]).join()}><Text style={T.h3}>{$t("app.screens.Extras.motion", "Motion")}</Text></Fx>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.motion_phone_wins", "If Reduce Motion is on in your phone, nothing moves, whatever you choose here.")}</Text>
       {mods.map(m => (
         <View key={m.key} style={{ marginBottom: 10 }}>
@@ -294,7 +297,8 @@ export function SettingsHub({ navigation }: any) {
       <QuickTapEditor />
       <SectionsToolbar screen="SettingsHub" />
       <CollapsibleSection screen="SettingsHub" id="settings" index={0} title={$t("app.screens.Extras.settings", "Settings")} summary={SET_SECTIONS.length}>
-      <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
+      {settingsTiles(design()) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{SET_SECTIONS.map(x => <Card key={x.key} onPress={() => navigation.navigate('Settings', { section: x.key })} style={{ width: '47%', flexGrow: 1, minHeight: 118 }}><Icon name={x.icon as any} size={24} color={C.violet} /><Text style={[T.h3, { marginTop: 10 }]}>{x.t}</Text><Text style={T.small}>{x.d}</Text></Card>)}</View>
+      : <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>}
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />

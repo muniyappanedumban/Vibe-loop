@@ -1,4 +1,4 @@
-import { layoutFor } from '../theme/designLook';
+import { layoutFor, avatarLook } from '../theme/designLook';
 import { design } from '../theme/designs';
 import { isGone } from '../lib/gone';
 import { catchUpIndex, catchUpOn, takeLastVisit, catchUpUserOff, hideCatchUp } from '../lib/catchUp';
@@ -85,6 +85,7 @@ import { OurApps, OurAppsTopButton } from '../components/OurApps';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
+  const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a Blink")}>
@@ -93,7 +94,7 @@ export function SparkRow({ navigation }: any) {
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by, (x as any).authors); const on = !seen.includes(x.id); return (
         <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
-          <Pulse active={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={s.sparkInner}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Pulse>
+          <Pulse active={on}><LinearGradient colors={on ? (x.close ? ['#2BD9A8', '#2FB67C'] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, sq, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? '#2BD9A8' : C.violet, backgroundColor: 'transparent' } : null]}><View style={[s.sparkInner, sq && { borderRadius: sq.borderRadius - 3 }]}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Pulse>
           <Text style={s.sparkName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
         </Pressable>); })}
     </ScrollView>
@@ -113,7 +114,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const [sharedTap, setSharedTap] = useState(0);   // glow.share_sent: only MY share slides the icon, not other people's live shares
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
-  const mv = useMediaViewer(); const nv = useViewer(); const nvOn = useViewerOn(); const slide = React.useRef(0); const playHere = active && !mv.isOpen && !nv.isOpen;
+  const mv = useMediaViewer('glow'); const nv = useViewer(); const nvOn = useViewerOn(); const slide = React.useRef(0); const playHere = active && !mv.isOpen && !nv.isOpen;
   const openAuthor = () => p.by === 'me' ? navigation.navigate('Main', { screen: tabAlias('Profile') }) : navigation.navigate('CreatorProfile', { id: p.by });
   const lastTap = React.useRef(0); const openT = React.useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (openT.current) clearTimeout(openT.current); }, []); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
   React.useEffect(() => { if (hop) { const t = setTimeout(() => setHop(null), 2000); return () => clearTimeout(t); } }, [hop]);
@@ -221,7 +222,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
             <View key={i} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-start', marginTop: 6 }}>
               <Icon name={WHY_ICON[d.code] ?? 'bulb'} size={14} color={d.code === 'boost' ? C.lime : C.violet} /><Text style={[T.small, { flex: 1 }]}>{d.text}</Text></View>))}
           {!why.reasons.length && !why.details?.length ? <Text style={T.small}>{$t("app.screens.Social.it_s_a_fresh_post_from_your_network", "It's a fresh post from your network.")}</Text> : null}
-          {why.feedDial?.text ? <Text style={[T.small, { marginTop: S.sm }]}>🎛 {why.feedDial.text}</Text> : null}
+          {why.feedDial?.text ? <Text style={[T.small, { marginTop: S.sm }]}>{why.feedDial.text}</Text> : null}
           {why.boost ? <View style={{ marginTop: S.sm, backgroundColor: '#FDE7F1', borderRadius: R.sm, padding: S.sm }}><Text style={[T.small, { color: C.ink }]}>{why.boost.note}</Text>
             <Pressable onPress={() => apiCall<any>('GET', '/me/feed-dial').then(d => apiCall('PUT', '/me/feed-dial', { friends: d.friends, hype: d.hype, boosts: false })).then(() => setBoostsOff(true)).catch((e: any) => setNo(`Boosted posts are still on. ${e?.message ?? 'Please try again.'}`))} disabled={boostsOff} accessibilityRole="button" style={{ marginTop: 6 }}>
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? 'Boosted posts turned off ✓' : 'Turn off boosted posts'}</Text></Pressable></View> : null}
@@ -316,17 +317,20 @@ function HomeBg() {
 function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; navigation: any; cuAt: number; catchUp: React.ReactNode; boxes: React.MutableRefObject<Record<string, { y: number; h: number }>> }) {
   // Same events as today's list (vibeloop6 read): view pings (each tile's box, offset by the grid's own place on the screen),
   // the catch-up line before the first older Drop, and the in-feed promo/ad slots after the 1st and 3rd Drop, full width.
+  const blocked = useSocial(x => x.blocked);   // blocked people's tiles are not drawn; the slots stay, so the catch-up line and ads keep their places (as PostCard does)
+  // The full-width slots come after a whole row of drawn tiles, so they never leave a hole beside a tile.
+  const drawn = posts.filter(p => !isGone(blocked, p)); const row = (n: number) => (drawn[n] ?? drawn[drawn.length - 1] ?? posts[0])?.id; const promoAt = row(1), adAt = posts.length > 2 ? row(3) : null;
   const gy = React.useRef(0); const at = React.useRef<Record<string, { y: number; h: number }>>({});
   const push = () => { for (const [id, b] of Object.entries(at.current)) boxes.current[id] = { y: gy.current + b.y, h: b.h }; };
   return <View onLayout={e => { gy.current = e.nativeEvent.layout.y; push(); }} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }} accessibilityRole="list">
     {posts.map((p, i) => { const c = creator(p.by, p.authors); const m0 = p.media?.[0] as any; const uri = mediaUri(p.mediaUrl ?? (typeof m0 === 'string' ? m0 : m0?.url) ?? null);
-      return <React.Fragment key={p.id}>{i === cuAt ? <View style={{ width: '100%' }}>{catchUp}</View> : null}<Pressable onLayout={e => { at.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }} onPress={() => navigation.navigate('PostDetail', { id: p.id })} accessibilityRole="button" accessibilityLabel={`${c.name}: ${p.text ?? ''}`}
+      return <React.Fragment key={p.id}>{i === cuAt ? <View style={{ width: '100%' }}>{catchUp}</View> : null}{isGone(blocked, p) ? null : <Pressable onLayout={e => { at.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }} onPress={() => navigation.navigate('PostDetail', { id: p.id })} accessibilityRole="button" accessibilityLabel={`${c.name}: ${p.text ?? ''}`}
         style={{ width: '48.5%', aspectRatio: 1, borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface }}>
         {uri ? <Media uri={uri} hue={p.hue} lens={lensOf(p)} h={400} /> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={5}>{p.text}</Text></View>}
         {uri ? <LinearGradient pointerEvents="none" colors={['rgba(5,8,26,0)', 'rgba(5,8,26,0.8)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 10, paddingTop: 28 }}>
           <Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{c.name}</Text>{p.text ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }} numberOfLines={1}>{p.text}</Text> : null}</LinearGradient> : null}
         {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={{ position: 'absolute', top: 8, right: 8 }}><Icon name="play" size={16} color="#fff" /></View> : null}
-      </Pressable>{i === 0 ? <View style={{ width: '100%' }}><PromoSlot placement="feed" /></View> : null}{i === 2 ? <View style={{ width: '100%' }}><SponsoredCard place="feed" /></View> : null}</React.Fragment>; })}
+      </Pressable>}{p.id === promoAt ? <View style={{ width: '100%' }}><PromoSlot placement="feed" /></View> : null}{p.id === adAt ? <View style={{ width: '100%' }}><SponsoredCard place="feed" /></View> : null}</React.Fragment>; })}
   </View>;
 }
 
@@ -563,7 +567,7 @@ function SparksScreen({ navigation, route }: any) {
         <Mo motionKey="glow.r72_blinks_stories_hold_to_pause_dim" trigger={held}><View style={{ flexDirection: 'row', gap: S.xs }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View></Mo>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
-          <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>⚡ Boost</Text></Pressable> : null}
+          <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>Boost</Text></Pressable> : null}
           {sp.close ? <Tag label={$t("app.screens.Social.close_circle", "CLOSE CIRCLE")} color={C.ink} bg="#2FB67C" /> : null}
           <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_blink_chain", "Open Blink Chain")}><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{$t("app.screens.Social.chain", "Chain")}</Text></Pressable> : null}<IconBtn dark name="close" label={$t("app.screens.Social.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>

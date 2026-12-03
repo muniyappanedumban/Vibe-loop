@@ -1,4 +1,5 @@
-import { authLook } from '../theme/authLook';
+import { authLook, authLayout, authPanel } from '../theme/authLook';
+import { isDark } from '../theme/appearance';
 import { design } from '../theme/designs';
 import { t as $t } from '../lib/config';
 import { profileLink } from '../lib/links';
@@ -145,11 +146,12 @@ export default function SignIn({ navigation, route }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
-        <LinearGradient colors={authLook(design()).hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }]}>
-          {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13 }}>VIBELOOP</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></View> : null}
+        <LinearGradient colors={authLook(design()).hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null]}>
+          {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>VIBELOOP</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></View> : null}
           <Text style={[s.h, { textAlign: authLook(design()).align }]}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text>
-          <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : 'Sign in with your phone, email or @ID.'}</Text>
+          <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
         </LinearGradient>
+        <View style={authPanel(design(), isDark(), C.surface)}>
         {full ? <Card style={{ marginTop: S.lg }}><Text style={T.h3}>{maxAcc} {$t("app.screens.SignIn.of", "of")} {maxAcc} {$t("app.screens.SignIn.accounts_used", "accounts used")}</Text><Text style={T.small}>{$t("app.screens.SignIn.remove_an_account_from_me_accounts_befor", "Remove an account from Me → Accounts before adding another.")}</Text></Card> : step === 'mfa' ? (<>
           <Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.two_factor_is_on_for", "Two-factor is on for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text>. Enter the 6-digit code from your authenticator app, or one of your recovery codes.</Text>
           <Field label={$t("app.screens.SignIn.authenticator_or_recovery_code", "Authenticator or recovery code")} value={mfaCode} onChangeText={t => setMfaCode(t.replace(/[^0-9a-fA-F-]/g, '').slice(0, 19))} autoCapitalize="none" keyboardType="default" placeholder="123456 or abcd-ef12-…" />
@@ -158,7 +160,7 @@ export default function SignIn({ navigation, route }: any) {
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.lost_your_phone_and_your_recovery_codes_", "Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.")}</Text>
         </>) : step === 'id' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
+            {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, authLayout(design()).seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
           </View>
           {tab === 'in' ? (
             <Field label={$t("app.screens.SignIn.phone_number_email_or_id", "Phone number, email or @ID")} value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
@@ -183,7 +185,7 @@ export default function SignIn({ navigation, route }: any) {
           <Pressable onPress={() => { setPw(''); setStep('id'); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
         </>) : step === 'device' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
+            {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, authLayout(design()).seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
           </View>
           <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@riya.makes" />
           {dMode === 'code' ? (<>
@@ -229,7 +231,7 @@ export default function SignIn({ navigation, route }: any) {
             <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.SignIn.demo_mode", "Demo mode —")} {ticket.channel === 'sms' ? 'SMS' : 'email'} {$t("app.screens.SignIn.isn_t_connected", "isn't connected")}</Text><Text style={T.small}>{$t("app.screens.SignIn.your_code_is", "Your code is")} <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title={$t("app.screens.SignIn.use", "Use")} onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
           <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel={$t("app.screens.SignIn.one_time_code", "One-time code")}>
-            {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, code.length === i && s.boxOn]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
+            {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, authLayout(design()).panel && { flexShrink: 1, marginHorizontal: 2 }, code.length === i && s.boxOn]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
           </Pressable>
           <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")} autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
           {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><View accessible accessibilityLabel={$t("app.screens.SignIn.verified_2", "Verified")}><Icon name="check" size={34} color={C.violet} /></View></Fx> : null}
@@ -242,6 +244,7 @@ export default function SignIn({ navigation, route }: any) {
           <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.lost_access_to_your_email", "Lost access to your email?")}</Text></Pressable>
           <Pressable onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.need_help_help_centre", "Need help? Help centre")}</Text></Pressable>
         </>)}
+        </View>
         {/* The API server is a developer setting: release builds always talk to the build-time server (no phishing via a swapped URL). */}
         {__DEV__ ? <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: showUrl }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>{$t("app.screens.SignIn.server", "Server:")} {url}</Text></Pressable> : null}
         {__DEV__ && showUrl ? (

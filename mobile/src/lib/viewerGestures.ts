@@ -45,6 +45,9 @@ export const isTap = (dx: number, dy: number, ms: number) => Math.abs(dx) < VG.T
 export const doubleTap = (v: View3): View3 => (zoomed(v) ? { ...HOME, r: v.r } : { ...v, k: VG.TAP_K });
 export const zoomBy = (v: View3, f: number, W: number, H: number): View3 => settle({ ...v, k: clamp(v.k * f, 1, VG.MAX_K) }, W, H);
 export const quarter = (v: View3): View3 => ({ ...v, x: 0, y: 0, r: snap(v.r + 90) });
+/** A turned video: its frame is laid out for the turned screen, so a wide video on its side fills an upright phone. Only the picture turns, not its controls. */
+export const turnedFrame = (r: number, W: number, H: number) => { const side = snap(r) % 180 !== 0, w = side ? H : W, h = side ? W : H;
+  return { position: 'absolute' as const, left: (W - w) / 2, top: (H - h) / 2, width: w, height: h, transform: [{ rotate: `${snap(r)}deg` }] }; };
 export const atHome = (v: View3) => !zoomed(v) && snap(v.r) === 0;
 /** A quarter-turned picture is fitted again, so its long side isn't cut off. */
 export const fit = (r: number, W: number, H: number) => (snap(r) % 180 ? Math.min(W / H, H / W) : 1);

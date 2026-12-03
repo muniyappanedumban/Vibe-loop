@@ -23,19 +23,26 @@ export function ambientFor(d: DesignName | null | undefined, dark: boolean): str
 export type BarKind = 'stage' | 'tiles' | 'aura' | 'saffron' | 'clean' | 'midnight';
 export const barFor = (d: DesignName | null | undefined): BarKind | null => (d === 'stage' || d === 'tiles' || d === 'aura' || d === 'saffron' || d === 'clean' || d === 'midnight' ? d : null);
 
-/** R110 (vibeloop4): the Hush chat bubble per design, for Saffron, Clean light and Midnight. Others and today: null = unchanged.
+/** R110 (vibeloop4): the Hush chat bubble per design. Today: null = unchanged.
  *  `me` = my bubble (the gradient one); the tail corner stays on the speaker's side. */
 export function bubbleLook(d: DesignName | null | undefined, me: boolean, dark: boolean): ViewStyle | null {
+  // Solid fills are kept (a chat can have a wallpaper behind it), so only shape, edge and shadow change.
+  if (d === 'stage') return { borderRadius: 24, ...(me ? { borderBottomRightRadius: 8 } : { borderBottomLeftRadius: 8 }), shadowColor: '#070A1A', shadowOpacity: dark ? 0.4 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 };
+  if (d === 'tiles') return { borderRadius: 16, ...(me ? { borderBottomRightRadius: 16 } : { borderBottomLeftRadius: 16 }) };
+  if (d === 'aura') return { borderRadius: 26, ...(me ? { borderBottomRightRadius: 10 } : { borderBottomLeftRadius: 10, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.17)' : 'rgba(91,108,255,0.22)' }) };
   if (d === 'saffron') return me ? { borderRadius: 6, borderBottomRightRadius: 2 } : { borderRadius: 6, borderBottomLeftRadius: 2, borderWidth: 1.5, borderColor: dark ? '#3A2A1C' : '#EADBC8' };
   if (d === 'clean') return me ? { borderRadius: 14, borderBottomRightRadius: 4 } : { borderRadius: 14, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: dark ? '#2A303A' : '#E5E7EB' };
   if (d === 'midnight') return me ? { borderRadius: 22, borderBottomRightRadius: 8 } : { borderRadius: 22, borderBottomLeftRadius: 8, borderWidth: 1, borderColor: dark ? 'rgba(34,211,238,0.35)' : 'rgba(14,116,144,0.35)' };
   return null;
 }
 
-/** R110 (vibeloop4): screen titles for Saffron, Clean light and Midnight. Others and today: null = the header exactly as before.
+/** R110 (vibeloop4): screen titles per design. Today: null = the header exactly as before.
  *  align: where the title sits; title: extra text style; bar: a short accent rule under the title (Saffron only). */
 export type HeaderLook = { align: 'left' | 'center' | null; title: import('react-native').TextStyle; bar: string | null };
 export function headerLook(d: DesignName | null | undefined, dark: boolean): HeaderLook | null {
+  if (d === 'stage') return { align: 'left', title: { fontWeight: '800', letterSpacing: -0.8 }, bar: null };
+  if (d === 'tiles') return { align: 'left', title: { fontWeight: '900', letterSpacing: -0.6 }, bar: null };
+  if (d === 'aura') return { align: 'center', title: { fontWeight: '600', letterSpacing: 0 }, bar: null };
   if (d === 'saffron') return { align: 'left', title: { fontWeight: '900', letterSpacing: -0.4 }, bar: '#C2410C' };
   if (d === 'clean') return { align: 'left', title: { fontWeight: '600', letterSpacing: -0.2 }, bar: null };
   if (d === 'midnight') return { align: 'center', title: { fontWeight: '800', letterSpacing: 0.2, color: dark ? '#E6F6FA' : undefined }, bar: null };
@@ -45,6 +52,7 @@ export function headerLook(d: DesignName | null | undefined, dark: boolean): Hea
 /** R110 (vibeloop4): avatar corner per design. Saffron: rounded squares (radius = 28% of size); Clean and Midnight keep circles
  *  (Midnight adds a thin cyan ring colour for ring avatars). Others and today: null = circles as before. */
 export function avatarLook(d: DesignName | null | undefined, size: number): { radius: number; ring: string | null } | null {
+  if (d === 'tiles') return { radius: Math.round(size * 0.34), ring: null };
   if (d === 'saffron') return { radius: Math.round(size * 0.28), ring: '#C2410C' };
   if (d === 'midnight') return { radius: size / 2, ring: '#22D3EE' };
   return null;
@@ -59,4 +67,29 @@ export function layoutFor(d: DesignName | null | undefined): ScreenLayout {
   if (d === 'aura') return { feed: 'glass', profile: 'glass', chatList: 'glass' };
   if (d === 'saffron' || d === 'clean' || d === 'midnight') return { feed: 'flat', profile: 'today', chatList: 'today' };   // vibeloop4's lane may refine
   return TODAY_LAYOUT;
+}
+
+/** R110: the profile header per design (layoutFor(d).profile). null = today's header exactly.
+ *  Stage: a tall cover with the name on it, beside the avatar; Tiles: each number is its own tile; Aura: a centred glass sheet. */
+export type ProfileLook = { cover: ViewStyle; nameOnCover: boolean; statTiles: boolean; sheet: ViewStyle | null; center: boolean };
+export function profileLook(d: DesignName | null | undefined, dark: boolean): ProfileLook | null {
+  const p = layoutFor(d).profile;
+  if (p === 'cover') return { cover: { height: 300, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }, nameOnCover: true, statTiles: false, sheet: null, center: false };
+  if (p === 'tiles') return { cover: { height: 170, marginHorizontal: 12, borderRadius: 22 }, nameOnCover: false, statTiles: true, sheet: null, center: false };
+  if (p === 'glass') return { cover: { height: 210, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 }, nameOnCover: false, statTiles: false, sheet: { marginHorizontal: 12, paddingHorizontal: 16, paddingBottom: 16, ...cardLook(d, dark) }, center: true };
+  return null;
+}
+/** R110: the settings sections as a two-column grid (Tiles); every other design and today: the list. */
+export const settingsTiles = (d: DesignName | null | undefined): boolean => d === 'tiles';
+
+/** R110: a Hush chat row per design (layoutFor(d).chatList). null = today's row exactly. Only how a row is drawn: which chats are
+ *  listed (vault, blocked, archived, folders) is decided by the screen before this.
+ *  Stage: large rows; Tiles: two columns, the time and unread count in the tile's corner; Aura: glass rows. */
+export type ChatRowLook = { list: ViewStyle | undefined; cell: ViewStyle | undefined; card: ViewStyle; side: ViewStyle | undefined; avatar: number; lines: number };
+export function chatRowLook(d: DesignName | null | undefined, dark: boolean): ChatRowLook | null {
+  const l = layoutFor(d).chatList;
+  if (l === 'large') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 16 }, side: undefined, avatar: 66, lines: 2 };
+  if (l === 'tiles') return { list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }, cell: { width: '48.5%' }, card: { ...cardLook(d, dark), flexDirection: 'column', alignItems: 'stretch', padding: 14, minHeight: 148 }, side: { position: 'absolute', top: 14, right: 14 }, avatar: 56, lines: 2 };
+  if (l === 'glass') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 13 }, side: undefined, avatar: 54, lines: 1 };
+  return null;
 }

@@ -13,6 +13,7 @@ import { useCovered } from '../components/VaultGate';
 import { ensurePlaybackMode } from '../lib/sound';
 import { trimOf, correct, nextLook } from '../lib/trim';
 import { EditedMedia } from '../components/EditedMedia';
+import { MediaViewer as SharedViewer, useViewerOn } from '../components/MediaViewer';
 
 // The picker lives in lib/media (one picker for the whole app); re-exported here for existing Hush callers.
 export { MAX_VIDEO_SEC, pickMedia } from '../lib/media';
@@ -93,8 +94,11 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
     {edit ? <EditedMedia uri={uri} edit={edit} width={W} /> : <Image source={{ uri }} resizeMode="contain" style={StyleSheet.absoluteFill} />}</View></View>;
 }
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
-export function MediaViewer({ media, onClose }: { media: ViewMedia | null; onClose: () => void }) {
-  const covered = useCovered();
+export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMedia | null; onClose: () => void; theme?: 'hush' | 'glow' }) {
+  const covered = useCovered(); const shared = useViewerOn();
+  // #685: with the admin's mediaViewer switch on, chat uses the app's one viewer (rotate, pinch, double tap). Off = the simple viewer below.
+  // Hush media closes when the app leaves the screen, and never shows over a cover.
+  if (shared) return <SharedViewer onClose={onClose} source={media && !covered ? { items: [{ key: media.uri, kind: media.kind, uri: absUrl(media.uri), caption: media.caption, edit: media.edit, photoEdit: media.photoEdit }], currentKey: media.uri, set: media.uri, theme, closeOnBackground: theme === 'hush' } : null} />;
   return (
     <MoModal visible={!!media && !covered} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -106,9 +110,9 @@ export function MediaViewer({ media, onClose }: { media: ViewMedia | null; onClo
   );
 }
 /** Small hook: `open(...)` + `<viewer />` element to drop in any screen. */
-export function useMediaViewer() {
+export function useMediaViewer(theme: 'hush' | 'glow' = 'hush') {
   const [media, setMedia] = useState<ViewMedia | null>(null);
-  return { open: setMedia, isOpen: !!media, viewer: <MediaViewer media={media} onClose={() => setMedia(null)} /> };
+  return { open: setMedia, isOpen: !!media, viewer: <MediaViewer media={media} theme={theme} onClose={() => setMedia(null)} /> };
 }
 
 /** Autoplaying full-bleed video for Mood viewing (sound on, loops). */

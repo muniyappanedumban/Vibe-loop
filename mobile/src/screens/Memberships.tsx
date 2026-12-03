@@ -6,15 +6,16 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadError, Screen, Section, Segmented, Tag, useToast, Remark } from '../components/UI';
 import { call } from '../lib/api';
+import { Fx, useMotion } from '../lib/motion';
 import { checkout, useMoney } from './Money2';
 import { RefundRule } from '../components/RefundRule';
 import { canCancel, day, mayMake, offWords, priceWords, ready, rupees, says, type Draft, type Member, type Mine, type Tier } from '../lib/members';
 
 const EMPTY: Draft = { name: '', price: '', perks: '' };
 export function Memberships({ route }: any) {
-  const [tab, setTab] = useState<'mine' | 'tiers' | 'members'>(route?.params?.tab ?? 'mine'); const { toast, show } = useToast(); const on = useMoney();
+  const [tab, setTab] = useState<'mine' | 'tiers' | 'members'>(route?.params?.tab ?? 'mine'); const { toast, show } = useToast(); const on = useMoney(); const moEnter = useMotion('both.r132_screen_membership_prices_enter');   // R132 (OFF until the admin)
   return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.Memberships.memberships", "Memberships")} /><Segmented value={tab} onChange={setTab as any} options={[{ key: 'mine', label: 'Joined' }, { key: 'tiers', label: 'My tiers' }, { key: 'members', label: 'My members' }] as any} />
-    {tab === 'mine' ? <Joined show={show} on={on} /> : tab === 'tiers' ? <Tiers show={show} on={on} /> : <Members />}</Screen>{toast}</View>;
+    {tab === 'mine' ? <Joined show={show} on={on} /> : tab === 'tiers' ? <Fx on={moEnter} kind="rise"><Tiers show={show} on={on} /></Fx> : <Members />}</Screen>{toast}</View>;
 }
 function useList<X>(path: string) {
   const alive = useRef(true); const [xs, setXs] = useState<X[] | null>(null); const [err, setErr] = useState<string | null>(null);

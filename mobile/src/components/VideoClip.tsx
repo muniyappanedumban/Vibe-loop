@@ -1,7 +1,7 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, AppState } from 'react-native';
+import { View, Text, StyleSheet, Pressable, AppState, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -26,6 +26,7 @@ export function CaptionView({ c }: { c: Caption }) {
 // localSound: feed cards — muted until the viewer taps the speaker; unmuting one clip mutes every other feed clip (one voice at a time).
 // once: a one-time link (Zap): no HLS lookup, no playback statistics. onReady: first frame, once per clip. onError: the clip can't be loaded.
 // seek: play/pause and a seek bar inside the trim, never on a `once` clip (a Zap can't be wound back). seekBottom: its distance from the bottom. ctlTop: top of the speaker button (64 without it).
+// frame: where the picture sits when the viewer can turn it (set from the first render: Android can only turn a textureView, and the kind can't change later).
 // active: false pauses the clip (off-screen pages), so two clips never play sound together.
 let voiceOwner: symbol | null = null; const voiceSubs = new Set<() => void>();
 function useLocalVoice(on: boolean) {
@@ -38,7 +39,7 @@ function useLocalVoice(on: boolean) {
 /** Opening a post from the feed: the card behind it must go quiet. */
 export const silenceFeed = () => { voiceOwner = null; voiceSubs.forEach(f => f()); };
 
-export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, onReady, onError }: { seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
+export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError }: { frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
   const [prefMuted, setPrefMuted] = useFlickMuted();
   const [localMuted, setLocal] = useLocalVoice(localSound);
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
@@ -95,7 +96,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
+      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? StyleSheet.absoluteFill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
       <LensOverlay lens={lens} city={city} />
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
       {cap ? <CaptionView c={cap} /> : null}

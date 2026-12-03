@@ -17,18 +17,20 @@ test('design off = today exactly: no bar, no backdrop, no card shape, today\'s m
 });
 test('the tab bar and the screen read the design', () => {
   assert.match(readFileSync(new URL('../src/navigation/TabBar.tsx', import.meta.url), 'utf8'), /const bar = barFor\(design\(\)\)/);
-  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /dsg === 'tiles' && \{ paddingRight: \(pad \? S\.lg \+ 4 : 0\) \+ 64 \}/);
+  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /dsg === 'tiles' && inTabs && \{ paddingRight: \(pad \? S\.lg \+ 4 : 0\) \+ 64 \}/);
 });
 
 test('Hush bubbles: Saffron, Clean light and Midnight shape them; today and the other designs are unchanged', () => {
-  for (const d of [null, undefined, 'stage', 'tiles', 'aura'] as any[]) for (const me of [true, false]) assert.equal(bubbleLook(d, me, false), null);
+  for (const d of [null, undefined, 'current'] as any[]) for (const me of [true, false]) assert.equal(bubbleLook(d, me, false), null);
+  for (const d of ['stage', 'tiles', 'aura'] as const) for (const me of [true, false]) { const b = bubbleLook(d, me, true)!; assert.ok(b.borderRadius); assert.equal(b.backgroundColor, undefined); }   // readable over a chat wallpaper
   assert.equal(bubbleLook('saffron', true, false)!.borderBottomRightRadius, 2); assert.equal(bubbleLook('saffron', false, false)!.borderBottomLeftRadius, 2);
   assert.equal(bubbleLook('midnight', false, true)!.borderWidth, 1); assert.equal(bubbleLook('clean', true, true)!.borderRadius, 14);
   const c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(c, /bubbleLook\(design\(\), true, isDark\(\)\)/); assert.match(c, /bubbleLook\(design\(\), false, isDark\(\)\)/);
 });
 
 test('screen titles: Saffron (left, heavy, saffron rule), Clean (left, light), Midnight (centred); today and others unchanged', () => {
-  for (const d of [null, undefined, 'stage', 'tiles', 'aura'] as any[]) assert.equal(headerLook(d, false), null);
+  for (const d of [null, undefined, 'current'] as any[]) assert.equal(headerLook(d, false), null);
+  assert.deepEqual((['stage', 'tiles', 'aura'] as const).map(d => headerLook(d, false)!.align), ['left', 'left', 'center']);
   assert.deepEqual([headerLook('saffron', false)!.align, headerLook('saffron', false)!.bar], ['left', '#C2410C']);
   assert.equal(headerLook('clean', true)!.bar, null); assert.equal(headerLook('midnight', true)!.align, 'center');
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
@@ -46,7 +48,8 @@ test('Hush tab bar follows the same design key (vibeloop1 R110); no design = tod
 });
 
 test('avatars: Saffron rounded squares with a saffron ring, Midnight circles with a cyan ring; today and the others unchanged', () => {
-  for (const d of [null, undefined, 'stage', 'tiles', 'aura', 'clean'] as any[]) assert.equal(avatarLook(d, 40), null);
+  for (const d of [null, undefined, 'stage', 'aura', 'clean'] as any[]) assert.equal(avatarLook(d, 40), null);
+  assert.deepEqual(avatarLook('tiles', 40), { radius: 14, ring: null });
   assert.deepEqual(avatarLook('saffron', 40), { radius: 11, ring: '#C2410C' }); assert.deepEqual(avatarLook('midnight', 40), { radius: 20, ring: '#22D3EE' });
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
   assert.match(ui, /const rad = al \? al\.radius : size \/ 2;/); assert.equal((ui.match(/borderRadius: al \? rad : size/g) ?? []).length, 2);
@@ -75,7 +78,7 @@ test('Tiles grid keeps today\'s feed events: view pings, catch-up line, promo an
   const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8'); const g = s.slice(s.indexOf('function TileGrid('), s.indexOf('export function Home('));
   assert.match(s, /<TileGrid posts=\{list\} navigation=\{navigation\} cuAt=\{cuAt\} catchUp=\{catchUpLine\} boxes=\{boxes\} \/>/);
   assert.match(g, /boxes\.current\[id\] = \{ y: gy\.current \+ b\.y, h: b\.h \}/); assert.match(g, /\{i === cuAt \? <View style=\{\{ width: '100%' \}\}>\{catchUp\}<\/View> : null\}/);
-  assert.match(g, /\{i === 0 \? <View style=\{\{ width: '100%' \}\}><PromoSlot placement="feed" \/><\/View> : null\}\{i === 2 \? <View style=\{\{ width: '100%' \}\}><SponsoredCard place="feed" \/><\/View> : null\}/);
+  assert.match(g, /\{p\.id === promoAt \? <View style=\{\{ width: '100%' \}\}><PromoSlot placement="feed" \/><\/View> : null\}\{p\.id === adAt \? <View style=\{\{ width: '100%' \}\}><SponsoredCard place="feed" \/><\/View> : null\}/);
   assert.match(s, /\{i === cuAt \? catchUpLine : null\}<View onLayout/);   // today's list still draws the same line
 });
 test('Aura feed: the photo has rounded corners inside the glass card; other designs and none keep today\'s square photo', async () => {

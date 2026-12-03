@@ -6,6 +6,7 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, IconBtn, Card, ScoreRing, Avatar, Thumb, Section, Tag, DemoTag, Bar } from '../components/UI';
 import { Icon, IconName } from '../components/Icon';
 import { Vibe } from '../components/Vibe';
+import { Fx, useMotion } from '../lib/motion';
 import { useStore, balanceOf } from '../store/useStore';
 import { loopScore, breakdown } from '../lib/score';
 import { ago, money } from '../lib/util';
@@ -17,6 +18,7 @@ import { glowUnread } from '../lib/counts';
 
 /** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
+  const moEnter = useMotion('both.r132_screen_creator_dashboard_enter');   // R132 (OFF until the admin)
   const screensCfg = useConfig(s => s.cfg.screens); const on = (k: string) => screensCfg[k] !== false;
   const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useShownLang();
   const unread = glowUnread(st.notices as any);
@@ -43,7 +45,7 @@ export default function CreatorHub({ navigation }: any) {
   ] as { icon: IconName; label: string; route: string }[]).filter(m => on(m.route));
   return (
     <Screen>
-      <Header title={$t("app.screens.CreatorHub.creator_studio", "Creator Studio")} sub={$t("app.screens.CreatorHub.test_edit_learn_and_earn", "Test, edit, learn and earn")} />
+      <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.CreatorHub.creator_studio", "Creator Studio")} sub={$t("app.screens.CreatorHub.test_edit_learn_and_earn", "Test, edit, learn and earn")} /></Fx>
       {banner && typeof banner !== 'string' && banner.suggestLang !== lang ? (
         <Card style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.violetSoft, borderColor: C.violetSoft }}>
           <Icon name="globe" color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{banner.text}</Text>
