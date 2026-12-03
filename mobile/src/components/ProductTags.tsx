@@ -11,7 +11,7 @@ import { call, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
 
 export type TagProduct = { id: string; creatorId: string; title: string; price: { amount: number; currency: string; display: string }; mediaUrl: string | null; kind: string; demo: boolean };
-const useOn = () => useFeature('shoppingTags') && useFeature('store');
+const useOn = () => { const tags = useFeature('shoppingTags'); const store = useFeature('store'); return tags && store; };   // both hooks on every render
 
 export function ProductTags({ postId, count, navigation }: { postId: string; count: number; navigation: any }) {
   const on = useOn(); const [open, setOpen] = useState(false); const [items, setItems] = useState<TagProduct[] | null>(null);
