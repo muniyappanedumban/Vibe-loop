@@ -29,6 +29,8 @@ export const inHush = () => useRoute.getState().module === 'chat';
 /** Navigation for server-provided deep links (set once by App). Only routes in the app's own stack are reachable. */
 let navFn: ((route: string, params?: any) => void) | null = null;
 export const setNavigator = (f: (route: string, params?: any) => void) => { navFn = f; };
+/** For cards that have no navigation of their own. */
+export const openRoute = (route: string, params?: any) => navFn?.(route, params);
 /** "vibeloop://open/<Route>?a=b" or "/open/<Route>" → navigate. https:// URLs open in the browser. Anything else is ignored. */
 export function openLink(link?: string | null) {
   if (!link) return;

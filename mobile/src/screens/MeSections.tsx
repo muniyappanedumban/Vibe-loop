@@ -28,6 +28,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Scheduled', label: 'Scheduled', sub: 'Drops set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved Drops', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
+    { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin' },
     { route: 'MoodDrop', label: 'Mood Drop', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
     { route: 'CreatorHub', label: 'Creator Studio', sub: 'Loop Lab, Cut Room, Brain Map & more', icon: 'wand' },
@@ -36,6 +37,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your Drops', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
     { route: 'FollowRequests', label: 'Follow Knocks', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },
+    { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'Trust', label: 'Privacy & Safety', sub: 'Blocks, limits, data', icon: 'shield' }] },
   { key: 'help', label: 'Help', icon: 'bulb', module: 'social', rows: [
     { route: 'ContentHub', label: 'Help & Support', sub: 'Help Hub, House Rules, Privacy Promise, SOS Lane', icon: 'bulb' },
@@ -47,6 +49,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
     { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' }] },
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [
+    { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
   { key: 'hush-moments', label: 'Zaps', icon: 'camera', module: 'chat', rows: [
     { route: 'LiveCamera', label: 'Live Lens', sub: 'Camera, lenses and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile' }] },

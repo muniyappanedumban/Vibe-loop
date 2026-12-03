@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, I18nManager, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoClip } from './VideoClip';
+import { Look360 } from './Look360';
 import { EditedMedia } from './EditedMedia';
 import { LensOverlay } from './Lens';
 import { CanvasText } from './CanvasText';
@@ -37,11 +38,11 @@ function Photo({ it, W, H, onFail }: { it: ViewerItem; W: number; H: number; onF
     {need && box ? <View pointerEvents="none" style={[{ position: 'absolute', overflow: 'hidden' }, box]}><LensOverlay lens={lensWith(it.lens, it.recipe, looks)} city={it.city} /><CanvasText stickers={it.stickers} /></View> : null}</>;
 }
 
-function Item({ it, v, turn, W, H, top, bottom, onFail, again }: { top: number; bottom: number; it: ViewerItem; v: G.View3; turn: number; W: number; H: number; onFail: () => void; again: number }) {
+function Item({ side, it, v, turn, W, H, top, bottom, onFail, again }: { side?: 'glow' | 'hush'; top: number; bottom: number; it: ViewerItem; v: G.View3; turn: number; W: number; H: number; onFail: () => void; again: number }) {
   const looks = useLooksOn();
   const t = { transform: [{ translateX: v.x }, { translateY: v.y }, { rotate: `${v.r}deg` }, { scale: v.k * G.fit(v.r, W, H) }] };
   return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
-    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit="contain" sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
+    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} side={side} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit="contain" sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
       : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W}><CanvasText stickers={it.stickers} /></EditedMedia> : <Photo key={again} it={it} W={W} H={H} onFail={onFail} />}
     {it.over ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: 18 }]}><Text style={[x.over, { color: it.over.color, marginTop: `${(it.over.y - 0.5) * 60}%` as any }]}>{it.over.text}</Text></View> : null}
   </View>;
@@ -123,7 +124,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: drag.x }, { translateY: drag.y }] }]} {...pr.panHandlers}>
-        {what === 'media' && it && !note ? <Item it={it} v={zoomable ? v : G.HOME} turn={v.r} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} /> : null}
+        {what === 'media' && it && !note ? <Item side={s.theme} it={it} v={zoomable ? v : G.HOME} turn={v.r} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} /> : null}
         {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 }]}><Text style={x.note}>{what === 'pending' || what === 'failed' ? it?.note ?? note : note}</Text>
           {what === 'tap' && it && s.load ? <B wide hush={hush} label={it.kind === 'video' ? 'Load video' : 'Load photo'} t="Tap to load" on={() => s.load!(it.key)} /> : null}
           {what === 'failed' && it && s.retry ? <B wide hush={hush} label={$t("app.components.MediaViewer.try_sending_again", "Try sending again")} t="Retry" on={() => s.retry!(it.key)} /> : null}
@@ -142,6 +143,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
         {what === 'media' && it?.kind === 'video' ? <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /> : null}
         {zoomable ? <><B hush={hush} label={$t("app.components.MediaViewer.zoom_out", "Zoom out")} t="−" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B hush={hush} label={$t("app.components.MediaViewer.zoom_in", "Zoom in")} t="+" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
           <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /><B hush={hush} label={$t("app.components.MediaViewer.reset_zoom_and_rotation", "Reset zoom and rotation")} t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
+        {zoomable && it ? <Look360 uri={it.uri} side={s.theme} style={{ position: 'relative', left: 0, bottom: 0, minHeight: 44 }} /> : null}
         {many ? <B hush={hush} label={$t("app.components.MediaViewer.next", "Next")} t="›" off={i >= 0 && !next && !s.moreNext} on={() => go(1)} /> : null}
         {s.vertical ? <><B hush={hush} label={$t("app.components.MediaViewer.previous_post", "Previous post")} t="↑" off={s.vertical.hasDown === false} on={s.vertical.down} /><B hush={hush} label={$t("app.components.MediaViewer.next_post", "Next post")} t="↓" off={s.vertical.hasUp === false} on={s.vertical.up} /></> : null}
       </View>

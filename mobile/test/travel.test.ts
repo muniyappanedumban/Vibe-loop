@@ -1,0 +1,25 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = __RFS('src/lib/travel.ts', 'utf8').replace(/^import.*$/gm, '').split('export const useTravel')[0] + 'export const ' + __RFS('src/lib/travel.ts', 'utf8').split('export const mapLink')[1].replace(/^/, 'mapLink');
+fs.mkdirSync('/private/tmp/vl6', { recursive: true });
+const f = `/private/tmp/vl6/travel-${process.pid}.ts`; fs.writeFileSync(f, src); const T = await import(f); fs.rmSync(f);
+
+test('off unless the admin sent true; one side can be shut; 360 works alone', () => {
+  assert.equal(T.adminOpen({}, 'travelFood', 'glow'), false);
+  assert.equal(T.adminOpen({ travelFood: true }, 'travelFood', 'glow'), false);
+  assert.equal(T.adminOpen({ travel: true, travelFood: true }, 'travelFood', 'glow'), true);
+  assert.equal(T.adminOpen({ travel: true, travelFood: true, 'hush.travelFood': false }, 'travelFood', 'hush'), false);
+  assert.equal(T.adminOpen({ view360: true }, 'view360', 'hush'), true);
+});
+test('then the person decides; a switch the server does not list is off', () => {
+  const m = { glow: [{ key: 'travel', title: '', on: false }, { key: 'travelFood', title: '', on: true }, { key: 'view360', title: '', on: true }], hush: [] };
+  assert.equal(T.ownOpen(m, 'travelFood', 'glow'), false); assert.equal(T.ownOpen(m, 'view360', 'glow'), true);
+  assert.equal(T.ownOpen(m, 'view360', 'hush'), false); assert.equal(T.ownOpen(null, 'travel', 'glow'), false);
+});
+test('only a picture twice as wide as high is a full turn; distances read well', () => {
+  assert.equal(T.isFullTurn(4096, 2048), true); assert.equal(T.isFullTurn(1920, 1080), false); assert.equal(T.isFullTurn(400, 200), false); assert.equal(T.isFullTurn(0, 0), false);
+  assert.equal(T.far(0.42), '420 m'); assert.equal(T.far(0.001), '10 m'); assert.equal(T.far(0.999), '1000 m'); assert.equal(T.far(1.26), '1.3 km'); assert.equal(T.far(), '');
+  const [n, e] = T.spread(10, 76, [{ lat: 10.01, lng: 76 }, { lat: 10, lng: 76.005 }]); assert.ok(n.y === -1 && Math.abs(n.x) < 1e-9 && e.x > 0 && e.x < 1);
+});

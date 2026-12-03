@@ -114,3 +114,13 @@ def test_staff_only_and_a_file_can_be_loaded_again(client, riya, admin, on):
     a = client.post("/admin/travel/starter", headers=admin).json()["areas"]
     assert next(x["places"] for x in a if x["area"] == "Fort Kochi") > 300
     assert "Testpur" not in [x["area"] for x in client.delete("/admin/travel/places?area=Testpur", headers=admin).json()["areas"]]
+
+
+def test_partner_keys_are_stored_hidden_and_not_called(client, admin):
+    """The admin pastes a partner's key, switches it, and never sees it again."""
+    r = client.put("/admin/integrations", headers=admin, json={"trains": {"partner": "Acme", "apiKey": "train-secret-99", "enabled": True}})
+    assert r.status_code == 200 and r.json()["trains"]["configured"] and r.json()["trains"]["enabled"] and "train-secret-99" not in r.text
+    t = client.post("/admin/integrations/trains/test", headers=admin).json(); assert "doesn't call Trains yet" in t["message"]
+    assert any(i["id"] == "trains" and i["section"] == "travel" for i in client.get("/admin/keys", headers=admin).json()["items"])
+    client.put("/admin/integrations", headers=admin, json={"livekit": {"url": "wss://x", "apiKey": "k", "apiSecret": "s"}})
+    assert client.post("/admin/integrations/livekit/test", headers=admin).status_code == 200   # was a crash

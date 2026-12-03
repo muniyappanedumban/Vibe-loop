@@ -28,8 +28,12 @@ PLUGS = {
     "maps": ("maps", "Maps (Google / Mapbox)", "Location search and maps"),
     "turn": ("calls", "TURN relay", "Calls behind strict networks"),
     "scanner": ("safety", "Content scanner webhook", "Automatic upload scanning (CSAM provider still to choose)"),
+    "livekit": ("calls", "LiveKit (Glow Live, group calls)", "Live video and big group calls"),
+    "googleSignIn": ("messaging", "Sign in with Google", "Optional way to sign in"),
     "ai": ("ai", "AI provider", "Assistant / chatbot features"),
 }
+from .routes_integrations import PARTNERS
+PLUGS |= {k: ("travel", f"{t} (travel partner)", "Stored only — not called yet") for k, t in PARTNERS.items()}
 SERVER = [  # (env, section, title, required in prod)
     ("JWT_SECRET", "server", "Sign-in token secret", True), ("OTP_SECRET", "server", "Code hashing secret", True),
     ("APPROVAL_SECRET", "server", "Approval signing secret", True), ("MASTER_KEY", "server", "Plug encryption master key", True),
@@ -41,7 +45,7 @@ BUILD = [  # (id, section, title, note)
     ("apple-api-key", "build", "App Store Connect API key (.p8)", "iOS release (#42) — needs the Apple Developer account"),
     ("eas-token", "build", "Expo / EAS access token", "CI builds; kept in the build system"),
 ]
-SECTIONS = ["payments", "payouts", "messaging", "push", "maps", "calls", "safety", "ai", "storage", "server", "build"]
+SECTIONS = ["payments", "payouts", "messaging", "push", "maps", "travel", "calls", "safety", "ai", "storage", "server", "build"]
 
 
 def _gaps(name: str, view: dict) -> list[str]:

@@ -8,6 +8,8 @@ import { View, Text, Pressable, Linking } from 'react-native';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { openRoute } from '../lib/guard';
+import { useTravelOn } from '../lib/travel';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 
@@ -43,6 +45,11 @@ export const tok = {
   mystery: (text: string) => `[[mystery:${text}]]`, timer: (at: number, label: string) => `[[timer:${at}|${label.replace(/[\]|]/g, '')}]]`,
   place: (lat: number, lng: number, name: string) => `[[place:${lat.toFixed(4)},${lng.toFixed(4)}|${name.replace(/[\]|]/g, '')}]]`, id: (handle: string, name: string) => `[[id:${handle}|${name.replace(/[\]|]/g, '')}]]`,
 };
+/** R154: what is near a place somebody sent. Asked only on a tap. */
+function NearPlace({ p, color }: { p: { lat: number; lng: number; name: string }; color: string }) {
+  const on = useTravelOn('travel', 'hush'); if (!on) return null;
+  return <Pressable onPress={() => openRoute('TravelPlace', { name: p.name || 'Place', lat: p.lat, lng: p.lng })} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color, fontWeight: '700' }}>What’s near</Text></Pressable>;
+}
 function Countdown({ at }: { at: number }) {
   const [now, setNow] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const d = Math.max(0, at - now); const h = Math.floor(d / 3600000), m = Math.floor((d % 3600000) / 60000), s = Math.floor((d % 60000) / 1000);
@@ -56,11 +63,12 @@ export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpen
       <Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: 15 }}>{open ? tk.text : 'Tap to reveal'}</Text>
     </Pressable>);
   if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
-  if (tk.t === 'place') return (
+  if (tk.t === 'place') return (<>
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View>
       <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text><Text style={{ color: soft }} numberOfLines={1}>{tk.name || `${tk.lat}, ${tk.lng}`}</Text><Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
-    </Pressable>);
+    </Pressable>
+    <NearPlace p={tk} color={me ? '#fff' : CC.teal} /></>);
   return (
     <Pressable onPress={() => onOpenId?.(tk.handle)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="button">
       <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="qr" size={20} color={me ? '#fff' : CC.teal} /></View>

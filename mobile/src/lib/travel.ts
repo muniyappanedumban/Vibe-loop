@@ -1,0 +1,39 @@
+// Places and travel (R154). Off unless the admin opened it; then the person's own switch, Glow and Hush apart. The server asks the same again.
+import { useEffect } from 'react';
+import { create } from 'zustand';
+import { useConfig } from './config';
+import { call, online, useSession } from './api';
+
+export type Side = 'glow' | 'hush';
+export type TravelSwitch = { key: string; title: string; on: boolean };
+export type Mine = Record<Side, TravelSwitch[]>;
+export type TravelItem = { id: string; name: string; kind: string; hours: string; phone: string; site: string; lat: number; lng: number; km?: number };
+export type TravelView = { place: { name: string; area: string; kind?: string; hours?: string; phone?: string; site?: string; lat?: number; lng?: number }; exact: boolean;
+  about: { text: string; url: string; of?: string } | null; parts: { key: string; title: string; items: TravelItem[] }[]; canSave: boolean; street: boolean; source: string };
+
+const ALONE = 'view360';   // works without Places and travel
+/** What the admin allows. A missing key is off. */
+export const adminOpen = (f: Record<string, unknown>, key: string, side: Side) => [key, ...(key === ALONE ? [] : ['travel'])].every(k => f[k] === true && f[`${side}.${k}`] !== false);
+/** The person's own switch, from the server's list: what the admin closed isn't in it. */
+export const ownOpen = (m: Mine | null, key: string, side: Side) => { const on = (k: string) => !!m?.[side].find(x => x.key === k)?.on; return on(key) && (key === ALONE || on('travel')); };
+
+export const useTravel = create<{ of: string; mine: Mine | null }>(() => ({ of: '', mine: null }));
+/** Asked once per account and settings version, and only when a switch is on. */
+const load = (of: string) => { if (useTravel.getState().of === of) return; useTravel.setState({ of, mine: null });
+  call<Mine>('GET', '/travel/me').then(mine => { if (useTravel.getState().of === of) useTravel.setState({ mine }); }).catch(() => { if (useTravel.getState().of === of) useTravel.setState({ of: '' }); }); };
+export function useTravelOn(key: string, side: Side): boolean {
+  const open = useConfig(s => adminOpen(s.cfg.features as any, key, side)); const at = useConfig(s => s.loadedAt); const who = useSession(s => s.activeId);
+  const mine = useTravel(s => (s.of === `${who}:${at}` ? s.mine : null));
+  useEffect(() => { if (open && online()) load(`${who}:${at}`); }, [open, who, at]);
+  return open && ownOpen(mine, key, side);
+}
+
+export const mapLink = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+export const streetLink = (lat: number, lng: number) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+export const far = (km?: number) => (km == null ? '' : km < 1 ? `${Math.max(10, Math.round(km * 100) * 10)} m` : `${km.toFixed(1)} km`);
+/** A full turn is stored as a picture exactly twice as wide as high. Small ones would only show blocks. */
+export const isFullTurn = (w: number, h: number) => h > 0 && w >= 1000 && Math.abs(w / h - 2) < 0.02;
+/** Dots of a sketch map, centre = the place, as fractions of its half width. */
+export const spread = (lat: number, lng: number, items: { lat: number; lng: number }[]) => {
+  const p = items.map(i => ({ x: (i.lng - lng) * Math.cos(lat * Math.PI / 180), y: lat - i.lat })); const m = Math.max(1e-9, ...p.map(q => Math.hypot(q.x, q.y)));
+  return p.map(q => ({ x: q.x / m, y: q.y / m })); };
