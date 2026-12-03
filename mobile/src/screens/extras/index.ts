@@ -192,6 +192,8 @@ Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
 import { Balance } from '../Balance';
 Object.assign(ADDON_SCREENS, { Balance });
 ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' } as any);
+import { ChangePassword } from '../ChangePassword';
+Object.assign(ADDON_SCREENS, { ChangePassword });
 import { LOCAL_ROUTE } from '../GamesHub';
 import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
 for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);
