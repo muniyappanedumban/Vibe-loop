@@ -23,6 +23,8 @@ from .security import audit, current_user
 from .perms import perm
 
 router = APIRouter()
+from . import money_pauses as _MP  # noqa: E402
+router.include_router(_MP.router)
 FIN = perm("finance")
 REASONS = ("not_received", "duplicate_charge", "not_as_described", "accidental", "cancelled_service", "other")
 DEFAULTS = {"windowDays": 7}
@@ -57,6 +59,7 @@ def create(b: ReqIn, req: Request, u: M.User = Depends(current_user), db: Sessio
     o = db.get(M.Order, b.orderId)
     if not o or o.user_id != u.id: raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, "Only paid orders can be refunded")
+    _MP.check(db, "refundRequests")
     w = settings(db)["windowDays"]
     if (o.paid_at or o.at) < M.now_ms() - w * DAY: raise HTTPException(409, f"Refund requests are accepted within {w} days of payment — contact support")
     if refunded_sum(db, o.id, ("requested", "processing", "processed")) >= o.amount: raise HTTPException(409, "This order is already refunded")

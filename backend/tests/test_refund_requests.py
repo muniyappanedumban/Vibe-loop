@@ -41,3 +41,30 @@ def test_reject_window_and_settings(client, admin, riya):
     assert "within 7 days" in client.post("/me/refund-requests", headers=fan, json={"orderId": oid2, "reason": "other"}).json()["detail"]
     client.put("/admin/money/refund-requests/settings", headers=admin, json={"windowDays": 30})
     assert client.post("/me/refund-requests", headers=fan, json={"orderId": oid2, "reason": "other"}).status_code == 200
+
+
+def test_parts_of_payments_can_be_paused(client, admin, riya):
+    fan = login(client, "u4@demo.vibeloop.app"); oid = paid_tip(client, admin, fan)
+    def put(what, on, h=admin): return client.put("/admin/money/pauses", headers=h, json={"what": what, "paused": on, "reason": "for the test"}).status_code
+    tip = lambda: client.post("/money/tips", json={"to": "usr_riya", "amount": 7000}, headers=fan)  # noqa: E731
+    ask = lambda: client.post("/me/refund-requests", headers=fan, json={"orderId": oid, "reason": "accidental"}).status_code  # noqa: E731
+    look = lambda: client.get(f"/me/invoices/{oid}", headers=fan).status_code  # noqa: E731
+    assert put("purchases", True, riya) == 403 and look() == 200
+    try:
+        for w in ("purchases", "refundRequests", "receipts"): assert put(w, True) == 200
+        assert tip().status_code == 409 and "paused" in tip().json()["detail"] and ask() == 409 and look() == 409
+        assert client.get("/me/invoices", headers=fan).status_code == 200                # the list stays
+        assert [x["what"] for x in client.get("/admin/money/pauses", headers=admin).json() if x["paused"]] == ["purchases", "refundRequests", "receipts"]
+    finally:
+        for w in ("purchases", "refundRequests", "receipts"): put(w, False)
+    assert tip().status_code == 200 and ask() == 200 and look() == 200
+
+def test_renewals_pause_on_their_own(client, admin):
+    import pytest
+    from fastapi import HTTPException
+    from app import money_pauses as P
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="money", key="pauses", value={"renewals": {}})); db.flush()
+        P.check_order(db, ""); P.check_order(db, None)
+        with pytest.raises(HTTPException): P.check_order(db, "renewal:sub_1")
+        db.rollback()

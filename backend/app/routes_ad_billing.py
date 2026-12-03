@@ -180,6 +180,7 @@ def my_invoice(iid: str, u: M.User = Depends(current_user), db: Session = Depend
     from .routes_advertisers import my_adv
     a = my_adv(db, u); i = db.get(AdInvoice, iid)
     if not i or i.advertiser_id != a.id: raise HTTPException(404, "Invoice not found")
+    from . import money_pauses; money_pauses.check(db, "receipts")
     return inv_json(i, db, full=True)
 
 

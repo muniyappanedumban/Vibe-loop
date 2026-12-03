@@ -96,6 +96,7 @@ def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     from .first_release import payments_closed; payments_closed()
     o = own(db, u, oid); d = order_json(o)
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
+    from . import money_pauses; money_pauses.check_order(db, o.note)
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")
     return {"orderId": o.id, "payUrl": o.pay_url, "testMode": bool(o.test_mode)}
 
@@ -150,4 +151,5 @@ def my_invoices(limit: int = Query(50, ge=1, le=100), before: str | None = Query
 def my_invoice(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     o = db.get(M.Order, oid)
     if not o or o.user_id != u.id or o.status not in ("paid", "refunded") or not o.paid_at: raise HTTPException(404, "Receipt not found")
+    from . import money_pauses; money_pauses.check(db, "receipts")
     return _doc(db, o, True)

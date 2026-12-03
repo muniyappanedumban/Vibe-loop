@@ -253,7 +253,7 @@ export const HELP: Record<string, string> = {  // one page per line
   txmon: 'Transaction monitor.',
   taxdesk: 'GST details, the GST report and its file, and invoices for ads.',
   cashflow: 'Cash in and out.',
-  refunds: 'Refund requests.',
+  refunds: 'Approve or refuse refund requests, record refunds, and pause purchases, renewals, refund requests or receipts.',
   disputes: 'Payment disputes: find the order, close as won or lost.',
   recon: 'Payment reconciliation against the provider.',
   earn: 'Creator earnings and books.',

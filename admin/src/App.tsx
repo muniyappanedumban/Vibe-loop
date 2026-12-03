@@ -58,6 +58,7 @@ import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { BadgeDesk } from './pages/BadgeDesk';
 import { MotionGraphics } from './pages/MotionGraphics';
+import { MoneyPauses, RefundRequests } from './pages/RefundRequests';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
 import { RegionalTrends } from './pages/RegionalTrends';
@@ -2409,6 +2410,7 @@ function RefundsPage() {
   const mark = (id: string, st: 'processed' | 'failed') => run(() => api(`/admin/money/refunds/${id}`, { method: 'PUT', body: { status: st, providerRef: refs[id] ?? '' } }), st === 'processed' ? 'Marked processed' : 'Marked failed', r.reload);
   return <>
     <div className="banner">Recording a refund doesn't move money. Refund in the Razorpay/Cashfree dashboard first, then mark it processed with the provider's refund id.</div>
+    <RefundRequests changed={r.reload} />
     <DisputeReview />
     <Card title="New refund">
       <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => order(e.target.value)} onBlur={() => { if (orderId.trim()) findLines(); }} />
@@ -2426,6 +2428,7 @@ function RefundsPage() {
             {x.status === 'processing' && !x.providerRef && <div className="row end"><small className="muted">No clear answer. Only if the gateway lists it as failed, and always with a second person:</small><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Ask to mark it failed</button></div>}</td></tr>)}
       </tbody></table> : <p className="empty">No refunds yet.</p>}
     </Card>}</Gate>
+    <MoneyPauses />
   </>;
 }
 
