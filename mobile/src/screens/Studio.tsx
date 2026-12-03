@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { Ev } from '../lib/motionEvent';
 import { FixedFooter, FooterHost } from '../components/UI';
 import { captionMissing } from '../lib/captionRule';
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
@@ -265,7 +266,7 @@ export function NewPost({ navigation, route }: any) {
             <MagicFilters tray={tray} onError={m => show(m, 'err')} onSwap={(was, now) => setAlts(a => moved(a, was, now))} />
             {mode === 'story' && !heldChoice && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
             {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} {$t("app.screens.Studio.items", "items →")} {tray.items.length} {$t("app.screens.Studio.blinks_posted_in_this_order", "Blinks, posted in this order")}</Text> : null}
-            {busy && prog == null && tray.items.length ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text> : null}
+            {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
           </View>
           {!isOnline && local ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Studio.offline_demo_the_photo_stays_on_this_dev", "Offline demo: the photo stays on this device and isn't uploaded.")}</Text> : null}
           {local?.kind === 'video' ? (
@@ -322,7 +323,7 @@ export function NewPost({ navigation, route }: any) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             {lenses.filter(l => offeredFor(l.key, local?.kind)).map(l => (
               <Pressable key={l.key} onPress={() => { setLens(l.key); setPower(1); }} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Lens ${l.name}`} accessibilityState={{ selected: lens === l.key }}>
-                <View style={[s.lensThumb, lens === l.key && { borderColor: C.violet }]}><Media uri={local?.uri} hue={hue} lens={l.key} city="CITY" h={80} radius={14} /></View>
+                <Ev motionKey="glow.lens_pick" kind="pop" when={lens === l.key} trigger={lens}><View style={[s.lensThumb, lens === l.key && { borderColor: C.violet }]}><Media uri={local?.uri} hue={hue} lens={l.key} city="CITY" h={80} radius={14} /></View></Ev>
                 <Text style={[T.small, { fontSize: 10, marginTop: 4, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>
               </Pressable>))}
           </ScrollView>
@@ -392,10 +393,10 @@ export function NewPost({ navigation, route }: any) {
           {myTiers.map(t => <Chip key={t.id} label={`${t.name}+`} active={minTier === t.id} onPress={() => setMinTier(t.id)} />)}</View> : null}
         {mode !== 'story' && isOnline ? <Card style={{ marginTop: 12 }}><Row icon="chat" title={$t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat")} sub={$t("app.screens.Studio.post2chat_after_publishing", "Post2Chat after publishing")} right={<Toggle value={toChat} onChange={setToChat} label={$t("app.screens.Studio.also_send_to_chat", "Also send to chat")} />} /></Card> : null}
         {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: 12 }}>
-          <Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} />
+          <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-      </Screen><FixedFooter><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} style={{ flex: 1 }} /></FixedFooter>
+      </Screen><FixedFooter><Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} /></Ev></FixedFooter>
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}
     </FooterHost>
