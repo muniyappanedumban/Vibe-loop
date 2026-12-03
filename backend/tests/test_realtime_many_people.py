@@ -34,6 +34,21 @@ def test_a_redis_that_hangs_is_left_alone(monkeypatch):
         assert len(got) == 20 and time.monotonic() - t < 10
 
 
+def test_phones_on_other_processes_reload_after_a_redis_failure(redis_url, monkeypatch):
+    monkeypatch.setattr(RT, "REDIS_URL", redis_url); monkeypatch.setattr(RT.Hub, "_thread", lambda *a: True); hub = RT.Hub(); r = hub._redis(); got = []
+    monkeypatch.setattr(hub, "deliver_local", lambda *a: got.append(a)); evt = {"type": "message.new"}
+    ps = r.pubsub(); ps.subscribe(RT.CHANNEL); ps.get_message(timeout=2)
+    hub.publish(["u1"], evt); real = r.publish; monkeypatch.setattr(r, "publish", lambda *a: 1 / 0)
+    hub.publish(["u1", "u2"], evt); hub.publish(["u3"], {"type": "typing"})
+    assert len(got) == 2 and hub.gap == {"u1", "u2"} and hub.rest == 0      # one failure is no pause, and typing isn't worth a reload
+    monkeypatch.setattr(r, "publish", real); assert hub.mend() and not hub.gap
+    said = [m["data"] for m in (ps.get_message(timeout=1) for _ in range(4)) if m and m["type"] == "message"]
+    d = RT.json.loads(said[-1]); assert d["evt"] == {"type": "resync"} and set(d["to"]) == {"u1", "u2"}
+    assert hub.missed("u1", 1)[0] is None      # ?since= can't give it back either
+    closed = []; monkeypatch.setattr(RT, "_close", lambda c, code: closed.append((c, code))); monkeypatch.setattr(hub, "_to", lambda uids: sorted(uids))
+    hub.heard(d); assert closed == []; hub.heard({**d, "node": "other"}); assert closed == [("u1", RT.TRY_LATER), ("u2", RT.TRY_LATER)]
+
+
 def test_a_group_message_costs_the_same_however_many_read_it(client, monkeypatch):
     from sqlalchemy import event
     from app import models as M, routes_chat as C

@@ -85,7 +85,7 @@ for i = 1, #KEYS, 2 do
   out[#out+1] = n
 end
 return out"""
-STAMP_MANY, REDIS_SEC, REDIS_REST = 500, 1, 5      # people per call; seconds a call may take; seconds publish() leaves Redis alone after one failed
+STAMP_MANY, REDIS_SEC, REDIS_FAILS, REDIS_REST = 500, 1, 3, 5      # people per call; seconds a call may take; after so many failed calls in a row publish() leaves Redis alone for so many seconds
 _pub_lock = threading.Lock()   # within one process, numbers are handed out and published (put in the queue) in the same order
 
 def epoch() -> str:
@@ -115,7 +115,8 @@ class Hub:
     def __init__(self):
         self.lock = threading.Lock(); self.conns: dict[str, set[Conn]] = {}
         self.events = deque(maxlen=200_000)  # (ts, type) — honest in-process counters for the admin monitor
-        self.redis = None; self.sub_started = False; self.rest = 0.0      # rest: until when publish() doesn't ask Redis
+        self.redis = None; self.sub_started = False; self.rest = 0.0; self.fails = 0      # rest: until when publish() doesn't ask Redis
+        self.gap_lock = threading.Lock(); self.gap: set[str] = set(); self.gap_wake = threading.Event(); self.mender: threading.Thread | None = None      # people who may have missed an event on another process
         self.seqs: dict[str, int] = {}; self.bufs: dict[str, deque] = {}   # in-process replay (no REDIS_URL)
         self.waiting = queue.Queue(WAITING_MAX); self.sender: threading.Thread | None = None
         self.size_lock = threading.Lock(); self.chars = 0      # characters in self.waiting
@@ -136,7 +137,7 @@ class Hub:
                     part = uids[i:i + STAMP_MANY]
                     out.update(zip(part, map(int, r.eval(_STAMP_LUA, 2 * len(part), *(k + u for u in part for k in ("vl:seq:", "vl:buf:")), row, REPLAY_MAX, REPLAY_MS // 1000 + 60))))
                 return out
-            except Exception as e: self.rest = time.monotonic() + REDIS_REST; log.warning("realtime seq failed (%s); frames go without seq", type(e).__name__); return {}
+            except Exception as e: self._failed(); log.warning("realtime seq failed (%s); frames go without seq", type(e).__name__); return {}
         with self.lock:
             for u in uids:
                 n = self.seqs.get(u, 0) + 1; self.seqs[u] = n; out[u] = n
@@ -189,7 +190,7 @@ class Hub:
                 p, cut = self._redis().pipeline(transaction=False), time.time() - PRESENCE_TTL
                 for u in ask: p.hgetall(PRESENCE_KEY + u)
                 out |= {u for u, h in zip(ask, p.execute()) if any(float(v) > cut for k, v in h.items() if (k.decode() if isinstance(k, bytes) else k) != NODE)}
-            except Exception as e: self.rest = time.monotonic() + REDIS_REST; log.warning("realtime presence lookup failed (%s)", type(e).__name__)
+            except Exception as e: self._failed(); log.warning("realtime presence lookup failed (%s)", type(e).__name__)
         return [u for u in uids if u in out]
 
     def mark(self, uid: str, on: bool):
@@ -366,13 +367,47 @@ class Hub:
             seqs = self.stamp(uids, evt)
             if REDIS_URL and time.monotonic() >= self.rest:
                 try:
-                    self._redis().publish(CHANNEL, json.dumps({"to": uids, "evt": evt, "seqs": seqs, "node": NODE})); return
-                except Exception as e: self.rest = time.monotonic() + REDIS_REST; log.warning("realtime redis publish failed (%s) — delivering locally", type(e).__name__)
+                    self._redis().publish(CHANNEL, json.dumps({"to": uids, "evt": evt, "seqs": seqs, "node": NODE})); self.fails = 0; return
+                except Exception as e: self._failed(); log.warning("realtime redis publish failed (%s) — delivering locally", type(e).__name__)
+            if REDIS_URL and not ephemeral(evt): self._gap(uids)
             self.deliver_local(uids, evt, seqs)
+
+    def _failed(self):
+        self.fails += 1
+        if self.fails >= REDIS_FAILS: self.rest = time.monotonic() + REDIS_REST
+
+    def _gap(self, uids):
+        """This event reached this process's phones only. The app reloads when it connects again, so the others are asked to, once Redis answers."""
+        with self.gap_lock: self.gap.update(uids)
+        self._thread("mender", self._mend_all, "mend"); self.gap_wake.set()
+
+    def _mend_all(self):
+        while True:
+            self.gap_wake.wait(); self.gap_wake.clear(); time.sleep(REDIS_REST)
+            if not self.mend(): self.gap_wake.set()
+
+    def mend(self) -> bool:
+        with self.gap_lock: uids = list(self.gap); self.gap.clear()
+        try:
+            for i in range(0, len(uids), STAMP_MANY):
+                part = uids[i:i + STAMP_MANY]; p = self._redis().pipeline(transaction=False)
+                for u in part: p.incr("vl:seq:" + u)      # a number without a frame: whoever asks for what it missed (?since=) is told to reload
+                p.publish(CHANNEL, json.dumps({"to": part, "evt": {"type": "resync"}, "node": NODE})); p.execute()
+            return True
+        except Exception as e:
+            log.warning("realtime: people who may have missed an event can't be told yet (%s)", type(e).__name__)
+            with self.gap_lock: self.gap.update(uids)
+            return False
+
+    def heard(self, d: dict):
+        """One message from the Redis channel."""
+        if d["evt"].get("type") != "resync": return self.deliver_local(d["to"], d["evt"], d.get("seqs"))
+        if d.get("node") != NODE:      # its own phones got the events
+            for c in self._to(d["to"]): _close(c, TRY_LATER)
 
     def _redis(self):
         if self.redis is None:
-            import redis; self.redis = redis.Redis.from_url(REDIS_URL, socket_timeout=REDIS_SEC, socket_connect_timeout=REDIS_SEC, retry=redis.retry.Retry(redis.backoff.NoBackoff(), 1))
+            import redis; self.redis = redis.Redis.from_url(REDIS_URL, socket_timeout=REDIS_SEC, socket_connect_timeout=REDIS_SEC, retry=redis.retry.Retry(redis.backoff.NoBackoff(), 0))      # never repeated: a slow Redis would number an event twice
         return self.redis
 
     def start_subscriber(self):
@@ -384,7 +419,7 @@ class Hub:
                     import redis; ps = redis.Redis.from_url(REDIS_URL, socket_timeout=None, socket_keepalive=True).pubsub(); ps.subscribe(CHANNEL)      # it waits for events as long as it takes
                     for m in ps.listen():
                         if m.get("type") == "message":
-                            d = json.loads(m["data"]); self.deliver_local(d["to"], d["evt"], d.get("seqs"))
+                            self.heard(json.loads(m["data"]))
                 except Exception as e:
                     log.warning("realtime redis subscriber error (%s), retrying", type(e).__name__); time.sleep(2)
         threading.Thread(target=run, daemon=True, name="vl-rt-sub").start()
