@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { routeFor } from '../lib/pushOpen';
 import React, { useMemo } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -116,7 +117,7 @@ export default function CreatorHub({ navigation }: any) {
           </Card>
         ))}
         {st.notices.filter(n => n.kind === 'approval' && !n.read).slice(0, 2).map(n => (
-          <Card key={n.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => { st.readNotice(n.id); n.route && navigation.navigate(n.route, n.params); }}>
+          <Card key={n.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => { st.readNotice(n.id); n.route && navigation.navigate(routeFor(n.route), n.params); }}>
             <View style={[s.pendIcon, { backgroundColor: C.violetSoft }]}><Icon name="fingerprint" color={C.violet} /></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>{n.title}</Text><Text style={T.small} numberOfLines={1}>{n.body}</Text></View>
             <Icon name="chevron" color={C.inkSoft} />

@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { linkKey } from '../../lib/linkKey';
 import { date } from '../../lib/locale';
 import { R, S } from '../../theme/tokens';
 import { Fx, useMotion } from '../../lib/motion';
@@ -17,6 +18,7 @@ import { CC, AQUA } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../bubblemoji';
+import { FavStar } from '../FavMojis';
 import { CScreen, CTop, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, useCToast, ct, CIconBtn } from '../ui';
 import { useChat, chat } from '../useChat';
 import { forgetSealed } from '../sealGate';
@@ -118,7 +120,7 @@ export function ChatSecurity({ navigation }: any) {
         <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="shield" size={24} color="#C98A00" /><View style={{ flex: 1 }}>
           <Text style={ct.h3}>{said.title}</Text>
           <Text style={[ct.small, { marginTop: S.xs }]}>{said.body}{' '}
-            <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Me.learn_more", "Learn more")}</Text></Text>
+            <Text style={{ color: CC.teal, fontWeight: '700' }} {...linkKey(() => navigation.navigate('HushAbout', { section: 'e2ee' }))} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Me.learn_more", "Learn more")}</Text></Text>
         </View></View>
       </CCard>
       <CCard style={{ marginTop: S.md }}>
@@ -177,7 +179,7 @@ export function BubbleMojiGallery() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: S.md }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={s.cell} accessibilityLabel={item.name}><BubbleMoji id={item.id} size={46} /></Pressable>} />
-      {sel ? <View style={s.sheet}><BubbleMoji id={sel} size={80} /><View style={{ flex: 1 }}><Text style={ct.h3}>{BUBBLEMOJI[sel - 1].name}</Text><Text style={ct.small}>#{sel} · {BUBBLEMOJI[sel - 1].category}</Text></View><Pressable accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel={$t("app.chat.screens.Me.close", "Close")}><ChatIcon name="close" /></Pressable></View> : null}
+      {sel ? <View style={s.sheet}><BubbleMoji id={sel} size={80} /><View style={{ flex: 1 }}><Text style={ct.h3}>{BUBBLEMOJI[sel - 1].name}</Text><Text style={ct.small}>#{sel} · {BUBBLEMOJI[sel - 1].category}</Text></View><FavStar id={sel} /><Pressable accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel={$t("app.chat.screens.Me.close", "Close")}><ChatIcon name="close" /></Pressable></View> : null}
     </View>
   );
 }

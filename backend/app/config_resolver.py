@@ -138,6 +138,10 @@ BASE["features"]["leadFormReview"] = False  # R114 (vibeloop1): a new or edited 
 BASE["features"]["adsOutcomeBilling"] = False  # R135 §8 pay per lead / install / download (vibeloop8)
 BASE.setdefault("limits", {})["outcomeDisputeDays"] = 7   # R135 §8 (app-config limits)
 for _k in ("trust", "trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans"): BASE["features"].setdefault(_k, False)  # R123 Trust & Seals (vibeloop8)
+BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
+BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
+BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
+BASE["features"].setdefault("dualCamera", False)  # M15 front and back camera in one picture
 BASE["features"]["groupCallRooms"] = False  # #298 group-call lobby / host controls / screen share / SFU above 6 — off by default
 BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
 BASE["features"]["blueprint"] = False  # EM-03 server-driven screens (routes_blueprint.py) — off until the app renderer ships

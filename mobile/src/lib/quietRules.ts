@@ -1,7 +1,7 @@
 // The screens nothing may cover (promotions, menus, outside links), and calls in progress. Pure, so it can be tested: every name here
 // must be a real screen (test/linkHold.test.ts), because a misspelt one silently protects nothing.
 export const SENSITIVE: ReadonlySet<string> = new Set([
-  'Call', 'GroupCall', 'LiveCamera', 'LiveRoom', 'WatchParty', 'SnapView',                                              // calls, camera, one-time media
+  'Call', 'GroupCall', 'LiveCamera', 'DualCamera', 'LiveRoom', 'WatchParty', 'SnapView',                                              // calls, camera, one-time media
   'SignIn', 'Onboarding', 'AccountRecovery', 'GuardianConsent', 'Consents',                                              // sign-in and consent
   'TwoFactor', 'SecurityCenter', 'Devices', 'DeviceCode', 'DeviceApprovals', 'DeleteAccount', 'DeactivateAccount', 'ChangeEmail', 'ChangePassword', 'ChangeHandle', 'AddPhone', 'ChatSecurity', 'HushSecurity', 'HushVault', 'ChatBackup', 'AccountStanding',
   'Stash', 'ProductView', 'BackstagePass', 'Props', 'Payments', 'PaymentResult', 'BusinessBilling', 'BoostCreate', 'Payout', 'PayoutDetails', 'RefundRequests']);   // money
