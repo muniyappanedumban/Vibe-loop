@@ -1,11 +1,19 @@
 """v6 delivered/read receipts (message_receipts). Reciprocal: users with chat_read_receipts off neither send nor see "read"."""
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import and_, false, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from . import models as M
 from .v2common import prof
 
 def receipts_on(u: M.User) -> bool: return bool(prof(u)["chat_read_receipts"])
+
+def save(db: Session, uid: str, ids: list[str], delivered: int, read: int | None = None) -> None:
+    """Receipts of one person. The same row may be written elsewhere at this moment (the live event, their other phone): the first time stays and nothing fails."""
+    R = M.MessageReceipt; ids = sorted(ids)
+    for i in range(0, len(ids), 1000):
+        q = insert(R).values([{"message_id": x, "user_id": uid, "delivered_at": delivered, "read_at": read} for x in ids[i:i + 1000]])
+        db.execute(q.on_conflict_do_update(index_elements=[R.message_id, R.user_id], set_={"delivered_at": func.coalesce(R.delivered_at, q.excluded.delivered_at), "read_at": func.coalesce(R.read_at, q.excluded.read_at)}))
 
 def mark(db: Session, u: M.User, conv_id: str, up_to: str, kind: str) -> int:
     """Mark every message from others up to `up_to` delivered (or read). Returns the timestamp; publishes one receipt event per sender."""
@@ -15,22 +23,19 @@ def mark(db: Session, u: M.User, conv_id: str, up_to: str, kind: str) -> int:
     if not c or u.id not in c.members: raise HTTPException(404, "Conversation not found")
     m = db.get(M.ChatMsg, up_to)
     if not m or m.conv_id != c.id: raise HTTPException(400, "upTo must be a message in this chat")
-    now = M.now_ms()
+    now = M.now_ms(); R = M.MessageReceipt
     if kind == "read":
         from .routes_chat import set_state, my_state
-        set_state(c, u.id, lastRead=max(now, my_state(c, u.id).get("lastRead", 0)))
+        newer = db.scalar(select(func.min(M.ChatMsg.at)).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at > m.at, M.ChatMsg.at <= now, M.ChatMsg.deleted == False))  # noqa: E712
+        set_state(c, u.id, lastRead=max(now if newer is None else newer - 1, my_state(c, u.id).get("lastRead", 0)))     # what came after it stays unread
     from . import privacy_rules as PR  # CAT10K M026: read receipts off in chosen chats
     record_read = kind == "read" and receipts_on(u) and not PR.receipts_off(db, u, c.id)
-    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at <= m.at, M.ChatMsg.at <= now).order_by(M.ChatMsg.at, M.ChatMsg.id)).all()
-    existing = {r.message_id: r for r in db.scalars(select(M.MessageReceipt).where(M.MessageReceipt.user_id == u.id, M.MessageReceipt.message_id.in_([x.id for x in rows])))} if rows else {}
-    senders: dict[str, str] = {}
-    for x in rows:
-        r = existing.get(x.id)
-        if not r: r = M.MessageReceipt(message_id=x.id, user_id=u.id); db.add(r)
-        changed = False
-        if not r.delivered_at: r.delivered_at = now; changed = True
-        if record_read and not r.read_at: r.read_at = now; changed = True
-        if changed: senders[x.sender] = x.id
+    # only messages that still miss something: not the whole chat at every read
+    rows = db.execute(select(M.ChatMsg.id, M.ChatMsg.sender).outerjoin(R, and_(R.message_id == M.ChatMsg.id, R.user_id == u.id))
+                      .where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at <= m.at, M.ChatMsg.at <= now, or_(R.delivered_at == None, R.read_at == None if record_read else false()))  # noqa: E711
+                      .order_by(M.ChatMsg.at, M.ChatMsg.id)).all()
+    save(db, u.id, [x.id for x in rows], now, now if record_read else None)
+    senders = {x.sender: x.id for x in rows}
     db.commit()
     if kind == "read" and not record_read: kind = "delivered"
     for s, mid in senders.items():
@@ -44,7 +49,8 @@ def mark_delivered_ids(db: Session, u: M.User, msgs: list[M.ChatMsg]):
     have = set(db.scalars(select(M.MessageReceipt.message_id).where(M.MessageReceipt.user_id == u.id, M.MessageReceipt.message_id.in_([m.id for m in others]))))
     now = M.now_ms(); out = {}
     for m in others:
-        if m.id not in have: db.add(M.MessageReceipt(message_id=m.id, user_id=u.id, delivered_at=now)); out[m.sender] = m.id
+        if m.id not in have: out[m.sender] = m.id
+    save(db, u.id, [m.id for m in others if m.id not in have], now)
     return out
 
 def statuses(db: Session, msgs: list[M.ChatMsg], me: M.User, c: M.Conv) -> dict:

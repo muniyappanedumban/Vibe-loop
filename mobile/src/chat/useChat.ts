@@ -2,12 +2,13 @@
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
 import { CANT_OPEN } from '../lib/encryptionWords';
 import { sendHelp } from '../lib/sendError';
-import { sendOnce, shown } from '../lib/sendOnce';
+import { sendOnce, shown, TAP_MS } from '../lib/sendOnce';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
 import { enqueue, flush, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
+import { textsWaiting } from '../lib/outOrder';
 import { UploadFile } from '../lib/uploads';
 import { feature, useConfig } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
@@ -143,7 +144,7 @@ export const chat = {
   /** After acting on a message: the newest page, plus the page around it when it is further up. */
   refreshMsg: (id: string, mid: string) => sync.refreshMsg(id, mid),
   /** Read receipts: tell the server everything up to the newest message from others is read (blue ticks for them). */
-  async markRead(id: string) { if (!chatMayLoad(id)) return; const last = [...(get().msgs[id] ?? [])].reverse().find(m => m.from !== 'me' && !m.pending); if (!last || !feature('readReceipts') || lastRead[id] === last.id) return; lastRead[id] = last.id; if (!rtSend({ type: 'read', convId: id, upTo: last.id })) call('POST', `/conv/${id}/read`, { upTo: last.id }).catch(() => {}); },
+  async markRead(id: string) { if (!chatMayLoad(id)) return; const last = [...(get().msgs[id] ?? [])].reverse().find(m => m.from !== 'me' && !m.pending); if (!last || !feature('readReceipts') || lastRead[id] === last.id) return; lastRead[id] = last.id; if (!rtSend({ type: 'read', convId: id, upTo: last.id })) call('POST', `/conv/${id}/read`, { upTo: last.id }).catch(() => { if (lastRead[id] === last.id) delete lastRead[id]; }); },
   typing(id: string, on: boolean) { if (feature('typing')) rtSend({ type: 'typing', convId: id, on }); },
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
@@ -156,7 +157,9 @@ export const chat = {
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean; silent?: boolean }, file?: UploadFile, told = false) {
     const by = scope(); await mayGoPlain(get().convs.find(c => c.id === convId), outKind(body, file), told); if (!same(by)) throw new Error('Not sent');   // encrypted chats: words never leave from here
     let id = newMsgId(); const mine = scope();   // the author is whoever was active when it was sent
-    if (!file) {
+    const ahead = file || body.sendAt ? [] : textsWaiting(useOutbox.getState().items, mine.account, `/conv/${convId}/messages`);   // earlier words still wait: this goes behind them
+    if (ahead.some(i => i.body.text === body.text && Date.now() - i.at < TAP_MS)) return;   // a double tap
+    if (!file && !ahead.length) {
       const { sendAt: _at, ...words } = body;
       try { await once(sendKey(convId, words), mid => call('POST', `/conv/${convId}/messages`, { ...body, id: mid }), () => afterSend(convId)); return; }
       catch (e: any) { if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } id = e.sendId ?? id; }   // queued under the id that may already have arrived
@@ -271,7 +274,8 @@ setInterval(() => { if (useOutbox.getState().online) retryIfStale(); }, 15_000);
 let wasLive = false;
 useRealtime.subscribe((s, p) => {
   if (s.status === p.status) return;
-  if (s.status === 'live') { if (wasLive) { sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }
+  if (s.status === 'live') { if (wasLive) { for (const k of Object.keys(lastRead)) delete lastRead[k];   /* a read mark may have been lost with the connection */
+    sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }
 });
 // Without the socket, polling covers only the newest page. Older loaded pages are re-read one at a time (chatSync.sweep), never in the background.
 setInterval(() => { if (AppState.currentState === 'active' && online() && useRealtime.getState().status !== 'live') live.forEach(id => { sync.sweep(id, Date.now()).catch(() => {}); }); }, 15_000);

@@ -7,6 +7,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
 import { call, useSession, ApiError, registerOutboxPurge } from './api';
 import { nextDelay } from './retryPolicy';
+import { waitsForEarlier } from './outOrder';
 import { blinkChoice } from './blinkAudience';
 import { uploadResumable, UploadFile, UploadState, UploadPaused, fileSize } from './uploads';
 
@@ -26,13 +27,13 @@ export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>, owner?: 
   flush();
 }
 export const isNetworkError = (e: any) => e instanceof ApiError && e.status === 0;
-let running = false; const listeners = new Set<(it: OutItem, result: any) => void>();
+let running = false, again = false; const listeners = new Set<(it: OutItem, result: any) => void>();
 export const onSent = (fn: (it: OutItem, result: any) => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 /** Why a waiting message may not go any more; '' = not yet known, it stays in the queue; null = it may go. Set by the chat store: a chat may have become encrypted since it was written. */
 export const outGate: { no: (it: OutItem) => string | null } = { no: () => null };
 export async function flush() {
-  if (running) return; const sess = useSession.getState(); if (sess.mode !== 'online' || !sess.token) return;
+  if (running) { again = true; return; } const sess = useSession.getState(); if (sess.mode !== 'online' || !sess.token) return;
   running = true;
   try {
     // call()/uploads read the token at request time, so stop the moment the active account changes: otherwise account
@@ -40,6 +41,7 @@ export async function flush() {
     const stillMine = (it: OutItem) => { const now = useSession.getState(); return now.mode === 'online' && now.activeId === it.account && !!now.token; };   // a renewed token is still the same account
     for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && i.status !== 'paused' && !((i.nextAt ?? 0) > Date.now()))) {
       if (!stillMine(it)) break;
+      if (waitsForEarlier(it, useOutbox.getState().items)) continue;   // a chat's words arrive in the order they were written
       const no = blinkChoice(it.path, it.body); if (no) { patch(it.id, { status: 'failed', error: no, errorStatus: 422 }); continue; }   // kept, shown, never sent; its file isn't uploaded either
       const shut = outGate.no(it); if (shut === '') continue; if (shut) { patch(it.id, { status: 'failed', error: shut, errorStatus: 409 }); continue; }   // Retry asks again; it never goes as plain text
       patch(it.id, { status: 'sending', error: undefined });
@@ -66,7 +68,7 @@ export async function flush() {
         patch(it.id, { status: 'failed', error: e.message, errorStatus: e?.status });
       }
     }
-  } finally { running = false; }
+  } finally { running = false; if (again) { again = false; setTimeout(flush, 0); } }   // something was added meanwhile
 }
 /** Curated #007: pause a big upload between 5 MB chunks; resume continues from where the server stopped (no duplicate). */
 const pausing = new Set<string>();
