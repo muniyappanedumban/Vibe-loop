@@ -171,9 +171,18 @@ def a_click_id_says_nothing(S):
     assert ME.parse_click(a, "ak_adv") == ME.parse_click(b, "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(a, "ak_two") is None and ME.parse_click(a) is None
     for bad in (a[:-1], a[:-4] + "AAAA", a + "A", "v2.", "v2.!!!", "v2." + "A" * 60, "", None, "x", "u5.c.1.x"): assert ME.parse_click(bad, "ak_adv") is None, bad
     assert ME.parse_click(ME.click_id("u5", "c", now - ME.CLICK_WINDOW - 1, "ak_adv"), "ak_adv") is None and ME.parse_click(ME.click_id("u5", "c", now + 900_000, "ak_adv"), "ak_adv") is None
-    import hmac, hashlib
-    def old(at): body = f"u5.c_ak_adv.{at}"; return body + "." + hmac.new(ME.JWT_SECRET.encode(), b"vlclid:" + body.encode(), hashlib.sha256).hexdigest()[:20]
-    assert ME.parse_click(old(now), "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(old(now - ME.CLICK_WINDOW - 1), "ak_adv") is None and ME.parse_click(old(now)[:-1] + "0", "ak_adv") in (None, ("u5", "c_ak_adv", now)) and ME.parse_click(old(now)[:-2] + "zz", "ak_adv") is None
+    import hmac, hashlib, os, time
+    from app import hmac_keys as HK      # the old derivation (JWT_SECRET) counts only inside the changeover window (HMAC_LEGACY_UNTIL)
+    def old(at, k=None): body = f"u5.c_ak_adv.{at}"; return body + "." + hmac.new(k or HK.legacy_secret(), b"vlclid:" + body.encode(), hashlib.sha256).hexdigest()[:20]
+    keep = os.environ.get("HMAC_LEGACY_UNTIL")
+    try:
+        os.environ["HMAC_LEGACY_UNTIL"] = "0"; assert ME.parse_click(old(now), "ak_adv") is None and ME.parse_click(old(now, HK.subkey("ads.click")), "ak_adv") == ("u5", "c_ak_adv", now)
+        os.environ["HMAC_LEGACY_UNTIL"] = str(time.time() + 600)
+        assert ME.parse_click(old(now), "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(old(now - ME.CLICK_WINDOW - 1), "ak_adv") is None
+        assert ME.parse_click(old(now)[:-2] + "zz", "ak_adv") is None and ME.parse_click(old(now, b"another key"), "ak_adv") is None
+    finally:
+        if keep is None: os.environ.pop("HMAC_LEGACY_UNTIL", None)
+        else: os.environ["HMAC_LEGACY_UNTIL"] = keep
     with S() as db:
         if not db.get(M.User, who): db.add(M.User(id=who, email="ak_long@example.com", handle="@ak_long", name="n", role="creator", hue=1, password_hash="x", verified=True)); db.flush()
         t = db.get(M.User, "u5"); w = db.get(M.User, who); w.profile, w.social, w.settings = dict(t.profile or {}), dict(t.social or {}), dict(t.settings or {}); db.flush()
