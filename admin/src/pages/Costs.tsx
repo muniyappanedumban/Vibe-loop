@@ -7,7 +7,7 @@ type Month = { month: string; bills: { service: string; amount: number }[]; tota
 type Data = { now: string; months: Month[]; measured: { service: string; spend: number; cap: number | null; callsToday: number }[] };
 type Row = { service: string; rupees: string };
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const name = (m: string) => new Date(`${m}-15T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const name = (m: string) => new Date(`${m}-15T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 export function Costs() {
   const { Card, Pill } = KIT;

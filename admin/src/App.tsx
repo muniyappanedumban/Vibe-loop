@@ -376,7 +376,6 @@ type MyPerms = { role: string; perms: string[]; granular: boolean };
 const PermCtx = createContext<MyPerms | null>(null);
 type Slug = typeof PAGES[number][0];
 
-const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const when = (t: string | number) => new Date(t).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST';
 const cap = (r: string) => r.charAt(0).toUpperCase() + r.slice(1);
