@@ -51,3 +51,24 @@ def test_blocked_full_and_revoke(client, admin, riya):
 def test_batch_limit():
     from app import lead_invites as LI
     assert LI.MAX_PER_OP == 1000
+
+
+def test_the_group_is_chosen_from_those_one_runs(client, admin, riya):
+    gid = group(); f, _ = setup(client, admin, riya); url = f"/lead-forms/{f['id']}/join"
+    assert {"kind": "group", "refId": gid, "title": "Chai lovers"} in client.get("/lead-forms/join-targets", headers=riya).json()
+    assert client.put(url, headers=riya, json={"join": {"kind": "group", "refId": gid}}).json()["join"]["refId"] == gid
+    h = person("usr_iv_q"); assert gid not in str(client.get("/lead-forms/join-targets", headers=h).json()) and client.put(url, headers=h, json={"join": None}).status_code == 404
+    assert client.put(url, headers=riya, json={"join": {"kind": "group", "refId": "cnv_other"}}).status_code == 403
+
+
+def test_an_invitation_keeps_the_group_it_named(client, admin, riya):
+    one, two = group(), group(); f, code = setup(client, admin, riya, join={"kind": "group", "refId": one}); url = f"/lead-forms/{f['id']}"
+    a, b, c = person("usr_iv_k1"), person("usr_iv_k2"), person("usr_iv_k3")
+    for i, h in enumerate((a, b, c)): respond(client, code["web"], h, 40 + i)
+    assert client.post(f"{url}/invites", headers=riya, json={"all": True}).json()["queued"] == 3
+    assert client.put(f"{url}/join", headers=riya, json={"join": {"kind": "group", "refId": two}}).status_code == 200
+    assert client.post(f"/me/group-invites/{f['id']}/accept", headers=a).json()["result"] == "joined"
+    assert client.put(f"{url}/join", headers=riya, json={"join": None}).status_code == 200
+    assert client.post(f"/me/group-invites/{f['id']}/accept", headers=b).json()["result"] == "joined"
+    with SessionLocal() as db: assert db.get(M.Conv, one).members == [RIYA, "usr_iv_k1", "usr_iv_k2"] and db.get(M.Conv, two).members == [RIYA]
+    assert client.get(f"{url}/invites", headers=riya).json()["pending"] == 1 and client.delete(f"{url}/invites", headers=riya).json()["revoked"] == 1

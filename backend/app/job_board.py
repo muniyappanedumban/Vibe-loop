@@ -242,7 +242,10 @@ def applications(jid: str, u: M.User = Depends(current_user), db: Session = Depe
     away.load(a.applicant_id for a in rows)
     rows = [a for a in rows if a.applicant_id not in away]
     who = {i: {"applicantName": n, "applicantHandle": h} for i, n, h in db.execute(select(M.User.id, M.User.name, M.User.handle).where(M.User.id.in_({a.applicant_id for a in rows})))} if rows else {}
-    return {"items": [{**_app_json(a, contact=True), **who.get(a.applicant_id, {})} for a in rows]}
+    from .assessments import shown_results
+    from .r78_rewards import on
+    tests = shown_results(db, *who) if on(db, u, "assessments") else {}
+    return {"items": [{**_app_json(a, contact=True), **who.get(a.applicant_id, {}), "tests": tests.get(a.applicant_id, [])[:10]} for a in rows]}
 
 
 class StatusIn(BaseModel): status: Literal["seen", "shortlisted", "rejected", "hired"]
