@@ -23,6 +23,9 @@ import { useSocial } from '../../store/useSocial';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
 import { snapOptions } from '../snapOptions';
+import { ZapTools } from '../ZapTools';
+import { ZOOMS, type Flash } from '../../lib/zapTools';
+import { pickMedia } from '../../lib/media';
 import { MagicPick } from '../../components/MagicPick';
 import { CanvasText } from '../../components/CanvasText';
 import { snapLayers, snapLook, townOnly } from '../../lib/magicLooks';
@@ -253,12 +256,17 @@ function LiveCameraScreen({ navigation, route }: any) {
   const looks = useLooksOn(); const lookOn = useConfig(s => (s.cfg.features as any).snapLooks === true) && looks && !!convId && feature('snaps'); const [picked, setPicked] = useState<Layer[]>([]); const before = useRef<Layer[]>([]); const [words, setWords] = useState(''); const [typing, setTyping] = useState(false);
   useEffect(() => { const k = Keyboard.addListener('keyboardDidHide', () => Keyboard.dismiss()); return () => k.remove(); }, []);   // Android's Back key closes the keyboard but leaves the field focused: the rows would stay hidden
   const [town, setTown] = useState('');
+  const tools = useConfig(c => (c.cfg.features as any).zapTools === true); const [zoom, setZoom] = useState(0); const [flash, setFlash] = useState<Flash>('off');
   const onIt = lookOn ? snapLayers(picked, words, town) : []; const look = lookOn ? snapLook(lens, onIt) : {};
   if (!Cam) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Live Lens")} /><CNotReady what="Camera works in the mobile app" why="This browser has no camera access. Open VibeLoop on Android or iOS, or use a browser that allows the camera (https)." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Live Lens")} /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>{$t("app.chat.screens.Parity.allow_the_camera", "Allow the camera")}</Text><CBtn title={$t("app.chat.screens.Parity.allow_camera", "Allow camera")} onPress={ask} /></CCard></CScreen>;
   // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
   const shoot = () => { if (tick.current) return; if (!timer) return snap(); let n: number = timer; setCount(n); tick.current = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { if (tick.current) clearInterval(tick.current); tick.current = null; snap(); } }, 1000); };
   const snap = async () => { if (!live.startCapture()) return; try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); live.captured(p?.uri); } catch (e: any) { live.captured(null); show(e?.message ?? 'Could not take photo', true); } };
+  const gallery = async () => {
+    if (!live.startCapture()) return;
+    try { live.captured((await pickMedia('gallery', 'images'))?.uri); } catch (e: any) { live.captured(null); show(e?.message ?? 'Could not open that photo', true); }
+  };
   // Closed meanwhile: don't go back a second time. Opened directly (nothing behind it): the send lock must not trap the person here.
   const leave = () => { if (!navigation.isFocused()) return; if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('ChatMain'); };
   const send = async () => {
@@ -271,12 +279,12 @@ function LiveCameraScreen({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      {shot ? <Image source={{ uri: magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} />}
+      {shot ? <Image source={{ uri: magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} {...(tools && Platform.OS !== 'web' ? { zoom: ZOOMS[zoom], flash } : {})} />}
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} />{shot ? <CanvasText stickers={onIt} /> : null}</View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `${mc.labelHush.replace(/s$/, "")} to ${route?.params?.title ?? "chat"}` : 'Live Lens'}</Text>
-        <Pressable accessibilityRole="button" onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel={$t("app.chat.screens.Parity.flip_camera", "Flip camera")} style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setZoom(0); setFacing(f => (f === 'front' ? 'back' : 'front')); }} accessibilityLabel={$t("app.chat.screens.Parity.flip_camera", "Flip camera")} style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
       {lookOn && shot ? <View style={{ position: 'absolute', top: 104, left: 16, right: 16, flexDirection: 'row', gap: 8 }}>
         <TextInput onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} value={words} onChangeText={setWords} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} accessibilityLabel={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 3 }]} />
@@ -296,6 +304,7 @@ function LiveCameraScreen({ navigation, route }: any) {
           {(['once', 'one', 'many'] as const).filter(k => mc.replays.includes(k)).map(k => <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: replay === k }} onPress={() => setReplay(k)} style={[lc.lens, replay === k && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{k === 'once' ? 'View once' : k === 'one' ? '1 replay' : `${mc.manyMax - 1} replays`}</Text></Pressable>)}
         </ScrollView> : null}
         {count > 0 ? <Mo motionKey="glow.r72_create_make_timer_count_ring" now trigger={count}><Text style={{ color: '#fff', fontSize: 72, fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text></Mo> : null}
+        {tools && !shot && (convId || Platform.OS !== 'web') ? <ZapTools lens={Platform.OS !== 'web'} zoom={zoom} onZoom={setZoom} flash={flash} onFlash={setFlash} onGallery={convId ? gallery : undefined} busy={count > 0 || cam.capturing} /> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
           {shot ? <><CBtn title={$t("app.chat.screens.Parity.retake", "Retake")} kind="ghost" disabled={busy} onPress={() => { live.retake(); }} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a Drop'} disabled={busy || !!magicBusy} onPress={send} /></>
             : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>

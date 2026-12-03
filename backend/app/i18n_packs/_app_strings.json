@@ -4716,5 +4716,11 @@
  "app.screens.planShare.someone": "Someone else",
  "app.screens.planShare.waiting": "No answer yet",
  "app.screens.planShare.with_private": "With my private notes",
- "app.screens.planShare.yes": "Coming"
+ "app.screens.planShare.yes": "Coming",
+ "app.chat.ZapTools.flash_auto": "Flash auto",
+ "app.chat.ZapTools.flash_off": "Flash off",
+ "app.chat.ZapTools.flash_on": "Flash on",
+ "app.chat.ZapTools.gallery": "Gallery",
+ "app.chat.ZapTools.zoom_in": "Zoom in",
+ "app.chat.ZapTools.zoom_out": "Zoom out"
 }
