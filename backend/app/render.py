@@ -199,6 +199,7 @@ def _process(db: Session, job_row: M.KV) -> str:
             try: os.remove(f)
             except FileNotFoundError: pass
         return finish("dropped", "The video was removed or replaced meanwhile")
+    edit["captions"] = (q.edit or {}).get("captions")      # saved meanwhile too; the trim and speed are the ones the file was made with
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
     # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
     from .user_app import setting as _ua
