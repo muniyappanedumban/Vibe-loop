@@ -11,7 +11,7 @@ import json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Index, String, Text, select, text
+from sqlalchemy import BigInteger, Index, String, Text, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
@@ -117,6 +117,15 @@ def delete(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"ok": True}
 
 
+@router.get("/me/emergency-info/openings")
+def openings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Who opened it: one line per request, like the notice. Also while OFF and after the info is deleted. Never the info, the proof or a staff name."""
+    first = select(EmergencyAccessLog.request_id, func.min(EmergencyAccessLog.at).label("at")).where(EmergencyAccessLog.action == "view").group_by(EmergencyAccessLog.request_id).subquery()
+    rows = db.execute(select(EmergencyRequest, first.c.at, M.User.role).join(first, first.c.request_id == EmergencyRequest.id)
+                      .outerjoin(M.User, M.User.id == EmergencyRequest.requester_id).where(EmergencyRequest.user_id == u.id).order_by(first.c.at.desc()).limit(100)).all()
+    return {"items": [{"id": r.id, "by": role or "staff", "reason": r.reason, "at": at, "minutes": VIEW_MS // 60_000} for r, at, role in rows]}
+
+
 def erase(db: Session, uid: str):
     if (r := db.get(EmergencyInfo, uid)): db.delete(r)
 
@@ -195,7 +204,7 @@ def view(rid: str, response: Response, a: M.User = Depends(STAFF), _s=Depends(re
     first = r.status == "approved"; r.status = "viewed"
     _log(db, rid, a.id, "view")
     if first:      # the person is told at the opening (not at the approval): who by role, when, why, for how many minutes
-        db.add(M.Notice(user_id=r.user_id, kind="security", title="Your emergency info was opened",
+        db.add(M.Notice(user_id=r.user_id, kind="security", route="EmergencyInfo", title="Your emergency info was opened",
                         body=f"By VibeLoop staff ({a.role}) for {r.reason.replace('_', ' ')}, for up to 15 minutes."))
     audit(db, a.handle, "emergency.view", rid); db.commit()
     d = _read(info) if info else {}

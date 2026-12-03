@@ -1,7 +1,7 @@
 // VibeLoop Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
 // Reads: GET /me/earnings (balances), /me/earnings/ledger (paged entries), /me/earn/status (monetization approval),
 //        /me/earnings/statement?month=YYYY-MM (monthly statement). Money from the API is in paise (minor units).
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -76,6 +76,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <Row icon="user" title={$t("app.screens.Earn.memberships", "Memberships")} sub={$t("app.screens.Earn.your_tiers_and_members", "Your tiers and members")} onPress={() => navigation.navigate('Memberships', { tab: 'tiers' })} />
       <Row icon="gift" title={$t("app.screens.Earn.support", "Support")} sub={$t("app.screens.Earn.tip_jar_pausing_tips_refund_policy_gifts", "Tip jar, pausing tips, refund policy, gifts")} onPress={() => navigation.navigate('EarnTools')} />
       <LoopMetrics />
+      <FeesCard navigation={navigation} />
       <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
         <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
@@ -159,6 +160,27 @@ function StatementView() {
         <Text style={[T.small, { marginTop: 8 }]}>{s.lines.length} {$t("app.screens.Earn.line", "line")}{s.lines.length === 1 ? '' : 's'} · {s.note}</Text>
       </>) : null}
     </View>
+  );
+}
+
+type Fees = { fees: { kind: string; feePct: number; youKeepPct: number }[]; month: { label: string; earned: number; fee: number; sales: number; refunds: number } };
+/** R137: what VibeLoop keeps of each kind of sale, before anyone pays. Every number is the server's. OFF: features.creatorFees. */
+function FeesCard({ navigation }: any) {
+  const on = useConfig(x => (x.cfg.features as any).creatorFees === true); const [f, setF] = useState<Fees | null>(null); const [err, setErr] = useState(false);
+  const load = () => { setErr(false); call<Fees>('GET', '/me/earnings/fees').then(setF).catch(() => setErr(true)); };
+  useEffect(() => { if (on) load(); }, [on]);
+  if (!on) return null;
+  return (
+    <Section title={$t("app.screens.Earn.fees_and_this_month", "Fees and this month")}>
+      <Card>
+        {err ? <Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ alignSelf: 'flex-start' }} /> : !f ? <ActivityIndicator color={C.violet} /> : <>
+          <Row icon="cash" title={$t("app.screens.Earn.earned_this_month", "Earned this month")} sub={`${$t("app.screens.Earn.sales", "Sales")}: ${f.month.sales} · ${$t("app.screens.Earn.refunds", "Refunds")}: ${f.month.refunds} · ${$t("app.screens.Earn.platform_fee", "Platform fee")}: ${paise(f.month.fee)}`} right={<Text style={{ fontWeight: '700', color: f.month.earned < 0 ? C.danger : C.money }}>{paise(f.month.earned)}</Text>} />
+          {f.fees.map(x => <Row key={x.kind} icon={KIND_ICON[x.kind] ?? 'cash'} title={KIND_LABEL[x.kind] ?? x.kind} sub={`${$t("app.screens.Earn.you_keep", "You keep")} ${x.youKeepPct}%`} right={<Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.fee", "Fee")} {x.feePct}%</Text>} />)}
+          <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Earn.fees_note", "The fee comes out of each sale. The buyer pays nothing extra for it.")}</Text>
+        </>}
+        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay VibeLoop and when it renews")} onPress={() => navigation.navigate('Subscription')} />
+      </Card>
+    </Section>
   );
 }
 

@@ -8,10 +8,30 @@ import { Screen, Header, Card, Btn, Field, Chip, LoadState, useToast } from '../
 import { PhoneField, digitsOf } from '../components/PhoneField';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
-import { BLOOD, CALL_112, NOTICE, infoProblem, isInfo, type Contact, type EmergencyInfo as Info } from '../lib/emergencyInfo';
+import { t as $t } from '../lib/config';
+import { useAppLock } from '../lib/appLock';
+import { askPerson } from '../lib/askPerson';
+import { thisPhone } from '../lib/thisPhone';
+import { BLOOD, CALL_112, NOTICE, infoProblem, isInfo, openingLine, type Contact, type EmergencyInfo as Info, type Opening } from '../lib/emergencyInfo';
 
 const NOTICE_VERSION = '2026-12-03';
 const blank: Contact = { name: '', relation: '', phone: '' };
+
+/** Who opened it. Always there: no switch, also after the info is deleted. With the app lock on, it asks for the person first. */
+function Openings({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
+  const account = useSession(s => s.activeId); const [items, setItems] = useState<Opening[] | null>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { setItems(null); }, [account]);
+  const open = async () => { if (busy) return; setBusy(true);
+    try { if (useAppLock.getState().on && !['yes', 'web'].includes(await askPerson(thisPhone, $t("app.screens.EmergencyInfo.confirm_its_you", "Confirm it’s you")))) return show($t("app.screens.EmergencyInfo.not_confirmed", "It wasn’t confirmed that it’s you."), 'err');
+      const r = await call<{ items: Opening[] }>('GET', '/me/emergency-info/openings'); if (useSession.getState().activeId === account) setItems(r.items); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  return <Card style={{ marginTop: S.md }}>
+    <Text style={T.h3} accessibilityRole="header">{$t("app.screens.EmergencyInfo.who_opened_this", "Who opened this")}</Text>
+    {!items ? <Btn small kind="ghost" title={$t("app.screens.EmergencyInfo.show_the_list", "Show the list")} disabled={busy} onPress={open} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} />
+      : !items.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.EmergencyInfo.nobody_has_opened_it", "Nobody has opened it.")}</Text>
+      : items.map(o => <View key={o.id} style={{ marginTop: S.sm }}><Text style={{ fontWeight: '700', color: C.ink }}>{new Date(o.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text><Text style={T.small}>{openingLine(o)}</Text></View>)}
+  </Card>;
+}
 
 export function EmergencyInfo() {
   const on = useConfig(x => (x.cfg.features as any).emergency_info === true);
@@ -31,7 +51,7 @@ export function EmergencyInfo() {
     try { await call('DELETE', '/me/emergency-info'); fill(null); setSure(false); show('Deleted. Nothing is kept.'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   // Turned off by VibeLoop: nothing can be added, but what someone saved can always be deleted.
   if (!on) return <Screen><Header title="Emergency info" />{info === undefined ? <LoadState loading={!err} err={err} onRetry={load} /> : info ? <><Text style={T.body}>This is turned off now. What you saved is still kept, encrypted. You can delete it.</Text>
-    <Btn title={sure ? 'Tap again to delete it for good' : 'Delete my emergency info'} disabled={busy} onPress={remove} style={{ marginTop: S.sm }} /></> : <Text style={T.small}>This isn’t available yet.</Text>}{toast}</Screen>;
+    <Btn title={sure ? 'Tap again to delete it for good' : 'Delete my emergency info'} disabled={busy} onPress={remove} style={{ marginTop: S.sm }} /></> : <Text style={T.small}>This isn’t available yet.</Text>}<Openings show={show} />{toast}</Screen>;
   const setC = (i: number, k: keyof Contact, v: string) => setContacts(l => l.map((c, j) => (j === i ? { ...c, [k]: v } : c)));
   return <Screen><Header title="Emergency info" sub="Optional · only for a real emergency" />
     <Card style={{ marginBottom: S.sm, borderColor: C.danger }}><Text style={{ fontWeight: '700', color: C.danger }} accessibilityRole="alert">{CALL_112}</Text></Card>
@@ -56,6 +76,7 @@ export function EmergencyInfo() {
       <Btn title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
       {info ? <Btn kind="ghost" title={sure ? 'Tap again to delete it for good' : 'Delete my emergency info'} disabled={busy} onPress={remove} style={{ marginTop: S.sm }} /> : null}
     </>}
+    <Openings show={show} />
     {toast}
   </Screen>;
 }
