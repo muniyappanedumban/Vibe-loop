@@ -85,6 +85,14 @@ def _case(db: Session, tid: str) -> M.Ticket:
     if t.status != "open": raise HTTPException(409, "Already decided")
     return t
 
+def _made(db: Session, t: M.Ticket) -> R.Refund | None:
+    """The refund this case already led to. 409 while a second person still has to approve one. The reason names the case."""
+    from . import makerchecker as MC
+    why = f"user request {t.code}:"
+    if db.scalar(select(MC.ApprovalRequest.id).where(MC.ApprovalRequest.target == "refund.create", MC.ApprovalRequest.status.in_(("pending", "executing", "unclear")),
+                                                    MC.ApprovalRequest.summary.contains(why, autoescape=True)).limit(1)): raise HTTPException(409, "A refund for this request is waiting in Approvals")
+    return db.scalar(select(R.Refund).where(R.Refund.order_id == t.target_id, R.Refund.status != "failed", R.Refund.reason.startswith(why, autoescape=True)).limit(1))
+
 class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0); line: str | None = Field(default=None, max_length=120)
 
 @router.post("/admin/money/refund-requests/{tid}/approve")
@@ -92,9 +100,11 @@ def approve(tid: str, b: ApproveIn, a: M.User = Depends(FIN), db: Session = Depe
     from fastapi.responses import JSONResponse
     from .routes_recon import create_refund, RefundIn
     t = _case(db, tid); reason = (t.details or "").split("\n", 1)[0]
-    res = create_refund(RefundIn(orderId=t.target_id, amount=b.amount, line=b.line, reason=f"user request {t.code}: {reason}"[:200]), a, db)
+    old = _made(db, t)   # approved by the second person, or by another click a moment ago: the case is closed with that refund, never a second one
+    res = {"id": old.id, "amount": old.amount} if old else create_refund(RefundIn(orderId=t.target_id, amount=b.amount, line=b.line, reason=f"user request {t.code}: {reason}"[:200]), a, db)
     if isinstance(res, JSONResponse): return res  # needs a second finance admin (maker-checker); the case stays open
-    t = db.get(M.Ticket, tid); now = M.now_ms()
+    t = db.get(M.Ticket, tid, with_for_update=True, populate_existing=True); now = M.now_ms()
+    if t.status != "open": return rj(db, t, True)
     t.status, t.updated_at = "actioned", now
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "refundId": res["id"], "public": f"Approved: ₹{res['amount'] / 100:g} will be returned to your original payment method."}]
     db.add(M.Notice(user_id=t.reporter_id, kind="payment", title="Refund approved", body=f"₹{res['amount'] / 100:g} will be returned to you.", route="Payments"))
@@ -105,6 +115,7 @@ class RejectIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 @router.post("/admin/money/refund-requests/{tid}/reject")
 def reject(tid: str, b: RejectIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     t = _case(db, tid); now = M.now_ms()
+    if _made(db, t): raise HTTPException(409, "This request already has a refund. Approve it to close the case")
     t.status, t.updated_at = "closed", now
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "closed", "public": f"Not approved: {b.reason.strip()}"}]
     db.add(M.Notice(user_id=t.reporter_id, kind="payment", title="Refund request not approved", body=b.reason.strip(), route="Payments"))

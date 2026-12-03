@@ -186,7 +186,7 @@ def pay_with_credits(qid: str, u: M.User = Depends(current_user), db: Session = 
     from . import price_book as PB
     q = db.get(PB.ServiceQuote, qid, with_for_update=True)
     if not q or q.user_id != u.id: raise HTTPException(404, "Quote not found")
-    if q.order_id: raise HTTPException(409, "This quote already has an order")
+    if PB.has_order(db, q): raise HTTPException(409, "This quote already has an order")
     if q.expires_at < M.now_ms(): raise HTTPException(409, "This quote has expired — get a new one")
     if q.book_version != PB.ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
     if any(x["code"].startswith("credit_packs.") for x in q.lines): raise HTTPException(400, "Credit packs are bought with a payment, not with credits")

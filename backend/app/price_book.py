@@ -605,6 +605,11 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
     db.add(q); db.commit(); return qj(db, q)
 
+def has_order(db: Session, q: ServiceQuote) -> bool:
+    """An order the gateway refused never had a payment page: the quote is free again."""
+    o = db.get(M.Order, q.order_id) if q.order_id else None
+    return bool(q.order_id) and not (o and o.status == "failed" and not o.provider_ref)
+
 class ConfirmIn(BaseModel): provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
 
 @router.post("/pricing/quotes/{qid}/confirm")
@@ -612,7 +617,7 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     adults_only(u)
     q = db.get(ServiceQuote, qid, with_for_update=True)
     if not q or q.user_id != u.id: raise HTTPException(404, "Quote not found")
-    if q.order_id: raise HTTPException(409, "This quote already has an order")
+    if has_order(db, q): raise HTTPException(409, "This quote already has an order")
     if q.expires_at < M.now_ms(): raise HTTPException(409, "This quote has expired — get a new one")
     if q.book_version != ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
     from . import media_rights as MR
@@ -621,11 +626,10 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     if q.total < MIN_DIRECT: raise HTTPException(409, "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)")
     from .routes_money import create_order
     names = ", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:180]
-    # create_order commits the order; the lines and the quote link follow in the same request
-    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"VibeLoop services: {names}", note=names)
-    oid = res["orderId"]; q.order_id = oid
-    db.add_all(OrderLine(order_id=oid, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"], refundable=x["refundable"]) for x in q.lines)
-    db.commit(); return {**res, "quote": qj(db, q)}
+    def link(o):   # in the order's own transaction: a lost answer, a fast payment message or a second way to pay finds the lines and the quote taken
+        q.order_id = o.id; db.add_all(OrderLine(order_id=o.id, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"], refundable=x["refundable"]) for x in q.lines)
+    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"VibeLoop services: {names}", note=names, on_created=link)
+    return {**res, "quote": qj(db, q)}
 
 def adults_only(u: M.User):
     """Owner rule (India-only spec §08/§10): paid services are 18+. Same signal Reach uses for business accounts."""
@@ -640,7 +644,8 @@ def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
     finance returns the money in the provider dashboard and marks it processed → ledger reversal). Idempotent per order.
     Does not commit; the caller commits with its own state change."""
     from . import models_recon as RR
-    o = db.get(M.Order, order_id)
+    from .pay_orders import locked
+    o = locked(db, order_id)   # two at once: the second finds the first one's refund
     if not o or o.status != "paid": return None
     if db.scalar(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.reason.like(UNREVIEWED + "%"))): return None
     lines = list(db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.refundable.is_(True), OrderLine.status == "paid", OrderLine.code.not_like("credit_packs.%"))))

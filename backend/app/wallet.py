@@ -86,7 +86,7 @@ def _unspent_credits(db: Session, uid: str) -> list[tuple[WalletEntry, int]]:
         if r.amount > 0: pots.append([r, r.amount])
         else:
             take = -r.amount
-            for p in pots:
+            for p in sorted(pots, key=lambda p: p[0].id != r.ref) if r.kind == "expire" else pots:   # what expired is that credit, not the oldest one
                 if take <= 0: break
                 d = min(p[1], take); p[1] -= d; take -= d
     return [(r, left) for r, left in pots if left > 0]
@@ -94,6 +94,8 @@ def _unspent_credits(db: Session, uid: str) -> list[tuple[WalletEntry, int]]:
 
 def expire_due(db: Session, uid: str) -> int:
     now = M.now_ms(); n = 0
+    if not db.scalar(select(WalletEntry.id).where(WalletEntry.user_id == uid, WalletEntry.amount > 0, WalletEntry.expires_at <= now).limit(1)): return 0
+    db.get(M.User, uid, with_for_update=True, populate_existing=True)   # before counting: a purchase at the same moment may be using them
     for r, left in _unspent_credits(db, uid):
         if r.expires_at and r.expires_at <= now:
             post(db, uid, "expire", -left, f"expired credit {r.id}", "system", f"expire:{r.id}", ref=r.id); n += left

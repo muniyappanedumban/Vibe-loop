@@ -125,6 +125,8 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
         d["takenBack"] = max(0, min(d["amount"], o.amount - back)); ledger.record_refund(db, o, f"cb_{d['id']}"[:60], d["amount"])  # reverse creator + platform shares like a refund
         o.status = "chargeback"
         from .routes_earn import on_membership_back; on_membership_back(db, o)
+        if o.kind == "subscription" and back + d["amount"] >= o.amount:   # all of it went back: the plan ends, as after a refund
+            for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Payment dispute closed", body="Your bank's chargeback was accepted." + (" Other purchases in this order are under review, not refused." if d["amount"] < o.amount and lines is None else ""), route="Payments"))
     d.pop("outcome", None); _release(db, d); d["status"] = outcome; _unlocks(db, d, lines if outcome == "lost" else None); _log(d, by, f"{outcome}{' — ' + note if note else ''}")
     audit(db, by, f"dispute.{outcome}", f"{d['id']} order {d['orderId']} {d['amount']}"); return d
