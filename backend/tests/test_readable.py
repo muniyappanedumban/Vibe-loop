@@ -1,0 +1,39 @@
+"""Characters Postgres can't hold never reach it (app/readable.py)."""
+import json
+from sqlalchemy import text as sql
+from app import models as M, readable as R
+from app.db import SessionLocal
+from tests.test_studio_jobs import fresh, media, on  # noqa: F401  (fresh: no cached config)
+
+
+def test_what_is_replaced():
+    assert R.text("ba\x00d") == "ba\ufffdd" and R.text("\ud83d") == "\ufffd" and R.text("\ud83d\ude00") == "\U0001f600"
+    for same in ("", "plain", "é \U0001f600 हिन्दी", "\\u0000 typed"): assert R.text(same) == same and json.loads(R.dumps({"a": [same]})) == {"a": [same]}
+    assert json.loads(R.dumps({"k\x00": ["a\x00", {"b": "\ude00"}], "n": 1.5, "t": None})) == {"k\ufffd": ["a\ufffd", {"b": "\ufffd"}], "n": 1.5, "t": None}
+    assert R.dumps({"a": "\U0001f600"}) == json.dumps({"a": "\U0001f600"})
+
+
+def test_a_chat_message_is_saved(client, riya):
+    r = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "readable a\x00b"}); assert r.status_code == 200, r.text
+    with SessionLocal() as db: assert db.get(M.ChatMsg, r.json()["id"]).text == "readable a\ufffdb"
+
+
+def test_a_search_for_it_finds_nothing(client, riya): assert client.get("/search/v3", headers=riya, params={"q": "a\x00b"}).status_code == 200
+
+
+def test_a_studio_job_is_saved(client, riya, monkeypatch):
+    on(monkeypatch)
+    r = client.post("/studio/jobs", headers=riya, json={"type": "export", "src": media(), "quality": "720p", "format": "mp4", "title": "a\x00b", "text": "\x00"}); assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        k = db.get(M.KV, ("studiojob", r.json()["id"])); assert "\\u0000" not in json.dumps(k.value)
+        assert db.execute(sql("SELECT value ->> 'owner' FROM kv WHERE ns = 'studiojob' AND key = :k"), {"k": k.key}).scalar() == "usr_riya"
+
+
+def test_many_rows_at_once(client):
+    ks = [f"rd{i}" for i in range(3)]
+    try:
+        with SessionLocal() as db:
+            db.execute(M.KV.__table__.insert(), [{"ns": "rdtest", "key": k, "value": {"a": "x\x00"}} for k in ks]); db.commit()
+            assert {r.value["a"] for r in db.query(M.KV).filter(M.KV.ns == "rdtest")} == {"x\ufffd"}
+    finally:
+        with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == "rdtest").delete(); db.commit()

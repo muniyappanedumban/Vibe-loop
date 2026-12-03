@@ -81,7 +81,7 @@ def test_bad_old_values_fail_neither_the_upgrade_nor_the_saving(client):
     bad = [{"user": "kvbad", "at": a, "m": t} for a in ("2026-01-01", 1.5, -3, None, "9" * 30, 7) for t in ("a\x00b", "\ud800", "\\u0000 typed", "\\\\\x00", "é")] + [[1], "x", 5]
     rows = [(ns, f"kvbad{i}", v) for ns in ("assistantConv", "plans", "enq", "premiere") for i, v in enumerate(bad)] + [("plans", "seats:kvbad", ["kvbad", "a\x00b"])]
     try:
-        with SessionLocal() as db: db.add_all([M.KV(ns=n, key=k, value=v) for n, k, v in rows]); db.commit()      # saving with the indexes there
+        with SessionLocal() as db: db.execute(sa.text("INSERT INTO kv (ns, key, value) VALUES (:n, :k, CAST(:v AS JSON))"), [{"n": n, "k": k, "v": json.dumps(v)} for n, k, v in rows]); db.commit()      # as old rows are: past app/readable.py, with the indexes there
         with engine.connect() as c:                                                                              # building them on those rows
             for i, (_, what) in enumerate(m.INDEXES): c.exec_driver_sql(f"CREATE INDEX zz_bad{i} ON {what}")
             c.rollback()
