@@ -22,7 +22,8 @@ export function WhatNext({ id, navigation, flick }: { id: string; navigation: an
   if (!on) return null;
   const title = $t("app.components.WhatNext.title", "What happens next?"); const ink = flick ? '#fff' : C.ink;
   if (flick && !n) return <View style={{ alignItems: 'flex-start', marginTop: S.sm }}><Btn small kind="lime" title={title} onPress={() => { load().then(setN).catch(e => setErr(e.message)); }} />{err ? <Text accessibilityRole="alert" style={{ color: ink, marginTop: 4 }}>{err}</Text> : null}</View>;
-  if (!n || (!n.items.length && (flick || !n.mine || !n.video))) return null;
+  if (flick && n && !n.items.length) return <Text accessibilityRole="alert" style={{ color: ink, marginTop: S.sm }}>{$t("app.components.WhatNext.gone", "These videos aren’t available any more.")}</Text>;
+  if (!n || (!n.items.length && (!n.mine || !n.video))) return null;
   return <View style={{ marginTop: flick ? S.sm : S.lg }}>
     <Text accessibilityRole="header" style={[T.h3, { color: ink, marginBottom: S.sm }]}>{title}</Text>
     {!edit ? <View style={{ gap: S.sm, alignItems: 'flex-start' }}>{n.items.map(c => <Btn key={c.post} small kind="lime" title={c.label} onPress={() => (flick ? navigation.navigate : navigation.push)('PostDetail', { id: c.post })} />)}

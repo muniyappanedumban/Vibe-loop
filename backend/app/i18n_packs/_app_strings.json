@@ -1072,6 +1072,7 @@
  "app.components.WhatNext.cancel": "Cancel",
  "app.components.WhatNext.change": "Change choices",
  "app.components.WhatNext.choice": "Choice",
+ "app.components.WhatNext.gone": "These videos aren’t available any more.",
  "app.components.WhatNext.hint": "Pick up to 3 of your own videos and say what each choice is.",
  "app.components.WhatNext.more": "More videos",
  "app.components.WhatNext.none": "Post another video first.",
