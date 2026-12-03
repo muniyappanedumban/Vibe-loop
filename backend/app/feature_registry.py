@@ -74,6 +74,7 @@ META["moodSearch"] = ("glow", "vibeloop4", "normal", ["safeSearch"])
 META["vaultTap"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
 META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses"])
 META["nearCopies"] = ("core", "vibeloop7", "normal", [])     # R71 near_copies.py
+META["joinAlerts"] = ("hush", "vibeloop7", "normal", [])     # R71 join_alerts.py
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
