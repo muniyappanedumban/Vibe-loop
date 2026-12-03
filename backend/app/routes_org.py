@@ -249,7 +249,7 @@ def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.get("/org/invites")
 def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"items": [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.endswith(f":{u.id}", autoescape=True)))]}
+    return {"items": [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.value["userId"].as_string() == u.id))]}
 
 @router.post("/org/invites/{oid}/{action}")
 def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

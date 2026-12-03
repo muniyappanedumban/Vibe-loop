@@ -105,7 +105,7 @@ def invite(fid: str, b: InviteIn, u: M.User = Depends(current_user), db: Session
 
 
 def _form_rows(db: Session, fid: str):
-    return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"%:{fid}")))]
+    return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["form"].as_string() == fid))]
 
 def _status(v: dict) -> str:
     return "expired" if v.get("status") == "pending" and v.get("exp", 0) < M.now_ms() else v.get("status", "pending")

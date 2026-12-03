@@ -375,6 +375,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
     _sa = authors_for(db, {s.author_id for s in sparks}, u)
+    _files = __import__("app.media_scope", fromlist=["held"]).held(db, [s.media_url for s in sparks])      # kept in a name until the answer is made
     _cm = {}
     if chats:
         rn = func.row_number().over(partition_by=M.Message.chat_id, order_by=M.Message.at.desc()).label("rn")

@@ -181,11 +181,9 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
         src = {i: jobs.get(i, {}).get("src") or p.edit.get("source") for i, p in auto.items()}
         secs = dict(db.execute(select(M.MediaFile.id, M.MediaFile.duration_sec).where(M.MediaFile.id.in_({mid(x) for x in [*src.values(), *(p.media_url for p in auto.values())] if x}))).all())
         out["autocap"] = {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
-    # viewer_links asks for each file and its owner: read once for the page, and held here (SQLAlchemy forgets rows nobody holds)
-    from .media_scope import _post_files
-    files = {f for p in posts for f in _post_files(p)} if me is not None else set()
-    out["files"] = list(db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_(files)))) if files else []
-    out["owners"] = list(db.scalars(select(M.User).where(M.User.id.in_({f.owner_id for f in out["files"]})))) if out["files"] else []
+    if me is not None:
+        from .media_scope import held
+        out["held"] = held(db, [x for p in posts for x in (p.media_url, *((m or {}).get("url") for m in (p.media or []) if isinstance(m, dict)))])
     uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
     out["away"].load(uids)
     if me is not None: out["authors"] = authors_for(db, uids, me, out["away"])

@@ -46,6 +46,8 @@ def archive(before: int | None = None, limit: int = Query(30, ge=1, le=100), u: 
     rows = db.scalars(q).all()
     from .look_recipe import blinks
     looks = blinks(db, u, rows[:limit])
+    from .media_scope import held
+    _files = held(db, [s.media_url for s in rows[:limit]])
     items = [blink_json(s, db, u.id, looks) for s in rows[:limit]]
     return {"items": items, "next": items[-1]["at"] if len(rows) > limit else None}
 
@@ -57,13 +59,20 @@ def _own_ids(db: Session, u: M.User, ids: list[str]) -> list[str]:
     if missing := [i for i in ids if i not in owned]: raise HTTPException(400, f"Not your Blinks: {', '.join(missing[:5])}")
     return ids
 
-def hl_json(db: Session, h: Highlight, viewer_is_owner: bool, viewer=None, u: M.User | None = None) -> dict:
+def _pool(db: Session, hs: list, u: M.User | None) -> tuple:
+    """What hl_json needs, for all these highlights at once: their Blinks, the looks and the files."""
+    from .look_recipe import blinks
+    from .media_scope import held
+    ids = {i for h in hs for i in h.spark_ids or []}
+    sparks = {s.id: s for s in db.scalars(select(M.Spark).where(M.Spark.id.in_(ids)))} if ids else {}
+    return sparks, blinks(db, u, list(sparks.values())) if u else {}, held(db, [s.media_url for s in sparks.values()])
+
+
+def hl_json(db: Session, h: Highlight, viewer_is_owner: bool, viewer=None, u: M.User | None = None, pool: dict | None = None) -> dict:
     """viewer: a blink_rule.Viewer for somebody else's highlights; the owner's own id (str) when viewer_is_owner."""
     from .blink_rule import for_some
     vid = viewer.u.id if hasattr(viewer, "u") else viewer
-    sparks = {s.id: s for s in db.scalars(select(M.Spark).where(M.Spark.id.in_(h.spark_ids or [""])))}
-    from .look_recipe import blinks
-    looks = blinks(db, u, list(sparks.values())) if u else {}
+    sparks, looks, _files = pool or _pool(db, [h], u)
     items = [blink_json(sparks[i], db, vid, looks) for i in (h.spark_ids or []) if i in sparks and (viewer_is_owner or (not for_some(sparks[i]) and viewer is not None and viewer.sees(sparks[i], kept=True)))]
     return {"id": h.id, "title": h.title, "hue": h.hue, "position": h.position, "at": h.at, "count": len(items),
             "cover": items[0] if items else None, "items": items}
@@ -83,7 +92,8 @@ class HighlightPatch(BaseModel):
 
 @router.get("/me/highlights")
 def my_highlights(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return [hl_json(db, h, True, u.id, u) for h in db.scalars(select(Highlight).where(Highlight.owner_id == u.id).order_by(Highlight.position, Highlight.at))]
+    hs = db.scalars(select(Highlight).where(Highlight.owner_id == u.id).order_by(Highlight.position, Highlight.at)).all(); pool = _pool(db, hs, u)
+    return [hl_json(db, h, True, u.id, u, pool) for h in hs]
 
 @router.post("/me/highlights")
 def create_highlight(b: HighlightIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -120,5 +130,6 @@ def user_highlights(uid: str, u: M.User = Depends(current_user), db: Session = D
     t = profile_owner(db, uid, u)
     from .blink_rule import Viewer
     v = Viewer(db, u)
-    out = [hl_json(db, h, t.id == u.id, v, u) for h in db.scalars(select(Highlight).where(Highlight.owner_id == t.id).order_by(Highlight.position, Highlight.at))]
+    hs = db.scalars(select(Highlight).where(Highlight.owner_id == t.id).order_by(Highlight.position, Highlight.at)).all(); pool = _pool(db, hs, u)
+    out = [hl_json(db, h, t.id == u.id, v, u, pool) for h in hs]
     return [h for h in out if h["count"] > 0 or t.id == u.id]
