@@ -36,8 +36,14 @@ cover.clear = async id => {
   throw st === 409 ? new ApiError(409, 'Sign in again') : new ApiError(0, "Can't reach the server right now. Try again in a moment.");
 };
 let later: ReturnType<typeof setTimeout> | undefined;
-/** Every account on the phone, not only the active one: notifications come for all of them. Again until the server has answered for each, less and less often (at most every 5 minutes). */
-function hideAll(wait = 15_000) { clearTimeout(later); if (held.length) { for (const id of held) cover.clear(id).catch(() => {}); later = setTimeout(() => hideAll(Math.min(wait * 2, 300_000)), wait); } }
+/** Every account on the phone, not only the active one: notifications come for all of them. Again every 15 seconds until the server has answered for each;
+ *  only when all that are left must sign in again (409, asking changes nothing) every 5 minutes. Without internet it stays at 15 seconds. */
+function hideAll() {
+  clearTimeout(later); if (!held.length) return;
+  const next = (ms: number) => { clearTimeout(later); later = setTimeout(hideAll, ms); };
+  next(15_000);
+  Promise.all(held.map(id => cover.clear(id).then(() => true, e => e?.status === 409))).then(a => { if (held.length && a.every(Boolean)) next(300_000); }).catch(() => {});
+}
 async function letGo(id?: string) { held = id ? held.filter(x => x !== id) : []; await saveHold(); }
 /** A full sign-in is a new session: it shows everything again. */
 export const signedInAgain = async (id: string) => { await ensure().catch(() => {}); if (held.includes(id)) await letGo(id); };
