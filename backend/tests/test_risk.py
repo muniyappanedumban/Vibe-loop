@@ -117,3 +117,14 @@ def test_a_state_limit_covers_the_person_behind_a_flag(client):
         db.add(RiskFlag(id="rf_z2", kind="x", severity="low", subject_type="post", subject_id="po_1", evidence={"authorId": "u4"}, dedupe="z2")); db.flush()
         ask = lambda i: people_named(db, N(query_params={}, path_params={"fid": i}, _json={}), f"/admin/risk/flags/{i}/resolve")
         assert ask("rf_z1") == {"u1"} and ask("rf_z2") == {"u4"}; db.rollback()
+
+
+def test_a_failed_query_loses_only_its_own_flags(client, admin, monkeypatch):
+    from sqlalchemy import text
+    from app import routes_risk as K
+    def good(i): return lambda db, cfg, now: [K.flag(db, "repeat_refunds", "low", "user", f"u{i}", {}, cfg, key="sql")]
+    def bad(db, cfg, now): K.flag(db, "repeat_refunds", "low", "user", "u9", {}, cfg, key="sql"); db.execute(text("SELECT 1/0"))
+    g1, g2 = good(1), good(2); monkeypatch.setattr(K, "DETECTORS", [g1, bad, g2])
+    assert client.post("/admin/risk/scan", headers=admin).json()["newFlags"] == 2
+    db = SessionLocal(); got = {f.subject_id for f in db.query(K.RiskFlag).filter(K.RiskFlag.dedupe.endswith(":sql"))}; db.close()
+    assert got == {"u1", "u2"}

@@ -202,7 +202,9 @@ def scan(db: Session, force: bool = False) -> dict | None:
     if not cfg["enabled"] and not force: return {"skipped": "disabled"}
     now = M.now_ms(); made = []
     for d in DETECTORS:
-        try: made += [f for f in d(db, cfg, now) if f]
+        try:
+            with db.begin_nested(): found = [f for f in d(db, cfg, now) if f]     # a failed query undoes only its own detector's part
+            made += found
         except Exception: log.exception("risk detector %s failed", d.__name__)  # one broken detector never stops the others
     db.commit(); holds = _holds(db)
     return {"newFlags": len(made), "byKind": {k: sum(1 for f in made if f.kind == k) for k in {f.kind for f in made}},
