@@ -48,4 +48,5 @@ def business(oid: str, req: Request, db: Session = Depends(get_db)):
     rows = db.scalars(select(M.KV).where(B.live(M.now_ms()), M.KV.key.startswith(oid + ":", autoescape=True)).order_by(kv_ms("at").desc()).limit(10)).all()
     news = "".join(f'<div class="card"><p>{E(x.value["text"])}</p></div>' for x in rows)
     body = f'<h1>{E(c["name"])}</h1><p class="muted">Verified business · {E(c["category"])} · {E(where)}</p><p>{E(p["about"])}</p>' + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
-    return S.page(req, f'{c["name"]} · VibeLoop', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
+    out = S.page(req, f'{c["name"]} · VibeLoop', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
+    out.headers["Cache-Control"] = "public, max-age=60"; return out      # switched off, or an update removed: not on show for an hour
