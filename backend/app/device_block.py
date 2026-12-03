@@ -1,5 +1,6 @@
 """R132 screen 62: a block can also reach the phones and browsers of that account (features.deviceBlock, OFF): nobody signs in on them, with no other account either, staff aside.
 KV device_block/<hash of the device> = {of: {account: its suspendedAt}}. It counts while that suspension lasts: lifting the block opens the device too, and a later suspension is another one.
+On purpose: suspending a blocked account once more gives it a new suspendedAt, so its devices open. Better a shared phone open too early than closed too late; the account stays suspended.
 The blocked person still gets in on it, as limited as anywhere: to appeal, for their data and to delete the account.
 Only devices that send their own number: what we guess from the browser's name ("ua-…") is the same for thousands of people."""
 import hashlib
