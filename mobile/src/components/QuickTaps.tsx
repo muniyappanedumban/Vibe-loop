@@ -35,7 +35,7 @@ export function QuickTapBar({ navigation }: { navigation: any }) {
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
           <Icon name={t.icon} size={15} color={C.violet} /><Text style={[T.small, { color: C.ink, fontWeight: '600' }]}>{t.label}</Text>
         </Pressable>); })}
-      <Pressable onPress={() => navigation.navigate('SettingsHub')} accessibilityRole="button" accessibilityLabel={$t("app.components.QuickTaps.edit_quick_taps", "Edit quick taps")} style={{ paddingHorizontal: 10, paddingVertical: 8 }}><Icon name="more" size={18} color={C.inkSoft} /></Pressable>
+      <Pressable onPress={() => navigation.navigate('SettingsHub')} accessibilityRole="button" accessibilityLabel={$t("app.components.QuickTaps.edit_quick_taps", "Edit quick taps")} hitSlop={6} style={{ paddingHorizontal: 12, paddingVertical: 8 }}><Icon name="more" size={18} color={C.inkSoft} /></Pressable>
     </ScrollView>
   );
 }

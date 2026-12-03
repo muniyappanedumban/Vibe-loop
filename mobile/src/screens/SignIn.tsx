@@ -262,7 +262,7 @@ export default function SignIn({ navigation, route }: any) {
 }
 const s = StyleSheet.create({
   hero: { borderRadius: 30, padding: 22, marginTop: 6 }, h: { color: '#fff', fontSize: 28, fontWeight: '700', letterSpacing: -1, marginTop: 14 }, p: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', marginTop: 4 },
-  seg: { flex: 1, height: 46, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }, segOn: { backgroundColor: C.night, borderColor: C.ink },
+  seg: { flex: 1, minHeight: 46, paddingVertical: 4, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }, segOn: { backgroundColor: C.night, borderColor: C.ink },
   link: { minHeight: 44, justifyContent: 'center' },
   demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 18, backgroundColor: C.warnSoft, borderWidth: 1, borderColor: C.line, marginTop: 14 },
   boxes: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },

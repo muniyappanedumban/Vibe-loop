@@ -40,7 +40,7 @@ export function Features({ navigation, route }: any) {
         {tab === 'prd' ? <Card style={{ flex: 1 }}><Text style={T.h1}>{prdAdmin}</Text><Text style={T.small}>{$t("app.screens.Catalog.admin_panel", "Admin panel")}</Text></Card> : null}
         <Card style={{ flex: 1 }}><Text style={T.h1}>{tab === 'prd' ? 200 - prdLive - prdAdmin : socialUnique.length - socLive}</Text><Text style={T.small}>{$t("app.screens.Catalog.planned", "Planned")}</Text></Card>
       </View>
-      <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Catalog.find_a_feature", "Find a feature")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
+      <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Catalog.find_a_feature", "Find a feature")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
       {tab === 'prd' ? PRD_GROUPS.map((g, gi) => { const fs = PRD.filter(f => f.group === g && f.name.toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; const isOpen = open === g || !!q; const col = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#2B7BF0', '#C86BFF', '#0E1838'][gi]; return (
         <Card key={g} style={{ marginBottom: 10, padding: 12 }}>
           <Pressable accessibilityRole="button" onPress={() => setOpen(isOpen && !q ? null : g)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
