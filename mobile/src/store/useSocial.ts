@@ -76,7 +76,7 @@ type S = {
   reactionPack: number[]; lessons: string[]; reminders: string[]; profileMood: number; bio: string;
 };
 type A = {
-  react: (postId: string, key: string) => void; save: (postId: string) => void; follow: (id: string) => void; comment: (postId: string, text: string) => void; share: (postId: string) => void;
+  react: (postId: string, key: string) => void; save: (postId: string) => void; follow: (id: string) => void; comment: (postId: string, text: string, kept?: () => void) => void; share: (postId: string) => void;
   addPost: (p: Omit<Post, 'id' | 'at' | 'reactions' | 'comments' | 'shares' | 'views' | 'by'>) => void; deletePost: (id: string) => void;
   send: (chatId: string, text: string) => void; reactMsg: (chatId: string, msgId: string, moji: number) => void; togglePin: (id: string) => void; toggleMute: (id: string) => void; acceptRequest: (id: string) => void; deleteChat: (id: string) => void;
   join: (id: string) => void;
@@ -100,7 +100,8 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
     }));
     set(s => { if ((s.requested ?? []).includes(id)) { s.requested = s.requested.filter(x => x !== id); return; } s.following = s.following.includes(id) ? s.following.filter(x => x !== id) : [...s.following, id]; });
   },
-  comment: (id, text) => { bg('POST', `/posts/${id}/comments`, { text }, (r: any) => replacePost(r.post), kindly(call)); set(s => { const p = s.posts.find(x => x.id === id); if (!p) return; const bad = s.privacy.commentGuard && s.privacy.guardWords.some(w => text.toLowerCase().includes(w.toLowerCase())); if (!bad) p.comments.push({ by: 'me', text }); }); },
+  /** kept: the person chose to change the words (lib/kindNudge), so the box gets them back. */
+  comment: (id, text, kept) => { bg('POST', `/posts/${id}/comments`, { text }, (r: any) => replacePost(r.post), (m, p, b) => kindly(call)(m, p, b).catch((e: any) => { if (e?.kept) kept?.(); throw e; })); set(s => { const p = s.posts.find(x => x.id === id); if (!p) return; const bad = s.privacy.commentGuard && s.privacy.guardWords.some(w => text.toLowerCase().includes(w.toLowerCase())); if (!bad) p.comments.push({ by: 'me', text }); }); },
   share: id => { bg('POST', `/posts/${id}/share`); set(s => { const p = s.posts.find(x => x.id === id); if (p) p.shares++; }); },
   addPost: p => { const id = uid('p'); bg('POST', '/posts', { ...p, id }, replacePost); set(s => { s.posts.unshift({ ...p, id, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }); }); },
   deletePost: id => { bg('DELETE', `/posts/${id}`); set(s => { s.posts = s.posts.filter(p => p.id !== id); }); },
