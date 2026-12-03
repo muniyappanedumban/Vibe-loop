@@ -142,9 +142,11 @@ PURGE_KEEP = {
     "ui_layouts": "the app's own screens, made at work: erasing the staff member who made one must not change the app",
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
-DETACH = {("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open")}
+DETACH = {("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
+          ("loop_session_items", "user_id"): None}      # the host's task, given to them: nobody does it now
 def _clear_sql(t: str, c: str) -> tuple[str, dict]:
     if (t, c) not in DETACH: return f'DELETE FROM "{t}" WHERE "{c}" = :u', {}
+    if not DETACH[(t, c)]: return f'UPDATE "{t}" SET "{c}" = NULL WHERE "{c}" = :u', {}
     was, now = DETACH[(t, c)]
     return f'UPDATE "{t}" SET "{c}" = NULL, status = CASE WHEN status = :was THEN :now ELSE status END WHERE "{c}" = :u', {"was": was, "now": now}
 def _tell_owners(db: Session, uid: str):

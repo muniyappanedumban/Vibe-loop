@@ -6,11 +6,10 @@ pytestmark = pytest.mark.usefixtures("dated")
 
 
 def test_a_row_that_is_somebody_elses_is_never_deleted_with_the_person_it_names():
-    """A column that may be empty (SET NULL) beside an owner: in DETACH, or the table is kept."""
-    fk = {}
-    for t, c in T._user_fk_columns(): fk.setdefault(t, []).append(Base.metadata.tables[t].c[c])
-    loose = {(t, c.name) for t, cs in fk.items() if t not in T.PURGE_KEEP for c in cs if c.nullable and any(not o.nullable for o in cs if o is not c)}
-    assert loose == set(T.DETACH)
+    """A column the database would only empty (SET NULL): in DETACH, the table is kept, or the whole row is about that person."""
+    own = {("onetap_orders", "user_id")}      # their own order: it goes
+    cols = {(t, c): Base.metadata.tables[t].c[c] for t, c in T._user_fk_columns() if t not in T.PURGE_KEEP}
+    assert {k for k, c in cols.items() if any(f.ondelete == "SET NULL" for f in c.foreign_keys)} - own == set(T.DETACH)
 
 
 def erase(uid):
@@ -38,6 +37,13 @@ def session(db, host, at):
     db.add(L.LoopSessionPerson(session_id=s.id, user_id="u3", status="accepted")); db.commit(); return s.id
 
 def told(db): return db.query(M.Notice).filter_by(user_id="u3", title="A session was cancelled").count()
+
+
+def test_the_hosts_task_stays_without_the_person(client):
+    with SessionLocal() as db:
+        i = L.LoopSessionItem(session_id=session(db, "usr_riya", M.now_ms() + L.DAY), user_id="u1", text="Bring the speaker"); db.add(i); db.commit(); iid = i.id
+    erase("u1")
+    with SessionLocal() as db: i = db.get(L.LoopSessionItem, iid); assert i and i.user_id is None and i.text == "Bring the speaker"
 
 
 def test_who_was_coming_hears_that_the_host_is_gone(client):
