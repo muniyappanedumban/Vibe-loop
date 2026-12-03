@@ -1,5 +1,6 @@
 // My plan: what it is, what it costs, until when, cancel and take it back, change. Never behind the money switch: whoever has a plan can always see it and end it.
 import { t as $t, useConfig } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -20,6 +21,7 @@ export function MyPlan({ navigation }: any) {
     catch (e: any) { if (alive.current) setErr(e.message); return; }
     if (money) call<Plan[]>('GET', '/money/plans').then(p => alive.current && setPlans(Array.isArray(p) ? p : [])).catch(() => {});
   };
+  usePulled(load);
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, []);
   const act = async (path: 'cancel' | 'resume' | 'change', body: any, done: (s: Sub) => string) => {
     if (busy) return; setBusy(true);

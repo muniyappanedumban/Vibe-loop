@@ -1,4 +1,5 @@
 import { shown } from '../lib/gone';
+import { usePulled } from '../lib/usePulled';
 import { kindly } from '../lib/kindNudge';
 import { mentionQuery, applyMention } from '../lib/mentions';
 import { threadFolded, countReplies } from '../lib/commentThreads';
@@ -45,6 +46,7 @@ export function Comments({ route }: any) {
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [loadErr, setLoadErr] = useState('');
   const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
   const [sureDel, setSureDel] = useState<string | null>(null);
+  usePulled(() => reload());
   useEffect(() => { reload(); }, [pid]);
   const reset = () => { if (replyTo) setOpenT(o => ({ ...o, [replyTo.id]: true })); setTxt(''); setReplyTo(null); setEditing(null); };
   // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
@@ -128,6 +130,7 @@ export function Comments({ route }: any) {
 export function LoveTrail({ navigation }: any) {
   const [items, setItems] = useState<any[]>([]); const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); call<any>('GET', '/me/likes').then(r => { setItems(Array.isArray(r) ? r : r.items ?? []); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your Love Trail'); setPhase('err'); }); };
+  usePulled(() => load());
   useEffect(load, []);
   return (
     <Screen>
@@ -144,6 +147,7 @@ export function SaveStack({ navigation, route, topSlot }: any) {
   const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
+  usePulled(() => load());
   useEffect(load, []);
   // EM-14-013 Together: share a stack with friends (they can add and remove Drops)
   const [shareFor, setShareFor] = useState<string | null>(null); const [friends, setFriends] = useState<any[]>([]);

@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { linkKey } from '../lib/linkKey';
 import { block, restrict } from '../lib/blocked';   // R114 port (hood-revoke): the wanted state is sent; shown only after the server's yes
 import { chatbotOn } from '../lib/saathi';
@@ -345,6 +346,7 @@ export function HelpArticle({ navigation, route }: any) {
   const slug = route?.params?.slug; const { toast, show } = useToast(); const [a, setA] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [voted, setVoted] = useState<boolean | null>(null);
   const guideMod = route?.params?.module; // R62 guides (vibeloop5 b9e74fe1) live under /learn/guides/{slug}?module=
   const load = () => call<any>('GET', guideMod ? `/learn/guides/${encodeURIComponent(slug)}?module=${encodeURIComponent(guideMod)}` : `/support/help/${encodeURIComponent(slug)}`).then(setA).catch(e => setErr(e.message));
+  usePulled(() => load());
   useEffect(() => { load(); }, [slug]);
   // R71 #40 "Read next" (OFF): the guide after this one in its own section's order; the person's own reads, nothing sent beyond the list request.
   const nextOn = useConfig(x => x.cfg.features.learnReadNext === true); const [nextG, setNextG] = useState<any>(null);

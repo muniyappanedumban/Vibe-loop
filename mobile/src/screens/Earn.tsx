@@ -2,6 +2,7 @@
 // Reads: GET /me/earnings (balances), /me/earnings/ledger (paged entries), /me/earn/status (monetization approval),
 //        /me/earnings/statement?month=YYYY-MM (monthly statement). Money from the API is in paise (minor units).
 import { t as $t, useConfig } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -36,6 +37,7 @@ function Dashboard({ navigation }: any) {
     catch (e: any) { setErr(/switched off/i.test(e?.message ?? '') ? 'Earn is switched off right now. Money features open when VibeLoop turns them on in your region.' : (e?.message ?? 'Could not load your earnings')); }
     finally { setBusy(false); }
   }, []);
+  usePulled(() => load());
   useEffect(() => { load(); }, [load]);
   return (
     <View style={{ flex: 1 }}>
@@ -111,6 +113,7 @@ function Activity() {
       setItems(before ? x => [...x, ...r.items] : r.items); setNext(r.next);
     } catch (e: any) { setErr(e?.message ?? 'Could not load activity'); } finally { setBusy(false); }
   };
+  usePulled(() => load());
   useEffect(() => { load(); }, [kind]);
   return (
     <View style={{ marginTop: S.md }}>
@@ -170,6 +173,7 @@ type Fees = { fees: { kind: string; feePct: number; youKeepPct: number }[]; mont
 function FeesCard({ navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).creatorFees === true); const [f, setF] = useState<Fees | null>(null); const [err, setErr] = useState(false);
   const load = () => { setErr(false); call<Fees>('GET', '/me/earnings/fees').then(setF).catch(() => setErr(true)); };
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return null;
   return (

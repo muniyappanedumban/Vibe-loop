@@ -1,6 +1,7 @@
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
@@ -18,6 +19,7 @@ type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null, needConv = true): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to load'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path, needConv]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }

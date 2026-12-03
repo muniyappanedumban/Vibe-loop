@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
 // Brand enquiry forms (EM-13-112): "Work with me" on a creator's profile. Brands send a structured enquiry that lands in
 // the creator's Enquiries inbox, not their DMs. The creator switches it on/off here and marks each one replied / declined / spam.
@@ -18,6 +19,7 @@ export function WorkWithMe({ route, navigation }: any) {
   const [brand, setBrand] = useState(''); const [email, setEmail] = useState(''); const [budget, setBudget] = useState('not_sure'); const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<any>('GET', `/users/${uid}/enquiry-form`).then(setF).catch(e => setErr(e.message)); };
+  usePulled(load);
   useEffect(load, [uid]);
   const send = () => { setBusy(true); call('POST', `/users/${uid}/enquiries`, { brand, email, budget, message: msg })
     .then(() => { show('Enquiry sent'); setTimeout(() => navigation.goBack(), 800); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
@@ -46,6 +48,7 @@ export function BrandEnquiries() {
     call<any>('GET', '/me').then(m => { return call<any>('GET', `/users/${m.id}/enquiry-form`); }).then(f => { setOn(f.open); setNote(f.note); }).catch(e => setErr(e.message));
     call<any[]>('GET', '/me/enquiries').then(setRows).catch(e => setErr(e.message));
   };
+  usePulled(load);
   useEffect(load, []);
   const save = (v: boolean, n = note) => call('PUT', '/me/enquiry-form', { on: v, note: n }).then(() => { setOn(v); show(v ? 'Brands can now send enquiries' : 'Enquiries switched off'); }).catch(e => show(e.message, 'err'));
   const mark = (id: string, status: string) => call('POST', `/me/enquiries/${id}`, { status })

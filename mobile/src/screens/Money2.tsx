@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
@@ -52,6 +53,7 @@ export async function openPurchase(id: string, show: (m: string, k?: 'ok' | 'err
 export function Purchases({ navigation }: any) {
   const [xs, setXs] = useState<(Product & { paidAt?: number | null })[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { setErr(null); call<any[]>('GET', '/me/purchases').then(setXs).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -71,6 +73,7 @@ export function Stash({ navigation }: any) {
   const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState(''); const [adding, setAdding] = useState(false);
   const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.store', 'Kiosk')} />;
   return (
@@ -129,6 +132,7 @@ export function BackstagePass({ navigation }: any) {
     setErr(null); setLoading(true);
     call<Plan[]>('GET', '/money/plans').then(setPlans).catch(e => setErr(e.message)).finally(() => setLoading(false)); call('GET', '/money/me').then(setMe).catch(() => {});
   };
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.subscription', 'Backstage Pass')} />;
   return (
@@ -201,6 +205,7 @@ export function RefundRequests({ route }: any) {
   const orderId: string | undefined = route?.params?.orderId; const { toast, show } = useToast();
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [reason, setReason] = useState('not_received'); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<any[]>('GET', '/me/refund-requests').then(setRows).catch(e => setErr(e.status === 404 ? 'Refund requests are not available yet.' : e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   const open = rows?.find(r => r.orderId === orderId && ['requested', 'approved'].includes(r.status));
   const ask = async () => { setBusy(true); try { await call('POST', '/me/refund-requests', { orderId, reason, note: note.trim() }); show('Refund requested'); setNote(''); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

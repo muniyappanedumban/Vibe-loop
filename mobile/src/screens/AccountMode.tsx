@@ -2,6 +2,7 @@
 // (Hush, Glow or both — asked only until chosen), personal vs work context, and per-context notification scopes.
 // Raising privilege with an old sign-in returns 401 → ask for the password or authenticator code and resend.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -22,6 +23,7 @@ export function AccountMode() {
   const { toast, show } = useToast(); const [am, setAm] = useState<AM | null>(null); const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [confirm, setConfirm] = useState<Record<string, unknown> | null>(null); const [secret, setSecret] = useState('');
   const load = () => { if (!online()) { setErr('Sign in to change your account mode.'); return; } setErr(null); call<AM>('GET', '/me/account-mode').then(setAm).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   const sending = useRef(false);
   const save = async (body: Record<string, unknown>) => {

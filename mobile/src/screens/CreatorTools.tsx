@@ -2,6 +2,7 @@
 // times, repeated-idea check, watermark, prompt and lesson templates, cited research and removal requests — all from
 // your own data with plain rules, no AI.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
@@ -51,6 +52,7 @@ export function CreatorTools({ navigation }: any) {
 export function RemovalRequests() {
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => call<any>('GET', '/me/removal-requests').then(r => setRows(r.items)).catch(e => setErr(off(e)));
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   const decide = (id: string, status: 'removed' | 'kept') => call('POST', `/me/removal-requests/${id}`, { status }).then(() => { show(status === 'removed' ? 'Drop taken down' : 'Kept up — they were told'); load(); }).catch(e => show(off(e), 'err'));
   return (<View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} />
@@ -64,6 +66,7 @@ export function RemovalRequests() {
 export function ResearchNotes() {
   const [rows, setRows] = useState<any[] | null>(null); const [f, setF] = useState({ claim: '', sourceUrl: '', sourceDate: '' }); const { toast, show } = useToast();
   const load = () => call<any>('GET', '/me/research').then(r => setRows(r.items)).catch(e => show(off(e), 'err'));
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   const add = () => { const sourceDate = toIsoDate(f.sourceDate); if (!sourceDate) return show('Write the date as DD-MM-YYYY, for example 24-12-2026', 'err');
     return call('POST', '/me/research', { ...f, sourceDate }).then(() => { setF({ claim: '', sourceUrl: '', sourceDate: '' }); load(); }).catch(e => show(e.message, 'err')); };

@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
 // EM-17-039/040: one place to see and undo what you've muted, hidden, blocked or restricted (GET /me/content-prefs).
 import React, { useEffect, useState } from 'react';
@@ -12,6 +13,7 @@ const LABEL: Record<string, string> = { author: 'Account', keyword: 'Word', hash
 export function MutedAndBlocked() {
   const [mod, setMod] = useState<'glow' | 'hush'>('glow'); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { setErr(null); call<any>('GET', `/me/content-prefs?module=${mod}`).then(setD).catch(e => setErr(e.message)); };
+  usePulled(load);
   useEffect(() => { setD(null); load(); }, [mod]);
   const undo = (id: number) => call('DELETE', `/me/content-prefs/${id}`).then(() => { show('Undone'); load(); }).catch(e => show(e.message, 'err'));
   const unedge = (kind: 'block' | 'restrict', uid: string) => (kind === 'block' ? block : restrict)(uid, false).then(() => { show(kind === 'block' ? 'Unblocked' : 'Unrestricted'); load(); }).catch(e => show(e.message, 'err'));

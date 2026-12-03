@@ -1,5 +1,7 @@
 import { remarkFor } from '../lib/remarks';
 import { oneTimer } from '../lib/smallRules';
+import { pullScreen } from '../lib/pulled';
+import { useScreenKey } from '../lib/usePulled';
 import { cardLook, ambientFor, headerLook, avatarLook } from '../theme/designLook';
 import { design } from '../theme/designs';
 import { isDark } from '../theme/appearance';
@@ -32,8 +34,9 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
   const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
   // R90: pull-to-refresh everywhere. A screen without its own refresh pulls the account's data from the server (the same sync the app
-  // runs on open); screens with their own loader pass onRefresh. Signed out / demo: nothing to pull, so no refresh ring.
-  const doRefresh = onRefresh ?? (require('../lib/api').online() ? () => require('../lib/sync').pullSync() : undefined);
+  // runs on open) and runs the loaders it named with usePulled; onRefresh replaces both. Signed out / demo: nothing to pull, so no refresh ring.
+  const key = useScreenKey();
+  const doRefresh = onRefresh ?? (require('../lib/api').online() ? () => Promise.all([require('../lib/sync').pullSync(), pullScreen(key)]) : undefined);
   const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const extra = (onEndReached || onScrollY) ? (e: any) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;

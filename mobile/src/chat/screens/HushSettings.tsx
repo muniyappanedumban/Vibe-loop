@@ -1,4 +1,5 @@
 import { shortWords } from '../shortWords';
+import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo } from '../../lib/motionKit';
@@ -38,6 +39,7 @@ type HushState = { settings: HushPrefs; quietHours: Quiet; storage: { uploads: n
 function useHush() {
   const [st, setSt] = useState<HushState | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { if (online()) call<HushState>('GET', '/me/hush-settings').then(r => { setSt(r); setErr(null); useHushPrefs.getState().set(r.settings); }).catch(e => setErr(e.message)); }, []);
+  usePulled(load);
   useFocusEffect(load);
   const latest = useRef<HushState | null>(null); latest.current = st;
   const keep = (r: HushState) => { latest.current = r; setSt(r); useHushPrefs.getState().set(r.settings); };
@@ -181,6 +183,7 @@ export function HushPrivacy({ navigation }: any) {
 export function HushBlocked() {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
+  usePulled(load);
   useFocusEffect(load);
   const unblock = (x: any) => block(x.id, false).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
   return (
@@ -305,6 +308,7 @@ export function HushArchive({ navigation }: any) {
   const shown = useShown();
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
+  usePulled(load);
   useFocusEffect(load);
   const unarchive = (c: any) => chat.archive(c.id, false).then(() => { setList(l => (l ?? []).filter(x => x.id !== c.id)); show('Moved back to Chats'); }).catch(e => show(e.message, true));
   return (

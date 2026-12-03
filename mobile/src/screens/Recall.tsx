@@ -1,6 +1,7 @@
 // Recall (EM-14-009): Drops you viewed recently, newest first. Only you see this list; clearing it doesn't change
 // anyone's view counts. Posts that were removed, archived or made private disappear on their own.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -12,6 +13,7 @@ import { ago } from '../lib/util';
 export function Recall({ navigation }: any) {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online()) return setErr('Sign in to see what you viewed.'); setErr(null); call<any[]>('GET', '/me/recently-viewed').then(setRows).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   const clear = () => call('DELETE', '/me/recently-viewed').then(() => { setRows([]); show('Cleared'); }).catch(e => show(e.message, 'err'));
   return (

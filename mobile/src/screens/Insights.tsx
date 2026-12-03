@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
 // vibeloop3 feature screens: Wellbeing, Blink archive + highlights, Creator insights, Privacy dashboard, Copyright.
 // All talk to the server (signed in only); offline they show a short explanation instead of fake data.
@@ -18,6 +19,7 @@ function useLoad<X>(path: string | null, deps: any[] = []) {
     if (!online()) { setErr('Sign in to use this.'); return; }
     call<X>('GET', path).then(d => { setData(d); setErr(''); }).catch(e => setErr(e.message));
   }, [path, ...deps]);
+  usePulled(load);
   useFocusEffect(load);
   return { data, err, reload: load, setData };
 }
@@ -94,6 +96,7 @@ export function BlinkArchive({ navigation }: any) {
     setErr(''); setLoading(true);
     call<any>('GET', `/me/blinks/archive?limit=30${before ? `&before=${before}` : ''}`).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); setErr(''); }).catch(e => setErr(e.message)).finally(() => setLoading(false));
   };
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
   const create = async () => {

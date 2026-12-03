@@ -2,6 +2,7 @@
 // My access: what applies to my own account in Glow and in Hush, with the price before any paid step. Wallet: VibeLoop credits, never cash.
 // Both strictly OFF: features.access_v2 === true / features.wallet === true (the server also answers 404 while off).
 import React, { useEffect, useRef, useState } from 'react';
+import { usePulled } from '../lib/usePulled';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Btn, Toggle, Segmented, LoadState, useToast } from '../components/UI';
@@ -20,6 +21,7 @@ export function MyAccess() {
   const load = () => { if (!on) return; if (!online()) { setErr('Sign in and connect to see your access.'); return; } const n = ++asked.current; setErr(null);
     call<any>('GET', `/me/access?mode=${mode}`).then(r => { if (n !== asked.current) return; const l = Array.isArray(r?.items) ? r.items : null; if (!l || !l.every(isAccessItem)) throw new Error('Your access couldn’t be read. Try again.'); setItems(l); })
       .catch(e => { if (n === asked.current) setErr(e.message); }); };
+  usePulled(load);
   useEffect(() => { setItems(null); load(); }, [mode, on, account]);
   // The person's own switch moves only after the server's answer, and can never widen access (the server re-checks every layer).
   const keep = useRef(inTurn(saver<AccessItem[]>({ set: setItems, load: () => call<any>('GET', `/me/access?mode=${modeNow.current}`).then(r => r.items), fail: e => show(e.message, 'err') }))).current;
@@ -43,6 +45,7 @@ export function Wallet() {
   const load = (before?: number) => { if (!on) return; if (!online()) { setErr('Sign in and connect to see your wallet.'); return; } setBusy(true);
     call<any>('GET', `/me/wallet${before ? `?before=${before}` : ''}`).then(r => { if (!isWallet(r)) throw new Error('Your wallet couldn’t be read. Try again.');
       setW(x => (before && x ? { ...r, history: [...x.history, ...r.history] } : r)); setMore(r.history.length >= 50); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  usePulled(() => load());
   useEffect(() => { setW(null); load(); }, [on, account]);
   if (!on) return <Screen><Header title="Wallet" /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
   return <Screen><Header title="Wallet" sub="Wallet credits" />

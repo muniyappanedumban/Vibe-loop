@@ -1,6 +1,7 @@
 // Social roadmap originals (vlq #248; API routes_soc_originals.py, switch socOriginals): Secret Cheer, First 100 Club,
 // Color Day, 60-Second Fame. Each screen says plainly when the server has the feature off.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
@@ -15,6 +16,7 @@ export function Cheers({ route }: any) {
   const to: string | undefined = route?.params?.userId; const { toast, show } = useToast();
   const [d, setD] = useState<{ on: boolean; items: { id: string; text: string; at: number }[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [t, setT] = useState('');
   const load = () => call<any>('GET', '/me/cheers').then(setD).catch(e => setErr(off(e)));
+  usePulled(() => { if (!to) load(); });
   useEffect(() => { if (!to) load(); }, [to]);
   const send = () => call<any>('POST', `/users/${to}/cheer`, { text: t.trim() }).then(r => { setT(''); show(`Sent anonymously · ${r.left} left today`); }).catch(e => show(e?.status === 429 ? 'You can send 5 cheers a day' : off(e), 'err'));
   const report = (id: string) => call('POST', `/me/cheers/${id}/report`).then(() => { show('Reported and hidden'); load(); }).catch(e => show(off(e), 'err'));
@@ -61,6 +63,7 @@ export function Fame({ navigation }: any) {
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [now, setNow] = useState(Date.now());
   const load = () => call<any>('GET', '/fame').then(setD).catch(e => setErr(off(e)));
   useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  usePulled(load);
   useEffect(() => { if (d?.endsAt && now >= d.endsAt) load(); }, [now]);
   const left = d?.endsAt ? Math.max(0, Math.ceil((d.endsAt - now) / 1000)) : 0;
   return (<View style={{ flex: 1 }}><Screen>
@@ -79,6 +82,7 @@ export function Fame({ navigation }: any) {
 function LocalTalent({ navigation }: any) {
   const { toast, show } = useToast(); const [d, setD] = useState<{ state: string | null; on: boolean; canJoin: boolean; creators: { id: string; handle: string; name: string; post: string }[] } | null>(null);
   const load = () => call<any>('GET', '/fame/local').then(setD).catch(() => setD(null));
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   if (!d?.state) return null;
   const set = (on: boolean) => call('PUT', '/fame/local', { on }).catch(e => show(off(e), 'err')).then(load);

@@ -1,6 +1,7 @@
 // Loop Battles (owner doc A/L3): two creators put one released Loop each side by side; people vote for 24 hours. Server: loop_battles.py.
 // Totals only; no money. Switch: features.loopBattles (off).
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -15,6 +16,7 @@ const left = (t: number) => { const m = Math.max(0, Math.ceil((t - Date.now()) /
 export function LoopBattles({ navigation, route }: any) {
   const theirs: string | undefined = route?.params?.theirPostId; const [d, setD] = useState<Data | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   const load = useCallback(() => call<Data>('GET', '/loop-battles').then(setD).catch(e => { setD({ mine: [], live: [], myDrops: [] }); show(e.message, 'err'); }), []);
+  usePulled(() => load());
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>, said: string) => { if (busy) return; setBusy(true); try { await f(); show(said); await load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const card = (b: Battle, own: boolean) => {
