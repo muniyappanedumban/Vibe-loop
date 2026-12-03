@@ -12,6 +12,6 @@ test('no average under 3 reviews; review checks', () => { assert.equal(avgWords(
 test('shapes and words', () => { assert.equal(isOffer({ ...o(1), priceMinor: -1 }), false); assert.equal(isOffer(o(1)), true); assert.equal(money(12900), '₹129'); assert.equal(ago(0, 90 * 60_000), '2 h ago'); });
 test('screens are strictly gated and click out through the counted endpoint', () => {
   const s = readFileSync(new URL('../src/screens/Compare.tsx', import.meta.url), 'utf8');
-  assert.match(s, /oneTap === true && \(x\.cfg\.features as any\)\.priceCompare === true/); assert.match(s, /partnerReviews === true/);
+  assert.match(s, /oneTap === true && \(x\.cfg\.features as any\)\.priceCompare === true/); assert.match(s, /features as any\)\.reviews === true && \(x\.cfg\.features as any\)\.partnerReviews === true/);
   assert.match(s, /call<\{ url: string \}>\('POST', `\/compare\/products\/\$\{encodeURIComponent\(id\)\}\/out`/); assert.match(s, /offerTags\(/); assert.match(s, /Prices come from the partners/);
 });

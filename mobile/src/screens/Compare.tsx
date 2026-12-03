@@ -1,5 +1,5 @@
 // R143 price compare + partner reviews (shapes from vibeloop8). Partner prices only, as-of time shown, sponsored/earning links labelled.
-// Strict OFF: features.oneTap === true && priceCompare === true; reviews also need partnerReviews === true.
+// Strict OFF: features.oneTap === true && priceCompare === true; reviews also need reviews === true and partnerReviews === true.
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -30,7 +30,7 @@ export function Compare({ navigation }: any) {
 }
 
 export function CompareProduct({ route, navigation }: any) {
-  const on = useOn(); const reviewsOn = useConfig(x => (x.cfg.features as any).partnerReviews === true);
+  const on = useOn(); const reviewsOn = useConfig(x => (x.cfg.features as any).reviews === true && (x.cfg.features as any).partnerReviews === true);
   const id = String(route?.params?.id ?? ''); const [p, setP] = useState<Product | null>(null); const [err, setErr] = useState<string | null>(null); const [going, setGoing] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { if (!on) return; setErr(null); call<Product>('GET', `/compare/products/${encodeURIComponent(id)}`).then(r => setP({ ...r, offers: (r.offers ?? []).filter(isOffer) })).catch(e => setErr(e.message)); };
   useEffect(load, [id, on]);
