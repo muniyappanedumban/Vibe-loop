@@ -351,7 +351,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
-    _looks = look_recipe.blinks(db, u, sparks)
+    _looks = look_recipe.blinks(db, u, sparks); _limits = blink_limits.tray(db, u, sparks)
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, blocked_sql(M.User.id, u.id), away_sql(M.User.id, u.id)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     from .v2common import photo_friends
@@ -388,7 +388,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
                         "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
-                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id], u, "blink", SB.by_seen(db, u)) if s.id in boosted else {}), **_looks.get(s.id, {})} for s in sparks],
+                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id], u, "blink", SB.by_seen(db, u)) if s.id in boosted else {}), **_looks.get(s.id, {}), **_limits.get(s.id, {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": _lives_for(db, u, hide, N),
@@ -1111,6 +1111,7 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
+from . import blink_limits; app.include_router(blink_limits.router)
 from . import rising; app.include_router(rising.router)
 from . import indic_search  # noqa: F401  its switch
 from . import voice_effects; app.include_router(voice_effects.router)

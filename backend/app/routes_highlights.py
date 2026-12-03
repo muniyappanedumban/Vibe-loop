@@ -55,6 +55,8 @@ def _own_ids(db: Session, u: M.User, ids: list[str]) -> list[str]:
     if len(ids) > MAX_ITEMS: raise HTTPException(400, f"A highlight holds at most {MAX_ITEMS} Blinks")
     owned = set(db.scalars(select(M.Spark.id).where(M.Spark.id.in_(ids), M.Spark.author_id == u.id))) if ids else set()
     if missing := [i for i in ids if i not in owned]: raise HTTPException(400, f"Not your Blinks: {', '.join(missing[:5])}")
+    from .blink_limits import LIMIT
+    if ids and db.scalar(select(M.KV.key).where(M.KV.ns == LIMIT, M.KV.key.in_(ids)).limit(1)): raise HTTPException(400, "A Blink with a view limit can't be kept in a highlight")
     return ids
 
 def hl_json(db: Session, h: Highlight, viewer_is_owner: bool, viewer=None, u: M.User | None = None) -> dict:

@@ -1,7 +1,7 @@
 """Media uploads (photos and short videos for posts/stories/chats) + Quick Story creation.
 Security: auth required, 5 MB image / 50 MB video cap, type decided by magic bytes (not filename/Content-Type), random server-side names,
 files served from a dedicated directory with nosniff. Storage is local disk for dev — use object storage + a CDN in production."""
-from typing import Any
+from typing import Any, Literal
 import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
@@ -308,6 +308,7 @@ class SparkIn(BaseModel):
     audience: Any = None; include: Any = None; hideFrom: Any = None; audienceIds: Any = None; visibility: Any = None; exclude: Any = None
     recipe: Recipe | None = None  # lens strength
     layers: list[Sticker] | None = Field(default=None, max_length=BLINK_MAX)  # text and art over the Blink
+    views: Literal[1, 3, 5] | None = None; showSec: Literal[1, 3, 5, 10] | None = None   # blink_limits.py
 
 from .config_resolver import BASE as _BASE  # noqa: E402
 _BASE["features"].setdefault("blinkChoose", False)   # choosing who sees a Blink (EM-13-072): off until it is switched on
@@ -371,12 +372,17 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id
         if b.close and not root.close: raise HTTPException(422, BLINK_CHAIN)   # a chain shows all its frames to the same people
         b.close = root.close; b.hours = 24
-    if private_blink(b.close, inc, hid): close_media(db, b.mediaUrl, u)
+    from . import blink_limits as BL
+    limit = BL.check(db, u, b)
+    if limit: BL.close_file(db, u, b.mediaUrl)
+    elif private_blink(b.close, inc, hid): close_media(db, b.mediaUrl, u)
     else: mark_public(db, b.mediaUrl, u)
     s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=_no_coords(b.place), close=b.close, include_ids=inc, hide_from=hid,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
-    db.add(s); look_recipe.put_blink(db, s.id, look, layers); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
-    return {**spark_out(s), **look_recipe.blinks(db, u, [s]).get(s.id, {})}
+    db.add(s); look_recipe.put_blink(db, s.id, look, layers)
+    if limit: BL.put(db, s, limit)
+    audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
+    return {**spark_out(s), **look_recipe.blinks(db, u, [s]).get(s.id, {}), **BL.tray(db, u, [s]).get(s.id, {})}
 
 def close_media(db: Session, url: str | None, u: M.User):
     """A Blink for close friends keeps its file private, like a Mood: the author, and signed links given to those who may see it."""
