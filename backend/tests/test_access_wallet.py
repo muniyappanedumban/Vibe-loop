@@ -65,6 +65,11 @@ def test_admin_rules(client, riya, admin, monkeypatch):
     assert client.delete(f"/admin/access/grants/{g['id']}?reason=no%20longer%20needed", headers=admin).json()["revokedAt"]
     ex = client.get("/admin/access/explain?user=u1&feature=hd_export", headers=admin).json(); assert ex["allowed"] is False and len(ex["order"]) == 5
     assert client.post("/admin/access/lookup", headers=admin, json={"mobile": "0000000000"}).json() == {"found": False}
+    from app.db import SessionLocal
+    from app import models as M
+    from tests.conftest import login
+    with SessionLocal() as db: db.get(M.User, "u6").role = "analyst"; db.commit()      # reads people, answers nobody: whose number it is isn't theirs to find out
+    r = client.post("/admin/access/lookup", headers=login(client, "u6@demo.vibeloop.app"), json={"mobile": "0000000000"}); assert r.status_code == 403
 
 
 def test_wallet_append_only_never_negative_idempotent(client, riya, admin, monkeypatch):

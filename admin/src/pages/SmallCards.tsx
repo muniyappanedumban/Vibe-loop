@@ -47,7 +47,7 @@ export function With({ perm, children }: { perm: string; children: React.ReactNo
 type Calls = { started24h: number; activeNow: number; avgMinutes24h: number; maxPeople24h: number; video24h: number };
 export const GroupCallsNow = () => <With perm="ops.read"><GroupCallsCard /></With>;
 export const WalletGiven = () => <With perm="finance.read"><WalletCard /></With>;
-export const WhoseNumber = () => <With perm="users.read"><NumberCard /></With>;
+export const WhoseNumber = () => <With perm="support.write"><NumberCard /></With>;
 function GroupCallsCard() {
   const { Card, Kpi } = KIT; const r = useApi<Calls>('/admin/calls/group');
   return <Card title="Group calls, last 24 hours" extra={<button className="btn sm ghost" onClick={r.reload}>Refresh</button>}><Got r={r}>{d => <div className="kpis"><Kpi label="Going on now" value={num(d.activeNow)} /><Kpi label="Started" value={num(d.started24h)} sub={`${num(d.video24h)} with video`} /><Kpi label="Average length" value={`${d.avgMinutes24h} min`} /><Kpi label="Most people in one" value={num(d.maxPeople24h)} /></div>}</Got></Card>;

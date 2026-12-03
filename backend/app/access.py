@@ -251,7 +251,7 @@ class NumberIn(BaseModel):
 
 
 @router.post("/admin/access/lookup")      # POST: a number in an address ends up in server logs
-def lookup(b: NumberIn, a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
+def lookup(b: NumberIn, a: M.User = Depends(perm("support.write")), db: Session = Depends(get_db)):
     """Finds the account a number belongs to, with what is verified. A mobile number is never an identity on its own."""
     _on(db, a)
     from .ratelimit import limiter
