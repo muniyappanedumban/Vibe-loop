@@ -84,17 +84,17 @@ export function GameVolleyball() {
     <Fx on={moServe} kind="slide" changesOnly trigger={s.ball?.kind === 'serve' ? s.ball.t0 : 0}><Fx on={moSpike} kind="nudge" changesOnly trigger={s.ball?.kind === 'spike' ? s.ball.t0 : 0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || 'Move to the ball.'}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>◀</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_to_the_net", "Move to the net")} {...hold(0, -1)} style={pad}><Text style={padT}>▲</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_back", "Move back")} {...hold(0, 1)} style={pad}><Text style={padT}>▼</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>▶</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>→</Text></Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         {serving ? <Btn title={$t("app.screens.games16.Volleyball.serve", "Serve")} kind="prism" onPress={() => doShot('serve')} /> :
           (['bump', 'set', 'spike', 'tip'] as Shot[]).map(k => <Btn key={k} title={k[0].toUpperCase() + k.slice(1)} kind={mine ? 'prism' : 'ghost'} onPress={() => doShot(k)} />)}
       </View>
     </> : <Btn title={$t("app.screens.games16.Volleyball.play_again", "Play again")} onPress={() => { const n = vbNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
-    <Celebrate show={party} emoji={['🏐', '🏆', '✨']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }
 

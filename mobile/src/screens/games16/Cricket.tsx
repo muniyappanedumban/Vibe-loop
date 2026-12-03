@@ -1,6 +1,7 @@
 // R77/R79 first playable: Cricket batting, behind-the-batter 2.5D view drawn in code (stadium, pitch in perspective, stumps, bowler,
 // ball with bounce and shadow). Tap anywhere as the ball arrives. Always the hardest level, no difficulty UI. Two innings, 2 overs, 3 wickets.
 // The moving ball IS the game, so it moves even with Reduce Motion; the shot's flight and celebrations are skipped. Switch: chatGames AND game_cricket (OFF).
+import { Icon } from '../../components/Icon';
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
@@ -52,7 +53,7 @@ export function GameCricket() {
   const fly = phase === 'shot' && shot && !shot.out && shot.runs >= 4 && !rm ? Math.min(1, t / DUR.longer) : 0;
   return <Screen><View testID="game-cricket">
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => { const I = m.inn[i]; return <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.batting === i && !m.over ? 2 : 1, borderColor: m.batting === i && !m.over ? '#3E63DD' : C.line, backgroundColor: m.batting === i && !m.over ? '#E8EEFD' : C.surface }}>
-      <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? ' 🏏' : ''}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{overs(I.balls)} {$t("app.screens.games16.Cricket.of", "of")} {OVERS} {$t("app.screens.games16.Cricket.overs", "overs")}</Text></View>; })}</View>
+      <Text accessibilityLabel={m.batting === i && !m.over ? `${n}, batting` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? <> <Icon name="play" size={13} color="#3E63DD" /></> : null}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{overs(I.balls)} {$t("app.screens.games16.Cricket.of", "of")} {OVERS} {$t("app.screens.games16.Cricket.overs", "overs")}</Text></View>; })}</View>
     <Pressable testID="game-cricket-field" accessibilityRole="button" accessibilityLabel={phase === 'ball' ? 'Swing' : 'Bowl'} onPress={phase === 'ball' ? swing : bowl} style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden' }}>
       <Svg width={W} height={H}>
         <Defs><LinearGradient id="ck-sky" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#0F1C4D" /><Stop offset="1" stopColor="#2B4C9B" /></LinearGradient>
@@ -87,6 +88,6 @@ export function GameCricket() {
     {!m.over ? <Btn title={phase === 'ball' ? 'Swing!' : phase === 'runup' ? 'Bowler running in…' : `Bowl · ball ${inn.balls + 1}`} disabled={phase === 'runup' || phase === 'shot'} onPress={phase === 'ball' ? swing : bowl} style={{ marginTop: S.sm }} />
       : <Btn kind="ghost" title={$t("app.screens.games16.Cricket.new_match", "New match")} onPress={() => { setM(matchNew()); setShot(null); setParty(false); setPhase('ready'); }} style={{ marginTop: S.sm }} />}
     <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{OVERS} {$t("app.screens.games16.Cricket.overs_2", "overs,")} {WICKETS} {$t("app.screens.games16.Cricket.wickets_each_timing_is_everything", "wickets each. Timing is everything.")}</Text>
-    <Celebrate show={party} emoji={['🏏', '🏆', '🎉']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

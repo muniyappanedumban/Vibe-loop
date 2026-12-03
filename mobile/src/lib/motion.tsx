@@ -7,6 +7,7 @@ import { DUR, SPRING } from '../theme/motionTokens';
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { C } from '../theme/tokens';
 import { buzz, isPlain, onPlainChange } from './comfort';
 
@@ -19,8 +20,15 @@ const recount = () => { const v = osReduce || adminOff() || isPlain(); if (v ===
 recount(); onPlainChange(recount);
 AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });
-export const reduceMotion = () => reduce;
-export function useReduceMotion() {
+const here = (m: unknown) => (m === 'chat' ? 'chat' as const : 'social' as const);
+export const reduceMotion = () => allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);
+/** The one setting every motion helper reads (motionRules.allStill). */
+export function useReduceMotion(): boolean {
+  const phone = usePhoneStill(); const picks = useMyPicks(); const side = useSession(s => here(s.module));
+  return useConfig(s => allStill(s.cfg, side, picks, phone));
+}
+/** The phone's Reduce Motion, plain mode or the theme's switch alone: useMotion adds the rest per place, by the place's own side. */
+function usePhoneStill() {
   const [v, setV] = useState(reduce);
   useEffect(() => { subs.add(setV); return () => { subs.delete(setV); }; }, []);
   return v;
@@ -92,8 +100,9 @@ export function PopIn({ on = true, children, style }: { on?: boolean; children: 
   return <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children}</Animated.View>;
 }
 
-/** One-off celebration: emoji burst that rises and fades (first Drop, streaks, milestones). */
-export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'], onDone }: { show: boolean; emoji?: string[]; onDone?: () => void }) {
+/** One-off celebration: a burst of our own icons that rises and fades (first Drop, wins, milestones). R135: no emojis. */
+const PARTY: [IconName, string][] = [['trophy', '#E0A100'], ['star', '#E5006E'], ['spark', '#5B6CFF'], ['heart', '#E5484D'], ['gift', '#30A46C']];
+export function Celebrate({ show, onDone }: { show: boolean; onDone?: () => void }) {
   const rm = useReduceMotion(); const shapeArt = useMotionArt('admin.confetti_shapes'); const shapeOn = useMotion('admin.confetti_shapes'); const shape = shapeOn ? shapeArt : null; const parts = useRef(Array.from({ length: 10 }, () => new Animated.Value(0))).current;
   useEffect(() => {
     if (!show) return;
@@ -104,10 +113,10 @@ export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'
   if (!show) return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-      {rm ? <Text style={{ fontSize: 48 }}>{emoji[0]}</Text> : parts.map((p, i) => {
+      {rm ? <Icon name={PARTY[0][0]} color={PARTY[0][1]} size={48} /> : parts.map((p, i) => {
         const x = (i - 4.5) * 22; return (
-          <Animated.Text key={i} style={{ position: 'absolute', fontSize: 30, opacity: p.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
-            transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{shape ? <Image source={{ uri: artUri(shape.url) }} style={{ width: 28, height: 28 }} /> : emoji[i % emoji.length]}</Animated.Text>); })}
+          <Animated.View key={i} style={{ position: 'absolute', opacity: p.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
+            transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{shape ? <Image source={{ uri: artUri(shape.url) }} style={{ width: 28, height: 28 }} /> : <Icon name={PARTY[i % PARTY.length][0]} color={PARTY[i % PARTY.length][1]} size={30} />}</Animated.View>); })}
     </View>
   );
 }
@@ -126,13 +135,14 @@ export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; l
 // (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
 import CATALOGUE from './motionCatalogue.json';
 import { placeAllowed, type Row } from './motionAllow';
-import type { MotionPicks } from './motionRules';
+import { allStill, type MotionPicks } from './motionRules';
+import { useSession } from './api';
 const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
 export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
 import { useConfig } from './config';
-import { useMyPicks } from './motionPick';
+import { myPicks, useMyPicks } from './motionPick';
 export function useMotion(key: string): boolean {
-  const rm = useReduceMotion(); const picks = useMyPicks();
+  const rm = usePhoneStill(); const picks = useMyPicks();
   return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes
 }
 /** Admin artwork for a slot (GET /motion/assets, cached for the session). null → use the built-in art. */

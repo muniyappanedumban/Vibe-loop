@@ -1,5 +1,6 @@
 // R77 first playable: Carrom, drawn in code (wooden board, corner pockets with nets, base lines, centre rose; real physics from lib/games16/carrom).
 // Pass-the-phone for 2. Place the striker, aim, set power, shoot. Reduce Motion: the shot is worked out at once. Switch: chatGames AND game_carrom (OFF).
+import { Icon } from '../../components/Icon';
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions, PanResponder } from 'react-native';
@@ -41,7 +42,7 @@ export function GameCarrom() {
   const L = size; const aimLen = 0.12 + power * 0.25;
   return <Screen><View testID="game-carrom">
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? '#D9A75F' : C.line, backgroundColor: s.turn === i ? '#FFF3DC' : C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: FILL[i ? 'black' : 'white'], borderWidth: 2, borderColor: '#999' }} /><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{s.score[i]} {$t("app.screens.games16.Carrom.of_9", "of 9")}{s.queenBy === i ? ' · 👑' : ''}</Text></View></View>)}</View>
+      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: FILL[i ? 'black' : 'white'], borderWidth: 2, borderColor: '#999' }} /><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityLabel={s.queenBy === i ? `${n}, has the queen` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{s.score[i]} {$t("app.screens.games16.Carrom.of_9", "of 9")}{s.queenBy === i ? <> · <Icon name="star" size={12} color="#B7791F" /></> : null}</Text></View></View>)}</View>
     <View testID="game-carrom-board" style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden' }} {...pan.panHandlers}>
       <Svg width={L} height={L} viewBox="0 0 1 1">
         <Defs><RadialGradient id="wd" cx="0.5" cy="0.5" r="0.7"><Stop offset="0" stopColor={WOOD} /><Stop offset="1" stopColor={WOOD2} /></RadialGradient>
@@ -61,13 +62,13 @@ export function GameCarrom() {
     <Fx on={moPocket} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moQueen && s.queenBy != null} kind="stamp" changesOnly trigger={s.queenBy}><Fx on={moFoul} kind="wobble" changesOnly trigger={s.fouls[0] + s.fouls[1]}><Fx on={moTurn} kind="slide" changesOnly trigger={s.turn}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? `${names[s.winner]} wins!` : busy ? '…' : s.msg || `${names[s.turn]}: drag back from the board to aim, or use the buttons.`}</Text></Fx></Fx></Fx></Fx></Fx>
     {!busy && s.winner == null ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.sm }}>
-        <Chip label="◀ Move" onPress={() => setS(placeStriker(s, striker.x - 0.05))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move ▶")} onPress={() => setS(placeStriker(s, striker.x + 0.05))} />
+        <Chip label="← Move" onPress={() => setS(placeStriker(s, striker.x - 0.05))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move →")} onPress={() => setS(placeStriker(s, striker.x + 0.05))} />
         <Chip label="↺ Aim" onPress={() => setAngle(a => a - 0.08)} /><Chip label={$t("app.screens.games16.Carrom.aim", "Aim ↻")} onPress={() => setAngle(a => a + 0.08)} />
       </View>
       <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: S.sm }}>{[0.3, 0.6, 0.9].map(p => <Chip key={p} label={p < 0.5 ? 'Soft' : p < 0.8 ? 'Medium' : 'Hard'} active={Math.abs(power - p) < 0.15} onPress={() => setPower(p)} />)}</View>
       <Btn title={$t("app.screens.games16.Carrom.shoot", "Shoot")} onPress={fire} style={{ marginTop: S.sm }} />
     </> : null}
     {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Carrom.play_again", "Play again")} onPress={() => { setS(carromNew()); setParty(false); }} style={{ marginTop: S.md }} /> : null}
-    <Celebrate show={party} emoji={['👑', '🎉', '✨']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

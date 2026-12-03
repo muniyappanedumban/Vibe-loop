@@ -13,6 +13,7 @@ export const useMotionPick = create<{ by: Record<string, MotionPicks>; set: (m: 
 export function useMyPicks(): MotionPicks {
   const id = useSession(s => s.activeId); return useMotionPick(s => (id ? s.by[id] : undefined)) ?? NO_PICKS;
 }
+export const myPicks = (): MotionPicks => { const id = useSession.getState().activeId; return (id ? useMotionPick.getState().by[id] : undefined) ?? NO_PICKS; };
 /** Signed-out accounts leave. Not before both stores were read from the phone: until then "no accounts" means "not known". */
 function prune() {
   if (!useSession.persist.hasHydrated() || !useMotionPick.persist.hasHydrated()) return;

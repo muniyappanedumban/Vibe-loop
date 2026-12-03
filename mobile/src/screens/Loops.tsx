@@ -1,4 +1,4 @@
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
 import { ReleaseNotes } from '../components/LoopRelease';
 import React, { useEffect, useState } from 'react';
@@ -23,7 +23,7 @@ const STATUS: Record<string, { label: string; color: string; bg: string }> = {
 
 export function LoopsScreen({ navigation }: any) {
   const narrow = useWindowDimensions().width < 360; // small phones: slimmer cover + ring so the title keeps room
-  const loops = useStore(s => s.loops);
+  const loops = useStore(s => s.loops); const battlesOn = useConfig(s => (s.cfg as any)?.features?.loopBattles === true);
   const [f, setF] = useState<'all' | 'testing' | 'released' | 'archived'>('all');
   const list = loops.filter(l => f === 'all' || l.status === f);
   return (
@@ -31,6 +31,7 @@ export function LoopsScreen({ navigation }: any) {
       <Header title={$t("app.screens.Loops.loop_lab", "Loop Lab")} sub={$t("app.screens.Loops.private_test_groups_real_people_only", "Private test groups · real people only")} right={<IconBtn name="plus" label={$t("app.screens.Loops.new_loop", "New Loop")} onPress={() => navigation.navigate('NewLoop')} />} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         {(['all', 'testing', 'released', 'archived'] as const).map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}
+        {battlesOn ? <Chip icon="bolt" label={$t("app.screens.Loops.loop_battles", "Loop Battles")} onPress={() => navigation.navigate('LoopBattles')} /> : null}
       </View>
       <View style={{ marginTop: S.lg, gap: 12 }}>
         {list.map(l => {

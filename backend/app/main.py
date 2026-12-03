@@ -697,7 +697,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
-    p.hidden = True; db.commit(); return {"ok": True}
+    p.hidden = True; from .loop_battles import forget_post; forget_post(db, p.id); db.commit(); return {"ok": True}
 STD_REACTIONS = ("heart", "fire", "laugh", "touch", "clap", "boom")
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")
@@ -1084,6 +1084,7 @@ from . import routes_books; app.include_router(routes_books.router)  # payout se
 from . import routes_recon; app.include_router(routes_recon.router)  # payments reconciliation + refunds
 from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach one-press emergency stop (ads + promotions + campaign sends)
 from . import recon_exceptions; app.include_router(recon_exceptions.router)  # reconciliation exceptions inbox (assign / note / resolve)
+from . import loop_battles; app.include_router(loop_battles.router)  # Loop Battles (A/L3), features.loopBattles OFF
 from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
 from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes

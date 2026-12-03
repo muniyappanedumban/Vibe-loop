@@ -74,6 +74,6 @@ export function GameLudo() {
       </View>
     </View>
     {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Ludo.play_again", "Play again")} onPress={() => restart(four)} style={{ marginTop: S.md }} /> : null}
-    <Celebrate show={party} emoji={['🎲', '🏆', '✨', '🎉']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }
