@@ -3,6 +3,7 @@
 // navigate to app screens or open https links. Without a layout (or with features.blueprint off) the built-in screen
 // shows. The last good layout per screen is cached so a bad network or a failed fetch never blanks a screen.
 import { t as $t } from '../lib/config';
+import { clipSource, showUrl } from '../lib/showUrl';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, Pressable, ActivityIndicator, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -47,7 +48,7 @@ export function useBlueprint(screen: string): Layout | null {
 // minAppVersion: an older build keeps its built-in screen (server also filters on ?appVersion=).
 const verOk = (min?: string) => { if (!min) return true; const a = APP_VERSION.split('.').map(Number), b = min.split('.').map(Number);
   for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); } return true; };
-const abs = (u?: string | null) => (u ? (u.startsWith('/') ? useSession.getState().apiUrl + u : u) : undefined);
+const abs = (u?: string | null) => showUrl(u) ?? undefined;
 
 function act(a: Action | undefined, navigation: any) {
   if (!a) return undefined;
@@ -133,13 +134,13 @@ function GridB({ source, columns = 2, navigation }: any) {
 }
 function VideoB({ src, caption, autoplay }: any) {
   const uri = media(src);
-  const player = useVideoPlayer(uri ?? null, pl => { pl.muted = true; pl.loop = true; if (autoplay) pl.play(); });
+  const player = useVideoPlayer(clipSource(uri ?? null), pl => { pl.muted = true; pl.loop = true; if (autoplay) pl.play(); });
   if (!uri) return null;
   return <View style={{ marginBottom: 10 }}><VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 420, borderRadius: 14 }} nativeControls />{caption ? <Text style={T.small}>{caption}</Text> : null}</View>;
 }
 function AudioB({ src, title }: any) {
   const uri = media(src);
-  const player = useAudioPlayer(uri ?? null);
+  const player = useAudioPlayer(clipSource(uri ?? null));
   const [on, setOn] = useState(false);
   if (!uri) return null;
   return <Card style={{ marginBottom: 8 }} onPress={() => { on ? player.pause() : player.play(); setOn(!on); }}><Row icon={on ? 'pause' as any : 'play' as any} title={title || 'Audio'} sub={on ? 'Playing' : 'Tap to play'} /></Card>;

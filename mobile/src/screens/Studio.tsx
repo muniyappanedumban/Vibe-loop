@@ -1,4 +1,5 @@
 import { confirm } from '../lib/dialog';
+import { showUrl } from '../lib/showUrl';
 import { VoicePick, stopText } from '../components/VoiceFx';
 import { voiceOf, voiceStop, waitsForVoice } from '../lib/voiceFx';
 import { colourName } from '../lib/colourName';
@@ -59,7 +60,8 @@ import { useSoundPick } from '../store/useSoundPick';
 import { ProductTagPicker } from '../components/ProductTags';
 
 const BGS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#0E1838', '#FFC23D'];
-export const mediaUri = (u?: string | null) => (u ? (u.startsWith('/media/') ? useSession.getState().apiUrl + u : u) : null);
+/** For SHOWING a file (lib/showUrl): never for what is saved or sent. */
+export const mediaUri = (u?: string | null) => showUrl(u);
 
 // Photos AND videos go through the resumable /uploads flow (chunked, up to 1 GB, resumes after drops).
 async function upload(localUri: string, mime = 'image/jpeg', onProgress?: (p: number) => void) {

@@ -1,6 +1,7 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
 import type { Place } from '../lib/nearScreen';
+import { clipSource } from '../lib/showUrl';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, AppState, ViewStyle } from 'react-native';
@@ -73,9 +74,9 @@ function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fi
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
   const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
-  const player = useVideoPlayer(uri, p => { p.loop = !tr && !onEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
   // Switch to the HLS stream (or another rung) once known, keeping the play position.
-  useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(src); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
+  useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(clipSource(src)); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
   // With the bar: the place is set again once the new source can play (set right after replace() it can be lost).
   useEffect(() => { if (!seek) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status !== 'readyToPlay') return; const at = link.current.ready(player.duration, player.currentTime, Date.now(), speedNow.current); if (at !== null) try { player.currentTime = at; } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, seek]);
   const cb = React.useRef({ onReady, onError, ready: false }); cb.current.onReady = onReady; cb.current.onError = onError;

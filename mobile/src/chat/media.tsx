@@ -1,13 +1,13 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
 import { picture } from '../lib/picture';
+import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
 import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions } from 'react-native';
 import { Icon } from '../components/Icon';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useSession } from '../lib/api';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
 import { useCovered } from '../components/VaultGate';
@@ -22,14 +22,14 @@ import { MediaViewer as SharedViewer, useViewerOn } from '../components/MediaVie
 export { MAX_VIDEO_SEC, pickMedia } from '../lib/media';
 export type { PickedMedia } from '../lib/media';
 
-export const absUrl = (u?: string | null) => (!u ? '' : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+export const absUrl = (u?: string | null) => showUrl(u) ?? '';   // for showing only
 
 export const isMediaAtt = (att?: { kind?: string; mime?: string } | null) => !!att && (att.kind === 'image' || att.kind === 'video' || /^(image|video)\//.test(att.mime ?? ''));
 export const mediaKind = (att: { kind?: string; mime?: string }) => (att.kind === 'video' || (att.mime ?? '').startsWith('video/') ? 'video' : 'image');
 
 function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: () => void }) {
   const err = React.useRef(onError); err.current = onError;
-  const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; try { p.bufferOptions = { preferredForwardBufferDuration: 3 }; } catch {} });  // first frame only; plays fullscreen on tap
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = true; try { p.bufferOptions = { preferredForwardBufferDuration: 3 }; } catch {} });  // first frame only; plays fullscreen on tap
   React.useEffect(() => { let sub: any; try { sub = player.addListener('statusChange', (e: any) => { if (e?.status === 'error') err.current?.(); }); if (player.status === 'error') err.current?.(); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   return <VideoView player={player} style={{ width: '100%', height: h }} contentFit="cover" nativeControls={false} />;
 }
@@ -68,7 +68,7 @@ const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)
 type ViewMedia = { uri: string; kind: 'image' | 'video'; caption?: string; edit?: { trimStart?: number; trimEnd?: number; speed?: number } | null; photoEdit?: any };
 function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
   const tr = trimOf(edit);
-  const player = useVideoPlayer(uri, p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; if (tr?.a) p.currentTime = tr.a; });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; if (tr?.a) p.currentTime = tr.a; });
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   // the author's trim holds here too: seeking past it or looping goes back to the trimmed start
   React.useEffect(() => {
@@ -121,7 +121,7 @@ export function useMediaViewer(theme: 'hush' | 'glow' = 'hush') {
 
 /** Autoplaying full-bleed video for Mood viewing (sound on, loops). */
 export function MoodVideo({ uri, h }: { uri: string; h: number }) {
-  const player = useVideoPlayer(absUrl(uri), p => { p.loop = true; });
+  const player = useVideoPlayer(clipSource(absUrl(uri)), p => { p.loop = true; });
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   return <VideoView player={player} style={{ width: '100%', height: h, borderRadius: 22 }} contentFit="contain" nativeControls={false} />;
 }
