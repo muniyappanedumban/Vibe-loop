@@ -40,6 +40,16 @@ def test_checked_like_the_caption(client, riya, on, monkeypatch):
     client.patch(f"/posts/{p['id']}", headers=riya, json={"text": "new words"})
     assert seen == ["hi a red boat", "a blue boat", "new words"]
 
+def test_words_sent_back_unchanged_are_not_checked_again(client, riya, on, monkeypatch):
+    """An app sends the whole post when only the place changes: a caption older than a rule brings no refusal and no warning."""
+    from app import safety_rules
+    p, (a,) = post(client, riya, "a red boat")
+    def refuse(*x, **k): raise safety_rules.HTTPException(403, "a rule matches")
+    monkeypatch.setattr(safety_rules, "check", refuse)
+    r = client.patch(f"/posts/{p['id']}", headers=riya, json={"text": " hi ", "place": "Chennai", "media": [{"url": a, "alt": "a  red boat"}]}); assert r.status_code == 200 and r.json()["place"] == "Chennai", r.text
+    assert client.patch(f"/posts/{p['id']}", headers=riya, json={"text": "hi there"}).status_code == 403
+    assert client.patch(f"/posts/{p['id']}", headers=riya, json={"media": [{"url": a, "alt": "other"}]}).status_code == 403
+
 def test_erased_with_the_post(client, riya, on):
     p, _ = post(client, riya, "a red boat")
     with SessionLocal() as db: x = db.get(M.Post, p["id"]); erase_extra.posts(db, x.author_id); db.commit(); assert not db.get(M.Post, p["id"]).media

@@ -38,8 +38,9 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     from .security import audit
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
-    if words := f"{b.text or ''} {alt_words(db, u, b.media)}".strip():
-        from .safety_rules import check as _safety; _safety(db, u, "flicks" if p.kind == "motion" else "glow", words, [], "post")      # as a new post
+    said = (b.text or "").strip()      # only what is new: an old caption sent back with another place is nobody's fault today
+    if words := f"{said if said != (p.text or '').strip() else ''} {alt_words(db, u, b.media, p.media)}".strip():
+        from .safety_rules import check as _safety; _safety(db, u, "flicks" if p.kind in ("motion", "flick") else "glow", words, [], "post")      # as a new post
     if b.likesOff is not None or b.commentsOff is not None:
         from .realtime import feature
         if not feature(db, u, "postInteractionControls"): raise HTTPException(403, "Turning likes or comments off isn't available right now")

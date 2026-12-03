@@ -50,9 +50,10 @@ def alts_on(db: Session, u: M.User) -> bool:
     return feature(db, u, "imageAlt")
 
 
-def alt_words(db: Session, u: M.User, items) -> str:
-    """The descriptions in a request, for the text checks the caption gets."""
-    return " ".join(m.alt for m in items or [] if m.alt) if alts_on(db, u) else ""
+def alt_words(db: Session, u: M.User, items, old=None) -> str:
+    """The descriptions in a request that aren't already on that picture, for the text checks the caption gets."""
+    had = {m["url"]: m.get("alt") for m in old or [] if isinstance(m, dict) and m.get("url")}
+    return " ".join(a for m in items or [] if m.alt and (a := " ".join(m.alt.split())) and a != had.get(m.url)) if alts_on(db, u) else ""
 
 
 def with_alts(db: Session, u: M.User, media: list[dict] | None, items, old=None) -> list[dict] | None:
