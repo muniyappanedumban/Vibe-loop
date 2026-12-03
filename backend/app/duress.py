@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
 from . import models as M
+from .kvutil import kv_lock
 from .security import current_user, proved_within
 
 router = APIRouter()
@@ -94,9 +95,7 @@ def visible_notices(db: Session, uid: str, rows: list) -> list:
 
 def log(db: Session, uid: str, what: str):
     """Duress events never go to the admin audit list (vibeloop5 #3): a per-person KV log only the owner role may read."""
-    row = db.get(M.KV, ("duressL", uid)); v = list(((row.value or {}).get("events") if row else None) or [])[-49:] + [{"at": M.now_ms(), "what": what}]
-    if row: row.value = {"events": v}
-    else: db.add(M.KV(ns="duressL", key=uid, value={"events": v}))
+    row = kv_lock(db, "duressL", uid); row.value = {"events": [*(row.value.get("events") or [])[-49:], {"at": M.now_ms(), "what": what}]}
 
 
 def hidden_convs(db: Session, uid: str, sid: str | None = None) -> set[str]:
@@ -108,12 +107,13 @@ def hidden_convs(db: Session, uid: str, sid: str | None = None) -> set[str]:
 
 
 class PinIn(BaseModel):
-    pin: str = Field(pattern=r"^\d{4,8}$"); signOutOthers: bool = False
+    """Without a pin: only the choice is kept (the app's PINs stay on the phone)."""
+    pin: str | None = Field(default=None, pattern=r"^\d{4,8}$"); signOutOthers: bool = False
 
 
 class TryIn(BaseModel):
     """here: the phone checked the PIN itself (the app keeps its PINs on the phone and never sends them)."""
-    pin: str | None = Field(default=None, pattern=r"^\d{4,8}$"); here: bool = False; signOutOthers: bool = False
+    pin: str | None = Field(default=None, pattern=r"^\d{4,8}$"); here: bool = False
 
 
 def _on(db, u):
@@ -126,6 +126,9 @@ def set_pin(b: PinIn, authorization: str = Header(default=""), u: M.User = Depen
     _on(db, u)
     if decoy(db): return {"ok": True}                 # from a decoy session: answered as if done, nothing changes
     if not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to set this PIN")
+    if b.pin is None:
+        row = kv_lock(db, NS, u.id); row.value = {**row.value, "signOutOthers": b.signOutOthers}
+        log(db, u.id, "sign-out-others " + ("on" if b.signOutOthers else "off")); db.commit(); return {"ok": True}
     salt = os.urandom(16); v = {"salt": salt.hex(), "hash": _hash(b.pin, salt).hex(), "signOutOthers": b.signOutOthers, "at": M.now_ms()}
     row = db.get(M.KV, (NS, u.id))
     if row: row.value = v
@@ -142,12 +145,13 @@ def clear_pin(authorization: str = Header(default=""), u: M.User = Depends(curre
     log(db, u.id, "clear"); db.commit(); return {"ok": True}
 
 
-def _here(db: Session, u: M.User, out: bool) -> dict:
-    """This session asks to be a decoy one. It can only lose sight of chats by it, so no PIN is needed."""
+def _here(db: Session, u: M.User) -> dict:
+    """This session asks to be a decoy one. It can only lose sight of chats by it, so no PIN is needed. The others are signed out only if the person
+    chose that beforehand, with a fresh sign-in (PUT /me/duress-pin): a copied sign-in must not be able to do it."""
     sid = sid_of(db)
     if not sid: raise HTTPException(409, "Sign in again")      # never "ok" when nothing is hidden
-    if not db.get(M.KV, (NS_S, sid)): db.add(M.KV(ns=NS_S, key=sid, value={"at": M.now_ms()}))
-    if out: _sign_out(db, u.id, sid)
+    kv_lock(db, NS_S, sid, {"at": M.now_ms()})                 # two requests at once: both fine
+    if (r := db.get(M.KV, (NS, u.id))) and (r.value or {}).get("signOutOthers"): _sign_out(db, u.id, sid)
     log(db, u.id, "enter"); db.commit()
     from .realtime import hub
     hub.rehide(u.id, sid); return {"ok": True}
@@ -155,18 +159,18 @@ def _here(db: Session, u: M.User, out: bool) -> dict:
 
 def _sign_out(db: Session, uid: str, sid: str):
     """The other sessions end, at most once an hour. The one revoke path; never this session, never the password."""
-    row = db.get(M.KV, (NS, uid)); v = (row.value or {}) if row else {}; now = M.now_ms()
-    if now - int(v.get("outAt") or 0) < SIGN_OUT_EVERY_MS: return
+    row = kv_lock(db, NS, uid); now = M.now_ms()
+    if now - int(row.value.get("outAt") or 0) < SIGN_OUT_EVERY_MS: return
     from .session_end import end
-    end(db, uid, keep=sid, tell=False)
-    if row: row.value = {**v, "outAt": now}
-    else: db.add(M.KV(ns=NS, key=uid, value={"outAt": now}))
+    from .routes_sealed import forget_device
+    for x in end(db, uid, keep=sid, tell=False): forget_device(db, uid, x)
+    row.value = {**row.value, "outAt": now}
 
 
 @router.post("/me/duress")
 def enter(b: TryIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Called by the app's lock screen with the PIN that was typed. The answer is the same whatever happens."""
-    if b.here: return _here(db, u, b.signOutOthers)      # also while the feature is OFF: it only takes away, and the phone waits for it
+    if b.here: return _here(db, u)      # also while the feature is OFF: it only takes away, and the phone waits for it
     _on(db, u)
     if not b.pin: raise HTTPException(422, "Type a PIN")
     from .ratelimit import enforce, client_ip

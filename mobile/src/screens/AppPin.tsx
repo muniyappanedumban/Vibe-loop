@@ -15,7 +15,7 @@ export function AppPin({ navigation }: any) {
   const [cur, setCur] = useState(''); const [pin, setPin] = useState(''); const [again, setAgain] = useState(''); const [second, setSecond] = useState(''); const [out, setOut] = useState(false); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<string | null>, ok: string) => {
     if (busy) return; setBusy(true);
-    try { const no = await fn(); if (no) show(no, 'err'); else { show(ok); navigation.goBack(); } } catch { show("Couldn't save. Nothing was changed.", 'err'); } finally { setBusy(false); setCur(''); }
+    try { const no = await fn(); if (no) show(no, 'err'); else { show(ok); navigation.goBack(); } } catch (e: any) { show(e?.status === 403 ? 'To choose this for your other devices, sign out and in again, then set your PIN within 10 minutes.' : "Couldn't save. Nothing was changed.", 'err'); } finally { setBusy(false); setCur(''); }
   };
   const set = () => run(async () => {
     const no = pinProblem(pin, again, second); if (no) return no;

@@ -14,11 +14,11 @@ import { changed, lockedIn, readPins, waitsFor, which, type As, type Pins } from
 
 const PINS = 'vl.appPin', TRIES = 'vl.appPin.tries', HOLD = 'vl.appPin.hold'; const web = Platform.OS === 'web';
 export const useAppPin = create<{ ready: boolean; pins: Pins | null }>(() => ({ ready: web, pins: null }));
-let held: string[] = [], signOut = false, at = 0, tries: Tries = NONE;
-const saveHold = () => (held.length ? SecureStore.setItemAsync(HOLD, JSON.stringify({ held, signOut })) : SecureStore.deleteItemAsync(HOLD));
+let held: string[] = [], at = 0, tries: Tries = NONE;
+const saveHold = () => (held.length ? SecureStore.setItemAsync(HOLD, JSON.stringify({ held })) : SecureStore.deleteItemAsync(HOLD));
 const read = web ? Promise.resolve() : (async () => {
   const [p, t, h] = await Promise.all([PINS, TRIES, HOLD].map(k => SecureStore.getItemAsync(k)));
-  try { const v = JSON.parse(h ?? 'null'); held = v?.held ?? []; signOut = !!v?.signOut; } catch { held = useSession.getState().accounts.map(a => a.id); }
+  try { const v = JSON.parse(h ?? 'null'); held = v?.held ?? []; } catch { held = useSession.getState().accounts.map(a => a.id); }
   tries = t === null ? NONE : readTries(JSON.parse(t)); at = performance.now(); useAppPin.setState({ ready: true, pins: readPins(p) });
 })().catch(() => useAppPin.setState({ ready: true }));
 
@@ -26,8 +26,8 @@ const sending = new Map<string, Promise<void>>();   // by account: one account's
 cover.holds = id => !useAppPin.getState().ready || (!!id && held.includes(id));
 cover.clear = async id => {
   await read; if (!id || !held.includes(id)) return;
-  let p = sending.get(id); if (!p) { p = call('POST', '/me/duress', { here: true, signOutOthers: signOut }).then(() => letGo(id)).finally(() => { sending.delete(id); }); sending.set(id, p); }
-  await p.catch(() => { throw new ApiError(0, "Can't reach the server right now. Try again in a moment."); });
+  let p = sending.get(id); if (!p) { p = call('POST', '/me/duress', { here: true }).then(() => letGo(id)).finally(() => { sending.delete(id); }); sending.set(id, p); }
+  await p.catch(e => { if (e?.status === 409) throw e; throw new ApiError(0, "Can't reach the server right now. Try again in a moment."); });
 };
 async function letGo(id?: string) { held = id ? held.filter(x => x !== id) : []; await saveHold(); }
 /** A full sign-in is a new session: it shows everything again. */
@@ -45,7 +45,8 @@ export async function check(pin: string): Promise<{ as: As } | { error: string }
   now(); tries = { ...before, run: tries.run }; await saveTries(); return { as };
 }
 export async function save(old: As, pin: string, second: string, out: boolean) {
-  const was = useAppPin.getState().pins; const k = old === 'second' && was ? was : { salt: encodeBase64(nacl.randomBytes(16)), rounds: await require('../chat/vault').rounds() };
+  const was = useAppPin.getState().pins; out = out && !!second;
+  if (out || was?.signOut) await call('PUT', '/me/duress-pin', { signOutOthers: out });   // only this choice is kept on the server, and it needs a sign-in of the last 10 minutes const k = old === 'second' && was ? was : { salt: encodeBase64(nacl.randomBytes(16)), rounds: await require('../chat/vault').rounds() };
   const n = changed(was, old, { salt: k.salt, rounds: k.rounds, pin: await hash(pin, k), ...(second ? { second: await hash(second, k), signOut: out } : {}) });
   await SecureStore.setItemAsync(PINS, JSON.stringify(n)); useAppPin.setState({ pins: n });
 }
@@ -54,7 +55,7 @@ export async function remove() { await SecureStore.deleteItemAsync(PINS); await 
 /** Before the lock opens. */
 export async function opened(as: As) {
   if (as === 'own') { if (held.length) await letGo(); return; }
-  const ids = useSession.getState().accounts.map(a => a.id); held = ids; signOut = !!useAppPin.getState().pins?.signOut; await saveHold(); cover.no++;   // answers still on their way count no more
+  const ids = useSession.getState().accounts.map(a => a.id); held = ids; await saveHold(); cover.no++;   // answers still on their way count no more
   const { chat, useChat, cacheKey } = require('../chat/useChat'); const { useOutbox, discard } = require('./outbox');
   const saved: (string | null)[] = []; for (const id of ids) saved.push(await AsyncStorage.getItem(cacheKey(id)));
   const locked = [...saved.flatMap(lockedIn), ...useChat.getState().convs.filter((c: any) => c.locked).map((c: any) => c.id)];
