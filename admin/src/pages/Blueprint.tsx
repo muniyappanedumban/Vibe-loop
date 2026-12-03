@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { BlueprintEditor } from './BlueprintEditor';
 
 type Layout = { id: string; screen: string; platform: 'hush' | 'glow'; version: number; status: string; spec: unknown; note: string;
   rolloutPct: number; rolloutUsers: string[]; publishAt: number | null; createdBy: string; publishedBy: string | null; at: number };
@@ -59,9 +60,9 @@ export function Blueprint() {
       </Card>
       <Card title="New version">
         {msg ? <p className="small" role="status">{msg}</p> : null}
-        <textarea aria-label="Layout JSON" rows={14} spellCheck={false} style={{ fontFamily: 'monospace' }} value={spec} onChange={e => setSpec(e.target.value)} />
+        <BlueprintEditor spec={spec} onChange={setSpec} platform={platform} />
         <input placeholder="What changed (optional)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
-        <p className="small">Components: text, image, video, audio, header, banner, card, buttons, iconButton, fab, profileCard, contentCard, storyCard, reelCard, adCard / businessCard / jobCard (Glow only), feed, carousel, grid, list, searchBar, filters, tabs, footer, bottomSheet, dialog, toast, badge, progress, leadForm, expandable, helpWidget, empty, loading, skeleton, error, offline, spacer, divider. Screen keys: title, description, theme, access, errors, minAppVersion. Buttons only open an app screen or an https link.</p>
+        <details><summary className="small">As text (also title, description, theme, access, errors, minAppVersion)</summary><textarea aria-label="Layout JSON" rows={14} spellCheck={false} style={{ fontFamily: 'monospace' }} value={spec} onChange={e => setSpec(e.target.value)} /></details>
         <PhonePreview spec={spec} platform={platform} />
         <div className="row">
           <button className="btn sm ghost" disabled={!okScreen} onClick={() => go(async () => { await api('/admin/blueprint/validate', { method: 'POST', body: body() }); return 'Layout is valid'; })}>Check</button>

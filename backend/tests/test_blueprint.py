@@ -155,3 +155,10 @@ def test_testers_lkg_emergency_rollback_and_promotion(client, admin, riya):
     bad = {**ex, "spec": {"sections": [{"id": "a", "component": "webview", "props": {}}]}}
     assert client.post("/admin/blueprint/import", json=bad, headers=admin).status_code == 400
     assert client.post("/admin/blueprint/import", json={**ex, "platform": "hush", "spec": {"sections": [{"id": "a", "component": "adCard", "props": {"slot": "feed"}}]}}, headers=admin).status_code == 400
+
+
+def test_the_editor_gets_every_block(client, admin, riya):
+    from app.routes_blueprint import COMPONENTS
+    r = client.get("/admin/blueprint/components", headers=admin).json()
+    assert set(r) == set(COMPONENTS) and r["adCard"]["glowOnly"] and r["spacer"]["props"]["size"] == {"type": "int", "required": True, "extra": [4, 64]}
+    assert client.get("/admin/blueprint/components", headers=riya).status_code == 403
