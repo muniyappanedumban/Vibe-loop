@@ -72,7 +72,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=two, json={}).json()["status"] == "executed"
     assert client.post("/admin/prices/rollback", headers=admin, json={"version": 1}).status_code == 202
     assert client.put("/admin/legal", json={"businessName": "Gate Calls Pvt Ltd"}, headers=admin).status_code == 202   # R111a: the registered name always waits for a second person
-    U("/admin/money/methods", {"card": False}); U("/admin/money/methods", {"card": True})      # wider: the owner alone while approvals are off
+    U("/admin/money/methods", {"card": False}); assert client.put("/admin/money/methods", json={"card": True}, headers=admin).status_code == 202      # wider; approvals are still on here: switching them off waits for a second person too
     from app import config; from app.cache import cache; from app.config_resolver import BASE
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "wallet", True); cache.clear()
     r = client.post("/admin/wallet/usr_riya/adjust", headers=admin, json={"kind": "credit", "amount": 501, "reason": "gate calls", "idemKey": "gate-calls-wallet"}); cache.clear()
