@@ -366,7 +366,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
-            if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
+            if t.provider != "expo" and not _retrying: db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
         if expo:
             from .routes_integrations import get_config
             cfg = get_config(db, "expo") or {}
