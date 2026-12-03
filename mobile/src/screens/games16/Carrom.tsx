@@ -10,13 +10,14 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { GameOpponent } from '../../components/GameOpponent';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { useMatch } from '../../lib/useMatch';
-import { carromFrom, replay, POCKETS, type CarromServer, carromNew, moveStriker, shoot, step, settle, moving, playOut, BASE, WALL, POCKET, type Carrom, type Disc } from '../../lib/games16/carrom';
+import { carromFrom, replay, POCKETS, type CarromServer, carromNew, carromBest, placeStriker, moveStriker, shoot, step, settle, moving, playOut, BASE, WALL, POCKET, type Carrom, type Disc } from '../../lib/games16/carrom';
 
 const WOOD = '#E9C48A', WOOD2 = '#D9A75F', FRAME = '#6B3E1F';
 const FILL: Record<Disc['kind'], string> = { white: '#FFF8EC', black: '#2B2B2B', queen: '#D7263D', striker: '#3E63DD' };
@@ -26,7 +27,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
   const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
   const { g, msg, busy: sending, load, send } = useMatch<CarromServer>(matchId, navigation); const v = g?.state?.players ? g.state : null;
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_carrom === true);
-  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You'; const names = v ? v.players.map(id => (id === myId ? myName : other)) : [myName, 'Friend'];
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You'; const [vs, setVs] = useState(false); const names = v ? v.players.map(id => (id === myId ? myName : other)) : [myName, vs ? 'Computer' : 'Friend'];
   const turned = !!v && v.players[1] === myId; const flip = useRef(1); flip.current = turned ? -1 : 1;   // my own line is always at the bottom
   const { width } = useWindowDimensions(); const size = Math.min(width - 32, 380);
   const [s, setS] = useState<Carrom>(carromNew); const [angle, setAngle] = useState(-Math.PI / 2); const [power, setPower] = useState(0.6); const [party, setParty] = useState(false);
@@ -52,15 +53,22 @@ export function GameCarrom({ route, navigation }: any = {}) {
     const end = () => { setS(now); if (fresh && v.result?.winner && v.result.winner === myId) setParty(true); };
     if (one && l && before && !rm) run(replay(before, v.players.indexOf(l.by) as 0 | 1, l), end); else end();
   }, [g?.version]);
+  const bot = vs && !matchId && s.turn === 1 && s.winner == null; const turnOf = useRef(async (_live: () => boolean) => {});   // the computer plays black
+  useEffect(() => { if (!on || !bot || busy) return; let live = true; const h = setTimeout(() => { void turnOf.current(() => live); }, 600); return () => { live = false; clearTimeout(h); }; }, [on, bot, busy, s]);
   if (!on) return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><Text style={T.small}>{$t("app.screens.games16.Carrom.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   if (matchId && !v) return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><Text style={T.small}>{msg ?? (g ? 'Waiting for the other player.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Carrom.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const mine = !matchId || (g?.status === 'open' && v?.turn === myId && !sending); const over = s.winner != null || (!!matchId && g?.status !== 'open');
   const fire = () => {
     const shot = shoot(s, angle, power); if (shot === s) return;
     if (matchId) { if (mine) send({ x: striker.x, angle, power }); return; }
-    if (rm) { const end = playOut(shot); setS(end); if (end.winner != null) setParty(true); return; }
-    run(shot, st => { const end = settle(st, fell.current); setS(end); if (end.winner != null) setParty(true); });
+    play(shot);
   };
+  const play = (shot: Carrom) => {
+    const done = (end: Carrom) => { setS(end); if (end.winner != null && (!vs || end.winner === 0)) setParty(true); };
+    if (rm) done(playOut(shot)); else run(shot, st => done(settle(st, fell.current)));
+  };
+  turnOf.current = async live => { const b = await carromBest(s, () => new Promise(r => setTimeout(() => r(live()), 0))); if (b && live()) play(shoot(placeStriker(s, b.x), b.angle + (Math.random() - 0.5) * 0.02, b.power)); };   // a hand that shakes a little, like anybody's
+  const restart = () => { if (raf.current != null) cancelAnimationFrame(raf.current); raf.current = null; setS(carromNew()); setParty(false); };
   const L = size; const aimLen = 0.12 + power * 0.25;
   return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><View testID="game-carrom">
     {!matchId && navigation ? <FindPlayer game="carrom" navigation={navigation} /> : null}
@@ -68,6 +76,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? '#D9A75F' : C.line, backgroundColor: s.turn === i ? '#FFF3DC' : C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: FILL[i ? 'black' : 'white'], borderWidth: 2, borderColor: '#999' }} /><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityLabel={s.queenBy === i ? `${n}, has the queen` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{s.score[i]} {$t("app.screens.games16.Carrom.of_9", "of 9")}{s.queenBy === i ? <> · <Icon name="star" size={12} color="#B7791F" /></> : null}</Text></View></View>)}</View>
+    {matchId ? null : <GameOpponent computer={vs} onChange={x => { setVs(x); restart(); }} />}
     <View testID="game-carrom-board" style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden', transform: [{ rotate: turned ? '180deg' : '0deg' }] }} {...pan.panHandlers}>
       <Svg width={L} height={L} viewBox="0 0 1 1">
         <Defs><RadialGradient id="wd" cx="0.5" cy="0.5" r="0.7"><Stop offset="0" stopColor={WOOD} /><Stop offset="1" stopColor={WOOD2} /></RadialGradient>
@@ -79,13 +88,13 @@ export function GameCarrom({ route, navigation }: any = {}) {
         {[0.14, 0.86].map((x, i) => <G key={`s${i}`}><Line x1={x - 0.035} y1={0.2} x2={x - 0.035} y2={0.8} stroke="#7A4A22" strokeWidth={0.004} /><Line x1={x + 0.035} y1={0.2} x2={x + 0.035} y2={0.8} stroke="#7A4A22" strokeWidth={0.004} /></G>)}
         <Circle cx={0.5} cy={0.5} r={0.16} fill="none" stroke="#7A4A22" strokeWidth={0.004} /><Circle cx={0.5} cy={0.5} r={0.04} fill="none" stroke="#C0392B" strokeWidth={0.005} />
         {Array.from({ length: 8 }, (_, i) => { const a = (Math.PI / 4) * i; return <Path key={`p${i}`} d={`M0.5,0.5 Q${0.5 + Math.cos(a + 0.3) * 0.08},${0.5 + Math.sin(a + 0.3) * 0.08} ${0.5 + Math.cos(a) * 0.15},${0.5 + Math.sin(a) * 0.15} Q${0.5 + Math.cos(a - 0.3) * 0.08},${0.5 + Math.sin(a - 0.3) * 0.08} 0.5,0.5`} fill="#C0392B" opacity={0.18} />; })}
-        {!busy && !over && mine ? <Line x1={striker.x} y1={striker.y} x2={striker.x + Math.cos(angle) * aimLen} y2={striker.y + Math.sin(angle) * aimLen} stroke="#fff" strokeWidth={0.006} strokeDasharray="0.015 0.01" /> : null}
+        {!busy && !over && mine && !bot ? <Line x1={striker.x} y1={striker.y} x2={striker.x + Math.cos(angle) * aimLen} y2={striker.y + Math.sin(angle) * aimLen} stroke="#fff" strokeWidth={0.006} strokeDasharray="0.015 0.01" /> : null}
         {s.discs.filter(d => !d.in).map(d => <G key={d.id}><Circle cx={d.x + 0.004} cy={d.y + 0.006} r={d.r} fill="#0004" /><Circle cx={d.x} cy={d.y} r={d.r} fill={FILL[d.kind]} stroke={d.kind === 'white' ? '#C9B48F' : '#0006'} strokeWidth={0.003} />
           <Circle cx={d.x} cy={d.y} r={d.r * 0.62} fill="none" stroke={d.kind === 'black' ? '#555' : d.kind === 'white' ? '#D8C39C' : '#ffffff88'} strokeWidth={0.003} />{d.kind === 'striker' ? <Circle cx={d.x} cy={d.y} r={d.r * 0.25} fill="#fff" opacity={0.8} /> : null}</G>)}
       </Svg>
     </View>
-    <Fx on={moPocket} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moQueen && s.queenBy != null} kind="stamp" changesOnly trigger={s.queenBy}><Fx on={moFoul} kind="wobble" changesOnly trigger={s.fouls[0] + s.fouls[1]}><Fx on={moTurn} kind="slide" changesOnly trigger={s.turn}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? `${names[s.winner]} wins!` : busy ? '…' : over ? 'This game is over.' : !mine ? `${s.msg ? `${s.msg} ` : ''}Waiting for ${names[s.turn]}.` : s.msg || `${names[s.turn]}: drag back from the board to aim, or use the buttons.`}</Text></Fx></Fx></Fx></Fx></Fx>
-    {!busy && !over && mine ? <>
+    <Fx on={moPocket} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moQueen && s.queenBy != null} kind="stamp" changesOnly trigger={s.queenBy}><Fx on={moFoul} kind="wobble" changesOnly trigger={s.fouls[0] + s.fouls[1]}><Fx on={moTurn} kind="slide" changesOnly trigger={s.turn}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? `${names[s.winner]} wins!` : busy ? '…' : over ? 'This game is over.' : !mine || bot ? `${s.msg ? `${s.msg} ` : ''}Waiting for ${names[s.turn]}.` : s.msg || `${names[s.turn]}: drag back from the board to aim, or use the buttons.`}</Text></Fx></Fx></Fx></Fx></Fx>
+    {!busy && !over && mine && !bot ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.sm }}>
         <Chip label="← Move" onPress={() => setS(moveStriker(s, flip.current > 0 ? -1 : 1))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move →")} onPress={() => setS(moveStriker(s, flip.current > 0 ? 1 : -1))} />
         <Chip label="↺ Aim" onPress={() => setAngle(a => a - 0.08)} /><Chip label={$t("app.screens.games16.Carrom.aim", "Aim ↻")} onPress={() => setAngle(a => a + 0.08)} />
@@ -94,7 +103,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
       <Btn title={$t("app.screens.games16.Carrom.shoot", "Shoot")} onPress={fire} style={{ marginTop: S.sm }} />
     </> : null}
     {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}
-    {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.games16.Carrom.play_again", "Play again")} onPress={() => { setS(carromNew()); setParty(false); }} style={{ marginTop: S.md }} /> : null}
+    {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.games16.Carrom.play_again", "Play again")} onPress={restart} style={{ marginTop: S.md }} /> : null}
     <GameSound cues={[['point', s.score[0] + s.score[1]], ['out', s.fouls[0] + s.fouls[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;

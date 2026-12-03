@@ -21,7 +21,7 @@ from .config_resolver import BASE
 from .security import current_user
 
 router = APIRouter()
-BASE["features"].setdefault("chatGames", False); BASE["features"].setdefault("gameSounds", False)
+BASE["features"].setdefault("chatGames", False); BASE["features"].setdefault("gameSounds", False); BASE["features"].setdefault("gameComputer", False)
 # R51: the 30-game registry. ONE list: app/data/games30.json is a copy of the app's mobile/src/lib/games30.json (a test keeps them equal).
 import json as _json, os as _os, hashlib as _hl
 REGISTRY: list[dict] = _json.load(open(_os.path.join(_os.path.dirname(__file__), "data", "games30.json"), encoding="utf-8"))
