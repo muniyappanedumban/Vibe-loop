@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .db import get_db
@@ -543,18 +543,17 @@ def put_countries(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session =
 @router.get("/admin/money/income")
 def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Real paid orders only (verified webhooks). Demo data is never counted."""
-    paid = db.scalars(select(M.Order).where(M.Order.status == "paid", ~M.Order.note.startswith("demo")).order_by(M.Order.paid_at)).all()  # v5: labelled demo orders never count
-    by_day: dict[str, dict] = {}
-    import datetime as dt
-    for o in paid:
-        d = dt.datetime.fromtimestamp((o.paid_at or o.at) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+    by_day: dict[str, dict] = {}; O = M.Order; n = 0; tot = dict.fromkeys(("fees", "subs", "store", "tips"), 0)
+    day = text("to_char(to_timestamp(coalesce(nullif(orders.paid_at, 0), orders.at) / 1000) AT TIME ZONE 'UTC', 'YYYY-MM-DD')")      # added up in the database: never every order in memory
+    for d, kind, c, fee, amount in db.execute(select(day, O.kind, func.count(), func.sum(O.fee), func.sum(O.amount)).where(O.status == "paid", ~O.note.startswith("demo")).group_by(text("1"), O.kind).order_by(text("1"))):
+        fee, amount = int(fee or 0), int(amount or 0); n += c; tot["fees"] += fee
         x = by_day.setdefault(d, {"day": d, "fees": 0, "subs": 0, "store": 0, "tips": 0, "adTopups": 0, "orders": 0})
-        x["fees"] += o.fee; x["orders"] += 1
-        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(o.kind, "store")] += o.amount
-    tot = {"fees": sum(o.fee for o in paid), "subs": sum(o.amount for o in paid if o.kind == "subscription"),
-           "store": sum(o.amount for o in paid if o.kind == "product"), "tips": sum(o.amount for o in paid if o.kind == "tip"), "ads": ad_revenue(db)}
+        x["fees"] += fee; x["orders"] += c
+        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(kind, "store")] += amount
+        if k := {"subscription": "subs", "product": "store", "tip": "tips"}.get(kind): tot[k] += amount
+    tot["ads"] = ad_revenue(db)
     tot["platform"] = tot["fees"] + tot["subs"] + tot["ads"]
-    return {"currency": "INR", "paidOrders": len(paid), "totals": tot, "byDay": list(by_day.values()),
+    return {"currency": "INR", "paidOrders": n, "totals": tot, "byDay": list(by_day.values()),
             "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")))) or 0,
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,

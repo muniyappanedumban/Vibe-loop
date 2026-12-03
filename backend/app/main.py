@@ -54,7 +54,7 @@ def start_loops(stop):
     from .routes_schedule import schedule_loop    # scheduled posts go live (every 30 s)
     from .routes_risk import risk_loop            # fraud & risk scan (KV risk/settings scanEveryMin)
     from .routes_subs import subs_loop            # renewals, grace, expiry (KV money/subs advanceEverySec)
-    from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements, campaigns
+    from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
     from .routes_creator_tools import softlaunch_loop  # PRD-177: soft-launched Drops open to everyone on time
@@ -96,6 +96,7 @@ def start_loops(stop):
     from .addons.routes_addons_b8 import b8_loop; jobs.start("addons-b8", b8_loop, stop)       # "remind them": once, not once in every process
     from .addons.routes_addons_b15 import b15_loop; jobs.start("addons-b15", b15_loop, stop)   # wake-up calls, countdowns, old place notes
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
+    from .campaigns import loop as campaign_loop; jobs.start("campaigns", campaign_loop, stop, leader=False)  # ADMIN-7: every campaign's row is locked while a batch goes out
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
