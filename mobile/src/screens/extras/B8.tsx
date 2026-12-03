@@ -226,7 +226,7 @@ export function KindnessStreak() {
         right={<Tag label={`${p.streak} day${p.streak === 1 ? '' : 's'}`} />} onPress={() => open(p.user!.id)} />)}
       {!d.pairs.length ? <Empty text="No kind notes yet — start a streak above." /> : null}
     </Card></CollapsibleSection>}
-    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} title={`With ${hist.user?.name} · ${hist.streak}-day streak`}><Card>
+    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} own title={`With ${hist.user?.name} · ${hist.streak}-day streak`}><Card>
       {hist.notes.map(n => <Row key={n.id} icon={n.mine ? 'send' : 'heart'} title={n.text} sub={`${n.mine ? 'You' : n.from?.name} · ${n.day}`} />)}
       {!hist.notes.length ? <Empty text="No notes yet." /> : null}
     </Card></CollapsibleSection> : null}

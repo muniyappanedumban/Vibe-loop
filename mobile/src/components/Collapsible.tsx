@@ -13,11 +13,13 @@ import { useConfig } from '../lib/config';
 import { useReduceMotion } from '../lib/motion';
 import { ScrollHostCtx } from './ScrollHost';
 import { Icon } from './Icon';
+import { useLexLabel } from '../lib/lexicon';
 import { C, T } from '../theme/tokens';
 import { CC } from '../chat/theme';
 if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
-type P = { screen: string; id: string; index: number; title: string; summary?: string | number; hush?: boolean; children?: React.ReactNode };
-export function CollapsibleSection({ screen, id, index, title, summary, hush, children }: P) {
+type P = { screen: string; id: string; index: number; title: string; /** The title holds words people typed (a name, a place): shown as it is. */ own?: boolean; summary?: string | number; hush?: boolean; children?: React.ReactNode };
+export function CollapsibleSection({ screen, id, index, title: given, own, summary, hush, children }: P) {
+  const named = useLexLabel(given); const title = own ? given : named;   // the same name as the page it leads to
   const account = useSession(s => s.activeId); const m = useSectionsOpen(s => s.m); const set = useSectionsOpen(s => s.set); const see = useSectionsOpen(s => s.see);
   const cfg = useConfig(s => (s.cfg as any).sections as SectionCfg | undefined);
   const rm = useReduceMotion(); const host = React.useContext(ScrollHostCtx); const box = React.useRef<any>(null);
