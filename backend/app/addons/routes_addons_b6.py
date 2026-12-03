@@ -96,7 +96,7 @@ def circle(db: Session, c: M.Conv, u: M.User) -> dict:
     days = [(_today_date() - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
     rows = db.scalars(select(B6CheckIn).where(B6CheckIn.conv_id == c.id, B6CheckIn.day.in_(days))).all()
     by = {(r.user_id, r.day): r for r in rows}
-    members = [{"user": who(db, m), "strip": [{"day": d, "id": by[(m, d)].id if (m, d) in by else None, "mood": by[(m, d)].mood if (m, d) in by else None, "note": by[(m, d)].note if (m, d) in by else ""} for d in days]} for m in c.members]
+    members = [{"user": who(db, m), "strip": [{"day": d, "id": by[(m, d)].id if (m, d) in by and m != u.id else None, "mood": by[(m, d)].mood if (m, d) in by else None, "note": by[(m, d)].note if (m, d) in by else ""} for d in days]} for m in c.members]
     mine = by.get((u.id, today()))
     return {"prompt": "How are you today?", "day": today(), "days": days, "answered": bool(mine), "members": members,
             "todayCount": sum(1 for r in rows if r.day == today())}

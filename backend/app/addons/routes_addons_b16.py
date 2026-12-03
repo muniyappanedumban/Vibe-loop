@@ -369,7 +369,7 @@ def weather_board(db: Session, c: M.Conv, u: M.User) -> dict:
     return {"day": today(), "skies": [{"sky": s, "label": SKY_LABEL[s]} for s in SKIES], "forecast": fc, "forecastLabel": SKY_LABEL.get(fc) if fc else None,
             "counts": {s: sum(1 for r in now if r.sky == s) for s in SKIES}, "reported": len(now), "members": len(c.members),
             "mine": {"sky": by[u.id].sky, "note": by[u.id].note} if u.id in by else None,
-            "people": [{"user": who(db, m), "id": by[m].id if m in by else None, "sky": by[m].sky if m in by else None, "note": by[m].note if m in by else ""} for m in c.members],
+            "people": [{"user": who(db, m), "id": by[m].id if m in by and m != u.id else None, "sky": by[m].sky if m in by else None, "note": by[m].note if m in by else ""} for m in c.members],
             "week": [{"day": d, "forecast": forecast([r.sky for r in rows if r.day == d]), "reports": sum(1 for r in rows if r.day == d)} for d in days]}
 
 @router.get("/addons/b16/convs/{cid}/weather")
