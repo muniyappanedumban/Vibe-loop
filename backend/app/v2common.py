@@ -17,13 +17,14 @@ def bare_handle(raw: str) -> str: return (raw or "").strip().lstrip("@").lower()
 
 def stored_handle(raw: str) -> str: return "@" + bare_handle(raw)
 
+TAKEN = "That @ID is taken"
 def handle_problem(db: Session, raw: str, for_user: M.User | None = None) -> tuple[int, str] | None:
     """Validate a handle for registration/change. Returns (status, message) or None if OK."""
     h = bare_handle(raw)
     if not HANDLE_RE.match(h): return 400, "@ID must be 3–20 characters: a–z, 0–9, dot or underscore"
     kv = db.get(M.KV, ("reserved", h))
     if h in RESERVED or (kv and (kv.value or {}).get("on", True)): return 409, "That @ID is reserved"
-    if db.scalar(select(M.User.id).where(M.User.handle == "@" + h)): return 409, "That @ID is taken"
+    if db.scalar(select(M.User.id).where(M.User.handle == "@" + h)): return 409, TAKEN
     held = db.scalar(select(M.HandleChange).where(M.HandleChange.old == "@" + h, M.HandleChange.at > M.now_ms() - 30 * DAY))
     if held and (not for_user or held.user_id != for_user.id): return 409, "That @ID was recently released and is reserved for 30 days"
     return None

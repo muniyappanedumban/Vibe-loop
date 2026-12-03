@@ -1,10 +1,10 @@
 // Push notifications: registers this device with the server when the admin turns `push` on.
 // Android standalone builds need Firebase (FCM) credentials in the app config; without them we say so instead of failing silently.
-import { notify } from './dialog';
+import { confirm, notify } from './dialog';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { call } from './api';
-import { feature } from './config';
+import { feature, t as $t } from './config';
 import { landing, tapped } from './pushOpen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -17,6 +17,18 @@ export type PushState = { ok: boolean; message: string };
 const CHANNELS = [{ id: 'messages', name: 'Messages', high: true }, { id: 'calls', name: 'Calls', high: true }, { id: 'social', name: 'Glow activity' },
   { id: 'money', name: 'Earnings & payments' }, { id: 'location', name: 'Orbit Map' }, { id: 'account', name: 'Account & safety' }, { id: 'default', name: 'Other' }];
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true } as any) });
+/** The phone's own question can be asked once, so it never comes out of the blue: first our words say why (Get started, or once when the app is opened again later). */
+const ASKED = 'vibeloop.pushAsked';
+export const pushAnswered = (): void => { AsyncStorage.setItem(ASKED, '1').catch(() => {}); };
+async function mayAsk(): Promise<boolean> {
+  const p = await Notifications.getPermissionsAsync(); if (p.granted) return true;
+  const g = require('./guard'); const at = g.useRoute.getState().name;
+  if (!p.canAskAgain || g.quiet() || at === 'GetStarted' || await AsyncStorage.getItem(ASKED)) return false;
+  pushAnswered();
+  return confirm({ title: $t('app.lib.push.why_title', 'Get told when it matters?'), message: $t('app.lib.push.why', 'Messages and calls from people you know, replies to your Drops, and sign-in alerts. You choose each type in Settings.'), ok: $t('app.lib.push.allow', 'Allow notifications'), cancel: $t('app.lib.comfortSync.not_now', 'Not now') });
+}
+/** By itself, without anybody asking for it: only when the phone already allows it. */
+export async function registerPushQuietly(): Promise<void> { try { if (Platform.OS !== 'web' && (await Notifications.getPermissionsAsync()).granted) await registerPush(); } catch {} }
 export async function registerPush(): Promise<PushState> {
   if (!feature('push')) return { ok: false, message: 'Push is switched off by VibeLoop' };
   if (Platform.OS === 'web') return { ok: false, message: 'Push works in the mobile app' };
@@ -39,7 +51,8 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   if (Platform.OS === 'web') return;
   const { AppState } = require('react-native');
   const { useSession } = require('./api');
-  const tryReg = () => { if (!useSession.getState().token || Date.now() - lastOk < 6 * 3600_000) return; registerPush().then(r => { if (r.ok) lastOk = Date.now(); }).catch(() => {}); };
+  const tryReg = () => { if (!useSession.getState().token || Date.now() - lastOk < 6 * 3600_000) return; if (!feature('push')) return;
+    mayAsk().then(yes => (yes ? registerPush() : null)).then(r => { if (r?.ok) lastOk = Date.now(); }).catch(() => {}); };
   AppState.addEventListener('change', (s: string) => { if (s === 'active') tryReg(); });
   setTimeout(tryReg, 4000);
   // Tap on a notification → open the screen it points to (data.route / data.params from the server).

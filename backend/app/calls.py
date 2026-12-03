@@ -37,8 +37,9 @@ def settle(db: Session, c: M.Call) -> M.Call:
 def missed(db: Session, c: M.Call):
     from .v2common import chat_notice
     c.status, c.ended_at = "missed", M.now_ms()
-    caller = db.get(M.User, c.caller_id)
-    chat_notice(db, c.callee_id, "call", f"Missed {'video' if c.media == 'video' else 'voice'} call from {caller.name if caller else 'someone'}", "", "Calls", {"callId": c.id})
+    from .vault_privacy import hides
+    caller = db.get(M.User, c.caller_id); who = "" if hides(db, c.callee_id, c.caller_id) else f" from {caller.name if caller else 'someone'}"
+    chat_notice(db, c.callee_id, "call", f"Missed {'video' if c.media == 'video' else 'voice'} call{who}", "", "Calls", {"callId": c.id})
 
 def end_between(db: Session, a: str, b: str) -> int:
     """A block ends any live 1:1 call between the two, for both. One UPDATE on status, so it can't lose to an answer arriving at the
@@ -84,7 +85,8 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent})
         if not hub.online(to.id) and not silent:
             from . import push
-            push.queue(to.id, "call_invite", f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
+            from .vault_privacy import hides
+            push.queue(to.id, "call_invite", "VibeLoop" if hides(db, to.id, u.id) else f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
         return {"type": "call.ringing", "callId": cid}
     c = db.get(M.Call, str(msg.get("callId", ""))[:40])
     if not c or u.id not in (c.caller_id, c.callee_id): return err("not_found", "Call not found", t)

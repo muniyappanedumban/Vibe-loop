@@ -117,3 +117,18 @@ def test_live_event_names_nothing(client, me, monkeypatch):
 
 
 def test_only_members_can_mark(client, me): assert client.patch("/conv/cv_none", headers=me, json={"vault": True}).status_code == 404
+
+
+@pytest.mark.parametrize("mark", [{"vault": True}, {"locked": True}, {}])
+def test_a_call_from_a_hidden_chat_names_nobody(client, me, mark):
+    from app import calls
+    with SessionLocal() as db:
+        c = db.get(M.Conv, DM); old = c.state; c.state = {**(old or {}), ME: {k: v for k, v in ((old or {}).get(ME) or {}).items() if k not in ("vault", "locked")} | mark}; db.commit()
+        try:
+            assert V.hides(db, ME, HER) is bool(mark) and not V.hides(db, HER, ME)      # only for who hid it
+            call = M.Call(caller_id=HER, callee_id=ME, media="audio", status="ringing"); db.add(call); db.flush(); calls.missed(db, call); db.flush()
+            n = next(x for x in db.scalars(select(M.Notice).where(M.Notice.user_id == ME, M.Notice.kind == "call")) if (x.params or {}).get("callId") == call.id)
+            assert (n.title == "Missed voice call") is bool(mark)
+            V.moved_in(db, ME, DM); assert n.title == V.TITLE      # put in the vault later: the old name goes
+            db.delete(n); db.delete(call)
+        finally: db.get(M.Conv, DM).state = old; db.commit()
