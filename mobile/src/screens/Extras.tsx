@@ -66,7 +66,7 @@ export function Emoji({ route }: any) {
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{$t("app.screens.Extras.reaction_set", "Reaction set")}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{offered(REACTIONS, hidden, [REACTIONS[0].id]).map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
           </LinearGradient>
-          <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Extras.search_1000_vibemoji", "Search 1000 VibeMoji")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
+          <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Extras.search_1000_vibemoji", "Search 1000 VibeMoji")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => (

@@ -18,6 +18,6 @@ export function PushBundles() {
     <Row icon="bell" title={$t("app.components.PushBundles.title", "Bundle Glow notifications")} sub={$t("app.components.PushBundles.sub", "One notification for several updates")} right={<Toggle label={$t("app.components.PushBundles.title", "Bundle Glow notifications")} value={g.on} onChange={v => set({ on: v })} />} />
     {g.on ? <><Text style={T.small}>{$t("app.components.PushBundles.every", "At the latest after")}</Text><View style={row}>{EVERY.map(([m, l]) => <Chip key={m} label={l} active={g.everyMin === m} onPress={() => set({ everyMin: m })} />)}</View>
       <Text style={T.small}>{$t("app.components.PushBundles.at", "Or as soon as this many wait")}</Text><View style={row}>{[0, 5, 10, 20].map(n => <Chip key={n} label={n ? String(n) : $t("app.components.PushBundles.never", "Only by time")} active={at === n} onPress={() => set({ atCount: n })} />)}</View></> : null}
-    {no ? <Text style={[T.small, { color: C.danger }]}>{no}</Text> : null}
+    {no ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger }]}>{no}</Text> : null}
   </Card>;
 }

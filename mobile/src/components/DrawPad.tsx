@@ -1,5 +1,6 @@
 // R90 drawing on posts (features.postDrawing, OFF): a box to draw on with a finger; the drawing lies over the whole picture.
 // Each stroke keeps its own colour and pen; Undo and Clear. Saved as the post's canvas.drawing (lib/drawPath, server Darkroom).
+import { colourName } from '../lib/colourName';
 import React, { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -28,7 +29,7 @@ export function DrawPad({ strokes, onChange }: { strokes: DrawStroke[]; onChange
         {w ? <Svg width={w} height={h}>{strokes.map((s, i) => <Path key={i} d={svgD([s.pts], w, h)} stroke={s.color} strokeWidth={s.width * (w / 360)} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}{cur.current ? <Path d={svgD([cur.current], w, h)} stroke={color} strokeWidth={4 * size * (w / 360)} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}</Svg> : null}
       </View>
     </View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{COLORS.map(c => <Pressable key={c} onPress={() => setColor(c)} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: color === c }} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: color === c ? 3 : 1, borderColor: color === c ? C.violet : C.line }} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{COLORS.map((c, i) => <Pressable key={c} onPress={() => setColor(c)} accessibilityRole="button" accessibilityLabel={`${$t("app.lib.colourName.pen", "Pen colour")} ${i + 1}: ${colourName(c)}`} hitSlop={4} accessibilityState={{ selected: color === c }} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: color === c ? 3 : 1, borderColor: color === c ? C.violet : C.line }} />)}</View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{SIZES.map(([n, s]) => <Chip key={n} label={n} active={size === s} onPress={() => setSize(s)} />)}</View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
       <Btn small kind="ghost" title={$t("app.components.DrawPad.undo", "Undo")} disabled={!strokes.length} onPress={() => onChange(strokes.slice(0, -1))} />

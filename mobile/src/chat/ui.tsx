@@ -1,4 +1,5 @@
 import { inkOn } from '../lib/contrast';
+import { tall } from '../lib/tall';
 import { t as $t, useConfig } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from '../components/ScrollHost';
@@ -10,7 +11,7 @@ import React from 'react';
 import { HOLDS } from '../lib/holds';
 import { PressScale } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
-import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl } from 'react-native';
+import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -51,7 +52,7 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
       </View>
-      <Text style={[ct.h1, { marginTop: 16 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
+      <Text style={[ct.h1, { marginTop: 16 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
       {sub ? <Text style={[ct.small, { marginTop: 2 }]}>{sub}</Text> : null}
     </View>
   );
@@ -111,14 +112,14 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
 export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { icon?: ChatIconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const inner = (<>
     {icon ? <View style={[s.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{useLexTitle(title)}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={2}>{lexText(sub)}</Text> : null}</View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{useLexTitle(title)}</Text>{sub ? <Text style={[ct.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}</View>
     {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={CC.inkSoft} /></View> : null)}
   </>);
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>{inner}</View></Pressable> : <View style={s.row}>{inner}</View>;
 }
 export function CToggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} style={{ width: 48, height: 28, borderRadius: 10, padding: 3, backgroundColor: value ? CC.teal : CC.line }}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} hitSlop={8} style={{ width: 48, height: 28, borderRadius: 10, padding: 3, backgroundColor: value ? CC.teal : CC.line }}>
       <View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} />
     </Pressable>
   );
@@ -127,7 +128,7 @@ export function CInput(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ marginBottom: 12 }}>
       {p.label ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{p.label.toUpperCase()}</Text> : null}
-      <TextInput placeholderTextColor="#94A9AD" accessibilityLabel={p.label ?? p.placeholder} {...p} style={[s.input, p.multiline && { height: 90, paddingTop: 12, textAlignVertical: 'top' }, p.style as any]} />
+      <TextInput placeholderTextColor={CC.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...p} style={[s.input, p.multiline && { height: 90, paddingTop: 12, textAlignVertical: 'top' }, p.style as any]} />
     </View>
   );
 }
@@ -150,7 +151,7 @@ export function CSegmented<K extends string>({ options, value, onChange, style }
       {options.map(o => { const on = o.key === value; return (
         <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label}
           style={[{ flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }, on && { backgroundColor: CC.surface, shadowColor: CC.ink, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }]}>
-          <Text style={{ fontSize: 14, fontWeight: on ? '700' : '600', color: on ? CC.ink : CC.inkSoft }} numberOfLines={1}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>
+          <Text style={{ fontSize: 14, fontWeight: on ? '700' : '600', color: on ? CC.ink : CC.inkSoft }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>
         </Pressable>); })}
     </View>
   );
@@ -160,10 +161,10 @@ const s = StyleSheet.create({
   topCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CC.surface, borderRadius: 28, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   lone: { paddingVertical: 5 },
   card: { backgroundColor: CC.surface, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: tall(40, 1.4), borderRadius: 20, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line },
   cnt: { minWidth: 18, height: 18, borderRadius: 6, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }, rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  input: { height: 50, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, paddingHorizontal: 14, fontSize: 15, color: CC.ink, fontWeight: '600' },
+  input: { height: tall(50), borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, paddingHorizontal: 14, fontSize: 15, color: CC.ink, fontWeight: '600' },
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: CC.coral, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '700' },
   dot: { position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#2BD9A8', borderWidth: 2, borderColor: CC.bg },
   nr: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, backgroundColor: CC.sunSoft, marginVertical: 8 },

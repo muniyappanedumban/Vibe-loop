@@ -47,7 +47,7 @@ export function ConsentGate() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><View style={{ flex: 1 }}><Text style={T.h3}>{DOCS.marketing.title}</Text><Text style={[T.small, { marginTop: 4 }]}>{DOCS.marketing.what}</Text></View>
             <Toggle value={mkt} onChange={setMkt} label={$t("app.components.ConsentGate.offers_and_news", "Offers and news")} /></View>
         </Card> : null}
-        {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
+        {err ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
         <Btn title={busy ? 'Saving…' : 'Accept and continue'} icon="check" disabled={busy || !need.every(d => ticked[d])} onPress={accept} />
         <Btn kind="ghost" title={$t("app.components.ConsentGate.decline_and_sign_out", "Decline and sign out")} style={{ marginTop: 10 }} disabled={busy} onPress={() => signOut().catch(() => {})} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.components.ConsentGate.vibeloop_can_t_run_your_account_without_", "VibeLoop can't run your account without the Terms and Privacy Policy. Declining signs you out; nothing else changes, and you can come back any time. To erase your data instead, sign in and use Delete account.")}</Text>

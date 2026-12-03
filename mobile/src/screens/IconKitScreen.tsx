@@ -19,7 +19,7 @@ export function IconKitScreen({ route }: any) {
         ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.IconKitScreen.iconkit", "IconKit")} sub={`1000 original icons per module · ${list.length} shown`} />
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}><Chip label={$t("app.screens.IconKitScreen.glow_kit", "Glow kit")} active={kit === 'glow'} onPress={() => { setKit('glow'); setSel(null); }} /><Chip label={$t("app.screens.IconKitScreen.hush_kit", "Hush kit")} active={kit === 'hush'} onPress={() => { setKit('hush'); setSel(null); }} /></View>
-          <TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.IconKitScreen.search_icons_e_g_spark_hood_glow", "Search icons (e.g. spark, hood, glow)")} placeholderTextColor="#999" style={s.search} />
+          <TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.IconKitScreen.search_icons_e_g_spark_hood_glow", "Search icons (e.g. spark, hood, glow)")} placeholderTextColor={C.inkSoft} style={s.search} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 12 }}>{['all', ...ICON_STYLES].map(st => <Chip key={st} label={st[0].toUpperCase() + st.slice(1)} active={style === st} onPress={() => setStyle(st)} />)}</ScrollView>
         </View>}
         renderItem={({ item: i }) => <Pressable accessibilityRole="button" onPress={() => setSel(i.id)} style={[s.cell, sel === i.id && { borderColor: kit === 'glow' ? C.violet : '#00B39B' }]} accessibilityLabel={i.name}><KitIconView kit={kit} id={i.id} size={28} /></Pressable>} />

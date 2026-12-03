@@ -15,14 +15,14 @@ export function PhoneField({ value, onChange, label = 'Mobile number', autoFocus
     <View style={{ marginBottom: 12 }}>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{label.toUpperCase()}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View accessible accessibilityLabel={$t("app.components.PhoneField.country_code_plus_91_india", "Country code plus 91, India")} style={{ height: 50, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, justifyContent: 'center' }}>
+        <View accessible accessibilityLabel={$t("app.components.PhoneField.country_code_plus_91_india", "Country code plus 91, India")} style={{ minHeight: 50, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, justifyContent: 'center' }}>
           <Text style={{ fontWeight: '700', color: C.ink }}>+91</Text>
         </View>
         <TextInput value={pretty(value)} onChangeText={t => onChange(digitsOf(t).slice(0, 10))} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" autoFocus={autoFocus}
           placeholder="98765 43210" placeholderTextColor={C.inkSoft} maxLength={11} accessibilityLabel={label}
-          style={{ flex: 1, minWidth: 0, height: 50, borderRadius: 16, paddingHorizontal: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: bad ? C.danger : C.line, color: C.ink, fontSize: 16, letterSpacing: 1 }} />
+          style={{ flex: 1, minWidth: 0, minHeight: 50, borderRadius: 16, paddingHorizontal: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: bad ? C.danger : C.line, color: C.ink, fontSize: 16, letterSpacing: 1 }} />
       </View>
-      {bad ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{$t("app.components.PhoneField.indian_mobile_numbers_are_10_digits_star", "Indian mobile numbers are 10 digits starting with 6, 7, 8 or 9")}</Text> : null}
+      {bad ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginTop: 4 }]}>{$t("app.components.PhoneField.indian_mobile_numbers_are_10_digits_star", "Indian mobile numbers are 10 digits starting with 6, 7, 8 or 9")}</Text> : null}
     </View>
   );
 }
