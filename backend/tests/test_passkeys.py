@@ -55,6 +55,7 @@ def test_add_sign_in_and_remove(client, riya, on):
     h = {"Authorization": "Bearer " + r.json()["token"]}; assert client.get("/me", headers=h).json()["id"] == RIYA
     it = client.get("/me/passkeys", headers=h).json()["items"]; assert len(it) == 1 and it[0]["lastUsedAt"] and set(it[0]) == {"id", "name", "at", "lastUsedAt"}
     assert client.delete(f"/me/passkeys/{it[0]['id']}", headers=h).status_code == 200 and enter(client, ph.get(ask(client))).status_code == 401
+    with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id=RIYA, title="A passkey was removed from your account").count() == 1
 
 def test_one_answer_works_once(client, riya, on):
     ph, _ = add(client, riya); b = ph.get(ask(client)); assert enter(client, b).status_code == 200 and enter(client, b).status_code == 401
