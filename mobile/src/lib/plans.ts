@@ -16,3 +16,5 @@ export function inOrder<E extends { at: number; yearly?: boolean }>(all: E[], no
   const next = (e: E) => { if (!e.yearly || e.at >= now) return e.at; const d = new Date(e.at); d.setFullYear(new Date(now).getFullYear()); if (d.getTime() < now - 86_400_000) d.setFullYear(d.getFullYear() + 1); return d.getTime(); };
   const day = now - 86_400_000; return [...all].sort((a, b) => { const x = next(a), y = next(b), px = x < day, py = y < day; return px !== py ? (px ? 1 : -1) : px ? y - x : x - y; });
 }
+/** A reminder notification says which thing it is about; that decides the list it opens. */
+export const tabOf = (p: any): 'notes' | 'plans' | 'tasks' | null => p?.taskId ? 'tasks' : p?.eventId ? 'plans' : p?.noteId ? 'notes' : null;

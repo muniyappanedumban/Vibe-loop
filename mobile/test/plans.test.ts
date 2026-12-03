@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dateText, inOrder, isMine, tagsOf, timeText, whenOf } from '../src/lib/plans';
+import { dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../src/lib/plans';
 
 test('a date and time are read in the phone\'s own time, and back', () => {
   const at = whenOf('10/12/2026', '18:30')!; assert.equal(at, new Date(2026, 11, 10, 18, 30).getTime()); assert.equal(dateText(new Date(at)), '10/12/2026'); assert.equal(timeText(new Date(at)), '18:30'); assert.equal(whenOf('1-2-2027', '9.05'), new Date(2027, 1, 1, 9, 5).getTime());
@@ -16,4 +16,8 @@ test('the next plan is on top, past ones come last, a birthday comes round again
 });
 test('after a save the list that is open now is read again; removing a to-do really removes it', () => {
   const s = readFileSync('src/screens/MyPlans.tsx', 'utf8'); assert.match(s, /setSure\(null\); again\.current\(\); \} return true/); assert.match(s, /run\('DELETE', `\/me\/planner\/tasks\/\$\{t\.id\}`\)/);
+});
+test('a tapped reminder opens its own list', async () => {
+  assert.deepEqual([{ taskId: 'a' }, { eventId: 'a' }, { noteId: 'a' }, undefined].map(tabOf), ['tasks', 'plans', 'notes', null]);
+  const { routeFor } = await import('../src/lib/pushOpen'); assert.deepEqual(['Notes', 'Planner', 'Chat'].map(routeFor), ['MyPlans', 'MyPlans', 'Chat']);
 });
