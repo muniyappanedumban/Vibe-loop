@@ -16,12 +16,12 @@ Insights are aggregate only (country, age band) with buckets under 20 people sup
 health, contacts or minors. A/B tests split viewers deterministically between 2–4 campaigns of one advertiser.
 The Ad Library is public to signed-in users: every ad that ran in the last 90 days, who paid, when, where, and
 spend/impression ranges."""
-import base64, datetime as dt, hashlib, hmac, math, secrets
+import base64, datetime as dt, hashlib, hmac, math, re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, JSON, select, func, or_, UniqueConstraint
+from sqlalchemy import String, Integer, BigInteger, JSON, select, func, and_, or_, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
@@ -401,19 +401,31 @@ def band(v: int, edges: tuple) -> str:
     return f"{lo}+"
 
 @router.get("/ads/library")
-def ad_library(q: str = Query("", max_length=80), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Transparency: ads that ran in the last 90 days — who paid, when, where, ranges of spend and impressions."""
+def ad_library(q: str = Query("", max_length=80), before: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Transparency (adworks.adLibrary): ads that were shown in the last 90 days: who paid, when, where, ranges of spend and impressions.
+    Nobody sees an ad here that they may not be shown: adults-only and restricted ones need a known adult, as in eligible()."""
+    from .adult import is_known_adult
+    from .paging import _cursor
+    from .realtime import feature
     from .routes_ad_creatives import AdCreative, cr_json
-    since = M.now_ms() - 90 * DAY
-    rows = db.execute(select(A.Campaign, A.Advertiser).join(A.Advertiser, A.Advertiser.id == A.Campaign.advertiser_id).where(
-        A.Campaign.status.in_(("active", "completed", "paused")), A.Campaign.end_at >= since).order_by(A.Campaign.start_at.desc()).limit(200)).all()
+    from .routes_advertisers import RESTRICTED, norm_cat, prohibited
+    if feature(db, u, "adworks.adLibrary") is not True: raise HTTPException(404, "Not found")
+    since, C, V = M.now_ms() - 90 * DAY, A.Campaign, A.Advertiser
+    s = select(C, V).join(V, V.id == C.advertiser_id).where(C.status.in_(("active", "completed", "paused")), C.end_at >= since, C.impressions > 0)
+    if q.strip(): s = s.where(V.business_name.ilike("%" + re.sub(r"([\\%_])", r"\\\1", q.strip()) + "%", escape="\\"))
+    if before: at, i = _cursor(before); s = s.where(or_(C.start_at < at, and_(C.start_at == at, C.id < i)))
+    rows = db.execute(s.order_by(C.start_at.desc(), C.id.desc()).limit(limit + 1)).all(); nxt = None
+    if len(rows) > limit: rows = rows[:limit]; nxt = f"{rows[-1][0].start_at}:{rows[-1][0].id}"
+    cat = lambda c: (c.targeting or {}).get("category")
+    rows = [(c, v) for c, v in rows if not prohibited(cat(c)) and (is_known_adult(u) or not ((c.targeting or {}).get("adultsOnly") or norm_cat(cat(c)) in RESTRICTED))]
+    by: dict[str, list] = {}
+    for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id.in_([c.id for c, _ in rows]), AdCreative.status == "approved")): by.setdefault(x.campaign_id, []).append(x)
     out = []
     for c, adv in rows:
-        if q and q.lower() not in (adv.business_name + " " + c.name).lower(): continue
-        crs = db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved")).all()
+        crs = by.get(c.id, [])
         t = c.targeting or {}
         out.append({"campaignId": c.id, "sponsor": adv.business_name, "verified": adv.status == "verified", "running": c.status == "active",
                     "startAt": c.start_at, "endAt": c.end_at, "placements": c.placements, "creatives": [cr_json(db, x, full=False) for x in crs],
                     "targeting": {"countries": t.get("countries") or [], "adultsOnly": bool(t.get("adultsOnly")), "interests": bool(t.get("interests"))},
                     "spendRange": "₹" + band(c.spent // 100, (1000, 10000, 100000, 1000000)), "impressionsRange": band(c.impressions, (1000, 10000, 100000, 1000000))})
-    return {"ads": out, "note": "Every ad shown on VibeLoop in the last 90 days. Ranges, not exact figures."}
+    return {"ads": out, "next": nxt, "note": "Every ad shown on VibeLoop in the last 90 days. Ranges, not exact figures."}

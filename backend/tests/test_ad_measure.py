@@ -106,15 +106,32 @@ def test_ab_test_splits_viewers_and_reports(client, admin, riya):
     assert client.post(f"/business/experiments/{x['id']}/end", headers=riya).json()["status"] == "ended"
 
 
-def test_audience_k_anonymity_and_ad_library(client, admin, riya):
+def test_audience_k_anonymity_and_ad_library(client, admin, riya, monkeypatch):
+    from app.cache import cache
     setup(client, admin, riya); cp = campaign(client, admin, riya)
     see(client, login(client, "u5@demo.vibeloop.app"), cp)
     au = client.get(f"/business/campaigns/{cp['id']}/audience", headers=riya).json()
     assert au["reach"] == "<20" and all(v == "<20" for v in au["byCountry"].values())
     assert client.get(f"/business/campaigns/{cp['id']}/audience", headers=login(client, "u4@demo.vibeloop.app")).status_code in (403, 404)
+    assert client.get("/ads/library", headers=riya).status_code == 404
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adworks.adLibrary", True); cache.clear()
     lib = client.get("/ads/library?q=dosa", headers=login(client, "u4@demo.vibeloop.app")).json()["ads"]
     assert lib[0]["sponsor"] == "Dosa Corner" and lib[0]["running"] and lib[0]["spendRange"].startswith("₹0") and "spent" not in lib[0]
     assert client.get("/ads/library?q=nothing-like-this", headers=riya).json()["ads"] == []
+    get = lambda h=riya, **k: client.get("/ads/library", params=k, headers=h).json(); see_ = lambda **t: _set(cp["id"], targeting=t)
+    assert get(q="%")["ads"] == [] and get(q=cp["name"])["ads"] == []      # a % is a letter; only the business's name is searched
+    two = campaign(client, admin, riya, "Second"); assert len(get()["ads"]) == 1      # not shown to anybody yet
+    _set(two["id"], impressions=5); a = get(limit=1); b = get(limit=1, before=a["next"]); assert {x["ads"][0]["campaignId"] for x in (a, b)} == {cp["id"], two["id"]} and b["next"] is None
+    with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.profile = {k: v for k, v in (x.profile or {}).items() if k != "birthDate"}; db.commit()
+    for t in ({"adultsOnly": True}, {"category": "alcohol"}, {"category": "gambling"}): see_(**t); assert cp["id"] not in [x["campaignId"] for x in get()["ads"]], t
+
+def _set(cid, **k):
+    from app import models_ads as A
+    with SessionLocal() as db:
+        c = db.get(A.Campaign, cid)
+        for f, v in k.items(): setattr(c, f, v)
+        db.commit()
 
 
 @pytest.fixture(autouse=True)
