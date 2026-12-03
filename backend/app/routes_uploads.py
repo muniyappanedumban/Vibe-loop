@@ -210,6 +210,10 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if not os.path.exists(path):   # an earlier finish moved the file and died before saving: the client starts again
         drop(db, s); raise HTTPException(404, "Upload not found")
     if os.path.getsize(path) != s.size: drop(db, s); raise HTTPException(400, "The stored file isn't the declared size — upload again")   # R96 final size check
+    with open(path, "rb") as f: fam = family(f.read(4096))      # again on the whole start: a first chunk of one byte says little
+    if fam != ALLOWED[s.ext][2]:
+        audit(db, u.handle, "upload.rejected", f"{s.id} {s.filename} magic={fam}"); drop(db, s)
+        raise HTTPException(415, "File contents don't match an allowed type")
     if s.sha256 and s.size <= BIG:   # above BIG every chunk was hashed on arrival: no minutes-long pass inside the request
         h = hashlib.sha256()
         with open(path, "rb") as f:
@@ -290,6 +294,9 @@ def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
     except Exception: db.rollback(); logging.getLogger("vibeloop").exception("unfinished uploads weren't cleaned up")
     finally: db.close()
     return n
+
+def abandoned_loop(stop):
+    while not stop.wait(3600): cleanup_abandoned()
 
 # ---------- admin ----------
 from .security import require

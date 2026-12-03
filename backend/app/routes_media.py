@@ -54,6 +54,8 @@ def upload(file: UploadFile = File(...), videoType: str | None = Query(default=N
     else: raise HTTPException(415, "Only JPEG, PNG, WebP or GIF images, or MP4, MOV or WebM videos are allowed")
     if kind == "image" and len(data) > pmax: raise HTTPException(413, f"Photos must be {pmax // 1048576} MB or smaller")
     if kind == "video" and len(data) > vmax: raise HTTPException(413, f"Videos must be {vmax // 1048576} MB or smaller")
+    from .transfer_limits import caps
+    if len(data) > (c := caps(db, u))["available"]: raise HTTPException(413, f"Not enough storage left ({c['available'] // 1_000_000:,} MB free of {c['quota'] // 10**9} GB) — delete old files first")   # as a resumable upload
     mid = secrets.token_hex(12); mime, ext = t
     with open(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), "wb") as f: f.write(data)
     dur = None
