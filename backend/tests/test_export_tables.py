@@ -33,7 +33,7 @@ def test_no_secret_column_is_given():
 JSON_READ = {"assets.versions", "b10_poll_questions.options", "b11_truth_games.statements", "b12_fits.items", "b13_lang_profiles.speaks",
              "b13_lang_profiles.learning", "b13_questions.tags", "b14_polls.options", "b16_pack_templates.items", "b17_help_contacts.contacts", "b17_plan_polls.slots",
              "b3_goals.steps", "b4_recipes.ingredients", "b4_recipes.steps", "b5_polls.options", "b6_dice.options", "b8_emergency_cards.contacts", "b9_budgets.categories", "collections.items",
-             "creator_monetization.features", "drafts.body", "highlights.spark_ids", "lead_forms.spec", "statuses.media"}
+             "creator_monetization.features", "drafts.body", "highlights.spark_ids", "lead_forms.spec", "meetings.action_items", "statuses.media"}
 
 
 def test_json_columns_are_given_only_after_reading():

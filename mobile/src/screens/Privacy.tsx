@@ -1,5 +1,6 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Share, Platform } from 'react-native';
@@ -153,10 +154,10 @@ export function AccountStanding({ navigation }: any) {
           {signedIn ? <Btn small kind="ghost" title={$t("app.screens.Privacy.try_again", "Try again")} style={{ marginTop: S.sm }} onPress={reload} />
             : <Btn title={$t("app.screens.Privacy.sign_in_with_a_code", "Sign in with a code to appeal")} style={{ marginTop: S.sm }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />}</Card> : <ActivityIndicator color={C.violet} />) : (<>
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
-            <Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
+            <Ev motionKey="both.r72_shared_standing_status_settle" kind="rise" when={!d.suspended && !d.restrictedUntil}><Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}
               sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
-              right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} />
+              right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} /></Ev>
           </Card>
           {d.removedPosts.length ? <Section title={$t("app.screens.Privacy.removed_posts", "Removed posts")}><Card>{d.removedPosts.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text || 'Post'} sub={ago(p.at)} right={<AppealBtn kind="post" target={p.id} />} />)}</Card></Section> : null}
           {d.heldMedia.length ? <Section title={$t("app.screens.Privacy.held_or_removed_files", "Held or removed files")}><Card>{d.heldMedia.map(m => <Row key={m.id} icon={m.status === 'pending' ? 'clock' : 'flag'} tint={m.status === 'pending' ? C.tangerine : C.danger} title={m.status === 'pending' ? `${m.kind} waiting for a safety check` : `${m.kind} removed`} sub={`${m.note ?? ''} · ${ago(m.at)}`} right={m.status === 'blocked' ? <AppealBtn kind="media" target={m.id} /> : undefined} />)}</Card></Section> : null}

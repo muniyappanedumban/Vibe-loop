@@ -22,7 +22,9 @@ def edit_comment(cid: str, b: CommentEdit, u: M.User = Depends(current_user), db
     if c.by != u.id: raise HTTPException(403, "Only the author can edit a comment")
     text = b.text.strip()
     if not text: raise HTTPException(400, "Comment can't be empty")
-    c.text, c.edited_at = text, M.now_ms(); db.commit(); return comment_json(db, c, u)
+    c.text, c.edited_at = text, M.now_ms()
+    from . import safety_words; safety_words.comment(db, u, db.get(M.Post, c.post_id), c)
+    db.commit(); return comment_json(db, c, u)
 
 @router.post("/comments/{cid}/pin")
 def pin_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

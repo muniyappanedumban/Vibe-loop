@@ -138,6 +138,10 @@ BASE["features"]["leadFormReview"] = False  # R114 (vibeloop1): a new or edited 
 BASE["features"]["adsOutcomeBilling"] = False  # R135 §8 pay per lead / install / download (vibeloop8)
 BASE.setdefault("limits", {})["outcomeDisputeDays"] = 7   # R135 §8 (app-config limits)
 for _k in ("trust", "trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans"): BASE["features"].setdefault(_k, False)  # R123 Trust & Seals (vibeloop8)
+BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
+BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
+BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
+BASE["features"].setdefault("dualCamera", False)  # M15 front and back camera in one picture
 BASE["features"]["groupCallRooms"] = False  # #298 group-call lobby / host controls / screen share / SFU above 6 — off by default
 BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
 BASE["features"]["blueprint"] = False  # EM-03 server-driven screens (routes_blueprint.py) — off until the app renderer ships
@@ -209,6 +213,7 @@ BASE["features"]["emergency_info"] = False  # R138 B: emergency info + break-gla
 BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (access.py), OFF = today
 BASE["features"]["billPreview"] = False  # R136 item 4: what a saved campaign can cost (ads_quote.py), OFF
 BASE["features"]["marketingPlans"] = False  # R136 item 5: marketing plans and what was spent (marketing_plans.py), OFF
+BASE["features"]["officialMeetings"] = False  # audit B-33: official meetings (meetings.py), OFF
 BASE["features"]["accessRequests"] = False  # R136 item 3: asking staff for a feature (access_requests.py), OFF
 BASE["features"]["wallet"] = False  # R136: wallet credits, not cash (wallet.py), OFF
 BASE["wallet"] = {"eligible": []}  # R136: categories credits may pay for (empty = none)
@@ -221,6 +226,7 @@ BASE["features"]["vibemojiPictures"] = False  # V4: VibeMoji with a picture staf
 BASE["features"]["soundClips"] = False  # Soundlab: crop a song, take the audio out of a video (sound_clip.py)
 BASE["features"]["studioJobs"] = False  # R132 Studio job queue: exports up to 4K, converters, cutters, import (studio_jobs.py); engines are downloads (owner yes)
 BASE["features"].setdefault("adworks.studioCreatives", False)  # R132: Studio-made creatives in the Ads Manager library (vibeloop3 web)
+BASE["features"]["safetyWords"] = False  # R127: word check of public text, for staff review only (safety_words.py)
 BASE["features"]["safetyRules"] = False  # R132 safety rules, alerts, actions (safety_rules.py); OFF until a detector and the staff screens exist
 BASE["features"]["sealedGroups"] = False  # R23: Sealed (Megolm) in GROUP chats, on top of features.sealed; OFF until the legal r.4(2) sign-off and the app half are proven
 BASE["features"]["messageInfo"] = False  # R114 port: message info (who got / read my message), OFF until an admin turns it on

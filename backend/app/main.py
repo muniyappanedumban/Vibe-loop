@@ -71,6 +71,7 @@ def start_loops(stop):
     from .ads_delivery import flush_loop as _addeliv; jobs.start("addeliv", _addeliv, stop, leader=False)   # each process writes its own counts
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
+    from .meetings import meetings_loop; jobs.start("meetings", meetings_loop, stop)  # reminders, yearly clean-up
     from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
     def _studio_loop(stop):
         from .db import SessionLocal
@@ -700,6 +701,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
     if not publish_at:
         from .social_notify import mentions as _notify_mentions; _notify_mentions(db, p.text, u, p, "in a Drop")
+    from . import safety_words; safety_words.post(db, u, p)      # R127: staff are told, nothing is blocked (features.safetyWords OFF)
     audit(db, u.handle, "post.schedule" if publish_at else "post.create", p.id); db.commit(); return post_json(db, p, u)
 @app.delete("/posts/{pid}")
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -774,6 +776,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
         from .routes_media import mark_public
         mark_public(db, media_url, u)
     cm = M.Comment(id=cid or M.nid("cm"), post_id=pid, by=u.id, text=text[:1000], held=held or restricted, reply_to=reply or None, media_url=media_url, moji=moji); db.add(cm)
+    db.flush(); from . import safety_words; safety_words.comment(db, u, p, cm)
     from .social_notify import comment as _notify_comment; _notify_comment(db, u, p, cm)   # author, reply target, @mentions
     db.commit()
     return {"post": post_json(db, p, u), "held": held or restricted, "comment": {"id": cm.id}}
@@ -1116,8 +1119,10 @@ from . import ad_location; app.include_router(ad_location.router)  # R144 locati
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
 from . import access, wallet; app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
 from . import marketing_plans; app.include_router(marketing_plans.router)  # R136 item 5 (OFF)
+from . import meetings as _meetings; app.include_router(_meetings.router)  # audit B-33: official meetings (OFF)
 from . import access_requests; app.include_router(access_requests.router)  # R136 item 3: asking for a feature (OFF)
 from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
+from . import safety_words; app.include_router(safety_words.router)   # R127 word check of public text, for staff review
 from . import safety_rules; app.include_router(safety_rules.router)  # R132 safety rules, alerts, actions (features.safetyRules, OFF)
 from . import message_info; app.include_router(message_info.router)  # R114 port: message info (features.messageInfo, OFF)
 from . import routes_password; app.include_router(routes_password.router)  # change and reset a password (features.passwordChange, OFF)
@@ -1150,6 +1155,7 @@ from . import gif_library; app.include_router(gif_library.router)  # GIFs from u
 from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import ads_delivery; app.include_router(ads_delivery.router)   # R114 port: why an ad did or did not show
+from . import transparency; app.include_router(transparency.router); app.include_router(transparency.site)  # audit A/L3 public transparency report (OFF)
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import media_scope  # noqa: F401  piece two: its before_flush listener narrows in the same transaction
 from . import media_cases; app.include_router(media_cases.router)  # evidence and proofs: each through its own case, never by a link
@@ -1203,6 +1209,7 @@ from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / 
 from . import games_tuning as _gtune; app.include_router(_gtune.router)  # R79 admin-only difficulty tuning (never sent to the app)
 from . import game_play; app.include_router(game_play.router)  # R77 real-time ticks, host snapshot, matchmaking (on game_sessions)
 from . import video_edit; app.include_router(video_edit.router)  # R49 edit document (features.videoTimeline OFF) + SRT/VTT (features.captionExport OFF)
+from . import dual_camera; app.include_router(dual_camera.router)  # M15 (features.dualCamera OFF)
 from . import ai as _ai; app.include_router(_ai.router)  # R71 own small models: registry, gate, activate, rollback (all OFF)
 from . import ai_suggest  # noqa: F401  R71 people-you-may-know (features.ai_suggest, OFF)
 from . import ai_feed  # noqa: F401  R71 learned feed weights (features.ai_feed, OFF)
@@ -1244,3 +1251,4 @@ from . import legal_settings; app.include_router(legal_settings.router)  # R111a
 from . import trust as _trust; app.include_router(_trust.router)  # R123 Trust & Seals server (features.trust, OFF; design .coord/R123_DESIGN_vibeloop8.md)
 from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow
 from . import safety_now; app.include_router(safety_now.router)  # R132 screen 59: fixed safety rules beside what runs now (features.safetyRules OFF; vibeloop7)
+from . import holidays; app.include_router(holidays.router)  # C/8 the staff's holiday list for anyone choosing a date (features.holidayDates OFF; vibeloop3)

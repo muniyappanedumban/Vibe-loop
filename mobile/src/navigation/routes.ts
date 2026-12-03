@@ -247,6 +247,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'GameBadminton', folder: '208j-badminton' },
   { name: 'GameVolleyball', folder: '208k-volleyball' },
   { name: 'MyReceipts', folder: '30r-my-receipts' },
+  { name: 'DualCamera', folder: '31d-dual-camera' },
+  { name: 'MyPlans', folder: '31e-notes-and-plans' },
   { name: 'MyTrust', folder: '31a-my-trust' },
   { name: 'MyTrustDoc', folder: '31b-my-trust-document' },
   { name: 'MyTrustAsk', folder: '31c-my-trust-ask' },

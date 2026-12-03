@@ -9,6 +9,9 @@ const WHERE: Record<string, string[]> = {
   Orbit: ['hush.live_pin', 'hush.share_timer', 'hush.r72_orbit_location_sharing_share_ends_soon_ring'], PayoutDetails: ['both.r72_shared_bank_verified_tick'],
   Studio: ['glow.lens_pick', 'glow.schedule_post', 'glow.upload_progress', 'glow.publish'],
   LiveRoom: ['glow.live_comments', 'glow.host_joins_guest', 'glow.end_of_live_summary', 'glow.r72_glow_live_live_ended_fade_card', 'glow.r72_glow_live_hearts_stream_right', 'glow.r72_glow_live_qa_question_card_slide', 'glow.r72_glow_live_split_screen_guest_slide'],
+  SignIn: ['glow.r72_profile_creator_handle_available_tick', 'glow.r72_profile_creator_handle_taken_shake_soft', 'both.r72_shared_resend_code_timer'],
+  Extras: ['both.data_saver', 'both.keyboard_look'],
+  Privacy: ['both.r72_shared_standing_status_settle'],
   OutboxScreen: ['both.r72_shared_outbox_retry_spin', 'both.r72_shared_outbox_cleared_fade'],
 };
 for (const [file, keys] of Object.entries(WHERE)) test(`${file}: its motions are played`, () => {

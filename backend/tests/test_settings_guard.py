@@ -68,6 +68,12 @@ def test_nobody_changes_the_fee_here_not_even_the_owner(client, admin):
     assert put(client, admin, feats(base(client, admin), blog=False)).status_code == 200      # the fee is in that copy: an ordinary save keeps it
     assert base(client, admin)["fees"]["platformFee"] == 0.1 and refused(put(client, admin, {k: x for k, x in base(client, admin).items() if k != "fees"})) == ["platformFee"]
 
+def test_the_review_fee_switch_is_for_finance(client, admin):
+    """companyReviewFee has no page of its own: it is changed here, by finance staff and the owner, like any money switch."""
+    b = base(client, admin); on = {**b, "fees": {**(b.get("fees") or {}), "companyReviewFee": True}}
+    assert refused(put(client, as_role(client, "ops_admin"), on)) == ["companyReviewFee"]
+    assert put(client, admin, on).status_code == 200 and base(client, admin)["fees"]["companyReviewFee"] is True
+
 def test_a_rollback_does_not_bring_an_old_fee_back(client, admin):
     client.put("/admin/approvals/settings", headers=admin, json={"enabled": False})
     assert put(client, admin, feats(base(client, admin), blog=False)).status_code == 200; v = client.get("/admin/config/base/history", headers=admin).json()[0]["version"]

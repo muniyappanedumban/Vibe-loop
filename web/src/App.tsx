@@ -6,6 +6,7 @@ import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Learn } from './learn';
+import { SiteBanner, SiteFooter, SiteMenu, useSiteLook } from './siteLook';
 import { AdLibrary, Measure } from './measure';
 import { adLibraryOn, measureOn } from './measureModel';
 import { AbTests, PolicyCentre } from './portal';
@@ -96,6 +97,8 @@ function Workspace() {
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     else body = <Dashboard adv={adv} />;
   }
+  const site = useSiteLook();   // C/79
+  body = <><SiteBanner look={site} />{body}<SiteFooter look={site} /></>;
   const active = '/' + (seg[0] ?? '');
   return (
     <div className="shell">
@@ -112,6 +115,7 @@ function Workspace() {
         {[...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        <SiteMenu look={site} />
       </nav>
       <main id="main" tabIndex={-1}>{body}<Grievance /></main>
     </div>

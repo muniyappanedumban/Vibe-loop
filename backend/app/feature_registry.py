@@ -101,6 +101,10 @@ META["vibemojiPictures"] = ("core", "vibeloop5", "normal", [])   # V4
 META["leadFormReview"] = ("core", "vibeloop8", "normal", ["leadForms"])
 META["adsOutcomeBilling"] = ("core", "vibeloop8", "normal", ["adsManager"])   # R135 §8
 META.update({"trust": ("core", "vibeloop8", "normal", []), **{k: ("core", "vibeloop8", "normal", ["trust"]) for k in ("trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans")}})   # R123   # R114: new/edited lead forms wait for staff review
+META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
+META.update({"mineSearch": ("glow", "vibeloop4", "normal", [])})   # E/085, OFF
+META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans, OFF
+META.update({"dualCamera": ("glow", "vibeloop4", "normal", [])})   # M15, OFF
 META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the post author's like on a comment shows as a heart to all
 META.update({"quietHoldDeliver": ("core", "vibeloop8", "normal", ["push"])})   # R72: quiet-hours pushes delivered after the window as one summary   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
@@ -109,6 +113,7 @@ META.update({"location_consent": ("glow", "vibeloop2", "normal", []), "location_
 META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
 META.update({"billPreview": ("core", "vibeloop8", "normal", ["adsManager"])})   # R136 item 4
 META.update({"marketingPlans": ("core", "vibeloop8", "normal", [])})   # R136 item 5
+META.update({"officialMeetings": ("core", "vibeloop8", "normal", [])})   # audit B-33
 META.update({"accessRequests": ("core", "vibeloop8", "normal", ["access_v2"])})   # R136 item 3
 META.update({"access_v2": ("core", "vibeloop2", "normal", []), "wallet": ("money", "vibeloop2", "normal", [])})   # R136
 META.update({"teamSpaces": ("hush", "vibeloop2", "normal", [])})   # R132 screen 55
@@ -118,6 +123,7 @@ META.update({"roomTemplates": ("hush", "vibeloop2", "normal", [])})
 META.update({"boostSeen": ("glow", "vibeloop2", "normal", [])})
 META.update({"soundClips": ("glow", "vibeloop2", "normal", [])})   # Soundlab (ONE LIST 639)
 META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
+META.update({"safetyWords": ("core", "vibeloop3", "normal", [])})   # R127
 META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules
 META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too
 META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port: message info
@@ -125,6 +131,8 @@ META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks i
 META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
 META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 English only until native review
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
+META.update({"transparencyReport": ("core", "vibeloop6", "normal", [])})   # audit A/L3 public transparency report
+META.update({"liveSupport": ("core", "vibeloop6", "normal", [])})   # EM-06-025 live chat with support, in its opening hours
 META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips
 META.update({k: ("hush", "vibeloop6", "normal", []) for k in ("unreadBrief", "actionInbox")})   # curated 082 / 090
 META.update({k: ("core", "vibeloop6", "normal", []) for k in ("plainMode", "hapticControls")})   # curated 048 / 049

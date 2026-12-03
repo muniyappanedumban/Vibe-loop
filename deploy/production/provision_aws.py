@@ -48,7 +48,7 @@ def main():
     world = [{"CidrIp": "0.0.0.0/0"}]
     allow(host_sg, [{"IpProtocol": "tcp", "FromPort": p, "ToPort": p, "IpRanges": world} for p in (80, 443, 3478)]
           + [{"IpProtocol": "udp", "FromPort": 3478, "ToPort": 3478, "IpRanges": world},
-             {"IpProtocol": "udp", "FromPort": 49160, "ToPort": 49200, "IpRanges": world}])
+             {"IpProtocol": "udp", "FromPort": 49160, "ToPort": 49999, "IpRanges": world}])
     allow(db_sg, [{"IpProtocol": "tcp", "FromPort": 5432, "ToPort": 5432, "UserIdGroupPairs": [{"GroupId": host_sg}]}])
 
     # ---- S3 buckets

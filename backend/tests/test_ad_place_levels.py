@@ -5,6 +5,8 @@ from app.geo_india import GeoPin
 import pytest
 from fastapi import HTTPException
 
+pytestmark = pytest.mark.usefixtures("dated")
+
 R = lambda i, cpm, **k: {"id": i, "name": i, "states": [], "cpmRate": cpm, **k}
 POL = {"cpmRate": 100, "placeRates": [R("state", 300, states=["TN"]), R("district", 200, districts=["TN:coimbatore"]), R("pin", 500, pins=["641001"])]}
 at = lambda db=None, **z: price(POL, {"zone": z}, db)["base"]
@@ -20,3 +22,9 @@ def test_levels(client):
         assert at(db, pins=["641002"]) == 200 and at(db, pins=["636001"]) == 300 and at(db, pins=["999999"]) == 100
     for bad in (R("xx", 100), R("xx", 100, pins=["12"]), R("xx", 100, districts=["Coimbatore"])):
         with pytest.raises(HTTPException): check("placeRates", [bad])
+
+
+def test_the_estimate_checks_the_places(client, admin, riya):
+    from tests.test_ad_creatives import setup
+    setup(client, admin, riya); ask = lambda z: client.post("/business/campaigns/quote", headers=riya, json={"pricing": "cpm", "budget": 100_000, "startAt": 0, "endAt": 86_400_000, "targeting": {"zone": z}}).status_code  # "/business/" turns the Ads Manager on here
+    assert ask({"pins": ["600001"]}) == 200 and ask("x") == ask({"pins": ["600001"] * 2001}) == ask({"pins": [{}]}) == 400

@@ -81,11 +81,13 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         kept = [prev[old.index(url)] if url in old and old.index(url) < len(prev) else None for url in urls]
         if any(kept): cv["photos"] = kept
         else: cv.pop("photos", None)
+        if urls != old: cv.pop("dual", None)   # other photos, or another order: an ordinary Drop
         p.canvas = cv or None
     if b.photos is not None:
         from .routes_signature import CanvasIn, _darkroom
         n = len(p.media or []) or 1
         if len(b.photos) > n: raise HTTPException(400, "More edits than photos")
         cv = dict(p.canvas or {}); cv.update(_darkroom(db, u, CanvasIn(photos=b.photos), cv)); p.canvas = cv or None
+    from . import safety_words; safety_words.post(db, u, p)
     audit(db, u.handle, "post.edit", p.id); db.commit()
     return post_json(db, p, u)

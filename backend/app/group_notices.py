@@ -18,7 +18,7 @@ _waiting, _lock = 0, threading.Lock()
 def track(db: Session, u: M.User, m: M.ChatMsg) -> None:
     """A message in a group that is delivered now. Sent after the commit."""
     from .realtime import feature
-    if m.kind != "system" and feature(db, u, FLAG): db.info.setdefault("vl_group_msgs", []).append(m.id)
+    if m.kind != "system" and feature(db, u, "groupMessagePush"): db.info.setdefault("vl_group_msgs", []).append(m.id)
 
 @event.listens_for(Session, "after_commit")
 def _flush(session):
@@ -67,7 +67,7 @@ def decide(db: Session, mid: str) -> tuple[list[str], str, str]:
         return my_state(c, p.id).get("lastRead", 0) >= at or now - at >= int(setting(db, "limits.groupNotifyWindowMin", p) or 10) * 60_000
     for i in sorted(people):      # one order for the rows
         p, st = people[i], my_state(c, i)
-        if i in away or is_muted(st) or st.get("request") or not feature(db, p, FLAG) or not due(p, told.get(i)): continue
+        if i in away or is_muted(st) or st.get("request") or not feature(db, p, "groupMessagePush") or not due(p, told.get(i)): continue
         if now - (st.get("lastRead") or 0) < LOOKING_MS and hub.online(i): continue      # looking at it
         k = kv_lock(db, NS, i)      # two messages at once: the second one sees the first one's mark
         if not due(p, k.value): continue

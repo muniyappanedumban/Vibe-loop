@@ -201,6 +201,7 @@ def _process(db: Session, job_row: M.KV) -> str:
         except Exception: pass
         return finish("failed", f"Rendered video is {round(vid_mf.duration_sec)} s — longer than the {_lim} s allowed")
     _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)
+    from . import ad_seen; approved = ad_seen.of_post(db, p.id)      # an approved ad with this post: a prepared video isn't a change by its author
     p.media_url, p.media_kind = vid_url, "video"
     media = list(p.media or [{"url": job["src"], "kind": "video"}])
     if media: media[0] = {**media[0], "url": vid_url, "kind": "video", "poster": poster_url}
@@ -208,6 +209,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
     p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
               **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k == "recipe"}}
+    for c in approved: ad_seen.keep(db, c)
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
     from . import storage
     for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket

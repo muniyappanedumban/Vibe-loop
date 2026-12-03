@@ -88,7 +88,9 @@ def check(db: Session, a: M.User, key: str, before, after, was: str | None = Non
         from .config_resolver import version
         raise HTTPException(409, {"code": "settings_changed", "tag": tag(before), "version": version(db), "message": "Somebody changed these settings after you opened them. Nothing was saved: load them again."})
     base = key == "base"
-    if fees := _changed(before, after, "fees", base): refuse(sorted(fees), "money_switch", "The platform fee ({}) is changed in Money settings, where a second person approves it.")
+    fees = _changed(before, after, "fees", base)
+    if "platformFee" in fees: refuse(["platformFee"], "money_switch", "The platform fee ({}) is changed in Money settings, where a second person approves it.")
+    if fees: _finance(db, a, sorted(fees))      # the other fee switches (companyReviewFee) have no page of their own: like any money switch
     if (sec := _changed(before, after, "security", base) & set(STAFF_SECURITY)) and a.role != "owner": refuse(sorted(sec), "staff_security", "Only the owner can change: {}.")
     if money := {k for k in _changed(before, after, "features", base) if k.split(".")[-1] in money_switches()}: _finance(db, a, sorted(money))
     if weak := _weakened(db, before, after, base): _weaker(db, a, weak)
