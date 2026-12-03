@@ -451,9 +451,9 @@ function ChatRoomScreen({ navigation, route }: any) {
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }]}>{chatWords(said)}</Text>
         {v3 && newDevs.length ? <View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: 10, marginBottom: 6 }} accessibilityRole="alert">
-          <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.chat.screens.Chats.new_device_check", "Someone in this chat has a new device. Check it before sending.")}</Text>
+          <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{newDevs.some(d => d.joined) ? $t("app.chat.screens.Chats.new_member_check", "Someone was added to this chat. Approve them only if you want them to read what you send from now on.") : $t("app.chat.screens.Chats.new_device_check", "Someone in this chat has a new device. Check it before sending.")}</Text>
           {newDevs.map(d => <View key={d.userId + d.deviceId} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: 6 }}>
-            <Text style={{ flex: 1, color: INK_ON_LIGHT }} numberOfLines={2}>{`${d.name || d.deviceId} · ${(d.key ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)?.join(' ') ?? ''}`}</Text>
+            <Text style={{ flex: 1, color: INK_ON_LIGHT }} numberOfLines={2}>{d.joined ? d.name || 'Someone' : `${d.name || d.deviceId} · ${(d.key ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)?.join(' ') ?? ''}`}</Text>
             <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, true).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.Chats.approve", "Approve")}</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, false).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.coral, fontWeight: '700' }}>{$t("app.chat.screens.Chats.block", "Block")}</Text></Pressable>
           </View>)}</View> : null}

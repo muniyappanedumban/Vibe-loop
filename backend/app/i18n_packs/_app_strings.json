@@ -203,6 +203,7 @@
  "app.chat.screens.Chats.new_device_check": "Someone in this chat has a new device. Check it before sending.",
  "app.chat.screens.Chats.new_group_pick_friends": "NEW GROUP · PICK FRIENDS",
  "app.chat.screens.Chats.new_list": "New list",
+ "app.chat.screens.Chats.new_member_check": "Someone was added to this chat. Approve them only if you want them to read what you send from now on.",
  "app.chat.screens.Chats.no_messages_yet_say_hi": "No messages yet — say hi.",
  "app.chat.screens.Chats.no_polls_in_this_chat_yet_use_decision_t": "No polls in this chat yet. Use Decision Tap or the poll option when you write a message.",
  "app.chat.screens.Chats.not_friends_yet_your_first_message_lands": "Not friends yet: your first message lands in their Request Gate.",
