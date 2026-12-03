@@ -215,8 +215,9 @@ def test_a_reports_own_page_is_private_and_not_for_who_was_reported(client):
     uid = "u5"; _set(uid, role="moderator")
     with SessionLocal() as db:
         me = db.get(M.User, uid); db.add(M.Report(id="rep_own", reporter_id="usr_riya", target=uid, reason="spam")); db.commit()
-        assert S.reported(db, "/admin/reports/rep_own", {"rid": "rep_own"}) == (None, uid) and S.reported(db, "/admin/reports/none", {"rid": "none"}) == (None, None)
+        assert S.reported(db, "/admin/reports/rep_own", {"rid": "rep_own"}) == S.reported(db, "/admin/case-files/report/rep_own/a.jpg", {"cid": "rep_own", "name": "a.jpg"}) == (None, uid) and S.reported(db, "/admin/reports/none", {"rid": "none"}) == (None, None)
         me.role = "read_only"
-        with pytest.raises(HTTPException): S.private_read(db, me, "/admin/reports/rep_own")
+        for p in ("/admin/reports/rep_own", "/admin/case-files/report/rep_own/a.jpg"):
+            with pytest.raises(HTTPException): S.private_read(db, me, p)
         S.private_read(db, me, "/admin/reports")      # the list stays
         db.rollback()
