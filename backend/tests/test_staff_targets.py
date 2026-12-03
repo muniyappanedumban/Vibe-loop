@@ -127,3 +127,17 @@ def test_emergency_access_has_no_id_documents(client):
 def test_only_the_owner_limits_other_security_admins(client, admin):
     _set("u4", role="super_admin"); h = login(client, _set("u5", role="security_admin")); b = {"zones": ["TN"], **WHY}
     assert client.put("/admin/staff/u4/scope", headers=h, json=b).status_code == 403 and client.put("/admin/staff/u4/scope", headers=admin, json=b).status_code == 200
+
+
+def test_a_reported_staff_member_neither_reads_nor_closes_the_report(client, admin):
+    h = login(client, _set("u5", role="moderator"))
+    with SessionLocal() as db:
+        mine = M.Ticket(code="SU-ME", reporter_id="usr_riya", category="harassment", target_type="user", target_id="u5", details="secret words")
+        law = M.Ticket(code="SU-LAW", reporter_id="u5", category="legal_order", target_type="user", target_id="usr_riya", details="order")
+        rep = M.Report(reporter_id="usr_riya", target="u5", reason="spam"); db.add_all([mine, law, rep]); db.commit(); t, l, r = mine.id, law.id, rep.id
+    assert client.get(f"/admin/speakup/{t}", headers=h).status_code == 404 and "secret words" not in client.get("/admin/speakup", headers=h).text
+    for b in ({"status": "closed"}, {"note": "nothing here"}): assert client.patch(f"/admin/speakup/{t}", headers=h, json=b).status_code == 403
+    assert client.patch(f"/admin/reports/{r}", headers=h, json={"status": "approved", "reasonCode": "ok"}).status_code == 403
+    assert r not in client.get("/admin/reports", headers=h).text and r in client.get("/admin/reports", headers=admin).text
+    assert client.patch(f"/admin/speakup/{l}", headers=h, json={"note": "working on it"}).status_code == 200      # a court order they filed
+    assert client.get(f"/admin/speakup/{t}", headers=admin).status_code == 200

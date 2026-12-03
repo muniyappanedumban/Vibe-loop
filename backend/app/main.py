@@ -988,6 +988,7 @@ def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=
     from .staff_security import report_in_zones, staff_zones
     s = select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit))
     if (z := staff_zones(db, a)): s = s.where(report_in_zones(z))
+    if a.role != "owner": s = s.where(M.Report.target.not_in([a.id, f"user:{a.id}"]), M.Report.target.not_in(select(M.Post.id).where(M.Post.author_id == a.id)), M.Report.target.not_in(select("post:" + M.Post.id).where(M.Post.author_id == a.id)))      # not who reported them
     rows = db.scalars(s).all(); st = states(db, [r.target for r in rows])
     return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "targetState": st[r.target], "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in rows]
 @app.patch("/admin/reports/{rid}")
