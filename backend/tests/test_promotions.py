@@ -88,6 +88,8 @@ def test_every_content_change_needs_review_by_someone_else(client, admin, riya):
     assert act(client, bob, pid, "request_changes", reason="fix the title").json()["status"] == "changes_requested"
     e = client.put(f"/admin/promotions/{pid}", json=P(bid, title="Bob's version"), headers=bob).json()
     assert e["version"] == 2 and e["status"] == "changes_requested" and e["editedBy"] == "@rohan.plays"
+    r = client.put(f"/admin/promotions/{pid}", json={**P(bid, title="Opened before Bob's change"), "version": 1}, headers=admin)
+    assert r.status_code == 409 and "@rohan.plays" in r.json()["detail"]  # Bob's change isn't overwritten
     act(client, bob, pid, "submit")
     assert act(client, bob, pid, "approve").status_code == 403  # Bob changed it last
     assert act(client, admin, pid, "approve").json()["status"] == "live" and slot(client, riya)["title"] == "Bob's version"

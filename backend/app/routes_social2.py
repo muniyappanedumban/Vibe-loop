@@ -113,6 +113,7 @@ RANK = {"member": 0, "moderator": 1, "admin": 2, "owner": 3}
 class BanIn(BaseModel): reason: str = Field(default="", max_length=200)
 
 def _moderate(db: Session, tid: str, uid: str, u: M.User):
+    db.get(M.Town, tid, with_for_update=True)          # before any member is read: not while the Hood is being handed over
     from .routes_chat import get_town
     t, mem = get_town(db, tid, u)
     if not mem or RANK.get(mem.role, 0) < 1: raise HTTPException(403, "Only Hood moderators, admins and the owner can do this")
@@ -277,13 +278,35 @@ def _mod(db: Session, tid: str, u: M.User, min_rank: int = 1):
 
 class HoodSettingsIn(BaseModel):
     rules: str | None = Field(default=None, max_length=2000); approval: bool | None = None
+    name: str | None = Field(default=None, min_length=3, max_length=60); about: str | None = Field(default=None, max_length=500)
 
 @router.patch("/towns/{tid}/settings")
 def hood_settings(tid: str, b: HoodSettingsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, _ = _mod(db, tid, u, 2)  # admins + owner
     if b.rules is not None: t.rules = b.rules.strip() or None
     if b.approval is not None: t.approval = b.approval
+    if b.name is not None or b.about is not None:
+        name = " ".join(b.name.split()) if b.name is not None else t.name
+        if len(name) < 3: raise HTTPException(400, "A name has at least 3 letters")
+        from .job_board import _clean
+        _clean(name if name != t.name else None, b.about if b.about != t.about else None); t.name = name       # only what changed
+        if b.about is not None: t.about = b.about.strip()
     audit(db, u.handle, "town.settings", f"{t.id} rules={'yes' if t.rules else 'no'} approval={t.approval}"); db.commit()
+    from .routes_chat import town_json
+    return town_json(db, t, u)
+
+class HoodOwnerIn(BaseModel): uid: str = Field(min_length=1, max_length=40)
+
+@router.post("/towns/{tid}/owner")
+def hood_owner(tid: str, b: HoodOwnerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The owner hands the Hood to one of its admins and stays as an admin. Before this an owner could never leave."""
+    db.get(M.Town, tid, with_for_update=True)          # one hand-over at a time
+    t, mem = _mod(db, tid, u, 3); new = db.get(M.TownMember, (t.id, b.uid)); who = db.get(M.User, b.uid)
+    from .leaving import gone_for
+    from .v2common import blocked_between
+    if not new or new.role != "admin" or who.suspended or blocked_between(db, u.id, who.id) or gone_for(u, who): raise HTTPException(409, "Pick one of the Hood's admins")
+    mem.role, new.role, t.owner_id = "admin", "owner", who.id
+    db.add(M.Notice(user_id=who.id, kind="system", title=f"You now own the Hood {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
     from .routes_chat import town_json
     return town_json(db, t, u)
 

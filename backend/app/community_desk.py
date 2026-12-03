@@ -58,6 +58,7 @@ class ReasonIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/towns/{tid}/members/{uid}/remove")
 def remove_member(tid: str, uid: str, b: ReasonIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    db.get(M.Town, tid, with_for_update=True)          # before any member is read: not while the Hood is being handed over
     t = _town(db, tid)
     if uid == t.owner_id: raise HTTPException(400, "Transfer ownership first — the owner can't be removed")
     m = db.get(M.TownMember, (tid, uid))
@@ -69,6 +70,7 @@ class TransferIn(BaseModel): userId: str = Field(max_length=40); reason: str = F
 
 @router.post("/admin/towns/{tid}/transfer")
 def transfer(tid: str, b: TransferIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    db.get(M.Town, tid, with_for_update=True)          # before any member is read: not while the Hood is being handed over
     t = _town(db, tid)
     if b.userId == t.owner_id: raise HTTPException(400, "Already the owner")
     m = db.get(M.TownMember, (tid, b.userId)); new = db.get(M.User, b.userId)

@@ -7,13 +7,15 @@
    Announcement rules: gated announcements with acknowledgement counts per version — /admin/announcements/rules. */
 import { Fragment, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, useApi, uploadFile } from '../api';
 import { BrandTools } from './BrandTools';
+import { PromoEdit } from './PromoEdit';
+import type { PromoFull } from '../promoEdit';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number;
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[] };
 type Brand = { id: string; name: string; slug: string; ownership: string; advertiserId: string | null; website: string; verified: boolean; status: string; admins: string[] };
-type Promo = { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
+type Promo = PromoFull & { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
   label: string; editedBy: string; reviewer: string | null; reason: string; mine?: boolean; modules: string[]; surfaces: string[]; updatedAt: number };
 type Version = { version: number; action: string; by: string; note: string; at: number };
 type Reach = { byType: Record<string, { events: number; accounts: number; devices: number }> };
@@ -121,7 +123,7 @@ function BrandsTab({ go }: { go: Go }) {
     {b.data?.filter(x => x.id === open).map(x => <BrandTools key={x.id + x.admins.join()} id={x.id} name={x.name} admins={x.admins} active={x.status === 'active'} reload={b.reload} />)}</>;
 }
 
-const EMPTY_PROMO = { brandId: '', channel: 'card', klass: 'official', title: '', text: '', format: 'card', modules: ['glow'], surfaces: ['home'] };
+const EMPTY_PROMO = { brandId: '', channel: 'card', klass: 'official', title: '', text: '', format: 'card', modules: ['glow'], surfaces: ['home'], media: null as PromoFull['media'] };
 function PromotionsTab({ go }: { go: Go }) {
   const { Card, Gate, Pill } = KIT;
   const [status, setStatus] = useState(''); const [f, setF] = useState(EMPTY_PROMO); const [open, setOpen] = useState<string | null>(null);
@@ -145,9 +147,10 @@ function PromotionsTab({ go }: { go: Go }) {
           {(f.channel === 'card' ? ['image', 'video', 'banner', 'card', 'text', 'fullscreen'] : ['toast_top', 'toast_bottom', 'banner', 'card', 'popup', 'fullscreen']).map(x => <option key={x}>{x}</option>)}</select>
         <input placeholder="Title" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
         <input placeholder="Text" value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />
-        <button className="btn prism" disabled={!f.brandId || !f.title.trim()} onClick={() => go(() => api('/admin/promotions', { method: 'POST', body: f }), 'Draft saved', () => { setF(EMPTY_PROMO); p.reload(); })}>Save draft</button>
+        {f.channel === 'card' && f.format !== 'text' ? <label className="small">Picture or video <input key={f.media ? 'has' : 'none'} type="file" accept="image/*,video/*" onChange={e => { const x = e.target.files?.[0]; if (x) void go(async () => { const u = await uploadFile(x); setF(v => ({ ...v, media: { url: u.url, kind: x.type.startsWith('video/') ? 'video' : 'image' } })); }, 'Uploaded'); }} />{f.media ? ` ${f.media.kind} added` : ''}</label> : null}
+        <button className="btn prism" disabled={!f.brandId || !f.title.trim() || (f.channel === 'card' && ['image', 'video', 'fullscreen'].includes(f.format) && !f.media)} onClick={() => go(() => api('/admin/promotions', { method: 'POST', body: { ...f, media: f.channel === 'card' && f.format !== 'text' ? f.media : null, surfaces: f.channel === 'card' && f.format === 'fullscreen' ? ['launch'] : f.surfaces } }), 'Draft saved', () => { setF(EMPTY_PROMO); p.reload(); })}>Save draft</button>
       </div>
-      <p className="note">Media, buttons, targeting, ZoneLock and schedule are set through the API contract (docs/product/PROMOTION_CENTRE_CONTRACT.md); this form covers the common card.</p>
+      <p className="note">Save the draft, then open it in the list to add a button and dates.</p>
     </Card>
     <Card title="Promotions" extra={<select value={status} onChange={e => setStatus(e.target.value)}><option value="">All</option>{Object.keys(ACTIONS).map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}</select>}>
       <Gate rs={[p]}>{() => p.data!.length === 0 ? <p className="muted">No promotions.</p> :
@@ -158,7 +161,7 @@ function PromotionsTab({ go }: { go: Go }) {
             <td>{x.editedBy}<div className="muted small">{when(x.updatedAt)}</div></td>
             <td className="row wrap">{(ACTIONS[x.status] ?? []).map(a => <button key={a} className={'btn sm ' + (a === 'stop' ? 'danger' : 'ghost')}
               disabled={REVIEW.includes(a) && x.mine} title={REVIEW.includes(a) && x.mine ? 'You last changed it — someone else must review' : ''} onClick={() => act(x, a)}>{a.replace('_', ' ')}</button>)}</td>
-          </tr>{open === x.id && <tr key={x.id + ':d'}><td colSpan={5}><Detail id={x.id} version={x.version} go={go} reload={p.reload} /></td></tr>}</Fragment>)}
+          </tr>{open === x.id && <tr key={x.id + ':d'}><td colSpan={5}>{['archived', 'on_hold'].includes(x.status) ? null : <PromoEdit key={x.version} p={x} go={go} reload={p.reload} />}<Detail id={x.id} version={x.version} go={go} reload={p.reload} /></td></tr>}</Fragment>)}
         </tbody></table>}</Gate>
     </Card></>;
 }

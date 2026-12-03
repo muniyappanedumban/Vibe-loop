@@ -1123,9 +1123,12 @@ def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), d
 
 @router.post("/towns/{tid}/leave")
 def leave(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    db.get(M.Town, tid, with_for_update=True)          # before any member is read: not while the Hood is being handed over
     t, mem = get_town(db, tid, u)
     if not mem: raise HTTPException(409, "Not a member")
-    if mem.role == "owner": raise HTTPException(409, "Owners can't leave — transfer or delete the town")
+    if mem.role == "owner":
+        from .realtime import feature
+        raise HTTPException(409, "Hand the Hood to one of its admins first. Then you can leave" if feature(db, u, "hoodWatch") else "The owner can't leave the Hood")
     db.delete(mem); db.commit(); return {"ok": True}
 
 class ChannelIn(BaseModel): name: str = Field(min_length=1, max_length=30)
@@ -1192,6 +1195,7 @@ def invite(tid: str, b: InviteIn | None = None, u: M.User = Depends(current_user
 class RoleIn(BaseModel): role: Literal["admin", "moderator", "member"]
 @router.patch("/towns/{tid}/members/{uid}")
 def set_role(tid: str, uid: str, b: RoleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    db.get(M.Town, tid, with_for_update=True)          # not while the Hood is being handed over (routes_social2.hood_owner)
     t, mem = get_town(db, tid, u); need_role(mem, "owner")
     target = db.get(M.TownMember, (t.id, uid))
     if not target: raise HTTPException(404, "Not a member")

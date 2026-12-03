@@ -56,7 +56,7 @@ export function outKind(b: { kind?: string; viewOnce?: boolean; poll?: unknown; 
   if (b.kind === 'contact') return 'share'; return file || b.attachment ? 'file' : 'text';
 }
 /** Replaced in tests. */
-export const asker = { ask: (words: string, title = 'Not encrypted'): Promise<boolean> => confirm({ title, message: words, ok: 'Send' }) };
+export const asker = { ask: (words: string, title = 'Not encrypted', yes = 'Send'): Promise<boolean> => confirm({ title, message: words, ok: yes }) };
 /** Returns when it may go as it is; otherwise throws words for the person, and nothing was sent. `told`: they already said yes to this very message. */
 export async function mayGoPlain(c: C, kind: Out, told = false): Promise<void> {
   const no = unsealedSendBlock((useConfig.getState().cfg.features as any).sealed === true, kind); if (no) throw new Error(no);   // Sealed on: refused, never asked (the released app's rule)
