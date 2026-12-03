@@ -85,6 +85,7 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
 
 def queue_notice(uid: str, n: dict):
     """Called after commit for every new Notice — decides in the worker whether it becomes a push."""
+    if n.get("kind") == "campaign" and not (n.get("params") or {}).get("push"): return      # in-app only
     if n.get("kind") in PUSH_KINDS: _submit(_send_notice, uid, {**n, "by": a} if (a := _actor(uid)) else n)
 
 def _actor(uid: str) -> str | None:
@@ -119,7 +120,7 @@ def _about(db: Session, data: dict | None) -> str | None:
     p = data.get("params") if isinstance(data, dict) and data.get("route") == "SafeArrival" else None; i = p.get("arrivalId") if isinstance(p, dict) else None
     return db.scalar(select(M.SafeArrival.user_id).where(M.SafeArrival.id == str(i))) if i else None
 
-def _keep_letter(db: Session, uid: str, kind: str, title: str, body: str, data: dict, module: str | None, force: bool, why: str, by: str | None) -> bool:
+def _keep_letter(db: Session, uid: str, kind: str, title: str, body: str, data: dict, module: str | None, force: bool, why: str, by: str | None, more: dict | None = None) -> bool:
     """A push that wasn't taken, kept for a later try, with whose name stands in it. That person is held while it is written, so an erasure finds it; one who is erased gets no letter written; and
     while somebody holds them (an erasure may be running, or any other lock) nobody waits: an alarm is kept without the name, anything else isn't kept."""
     from .deadletter import dead_letter
@@ -132,7 +133,7 @@ def _keep_letter(db: Session, uid: str, kind: str, title: str, body: str, data: 
         if p is None:
             if not is_alarm(data, force) or db.scalar(select(M.User.id).where(M.User.id == by)) is None: return False
             title, body, by = "A friend needs you", "Open VibeLoop to see who.", None      # no name, so nobody's
-    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module, "force": force}, why, by=by); return True
+    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module, "force": force, **(more or {})}, why, by=by); return True
 
 def is_alarm(data: dict | None, force: bool) -> bool:
     """Somebody didn't arrive, or asked for help. These two go past every switch (force; the one who writes them sees to blocks and to how often) and at once, also on a phone that sleeps. And that
@@ -239,7 +240,9 @@ def _drop(db: Session, token: str):
     if t := db.scalar(select(M.PushToken).where(M.PushToken.token == token).with_for_update(skip_locked=True)): db.execute(delete(M.PushToken).where(M.PushToken.token == t.token)); _drop_caps(db, [token])
 
 def _send_notice(uid: str, n: dict):
-    _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"), **({"by": n["by"]} if n.get("by") else {}))
+    camp = n["kind"] == "campaign"      # no section, and the id its delivery report counts by
+    data = {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id"), **({"campaign": (n.get("params") or {}).get("campaign")} if camp else {})}
+    _send(uid, n["kind"], n["title"], n.get("body") or "", data, False, None if camp else n.get("module"), **({"by": n["by"]} if n.get("by") else {}))
 
 # ---------------- R125 data minimisation (Expo's servers are abroad) ----------------
 import re as _re
@@ -297,7 +300,7 @@ def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
 def campaign_kind(cid: str) -> str: return f"c:{cid}"[:20]      # push_sends.kind of one campaign's pushes
 
 
-def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None, by: str | None = None) -> str:
+def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None, by: str | None = None, only: str | None = None, only_row: int | None = None) -> str:
     """"sent": Expo took it for at least one phone. "stored": a dead letter will try again. "none": nothing went out (no phone, switched off ...).
     strict: a database error is raised, not only logged (Safe Arrival must know). line: shared by several sends; once Expo didn't answer, the next ones are stored at once."""
     db = SessionLocal(); said = "none"
@@ -312,6 +315,9 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         from .session_end import live
         toks = live(db, u)   # only phones that are still signed in; suspended and deleted people have none
         from .duress import push_tokens; toks = push_tokens(db, uid, toks, data)   # never a hidden chat's push to a decoy session's phone
+        if camp and _retrying:      # a campaign is one push per device: only the device that failed, and only while the person still agrees
+            from .consents import marketing_ok
+            toks = [t for t in toks if only and _cap(t.token) == only] if uid in marketing_ok(db, {uid}) else []
         if not toks: return no("no_device")
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
@@ -384,11 +390,14 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             for t, tk in zip(expo, tickets):
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
-                row = M.PushSend(user_id=uid, kind=as_kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
+                row = db.get(M.PushSend, only_row, with_for_update=True) if camp and _retrying and only_row else None      # the row this device's failure wrote: counted once
+                if row and (row.user_id, row.kind) == (uid, as_kind): row.status, row.error = "sent" if ok else "failed", errc
+                else: row = M.PushSend(user_id=uid, kind=as_kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
                 if ok: said = "sent"
                 if errc == "DeviceNotRegistered": _drop(db, t.token)
                 elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
-                    if _keep_letter(db, uid, kind, title, body, {**data, "campaign": camp} if camp else data, module, force, errc, by) and said == "none": said = "stored"
+                    if camp: db.flush()
+                    if _keep_letter(db, uid, kind, title, body, {**data, "campaign": camp} if camp else data, module, force, errc, by, {"tokenKey": _cap(t.token), "row": row.id} if camp else None) and said == "none": said = "stored"
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
             if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, data)   # tests call _receipts directly
@@ -538,7 +547,7 @@ def push_test(b: TestIn, a: M.User = Depends(STAFF), db: Session = Depends(get_d
     return {"queued": bool(n), "tokens": n, "message": f"Queued to {n} device(s) — check Push Center for the result" if n else "That user has no push tokens yet"}
 
 
-def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None, force: bool = False) -> bool:
+def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None, force: bool = False, only: str | None = None, row: int | None = None) -> bool:
     """EM-21-031 retry path: send synchronously; True if Expo accepted at least one device (no new dead letter on failure). Only its own outcome counts: another push to the same
     person in between must not make a failed retry look delivered."""
-    return _send(uid, kind, title, body, data, force, module=module, _retrying=True) == "sent"
+    return _send(uid, kind, title, body, data, force, module=module, _retrying=True, only=only, only_row=row) == "sent"

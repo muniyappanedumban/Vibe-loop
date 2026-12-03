@@ -83,10 +83,8 @@ def audience(db: Session, seg: dict, now: int) -> list[str]:
 def send(db: Session, c: Campaign) -> int:
     now = M.now_ms(); ids = audience(db, c.segment or {}, now)
     c.status = "sending"; db.flush()
-    from . import push
     for uid in ids:
-        n = M.Notice(user_id=uid, kind="campaign", title=c.title, body=c.body, route=c.route, params={"campaign": c.id}); db.add(n)
-        if c.push: push.queue(uid, "campaign", c.title, c.body, {"route": c.route, "campaign": c.id})
+        n = M.Notice(user_id=uid, kind="campaign", title=c.title, body=c.body, route=c.route, params={"campaign": c.id, "push": bool(c.push)}); db.add(n)      # the notice itself becomes the ONE push, after commit and only with params.push (push.queue_notice)
     c.status, c.sent_at, c.targeted = "sent", now, len(ids)
     audit(db, f"campaign:{c.approved_by}", "campaign.sent", f"{c.id} targeted {len(ids)}")
     return len(ids)
