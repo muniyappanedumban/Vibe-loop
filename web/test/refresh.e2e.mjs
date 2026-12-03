@@ -58,5 +58,13 @@ ok(c.st[0] === null && c.st[1] === null && c.signin === 1, 'a refused refresh si
   await p.evaluate(() => sessionStorage.setItem('vibeloop.adworks.token', 'three')); await p.reload();
   await p.getByRole('button', { name: 'Continue it' }).click();
   ok(await p.locator('textarea').first().inputValue() === 'This was written before the session ended', 'after signing in again the unfinished text can be continued');
+  // An old offer is showing, they write and send something else: what was sent is never offered.
+  await p.reload(); await p.getByRole('button', { name: 'Continue it' }).waitFor();
+  await p.locator('form input:not([type=file]):not([type=checkbox])').first().fill('Another question');
+  await p.locator('textarea').first().fill('A new ticket that is sent at once');
+  const kept = () => p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('adworks.draft.')).map(k => localStorage.getItem(k)).join());
+  ok((await kept()).includes('A new ticket'), 'new typing is kept while an old offer shows');
+  await p.locator('textarea').first().locator('xpath=ancestor::form').locator('button:not([type=button])').last().click(); await p.waitForTimeout(1000);
+  ok(!(await kept()).includes('A new ticket'), 'sent text is not kept');
 }
 await b.close(); console.log(fail ? `${fail} failed` : 'all passed'); process.exit(fail ? 1 : 0);

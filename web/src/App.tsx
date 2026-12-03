@@ -60,7 +60,7 @@ function Workspace() {
   let body;
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
   if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
-  else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
+  else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
   else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
   else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
@@ -88,7 +88,7 @@ function Workspace() {
     else if (seg[0] === 'invoices') body = <Invoices />;
     else if (seg[0] === 'profile') body = <Profile adv={adv} advId={advertiserId(cfg.data?.features, me.data?.shortId)} />;
     else if (seg[0] === 'settings') body = <Settings signOut={signOut} looks={looks} />;
-    else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
+    else if (seg[0] === 'support' && seg[1]) body = <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
     else if (seg[0] === 'trustcheck' && (trust || advType)) body = <TrustcheckPage showType={advType} account={adv as TrustAccount} />;
     else if (seg[0] === 'ai' && ai) body = <AiInsights />;
