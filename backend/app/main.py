@@ -605,6 +605,7 @@ class VideoEdit(BaseModel):
     captions: list[Caption] = Field(default_factory=list, max_length=20)
     coverAt: float | None = Field(default=None, ge=0, le=180)  # #366 thumbnail picker: cover frame, seconds in the source video
     denoise: bool = False; loudness: Literal["off", "auto"] = "off"   # R71 #21: render-time only, while features.mediaHelpers is ON
+    voice: Literal["off", "deep", "high", "robot", "echo"] = "off"   # A/M26 voice changer: render-time only, while features.voiceEffects is ON
     @model_validator(mode="after")
     def _order(self):
         if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
@@ -1107,6 +1108,7 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
+from . import voice_effects  # noqa: F401  its switch
 from . import interest_list; app.include_router(interest_list.router)
 from . import pro_hub; app.include_router(pro_hub.router)
 from . import job_expire  # noqa: F401  its switch

@@ -169,6 +169,8 @@ def _process(db: Session, job_row: M.KV) -> str:
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
     from . import media_helpers
     if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
+    from . import voice_effects
+    if voice_effects.on(db, db.get(M.User, p.author_id)) and (p.edit or {}).get("voice"): edit["voice"] = p.edit["voice"]
     other_path = None
     try:
         if duet:
