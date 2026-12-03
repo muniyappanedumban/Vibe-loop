@@ -24,7 +24,8 @@ Keep a copy in the owner's private keys folder (~/Desktop/VibeLoop-Keys), as agr
 **Switching to S3, or any deploy over the version of 27 Nov 2026: follow docs/operations/PROD_S3_RELEASE_388.md (with rollback).**
 `docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env up -d --build`
 (migrations run on API start). The workflow does it in safer steps: keep the old images as `:previous`, build, back up the database,
-upgrade it while the old version still runs, and only then replace the containers. If a step fails, the old version stays. Publish the web app to `deploy/production/web-app`.
+upgrade it while the old version still runs, and only then replace the containers. If a step fails, the old version stays. Then the user app on the web and the Ads Manager:
+`publish-web.sh` (build on a computer, install on the host, back; without `--yes` it only says what it would do).
 
 ### Going back
 Only the code goes back; the database stays (a downgrade can delete data). The old code doesn't know the newer revisions, so it must not run the
