@@ -1,4 +1,5 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
+import { ProfileThemeCard } from '../components/ProfileThemeCard';
 import { t as $t } from '../lib/config';
 import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
@@ -83,6 +84,7 @@ export function EditProfile({ navigation, route }: any) {
         right={f.profile_video ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove", "Remove")} onPress={() => setF((x: any) => ({ ...x, profile_video: null }))} /> : undefined} />
       </Card>
       </CollapsibleSection>
+      {which === 'social' ? <ProfileThemeCard show={show} /> : null}
       <CollapsibleSection screen="EditProfile" id="basics" index={0} title={$t("app.screens.EditProfile.basics", "Basics")}>
       <Card>
         <Field label={$t("app.screens.EditProfile.display_name", "Display name")} value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />

@@ -114,6 +114,7 @@ META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port:
 META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks in /app-config
 META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
 META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 English only until native review
+META.update({"profileThemes": ("glow", "vibeloop6", "normal", [])})   # audit A/P2 profile looks
 META.update({"homeLayout": ("glow", "vibeloop6", "normal", [])})   # audit A/W9 own home page layout
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
 META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips
