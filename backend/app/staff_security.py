@@ -27,8 +27,10 @@ router = APIRouter()
 from .stepup import require_step_up as _stepup   # EM-19-031: re-confirm identity before role / scope / break-glass changes
 SCOPE_NS, BG_NS = "staff_scope", "breakglass"
 BG_MAX_MIN = 60
-HUSH_PATHS = ("/admin/chat", "/admin/conv", "/admin/calls", "/admin/e2ee", "/admin/hush", "/admin/channels", "/admin/towns", "/admin/moods")
-GLOW_PATHS = ("/admin/posts", "/admin/feed", "/admin/flicks", "/admin/blinks", "/admin/sparks", "/admin/glow", "/admin/sounds", "/admin/ranking", "/admin/trends")
+# The part after /admin/, whole: "feed" must not cover "feedback". Hush has no ads, business promotion or creator money, so those are Glow's.
+HUSH_AREAS = set("chat chats chat-stats conv conversations calls e2ee hush channels towns moods".split())
+GLOW_AREAS = set("""posts feed flicks blinks sparks glow sounds ranking trends scheduled-posts post-links live ads ad-campaigns advertisers boosts promotions creators earn monetization competitions
+ lead-forms leads""".split())
 
 
 def _setting(db: Session, key: str):
@@ -184,9 +186,8 @@ def report_in_zones(zones: list[str]):
 
 def _module_of(path: str, query_module: str | None) -> str | None:
     if query_module in ("hush", "glow"): return query_module
-    if path.startswith(HUSH_PATHS): return "hush"
-    if path.startswith(GLOW_PATHS): return "glow"
-    return None
+    area = (path.split("/") + ["", "", ""])[2] if path.startswith("/admin/") else ""
+    return "hush" if area in HUSH_AREAS else "glow" if area in GLOW_AREAS else None
 
 def _ip_ok(ip: str, allow: str) -> bool:
     nets = [x.strip() for x in (allow or "").split(",") if x.strip()]
