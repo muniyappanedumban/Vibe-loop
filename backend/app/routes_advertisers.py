@@ -158,7 +158,7 @@ class KindIn(BaseModel): kind: Literal[ADV_KINDS]  # type: ignore[valid-type]
 def set_kind(b: KindIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u)
     if b.kind in ("political", "regulated"):
-        from .trust import require; require(db, u, "ads_manager", "regulated_ad")   # a no-op until the admin makes it Needed
+        from .trust import start_activity; start_activity(db, u, f"{b.kind}_ads")   # a no-op until the admin makes it Needed
     db.merge(M.KV(ns="adv_kind", key=a.id, value={"kind": b.kind})); audit(db, u.handle, "advertiser.kind", f"{a.id} {b.kind}"); db.commit()
     return adv_json(a, db)
 

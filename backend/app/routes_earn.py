@@ -167,6 +167,7 @@ def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depe
     s = earn_settings(db)
     if not s["memberships"]: raise HTTPException(403, "Memberships are turned off")
     if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
+    from .trust import start_activity; start_activity(db, u, "paid_communities")
     if (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")
     t = E.MembershipTier(creator_id=u.id, name=b.name.strip(), price=b.price, perks=[p.strip()[:80] for p in b.perks if p.strip()], active=b.active)

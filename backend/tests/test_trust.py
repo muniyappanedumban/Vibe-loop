@@ -285,3 +285,51 @@ def test_seals_show_on_profile_search_posts_and_chats_and_only_then(client, admi
     assert client.put("/admin/trust/rules", headers=admin, json={"seals": {"realmark": {"enabled": True}, "trusted_business": {"enabled": True, "ads": True}}}).status_code == 200
     assert seen() == [["realmark", "trusted_business"]] * 5
     with SessionLocal() as db: assert T.ad_seals(db, "usr_riya", "glow") == [{"type": "trusted_business"}]      # on ads: only the types the admin allows there
+
+
+def test_activities_ask_only_when_needed(client, admin, riya, staff):
+    put = lambda b: client.put("/admin/trust/rules", headers=staff, json={"activities": b})  # noqa: E731
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        for a in T.ACTIVITIES:      # trust OFF and every level off: nothing is asked (18+ content is refused always)
+            if a != "adult_content": T.start_activity(db, u, a)
+        with pytest.raises(Exception): T.start_activity(db, u, "adult_content")
+    on(client, admin, jobs=True)
+    assert put({"adult_content": {"glow": "optional"}}).status_code == 400 and put({"gaming": {"glow": "needed"}}).status_code == 400
+    job = lambda: client.post("/jobs", headers=riya, json={"title": "Weekend cook", "open": True})  # noqa: E731
+    assert job().status_code == 200                                                      # optional and off never block
+    assert put({"job_poster": {"glow": "needed"}}).status_code == 200
+    r = job(); assert r.status_code == 403 and r.json()["detail"]["activity"] == "job_poster" and r.json()["detail"]["missing"] == [["pan", "business_reg", "trusted_business"]]
+    with SessionLocal() as db: db.add(TrustDoc(user_id="usr_riya", kind="pan", status="accepted", valid_until=M.now_ms() - 1)); db.commit()
+    assert job().status_code == 403                                                      # expired
+    with SessionLocal() as db: db.scalar(select(TrustDoc).where(TrustDoc.user_id == "usr_riya", TrustDoc.kind == "pan")).valid_until = None; db.commit()
+    assert job().status_code == 200
+    a = client.get("/trust/activities", headers=riya).json(); assert [(x["id"], x["level"], x["have"]) for x in a] == [("job_poster", "needed", True)]
+    assert client.get("/admin/trust/rules", headers=staff).json()["activities"]["seller"] == {"glow": "off", "hush": "off"}
+
+def test_a_verified_payout_identity_counts_as_pan_and_bank(client, admin, riya, staff):
+    from app.payouts import CreatorKyc
+    on(client, admin); assert client.put("/admin/trust/rules", headers=staff, json={"activities": {"creator_payouts": {"hush": "needed"}}}).status_code == 200
+    def go():
+        with SessionLocal() as db: T.start_activity(db, db.get(M.User, "usr_riya"), "creator_payouts")
+    with pytest.raises(Exception): go()
+    with SessionLocal() as db: db.merge(CreatorKyc(**{next(iter(CreatorKyc.__table__.primary_key)).name: "usr_riya"}, legal_name="Riya", pan_enc="enc:x", bank_enc="enc:x", status="verified")); db.commit()
+    go()
+
+
+def test_an_old_badge_never_brings_back_a_seal(client, admin, riya):
+    """vibeloop5: hidden by the person, removed by staff, or ended: the badge on the profile must not show it again."""
+    on(client, admin); assert client.put("/admin/trust/rules", headers=admin, json={"seals": {"trusted_business": {"enabled": True}}}).status_code == 200
+    def shows(**kw):
+        with SessionLocal() as db:
+            if kw: db.merge(TrustSeal(user_id="usr_riya", type="trusted_business", scope="both", from_at=M.now_ms(), **{"show_glow": True, "status": "active", "until": None, **kw}))
+            u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "badges": ["business"]}; db.commit(); return T.seals_for(db, ["usr_riya"], "glow").get("usr_riya", [])
+    assert shows() == [{"type": "trusted_business", "from": "badge"}]                     # no seal of that type: the badge still counts
+    for kw in ({"show_glow": False}, {"status": "revoked"}, {"status": "lapsed"}, {"until": M.now_ms() - 1}): assert shows(**kw) == [], kw
+    assert shows(show_glow=True) == [{"type": "trusted_business"}]
+
+
+def test_the_number_index_has_its_own_key_and_prefix(monkeypatch):
+    from app import config
+    a = T._bidx("pan", "ABCDE1234F"); assert a == T._bidx("pan", "abcde1234f") != T._bidx("gstin", "ABCDE1234F") and T._bidx("aadhaar", "x") is None
+    monkeypatch.setattr(config, "PII_INDEX_KEY", "another-key-entirely-0123456789abcdef"); assert T._bidx("pan", "ABCDE1234F") != a

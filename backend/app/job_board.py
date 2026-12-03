@@ -114,6 +114,7 @@ class JobPatch(BaseModel):
 @router.post("/jobs")
 def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)
+    from .trust import start_activity; start_activity(db, u, "job_poster")
     from .user_app import limit
     most = limit(db, "limits.jobsOpenPerPerson", 20, 1, 500)          # R96: admin key
     if db.scalar(select(func.count()).select_from(M.JobPost).where(M.JobPost.owner_id == u.id, M.JobPost.status == "open")) >= most:

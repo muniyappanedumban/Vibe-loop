@@ -125,6 +125,7 @@ def events(tid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 def create_event(tid: str, b: EventIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, mem = _town(db, tid, u)
     if RANK.get(mem.role, 0) < 1: raise HTTPException(403, "Only Hood moderators, admins and the owner can add events")
+    from .trust import start_activity; start_activity(db, u, "event_organiser")
     now = M.now_ms()
     if not now < b.at < now + 365 * DAY: raise HTTPException(400, "Pick a time in the next year")
     if b.endAt is not None and not b.at < b.endAt <= b.at + 7 * DAY: raise HTTPException(400, "The end must be after the start, within 7 days")

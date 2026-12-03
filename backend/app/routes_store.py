@@ -55,6 +55,7 @@ class ProductPatch(BaseModel):
 @router.post("/store/products")
 def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Session = Depends(get_db)):
     gate(db, u, "store")
+    from .trust import start_activity; start_activity(db, u, "seller")
     if b.kind == "physical": raise HTTPException(400, NO_PHYSICAL)
     if b.price > 0 and not b.mediaUrl: raise HTTPException(400, "A paid item needs the file buyers get")
     _own_file(db, b.mediaUrl, u)
