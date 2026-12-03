@@ -206,3 +206,25 @@ def test_a_leaving_person_cant_enter_or_join(client, riya, admin, monkeypatch):
             assert client.post(f"/competitions/{c['id']}/entries/{e['id']}/join", headers=riya, json={}).status_code == 403
         with SessionLocal() as db: u = db.get(M.User, "usr_riya"); s = dict(u.settings); s.pop("deleteAt"); u.settings = s; db.commit()
         assert client.post(f"/competitions/{c['id']}/entries", headers=riya, json={"name": "Team R"}).status_code == 200
+
+
+def test_the_lists_the_screens_need(client, riya, admin, monkeypatch):
+    """Staff see drafts and the entries' ids; a person finds a team to join, never one with somebody they blocked."""
+    from tests.conftest import login
+    _on(monkeypatch); two = login(client, "u2@demo.vibeloop.app"); me2 = client.get("/me", headers=two).json()["id"]
+    assert client.get("/admin/competitions", headers=riya).status_code == 403
+    c = client.post("/admin/competitions", headers=admin, json={"game": "chess", "title": "Team cup", "kind": "team", "teamMin": 1, "teamMax": 3, "reason": "a team cup"}).json()
+    assert [x["status"] for x in client.get("/admin/competitions", headers=admin).json()["items"] if x["id"] == c["id"]] == ["draft"]
+    assert client.get("/admin/competitions/nope", headers=admin).status_code == 404
+    client.post(f"/admin/competitions/{c['id']}/open", headers=admin, json={"reason": "entries open"})
+    t = client.post(f"/competitions/{c['id']}/entries", headers=two, json={"name": "Night owls"}).json()
+    one = lambda who: client.get(f"/competitions/{c['id']}", headers=who).json()
+    assert one(riya)["teams"] == [{"id": t["id"], "name": "Night owls", "members": 1, "mine": False}] and one(riya)["in"] is False
+    assert client.post(f"/competitions/{c['id']}/entries/{t['id']}/join", headers=riya).status_code == 200
+    assert one(riya)["in"] is True and one(riya)["myName"] == "Night owls"
+    assert client.delete(f"/competitions/{c['id']}/entries/mine", headers=riya).status_code == 200
+    client.post(f"/edges/block/{me2}", headers=riya); assert one(riya)["teams"] == []; client.post(f"/edges/block/{me2}", headers=riya)
+    client.post(f"/admin/competitions/{c['id']}/cancel", headers=admin, json={"reason": "test is over"})
+    with SessionLocal() as db:
+        for T in (C.CompetitionMatch, C.CompetitionEntry, C.Competition): db.query(T).delete()
+        db.commit()

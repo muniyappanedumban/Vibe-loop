@@ -192,12 +192,19 @@ class Details(BaseModel):
     email: str = Field("", max_length=120)
 
 
+def may_share(db: Session, u: M.User) -> bool:
+    """A verified winner (staff-made record) and a confirmed adult: nobody else gives an address or phone number, or applies for an internship."""
+    from .adult import is_known_adult
+    return is_known_adult(u) and db.scalar(select(M.KV.key).where(M.KV.ns == "r78winner", M.KV.key.startswith(f"{u.id}:", autoescape=True)).limit(1)) is not None
+
+
 def _public(v: dict) -> dict: return {k: v.get(k) for k in ("name", "location", "skills", "profession", "consentAt", "consentVersion")}
 
 
 @router.put("/me/r78/details")
 def put_details(b: Details, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not on(db, u, "winnerDetails"): raise HTTPException(403, "This isn't available right now")
+    if not may_share(db, u): raise HTTPException(403, "Only for verified winners aged 18 or over")
     if b.phone and not PHONE.match(b.phone): raise HTTPException(400, "Phone number looks wrong")
     if b.email and not re.match(r"^[^@\s]{1,64}@[^@\s]{1,100}\.[a-z]{2,}$", b.email, re.I): raise HTTPException(400, "Email looks wrong")
     if any(len(s) > 40 or not s.strip() for s in b.skills): raise HTTPException(400, "Each skill is 1–40 characters")
@@ -211,10 +218,11 @@ def put_details(b: Details, u: M.User = Depends(current_user), db: Session = Dep
 
 @router.get("/me/r78/details")
 def my_details(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    v = _kv(db, "r78prof", u.id)
-    if not v: return {"saved": False}
+    """`can`: the form is for this person now. What was saved stays readable and deletable either way."""
+    v = _kv(db, "r78prof", u.id); can = on(db, u, "winnerDetails") and may_share(db, u)
+    if not v: return {"saved": False, "can": can}
     from .crypto_store import decrypt
-    return {"saved": True, **_public(v), **json.loads(decrypt(v["private"]) or "{}")}
+    return {"saved": True, "can": can, **_public(v), **json.loads(decrypt(v["private"]) or "{}")}
 
 
 @router.delete("/me/r78/details")
@@ -224,12 +232,17 @@ def delete_details(u: M.User = Depends(current_user), db: Session = Depends(get_
     db.commit(); return {"deleted": bool(r)}
 
 
-@router.get("/admin/r78/details/{uid}")
-def staff_details(uid: str, reason: str, a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
-    """Staff only, with a reason (reward delivery or internship contact); every read is audited, the private part is returned once."""
-    if not 5 <= len(reason.strip()) <= 200: raise HTTPException(400, "Give a reason (5–200 characters)")
+class ReasonIn(BaseModel): reason: str = Field(max_length=200)
+
+
+@router.post("/admin/r78/details/{uid}")
+def staff_details(uid: str, b: ReasonIn, a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
+    """Staff only, with a reason (reward delivery or internship contact); every read is audited, the private part is returned once.
+    POST: the reason is free text about a person and must never be in an address (access logs)."""
+    reason = b.reason.strip()
+    if len(reason) < 5: raise HTTPException(400, "Give a reason (5–200 characters)")
     v = _kv(db, "r78prof", uid)
     if not v: raise HTTPException(404, "No details saved")
     from .crypto_store import decrypt
-    audit(db, a.handle, "r78.details.view", f"{uid} reason: {reason.strip()[:200]}"); db.commit()
+    audit(db, a.handle, "r78.details.view", f"{uid} reason: {reason}"); db.commit()
     return {**_public(v), **json.loads(decrypt(v["private"]) or "{}")}

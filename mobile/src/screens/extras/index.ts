@@ -210,6 +210,9 @@ Object.assign(ADDON_SCREENS, { Compare, CompareProduct });
 import { Balance } from '../Balance';
 Object.assign(ADDON_SCREENS, { Balance });
 ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' } as any);
+import { Competitions, CompetitionView, GamePassport } from '../Competitions';   // R78, strict OFF
+import { GamePrizes, Internships } from '../Winners';
+Object.assign(ADDON_SCREENS, { Competitions, CompetitionView, GamePassport, GamePrizes, Internships });
 import { ChangePassword } from '../ChangePassword';
 Object.assign(ADDON_SCREENS, { ChangePassword });
 import { LOCAL_ROUTE } from '../GamesHub';
