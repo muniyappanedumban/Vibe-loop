@@ -13,3 +13,7 @@ test('Android backs nothing up, and the secure-store rules, which keep the messa
   const c = JSON.parse(readFileSync('app.json', 'utf8')).expo; assert.equal(c.android.allowBackup, false);
   const p = c.plugins.find((x: any) => x === 'expo-secure-store' || x?.[0] === 'expo-secure-store'); assert.ok(p); assert.notEqual((Array.isArray(p) ? p[1] : undefined)?.configureAndroidBackup, false);
 });
+test('sealed messages open without a connection, and a whole chat asks the server for new keys once', () => {
+  const m = readFileSync('src/chat/sealed/machine.ts', 'utf8'), u = readFileSync('src/chat/useChat.ts', 'utf8');
+  assert.match(m, /if \(!synced\) await syncSealed\(\)\.catch\(\(\) => \{\}\)/); assert.match(u, /if \(!synced && S\.sealedReadyFor\(me\)\) \{ await S\.syncSealed\(\)\.catch\(\(\) => \{\}\); synced = true; \}/);
+});

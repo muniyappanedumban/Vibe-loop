@@ -27,10 +27,12 @@ async function decryptAll(convId: string, ms: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null;
   const mine = scope(); const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
   const out: Record<string, string> = {}; const unv: Record<string, boolean> = {};
+  let synced = false;   // new keys are fetched once for all of them
   for (const m of todo) {
     if ((m.enc as any)?.v === 3) {   // R23 Sealed (Megolm): 1:1 and groups; only where the engine runs (web today)
       const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
-      const r = S.sealedReadyFor(me) ? await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any }) : null;
+      if (!synced && S.sealedReadyFor(me)) { await S.syncSealed().catch(() => {}); synced = true; }
+      const r = S.sealedReadyFor(me) ? await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any }, true) : null;
       out[m.id] = r?.text ?? CANT_OPEN; if (r?.unverified) unv[m.id] = true; continue;
     }
     if (!peer) continue; out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
