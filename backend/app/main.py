@@ -751,6 +751,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if cid and (ex := db.get(M.Comment, cid)):  # v4 idempotent
         if ex.by != u.id or ex.post_id != pid: raise HTTPException(409, "Comment id exists")
         return {"post": post_json(db, p, u), "held": ex.held, "comment": {"id": ex.id}}
+    from .comment_rules import slow; slow(db, p, u)
     reply = b.get("replyTo")
     if reply is not None and (not isinstance(reply, str) or len(reply) > 40): raise HTTPException(400, "Invalid replyTo")
     if reply and (not isinstance(reply, str) or not (rc := db.get(M.Comment, reply)) or rc.post_id != pid): raise HTTPException(400, "Reply target not on this post")
@@ -1103,6 +1104,7 @@ from . import message_info; app.include_router(message_info.router)  # R114 port
 from . import routes_password; app.include_router(routes_password.router)  # change and reset a password (features.passwordChange, OFF)
 from . import related_posts; app.include_router(related_posts.router)  # G17 more like this (features.relatedPosts, OFF)
 from . import contact_match; app.include_router(contact_match.router)  # O3 people by phone number (features.contactMatch, OFF)
+from . import comment_rules; app.include_router(comment_rules.router)
 from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-in (features.passkeys, OFF)
 from . import trusted_devices; app.include_router(trusted_devices.router)  # R114 port: CAT10K M027 trusted devices (checkup = Vibe Shield)
 from . import geo_india_ready; app.include_router(geo_india_ready.router)  # R114 port: two staff declare the place list ready (location_gate asks it)

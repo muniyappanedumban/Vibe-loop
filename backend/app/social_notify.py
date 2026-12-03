@@ -36,6 +36,7 @@ def mentions(db: Session, text: str | None, actor: M.User, post: M.Post, where: 
     """Notify @handles in text who can see the post. Returns how many were notified."""
     if not text: return 0
     from .v2common import find_by_handle
+    from .comment_rules import may_mention
     from .routes_feed import can_see
     seen, n = set(skip or ()), 0
     from .user_app import setting
@@ -44,7 +45,7 @@ def mentions(db: Session, text: str | None, actor: M.User, post: M.Post, where: 
         t = find_by_handle(db, h)
         if not t or t.id in seen: continue
         seen.add(t.id)
-        if not can_see(db, post, t): continue
+        if not can_see(db, post, t) or not may_mention(db, t, actor): continue
         if activity(db, t.id, actor, "mention", f"mentioned you {where}", "PostDetail", {"id": post.id}, text): n += 1
         if n >= mx: break
     return n

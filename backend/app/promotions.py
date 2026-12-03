@@ -143,6 +143,9 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
             _bad(f"A partner or sponsored promotion can't read like a VibeLoop notice (found “{w}”)")
     if br.ownership != "own" and b.klass in OWN_CLASSES: _bad("Partner and external brands run as external (labelled Partner) or commercial (labelled Sponsored), never as “From VibeLoop”")
     if b.cta and not (b.cta.deepLink or b.cta.url): _bad("The button needs a link: an in-app link (vibeloop://open/…) or an https address")
+    if b.cta:
+        from .safe_links import need
+        need(db, b.cta.deepLink, b.cta.url)
     if b.startAt and b.endAt and b.endAt <= b.startAt: _bad("endAt must be after startAt")
     if b.zone.strict and not (b.zone.states or b.zone.pins or b.segment.countries): _bad("Strict location needs countries, states or PINs to match")
     if b.channel == "card":

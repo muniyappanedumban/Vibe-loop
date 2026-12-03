@@ -84,6 +84,7 @@ BASE["features"].setdefault("passwordChange", False)  # change or reset a passwo
 BASE["features"].setdefault("blinkShots", False)  # B5 the author is told about a screenshot of a Blink (routes_v6.py); the app has to report it
 BASE["features"].setdefault("relatedPosts", False)  # G17 "more like this" under a post (related_posts.py)
 BASE["features"].setdefault("contactMatch", False)  # O3 find people by phone number, both sides opted in (contact_match.py)
+BASE["features"].setdefault("commentRules", False)   # who can mention me, slow mode on my Drops (comment_rules.py)
 BASE["features"].setdefault("passkeys", False)  # A11 sign in with a passkey (passkeys.py); also needs PASSKEY_RP_ID and PASSKEY_ORIGINS
 BASE["features"].setdefault("imageAlt", False)  # M23: people's own descriptions of their pictures, for screen readers
 BASE["features"].setdefault("editHistory", False)  # P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
@@ -586,6 +587,9 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"
         if not isinstance(v, TOP_KEYS[k]): return f"{k} has the wrong type"
+    if isinstance(bn := override.get("banner"), dict) and (l := bn.get("link")) and l != (((existing or {}).get(key) or {}).get("banner") or {}).get("link"):      # an older one stops no other change
+        from .safe_links import problem
+        if p := problem(l if isinstance(l, str) else "x"): return f"banner.link: {p}"
     if key.startswith("lang:"):
         if "theme" in override: return "A language layer may not change the theme"
         if "moduleNames" in override: return "A language layer renames modules via languages.strings module.social / module.chat"

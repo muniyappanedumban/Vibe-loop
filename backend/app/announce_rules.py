@@ -90,6 +90,8 @@ def _check(db: Session, a: M.User, b: RulesIn, existing: AnnouncementRule | None
     else: _need(db, a, "content.write")
     if any(t not in TRIGGERS for t in b.triggers): raise HTTPException(400, f"triggers: {', '.join(TRIGGERS)}")
     if b.display == "banner" and b.requireAck: raise HTTPException(400, "A banner can't require acknowledgement — use the modal display")
+    from .safe_links import need
+    if b.cta: need(db, b.cta.deepLink)
 
 def _apply(db: Session, r: AnnouncementRule, b: RulesIn, a: M.User):
     r.version = (r.version or 0) + 1  # any edit = new version (acks of older versions don't hide it)
