@@ -1,5 +1,5 @@
 """Server-driven app config: public resolver + owner admin for layers, zones, slabs, languages."""
-import jwt, json, hashlib
+import jwt, json, hashlib, re
 from fastapi.responses import Response
 from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request, Query
 from sqlalchemy import select
@@ -83,10 +83,17 @@ def _snapshot(db: Session, layer_key: str, before, after, a: M.User, v: int, act
     keys = sorted((r.key for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))), key=lambda k: int(k.rsplit(":", 1)[1]))
     for k in keys[:-HIST_KEEP]: db.delete(db.get(M.KV, (HIST_NS, k)))
 
+# Saved copies may be older than the rule that keeps a secret out of the settings, so they are hidden when read. The stored copy stays whole: a rollback uses it.
+SECRET = re.compile(r"(secret|passw(or)?d|credential|(private|api|access|auth|server)_?(key|token)|^token)s?$", re.I)
+def hide_secrets(v):
+    if isinstance(v, list): return [hide_secrets(x) for x in v]
+    if not isinstance(v, dict): return v
+    return {k: x if k == "strings" else "Hidden" if x and not isinstance(x, (bool, int, float)) and SECRET.search(k) else hide_secrets(x) for k, x in v.items()}      # strings = the app's own words
+
 @router.get("/admin/config/{layer_key}/history")
 def layer_history(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))]
-    return sorted(rows, key=lambda x: -x["version"])
+    return [{**x, "before": hide_secrets(x.get("before")), "after": hide_secrets(x.get("after"))} for x in sorted(rows, key=lambda x: -x["version"])]
 
 @router.post("/admin/config/{layer_key}/rollback/{version}")
 def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
