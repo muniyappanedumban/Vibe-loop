@@ -271,3 +271,35 @@ def test_somebody_leaving_or_erased_is_not_named(client, riya, admin, monkeypatc
     with SessionLocal() as db:
         C.erase(db, us[0]); db.commit()
         assert h not in {e.name for e in db.query(C.CompetitionEntry).filter_by(competition_id=cid)}; _clean(db)
+
+
+def _erased(uid):
+    """The real account deletion, not only this module's part of it."""
+    from app.routes_trust import purge_user
+    with SessionLocal() as db: purge_user(db, db.get(M.User, uid), "test"); db.commit()
+
+
+def test_a_deleted_captain_leaves_the_team_to_the_others(client, riya, admin, monkeypatch):
+    _on(monkeypatch)
+    with SessionLocal() as db:
+        cid, us = _comp(db, 2, "team"); e = db.query(C.CompetitionEntry).filter_by(captain_id=us[0]).one()
+        e.name, e.members = db.get(M.User, us[0]).handle, list(us); eid = e.id; db.query(C.CompetitionEntry).filter(C.CompetitionEntry.captain_id == us[1]).delete(); db.commit()
+    _erased(us[0])
+    with SessionLocal() as db:
+        e = db.get(C.CompetitionEntry, eid); assert e and (e.captain_id, e.members, e.name, e.status) == (us[1], [us[1]], "Team", "in"); _clean(db)
+
+
+def test_a_deleted_player_gives_the_other_the_match_and_no_name_stays(client, riya, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db:
+        cid, us = _comp(db, 2)
+        for x in us: db.query(C.CompetitionEntry).filter_by(captain_id=x).one().name = db.get(M.User, x).handle
+        db.commit()
+    client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+    with SessionLocal() as db: h = db.get(M.User, us[0]).handle
+    _erased(us[0])
+    with SessionLocal() as db:
+        es = {e.captain_id: e for e in db.query(C.CompetitionEntry).filter_by(competition_id=cid)}; m = db.query(C.CompetitionMatch).filter_by(competition_id=cid).one()
+        assert (es[us[0]].name, es[us[0]].status, m.result_sig, m.winner_entry) == ("Player", "gone", "walkover", es[us[1]].id) and h not in {e.name for e in es.values()}; _clean(db)

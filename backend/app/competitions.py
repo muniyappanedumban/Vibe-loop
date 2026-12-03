@@ -311,10 +311,9 @@ def erase(db: Session, uid: str):
     # Same lock order as every other path (competition row first, then entries/matches), so erasure never deadlocks with them
     for cid in sorted(set(db.scalars(select(CompetitionEntry.competition_id).where(*who)))): db.get(Competition, cid, with_for_update=True)
     mine = db.scalars(select(CompetitionEntry).where(*who).order_by(CompetitionEntry.id).with_for_update()).all()
-    x = db.get(M.User, uid)
     for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.captain_id == uid).order_by(CompetitionEntry.id)):
         c = db.get(Competition, e.competition_id)
-        if not c or c.kind != "team" or (x and e.name == x.handle): e.name = "Team" if c and c.kind == "team" else "Player"      # a solo entry is called by the player's @ID
+        if not c or c.kind != "team" or e.name.startswith("@"): e.name = "Team" if c and c.kind == "team" else "Player"      # a solo entry is called by the player's @ID
     for e in mine:
         if uid not in (e.members or []) and e.captain_id != uid: continue
         was_captain = e.captain_id == uid
@@ -349,7 +348,7 @@ def one(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     def nm(i):
         """Who plays, as this viewer may see it: somebody leaving, erased or suspended isn't named."""
         e = es.get(i); x = caps.get(e.captain_id) if e else None
-        if not e or e is own or not gone_for(u, x) or (c.kind == "team" and x and e.name != x.handle): return e.name if e else None
+        if not e or e is own or not gone_for(u, x) or (c.kind == "team" and not e.name.startswith("@")): return e.name if e else None
         return "Team" if c.kind == "team" else "Player"
     if c.kind == "team" and c.status == "open":
         from .routes_feed import blocked_ids
@@ -410,7 +409,9 @@ def leave(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     if not e: raise HTTPException(404, "You're not in this competition")
     e.members = [x for x in e.members if x != u.id]
     if not e.members: db.delete(e)
-    elif e.captain_id == u.id: e.captain_id = e.members[0]              # the team stays; the next member leads it
+    elif e.captain_id == u.id:
+        e.captain_id = e.members[0]              # the team stays; the next member leads it
+        if e.name.startswith("@"): e.name = "Team"      # it was called by the @ID of the one who left
     db.commit(); return {"ok": True}
 
 

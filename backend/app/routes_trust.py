@@ -139,6 +139,7 @@ PURGE_KEEP = {
     "loops": "creator series others reacted to", "sounds": "other people's posts use the sound",
     "store_products": "deactivated above; buyers' claims/reviews reference it", "store_claims": "seller's sales record",
     "approval_tokens": "security audit of signed approvals",
+    "competition_entries": "competitions.erase takes the person out and overwrites the name; others' brackets point at it",
 }
 # Columns without a foreign key that still hold a user id (erased by name).
 PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id")]
