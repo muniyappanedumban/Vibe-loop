@@ -29,7 +29,7 @@ LOCKED = {"adult_sexual": "block_alert", "csam": "block_suspend", "terrorism": "
           "gambling": "block_alert", "hate_threats": "block_alert"}
 WORDS = {"adult_sexual": "adult content", "csam": "child safety", "terrorism": "violent extremism", "illegal_goods": "illegal goods",
          "gambling": "gambling", "hate_threats": "hate and threats"}
-DEFAULT = {"rules": {c: {a: act for a in APPS} for c, act in LOCKED.items()}, "warningsBeforeSuspend": 3}
+DEFAULT = {"rules": {c: {a: act for a in APPS} for c, act in LOCKED.items()}, "warningsBeforeSuspend": 3, "newAccountDays": 0}
 DETECTORS: list = []                    # (text, media_ids) -> category | None; registered by a model once the owner allows the download
 NS_ALERT, NS_WARN = "safety_alert", "safety_warn"
 
@@ -38,9 +38,11 @@ def validate(override: dict) -> str | None:
     """A layer may only make an action stricter; a locked rule can never be removed, loosened or switched off."""
     s = override.get("contentRules")
     if s is None: return None
-    if not isinstance(s, dict) or set(s) - {"rules", "warningsBeforeSuspend"}: return "contentRules has rules and warningsBeforeSuspend"
+    if not isinstance(s, dict) or set(s) - set(DEFAULT): return "contentRules has rules, warningsBeforeSuspend and newAccountDays"
     w = s.get("warningsBeforeSuspend")
     if w is not None and (not isinstance(w, int) or isinstance(w, bool) or not 1 <= w <= 3): return "contentRules.warningsBeforeSuspend is 1, 2 or 3 (never looser than 3)"
+    d = s.get("newAccountDays")
+    if d is not None and (not isinstance(d, int) or isinstance(d, bool) or not 0 <= d <= 30): return "contentRules.newAccountDays is a whole number from 0 to 30"
     rules = s.get("rules", {})
     if not isinstance(rules, dict): return "contentRules.rules must be an object"
     for c, per in rules.items():
@@ -61,7 +63,7 @@ def _cfg(db: Session, u: M.User | None) -> dict:
     from .config_resolver import resolve
     s = (resolve(db, u).get("contentRules") or {})
     rules = {c: {a: max(((s.get("rules") or {}).get(c) or {}).get(a, LOCKED[c]), LOCKED[c], key=ACTIONS.index) for a in APPS} for c in LOCKED}
-    return {"rules": rules, "warningsBeforeSuspend": min(int(s.get("warningsBeforeSuspend") or 3), 3)}
+    return {"rules": rules, "warningsBeforeSuspend": min(int(s.get("warningsBeforeSuspend") or 3), 3), "newAccountDays": int(s.get("newAccountDays") or 0)}
 
 
 def detect(text: str | None, media_ids: list | None = None) -> str | None:
@@ -81,6 +83,7 @@ def check(db: Session, u: M.User, app: str, text: str | None, media_ids: list | 
     cfg = _cfg(db, u); act = cfg["rules"][c][app]; limit = cfg["warningsBeforeSuspend"]
     # vibeloop5 LOW-1: written in a session of its own, so nothing the calling route had pending is committed with it
     from .db import SessionLocal
+    fresh = M.now_ms() - int(u.created_at or 0) < cfg["newAccountDays"] * 86_400_000      # screen 63: a new account's first match already asks a person
     uid = u.id; db.rollback()      # the request is refused anyway; a caller that already holds this person's row would wait for itself
     with SessionLocal() as s2:
         x = s2.get(M.User, uid, with_for_update=True)
@@ -89,7 +92,7 @@ def check(db: Session, u: M.User, app: str, text: str | None, media_ids: list | 
         # vibeloop5 LOW-2: an automated match suspends at once only for block_suspend rules (CSAM-type); reaching the warning limit raises an
         # urgent alert for a person to decide, unless the owner chooses otherwise later
         suspended = act == "block_suspend"
-        if act != "block" or n >= limit: _alert(s2, x, app, c, ref, urgent=act in ("block_urgent", "block_suspend") or n >= limit)
+        if act != "block" or n >= limit or fresh: _alert(s2, x, app, c, ref, urgent=act in ("block_urgent", "block_suspend") or n >= limit or fresh)
         if suspended: _suspend(s2, x, f"safety rule: {c}")
         audit(s2, "system", "safety.block", f"{uid} {app} {c} {act} w{n}"); s2.commit()
     raise HTTPException(403, {"code": "blocked_content", "message": "This can't be posted", "rule": WORDS[c],

@@ -7,14 +7,14 @@ import { api, useApi } from '../api';
 import { SafetyWords } from './SafetyWords';
 import { ACTION_TEXT, TYPE_TEXT, allowed, lengthProblem, type Alert, type Rules } from '../safetyDesk';
 
-type Layer = Record<string, unknown> & { contentRules?: { rules?: Record<string, Record<string, string>>; warningsBeforeSuspend?: number } };
+type Layer = Record<string, unknown> & { contentRules?: { rules?: Record<string, Record<string, string>>; warningsBeforeSuspend?: number; newAccountDays?: number } };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function SafetyDesk() {
   const { Card, Kpi, Pill } = KIT; const sum = useApi<{ urgent: number; open: number; blockedToday: number; appeals: number }>('/admin/safety/summary');
   const [status, setStatus] = useState('open'); const [items, setItems] = useState<Alert[] | null>(null); const [rules, setRules] = useState<Rules | null>(null);
   const [sel, setSel] = useState<Alert | null>(null); const [detail, setDetail] = useState<Record<string, unknown> | null>(null); const [why, setWhy] = useState('');
-  const [draft, setDraft] = useState<Record<string, Record<string, string>>>({}); const [warn, setWarn] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Record<string, Record<string, string>>>({}); const [warn, setWarn] = useState<number | null>(null); const [fresh, setFresh] = useState<number | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try { setItems((await api<{ items: Alert[] }>(`/admin/safety/alerts?status=${status}`)).items); } catch (e) { setItems([]); setMsg((e as Error).message); }
@@ -31,9 +31,9 @@ export function SafetyDesk() {
   const save = () => run(async () => {
     const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) }; const cr = base.contentRules ?? {};
     const next = { ...(cr.rules ?? {}) }; for (const [c, per] of Object.entries(draft)) next[c] = { ...(next[c] ?? {}), ...per };
-    await api('/admin/config/base', { method: 'PUT', body: { ...base, contentRules: { ...cr, rules: next, ...(warn === null ? {} : { warningsBeforeSuspend: warn }) } } });
-    setDraft({}); setWarn(null); await load(); setMsg('Saved (versioned, audited)'); });
-  const dirty = warn !== null || Object.keys(draft).length > 0;
+    await api('/admin/config/base', { method: 'PUT', body: { ...base, contentRules: { ...cr, rules: next, ...(warn === null ? {} : { warningsBeforeSuspend: warn }), ...(fresh === null ? {} : { newAccountDays: fresh }) } } });
+    setDraft({}); setWarn(null); setFresh(null); await load(); setMsg('Saved (versioned, audited)'); });
+  const dirty = warn !== null || fresh !== null || Object.keys(draft).length > 0;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {sum.data ? <div className="kpis"><Kpi label="Urgent now" value={String(sum.data.urgent)} tone={sum.data.urgent ? 'bad' : ''} /><Kpi label="Waiting" value={String(sum.data.open)} /><Kpi label="Blocked today" value={sum.data.blockedToday.toLocaleString('en-IN')} /><Kpi label="Appeals" value={String(sum.data.appeals)} /></div> : null}
@@ -59,6 +59,7 @@ export function SafetyDesk() {
           onChange={e => setDraft({ ...draft, [c]: { ...(draft[c] ?? {}), [a]: e.target.value } })}>{allowed(rules, c).map(x => <option key={x} value={x}>{ACTION_TEXT[x] ?? x}</option>)}</select></td>)}</tr>)}
       </tbody></table></div>
       <div className="row mt"><label className="small">Warnings before an urgent alert <select value={warn ?? rules.warningsBeforeSuspend} onChange={e => setWarn(Number(e.target.value))}>{[1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></label>
+        {rules.newAccountDays === undefined ? null : <label className="small">New accounts: every match is urgent for <select value={fresh ?? rules.newAccountDays} onChange={e => setFresh(Number(e.target.value))}>{[...new Set([0, 3, 7, 14, 30, rules.newAccountDays])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n ? `${n} days` : 'off'}</option>)}</select></label>}
         <button className="btn sm" disabled={busy || !dirty} onClick={save}>Save rules</button></div>
     </Card> : null}
     <SafetyWords />
