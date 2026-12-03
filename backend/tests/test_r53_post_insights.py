@@ -93,3 +93,17 @@ def test_audience_review_queue_is_staff_only(client, riya, admin):
     assert client.post("/admin/audience/reviews/usr_riya", headers=mk, json={"outcome": "ok", "note": "x"}).status_code == 403
     mod = staff(client, "u4", "moderator")                                       # the role that has it
     assert client.get("/admin/audience/reviews", headers=mod).status_code == 200
+
+
+def test_audience_places_are_coarse_and_off_by_default(client, riya, post, monkeypatch):
+    """ONE LIST 1056: 13 people from TN, 4 from KA (too few to show); the author is never counted."""
+    from app.cache import cache; from app.models_signals import PostView
+    assert client.get("/me/audience/places", headers=riya).status_code == 403
+    monkeypatch.setitem(BASE["features"], "creatorAnalytics", True)
+    with SessionLocal() as db:
+        for i in range(4):
+            db.merge(M.User(id=f"pi_k{i}", handle=f"@pi_k{i}", name="k", email=f"pi_k{i}@t.test", password_hash="x", state="KA"))
+            db.add(PostView(post_id=post, viewer_id=f"pi_k{i}", day="2026-12-01", first_at=M.now_ms() - 60_000, source="feed"))
+        db.commit()
+    cache.clear(); r = client.get("/me/audience/places", headers=riya).json()
+    assert {x["state"]: x["people"] for x in r["states"]}.get("TN") == 10 and "KA" not in {x["state"] for x in r["states"]}

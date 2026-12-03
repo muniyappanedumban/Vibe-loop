@@ -144,6 +144,20 @@ def _growth(db: Session, u: M.User, days: int) -> dict:
                       "Paid = people reached only by boosts or sponsored posts."}
 
 
+@router.get("/me/audience/places")
+def places(req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Audience map (ONE LIST 1056): the states of the people who saw this person's Drops without an ad in 28 days. One fixed window, counted once a day, so two answers can't be subtracted."""
+    _need(db, u, "creatorAnalytics"); _limit(req, u)
+    from .cache import cache
+    return cache.get_or_set(f"places:{u.id}", 86_400, lambda: _places(db, u))
+
+
+def _places(db: Session, u: M.User) -> dict:
+    o, _, _ = _viewers(db, u, select(M.Post.id).where(M.Post.author_id == u.id), since=M.now_ms() - 28 * DAY)
+    st = db.execute(select(M.User.state, func.count()).where(M.User.id.in_(select(o.c.v))).group_by(M.User.state)).all()
+    return {"days": 28, "states": sorted(({"state": s, "people": k(n)} for s, n in st if s and n >= K), key=lambda x: (-x["people"], x["state"]))}      # only 5+ people, coarse; no remainder
+
+
 def _signal(db: Session, u: M.User) -> dict:
     """Followers that look unusual: new (< 7 days), no Drop, no photo, and following 500+. Never suspension (that's moderation data).
     Counted in SQL over the newest 20 000 followers; cached once a day."""
