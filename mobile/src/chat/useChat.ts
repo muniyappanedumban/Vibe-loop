@@ -98,12 +98,6 @@ export const chat = {
     set({ ...saved, convsOf: null, ready: true, error: 'Offline — showing saved chats' }); } catch {} },
   /** Load chat data if a chat screen is opened directly (deep link, notification, Smart Jump). */
   ensure() { if (!get().ready && online()) return chat.loadAll().catch((e: any) => set({ error: e?.message ?? 'Couldn’t load chats' })); return Promise.resolve(); },
-  /** Start the Sealed machine once per signed-in account (web + features.sealed). */
-  async ensureSealed(): Promise<boolean> {
-    const { activeId, token } = useSession.getState() as any; if (!activeId || !token) return false;
-    if ((chat as any)._sealedFor === activeId) return true;
-    try { const S = require('./sealed/machine'); if (!S.sealedSupported() || !feature('sealed')) return false; const ok = await S.startSealed(`@${activeId}:vibeloop`, token); if (ok) (chat as any)._sealedFor = activeId; return !!ok; } catch { return false; }
-  },
   async loadAll() {
     if (!online()) return; const mine = scope(), turn = ++loads;
     await chat.hydrate(); if (!same(mine)) return; const list = ++lists;
@@ -246,6 +240,7 @@ useChat.subscribe(st => {
 // Words waiting in the queue for a chat that is encrypted by now are kept and explained, not sent. (A chat that isn't in the loaded list: the server refuses it.)
 let asking = false;
 outGate.no = it => {
+  if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) return OLD_PLAIN;   // waited offline while Sealed was switched on
   if (it.kind !== 'msg' || it.file || it.body?.enc || !['text', 'viewonce'].includes(outKind(it.body ?? {}))) return null;
   if (!get().convsOf) {   // after a restart: the chat list first, then the queue
     if (!asking) { asking = true; chat.refreshConvs().then(() => { if (get().convsOf) flush(); }).catch(() => {}).finally(() => { asking = false; }); }

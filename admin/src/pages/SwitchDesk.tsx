@@ -25,6 +25,8 @@ const OFF_NOTE: Record<string, string> = {
   loops: 'Off stops new Loops and new activity in them; people can still leave, withdraw and read what they already have.',
   catalog: 'Off hides the Features catalogue for everyone.',
 };
+/** What somebody must know BEFORE turning a switch on. */
+const ON_NOTE: Record<string, string> = { sealed: "Sealed encryption. Phones can't run it yet: turned on, nobody can send anything in Hush from the phone app. In a browser only text in encrypted chats is sent." };
 const HOLDS = ['safety', 'legal', 'parent'] as const;
 const PLATFORMS = ['android', 'ios', 'web'] as const;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -83,6 +85,7 @@ export function SwitchDesk() {
           {v.protected ? <Pill tone="gray">protected</Pill> : null}</span>}>
           <p className="muted">Default (base layer): <b>{v.default ? 'ON' : 'OFF'}</b>. Change the default per layer on All Switches; this page narrows it.
             {v.registry.dependsOn?.length ? ` Needs: ${v.registry.dependsOn.join(', ')}.` : ''}{v.rollout?.state ? ` Rollout: ${v.rollout.state} ${v.rollout.pct ?? ''}%.` : ''}</p>
+          {ON_NOTE[v.key] ? <p className="small" role="alert"><b>Before you turn it on:</b> {ON_NOTE[v.key]}</p> : null}
           {OFF_NOTE[v.key] ? <p className="small"><b>When off:</b> {OFF_NOTE[v.key]}</p> : null}
           {Object.keys(v.sides).length ? <p className="muted">Sides: {Object.entries(v.sides).map(([s, k]) => <button key={k} className="btn sm ghost" onClick={() => setKey(k)}>{s === 'hush' ? 'Hush' : 'Glow'}: {(v.sideModes[s]?.mode ?? 'on').replace('_', ' ')}</button>)}</p> : null}
           <label className="small">Reason for any change (5–300 characters, kept in the audit and the history)

@@ -1,4 +1,4 @@
-# Self-hosted read aloud + translation: switches off by default, plain 503 without engine, cached results.
+# Self-hosted read aloud + translation: switches off by default, plain 503 without engine; speech is cached, translations are never stored.
 from app import local_ai
 from app.config_resolver import BASE
 
@@ -13,7 +13,7 @@ def test_unavailable_without_engine(client, riya, monkeypatch):
     assert client.post("/translate", headers=riya, json={"text": "hello", "target": "hi"}).status_code == 503
     c = client.get("/speech/capabilities").json(); assert not c["speak"] and not c["translate"]
 
-def test_translate_cached(client, riya, monkeypatch):
+def test_translate_keeps_nothing(client, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "translation", True); monkeypatch.setenv("LIBRETRANSLATE_URL", "http://lt:5000")
     calls = []
     class R:
@@ -22,7 +22,10 @@ def test_translate_cached(client, riya, monkeypatch):
     monkeypatch.setattr(local_ai.httpx, "post", lambda url, json, timeout: calls.append(json) or R())
     for _ in range(2):
         r = client.post("/translate", headers=riya, json={"text": "hello friend", "target": "ta"}); assert r.status_code == 200
-    assert r.json() == {"text": "வணக்கம்", "source": "en", "target": "ta", "machine": True} and len(calls) == 1
+    assert r.json() == {"text": "வணக்கம்", "source": "en", "target": "ta", "machine": True} and len(calls) == 2
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db: assert not [r for r in db.query(M.KV) if "வணக்கம்" in str(r.value) or "hello friend" in str(r.value)]      # it can be a private message
 
 def test_say_with_fake_piper(client, riya, monkeypatch, tmp_path):
     monkeypatch.setitem(BASE["features"], "speechOutput", True)

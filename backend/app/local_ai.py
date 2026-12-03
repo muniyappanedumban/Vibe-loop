@@ -5,8 +5,8 @@ self-hosted, nothing sent to an outside company.
   POST /translate {text, target, source?} → {text, source, target} via our own LibreTranslate (features.translation)
 
 Piper: PIPER_BIN (default `piper` on PATH) + PIPER_VOICES, a folder of `<lang>.onnx` voices (e.g. en.onnx, hi.onnx).
-LibreTranslate: LIBRETRANSLATE_URL, an internal URL of the self-hosted container (default unset = off). Results are
-cached in KV by a hash of the input, so the same help answer or post isn't processed twice. Without the engine the
+LibreTranslate: LIBRETRANSLATE_URL, an internal URL of the self-hosted container (default unset = off). Speech is
+cached in KV by a hash of the input, so the same post isn't read out twice. Translations are never kept: the text can be a private message. Without the engine the
 endpoint answers 503 with a plain message and the app hides the button. Text is never logged.
 """
 import hashlib, os, secrets, shutil, subprocess
@@ -78,12 +78,9 @@ def translate(b: TrIn, u: M.User = Depends(write_limit("search")), db: Session =
     _on(db, u, "translation")
     base = lt_url()
     if not base: raise HTTPException(503, "Translation isn't available on this server yet.")
-    k = _key(b.source, b.target, b.text); hit = _cached(db, "translate", k)
-    if hit: return hit
     try:
         r = httpx.post(f"{base}/translate", json={"q": b.text, "source": b.source, "target": b.target, "format": "text"}, timeout=30)
         r.raise_for_status(); j = r.json()
     except Exception: raise HTTPException(503, "Translation is busy — try again in a moment.")
     src = (j.get("detectedLanguage") or {}).get("language") or b.source
-    res = {"text": str(j.get("translatedText") or "")[:6000], "source": src, "target": b.target, "machine": True}
-    _store(db, "translate", k, res); return res
+    return {"text": str(j.get("translatedText") or "")[:6000], "source": src, "target": b.target, "machine": True}

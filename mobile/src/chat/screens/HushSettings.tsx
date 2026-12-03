@@ -5,6 +5,9 @@ import { Mo } from '../../lib/motionKit';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
+import { FeedbackPrompt } from '../../components/FeedbackPrompt';
+import { catalogOn, itemId } from '../../lib/catalog10k';
+import { StorageToolsCard, NotifRulesCard, PrivacyExceptionsCard } from '../cat10kCards';
 import { inTurn, saver } from '../../lib/saver';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { PushPrefsCard } from '../../screens/System';
@@ -270,6 +273,9 @@ export function HushChats({ navigation }: any) {
       show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
+  // how much this phone keeps for offline reading, before you clear it
+  const [cacheKB, setCacheKB] = useState<number | null>(null);
+  useEffect(() => { AsyncStorage.getItem(`vibeloop-chat-cache-${useSession.getState().activeId}`).then(v => setCacheKB(v ? Math.max(1, Math.round(v.length / 1024)) : 0)).catch(() => setCacheKB(null)); }, []);
   const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
   return (
     <View style={{ flex: 1 }}><CScreen>

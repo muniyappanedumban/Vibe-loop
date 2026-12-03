@@ -17,7 +17,12 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
   const [q, setQ] = useState(''); const [cat, setCat] = useState('All');
   const sectionsOn = useConfig(x => (x.cfg.features as any).emojiSections === true);   // R90 emoji library sections (OFF by default)
   const cats = kind === 'vibe' ? VIBEMOJI_CATEGORIES : BUBBLE_CATEGORIES;
-  const list = useMemo(() => inSection<{ id: number; name: string; category: string }>(kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI, sectionsOn ? cat : 'All', q), [kind, q, cat, sectionsOn]);
+  // hide whole packs you never use (kept on this phone); long-press shows one big
+  const app = kind === 'bubble' ? 'hush' : 'glow'; const muteOn = catalogOn(itemId(53, 8, 1), app), prevOn = catalogOn(itemId(53, 7, 1), app);
+  const KEY = `vl.mutedPacks.${kind}`; const [muted, setMuted] = useState<string[]>([]); const [packs, setPacks] = useState(false); const [peek, setPeek] = useState<{ id: number; name: string } | null>(null);
+  useEffect(() => { AsyncStorage.getItem(KEY).then(v => v && setMuted(JSON.parse(v))).catch(() => {}); }, [KEY]);
+  const toggle = (c: string) => { const n = muted.includes(c) ? muted.filter(x => x !== c) : [...muted, c]; setMuted(n); AsyncStorage.setItem(KEY, JSON.stringify(n)).catch(() => {}); };
+  const list = useMemo(() => inSection<{ id: number; name: string; category: string }>(kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI, sectionsOn ? cat : 'All', q).filter(m => !muteOn || !!q || (sectionsOn && cat !== 'All') || !muted.includes(m.category)), [kind, q, cat, sectionsOn, muted, muteOn]);
   return (
     <MoModal visible={open && !covered} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.ReactionSheet.close_reactions", "Close reactions")} />
@@ -25,6 +30,9 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
         <View style={s.grab} />
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
         <TextInput value={q} onChangeText={setQ} placeholder={$t("app.components.ReactionSheet.search_1000_reactions", "Search 1000 reactions")} placeholderTextColor={C.inkSoft} style={s.search} />
+        {muteOn ? <Pressable onPress={() => setPacks(!packs)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{packs ? $t("app.components.ReactionSheet.done", "Done") : $t("app.components.ReactionSheet.packs", "Choose packs")}</Text></Pressable> : null}
+        {packs ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{cats.map(c => <Pressable key={c} onPress={() => toggle(c)} accessibilityRole="checkbox" accessibilityState={{ checked: !muted.includes(c) }} style={[s.chip, !muted.includes(c) && s.chipOn]}><Text style={{ fontWeight: '700', color: muted.includes(c) ? C.ink : C.white }}>{catLabel(c)}</Text></Pressable>)}</View> : null}
+        {peek ? <Pressable onPress={() => setPeek(null)} accessibilityRole="button" accessibilityLabel={`${$t("app.components.ReactionSheet.close_preview", "Close preview")}: ${peek.name}`} style={{ alignItems: 'center', marginBottom: 8 }}>{kind === 'vibe' ? <VibeMoji id={peek.id} size={120} /> : <BubbleMoji id={peek.id} size={120} />}<Text style={{ color: C.ink, fontWeight: '700' }}>{peek.name}</Text></Pressable> : null}
         {sectionsOn ? <FlatList horizontal data={['All', ...cats]} keyExtractor={c => c} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, minHeight: 36, marginBottom: 10 }} contentContainerStyle={{ gap: 6 }}
           renderItem={({ item: c }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: cat === c }} onPress={() => setCat(c)} style={[s.chip, cat === c && s.chipOn]}><Text style={{ fontWeight: '700', color: cat === c ? C.white : C.ink }}>{c === 'All' ? $t("app.components.ReactionSheet.all", "All") : catLabel(c)}</Text></Pressable>} /> : null}
         <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: 30 }}
