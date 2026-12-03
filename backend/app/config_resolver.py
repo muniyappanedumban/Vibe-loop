@@ -67,7 +67,7 @@ BASE = {
     "features": {k: True for k in ["dswitch", "swipeWorlds", "chatBubble", "post2chat", "draftBridge", "focusSwitch", "statuses", "towns", "viewOnce", "sendLater",
                                    "polls", "fadeChat", "chatLock", "payouts", "paidLoops", "live", "promos",
                                    "blog", "news", "appLinks", "reviews", "productReviews", "vouches", "speakUp",
-                                   "realtime", "readReceipts", "typing", "voiceNotes", "calls", "push", "e2ee", "snaps", "storyViewers", "followRequests", "liveCamera", "demoMode", "chatMedia", "moodMedia", "hushSettings"]} | {k: False for k in MONEY_FLAGS} | {"mediaDownloads": False, "library": False, "showNotReady": False, "timeBox": False, "discoveryReset": False, "moodDiscovery": False, "focusViewing": False, "communityQuestions": False, "creatorRequests": False, "loopTrails": False, "skillJourney": False, "loopPulse": False, "momentCards": False, "dailyDigest": False, "communityPremiere": False, "feedDial": True, "moodRing": True, "echoes": True, "hiddenVault": True, "blinkChains": True, "canvasPosts": True, "watchParty": True, "personas": True, "videoRender": True, "callsV2": True, "moodCircle": True, "richReplies": True, "hoodWatch": True, "darkroom": True, "duets": False} | {k: True for k in ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2", "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "places"]} | {"orbit": False, "groupCalls": True},  # orbit: off until privacy/safety sign-off  # showNotReady: testers see "not ready yet" notices
+                                   "realtime", "readReceipts", "typing", "voiceNotes", "calls", "push", "e2ee", "snaps", "storyViewers", "followRequests", "liveCamera", "chatMedia", "moodMedia", "hushSettings"]} | {k: False for k in MONEY_FLAGS} | {"demoMode": False, "mediaDownloads": False, "library": False, "showNotReady": False, "timeBox": False, "discoveryReset": False, "moodDiscovery": False, "focusViewing": False, "communityQuestions": False, "creatorRequests": False, "loopTrails": False, "skillJourney": False, "loopPulse": False, "momentCards": False, "dailyDigest": False, "communityPremiere": False, "feedDial": True, "moodRing": True, "echoes": True, "hiddenVault": True, "blinkChains": True, "canvasPosts": True, "watchParty": True, "personas": True, "videoRender": True, "callsV2": True, "moodCircle": True, "richReplies": True, "hoodWatch": True, "darkroom": True, "duets": False} | {k: True for k in ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2", "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "places"]} | {"orbit": False, "groupCalls": True},  # orbit: off until privacy/safety sign-off  # showNotReady: testers see "not ready yet" notices
     # v3 money: everything off until the admin turns it on (Money settings mirrors into the base layer)
 
     "limits": {"maxAccounts": 5, "maxGroupSize": 50, "statusHours": 24, "editWindowMin": 15, "undoWindowMin": 60, "soundMaxSec": 300, "noticeGroupWindowMin": 360, "nearbyMaxKm": 25, "orbitTtl1Min": 15, "orbitTtl2Min": 60, "orbitTtl3Min": 480, "orbitMaxViewers": 20, "groupCallMax": 4, "postExpiryMinMin": 10, "postExpiryMaxDays": 365},  # + user_app.SETTINGS (merged below)
@@ -81,6 +81,7 @@ BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (o
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"].setdefault("passwordChange", False)  # change or reset a password (routes_password.py)
+BASE["features"].setdefault("audioSlides", False)  # M3 a sound among the photos and videos of a post (routes_schedule.check_media_list); older apps can't show it
 BASE["features"].setdefault("blinkShots", False)  # B5 the author is told about a screenshot of a Blink (routes_v6.py); the app has to report it
 BASE["features"].setdefault("relatedPosts", False)  # G17 "more like this" under a post (related_posts.py)
 BASE["features"].setdefault("contactMatch", False)  # O3 find people by phone number, both sides opted in (contact_match.py)
@@ -95,6 +96,7 @@ BASE["features"].setdefault("forwardLabel", False)  # P02: "Forwarded" on a pass
 BASE["features"].setdefault("quietKeyboard", False)  # H14: no keyboard suggestions in vault chats
 BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the search page
 BASE["features"].setdefault("vaultTap", False)  # H13: three taps on an empty spot hide the open vault
+BASE["features"].update({"moodGlow": False, "moodCity": False})  # Moods in Glow; the profile city on Moods (moods.py). Each person must also turn it on
 BASE["features"].setdefault("moodPick", False)  # M16: a look picked from the mood, the hour and the tapped weather
 BASE["features"].setdefault("silentMessages", False)  # audit-A H8: silent send (no notice, no push), per section
 BASE["features"].setdefault("languagePacks", False)  # R100: other languages only after a native-speaker review (admin turns it on)
@@ -152,6 +154,8 @@ BASE["features"].update({"quietDays": False, "pushBundles": False})  # audit E/0
 BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
 BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
 BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
+BASE["features"].setdefault("viewOnceMark", False)  # the viewer's own name, faint across view-once photos and videos
+BASE["features"].setdefault("callRelay", False)  # people may hide their network address in calls (needs a TURN relay)
 BASE["features"].setdefault("dualCamera", False)  # M15 front and back camera in one picture
 BASE["features"]["groupCallRooms"] = False  # #298 group-call lobby / host controls / screen share / SFU above 6 — off by default
 BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
@@ -222,6 +226,7 @@ BASE["features"]["short_id"] = False  # R138 A: 5-character public IDs (short_id
 BASE["features"]["short_id_search"] = False  # R138 A: search by ID
 BASE["features"]["emergency_info"] = False  # R138 B: emergency info + break-glass (emergency.py)
 BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (access.py), OFF = today
+BASE["features"]["adCallButton"] = False  # ads: a "Call now" button with the business profile's number, OFF
 BASE["features"]["billPreview"] = False  # R136 item 4: what a saved campaign can cost (ads_quote.py), OFF
 BASE["features"]["marketingPlans"] = False  # R136 item 5: marketing plans and what was spent (marketing_plans.py), OFF
 BASE["features"]["officialMeetings"] = False  # audit B-33: official meetings (meetings.py), OFF
@@ -233,6 +238,7 @@ BASE["features"]["groupOwnerAccept"] = False  # audit B/16: a new group owner ac
 BASE["features"]["commentFilters"] = False  # audit C4: hold comments of non-followers and new accounts
 BASE["features"]["roomTemplates"] = False  # audit B/13: several group rooms from a template
 BASE["features"]["boostSeen"] = False  # owner decision 51: boosts are charged when seen; ON only once the app reports it
+BASE["features"]["vibemojiPictures"] = False  # V4: VibeMoji with a picture staff uploaded (vibemoji_art.py)
 BASE["features"]["soundClips"] = False  # Soundlab: crop a song, take the audio out of a video (sound_clip.py)
 BASE["features"]["studioJobs"] = False  # R132 Studio job queue: exports up to 4K, converters, cutters, import (studio_jobs.py); engines are downloads (owner yes)
 BASE["features"].setdefault("adworks.studioCreatives", False)  # R132: Studio-made creatives in the Ads Manager library (vibeloop3 web)
@@ -449,6 +455,9 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     cfg["theme"]["hash"] = theme_hash(cfg["theme"])
     cfg["sections"] = _sections.clean(cfg.get("sections"))
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
+    for key in (f"country:{country}", f"zone:{zone}"):      # C/13: a country or zone may offer fewer of them, never more, and always the default one
+        few = ((ls.get(key) or {}).get("languages") or {}).get("available")
+        if few and isinstance(few, list): cfg["languages"]["available"] = [c for c in cfg["languages"]["available"] if c in few or c == cfg["languages"]["default"]]
     strings = cfg["languages"].setdefault("strings", {})
     lang_strings = ((ls.get(f"lang:{lang}") or {}).get("languages") or {}).get("strings") or {}
     from . import i18n_packs as _packs  # code-shipped packs are the floor; the DB lang layer (admin) wins
@@ -516,8 +525,8 @@ def english_only_now(db: Session) -> bool:
 
 
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
-            client: dict | None = None) -> dict:
-    """Layered config for one viewer. Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
+            client: dict | None = None, zone: str | None = None) -> dict:
+    """Layered config for one viewer (zone: only the admin preview says one). Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
     writes invalidate. Output depends only on (version, country, zone, slab, lang), so many users share one cache entry."""
     from .cache import cache
     from .config import CONFIG_CACHE_TTL_SEC as ttl
@@ -529,7 +538,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     eng = english_only(m["layers"])
     if eng: lang = "en"      # R100: no other language's strings while languagePacks is OFF, whatever the profile says
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
-    zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
+    zone = zone if zone in m["zones"] else zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     camp = active_campaign(m.get("camps") or [], zone)
     ls = m["layers"]; c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""          # bounded: never a raw client string in a cache key
@@ -655,6 +664,9 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         for i in items:
             if not isinstance(i, dict) or not isinstance(i.get("key"), str): return "Each nav item needs a key"
             if "label" in i and (not isinstance(i["label"], str) or not 1 <= len(i["label"]) <= 30): return "Nav labels are 1–30 characters"
+    few = override.get("languages", {}).get("available")
+    was = ((existing.get(key) or {}).get("languages") or {}).get("available")      # one saved earlier never blocks other changes to the layer
+    if few is not None and few != was and (not isinstance(few, list) or any(c not in ALL_LANGS for c in few)): return "languages.available must be a list of known language codes"
     strings = override.get("languages", {}).get("strings", {})
     if not isinstance(strings, dict) or any(not isinstance(v, str) or len(v) > 200 or len(k) > 80 for k, v in strings.items()): return "strings must map keys to text (≤200 chars)"
     for k in ("module.social", "module.chat"):

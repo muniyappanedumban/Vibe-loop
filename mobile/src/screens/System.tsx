@@ -139,7 +139,7 @@ export function Settings({ route, navigation }: any) {
   useEffect(() => { setEmergencyKept(false); if (emergencyOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/emergency-info').then(r => { if (live && Array.isArray(r?.contacts)) setEmergencyKept(true); }).catch(() => {}); return () => { live = false; }; }, [emergencyOn, meNow]);
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality(); const cfgLimits = useConfig(c => c.cfg.limits);
   const { toast, show } = useToast();
-  const demo = useSession(x => x.mode === 'demo'); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
+  const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
   const [ask, setAsk] = useState(false); const [typed, setTyped] = useState(''); const [sending, setSending] = useState(false);
   const ai = useAi(); const aiSays = ai.ai.state === 'on' ? 'Captions made for you. Off: you type them yourself. Trimming, joining and effects aren’t AI.' : ai.ai.state === 'off' ? 'Off: you type captions yourself. Trimming, joining and effects aren’t AI.' : ai.ai.state === 'loading' ? 'Reading…' : ai.ai.say;
   const setAi = async (v: boolean) => { const no = await ai.set(v); if (no) show(no, 'err'); };
@@ -151,7 +151,7 @@ export function Settings({ route, navigation }: any) {
   };
   const requestDeletion = () => {
     if (sending || !confirmsHandle(typed, handle)) return; st.log('privacy.deletion_request', st.user.handle);
-    if (!online()) return show('Offline demo: request logged on this device only');
+    if (!online()) return show('You’re signed out. Sign in to ask for your account to be deleted.', 'err');
     setSending(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAsk(false); setTyped(''); }).catch(e => show(e.message, 'err')).finally(() => setSending(false));
   };
   return (
@@ -216,7 +216,6 @@ export function Settings({ route, navigation }: any) {
         {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title={$t("app.screens.System.audit_trail_this_device", "Audit trail (this device)")}>
           <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
         </Grp> : null}
-        {!sec && demo ? <Btn kind="ghost" title={$t("app.screens.System.reset_demo_data", "Reset demo data")} icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>
       {toast}

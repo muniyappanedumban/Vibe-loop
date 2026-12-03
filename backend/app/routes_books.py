@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from . import ledger as L
+from .notice_words import say
 from .security import current_user, audit
 from .perms import perm
 
@@ -48,7 +49,7 @@ def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(perm("payouts.approve")),
     e = L.settle_payout(db, p.id, "paid", b.reference.strip())
     if not e: raise HTTPException(409, "This payout has no ledger reservation (created before the ledger) — settle it manually")
     p.status = "paid"
-    db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout sent", body=f"₹{p.amount:g} · ref {b.reference.strip()}", route="Earnings"))
+    db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.sent", amount=f"₹{p.amount:g}", reference=f" · ref {b.reference.strip()}"))[0], body=w[1], route="Earnings"))
     audit(db, a.handle, "payout.paid", f"{p.id} ref {b.reference.strip()}"); db.commit()
     return {"id": p.id, "status": p.status, "reference": e.settlement_id}
 
@@ -66,7 +67,7 @@ def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(perm("payouts")), db:
         from . import makerchecker as MC
         if (g := MC.gate(db, a, "payout_paid", "payout.failed", {"pid": pid, **b.model_dump()}, round(p.amount * 100), f"reverse paid payout {pid} (₹{p.amount:g}) — {b.reason}")): return g
     L.settle_payout(db, p.id, "reversed"); p.status = "failed"
-    db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout failed", body=f"₹{p.amount:g} is back in your balance. {b.reason}", route="Earnings"))
+    db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.failed", amount=f"₹{p.amount:g}", reason=b.reason))[0], body=w[1], route="Earnings"))
     audit(db, a.handle, "payout.failed", f"{p.id} {b.reason}"); db.commit()
     return {"id": p.id, "status": p.status}
 

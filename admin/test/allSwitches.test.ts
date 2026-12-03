@@ -60,3 +60,9 @@ test('R114: switches nothing reads are marked and locked on All Switches', async
   const page = readFileSync('src/pages/UserAppSettings.tsx', 'utf8');
   assert.ok(page.includes("DEAD.has(r.k)") && page.includes('not connected'));
 });
+
+test('the Games filter finds game switches only', async () => {
+  const { isGameSwitch } = await import('../src/switchState.ts');
+  for (const k of ['games', 'Games', 'game_chess', 'gameRewards', 'chatGames', 'brandGames']) assert.ok(isGameSwitch(k), k);
+  for (const k of ['gamerTag', 'money', 'gameplan', 'endgame']) assert.ok(!isGameSwitch(k), k);
+});

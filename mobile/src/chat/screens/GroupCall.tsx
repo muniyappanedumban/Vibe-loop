@@ -2,6 +2,7 @@
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
+import { rtcConfig } from '../../lib/callIce';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
@@ -36,7 +37,7 @@ export function GroupCall({ navigation, route }: any) {
   const [phase, setPhase] = useState<'ring' | 'joining' | 'in' | 'ended'>(prm.ring ? 'ring' : 'joining');
   const [people, setPeople] = useState<P[]>([]); const [tick, setTick] = useState(0); const [err, setErr] = useState<string | null>(null);
   const [muted, setMuted] = useState(false); const [hand, setHand] = useState(false); const [chatOpen, setChatOpen] = useState(false); const [lines, setLines] = useState<{ who: string; text: string }[]>([]); const [say, setSay] = useState(''); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
-  const callId = useRef<string | null>(prm.callId ?? null); const local = useRef<any>(null); const ice = useRef<any[]>([]);
+  const callId = useRef<string | null>(prm.callId ?? null); const local = useRef<any>(null); const ice = useRef<{ iceServers: any[]; policy?: string }>({ iceServers: [] });
   const peers = useRef<Map<string, Peer>>(new Map()); const phaseRef = useRef(phase); phaseRef.current = phase;
   const onCall = phase !== 'ended'; useEffect(() => (onCall ? holdCall() : undefined), [onCall]);   // even with another screen on top
   const redraw = () => setTick(x => x + 1);
@@ -69,7 +70,7 @@ export function GroupCall({ navigation, route }: any) {
   };
   const peerFor = (id: string): Peer => {
     let p = peers.current.get(id); if (p) return p;
-    const pc = new RTC.RTCPeerConnection({ iceServers: ice.current });
+    const pc = new RTC.RTCPeerConnection(rtcConfig(ice.current));
     local.current?.getTracks().forEach((t: any) => pc.addTrack(t, local.current));
     p = { pc, stream: null, ice: [], conn: 'new' }; peers.current.set(id, p);
     pc.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.group.signal', callId: callId.current, to: id, kind: 'ice', candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
@@ -88,7 +89,7 @@ export function GroupCall({ navigation, route }: any) {
   const go = async () => {
     try {
       if (rt !== 'live') { connectRealtime(); throw new Error('Calls need the live connection. Reconnecting, try again in a moment.'); }
-      ice.current = (await call<any>('GET', '/rtc/ice')).iceServers; await getMedia(); setPhase('joining');
+      ice.current = await call<any>('GET', '/rtc/ice'); await getMedia(); setPhase('joining');
       rtSend(callId.current ? { type: 'call.group.join', callId: callId.current } : { type: 'call.group.start', convId: prm.convId, media });
     } catch (e: any) { setErr(e?.message ?? 'Could not join the call'); }
   };
@@ -197,7 +198,7 @@ export function GroupCall({ navigation, route }: any) {
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>{$t("app.chat.screens.GroupCall.waiting_for_others_to_join", "Waiting for others to join…")}</Text> : null}
       </ScrollView>
       {media === 'video' && local.current && RTCView && !camOff ? <RTCView streamURL={local.current.toURL()} style={gs.self} objectFit="cover" mirror /> : null}
-      {onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.big_call_on_the_media_server", "Big call · on the media server")}</Text> : null}
+      {onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.big_call", "Big call")}</Text> : null}
       {Platform.OS === 'web' && media === 'video' && !onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.video_tiles_show_in_the_mobile_app", "Video tiles show in the mobile app")}</Text> : null}
       {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, borderRadius: 14, padding: 10, maxHeight: 220 }}>
         <ScrollView>{lines.length ? lines.map((l, i) => <Text key={i} style={{ color: '#fff', marginBottom: 4 }}><Text style={{ fontWeight: '700', color: '#fff' }}>{l.who}: </Text>{l.text}</Text>) : <Text style={gs.sub}>{$t("app.chat.screens.GroupCall.messages_here_are_only_for_people_in_thi", "Messages here are only for people in this call and aren't saved.")}</Text>}</ScrollView>

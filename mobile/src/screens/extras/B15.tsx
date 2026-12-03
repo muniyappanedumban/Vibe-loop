@@ -67,7 +67,7 @@ function ExpenseCardsScreen({ route }: any) {
     </> : null}
     <Card style={{ marginTop: S.lg }}>
       <Text style={T.h3}>{edit ? 'Edit card' : 'New card'}</Text>
-      <Field label={$t("app.screens.extras.B15.payee_name", "Payee name")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B15.riya_kapoor", "Riya Kapoor")} />
+      <Field label={$t("app.screens.extras.B15.payee_name", "Payee name")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B15.name_on_the_account", "Name on the account")} />
       <Field label={$t("app.screens.extras.B15.upi_id", "UPI ID")} value={upi} onChangeText={setUpi} maxLength={80} placeholder={$t("app.screens.extras.B15.name_bank", "name@bank")} autoCapitalize="none" autoCorrect={false} />
       <Field label={$t("app.screens.extras.B15.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={80} placeholder={$t("app.screens.extras.B15.rent_groceries", "Rent · groceries")} />
       <View style={{ flexDirection: 'row', gap: 8 }}>

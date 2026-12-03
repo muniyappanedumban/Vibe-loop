@@ -54,7 +54,7 @@ export type Msg = { forwarded?: boolean; forwardedMany?: boolean; editCount?: nu
   reactions: { moji: number; by: string }[]; starred: boolean; pinned: boolean; edited: boolean; deleted: boolean; at: number; expiresAt: number | null; sendAt: number | null;
   poll: { q: string; options: { text: string; votes: number }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact'; id: string; title: string; hue: number; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
 export type StatusMedia = { url: string; kind: 'image' | 'video'; mime?: string; size?: number; durationSec?: number | null };
-export type Status = { pending?: boolean; progress?: number; failed?: string; media?: StatusMedia | null; id: string; by: CUser | string; kind: 'text' | 'mood' | 'photo' | 'video'; text: string; moji: number | null; bg: string | null; audience: string; at: number; expiresAt: number };
+export type Status = { city?: string; canReact?: boolean; canReply?: boolean; pending?: boolean; progress?: number; failed?: string; media?: StatusMedia | null; id: string; by: CUser | string; kind: 'text' | 'mood' | 'photo' | 'video'; text: string; moji: number | null; bg: string | null; audience: string; at: number; expiresAt: number };
 export type Town = { id: string; name: string; open: boolean; hue: number; about: string; members: number; role: string | null; channels: { id: string; name: string }[]; board: { id: string; text: string; at: number }[]; invite: string | null;
   rules?: string | null; approval?: boolean; requested?: boolean; pending?: number | null };
 export type TMsg = { id: string; from: CUser | string; text: string; at: number };
@@ -75,7 +75,8 @@ const afterSend = (convId: string) => Promise.all([chat.openConv(convId), chat.r
 export const useChat = create<S>()(() => init); loaded.msgs = () => useChat.getState().msgs;
 const set = useChat.setState; const get = useChat.getState;
 // Server sends `by`/`from` as "me" | userId plus a `user` object; the UI wants "me" | User.
-const normS = (xs: any[]): Status[] => xs.map(x => ({ ...x, by: x.by === 'me' ? 'me' : x.user ?? x.by }));
+export const normStatus = (x: any): Status => ({ ...x, by: x.by === 'me' ? 'me' : x.user ?? x.by });
+const normS = (xs: any[]): Status[] => xs.map(normStatus);
 const normT = (xs: any[]): TMsg[] => xs.map(x => ({ ...x, from: x.from === 'me' ? 'me' : x.user ?? x.from }));
 /** peek: the same rows, and nothing is marked read. */
 const page = (id: string, c?: Msg, peek = false) => call<Msg[]>('GET', `/conv/${id}/messages?planned=apart&limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}${peek ? '&peek=1' : ''}`);

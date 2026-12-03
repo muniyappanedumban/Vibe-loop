@@ -48,3 +48,16 @@ def test_staff_recovery_flow_and_payout_cooldown(client, admin, riya):
     db = SessionLocal(); assert db.get(M.Ticket, tid).status == "actioned"; db.close()
     from app.routes_recovery import payout_cooldown
     db = SessionLocal(); assert payout_cooldown(db, "usr_riya"); db.close()
+
+def test_a_change_of_address_respects_the_account_limit(client, riya):
+    """Also when the new address filled up after the codes were sent."""
+    from app import ratelimit
+    full = "full@example.com"
+    start = lambda: client.post("/me/email/change/start", headers=riya, json={"newEmail": full})  # noqa: E731
+    c = start().json()["demoCodes"]
+    with SessionLocal() as db:
+        for i in range(5): db.add(M.User(id=f"usr_full{i}", handle=f"@full{i}", name="F", email=full, role="fan", hue=1, password_hash="!otp-only", verified=True, email_verified=True))
+        db.commit()
+    r = client.post("/me/email/change/confirm", headers=riya, json={"currentCode": c["current"], "newCode": c["new"]})
+    assert r.status_code == 409 and client.get("/me", headers=riya).json()["email"] != full
+    ratelimit.limiter.reset(); assert start().status_code == 409

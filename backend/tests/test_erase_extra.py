@@ -70,9 +70,9 @@ def test_every_post_column_is_decided():
 
 def test_what_is_erased_is_written_down_twice():
     """A namespace taken off a list by accident fails here."""
-    assert set(E.BY_PERSON) == {"group_notice", "app_feedback_last", "comment_rules", "pwreset", "contact_find", "passkeys", "ent", "access_pref", "access_groups", "short_id_reissue", "notes", "notes_in", "planner", "planner_in", "col_shared", "notif_digest", "enq_open", "pro_profile", "shield_dismiss", "email_change", "email_own", "late_proof", "recovery_cooldown", "acct_mode", "usage_split",
+    assert set(E.BY_PERSON) == {"store_revoked", "idea_vote", "flashcards", "study_reminder", "hood_saved", "backup_reminder", "group_notice", "app_feedback_last", "comment_rules", "pwreset", "contact_find", "passkeys", "ent", "access_pref", "access_groups", "short_id_reissue", "notes", "notes_in", "planner", "planner_in", "col_shared", "notif_digest", "enq_open", "pro_profile", "shield_dismiss", "email_change", "email_own", "late_proof", "recovery_cooldown", "acct_mode", "usage_split",
                                 "helpVotes", "leadinv", "ctool", "loopx", "cheer", "localtalent", "guardian", "org_invite", "totpUsed", "signup_from", "recovered", "r78prof", "r78winner", "r78grant",
-                                "audienceReview", "thumbs", "thumbs_busy", "signupReview", "gmatchq", "feedlog", "suggestlog",   # R53/R71/R77 (vibeloop2)
+                                "audienceReview", "thumbs", "thumbs_busy", "signupReview", "gmatchq", "gmatched", "feedlog", "suggestlog",   # R53/R71/R77 (vibeloop2)
                                 "hoodrules", "hoodrsvp", "quiet_held", "themereport",   # audit A Hood extras (vibeloop8)
                                 "acadone",   # R90 Admin Academy passes (vibeloop5)
                                 "intapp",   # R78 internship applications (vibeloop2)

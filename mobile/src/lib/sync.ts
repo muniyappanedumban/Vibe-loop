@@ -38,7 +38,7 @@ export async function bootstrap() {
 export const pullSync = (): Promise<void> => (online() ? bootstrap() : Promise.resolve());
 export function refresh() { if (!online()) return Promise.resolve(); if (refreshing) return refreshing; const mine = scope(); const p: Promise<void> = bootstrap().catch(e => { if (same(mine)) useSession.setState({ error: e.message }); }).finally(() => { if (refreshing === p) refreshing = null; }); return (refreshing = p); }
 
-/** Fire-and-forget server write (no-op in offline demo mode). */
+/** Fire-and-forget server write (no-op while signed out). */
 export function bg<T = any>(method: string, path: string, body?: any, apply?: (r: T) => void, send: (m: string, p: string, b?: any) => Promise<T> = call) {
   if (!online()) return;
   const mine = scope();

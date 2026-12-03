@@ -13,7 +13,7 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToas
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 
-export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
+export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag?: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {

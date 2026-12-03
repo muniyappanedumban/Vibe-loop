@@ -1,5 +1,6 @@
 """Server-driven app config: public resolver + owner admin for layers, zones, slabs, languages."""
 import jwt, json, hashlib
+from typing import Literal
 from fastapi.responses import Response
 from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request, Query
 from sqlalchemy import select
@@ -60,6 +61,9 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .public_site import cfg as site_cfg
     site = site_cfg(req)["base"]
     cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}"}}
+    from .glow_discovery import mood_names
+    from .vibemoji_art import hidden, pictures
+    cfg = {**cfg, "moods": mood_names(db), "vibemojiHidden": hidden(db), "vibemojiPictures": pictures(db) if (cfg.get("features") or {}).get("vibemojiPictures") is True else {}}
     cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
@@ -147,8 +151,11 @@ def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(
     before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.get("/admin/config/preview")
-def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    return R.resolve(db, None, country=country[:2], lang=lang[:3], slab=slab[:30] if slab else None)
+def preview(country: str = "IN", slab: str | None = None, lang: str = "en", zone: str = Query("", max_length=60), platform: Literal["", "android", "ios", "web"] = "",
+            version: str = Query("", max_length=12), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    if zone and zone not in R.zones(db): raise HTTPException(404, "Unknown zone")
+    return R.resolve(db, None, country=country[:2], lang=lang[:3], slab=slab[:30] if slab else None, zone=zone or None,
+                     client={"platform": platform or None, "version": version or None} if platform or version else None)
 
 @router.get("/admin/theme/presets")
 def theme_presets(a: M.User = Depends(STAFF)):
@@ -187,10 +194,11 @@ def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db:
     db.merge(M.KV(ns="appcfg", key="themeCampaigns", value={"items": items})); bump(db); audit(db, a.handle, "config.theme_campaigns", ",".join(keys)); db.commit()
     return items
 
+def zones_tag(z: dict) -> str: return hashlib.sha256(json.dumps(list(z.items())).encode()).hexdigest()[:16]
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
-def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
@@ -205,7 +213,18 @@ def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         cur, seen = k, set()
         while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
         if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
-    db.merge(M.KV(ns="appcfg", key="zones", value=z)); bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
+    from sqlalchemy.orm.attributes import flag_modified
+    from .kvutil import kv_lock
+    kv_lock(db, "appcfg", "zones", {}); old = R.zones(db)
+    if was and was != zones_tag(old): db.rollback(); raise HTTPException(409, "Somebody changed the zones since. Load them again")
+    past = (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []
+    if list(old.items()) != list(z.items()): db.merge(M.KV(ns="appcfg", key="zonesPast", value={"items": [{"at": M.now_ms(), "by": a.handle, "zones": old}, *past][:10]}))
+    flag_modified(db.merge(M.KV(ns="appcfg", key="zones", value=z)), "value")      # the order counts: the same zones in another order are a change
+    bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
+@router.get("/admin/zones/history")
+def zones_history(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The last 10 lists that were replaced, newest first. Put one back by saving it. `tag` names today's list: PUT /admin/zones?was=<tag> refuses when it was changed since."""
+    return {"tag": zones_tag(R.zones(db)), "items": (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []}
 
 @router.get("/admin/slabs")
 def get_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.slabs(db)

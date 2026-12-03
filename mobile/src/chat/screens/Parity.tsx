@@ -32,6 +32,8 @@ import { lexText } from '../../lib/lexicon';
 import { BlinkReplyBar } from '../BlinkReplyBar';
 import { dmWith, mayGoPlain } from '../sealGate';
 import { uploadMedia } from '../../lib/uploads';
+import { ViewerMark } from '../../components/ViewerMark';
+import { holdUntilAnswered, rtcConfig } from '../../lib/callIce';
 import { LiveShot, handOver, type LiveShotState } from '../../lib/liveShot';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
@@ -63,7 +65,7 @@ export function CallScreen({ navigation, route }: any) {
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({});
   const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
-  const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const stream = useRef<any>(null);
+  const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const myIce = useRef(holdUntilAnswered<any>(c => rtSend({ type: 'call.ice', callId: callId.current, candidate: c }), !isCaller)); const stream = useRef<any>(null);
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
   const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
   const cleanup = () => { clearTimers(); try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
@@ -87,13 +89,13 @@ export function CallScreen({ navigation, route }: any) {
   const setup = async () => {
     if (!RTC?.RTCPeerConnection) throw new Error('Calls need the VibeLoop app build with WebRTC');
     const ice = await call<any>('GET', '/rtc/ice');
-    const p = new RTC.RTCPeerConnection({ iceServers: ice.iceServers }); pc.current = p;
+    const p = new RTC.RTCPeerConnection(rtcConfig(ice)); pc.current = p;
     const saver = useHushPrefs.getState().prefs.callDataSaver;  // Hush: Call data saver → 320x240@15fps video, capped bitrates
     const video = media === 'video' ? (saver ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } } : { facingMode: 'user' }) : false;
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video }); stream.current = s; setLocal(s);
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
     if (v2Ref.current) routeAudio(media === 'video');
-    p.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.ice', callId: callId.current, candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
+    p.onicecandidate = (e: any) => e.candidate && myIce.current.add(e.candidate.toJSON ? e.candidate.toJSON() : e.candidate);
     p.ontrack = (e: any) => setRemote(e.streams?.[0] ?? null);
     p.onconnectionstatechange = () => {
       const cs = p.connectionState;
@@ -119,7 +121,7 @@ export function CallScreen({ navigation, route }: any) {
     const mine = (ev: any) => ev.callId === callId.current;
     const offs = [
       onEvent('call.ringing', ev => mine(ev) && setState('ringing')),
-      onEvent('call.answer', async ev => { if (!mine(ev) || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); setState('connected'); }),
+      onEvent('call.answer', async ev => { if (!mine(ev) || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); myIce.current.answered(); setState('connected'); }),
       onEvent('call.ice', async ev => { if (!mine(ev)) return; if (pc.current?.remoteDescription) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); } catch {} } else pendingIce.current.push(ev.candidate); }),
       onEvent('call.reoffer', async ev => { if (!mine(ev) || !pc.current) return;  // callee side of an ICE restart
         try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),
@@ -281,7 +283,7 @@ function LiveCameraScreen({ navigation, route }: any) {
             : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
               <Pressable onPress={shoot} disabled={count > 0 || cam.capturing} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.take_photo", "Take photo")} style={lc.shutter} /></>}
         </View>
-        <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>{$t("app.chat.screens.Parity.lenses_are_colour_frame_overlays_face_tr", "Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).")}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>{$t("app.chat.screens.Parity.lenses_are_colour_and_frame_overlays", "Lenses are colour and frame overlays.")}</Text>
       </View>
       {toast}
     </View>
@@ -299,7 +301,7 @@ function SnapViewScreen({ navigation, route }: any) {
   // must not close the page: the same link works for at least 60 s, so offer a retry (it spends nothing).
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [go, setGo] = useState(0);
   useEffect(() => { if (!ready) return; const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, [ready]);
-  const full = url?.startsWith('/') ? base + url : url;
+  const full = url?.startsWith('/') ? base + url : url; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
   return (
     <Pressable {...HOLDS} onAccessibilityEscape={() => navigation.goBack()} style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Zap is no longer available')}</Text>
@@ -307,6 +309,7 @@ function SnapViewScreen({ navigation, route }: any) {
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link", "Couldn't load it. Try again soon: the link closes after about a minute.")}</Text><CBtn title={$t("app.chat.screens.Parity.try_again", "Try again")} onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
       <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
+      {mark && ready && me ? <ViewerMark name={me} /> : null}
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable>
   );

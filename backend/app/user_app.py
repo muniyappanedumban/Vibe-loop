@@ -110,6 +110,10 @@ SETTINGS = [
     _s("limits.chatVideoMaxSec", "hush", "Chat video / video note max length (s)", "int", 60, True, min=5, max=600),
     _s("defaults.hush.callTypes", "hush", "Call types allowed", "multi", ["audio", "video"], True, options=["audio", "video"]),
     _s("limits.statusHours", "hush", "Mood (status) duration (hours)", "int", 24, help="Mood media on/off is the moodMedia feature flag.", min=1, max=72),
+    _s("limits.moodVideoSec", "hush", "Mood video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.moodFileMB", "hush", "Mood photo, video or voice: largest file (MB)", "int", 1000, True, "Never above what the upload itself allows.", min=1, max=4000),
+    *[_s(f"defaults.hush.moods.{k}", "hush", l, "bool", True, True) for k, l in (("post", "Moods: people can post new ones"), ("photo", "Moods: photos"), ("video", "Moods: videos"),
+      ("voice", "Moods: voice"), ("viewers", "Moods: owners see who viewed"), ("reactions", "Moods: reactions"), ("replies", "Moods: private replies"))],
     _s("limits.editWindowMin", "hush", "Message edit window (min)", "int", 15, True, min=0, max=1440),
     _s("limits.undoWindowMin", "hush", "Unsend window (min)", "int", 60, True, min=0, max=10080),
     # ---------------- Global ----------------

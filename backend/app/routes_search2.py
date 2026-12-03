@@ -137,18 +137,26 @@ def _seen(db: Session, u: M.User, posts=()) -> tuple:
     return db.info[ck]
 
 
-def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
-    from .post_tags import PostTag, MAX_TAG
-    t = tag_norm(tag)[:MAX_TAG]
+def tag_rows(db: Session, u: M.User, t: str, n: int, after: tuple[int, str] | None = None, public: bool = False) -> list[tuple[int, M.Post]]:
+    """[(when, post)] with this tag, newest first; after: the place (when, post id) an earlier page ended. Ask tag_keep() who may see them.
+    public: only public posts and the viewer's own, for an answer that names a row it doesn't show (a cursor)."""
+    from .post_tags import PostTag
     from .leaving import away_sql
     # R104: the tag's rows in post_tags (index tag, at), newest first; every visibility rule stays on the joined post
-    cands = db.scalars(select(M.Post).join(PostTag, PostTag.post_id == M.Post.id).where(PostTag.tag == t, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
-                                            away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))
-                        .order_by(PostTag.at.desc()).limit(limit * 3)).all()
+    q = select(PostTag.at, M.Post).join(PostTag, PostTag.post_id == M.Post.id).where(PostTag.tag == t, M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))  # noqa: E712
+    if public: q = q.where(or_(M.Post.audience == "public", M.Post.author_id == u.id))
+    if after: q = q.where(PostTag.at <= after[0], or_(PostTag.at < after[0], M.Post.id < after[1]))
+    return [(at, p) for at, p in db.execute(q.order_by(PostTag.at.desc(), M.Post.id.desc()).limit(n))]
+
+def tag_keep(db: Session, u: M.User, t: str, cands: list[M.Post]) -> list[M.Post]:
+    from .post_tags import MAX_TAG
     from .content_prefs import active, post_blocked
-    prefs = active(db, u, "glow")
-    circles, hid = _seen(db, u, cands)
-    return [p for p in cands if t in {tag_norm(x)[:MAX_TAG] for x in (p.tags or [])} and can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)][:limit]
+    prefs = active(db, u, "glow"); circles, hid = _seen(db, u, cands)
+    return [p for p in cands if t in {tag_norm(x)[:MAX_TAG] for x in (p.tags or [])} and can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)]
+
+def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
+    from .post_tags import MAX_TAG
+    t = tag_norm(tag)[:MAX_TAG]; return tag_keep(db, u, t, [p for _, p in tag_rows(db, u, t, limit * 3)])[:limit]
 
 
 def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
@@ -187,6 +195,8 @@ def person_json(x: M.User) -> dict:
     return {"id": x.id, "handle": x.handle, "name": x.name, "hue": x.hue, "verified": bool(getattr(x, "verified", False)), "avatar": x.avatar_social}
 
 def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
+    from .search_pause import paused
+    if paused(u): return
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     db.execute(pg_insert(SearchHistory).values(user_id=u.id, module=module, q=q, at=M.now_ms())
                .on_conflict_do_update(index_elements=["user_id", "module", "q"], set_={"at": M.now_ms()}))

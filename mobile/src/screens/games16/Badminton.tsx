@@ -1,4 +1,4 @@
-// R77 Badminton (vibeloop6): singles against the computer, drawn in code (react-native-svg): green court with real lines, net,
+// R77 Badminton (vibeloop6): singles or doubles against the computer, drawn in code (react-native-svg): green court with real lines, net,
 // our own player characters, a feathered shuttle with its shadow (height = shadow gap). Rules/flight: lib/games16/badminton.
 // Hold the arrows to move; tap Clear / Drop / Drive / Smash when the shuttle is in your reach (the ring glows). The computer always
 // plays at the hardest setting; there is no level to pick. Switch: chatGames AND game_badminton (OFF).
@@ -12,7 +12,12 @@ import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { Celebrate, Fx, useMotion } from '../../lib/motion';
-import { badNew, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
+import { FindPlayer } from '../../components/FindPlayer';
+import { GamePlayers } from '../../components/GamePlayers';
+import { GameSound } from '../../components/GameSound';
+import { PlayAgain } from '../../components/PlayAgain';
+import { useLiveGame } from '../../lib/useGameLink';
+import { BAD_LIVE, badDoubles, badNew, myServe, openX, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
 
 const COURT = '#2E8B57', COURT2 = '#267A4C', LINE = '#F4F1E8';
 
@@ -29,29 +34,42 @@ function Player({ x, y, w, h, colour, far, glow }: { x: number; y: number; w: nu
   </G>;
 }
 
-export function GameBadminton() {
+/** route.params.gameId = a live game with somebody on another phone. Otherwise you play the computer. */
+export function GameBadminton({ route, navigation }: any = {}) {
+  const matchId: string | undefined = route?.params?.gameId; const other: string = matchId ? route?.params?.other || 'Opponent' : 'Computer';
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_badminton === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.55;
   const [s, setS] = useState<Bad>(() => badNew(Math.floor(Math.random() * 1e6)));
   const [party, setParty] = useState(false);
+  const fresh = (doubles: boolean) => { const seed = Math.floor(Math.random() * 1e6); const n = doubles ? badDoubles(seed) : badNew(seed); cur.current = n; setS(n); };
   const cur = useRef(s); cur.current = s; const dir = useRef({ move: 0, fwd: 0 }); const raf = useRef<number | null>(null); const last = useRef(Date.now());
+  const live = useLiveGame<Bad>(matchId, on, navigation, BAD_LIVE, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
   useEffect(() => {
-    if (!on) return;
+    if (!on || !playing) return;
     const tick = () => { const now = Date.now(); const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now;
-      const n = step(cur.current, dt, dir.current.move, dir.current.fwd); if (n !== cur.current) { cur.current = n; setS(n); if (n.winner === 0 && cur.current.winner === 0) setParty(true); }
+      const n = step(cur.current, dt, dir.current.move, dir.current.fwd); if (n !== cur.current) { put.current(n); if (n.winner === 0) setParty(true); }
       raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
-  }, [on]);
+  }, [on, playing]);
   const moSmash = useMotion('glow.game_badminton_smash'); const moPoint = useMotion('glow.game_badminton_point'); const moWin = useMotion('glow.game_badminton_win'); const moServe = useMotion('glow.game_badminton_serve');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
-  const p = shuttle(s); const canHit = reach(s, 0); const serving = !s.sh && s.server === 0 && s.winner == null;
-  const shoot = (k: Shot) => { const aim = s.cpu.x < 0.5 ? 0.9 : 0.1; const n = hit(cur.current, k, aim); cur.current = n; setS(n); };
+  const p = shuttle(s); const canHit = reach(s, 0); const serving = myServe(s);
+  const shoot = (k: Shot) => { const aim = s.pair ? openX(cur.current, 0) : s.cpu.x < 0.5 ? 0.9 : 0.1; put.current(hit(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
   const shz = p ? Math.min(1, p.z / 3.5) : 0;
+  const notice = live.notice(other);
+  if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
   return <Screen><View testID="game-badminton">
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[myName, 0, '#3E63DD'], ['Computer', 1, '#D7263D']].map(([n, i, col]) =>
+    {!matchId && navigation ? <FindPlayer game="badminton" navigation={navigation} /> : null}
+    {!matchId ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
+      <Btn small kind={s.pair ? 'ghost' : 'prism'} title={$t("app.screens.games16.Badminton.singles", "Singles")} onPress={() => { if (s.pair) fresh(false); }} />
+      <Btn small kind={s.pair ? 'prism' : 'ghost'} title={$t("app.screens.games16.Badminton.doubles", "Doubles")} onPress={() => { if (!s.pair) fresh(true); }} />
+    </View> : null}
+    {matchId ? <GamePlayers other={other} route={route} /> : null}
+    {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}
+    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[myName, 0, '#3E63DD'], [other, 1, '#D7263D']].map(([n, i, col]) =>
       <View key={String(i)} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: col as string }} /><View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{s.score[i as 0 | 1]}</Text></View></View>)}</View>
@@ -65,6 +83,8 @@ export function GameBadminton() {
         <Line x1={W / 2} y1={0.06 * H} x2={W / 2} y2={0.35 * H} stroke={LINE} strokeWidth={2} /><Line x1={W / 2} y1={0.65 * H} x2={W / 2} y2={0.94 * H} stroke={LINE} strokeWidth={2} />
         <Rect x={0} y={NET_Y * H - 5} width={W} height={10} fill="#ffffff22" /><Line x1={0} y1={NET_Y * H} x2={W} y2={NET_Y * H} stroke="#FFFFFF" strokeWidth={3} strokeDasharray="4 3" />
         <Player x={s.cpu.x} y={s.cpu.y} w={W} h={H} colour="#D7263D" far />
+        {s.pair ? <Player x={s.pair.b.x} y={s.pair.b.y} w={W} h={H} colour="#D7263D" far /> : null}
+        {s.pair ? <Player x={s.pair.a.x} y={s.pair.a.y} w={W} h={H} colour="#7C93E8" /> : null}
         <Player x={s.me.x} y={s.me.y} w={W} h={H} colour="#3E63DD" glow={canHit} />
         {p ? <G>
           <Ellipse cx={p.x * W} cy={p.y * H} rx={5} ry={2.5} fill="#0005" />
@@ -72,11 +92,11 @@ export function GameBadminton() {
             <Path d="M-5,-2 L0,-11 L5,-2 Z" fill="#FFFFFF" stroke="#C8C8C8" strokeWidth={0.8} /><Circle cx={0} cy={0} r={3} fill="#E8E2D0" stroke="#AA9" strokeWidth={0.6} />
           </G>
         </G> : null}
-        <SText x={W - 8} y={14} fill="#FFFFFFCC" fontSize={10} fontFamily="sans-serif" textAnchor="end">{$t("app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>
+        {matchId ? null : <SText x={W - 8} y={14} fill="#FFFFFFCC" fontSize={10} fontFamily="sans-serif" textAnchor="end">{$t("app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>}
         <SText x={8} y={H - 10} fill="#FFFFFFAA" fontSize={11} fontFamily="sans-serif">{s.last ? `Last: ${s.last}` : ''}</SText>
       </Svg>
     </View>
-    <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Drop (low).' : canHit ? 'In reach: hit now!' : s.msg || 'Move under the shuttle.'}</Text></Fx></Fx></Fx></Fx>
+    <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Drop (low).' : canHit ? 'In reach: hit now!' : s.msg || (s.pair && s.sh?.by === 1 && s.sh.to === 1 ? 'Your partner has this one.' : 'Move under the shuttle.')}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>
@@ -87,7 +107,8 @@ export function GameBadminton() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn key={k} title={k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
       </View>
-    </> : <Btn title={$t("app.screens.games16.Badminton.play_again", "Play again")} onPress={() => { const n = badNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
+    </> : matchId ? null : <Btn title={$t("app.screens.games16.Badminton.play_again", "Play again")} onPress={() => fresh(!!s.pair)} style={{ marginTop: S.sm }} />}
+    <GameSound key={live.g?.id} cues={[['hit', s.sh?.t0 ?? 0], ['point', s.score[0] + s.score[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

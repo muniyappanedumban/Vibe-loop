@@ -99,7 +99,8 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
             "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
             "requests": len(((c.state or {}).get(G) or {}).get("requests") or []) if role(c, u.id) in ("owner", "admin") else 0,
-            "endsAt": ((c.state or {}).get(G) or {}).get("endsAt"), "closedAt": ((c.state or {}).get(G) or {}).get("closedAt"), "closed": closed(c)}
+            "endsAt": ((c.state or {}).get(G) or {}).get("endsAt"), "closedAt": ((c.state or {}).get(G) or {}).get("closedAt"), "closed": closed(c),
+            "historyDays": __import__("app.routes_retention", fromlist=["days"]).days(db, "tempGroupsDays")}      # 0: the messages of a wrapped-up group are kept
 
 
 def changed(db: Session, c: M.Conv, u: M.User, text: str):

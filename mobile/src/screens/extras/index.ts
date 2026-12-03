@@ -22,6 +22,9 @@ Object.assign(ADDON_SCREENS, { AddPhone });
 // device sign-in (Security → Sign in another device; notices route to DeviceApprovals)
 import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
 Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
+// Business workspace invitations (the server's notice leads to OrgInvites)
+import { OrgInvites } from '../OrgInvites';
+Object.assign(ADDON_SCREENS, { OrgInvites });
 
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
@@ -210,7 +213,10 @@ Object.assign(ADDON_SCREENS, { Compare, CompareProduct });
 // CAT10K M086 wellbeing extras: focus streak, weekly balance, mindful pause (R114 port)
 import { Balance } from '../Balance';
 Object.assign(ADDON_SCREENS, { Balance });
-ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' } as any);
+ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' });
+import { Competitions, CompetitionView, GamePassport } from '../Competitions';   // R78, strict OFF
+import { GamePrizes, Internships } from '../Winners';
+Object.assign(ADDON_SCREENS, { Competitions, CompetitionView, GamePassport, GamePrizes, Internships });
 import { ChangePassword } from '../ChangePassword';
 Object.assign(ADDON_SCREENS, { ChangePassword });
 import { LOCAL_ROUTE } from '../GamesHub';
@@ -223,3 +229,8 @@ import { Trails, TrailView, TrailNew } from '../Trails';
 import { Premieres, PremiereView } from '../Premieres';
 import { TimeBox, DiscoveryReset, LoopPulse, DailyDigest } from '../GlowDiscovery';
 Object.assign(ADDON_SCREENS, { Asks, Trails, TrailView, TrailNew, Premieres, PremiereView, TimeBox, DiscoveryReset, LoopPulse, DailyDigest });
+
+// Loop extras (ONE LIST 841-844, features.loopExtras OFF)
+import { LoopTools } from '../LoopTools';
+import { OpenLoops } from '../OpenLoops';
+Object.assign(ADDON_SCREENS, { LoopTools, OpenLoops });

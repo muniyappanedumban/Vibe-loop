@@ -9,7 +9,8 @@ phone that we compare against our own users' hashes. Raw emails/phones are never
 eventId per advertiser.
 
 Attribution (last touch, per advertiser): a click on one of the advertiser's campaigns within 7 days → "click";
-otherwise an impression within 1 day → "view"; otherwise unattributed. Teens are never matched: their conversions are
+otherwise an impression within 1 day → "view"; otherwise unattributed. An admin can make both shorter for each campaign goal
+(ads policy "windows": {goal: {clickDays 1–7, viewDays 0–1}}), never longer. Teens are never matched: their conversions are
 stored unattributed and never linked to the person.
 
 Insights are aggregate only (country, age band) with buckets under 20 people suppressed. Never messages, moods,
@@ -121,14 +122,30 @@ def match_user(db: Session, adv_id: str, ev: dict) -> tuple[M.User | None, str |
             if ph and getattr(u, "phone", None) and _sha(norm_phone(u.phone)) == ph and found is None: found = u
     return found, None
 
-def attribute(db: Session, adv_id: str, u: M.User | None, at: int, hint: str | None) -> tuple[str | None, str]:
+def window(pol: dict, objective: str | None, kind: str) -> int:
+    d = ((pol.get("windows") or {}).get(objective or "") or {}).get("clickDays" if kind == "click" else "viewDays")
+    full = CLICK_WINDOW if kind == "click" else VIEW_WINDOW; return full if d is None else min(full, d * DAY)
+
+def check_windows(v) -> dict:
+    from .ads_goals import OBJECTIVES
+    num = lambda x, lo, hi: type(x) is int and lo <= x <= hi  # noqa: E731
+    if not isinstance(v, dict) or any(g not in OBJECTIVES or not isinstance(w, dict) or set(w) != {"clickDays", "viewDays"} or not num(w["clickDays"], 1, 7) or not num(w["viewDays"], 0, 1) for g, w in v.items()):
+        raise HTTPException(400, "windows: {goal: {clickDays 1–7, viewDays 0–1}}")
+    return v
+
+def attribute(db: Session, adv_id: str, u: M.User | None, at: int, hint: str | None, clicked: int | None = None) -> tuple[str | None, str]:
     from .ads_auction import trackable
     if not trackable(u, db): return None, "none"   # not a known adult, or switched off: not attributed; the conversion itself still counts
-    camps = select(A.Campaign.id).where(A.Campaign.advertiser_id == adv_id)
-    last = lambda kind, win: db.scalar(select(A.AdEvent.campaign_id).where(A.AdEvent.user_id == u.id, A.AdEvent.kind == kind,  # noqa: E731
-                                                                           A.AdEvent.campaign_id.in_(camps), A.AdEvent.at <= at, A.AdEvent.at >= at - win).order_by(A.AdEvent.at.desc()).limit(1))
+    from .routes_advertisers import policy
+    pol = policy(db)
+    def last(kind: str, win: int) -> str | None:
+        t = func.max(A.AdEvent.at)
+        rows = db.execute(select(A.AdEvent.campaign_id, A.Campaign.objective, t).join(A.Campaign, A.Campaign.id == A.AdEvent.campaign_id).where(A.AdEvent.user_id == u.id, A.AdEvent.kind == kind,
+                          A.Campaign.advertiser_id == adv_id, A.AdEvent.at <= at, A.AdEvent.at >= at - win).group_by(A.AdEvent.campaign_id, A.Campaign.objective).order_by(t.desc())).all()
+        return next((c for c, o, seen in rows if at - seen <= window(pol, o, kind)), None)      # the newest that is still in its own goal's window
     if (c := last("click", CLICK_WINDOW)): return c, "click"
-    if hint and db.get(A.Campaign, hint): return hint, "click"        # vlclid proves the click even if the click event was deduped
+    h = db.get(A.Campaign, hint) if hint else None
+    if h and (clicked is None or at - clicked <= window(pol, h.objective, "click") + 300_000): return hint, "click"        # vlclid proves the click even if the click event was deduped
     if (c := last("impression", VIEW_WINDOW)): return c, "view"
     return None, "none"
 
@@ -159,9 +176,9 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
     if db.scalar(select(AdConversion.id).where(AdConversion.advertiser_id == adv_id, AdConversion.event_id == eid)): return {"eventId": eid, "status": "duplicate"}
     hint = None
     if user is None: user, hint = match_user(db, adv_id, ev)
-    cid, how = attribute(db, adv_id, user, at, hint)
-    from . import app_installs as AI  # R114 port (#178): install fraud checks (rejected events are never stored or attributed)
     pc = parse_click(ev.get("vlclid"), adv_id)   # adv_id: v2 click ids are sealed per advertiser
+    cid, how = attribute(db, adv_id, user, at, hint, pc[2] if pc else None)
+    from . import app_installs as AI  # R114 port (#178): install fraud checks (rejected events are never stored or attributed)
     if (why := AI.fraud(db, adv_id, ev, user, cid, how, pc[2] if pc else None, at)): return {"eventId": eid, "status": "rejected", "reason": why}
     from .ads_auction import trackable
     who = user.id if trackable(user, db) else None   # nobody else's id is kept
@@ -267,10 +284,10 @@ def rotate_keys(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.get("/business/measure")
 def measure_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_advertisers import my_adv
+    from .routes_advertisers import my_adv, policy
     a = my_adv(db, u); k = _keys(db, a.id)
     return {"hasKey": bool(k.get("keySha")), "pixelId": k.get("pixelId"), "events": list(EVENTS),
-            "attribution": {"clickDays": CLICK_WINDOW // DAY, "viewDays": VIEW_WINDOW // DAY},
+            "attribution": {"clickDays": CLICK_WINDOW // DAY, "viewDays": VIEW_WINDOW // DAY, "goals": policy(db).get("windows") or {}},
             **({"tests": ((t.value if (t := db.get(M.KV, ("adMeasureTest", a.id))) else None) or {}).get("items") or []} if tests_on(db) else {})}
 
 def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)

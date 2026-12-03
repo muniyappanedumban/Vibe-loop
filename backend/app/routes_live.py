@@ -23,10 +23,11 @@ from .models import now_ms, nid
 from .security import current_user, audit
 from .ratelimit import write_limit
 from .perms import perm
+from . import hood_rooms as HR
 
 router = APIRouter()
 MOD = perm("moderation")
-TOKEN_TTL = 2 * 3600
+TOKEN_TTL = 10 * 60      # checked only when connecting; the media server renews it for connected people. Short: somebody who was removed could come back with theirs until it ends
 
 
 class LiveComment(Base):
@@ -90,6 +91,7 @@ def _may_watch(db: Session, v: M.LiveEvent, u: M.User):
     from .v2common import blocked_between
     from .leaving import gone_for
     if v.author_id != u.id and (blocked_between(db, u.id, v.author_id) or gone_for(u, db.get(M.User, v.author_id))): raise HTTPException(404, "Live not found")
+    if v.audience == HR.HOOD and not HR.inside(db, v, u): raise HTTPException(404, "Live not found")
     if v.audience == "followers" and v.author_id != u.id and not db.get(M.Edge, (u.id, "follow", v.author_id)):
         raise HTTPException(403, "This live is for followers")
     if v.author_id != u.id and u.id in _mod(db, v.id).get("removed", []): raise HTTPException(403, "The host removed you from this live")
@@ -101,6 +103,7 @@ def _mod(db: Session, lid: str) -> dict:
 class StartIn(BaseModel):
     title: str = Field(min_length=3, max_length=120); audience: Literal["everyone", "followers"] = "everyone"
     mode: Literal["video", "audio"] = "video"   # SOC-098 Audio Room: voice only, the host's token can't publish camera
+    townId: str | None = Field(default=None, max_length=40)      # an audio room for this Hood's members (hood_rooms.py)
 
 @router.post("/live")
 def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
@@ -108,16 +111,21 @@ def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = De
     _on(db, u)
     from .adult import need_adult; need_adult(u, "Going live is for adults")
     from .routes_trust import assert_not_restricted
-    assert_not_restricted(u); cfg = _server(db)
+    assert_not_restricted(u)
+    if b.townId: HR.may_start(db, u, b.townId); b.mode = "audio"
+    cfg = _server(db)
     if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live")
-    v = M.LiveEvent(id=nid("lv"), author_id=u.id, title=b.title.strip(), at=now_ms(), hue=(u.hue or 200), status="live", audience=b.audience, started_at=now_ms())
-    v.room = f"{AUDIO_PREFIX if b.mode == 'audio' else 'live_'}{v.id}"; db.add(v); db.flush(); audit(db, u.handle, "live.start", v.id); db.commit()
+    v = M.LiveEvent(id=nid("lv"), author_id=u.id, title=b.title.strip(), at=now_ms(), hue=(u.hue or 200), status="live", audience=HR.HOOD if b.townId else b.audience, started_at=now_ms())
+    v.room = f"{AUDIO_PREFIX if b.mode == 'audio' else 'live_'}{v.id}"; db.add(v)
+    if b.townId: db.add(M.KV(ns=HR.NS, key=v.id, value={"town": b.townId}))
+    db.flush(); audit(db, u.handle, "live.start", v.id); db.commit()
     return {**_live_json(v), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=True)}
 
 @router.get("/live")
-def live_now(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def live_now(limit: int = Query(30, ge=1, le=100), town: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == "live").order_by(M.LiveEvent.started_at.desc()).limit(limit)).all()
+    which = M.LiveEvent.id.in_(HR.running(town)) if town else M.LiveEvent.audience != HR.HOOD      # a Hood's rooms are listed in the Hood only
+    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == "live", which).order_by(M.LiveEvent.started_at.desc()).limit(limit)).all()
     hosts = {h.id: h for h in db.scalars(select(M.User).where(M.User.id.in_([v.author_id for v in rows] or [""])))}
     out = []
     for v in rows:
@@ -169,8 +177,10 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
     away = Leaving(db, but=u.id).load(c.user_id for c, _ in rows)
     return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if c.user_id not in away and not blocked_between(db, u.id, c.user_id)]
 
-def _finish(db: Session, v: M.LiveEvent, status: str) -> bool:
+def _finish(db: Session, v: M.LiveEvent, status: str, close: bool = True) -> bool:
     v.status = status; v.ended_at = now_ms()
+    if v.audience == HR.HOOD and (r := db.get(M.KV, (HR.NS, v.id))): db.delete(r)
+    if not close: return False      # the caller does it
     from .routes_integrations import get_config
     cfg = get_config(db, "livekit")
     return close_room(cfg, v.room) if cfg else False
@@ -178,7 +188,7 @@ def _finish(db: Session, v: M.LiveEvent, status: str) -> bool:
 @router.post("/live/{lid}/end")
 def end(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); v = _get(db, lid)
-    if v.author_id != u.id: raise HTTPException(403, "Only the host can end this live")
+    if v.author_id != u.id and not HR.staff(db, v, u.id): raise HTTPException(403, "Only the host can end this live")
     if v.status != "live": return _live_json(v)
     closed = _finish(db, v, "ended"); audit(db, u.handle, "live.end", v.id); db.commit()
     return {**_live_json(v), "roomClosed": closed}
@@ -241,6 +251,7 @@ def publish_replay(lid: str, b: ReplayIn, u: M.User = Depends(current_user), db:
     from .main import PostIn, create_post
     v = _get(db, lid)
     if v.author_id != u.id: raise HTTPException(403, "Only the host can post a replay")
+    if v.audience == HR.HOOD: raise HTTPException(409, "A Hood's room can't be replayed")      # a replay is seen outside the Hood
     if v.status == "stopped": raise HTTPException(409, "This live was stopped by moderators, so it can't be replayed")
     if v.status != "ended": raise HTTPException(409, "End the live first")
     if (row := db.get(M.KV, ("live_replay", lid))): return {"postId": row.value["postId"]}
@@ -395,7 +406,8 @@ def remove_participant(cfg: dict, room: str, identity: str) -> bool:
 
 def _can_moderate(db: Session, v: M.LiveEvent, u: M.User) -> bool:
     """EM-13-080: the host, or someone the host made a moderator of this live."""
-    return v.author_id == u.id or u.id in _mod(db, v.id).get("mods", [])
+    if v.audience == HR.HOOD and not HR.inside(db, v, u): return False      # out of the Hood: no powers in its room
+    return v.author_id == u.id or u.id in _mod(db, v.id).get("mods", []) or HR.staff(db, v, u.id)
 
 def _host_live(db: Session, lid: str, u: M.User, mods_ok: bool = False) -> M.LiveEvent:
     v = _get(db, lid)

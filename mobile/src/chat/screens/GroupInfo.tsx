@@ -20,7 +20,7 @@ import { outsiderRows } from '../../lib/roomOutsiders';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
-  onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean ; visibility?: 'private' | 'public'; category?: string | null; ownerOffer?: OwnerOffer };
+  onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean; historyDays?: number; visibility?: 'private' | 'public'; category?: string | null; ownerOffer?: OwnerOffer };
 
 function GroupInfoScreen({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
@@ -105,11 +105,11 @@ function GroupInfoScreen({ navigation, route }: any) {
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.hand_over_the_group", "Hand over the group")}</Text>
         <HandOver members={g.members} act={actOwner} busy={busy} />
       </CCard> : null}
-      {g.closed ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>{$t("app.chat.screens.GroupInfo.wrapped_up", "Wrapped up")}</Text><Text style={ct.small}>{$t("app.chat.screens.GroupInfo.no_new_messages_or_members_the_history_s", "No new messages or members. The history stays readable.")}</Text>
+      {g.closed ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>{$t("app.chat.screens.GroupInfo.wrapped_up", "Wrapped up")}</Text><Text style={ct.small}>{g.historyDays ? `${$t("app.chat.screens.GroupInfo.no_new", "No new messages or members.")} ${$t("app.chat.screens.GroupInfo.history_days", "Its messages can be deleted {n} days after the end.").replace('{n}', String(g.historyDays))}` : $t("app.chat.screens.GroupInfo.no_new_messages_or_members_the_history_s", "No new messages or members. The history stays readable.")}</Text>
         {owner ? <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.reopen", "Reopen")} onPress={() => act(() => call('POST', `/conv/${id}/reopen`), 'Reopened')} /> : null}</CCard>
         : admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.wrap_up", "Wrap up")}</Text>
-        <Text style={[ct.small, { marginBottom: 6 }]}>{g.endsAt ? `Closes ${new Date(g.endsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}. ` : ''}{$t("app.chat.screens.GroupInfo.for_trips_events_and_short_projects_clos", "For trips, events and short projects: closing stops new messages and members and turns off invites.")}</Text>
+        <Text style={[ct.small, { marginBottom: 6 }]}>{g.endsAt ? `Closes ${new Date(g.endsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}. ` : ''}{$t("app.chat.screens.GroupInfo.for_trips_events_and_short_projects_clos", "For trips, events and short projects: closing stops new messages and members and turns off invites.")}{g.historyDays ? ` ${$t("app.chat.screens.GroupInfo.history_days", "Its messages can be deleted {n} days after the end.").replace('{n}', String(g.historyDays))}` : ''}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {[['1 day', 86_400_000], ['1 week', 7 * 86_400_000], ['1 month', 30 * 86_400_000]].map(([l, ms]) => <CBtn key={l as string} small kind="ghost" title={`Close in ${l}`} onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: Date.now() + (ms as number) }), 'End time set')} />)}
           {g.endsAt ? <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.no_end_time", "No end time")} onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: null }))} /> : null}

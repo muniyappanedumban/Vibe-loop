@@ -141,7 +141,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     # One attempt at a time for the same thing: while an earlier one is unresolved a second link could be paid too.
     what = (kind, ref_id, creator_id, amount, currency, note[:200])
     if (same := PO.replay(db, u, *what)): return same
-    old = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount,
+    old = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, *(() if kind == "subscription" and not note.startswith("renewal:") else (M.Order.amount == amount,)),
                                              M.Order.status.in_(PO.UNRESOLVED)).limit(1))
     if old: raise PO.PayError(409, f"{UNSURE} ({PO.label(old)})", "order_unresolved", old.id)
     from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
@@ -184,12 +184,16 @@ def late(db: Session, o: M.Order):
     alert(db, o, f"a payment event arrived for an order that is {o.status}; check whether money was taken")
 
 REPEATED = ("tip", "gift", "ad_topup")   # kinds people rightly buy again, also with two pages open
+def same_thing(o: M.Order):
+    """A plan bought with a coupon is the same plan (another amount and note); a renewal is only the same renewal."""
+    return M.Order.note.not_like("renewal:%") if o.kind == "subscription" and not (o.note or "").startswith("renewal:") else M.Order.note == o.note
+
 def began_again(db: Session, o: M.Order) -> str | None:
     """An earlier order for the same thing that was still open when this one was started, and was paid since: the person may have started
     again. A repeat bought after the first was paid is not one. For REPEATED kinds only if the first page was already closed (a day) and the
     amount is the same. Only a report: nothing is refunded by itself."""
     from .pay_orders import LINK_TTL_MS
-    q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.note == o.note, M.Order.id != o.id,
+    q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, same_thing(o), M.Order.id != o.id,
                                  M.Order.status == "paid", M.Order.at < o.at, M.Order.paid_at >= o.at)
     if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - LINK_TTL_MS)
     return db.scalar(q.order_by(M.Order.at).limit(1))
@@ -207,8 +211,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
     from .pay_orders import LINK_TTL_MS, alert
     over = o.status in ("failed", "expired", "cancelled"); old = M.now_ms() - o.at > LINK_TTL_MS
-    if over or old or o.kind == "product":
-        q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.id != o.id, M.Order.status == "paid", M.Order.note == o.note)
+    if over or old or o.kind in ("product", "subscription"):      # a plan: the page opened first may be paid after a newer one (with a coupon)
+        q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.id != o.id, M.Order.status == "paid", same_thing(o))
         twin = db.scalar((q if o.kind == "product" else q.where(M.Order.at >= o.at)).limit(1))
         if over or twin: alert(db, o, (f"paid after it was {o.status}" if over else "paid, but the same had been paid already") + (f"; the same was also paid as {twin}: refund one of them" if twin else ""))
     earlier = None if o.kind == "product" else began_again(db, o)
@@ -254,15 +258,27 @@ def quote(kind: Literal["tip", "product", "membership", "gift"], amount: int = Q
     if not db.get(M.User, creatorId): raise HTTPException(404, "Creator not found")
     return fee_quote(db, kind, amount, creatorId)
 
-class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
+class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None; coupon: str | None = Field(default=None, max_length=40)
 @router.post("/money/subscribe")
-def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions")
     p = db.get(M.Plan, b.planId)
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
+    if b.coupon:
+        from . import coupons as CP
+        from . import connect, pay_orders as PO
+        from .first_release import payments_closed
+        from .ratelimit import client_ip, enforce_write
+        CP.on(db, u); enforce_write("coupon", u.id, client_ip(req)); payments_closed()
+        if connect.global_state(db).get("emergencyOff"): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
+        if (same := PO.replay(db, u, "subscription", p.id, None, pr["amount"], pr["currency"], CP.note(b.coupon.strip().upper()))): return same      # a retry gets its order, also when it has been paid
+        if (o := CP.begun(db, u, b.coupon, p.id)): return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "amount": o.amount, "currency": o.currency, "testMode": o.test_mode, "reused": True, "message": "Continue the payment you already started."}
+        amount, row = CP.price(db, u, b.coupon, p.id, pr["amount"], hold=True)
+        def used(o): row.value = {**row.value, "open": [*row.value["open"], o.id]}
+        return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=amount, currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})", note=CP.note(row.key), on_created=used)
     return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})")
 
 class TipIn(BaseModel):

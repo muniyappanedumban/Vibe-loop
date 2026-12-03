@@ -10,6 +10,7 @@ Admin (finance perm, audited):
   PUT  /admin/prices/{code}                   save a DRAFT {price?, active?, name?} — nothing changes for users yet
   DELETE /admin/prices/{code}/draft           drop the draft
   POST /admin/prices/publish {note}           ask to publish all drafts; always a second person, then a new book version
+  GET  /admin/prices/{code}/history           each change of one line: before, after, why, who asked, who approved
   GET  /admin/prices/versions                 history; POST /admin/prices/rollback {version} asks to restore it (second person; as a new one)
 Users:
   GET  /pricing?section=                      live, active items (what the app shows)
@@ -806,6 +807,19 @@ def versions(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     ensure(db); db.commit()
     return [{"version": x.version, "note": x.note, "by": x.by, "at": x.at, "items": len(x.snapshot)}
             for x in db.scalars(select(PriceBookVersion).order_by(PriceBookVersion.version.desc()).limit(200))]
+
+@router.get("/admin/prices/{code}/history")
+def history(code: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Each time this line's live values changed, newest first: what it was, what it became, why, who asked and who approved. From the book's versions."""
+    from .makerchecker import ApprovalRequest as AR
+    _item(db, code); db.commit(); out = []; prev = None
+    for v, at, by, note, now in db.execute(select(PriceBookVersion.version, PriceBookVersion.at, PriceBookVersion.by, PriceBookVersion.note, PriceBookVersion.snapshot[code]).order_by(PriceBookVersion.version)):
+        if now != prev: out.append({"version": v, "at": at, "from": prev, "to": now, "why": note, "approvedBy": by, "askedBy": None})
+        prev = now
+    out = out[::-1][:100]
+    asked = {(r or {}).get("version"): h for r, h in db.execute(select(AR.result, AR.requested_handle).where(AR.target.in_(("prices.publish", "prices.rollback")), AR.status == "executed"))} if out else {}
+    for x in out: x["askedBy"] = asked.get(x["version"])
+    return out
 
 class RollbackIn(BaseModel): version: int = Field(ge=1)
 

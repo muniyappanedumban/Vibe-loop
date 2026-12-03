@@ -167,3 +167,10 @@ def test_reading_a_page_can_never_raise_a_price_or_switch_one_on(client, admin):
         for i in db.query(PB.PriceItem).filter_by(active=True): assert PB._in_range(i.section, i.code, i.price), i.code
         x = db.get(PB.PriceBookVersion, v + 1); assert PB._book_version(db) == v + 1 and x.by == "system" and "System:" in x.note
         assert db.query(M.Audit).filter_by(action="price.reconcile").count() == 1
+
+def test_the_history_of_one_line(client, admin, riya):
+    before = live()[0]; draft(client, admin); second(client, ask(client, admin)); draft(client, admin, B, 900); second(client, ask(client, admin))      # the second change is another line's
+    h = client.get(f"/admin/prices/{A}/history", headers=admin).json()
+    assert [x["to"]["price"] for x in h] == [700, before] and h[0]["from"]["price"] == before and h[0]["why"] == "why" and h[1]["from"] is None
+    assert h[0]["askedBy"] and h[0]["approvedBy"] and h[0]["askedBy"] != h[0]["approvedBy"]
+    assert client.get("/admin/prices/no.such/history", headers=admin).status_code == 404 and client.get(f"/admin/prices/{A}/history", headers=riya).status_code == 403

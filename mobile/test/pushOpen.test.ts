@@ -28,3 +28,6 @@ test('the session store keeps its persist middleware, so a tap is never stuck wa
 test('server route "Notices" (the Glow digest) opens the Notifications screen; other routes pass through', async () => {
   const m = await import('../src/lib/pushOpen'); assert.equal(m.routeFor('Notices'), 'Notifications'); assert.equal(m.routeFor('ChatRoom'), 'ChatRoom');
 });
+test('a tap on a notification for a tab (Towns, Friends) opens the tab: the plain navigate() of the root doesn’t find it', () => {
+  assert.match(__RFS(new URL('../src/lib/push.ts', import.meta.url), 'utf8'), /go: goTo,/); assert.match(__RFS(new URL('../App.tsx', import.meta.url), 'utf8'), /setNavigator\(\(route, params\) => .*isTab\(CHAT_TABS, r\)\) \(navRef as any\)\.navigate\('ChatMain', \{ screen: r, params \}\)/);
+});

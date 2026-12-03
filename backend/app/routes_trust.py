@@ -139,6 +139,7 @@ PURGE_KEEP = {
     "loops": "creator series others reacted to", "sounds": "other people's posts use the sound",
     "store_products": "deactivated above; buyers' claims/reviews reference it", "store_claims": "seller's sales record",
     "approval_tokens": "security audit of signed approvals",
+    "competition_entries": "competitions.erase takes the person out and overwrites the name; others' brackets point at it",
 }
 # Columns without a foreign key that still hold a user id (erased by name).
 PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id")]
@@ -334,6 +335,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "contentPreferences": raw('SELECT module, kind, target_type AS "targetType", target, scope, reason, until, at FROM content_prefs WHERE user_id = :u ORDER BY at DESC', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
+    from . import export_kv
+    records, miss = ({}, []) if own_only or no_chats else export_kv.export(db, u.id); incomplete += miss   # the person's own download only
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
@@ -349,7 +352,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
             "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
             "adConversions": __import__("app.routes_ad_measure", fromlist=["export"]).export(db, u.id),
-            "otherData": other}
+            "otherData": other, "records": records}
 
 # =====================================================================
 # 3 · age protection (called from /auth/register)

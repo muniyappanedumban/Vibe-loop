@@ -7,8 +7,8 @@
 export type Who = 0 | 1;
 export type Shot = 'bump' | 'set' | 'spike' | 'tip' | 'serve';
 export type P = { x: number; y: number };
-export type Ball = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; z0: number; side: Who; by: number; kind: Shot; over?: boolean };
-export type VB = { t: number; pl: [P, P, P, P]; ball: Ball | null; touches: number; score: [number, number]; server: Who; winner: Who | null;
+export type Ball = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; z0: number; side: Who; by: number; kind: Shot; over?: boolean; dead?: boolean };   // dead: into the net or out, so nobody can play it
+export type VB = { friend?: boolean; t: number; pl: [P, P, P, P]; ball: Ball | null; touches: number; score: [number, number]; server: Who; winner: Who | null;
   msg: string; seed: number; readyAt: number; idleFrom: number; last: string | null };
 // players 0 = you, 1 = teammate (side 0); 2, 3 = computer (side 1)
 export const NET_Y = 0.5, NET_H = 0.55, REACH = 0.12, HIT_Z: [number, number] = [0.2, 2.6];
@@ -31,7 +31,7 @@ export function ballAt(s: VB) {
 }
 
 export function canTouch(s: VB, i: number): boolean {
-  const p = ballAt(s); const b = s.ball; if (!p || !b) return false;
+  const p = ballAt(s); const b = s.ball; if (!p || !b || b.dead) return false;
   const mySide = sideOf(i) === 0 ? p.y > NET_Y : p.y < NET_Y;
   if (!mySide || b.by === i) return false;                          // the same player can't touch twice in a row
   return Math.hypot(p.x - s.pl[i].x, p.y - s.pl[i].y) <= REACH && p.z >= HIT_Z[0] && p.z <= HIT_Z[1];
@@ -65,7 +65,7 @@ function point(s: VB, to: Who, why: string) {
   s.score = [...s.score] as [number, number]; s.score[to] += 1; s.ball = null; s.server = to; s.touches = 0; s.idleFrom = s.t;
   const [a, b] = s.score; if ((a >= POINTS || b >= POINTS) && Math.abs(a - b) >= 2) s.winner = a > b ? 0 : 1;
   s.pl = HOME.map(p => ({ ...p })) as VB['pl'];
-  s.msg = s.winner != null ? (s.winner === 0 ? 'You win the match!' : 'The computer team wins.') : `${why} ${to === 0 ? 'Your point.' : 'Their point.'}`;
+  s.msg = s.winner != null ? (s.winner === 0 ? 'You win the match!' : s.friend ? 'They win the match.' : 'The computer team wins.') : `${why} ${to === 0 ? 'Your point.' : 'Their point.'}`;
 }
 
 function moveTo(s: VB, i: number, gx: number, gy: number, sp: number, dt: number) {
@@ -82,7 +82,7 @@ export function step(s0: VB, dt: number, move = 0, fwd = 0): VB {
   moveTo(s, 0, s.pl[0].x + move, s.pl[0].y + fwd, SPEED.you, dt);
   if (!s.ball) {
     if (s.server === 0 && s.t - s.idleFrom > 4) launch(s, 0, 'serve', 0.5, 0.2, 1.0);
-    if (s.server === 1) launch(s, 2, 'serve', s.pl[0].x < 0.5 ? 0.9 : 0.1, 0.85, 1.0);
+    if (s.server === 1 && !s.friend) launch(s, 2, 'serve', s.pl[0].x < 0.5 ? 0.9 : 0.1, 0.85, 1.0);
     return s;
   }
   const b = s.ball, p = ballAt(s)!;
@@ -97,7 +97,8 @@ export function step(s0: VB, dt: number, move = 0, fwd = 0): VB {
     }
   }
   // computer: two players, the closer one plays: dig → set → spike to the open corner (hardest, hidden)
-  if (b.side === 1 && s.t >= s.readyAt) {
+  if (s.friend) { /* the other phone moves its own team */ }
+  else if (b.side === 1 && s.t >= s.readyAt) {
     const near = Math.hypot(s.pl[2].x - b.tx, s.pl[2].y - b.ty) <= Math.hypot(s.pl[3].x - b.tx, s.pl[3].y - b.ty) ? 2 : 3;
     const i = b.by === near ? (near === 2 ? 3 : 2) : near;
     moveTo(s, i, b.tx, clamp(b.ty, 0.02, NET_Y - 0.05), SPEED.cpu, dt);
@@ -114,6 +115,7 @@ export function step(s0: VB, dt: number, move = 0, fwd = 0): VB {
     const k = (NET_Y - g.y0) / (g.ty - g.y0);
     if (k > 0 && k < 1 && s.t - g.t0 >= k * g.T && !g.over) {
       const zNet = g.z0 * (1 - k) + 4 * g.h * k * (1 - k);
+      if (zNet < NET_H && s.friend && sideOf(g.by) === 1) return s;   // their fault: their phone gives up the point
       if (zNet < NET_H) { point(s, sideOf(g.by) === 0 ? 1 : 0, 'Into the net.'); return s; }
       s.ball = { ...g, over: true };
     }
@@ -121,6 +123,7 @@ export function step(s0: VB, dt: number, move = 0, fwd = 0): VB {
   if (s.t - g.t0 >= g.T) {                                          // the ball lands
     const inCourt = g.tx >= 0 && g.tx <= 1 && g.ty >= 0 && g.ty <= 1;
     const landSide: Who = g.ty > NET_Y ? 0 : 1;
+    if (s.friend && (inCourt ? landSide : sideOf(g.by)) === 1) return s;   // whoever loses the point says so
     if (!inCourt) point(s, sideOf(g.by) === 0 ? 1 : 0, 'Out.');
     else point(s, landSide === 0 ? 1 : 0, 'It hit the floor.');
   }
@@ -132,3 +135,31 @@ export function simulate(you: (s: VB) => { move: number; fwd: number; shot: Shot
   for (let i = 0; i < maxSec * 60 && s.winner == null; i++) { const a = you(s); if (a.shot) s = play(s, a.shot, a.aim); s = step(s, dt, a.move, a.fwd); }
   return s;
 }
+
+// ---- two phones (useGameLink.ts): each phone runs its own team (you and a teammate) and gives up the points it loses. In thousandths.
+const KINDS: Shot[] = ['serve', 'bump', 'set', 'spike', 'tip']; const th = (v: number) => Math.round(v * 1000);
+/** What the other phone must hear about: a touch by my team, or a point I lost. Null: nothing. */
+export function vbEvent(a: VB, b: VB): number[] | null {
+  const c = b.ball && b.ball.by < 2 && (!a.ball || a.ball.t0 !== b.ball.t0 || a.ball.by !== b.ball.by) ? b.ball : null;
+  if (!c && b.score[1] === a.score[1]) return null;
+  return [...b.score, b.server, b.winner ?? -1, ...(c ? [b.touches, KINDS.indexOf(c.kind), c.by, c.side, ...[c.x0, c.y0, c.tx, c.ty, c.T, c.h, c.z0].map(th)] : [])];
+}
+/** The other phone's event on my court: everything turned round, the flight starting now. Anything malformed changes nothing. */
+export function vbApply(s: VB, v: number[]): VB {
+  if ((v.length !== 4 && v.length !== 15) || !v.every(Number.isFinite)) return s;
+  const flip = (w: number) => (w === 0 || w === 1 ? ((1 - w) as Who) : null); const server = flip(v[2]); if (server == null) return s;
+  const n: VB = { ...s, score: [v[1], v[0]], server, winner: flip(v[3]), ball: null, touches: 0 };
+  if (v.length === 4) return { ...n, pl: HOME.map(p => ({ ...p })) as VB['pl'], idleFrom: s.t, msg: n.winner === 0 ? 'You win the match!' : 'Your point.' };
+  const kind = KINDS[v[5]], side = flip(v[7]); const [x0, y0, tx, ty, T, h, z0] = v.slice(8).map(x => x / 1000);
+  if (!kind || side == null || (v[6] !== 0 && v[6] !== 1) || T < 0.3 || T > 3) return s;
+  const b: Ball = { x0: 1 - x0, y0: 1 - y0, tx: 1 - tx, ty: 1 - ty, t0: s.t, T, h, z0, side, by: v[6] + 2, kind }; const q = (NET_Y - b.y0) / (b.ty - b.y0);
+  const net = q > 0 && q < 1 && b.z0 * (1 - q) + 4 * b.h * q * (1 - q) < NET_H; const out = b.tx < 0 || b.tx > 1 || b.ty < 0 || b.ty > 1;
+  const pl = s.pl.map(p => ({ ...p })) as VB['pl']; pl[b.by] = { x: b.x0, y: b.y0 };
+  return { ...n, pl, touches: v[4], ball: { ...b, dead: net || out }, last: kind, msg: '' };
+}
+/** For useLiveGame. */
+export const VB_LIVE = {
+  start: (iServe: boolean): VB => ({ ...vbNew(), friend: true, server: iServe ? 0 : 1, msg: iServe ? 'Your serve.' : 'They serve.' }), event: vbEvent, apply: vbApply,
+  stand: (s: VB) => [s.pl[0].x, s.pl[0].y, s.pl[1].x, s.pl[1].y].map(th),
+  at: (s: VB, p: number[]): VB => (p.length === 4 ? { ...s, pl: [s.pl[0], s.pl[1], { x: 1 - p[0] / 1000, y: 1 - p[1] / 1000 }, { x: 1 - p[2] / 1000, y: 1 - p[3] / 1000 }] } : s),
+};

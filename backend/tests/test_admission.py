@@ -1,4 +1,4 @@
-"""PERF-2 admission limit: beyond MAX_INFLIGHT the API answers 503 + Retry-After at once; exempt paths always pass."""
+"""PERF-2 admission limit: beyond MAX_INFLIGHT the API answers 503 at once; exempt paths always pass."""
 import asyncio, json
 from app.middleware import AdmissionMiddleware
 
@@ -23,7 +23,7 @@ def test_sheds_over_limit_and_exempts_critical_paths():
     assert feed.count(200) == 2 and feed.count(503) == 3
     assert all(r["status"] == 200 for r in res[5:])                       # sign-in, payments, health never shed
     shed = next(r for r in res[:5] if r["status"] == 503)
-    assert shed["headers"][b"retry-after"] == b"2" and mw.shed == 3 and mw.inflight == 0
+    assert b"retry-after" not in shed["headers"] and mw.shed == 3 and mw.inflight == 0
 
 def test_zero_turns_it_off():
     mw = AdmissionMiddleware(slow_app, limit=0)

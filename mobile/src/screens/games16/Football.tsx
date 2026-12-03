@@ -7,19 +7,28 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
+import { FindPlayer } from '../../components/FindPlayer';
+import { GamePlayers } from '../../components/GamePlayers';
+import { GameSound } from '../../components/GameSound';
+import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { DUR } from '../../theme/motionTokens';
+import { useMatch } from '../../lib/useMatch';
+import { matchLine } from '../../lib/phoneGames';
 import { kick, take, shootoutNew, goals, type Zone, type Kick, type Shootout } from '../../lib/games16/football';
 
 const meter = (t: number, period = 1200) => { const p = ((t % period) + period) % period / period; return p < 0.5 ? p * 2 : 2 - p * 2; };
 
-export function GameFootball() {
+/** route.params.gameId = a game with somebody on another phone (the server judges every kick). */
+export function GameFootball({ route, navigation }: any = {}) {
+  const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
+  const match = useMatch<any>(matchId, navigation); const st = match.g?.state?.players ? match.g.state : null; const result = st?.result; const myTurn = match.g?.status === 'open' && !!st && st.turn === myId && !match.busy;
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_football === true);
-  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const names = [(me as any)?.name || 'You', 'Friend'];
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const mine = (me as any)?.name || 'You'; const names = matchId ? (st?.players[1] === myId ? [other, mine] : [mine, other]) : [mine, 'Friend'];
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 420), H = Math.round(W * 1.05);
   const [s, setS] = useState<Shootout>(shootoutNew); const [aim, setAim] = useState<Zone | null>(null); const [phase, setPhase] = useState<'aim' | 'power' | 'fly' | 'done'>('aim');
   const [t, setT] = useState(0); const [last, setLast] = useState<Kick | null>(null); const [party, setParty] = useState(false);
@@ -28,6 +37,13 @@ export function GameFootball() {
     const loop = () => { setT(Date.now() - t0.current); raf.current = requestAnimationFrame(loop); }; raf.current = requestAnimationFrame(loop);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); }; }, [phase]);
   useEffect(() => { if (phase === 'fly' && t >= DUR.slow) setPhase('done'); if (phase === 'done' && t >= DUR.longer) { setPhase('aim'); setAim(null); } }, [t, phase]);
+  // The other person's kick arrives from the server and plays here; my own has already played, so it is only confirmed.
+  const seen = useRef<number | null>(null);
+  useEffect(() => { if (!matchId || !Array.isArray(st?.kicks)) return; const n: Shootout = { kicks: st.kicks, turn: st.players?.[0] === st.turn ? 0 : 1, winner: result?.winner ? (st.players.indexOf(result.winner) as 0 | 1) : null };
+    const count = n.kicks[0].length + n.kicks[1].length; const by = n.kicks[0].length > n.kicks[1].length ? 0 : 1; setS(n);
+    if (seen.current != null && count > seen.current) { setLast(n.kicks[by][n.kicks[by].length - 1]); setPhase(rm ? 'done' : 'fly'); }
+    seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
+  const canAim = !matchId ? s.winner == null : myTurn;
   const moShot = useMotion('glow.game_football_shot'); const moGoal = useMotion('glow.game_football_goal'); const moSave = useMotion('glow.game_football_save'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Football.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
@@ -35,7 +51,9 @@ export function GameFootball() {
   const gx0 = W * 0.16, gx1 = W * 0.84, gy0 = H * 0.22, gy1 = H * 0.52; const gw = gx1 - gx0, gh = gy1 - gy0;
   const zc = (z: Zone) => ({ x: gx0 + gw * (z.col + 0.5) / 3, y: gy0 + gh * (z.row + 0.5) / 3 });
   const spot = { x: W / 2, y: H * 0.86 };
-  const shoot = (power: number) => { if (!aim) return; const k = kick(aim, power); const n = take(s, k); setLast(k); setS(n); if (n.winner != null) setParty(true); setPhase(rm ? 'done' : 'fly'); };
+  const shoot = (power: number) => { if (!aim) return; const k = kick(aim, power);
+    if (matchId) { setLast(k); setPhase(rm ? 'done' : 'fly'); seen.current = s.kicks[0].length + s.kicks[1].length + 1; match.send({ col: aim.col, row: aim.row, power }).then(ok => { if (!ok) { seen.current = null; setAim(null); setPhase('aim'); } }); return; }
+    const n = take(s, k); setLast(k); setS(n); if (n.winner != null) setParty(true); setPhase(rm ? 'done' : 'fly'); };
   const v = phase === 'power' ? meter(t) : 0;
   const f = phase === 'fly' ? Math.min(1, t / DUR.slow) : phase === 'done' ? 1 : 0;
   const target = last ? (last.result === 'over' ? { x: zc(last.zone).x, y: gy0 - 40 } : last.result === 'post' ? { x: last.zone.col === 0 ? gx0 : gx1, y: zc(last.zone).y } : zc(last.zone)) : spot;
@@ -45,6 +63,11 @@ export function GameFootball() {
   const word = phase === 'done' && last ? ({ goal: 'GOAL!', saved: 'Saved!', over: 'Over the bar!', post: 'Off the post!' } as const)[last.result] : '';
   const shooter = s.turn; const dots = (i: 0 | 1) => [...s.kicks[i], ...Array(Math.max(0, 5 - s.kicks[i].length)).fill(null)];
   return <Screen><View testID="game-football">
+    {!matchId && navigation ? <FindPlayer game="football" navigation={navigation} /> : null}
+    {matchId ? <GamePlayers other={other} route={route} /> : null}
+    {matchId ? <PlayAgain g={match.g} other={other} navigation={navigation} route={route} /> : null}
+    {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
+    {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{([0, 1] as const).map(i => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: shooter === i && s.winner == null ? 2 : 1, borderColor: shooter === i && s.winner == null ? '#30A46C' : C.line, backgroundColor: shooter === i && s.winner == null ? '#E6F6EC' : C.surface }}>
       <Text accessibilityLabel={shooter === i && s.winner == null ? `${names[i]}, shooting` : names[i]} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{names[i]}{shooter === i && s.winner == null ? <> <Icon name="play" size={13} color="#30A46C" /></> : null}</Text>
       <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{dots(i).map((k, j) => <View key={j} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: !k ? C.line : k.result === 'goal' ? '#30A46C' : '#E5484D' }} />)}</View>
@@ -67,7 +90,7 @@ export function GameFootball() {
         {Array.from({ length: 9 }, (_, i) => <Line key={`h${i}`} x1={gx0} y1={gy0 + (gh * i) / 8} x2={gx1} y2={gy0 + (gh * i) / 8} stroke="#fff" strokeWidth={0.6} opacity={0.35} />)}
         <Path d={`M${gx0},${gy1} V${gy0} H${gx1} V${gy1}`} stroke="#F4F6FB" strokeWidth={7} fill="none" strokeLinejoin="round" />
         {/* aim zones */}
-        {phase === 'aim' && s.winner == null ? [0, 1, 2].flatMap(c => [0, 1, 2].map(r => { const z = { col: c, row: r } as Zone; const p = zc(z); const sel = aim && aim.col === c && aim.row === r;
+        {phase === 'aim' && canAim ? [0, 1, 2].flatMap(c => [0, 1, 2].map(r => { const z = { col: c, row: r } as Zone; const p = zc(z); const sel = aim && aim.col === c && aim.row === r;
           return <Circle key={`z${c}${r}`} cx={p.x} cy={p.y} r={Math.min(gw, gh) / 7} fill={sel ? '#F5B400' : '#ffffff'} opacity={sel ? 0.6 : 0.16} stroke="#fff" strokeWidth={1} onPress={() => { setAim(z); setPhase('power'); }} />; })) : null}
         {/* keeper */}
         <G transform={`translate(${kp.x},${kp.y}) rotate(${lean})`}>
@@ -79,7 +102,7 @@ export function GameFootball() {
           <Circle cx={ball.x} cy={ball.y} r={ball.r} fill="#fff" stroke="#333" strokeWidth={1} /><Path d={`M${ball.x - ball.r * 0.35},${ball.y - ball.r * 0.2} l${ball.r * 0.35},${-ball.r * 0.25} l${ball.r * 0.35},${ball.r * 0.25} l${-ball.r * 0.13},${ball.r * 0.4} h${-ball.r * 0.44} z`} fill="#222" /></G>
         {word ? <SText fontFamily="sans-serif" x={W / 2} y={H * 0.66} fontSize={42} fontWeight="900" fill={last?.result === 'goal' ? '#FFFFFF' : '#FF6B6B'} stroke="#0008" strokeWidth={1} textAnchor="middle">{word}</SText> : null}
       </Svg>
-      {phase === 'aim' && s.winner == null ? <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">{[0, 1, 2].flatMap(c => [0, 1, 2].map(r => { const z = { col: c, row: r } as Zone; const p = zc(z); const d = Math.min(gw, gh) / 3.5;
+      {phase === 'aim' && canAim ? <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">{[0, 1, 2].flatMap(c => [0, 1, 2].map(r => { const z = { col: c, row: r } as Zone; const p = zc(z); const d = Math.min(gw, gh) / 3.5;
         return <Pressable key={`zp${c}${r}`} accessibilityRole="button" accessibilityLabel={`Shoot ${['top', 'middle', 'bottom'][r]} ${['left', 'centre', 'right'][c]}`} onPress={() => { setAim(z); setPhase('power'); }} style={{ position: 'absolute', left: p.x - d / 2, top: p.y - d / 2, width: d, height: d, borderRadius: d / 2 }} />; }))}</View> : null}
     </View>
     {phase === 'power' ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Football.shoot", "Shoot")} onPress={() => shoot(v)} style={{ marginTop: S.sm }}>
@@ -88,7 +111,8 @@ export function GameFootball() {
         <View style={{ position: 'absolute', left: '70%', width: '22%', top: 0, bottom: 0, backgroundColor: '#E6F6EC' }} /><View style={{ width: `${Math.round(v * 100)}%`, height: '100%', backgroundColor: v > 0.92 ? '#E5484D' : v > 0.7 ? '#30A46C' : '#F5A524' }} /></View></Pressable> : null}
     <Fx on={moShot} kind="slide" changesOnly trigger={s.kicks[0].length + s.kicks[1].length}><Fx on={moGoal} kind="pop" changesOnly trigger={goals(s.kicks[0]) + goals(s.kicks[1])}><Fx on={moSave} kind="wobble" changesOnly trigger={s.kicks[0].concat(s.kicks[1]).filter(k => k.result === 'saved').length}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{s.winner != null ? `${names[s.winner]} wins the shoot-out!` : phase === 'aim' ? `${names[shooter]}: tap where to shoot` : phase === 'power' ? 'Now set the power' : ''}</Text></Fx></Fx></Fx></Fx>
     {phase === 'power' ? <Btn title={$t("app.screens.games16.Football.shoot_2", "Shoot!")} onPress={() => shoot(v)} style={{ marginTop: S.sm }} /> : null}
-    {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Football.new_shoot_out", "New shoot-out")} onPress={() => { setS(shootoutNew()); setLast(null); setAim(null); setPhase('aim'); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
+    {!matchId && s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Football.new_shoot_out", "New shoot-out")} onPress={() => { setS(shootoutNew()); setLast(null); setAim(null); setPhase('aim'); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
+    <GameSound key={match.g?.id} cues={[['hit', s.kicks[0].length + s.kicks[1].length], ['point', goals(s.kicks[0]) + goals(s.kicks[1])], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

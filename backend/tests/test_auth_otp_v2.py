@@ -196,3 +196,21 @@ def test_msg91_email_uses_new_fields_and_old_fallback():
     assert msg91.email_template({"templateId": "old"}) == "old" and msg91.email_template({"emailTemplateId": "new", "templateId": "old"}) == "new"
     assert not msg91.fully_configured({"authKey": "k", "templateId": "t", "sender": "a@b.c"})  # no SMS template yet
     assert msg91.fully_configured({"authKey": "k", "emailTemplateId": "t", "emailSender": "a@b.c", "smsTemplateId": "s"})
+
+
+def test_an_open_session_alone_cannot_put_a_phone_on_the_account(client, riya):
+    """A number signs in by SMS: whoever finds an unlocked phone must not be able to add their own."""
+    from app import ratelimit, seed
+    from app.routes_recovery import payout_cooldown
+    from tests.test_stepup import stale
+    old = stale(riya); start = lambda h, p="9123456780": client.post("/me/phone/start", headers=h, json={"phone": p})  # noqa: E731
+    r = start(old); assert r.status_code == 401 and r.json()["detail"]["code"] == "step_up_required" and r.json()["detail"]["scope"] == "phone_change" and not SENT
+    tok = lambda scope: client.post("/me/step-up", headers=old, json={"scope": scope, "password": seed.DEMO_PASSWORD}).json()["stepUpToken"]  # noqa: E731
+    assert start({**old, "X-Step-Up": tok("export")}).status_code == 401      # a confirmation for something else
+    h = {**old, "X-Step-Up": tok("phone_change")}
+    assert client.post("/me/phone/confirm", headers=old, json={"code": start(h).json()["demoCode"]}).status_code == 200
+    with SessionLocal() as db: assert not payout_cooldown(db, "usr_riya")      # added, not changed
+    ratelimit.limiter.reset()
+    with SessionLocal() as db: db.execute(update(M.OtpRequest).values(expires_at=M.OtpRequest.expires_at - 60_000)); db.commit()
+    assert client.post("/me/phone/confirm", headers=old, json={"code": start(h, "9123456781").json()["demoCode"]}).status_code == 200
+    with SessionLocal() as db: assert payout_cooldown(db, "usr_riya") and db.query(M.Notice).filter_by(user_id="usr_riya", title="Your phone number changed").count() == 1

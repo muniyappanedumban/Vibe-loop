@@ -131,6 +131,7 @@ WRITE_LIMITS = {
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
     "promo_event":    (300, 30000, 3600),
+    "coupon":         (20, 400, 3600),    # trying coupon codes
     "fee_quote":      (60, 600, 3600),     # GET /money/fee-quote: rates may be per creator; no bulk reading of every creator's rate  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
     "link_preview":   (30, 300, 60),       # GET /link-preview: each miss fetches a page (cached a day after)
     "sealed_keys":    (20, 200, 3600),     # R23 (b): POST /keys/upload (device keys, one-time keys): a phone tops up a few times an hour
@@ -190,6 +191,7 @@ def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
 # ---------- public reads: per client IP only (security O3, denial of service; generous because many people share one IP) ----------
 IP_LIMITS = {                     # (requests per IP, window seconds)
     "theme_preview": (120, 60),
+    "promo_link":    (300, 60),     # GET /l/{code}: many people behind one address open the same poster
     "passkey":       (120, 60),     # POST /auth/passkey/*: nothing to guess, and many people share one IP
     "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
     "partner_feed": (120, 60),      # POST /partner-api/compare/feed (signed by the partner; 500 products a call)

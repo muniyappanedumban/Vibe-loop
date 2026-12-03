@@ -11,7 +11,7 @@ import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI } from '../lib/vibemoji';
 import { ALL_FEATURES } from '../data/features';
-import { useSocial, creator, CREATORS, TRIBES, LIVES, compact } from '../store/useSocial';
+import { useSocial, creator, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { ago } from '../lib/util';
 import { LiveNow } from './LiveRoom';

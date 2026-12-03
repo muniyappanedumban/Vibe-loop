@@ -67,5 +67,5 @@ def check_layers(db: Session, u: M.User, items: list | None, public: bool) -> li
     return [{**s, "photo": 0} for s in check_items(items, True, is_teen(u) and public)]
 
 def forget(db: Session, spark_ids: list):
-    """The Blinks are gone: so is what was written on them."""
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_(spark_ids))) if spark_ids else []: db.delete(r)
+    """The Blinks are gone: so is what was written on them, and their view limits."""
+    for r in db.scalars(select(M.KV).where(M.KV.ns.in_((NS, "blink_limit")), M.KV.key.in_(spark_ids))) if spark_ids else []: db.delete(r)

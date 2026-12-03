@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { call } from './api';
 import { feature } from './config';
 import { tapped } from './pushOpen';
+import { goTo } from './guard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** The address this phone gets its notifications at: kept on the phone only, to tell whose a tapped one is (restacked from 05777c3c for vibeloop5; server 05fce019 sends data.for). */
@@ -24,7 +25,7 @@ export async function registerPush(): Promise<PushState> {
     const perm = await Notifications.requestPermissionsAsync(); if (!perm.granted) return { ok: false, message: 'Notifications are off for VibeLoop in system settings' };
     let token: string | null = null; let provider = 'expo';
     try { token = (await Notifications.getExpoPushTokenAsync()).data; } catch { try { token = (await Notifications.getDevicePushTokenAsync()).data as string; provider = 'fcm'; } catch {} }
-    if (!token) return { ok: false, message: 'This build has no push credentials (Firebase/EAS project) yet — notifications will start once they are added' };
+    if (!token) return { ok: false, message: 'Notifications can’t be turned on in this version of the app.' };
     await AsyncStorage.setItem(OWN, token).catch(() => {});
     await call('POST', '/push/token', { token, platform: Platform.OS, provider });
     return { ok: true, message: 'Push notifications are on' };
@@ -47,7 +48,7 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   const tap = tapped({ token: ownToken, ready: () => { if (!(useSession as any).persist?.hasHydrated?.()) return false;   // cold start: the saved accounts aren't read yet (vibeloop5)
       const s = useSession.getState(); return !s.activeId || s.mode !== 'online' || !!s.token; },
     active: () => useSession.getState().activeId, here: () => useSession.getState().accounts.map((a: { id: string }) => a.id),
-    switchTo: id => require('./sync').switchAccount(id), go: (r, p) => nav.navigate(r, p), nav: () => nav.isReady(), after: f => setTimeout(f, 0),
+    switchTo: id => require('./sync').switchAccount(id), go: goTo, nav: () => nav.isReady(), after: f => setTimeout(f, 0),
     say: m => Alert.alert('VibeLoop', m), wait: ms => new Promise(res => setTimeout(res, ms)) });
   const open = (resp: any) => { tap(resp?.notification?.request?.identifier, resp?.notification?.request?.content?.data ?? {}); };
   Notifications.addNotificationResponseReceivedListener(open);
