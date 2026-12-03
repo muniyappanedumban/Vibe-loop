@@ -42,7 +42,7 @@ def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bo
     if CODE.fullmatch(code): r = db.get(M.KV, (NS, code), with_for_update=True if hold else None, populate_existing=True)
     now = M.now_ms(); v = r.value if r else None
     if not v or v["endedAt"] or not v["startAt"] <= now < v["endAt"] or (v["plans"] and plan_id not in v["plans"]): raise HTTPException(409, NO)
-    if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
+    if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "subscription", M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
     n = spent(db, v)
     if v["max"] and n["paid"] + len(n["open"]) >= v["max"]: raise HTTPException(409, "This code has been used up")
     if hold: r.value = n
@@ -52,7 +52,7 @@ def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bo
 
 def begun(db: Session, u: M.User, code: str, plan_id: str) -> M.Order | None:
     """The payment they opened with this code and haven't finished: a second tap gets the same link."""
-    return db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.note == note(code.strip().upper()), M.Order.ref_id == plan_id, M.Order.status == "created", M.Order.pay_url.is_not(None)).limit(1))
+    return db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "subscription", M.Order.note == note(code.strip().upper()), M.Order.ref_id == plan_id, M.Order.status == "created", M.Order.pay_url.is_not(None)).limit(1))
 
 
 class AskIn(BaseModel): code: str = Field(min_length=1, max_length=40); planId: str = Field(max_length=40)

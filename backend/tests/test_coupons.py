@@ -48,3 +48,20 @@ def test_one_use_each_and_the_last_place(client, admin, riya, shop):
 
 def test_for_other_plans(client, riya, shop):
     made("OTHER", percent=10, plans=["another"]); assert client.post("/money/coupon", headers=riya, json={"code": "OTHER", "planId": shop[0]}).status_code == 409
+
+def test_a_retry_gets_its_order_and_paying_twice_is_reported(client, riya, shop, monkeypatch):
+    from app import pay_orders as PO, routes_money as RM
+    pid, _ = shop; made("TWICE", percent=10); said = []; monkeypatch.setattr(PO, "alert", lambda db, o, why: said.append(why))
+    plain = client.post("/money/subscribe", headers=riya, json={"planId": pid}).json()["orderId"]; h = {**riya, "Idempotency-Key": "coupon-retry-1"}
+    buy = lambda: client.post("/money/subscribe", headers=h, json={"planId": pid, "coupon": "TWICE"})  # noqa: E731
+    cut = buy().json()["orderId"]; assert cut != plain
+    for oid in (cut, plain):
+        with SessionLocal() as db: RM.mark_paid(db, oid, db.get(M.Order, oid).provider); db.commit()
+        if oid == cut: assert buy().json()["orderId"] == cut and said == []
+    assert len(said) == 1 and cut in said[0]
+    with SessionLocal() as db: assert RM.began_again(db, db.get(M.Order, cut)) == plain      # both are paid: the twin is found although amount and note differ
+
+def test_a_tip_note_is_no_use(client, riya, shop):
+    made("SAVE50", percent=50)
+    with SessionLocal() as db: db.add(M.Order(user_id="usr_riya", kind="tip", ref_id="x", amount=100, currency="INR", provider="razorpay", note="coupon:SAVE50", status="paid")); db.commit()
+    assert client.post("/money/coupon", headers=riya, json={"code": "SAVE50", "planId": shop[0]}).status_code == 200
