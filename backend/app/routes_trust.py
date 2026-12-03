@@ -507,6 +507,8 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
             if started >= ua(db, "spam.newAccountDmPerHour"):
                 db.add(M.SpamFlag(user_id=u.id, kind="new_account_burst", detail=f"{started} new chats in 1 h")); db.commit()
                 raise HTTPException(429, "New accounts can start only a few chats per hour — try again later")
+    from .safety_signals import first_message
+    first_message(db, u, c)
     n = ua(db, "spam.bulkSameText"); t = (text or "").strip()
     if n and len(t) >= 8:
         same = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.text == t, M.ChatMsg.at > now - 10 * 60_000, M.ChatMsg.conv_id != c.id))
@@ -523,7 +525,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     elif age_h < 24 * 7: score += 10; why.append("account < 1 week old")
     if not u.verified: score += 15; why.append("email not verified")
     if not (getattr(u, "avatar_social", None) or getattr(u, "avatar_chat", None)): score += 5; why.append("no avatar")
-    flags = db.scalar(select(func.count()).select_from(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.status != "cleared")) or 0
+    flags = db.scalar(select(func.count()).select_from(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.status.not_in(("cleared", "counting")))) or 0   # counting: safety_signals
     if flags: score += min(40, 20 * flags); why.append(f"{flags} spam flag(s)")
     reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == u.id)) or 0
     if reports: score += min(30, 10 * reports); why.append(f"{reports} report(s)")
@@ -534,7 +536,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
 @router.get("/admin/spam")
 def admin_spam(status: str = "open", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.SpamFlag, M.User).join(M.User, M.User.id == M.SpamFlag.user_id).order_by(M.SpamFlag.at.desc()).limit(200)
-    if status != "all": q = q.where(M.SpamFlag.status == status)
+    q = q.where(M.SpamFlag.status == status) if status not in ("all", "counting") else q.where(M.SpamFlag.status != "counting")
     flags = []
     for f, usr in db.execute(q).all():
         sc, why = suspicion(db, usr)
