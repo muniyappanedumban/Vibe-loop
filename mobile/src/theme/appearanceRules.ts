@@ -14,6 +14,8 @@ export function startMode(mod: Mod, own: unknown, legacy: unknown, adminDefault:
 export const darkNow = (mode: Mode, systemDark: boolean, inDarkHours: boolean) => mode === 'dark' || mode === 'black' || (mode === 'system' && systemDark) || (mode === 'schedule' && inDarkHours);
 /** A choice the admin no longer allows for that module falls back (to the default on next start). Missing list = all allowed. */
 export const stillAllowed = (mode: Mode, allowed?: Mode[] | null) => !allowed || allowed.includes(mode);
+/** A saved choice counts only while the admin allows it; it stays saved, so it is back when the admin allows it again. Black has its own switch. */
+export const inForce = (v: unknown, allowed?: Mode[] | null): Mode | null => (isMode(v) && (v === 'black' || stillAllowed(v, allowed)) ? v : null);
 /** Admin split off: Glow and Hush must share one mode; the module being changed decides it for both. */
 export function applyChoice(cur: Record<Mod, Mode>, change: Partial<Record<Mod, Mode>>, split: boolean): Record<Mod, Mode> {
   const next = { ...cur, ...change };

@@ -4,7 +4,7 @@ const rd = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf
 test('black mode is a dark mode with a true-black background', () => {
   const s = rd('src/theme/appearance.ts');
   const r = rd('src/theme/appearanceRules.ts'); assert.match(r, /mode === 'dark' \|\| mode === 'black' \|\|/);   // R114 port: per-module modes (CHANGED_EXPECTATIONS)
-  assert.match(s, /bg: '#000000'/); assert.match(s, /if \(black\) Object\.assign\(C, AMOLED\.C\)/); assert.match(s, /applyGlowDark\(cur\.social === 'black'\)/);
+  assert.match(s, /bg: '#000000'/); assert.match(s, /if \(black\) Object\.assign\(C, AMOLED\.C\)/); assert.match(s, /applyGlowDark\(cur\.social === 'black' \|\| oldBlack\)/);
   assert.match(r, /\|\| v === 'black';/);   // a saved Black is read back (isMode)
 });
 test('the Black option is behind amoledTheme === true and falls back to Dark when switched off', () => {
