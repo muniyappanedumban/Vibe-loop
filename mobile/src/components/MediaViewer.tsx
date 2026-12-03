@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, I18nManager, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoClip } from './VideoClip';
+import { untouched } from '../lib/travel';
 import { Look360 } from './Look360';
 import { EditedMedia } from './EditedMedia';
 import { LensOverlay } from './Lens';
@@ -143,7 +144,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
         {what === 'media' && it?.kind === 'video' ? <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /> : null}
         {zoomable ? <><B hush={hush} label={$t("app.components.MediaViewer.zoom_out", "Zoom out")} t="−" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B hush={hush} label={$t("app.components.MediaViewer.zoom_in", "Zoom in")} t="+" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
           <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /><B hush={hush} label={$t("app.components.MediaViewer.reset_zoom_and_rotation", "Reset zoom and rotation")} t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
-        {zoomable && it ? <Look360 uri={it.uri} side={s.theme} style={{ position: 'relative', left: 0, bottom: 0, minHeight: 44 }} /> : null}
+        {zoomable && it && untouched(it.photoEdit, it.edit, it.stickers, it.over, it.lens, it.recipe) ? <Look360 uri={it.uri} side={s.theme} style={{ position: 'relative', left: 0, bottom: 0, minHeight: 44 }} /> : null}
         {many ? <B hush={hush} label={$t("app.components.MediaViewer.next", "Next")} t="›" off={i >= 0 && !next && !s.moreNext} on={() => go(1)} /> : null}
         {s.vertical ? <><B hush={hush} label={$t("app.components.MediaViewer.previous_post", "Previous post")} t="↑" off={s.vertical.hasDown === false} on={s.vertical.down} /><B hush={hush} label={$t("app.components.MediaViewer.next_post", "Next post")} t="↓" off={s.vertical.hasUp === false} on={s.vertical.up} /></> : null}
       </View>

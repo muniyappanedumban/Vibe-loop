@@ -23,3 +23,9 @@ test('only a picture twice as wide as high is a full turn; distances read well',
   assert.equal(T.far(0.42), '420 m'); assert.equal(T.far(0.001), '10 m'); assert.equal(T.far(0.999), '1000 m'); assert.equal(T.far(1.26), '1.3 km'); assert.equal(T.far(), '');
   const [n, e] = T.spread(10, 76, [{ lat: 10.01, lng: 76 }, { lat: 10, lng: 76.005 }]); assert.ok(n.y === -1 && Math.abs(n.x) < 1e-9 && e.x > 0 && e.x < 1);
 });
+test('360 never opens a picture its author changed: what they hid stays hidden', () => {
+  for (const m of [null, undefined, {}, 'none', [], { speed: 1, captions: [], trimStart: 0 }, { render: 'done', renderedAt: 5 }]) assert.equal(T.untouched(m), true, JSON.stringify(m));
+  for (const m of [{ crop: { x: 0.2 } }, { trimStart: 3 }, { speed: 2 }, { captions: [{ at: 1 }] }, [{ id: 1 }], 'noir', { filter: 'warm' }]) assert.equal(T.untouched(null, m), false, JSON.stringify(m));
+  // every place that offers it asks first
+  for (const f of ['screens/PostMedia.tsx', 'screens/Social.tsx', 'components/VideoClip.tsx', 'components/MediaViewer.tsx', 'chat/media.tsx']) for (const l of fs.readFileSync('src/' + f, 'utf8').split('\n')) if (l.includes('<Look360')) assert.match(l, /untouched\(/, f);
+});

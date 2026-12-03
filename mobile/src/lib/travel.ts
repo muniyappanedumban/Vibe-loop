@@ -33,6 +33,10 @@ export const streetLink = (lat: number, lng: number) => `https://www.google.com/
 export const far = (km?: number) => (km == null ? '' : km < 1 ? `${Math.max(10, Math.round(km * 100) * 10)} m` : `${km.toFixed(1)} km`);
 /** A full turn is stored as a picture exactly twice as wide as high. Small ones would only show blocks. */
 export const isFullTurn = (w: number, h: number) => h > 0 && w >= 1000 && Math.abs(w / h - 2) < 0.02;
+/** 360° opens the file itself, so it is offered only when nothing was done to the picture: a crop, a cut, a sticker or a filter may hide something.
+ *  Every mark must be empty; in a video's edit the render worker's own notes and speed 1 don't count. */
+export const untouched = (...marks: unknown[]): boolean => marks.every(m => m == null || m === false || m === 0 || m === '' || m === 'none' || (Array.isArray(m) ? m.length === 0
+  : typeof m === 'object' && Object.entries(m as object).every(([k, v]) => k.startsWith('render') || (k === 'speed' && v === 1) || untouched(v))));
 /** Dots of a sketch map, centre = the place, as fractions of its half width. */
 export const spread = (lat: number, lng: number, items: { lat: number; lng: number }[]) => {
   const p = items.map(i => ({ x: (i.lng - lng) * Math.cos(lat * Math.PI / 180), y: lat - i.lat })); const m = Math.max(1e-9, ...p.map(q => Math.hypot(q.x, q.y)));

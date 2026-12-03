@@ -34,6 +34,7 @@ import { usePlain } from '../lib/comfort';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
+import { untouched } from '../lib/travel';
 import { Look360 } from '../components/Look360';
 import { PlaceStrip } from './Travel';
 import { QuestionCard, LinkCard } from '../components/PostKinds';
@@ -259,7 +260,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={stageFeed ? (p.kind === 'motion' ? 500 : 440) : p.kind === 'motion' ? 420 : 340} radius={glassFeed ? R.lg : undefined}>
             <CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />
             {burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}
-            <Look360 uri={mediaUri(p.mediaUrl)} />
+            {untouched((p as any).canvas?.stickers, (p as any).canvas?.drawing, (p as any).canvas?.caption, (p as any).edit, lensOf(p)) ? <Look360 uri={mediaUri(p.mediaUrl)} /> : null}
             {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
             {stageFeed ? <LinearGradient pointerEvents="none" colors={['rgba(5,8,26,0)', 'rgba(5,8,26,0.85)']} style={s.stageVeil}><Text style={s.stageVeilName} numberOfLines={1}>{c.name}</Text>{p.place ? <Text style={s.stageVeilText} numberOfLines={1}>{p.place}</Text> : null}</LinearGradient> : null}
             {p.kind === 'carousel' ? <View style={s.dots}>{Array.from({ length: p.slides ?? 3 }).map((_, i) => <View key={i} style={[s.dot, i === 0 && { backgroundColor: '#fff', width: 16 }]} />)}</View> : null}

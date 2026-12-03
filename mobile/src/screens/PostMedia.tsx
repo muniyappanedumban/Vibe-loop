@@ -25,6 +25,7 @@ import { MediaTray } from '../components/MediaTray';
 import { RelatedPosts } from '../components/RelatedPosts';
 import { AltTexts, useAltOn } from '../components/AltTexts';
 import { editedMedia, type Alts } from '../lib/imageAlt';
+import { untouched } from '../lib/travel';
 import { Look360 } from '../components/Look360';
 import { LocationPicker, PickedPlace } from '../components/LocationPicker';
 import { useMediaTray, fromApiEdit } from '../lib/media';
@@ -56,7 +57,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
             {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} active={active && i === idx} sound={sound} localSound={!sound} />
               : photos?.[i] ? <EditedMedia uri={mediaUri(m.url)!} edit={photos[i]} width={width} height={h} />  // Darkroom: per-photo size/crop/filter
               : <Media uri={mediaUri(m.url)} hue={hue} lens={lens} city={place?.split(',').pop()?.trim()} h={h} />}
-            {m.kind === 'video' ? null : <Look360 uri={mediaUri(m.url)} />}
+            {m.kind === 'video' || !untouched(photos?.[i], lens) ? null : <Look360 uri={mediaUri(m.url)} />}
           </View>))}
       </ScrollView>
       {items.length > 1 ? (<>
