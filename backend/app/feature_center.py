@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
 from .db import get_db
-from .feature_registry import ALIASES, CLIENT, META, NEVER_LIFTED, NO_CLIENT_LIMIT, PAIR_KEYS, PAIRED, PLATFORMS, SIDES, STAFF, V2_KEYS
+from .feature_registry import ALIASES, CLIENT, META, NEVER_LIFTED, NEW_OFF, NO_CLIENT_LIMIT, PAIR_KEYS, PAIRED, PLATFORMS, SIDES, STAFF, V2_KEYS
 from .security import audit, current_user
 
 router = APIRouter(tags=["feature-center"])
@@ -23,6 +23,7 @@ CATEGORIES = ("core", "social", "utility", "future")
 STATUS = ("planned", "development", "testing", "ready", "approved", "active", "maintenance", "disabled", "deprecated")
 STAFF_ONLY = ("testing", "ready", "approved")
 NEW_DAYS, KEEP_VERSIONS, INFO_TTL, RECENT = 30, 20, 30, 12
+PLATFORM_OK: set[str] = set()      # new modules (feature_registry.NEW_OFF) that guard neither money, privacy nor safety: a platform limit is allowed
 LAYOUT, PREF = "ext_layout", "access_pref"
 ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "access_v2", "extensions", "addons.hush.safeArrival", "addons.hush.emergencyCard"}
 
@@ -328,7 +329,7 @@ def _guard(db: Session, a: M.User, key: str, old, new) -> None:
     from .settings_guard import money_key, protect_key
     if old == new: return
     if new and essential(key): raise HTTPException(400, f"{key} is essential and can't be limited")
-    if new and new.get("platforms") and (key in NO_CLIENT_LIMIT or key in NEVER_LIFTED): raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform limit")
+    if new and new.get("platforms") and ((key in NO_CLIENT_LIMIT and not (key in NEW_OFF and key in PLATFORM_OK)) or key in NEVER_LIFTED): raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform limit")
     if old: money_key(db, a, key)
     if new: protect_key(db, a, key)
 
