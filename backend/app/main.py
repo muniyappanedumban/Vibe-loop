@@ -1283,6 +1283,7 @@ from . import profile_theme; app.include_router(profile_theme.router)  # audit A
 from . import app_switches  # noqa: F401  switches of app-only parts (OFF)
 from . import transparency; app.include_router(transparency.router); app.include_router(transparency.site)  # audit A/L3 public transparency report (OFF)
 from . import public_site, business_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
+from . import web_views; app.include_router(web_views.router)  # web opens of a Drop, for its author (features.publicSite.views, OFF)
 from . import media_scope  # noqa: F401  piece two: its before_flush listener narrows in the same transaction
 from . import media_cases; app.include_router(media_cases.router)  # evidence and proofs: each through its own case, never by a link
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)

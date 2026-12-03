@@ -32,6 +32,12 @@ def test_editing_away_the_caption(client, riya):
     t = drop(client, riya, kind="thought", text="words").json(); assert client.patch(f"/posts/{t['id']}", headers=riya, json={"text": ""}).status_code == 400
 def test_a_collaborator_stays_optional(client, riya):
     assert drop(client, riya, mediaUrl=photo(client, riya)).json().get("collab") in (None, "")
+def test_a_duet_needs_no_words(client, riya, admin):
+    from tests.conftest import login
+    from tests.test_v5 import set_features
+    set_features(client, admin, duets=True); u1 = login(client, "u1@demo.vibeloop.app")
+    p = drop(client, riya, kind="motion", mediaUrl=video(client, riya, 10), audience="public").json()
+    r = client.post(f"/posts/{p['id']}/duet", headers=u1, json={"mediaUrl": video(client, u1, 5)}); assert r.status_code == 200 and r.json()["text"] == "" and r.json()["duet"]["of"] == p["id"], r.text
 
 @pytest.mark.parametrize("vt,mx", [("shorts", 60), ("story", 60), ("vlog", 600), ("promotion", 60), ("job", 120), ("other", 60)])
 def test_each_type_has_its_own_length(client, riya, admin, vt, mx):

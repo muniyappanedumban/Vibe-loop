@@ -111,7 +111,7 @@ META["adworks.testEvents"] = ("glow", "vibeloop3", "normal", ["adsManager", "adw
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
 META["leadFormWords"] = ("core", "vibeloop3", "normal", ["leadForms"])   # R114 port
-META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.discover", "publicSite.embed", "publicSite.player", "publicSite.webApp")})     # owner docs B 58 + 61
+META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.discover", "publicSite.embed", "publicSite.player", "publicSite.webApp", "publicSite.views")})     # owner docs B 58 + 61
 META["adsDelivery"] = ("glow", "vibeloop3", "normal", ["adsManager"])     # R114 port
 META["vibemojiPictures"] = ("core", "vibeloop5", "normal", [])   # V4
 META["leadFormReview"] = ("core", "vibeloop8", "normal", ["leadForms"])
