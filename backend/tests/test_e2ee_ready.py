@@ -40,8 +40,17 @@ def test_a_phone_that_signed_in_a_moment_ago_is_still_publishing(client):
     a, b = phone(client, RIYA, "dev-a"), phone(client, U1, "dev-b"); put(client, a, 1); put(client, b, 2); phone(client, U1, "dev-new", old=False); assert on(client, a) is True
 
 def test_one_phone_one_key_and_a_lost_one_makes_room(client):
-    b = phone(client, U1, "dev-b"); put(client, b, 2, "android-u1"); put(client, b, 2)      # the earlier shared name of the same key goes
+    b = phone(client, U1, "dev-b")
+    with SessionLocal() as db: db.add(M.DeviceKey(user_id="u1", device_id="android-u1", public_key=key(2))); db.commit()      # the earlier name, shared by all of a person's Android phones
+    put(client, b, 2, "dev-lost-id")                                 # the sign-in's id counts, not the app's copy
     ids = lambda: {k["deviceId"] for k in client.get("/users/u1/keys", headers=b).json()}
     assert ids() == {"dev-b"}
-    for i in range(8): put(client, b, 10 + i, f"dev-lost{i}")
-    assert len(ids()) == 5 and "dev-b" in ids() and "dev-lost7" in ids()
+    with SessionLocal() as db: db.add_all([M.DeviceKey(user_id="u1", device_id=f"dev-lost{i}", public_key=key(10 + i), at=i) for i in range(4)]); db.commit()
+    c = phone(client, U1, "dev-c"); put(client, c, 3); assert ids() == {"dev-b", "dev-c", "dev-lost1", "dev-lost2", "dev-lost3"}
+
+def test_a_phone_signed_out_from_another_one_reads_nothing_new(client):
+    a, b, lost = phone(client, RIYA, "dev-a"), phone(client, U1, "dev-b"), phone(client, U1, "dev-lost"); put(client, a, 1); put(client, b, 2); put(client, lost, 3)
+    assert client.post("/me/sessions/revoke-others", headers=b).status_code == 200
+    ks = {k["deviceId"]: k["publicKey"] for k in client.get("/users/u1/keys", headers=a).json()}; assert ks == {"dev-b": key(2), "out-dev-lost": key(3)}      # its earlier messages can still be checked
+    assert on(client, a) is True and send(client, a, 1, 1, 2) == 200
+    again = phone(client, U1, "dev-lost"); put(client, again, 3); assert send(client, a, 1, 1, 2) == 409 and send(client, a, 1, 1, 2, 3) == 200
