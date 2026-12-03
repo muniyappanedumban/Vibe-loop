@@ -60,6 +60,7 @@ def test_terrorism_is_urgent(client, riya, admin, monkeypatch):
     on(monkeypatch)
     assert post(client, riya, "BANNED-X").status_code == 403
     assert client.get("/admin/safety/alerts", headers=admin).json()["items"][0]["urgent"] is True
+    t = client.get("/admin/safety/summary", headers=admin).json(); assert t["urgent"] >= 1 and t["open"] >= t["urgent"] and t["blockedToday"] >= 1 and client.get("/admin/safety/summary", headers=riya).status_code == 403
 
 
 @pytest.mark.parametrize("bad", [{"rules": {"csam": {"glow": "block"}}}, {"rules": {"adult_sexual": {"glow": "off"}}}, {"rules": {"nope": {}}},

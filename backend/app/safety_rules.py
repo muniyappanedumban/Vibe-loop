@@ -120,6 +120,16 @@ def alerts(status: str = "open", a: M.User = Depends(MOD), db: Session = Depends
     return {"items": [{k: r.get(k) for k in ("id", "at", "app", "type", "uid", "status", "urgent")} | {"preview": "blurred"} for r in rows[:200]]}
 
 
+@router.get("/admin/safety/summary")
+def summary(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    """R132 screen 61: the figures above the list."""
+    from sqlalchemy import func
+    n = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w)) or 0  # noqa: E731
+    midnight = (M.now_ms() + 19_800_000) // 86_400_000 * 86_400_000 - 19_800_000      # India time
+    new = [M.KV.ns == NS_ALERT, M.KV.value["status"].as_string() == "open"]
+    return {"urgent": n(M.KV, *new, M.KV.value["urgent"].as_string() == "true"), "open": n(M.KV, *new), "blockedToday": n(M.Audit, M.Audit.at >= midnight, M.Audit.action == "safety.block", M.Audit.actor == "system"),
+            "appeals": n(M.Appeal, M.Appeal.status == "open")}
+
 class ViewIn(BaseModel): reason: str = Field(min_length=10, max_length=300)
 
 @router.post("/admin/safety/alerts/{aid}/view")
