@@ -224,7 +224,8 @@ def _delete_remote(names: list[str]) -> list[str]:
     """Delete objects (every version when S3_VERSIONED=1). Returns the names that could NOT be deleted."""
     if not names: return []
     c, b, failed = client(), _bucket(), []
-    by_key = {_key(n): n for n in names}
+    from .media_sizes import names as smaller
+    by_key = {_key(x): n for n in names for x in (n, *smaller(n))}      # a picture's smaller copies go with it
     objs: list[dict] = []
     if _versioned():
         for k, n in by_key.items():
@@ -263,8 +264,9 @@ def erase(names: list[str], db=None) -> None:
     """Erasure of stored media: local files and (s3 mode) their objects. `db` is the caller's session: anything S3 could not
     delete — or whose upload was in flight — is queued there and retried by the sweep, so erasure can't silently half-fail."""
     d, busy = _media_dir(), set()
+    from .media_sizes import forget
     for n in names:
-        p = os.path.join(d, n)
+        forget(n); p = os.path.join(d, n)
         try: fd = os.open(p, os.O_RDONLY)
         except OSError: continue
         try:

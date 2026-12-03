@@ -1,5 +1,6 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
+import { picture } from '../lib/picture';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
@@ -49,7 +50,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   return (
     <View style={{ width: 230 }}>
       <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
-        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
+        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri: picture(uri, 220) }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
         {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Icon name="play" size={22} color="#fff" /></View></View> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
         {pending ? <View style={[st.center, { backgroundColor: 'rgba(0,0,0,.35)' }]}>{failed ? <Text style={st.pendT}>{failed}</Text> : <><ActivityIndicator color="#fff" /><Text style={st.pendT}>{progress ? `Uploading ${Math.round(progress * 100)}%` : 'Waiting to send…'}</Text></>}</View> : null}

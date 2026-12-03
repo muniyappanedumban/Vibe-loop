@@ -1,3 +1,4 @@
+import { picture } from '../lib/picture';
 import { inkOn } from '../lib/contrast';
 import { remarkFor } from '../lib/remarks';
 import { cardLook, ambientFor, headerLook, avatarLook } from '../theme/designLook';
@@ -163,7 +164,7 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
 
 export function Avatar({ name, hue = 260, size = 36, ring, uri }: { name: string; hue?: number; size?: number; ring?: boolean; uri?: string | null }) {
   const al = avatarLook(design(), size); const rad = al ? al.radius : size / 2; const ringC = al?.ring ?? C.lime;   // R110 (vibeloop4): Saffron squares; null = today
-  if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: al ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
+  if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri, size) }} style={{ flex: 1, borderRadius: al ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
   return (
     <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}>
       <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: al ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
