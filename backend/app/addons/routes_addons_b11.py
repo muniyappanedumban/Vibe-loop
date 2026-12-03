@@ -413,7 +413,7 @@ def admin_bucket_delete(iid: str, a: M.User = Depends(STAFF), db: Session = Depe
 # ============================== Throwback Thursday ==============================
 def current_prompt(db: Session) -> B11ThrowbackPrompt | None:
     t = now_ms()
-    return db.scalar(select(B11ThrowbackPrompt).where(B11ThrowbackPrompt.opens_at <= t, B11ThrowbackPrompt.opens_at > t - WEEK).order_by(B11ThrowbackPrompt.opens_at.desc()).limit(1))
+    return db.scalar(select(B11ThrowbackPrompt).where(B11ThrowbackPrompt.opens_at <= t, B11ThrowbackPrompt.opens_at > t - WEEK).order_by(B11ThrowbackPrompt.opens_at.desc(), B11ThrowbackPrompt.id.desc()).limit(1))
 
 def prompt_json(db: Session, p: B11ThrowbackPrompt) -> dict:
     n = db.scalar(select(func.count()).select_from(B11ThrowbackEntry).where(B11ThrowbackEntry.prompt_id == p.id)) or 0

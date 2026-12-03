@@ -3,14 +3,14 @@
 The foreign key takes a short lock on posts: run it at a quiet time, with no long transaction open. It gives up after 5 s and can be run again.
 
 Revision ID: a5b7c9d1e3f6
-Revises: e7a9c1d3f5b6 (vibeloop1: f4a6b8c0d2e5 when placing it)
+Revises: b6c8d0e2f4a7
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = "a5b7c9d1e3f6"
-down_revision: Union[str, Sequence[str], None] = "e7a9c1d3f5b6"
+down_revision: Union[str, Sequence[str], None] = "b6c8d0e2f4a7"
 branch_labels = None
 depends_on = None
 

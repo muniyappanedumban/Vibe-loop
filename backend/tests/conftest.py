@@ -1,12 +1,14 @@
 import os, secrets
 import pytest
-os.environ["SEED_PASSWORD"] = "Aa1" + secrets.token_urlsafe(24)      # new every run; never a fixed value
+# Tests import this file as tests.conftest while pytest has loaded it as conftest: it runs twice, and only the first time may set things up.
+_first = os.environ.get("VL_CONFTEST_PID") != str(os.getpid()); os.environ["VL_CONFTEST_PID"] = str(os.getpid())
+if _first: os.environ["SEED_PASSWORD"] = "Aa1" + secrets.token_urlsafe(24)      # new every run; never a fixed value
 from tests.db_guard import apply as _guard
 if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.
-if os.environ.get("PYTEST_XDIST_WORKER"):
+if _first and os.environ.get("PYTEST_XDIST_WORKER"):
     from sqlalchemy.engine import make_url
     _u = make_url(os.environ["DATABASE_URL"]); _name = f"{_u.database}_{os.environ['PYTEST_XDIST_WORKER']}"
     import psycopg

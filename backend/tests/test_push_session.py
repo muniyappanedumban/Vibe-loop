@@ -423,7 +423,7 @@ def _functions():
 
 def test_only_session_end_ends_sessions():
     """Everything that looks like setting revoked_at, outside session_end; QR codes have a column of the same name."""
-    ok = {"routes_qr.py", "routes_groups.py", "session_end.py", "models.py"}
+    ok = {"routes_qr.py", "routes_groups.py", "session_end.py", "models.py", "access.py"}   # access.py: AccessGrant.revoked_at, no session
     for p in APP.glob("**/*.py"):
         if p.name in ok: continue
         for i, l in enumerate(p.read_text().splitlines(), 1):
