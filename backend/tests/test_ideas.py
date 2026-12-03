@@ -34,3 +34,9 @@ def test_two_that_are_the_same(client, riya, admin, on):
     vote(client, riya, i); vote(client, other, i); vote(client, riya, j)
     assert client.post(f"/admin/ideas/{i}/merge", headers=admin, json={"into": j}).json()["votes"] == 2 and [x["id"] for x in board(client, riya)] == [j]
     with SessionLocal() as db: assert {k.key for k in db.query(M.KV).filter(M.KV.ns == I.VOTE)} == {f"{j}:usr_riya", f"{j}:u4"}
+
+def test_an_idea_can_be_reported(client, riya, on):
+    from app.report_target import state
+    i = add(client, riya).json()["id"]; other = login(client, "u4@demo.vibeloop.app")
+    r = client.post("/reports", headers=other, json={"target": f"idea:{i}", "reason": "harassment"}); assert r.status_code == 200, r.text
+    with SessionLocal() as db: assert (state(db, f"idea:{i}"), state(db, "idea:idea_none")) == ("here", "gone")

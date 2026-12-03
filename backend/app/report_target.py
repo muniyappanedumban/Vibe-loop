@@ -30,6 +30,7 @@ def states(db: Session, targets: list[str]) -> dict[str, str]:
         kind, sep, i = t.partition(":")
         if t == GENERAL: out[t] = "no target"
         elif sep and kind == "ad": out[t] = "here"   # campaigns and house ads: several tables
+        elif kind == "idea": out[t] = "here" if db.get(M.KV, ("idea", i)) else "gone"      # the idea board, in KV
         elif sep and kind not in kinds: out[t] = "unknown kind"
         else: want.setdefault(kind if sep else "", {})[i if sep else t] = t
     for kind, ids in want.items():
