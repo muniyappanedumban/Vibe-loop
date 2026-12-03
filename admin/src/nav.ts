@@ -166,7 +166,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
 export const HELP: Record<string, string> = {  // one page per line
   dashboard: 'Live overview: open reports, cashouts, privacy requests and health at a glance.',
   health: 'Server, database and queue health. Check here first when something feels slow.',
-  costs: 'What the platform costs to run, by service.',
+  costs: 'What the platform costs to run: monthly bills, a budget, and recorded spend.',
   incidents: 'Open, track and close incidents (outages, safety events).',
   zones: 'India region zones: which settings apply where. More specific zones win.',
   geo: 'States, districts and PIN codes used for targeting.',

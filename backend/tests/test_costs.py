@@ -1,0 +1,22 @@
+"""Monthly bills of VibeLoop itself: typed by staff, beside the spend Connect recorded."""
+from app import connect as C
+
+def put(client, h, month, bills, v=0, **k): return client.put(f"/admin/costs/{month}", headers=h, json={"bills": [{"service": s, "amount": a} for s, a in bills], "v": v, **k})
+
+def test_bills_and_budget(client, admin, riya):
+    assert client.get("/admin/costs", headers=riya).status_code == put(client, riya, "2026-01", []).status_code == 403
+    r = put(client, admin, "2026-01", [("Servers", 500_000), ("SMS", 40_000)], budget=500_000); assert r.status_code == 200, r.text
+    assert (r.json()["total"], r.json()["over"], r.json()["v"]) == (540_000, True, 1)
+    assert put(client, admin, "2026-01", [("Servers", 1)]).status_code == 409      # started from an older version: nothing is lost
+    assert put(client, admin, "2026-01", [("Servers", 400_000)], v=1, budget=500_000).json()["over"] is False
+    m = client.get("/admin/costs", headers=admin).json()["months"]; assert [x["total"] for x in m if x["month"] == "2026-01"] == [400_000]
+
+def test_what_is_refused(client, admin):
+    assert put(client, admin, "2026-02", [("SMS", 1), (" sms ", 2)]).status_code == put(client, admin, "2099-01", []).status_code == 400
+    assert put(client, admin, "2026-13", []).status_code == put(client, admin, "2026-02", [("SMS", -1)]).status_code == 422
+    assert not [x for x in client.get("/admin/costs", headers=admin).json()["months"] if x["month"] in ("2026-02", "2099-01")]
+
+def test_recorded_spend_stands_beside_the_bills(client, admin, monkeypatch):
+    real = C.usage; name = "sms-test"
+    monkeypatch.setattr(C, "all_plugs", lambda db: [name]); monkeypatch.setattr(C, "usage", lambda p: {**real(p), "monthSpendPaise": 1234, "calls": 5})
+    m = client.get("/admin/costs", headers=admin).json()["measured"]; assert [(x["service"], x["spend"], x["callsToday"]) for x in m] == [(name, 1234, 5)]

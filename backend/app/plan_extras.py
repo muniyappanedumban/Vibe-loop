@@ -54,7 +54,7 @@ class MetaIn(BaseModel):
     module: Literal["glow", "hush", "both"] = "both"; type: Literal[TYPES] = "individual"  # type: ignore[valid-type]
     seats: int = Field(default=0, ge=0, le=500); trialDays: int = Field(default=0, ge=0, le=30)
     # R54 area plans (features.areaPlans OFF): where the plan is offered — "IN" (all India), a state code, or a zone key. Empty = not offered
-    # while area plans are on. An offer is a time-boxed percentage off; codes are not built (owner).
+    # while area plans are on. An offer is a time-boxed percentage off; codes are in coupons.py.
     areas: list[str] = Field(default_factory=list, max_length=60); offer: OfferIn | None = None
 
 

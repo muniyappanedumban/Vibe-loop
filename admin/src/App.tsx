@@ -28,6 +28,7 @@ import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
 import { PersonBilling } from './pages/PersonBilling';
 import { Coupons } from './pages/Coupons';
+import { Costs } from './pages/Costs';
 import { AiModels } from './pages/AiModels';
 import { SettingsHealth } from './pages/SettingsHealth';
 import { ModuleStats } from './pages/ModuleStats';
@@ -109,7 +110,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['moderation', 'Mod Queue'],
   ['payouts', 'Cashouts'],
   ['health', 'Vitals'],
-  ['costs', 'Burn Rate'],
+  ['costs', 'What VibeLoop costs'],
   ['flags', 'Switchboard'],
   ['audit', 'Paper Trail'],
   ['privacy', 'Privacy Desk'],
@@ -638,24 +639,6 @@ function Payouts() {
       </tbody></table></Card>
     </>;
   }}</Gate>;
-}
-
-function Costs() {
-  const rows = [['@maradraws', 41.2, 12.8], ['@theobeats', 18.9, 30.4], ['@lenafilms', 9.3, 22.1], ['@priyacuts', 4.1, 6.6]] as const;
-  const ai = rows.reduce((a, r) => a + r[1], 0), render = rows.reduce((a, r) => a + r[2], 0);
-  const budget = 400, spent = ai + render;
-  return <>
-    <NotReady>Demo data — the backend has no cost metering yet.</NotReady>
-    <div className="kpis">
-      <Kpi label="AI spend (MTD)" value={money(ai)} sub="Demo data" />
-      <Kpi label="Render spend (MTD)" value={money(render)} sub="Demo data" />
-      <Kpi label="Monthly budget" value={money(budget)} sub={`${Math.round(spent / budget * 100)}% used · demo`} />
-      <Kpi label="Projected burn" value={money(spent / 16 * 30)} sub="Demo · at current daily rate" tone={spent / 16 * 30 > budget ? 'bad' : 'good'} />
-    </div>
-    <Card title="Per-creator cost" extra={<Demo />}><table><thead><tr><th>Creator</th><th>AI</th><th>Render</th><th>Total</th><th style={{ width: '35%' }}>Share</th></tr></thead><tbody>
-      {rows.map(([c, a, r]) => <tr key={c}><td><b>{c}</b></td><td className="num">{money(a)}</td><td className="num">{money(r)}</td><td className="num">{money(a + r)}</td><td><Bar v={a + r} max={spent} /></td></tr>)}
-    </tbody></table></Card>
-  </>;
 }
 
 function Flags() {

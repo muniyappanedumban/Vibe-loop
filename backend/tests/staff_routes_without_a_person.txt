@@ -98,6 +98,7 @@
 /admin/connect/providers/{name}
 /admin/conv/{cid}/hold
 /admin/copyright/{nid}/decide
+/admin/costs/{month}
 /admin/custom-roles/{name}
 /admin/dead-letters/{did}/{action}
 /admin/earn/gifts/{gid}
