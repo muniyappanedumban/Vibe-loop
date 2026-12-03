@@ -40,7 +40,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     days = _dates(b.startAt, b.endAt) if b.endAt > b.startAt else 0
     # R82: the same price() the approval locks in (place rate for the targeted states + platform fees), so quote == charge.
     from .ad_pricing import price
-    pr = price(pol, b.targeting)
+    pr = price(pol, b.targeting, db)
     out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
            "notes": [], "lines": []}
     cpm = pr["cpm"]
@@ -89,7 +89,7 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     elif bid: lines = [{"code": f"ads.{kind}", "label": UNIT[kind][1], "amount": bid.max_bid, "unit": UNIT[kind][0]}]
     elif c.cpm_rate: lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": c.cpm_rate, "unit": UNIT["cpm"][0]}]      # locked when staff approved it
     else:
-        pr = price(policy(db), c.targeting)
+        pr = price(policy(db), c.targeting, db)
         lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": pr["base"], "unit": UNIT["cpm"][0]}, *({"code": f"ads.fee.{f['id']}", "label": f["name"], "amount": f["amount"], "unit": UNIT["cpm"][0]} for f in pr["fees"])]
     most = c.budget if kind == "fixed" or not c.daily_cap else min(c.budget, c.daily_cap * days); g = _gst(db, most)
     left = max(0, most - c.spent); out = {"type": kind, "targeting": c.targeting, "days": days, "lines": lines, "taxPct": g["rateBps"] / 100, "tax": g["tax"], "taxIncluded": True, "totalMax": most,
