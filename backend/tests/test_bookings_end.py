@@ -44,9 +44,14 @@ def test_no_request_stays_open_for_ever(client, riya, ask):
     assert answer(client, a, ask(a, at + 2 * HOUR).json()["meetingId"], "decline").json()["status"] == "cancelled"      # taken back
     late = ask(a, at + 4 * HOUR).json()["meetingId"]
     with SessionLocal() as db: db.get(H.Meeting, late).starts_at = M.now_ms() - 60_000; db.commit()
+    with SessionLocal() as db: remind_meetings(db); assert db.get(H.Meeting, late).status == "scheduled"      # the provider may still come
+    held = ask(a, at + 6 * HOUR).json()["meetingId"]
+    with SessionLocal() as db:
+        for m in (late, held): db.get(H.Meeting, m).starts_at = M.now_ms() - HOUR
+        p = db.get(H.MeetingParticipant, (held, "u1")); p.attended = True; db.commit()
     with SessionLocal() as db: remind_meetings(db)
     with SessionLocal() as db:
-        assert db.get(H.Meeting, late).status == "cancelled"
+        assert db.get(H.Meeting, late).status == "cancelled" and db.get(H.Meeting, held).status == "scheduled"      # one that took place stays
         assert [n.title for n in db.query(M.Notice).filter_by(user_id="u1", kind="meeting")].count("Not answered: Resume review") == 1
         remind_meetings(db); assert db.query(M.Notice).filter_by(user_id="u1", title="Not answered: Resume review").count() == 1
 

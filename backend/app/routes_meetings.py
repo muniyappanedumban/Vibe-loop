@@ -174,7 +174,8 @@ def _one_at_a_time(db: Session, host_id: str):
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"meethost:{host_id}"})
 
 def _busy(db: Session, m: H.Meeting) -> bool:
-    """Has the provider already said yes to somebody else at this time? Two people ask for the same hour; one gets it."""
+    """Has the provider already said yes to somebody else at this time? Two people ask for the same hour; one gets it.
+    Asked when the provider says yes to a request. Moving a meeting already accepted, or being there (join), isn't stopped: somebody may put two of their own meetings together."""
     end = m.starts_at + m.duration_min * 60_000
     rows = db.scalars(select(H.Meeting).join(H.MeetingParticipant, H.MeetingParticipant.meeting_id == H.Meeting.id).where(
         H.Meeting.host_id == m.host_id, H.Meeting.id != m.id, H.Meeting.status.in_(("scheduled", "confirmed")), H.MeetingParticipant.user_id == m.host_id,
@@ -326,9 +327,10 @@ def remind_meetings(db: Session) -> int:
     db.commit(); return n
 
 def _unanswered(db: Session, now: int):
-    """A booking request the provider hadn't answered when it was to begin: it ends, and who asked hears it."""
-    P = H.MeetingParticipant
-    for m in db.scalars(select(H.Meeting).join(P, P.meeting_id == H.Meeting.id).where(H.Meeting.status == "scheduled", H.Meeting.starts_at.between(now - 30 * 86_400_000, now), P.user_id == H.Meeting.host_id, P.response.in_(("pending", "proposed")))
+    """A booking request the provider hadn't answered when its time was over: it ends, and who asked hears it. Not one that took place (somebody came), and only the last two days."""
+    P = H.MeetingParticipant; end = H.Meeting.starts_at + H.Meeting.duration_min * 60_000
+    came = select(P.meeting_id).where(P.attended.is_(True), P.meeting_id == H.Meeting.id).correlate(H.Meeting).exists()
+    for m in db.scalars(select(H.Meeting).join(P, P.meeting_id == H.Meeting.id).where(H.Meeting.status == "scheduled", end.between(now - 2 * 86_400_000, now), P.user_id == H.Meeting.host_id, P.response.in_(("pending", "proposed")), ~came)
                         .with_for_update(of=H.Meeting, skip_locked=True).execution_options(populate_existing=True)).all():
         m.status, m.updated_at = "cancelled", now
         for p in _parts(db, m.id):
