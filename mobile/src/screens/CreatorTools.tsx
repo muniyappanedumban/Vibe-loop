@@ -44,7 +44,8 @@ export function CreatorTools({ navigation }: any) {
       {edu.map(e => <Row key={e.key} icon="book" title={e.title} sub={e.steps.join(' → ')} />)}</Card> : null}
     {fans.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.closest_fans", "Closest fans")}</Text>{fans.slice(0, 5).map(f => <Row key={f.handle} icon="heart" title={f.name} sub={`${f.handle} · strength ${f.strength}`} />)}</Card> : null}
     {gaps.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.topics_you_ve_drifted_from", "Topics you've drifted from")}</Text>{gaps.slice(0, 5).map(g => <Row key={g.tag} icon="clock" title={`#${g.tag}`} sub={`${g.drops} Drops · last ${g.daysSince} days ago`} />)}</Card> : null}
-    <Card><Row icon="flag" title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} sub={$t("app.screens.CreatorTools.people_asking_you_to_take_a_drop_down", "People asking you to take a Drop down")} onPress={() => navigation.navigate('RemovalRequests')} />
+    <Card><Row icon="film" title={$t("app.screens.CreatorTools.planning", "Planning")} sub={$t("app.screens.CreatorTools.series_outlines_reviews", "Series, outlines and reviews")} onPress={() => navigation.navigate('CreatorPlan')} />
+      <Row icon="flag" title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} sub={$t("app.screens.CreatorTools.people_asking_you_to_take_a_drop_down", "People asking you to take a Drop down")} onPress={() => navigation.navigate('RemovalRequests')} />
       <Row icon="book" title={$t("app.screens.CreatorTools.research_notes", "Research notes")} sub={$t("app.screens.CreatorTools.claims_with_a_source_and_date", "Claims with a source and date")} onPress={() => navigation.navigate('ResearchNotes')} /></Card>
   </Screen>{toast}</View>);
 }
@@ -76,6 +77,6 @@ export function ResearchNotes() {
       <Field value={f.sourceUrl} onChangeText={sourceUrl => setF({ ...f, sourceUrl })} placeholder={$t("app.screens.CreatorTools.https_source", "https://source")} autoCapitalize="none" />
       <Field value={f.sourceDate} onChangeText={sourceDate => setF({ ...f, sourceDate })} placeholder={$t("app.screens.CreatorTools.source_date_dd_mm_yyyy", "Source date DD-MM-YYYY")} maxLength={10} />
       <Btn small title={$t("app.screens.CreatorTools.save", "Save")} onPress={add} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></Card>
-    {rows?.slice().reverse().map(r => <Card key={r.id} style={{ marginBottom: 8 }}><Text style={T.body}>{r.claim}</Text><Text style={T.small}>{r.sourceUrl} · {showIsoDate(r.sourceDate)}</Text></Card>)}
+    {rows?.slice().reverse().map(r => <Card key={r.id} style={{ marginBottom: 8 }}><Text style={T.body}>{r.claim}</Text><Text style={T.small}>{r.sourceUrl} · {showIsoDate(r.sourceDate)}</Text><Btn small kind="ghost" title={$t("app.screens.CreatorTools.delete", "Delete")} onPress={() => call('DELETE', `/me/research/${r.id}`).then(load).catch(e => show(off(e), 'err'))} style={{ alignSelf: 'flex-start', marginTop: 6 }} /></Card>)}
   </Screen>{toast}</View>);
 }

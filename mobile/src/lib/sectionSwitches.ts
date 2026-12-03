@@ -26,7 +26,7 @@ export const MONEY_STAYS_REACHABLE = ['Payments', 'Payouts', 'PayoutDetails', 'B
 export const OPT_IN_ROUTES: Record<string, string[]> = {
   Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
-  Stash: ['money'],
+  Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
 };
 export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };

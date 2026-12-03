@@ -44,6 +44,9 @@ import { Memberships } from '../Memberships';
 Object.assign(ADDON_SCREENS, { Memberships });
 // Tip jar, pausing tips, refund policy, gifts
 import { EarnTools } from '../EarnTools';
+import { CreatorBooks } from '../CreatorBooks';
+import { CreatorSales, SaleSplit, SupporterInvite } from '../CreatorSales';
+Object.assign(ADDON_SCREENS, { CreatorBooks, CreatorSales, SaleSplit, SupporterInvite });
 Object.assign(ADDON_SCREENS, { EarnTools });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
@@ -114,6 +117,8 @@ Object.assign(ADDON_SCREENS, { SettingsBackup });
 // Creator PRD tools without AI (vlq #225–#230)
 import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
 Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
+import { AskRemoval, CreatorPlan, DropTools } from '../CreatorPlan';
+Object.assign(ADDON_SCREENS, { AskRemoval, CreatorPlan, DropTools });
 ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
 // Nearby public posts (EM-23-010 audit: the screen had no entry point). Server enforces features.places.
 ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged around you (opt-in)', icon: 'pin', module: 'glow', flag: 'glow.places' });

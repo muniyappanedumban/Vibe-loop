@@ -7,7 +7,9 @@ from tests.conftest import login
 
 PID = "prd_split"
 @pytest.fixture()
-def shop(client, riya):
+def shop(client, admin, riya):
+    assert client.put("/admin/money/settings", json={"money": True}, headers=admin).status_code == 200
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"money": True, "creatorSales": True}}).status_code == 200
     with SessionLocal() as db: db.merge(M.Product(id=PID, creator_id="usr_riya", title="Zine", price=5000)); db.commit()
     yield login(client, "u1@demo.vibeloop.app")
 def put(client, riya, *parts): return client.put(f"/me/store/products/{PID}/split", json=[{"userId": u, "bps": b} for u, b in parts], headers=riya)

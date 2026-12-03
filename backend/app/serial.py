@@ -31,7 +31,7 @@ def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None =
     if away is None: away = Leaving(db)
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     if hasattr(away, "load"): away.load([m["id"] for m in live_members(l)] + [r.member_id for r in rs])   # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
-    return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
+    return {"id": l.id, "ownerId": l.owner_id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
             "members": [m for m in live_members(l) if m["id"] not in away], "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
             "reactions": reactions_json(l, rs, viewer, away)}
