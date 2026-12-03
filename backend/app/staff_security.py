@@ -277,9 +277,13 @@ def private_read(db: Session, u: M.User, path: str) -> None:
     need = next((n for rx, n in PRIVATE_READS if rx.fullmatch(path)), None)
     if not need: return
     from .perms import user_perms
-    from .security import audit
     if u.role != "auditor" and not set(need) & user_perms(db, u): raise HTTPException(403, f"Requires permission: {' or '.join(need)}")
-    audit(db, u.handle, "staff.private_read", path[:200]); db.commit()
+    db.info["private_read"] = path[:200]      # logged once the page's own permission is there too
+
+def log_private_read(db: Session, u: M.User) -> None:
+    if path := db.info.pop("private_read", None):
+        from .security import audit
+        audit(db, u.handle, "staff.private_read", path); db.commit()
 
 def enforce_staff(db: Session, u: M.User, request: Request):
     hours = int(_setting(db, "security.staffSessionHours") or 12)
