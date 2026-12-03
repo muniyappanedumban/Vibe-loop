@@ -396,6 +396,9 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     poster_attr = ' poster="' + E(poster) + '"' if poster else ""   # pre-computed: no nested same-quote f-string (needs 3.12)
     media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
              else f'<video src="{E(p.media_url)}"{poster_attr} controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
+    if p.media_url and p.media_kind == "video":
+        from .public_player import player_on, video
+        if player_on(db): media = video(db, c, p, poster)
     ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
            "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, "url": f"{c['base']}/@{u.handle.lstrip('@')}"},
            "interactionStatistic": [*([{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts}] if reacts is not None else []),
@@ -547,3 +550,4 @@ def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(g
 
 
 from . import public_discover  # noqa: E402,F401  Watch, Trending, Categories, Communities, embeds: adds its pages to `router`
+from . import public_player  # noqa: E402,F401  the full video player: adds player.js and the captions file

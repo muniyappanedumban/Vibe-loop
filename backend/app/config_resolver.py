@@ -109,7 +109,7 @@ BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging bo
 BASE["features"]["cutroomMix"] = False  # #299 Cutroom music + voice-over mixing (render worker) — off until CPU on staging is measured
 BASE["features"]["leadForms"] = False  # HGV2-13 lead forms (routes_leadforms.py) — off until the app builder ships
 BASE["features"]["leadFormWords"] = False   # R114: lead forms may not ask for Aadhaar, PAN, bank, passwords, caste, religion or health (lead_words.py)
-BASE["features"].update({"publicSite.discover": False, "publicSite.embed": False})     # owner docs B 58 + 61 (public_discover.py)
+BASE["features"].update({"publicSite.discover": False, "publicSite.embed": False, "publicSite.player": False})     # owner docs B 58 + 61 (public_discover.py)
 BASE["features"]["adsDelivery"] = False     # R114: advertisers see why their ad did or did not show (ads_delivery.py)
 BASE["features"]["leadFormReview"] = False  # R114 (vibeloop1): a new or edited lead form is "held" until staff approve it
 BASE["features"]["adsOutcomeBilling"] = False  # R135 §8 pay per lead / install / download (vibeloop8)
