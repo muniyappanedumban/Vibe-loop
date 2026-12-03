@@ -1,0 +1,9 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { promoBody, promoForm } from '../src/promoEdit';
+const p = { id: 'p1', title: 'Sale', text: 'Now', format: 'card', channel: 'card', media: null, cta: { label: 'Open', deepLink: 'vibeloop://open/Wallet' }, startAt: 1_764_700_012_345, endAt: null, zone: { districts: ['TN:coimbatore'] }, perUserDaily: 2 };
+test('an edit sends back everything the form does not show', () => {
+  assert.deepEqual(promoBody(p, promoForm(p)), p);
+  const b = promoBody(p, { ...promoForm(p), title: ' Big sale ', link: 'https://a.in' });
+  assert.equal(b.title, 'Big sale'); assert.deepEqual(b.cta, { label: 'Open', url: 'https://a.in' }); assert.deepEqual(b.zone, p.zone); assert.equal(b.startAt, p.startAt);
+  assert.equal(promoBody(p, { ...promoForm(p), label: '', link: '' }).cta, null);
+  assert.equal(promoBody(p, { ...promoForm(p), end: '2026-12-05T10:00' }).endAt, Date.UTC(2026, 11, 5, 4, 30));
+});

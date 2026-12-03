@@ -147,7 +147,7 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
         from .safe_links import need
         need(db, b.cta.deepLink, b.cta.url)
     if b.startAt and b.endAt and b.endAt <= b.startAt: _bad("endAt must be after startAt")
-    if b.zone.strict and not (b.zone.states or b.zone.pins or b.segment.countries): _bad("Strict location needs countries, states or PINs to match")
+    if b.zone.strict and not (b.zone.states or b.zone.pins or b.zone.districts or b.segment.countries): _bad("Strict location needs countries, states, districts or PINs to match")
     if b.channel == "card":
         if b.format not in CARD_FORMATS: _bad(f"format: {', '.join(CARD_FORMATS)}")
         if any(m != "glow" for m in b.modules): _bad("Promotion cards run in Glow only — Hush stays ad-free")
@@ -186,7 +186,8 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
     p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly}
     up = lambda xs: sorted({x.upper() for x in xs})  # noqa: E731
-    p.zone = {"strict": b.zone.strict, "states": up(b.zone.states), "pins": sorted(set(b.zone.pins)), "excludeStates": up(b.zone.excludeStates), "excludePins": sorted(set(b.zone.excludePins))}
+    p.zone = {"strict": b.zone.strict, "states": up(b.zone.states), "pins": sorted(set(b.zone.pins)), "excludeStates": up(b.zone.excludeStates), "excludePins": sorted(set(b.zone.excludePins)),
+              "districts": sorted(set(b.zone.districts)), "excludeDistricts": sorted(set(b.zone.excludeDistricts))}
     full = card and b.format == "fullscreen"
     p.skippable, p.skip_after_sec, p.max_sec = b.skippable, (b.skipAfterSec if full else 0), (b.maxSec if full else 0)
     p.per_user_daily, p.start_at, p.end_at = b.perUserDaily, b.startAt, b.endAt

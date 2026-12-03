@@ -1,0 +1,13 @@
+// Editing a promotion (PromotionCentre): the server replaces every field, so the ones the form doesn't show go back as they are (test/promoEdit.test.ts).
+import { istToMs, msToIst } from './schedules';
+export type Cta = { label: string; url?: string | null; deepLink?: string | null };
+export type PromoFull = { title: string; text: string; format: string; channel: string; media: { url: string; kind: string } | null; cta: Cta | null; startAt: number | null; endAt: number | null };
+export const promoForm = (p: PromoFull) => ({ title: p.title, text: p.text, media: p.media, label: p.cta?.label ?? '', link: p.cta?.url ?? p.cta?.deepLink ?? '', start: msToIst(p.startAt), end: msToIst(p.endAt) });
+export type PromoForm = ReturnType<typeof promoForm>;
+
+export function promoBody<P extends PromoFull>(p: P, f: PromoForm): P {
+  const was = promoForm(p), link = f.link.trim(), label = f.label.trim();
+  const cta: Cta | null = label === was.label && link === was.link ? p.cta : !label ? null : { label, ...(link ? (link.startsWith('vibeloop://') ? { deepLink: link } : { url: link }) : {}) };
+  return { ...p, title: f.title.trim(), text: f.text.trim(), media: f.media, cta,
+    startAt: f.start === was.start ? p.startAt : istToMs(f.start), endAt: f.end === was.end ? p.endAt : istToMs(f.end) };   // an untouched time keeps its seconds
+}
