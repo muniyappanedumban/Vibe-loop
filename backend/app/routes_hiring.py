@@ -284,7 +284,11 @@ def job_applications(jid: str, status: str | None = None, u: M.User = Depends(cu
     if status: s = s.where(H.Application.status == status)
     from .leaving import leaving_ids
     gone = leaving_ids(db) - {u.id}   # an applicant who is leaving is not shown to the employer (cancelling brings the application back)
-    return {"job": job_json(j, db, True), "items": [app_json(a, db, True) for a in db.scalars(s.order_by(H.Application.at)) if a.applicant_id not in gone]}
+    rows = [a for a in db.scalars(s.order_by(H.Application.at)) if a.applicant_id not in gone]
+    from .assessments import shown_results
+    from .r78_rewards import on
+    tests = shown_results(db, *{a.applicant_id for a in rows if a.status not in ("withdrawn", "rejected") and not a.pruned}) if on(db, u, "assessments") else {}      # only what each person chose to show, while they apply
+    return {"job": job_json(j, db, True), "items": [{**app_json(a, db, True), "tests": tests.get(a.applicant_id, [])[:10] if a.status not in ("withdrawn", "rejected") and not a.pruned else []} for a in rows]}
 
 class StatusIn(BaseModel):
     status: str = Field(pattern="^(shortlisted|interview|offer|hired|rejected)$"); note: str = Field(default="", max_length=500)

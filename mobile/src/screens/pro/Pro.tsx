@@ -14,6 +14,7 @@ import { call } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { CompanyUpdates } from '../BusinessBuzz';
+import { testName } from '../Assessments';
 
 const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -180,6 +181,7 @@ export function Applicants({ route, navigation }: any) {
         <Text style={T.h3}>{a.applicant?.name} <Text style={T.small}>{a.applicant?.handle}</Text></Text>
         <Text style={T.small}>{a.applicant?.profile?.headline ?? ''} · {a.status}</Text>
         {a.coverNote ? <Text style={[T.body, { marginTop: 4 }]}>{a.coverNote}</Text> : null}
+        {a.tests?.length ? <Text style={[T.small, { marginTop: 4 }]}>{`${$t("app.screens.Meetings.tests", "Automatic tests, not a verification:")} ${a.tests.map((x: any) => `${testName(x)} ${x.score}%`).join(' · ')}`}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(NEXT[a.status] ?? []).map(s => <Btn key={s} small kind={s === 'rejected' ? 'ghost' : 'prism'} title={s} onPress={() => move(a.id, s)} />)}
           {pages && ['shortlisted', 'interview'].includes(a.status) ? <Btn small kind="ghost" title={$t("app.screens.Meetings.set_interview", "Set up an interview")} onPress={() => navigation.navigate('MeetingNew', { applicationId: a.id })} /> : null}</View>
       </Card>)}

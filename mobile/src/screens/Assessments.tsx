@@ -20,7 +20,7 @@ const left = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms 
 
 export function Assessments({ navigation }: any) {
   const { d, err, load } = useGet<{ areas: { area: string; levels: Level[] }[]; questions: number; minutes: number; current: Test | null }>('/assessments'); const mine = useGet<{ items: Result[] }>('/me/assessments');
-  const jobs = useConfig(s => s.cfg.features.jobs === true);   // only with the job board is there an employer to show a result to
+  const jobs = useConfig(s => s.cfg.features.jobs === true || (s.cfg as any).addons?.glow?.jobs !== false);   // only with jobs (ours, or Jobs under Vibe Work) is there an employer to show a result to
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [test, setTest] = useState<Test | null>(null);
   const reload = useCallback(() => { load(); mine.load(); }, [load, mine.load]);
   const start = async (area: string, level: number) => { if (busy) return; setBusy(true); const who = scope(); try { const r = await call<Test>('POST', '/assessments/start', { area, level, lang: shownLang(useConfig.getState().cfg) }); if (same(who)) setTest(timed(r)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

@@ -2509,6 +2509,7 @@
  "app.screens.Meetings.send_time": "Send",
  "app.screens.Meetings.set_interview": "Set up an interview",
  "app.screens.Meetings.someone": "Someone",
+ "app.screens.Meetings.tests": "Automatic tests, not a verification:",
  "app.screens.Meetings.time": "Time (India time, 24-hour)",
  "app.screens.Meetings.to_do": "To do",
  "app.screens.Meetings.use_time": "Use this time",

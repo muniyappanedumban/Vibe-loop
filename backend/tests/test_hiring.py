@@ -135,3 +135,16 @@ def test_internships(client, admin, riya):
     items = client.get("/hiring/jobs?type=internship", headers=u1).json()["items"]
     assert [x["id"] for x in items] == [j["id"]] and items[0]["durationMonths"] == 6
     assert client.get("/hiring/jobs?type=full_time", headers=u1).json()["items"] == []
+
+def test_the_employer_sees_the_test_results_an_applicant_shows(client, admin, riya):
+    from app.assessments import AssessmentAttempt
+    from tests.test_r78_assessments import on
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); u1 = candidate(client); uid = client.get("/me", headers=u1).json()["id"]
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True}).json()["id"]
+    with SessionLocal() as db:
+        for score, shown in ((80, True), (20, False)): db.add(AssessmentAttempt(user_id=uid, area="logic", level=1, items=[], score=score, shown=shown, expires_at=M.now_ms(), finished_at=M.now_ms()))
+        db.commit()
+    seen = lambda: [x["score"] for x in client.get(f"/hiring/jobs/{j['id']}/applications", headers=riya).json()["items"][0]["tests"]]  # noqa: E731
+    assert seen() == []                                        # the Assessment Centre is OFF
+    on(client, admin); assert seen() == [80]                   # never the one they keep private
+    client.post(f"/hiring/applications/{a}/withdraw", headers=u1); assert seen() == []
