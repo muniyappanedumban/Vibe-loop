@@ -32,6 +32,7 @@ async function stub(p, motion) {
       { action: 'created', note: '', by: '@d', at: now, snapshot: c }]); }
     if (path === '/business/creatives') return j({ items: [{ id: 'cr1', format: 'image', title: 'Filter coffee', body: 'Fresh every morning', cta: 'Learn more', url: 'https://example.com', status: 'approved', media: [] }], next: null });
     if (path === '/lead-forms') return j([{ id: 'f1', name: 'Home visits', purpose: 'Book a visit', template: 'local_service', version: 1, fields: ['name', 'phone'], status: 'active', at: now, responses: 1 }]);
+    if (path === '/lead-forms/f1/funnel') return j({ views: 40, responses: 1, duplicates: 0, remaining: null, byPlacement: [] });
     if (path === '/lead-forms/f1/responses') return j([{ id: 'r1', version: 1, at: now, status: 'new', answers: { name: 'Asha' }, billing: { billed: true, amount: 2500, reason: 'valid lead' } }]);
     if (path === '/business/account' && onboard) return j({ detail: 'No business account' }, 404);
     if (path === '/business/leads' && slowLeads) return new Promise(res => setTimeout(res, 1500)).then(() => j({ leads: [], retentionDays: 90 }));   // R113: the export's page read, held so its progress shows
@@ -45,7 +46,7 @@ async function stub(p, motion) {
     if (/\/billing-events$/.test(path)) return j({ items: ['1', '2'].map(id => ({ id, kind: 'lead', ref: 'l' + id, amount: 1000, status: 'billed', at: Date.now() - 864e5, dedupKey: 'lead:x' })), next: null });
     if (path === '/speakup/grievance-officer') return j({ configured: false, ackHours: 24, resolveDays: 15, contacts: [] });
     if (path === '/geo/states') return j([{ code: 'TN', name: 'Tamil Nadu' }]);
-    if (path === '/org') return j({ orgId: 'o', name: 'Demo', businessStatus: 'verified', myRole: 'owner', seats: 5, seatsUsed: 1, members: [{ userId: 'u', handle: '@d', name: 'D', role: 'owner', department: null }], invites: [], verification: {} });
+    if (path === '/org') return j({ orgId: 'o', name: 'Demo', businessStatus: 'verified', myRole: 'owner', seats: 5, seatsUsed: 1, departments: ['Sales'], members: [{ userId: 'u', handle: '@d', name: 'D', role: 'owner', department: null }], invites: [], verification: {} });
     if (path === '/me/sessions') return j({ items: [{ id: 's1', device: 'Chrome on Mac', ip: '10.0.0.1', createdAt: now, lastSeen: now, current: true }, { id: 's2', device: 'Glow app on Android', ip: '10.0.0.2', createdAt: now - 864e5, lastSeen: now - 36e5, current: false }] });   // R113: Settings' signed-in devices list
     if (path === '/places/search') return j({ items: [{ name: 'Dharmapuri bus stand', address: 'Dharmapuri, Tamil Nadu', lat: 12.1277, lng: 78.1579 }] });   // R113: a place to centre the radius on
     if (path === '/business/campaigns/quote') return j({ ok: true, problems: [], pricing: 'cpm', budget: 50000, days: 7, perDay: 7143, rate: { cpm: 2000 }, estImpressions: { min: 18000, max: 30000 }, lines: [{ label: 'Budget', amount: 50000 }], notes: [] });   // R113: the reach estimate (.estimate)
