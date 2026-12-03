@@ -1,5 +1,5 @@
 import { t as $t } from '../../lib/config';
-import { ChatSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
+import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
 import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
 import { PlannedStrip } from '../PlannedStrip';
 import { useScreenGuard } from '../../lib/useScreenGuard';
@@ -609,7 +609,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
         <CChip icon="bell" label={$t("app.chat.screens.Chats.mark_unread", "Mark unread")} onPress={() => { useChatPrefs.getState().toggleUnread(c.id, true); show('Marked unread'); }} />
       </View>
       </CollapsibleSection>
-      {safetyOn ? <CollapsibleSection hush screen="ChatInfo" id="safety" index={4} title={$t("app.chat.ChatSafety.title", "Safety")}><ChatSafety c={c} show={show} /></CollapsibleSection> : null}
+      {safetyOn && hasSafety(c) ? <CollapsibleSection hush screen="ChatInfo" id="safety" index={4} title={$t("app.chat.ChatSafety.title", "Safety")}><ChatSafety c={c} show={show} /></CollapsibleSection> : null}
       <CBtn small kind="ghost" title={$t("app.chat.screens.Chats.done", "Done")} onPress={onDone} />
     </CCard>
   );

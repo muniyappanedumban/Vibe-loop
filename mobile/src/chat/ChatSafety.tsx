@@ -10,7 +10,11 @@ import { sendReport, type ReportState } from '../lib/report';
 import { same, scope } from '../lib/accountScope';
 import { CBtn, CChip, CRow, ct } from './ui';
 import type { Conv } from './useChat';
+/** What staff get stays in English; the person reads their own language. */
 export const REASONS = ['Spam', 'Harassment', 'Scam', 'Impersonation'] as const;
+const reasonWords = (r: typeof REASONS[number]) => ({ Spam: $t("app.chat.ChatSafety.spam", "Spam"), Harassment: $t("app.chat.ChatSafety.harassment", "Harassment"), Scam: $t("app.chat.ChatSafety.scam", "Scam"), Impersonation: $t("app.chat.ChatSafety.impersonation", "Impersonation") })[r];
+/** Nothing to offer in a chat with nobody else in it: the section isn't shown. */
+export const hasSafety = (c: Pick<Conv, 'group' | 'members'>) => c.group || !!c.members[0]?.id;
 export const useChatSafety = () => useConfig(s => (s.cfg.features as any).chatSafety === true);
 type Ask = 'block' | 'both' | 'report' | 'leave' | null;
 export function ChatSafety({ c, show }: { c: Conv; show: (m: string, e?: boolean) => void }) {
@@ -19,10 +23,11 @@ export function ChatSafety({ c, show }: { c: Conv; show: (m: string, e?: boolean
   /** Nothing is said, and no page changes, for an account that was switched to meanwhile. */
   const run = async (f: () => Promise<{ ok: boolean; words: string }>) => { if (busy) return; const mine = scope(); setBusy(true);
     try { const r = await f(); if (same(mine)) { show(r.words, !r.ok); if (r.ok) nav.navigate('ChatMain'); } } catch (e: any) { if (same(mine)) show(e.message, true); } finally { setBusy(false); setAsk(null); } };
-  const go = (reason?: string) => ask === 'leave' ? run(async () => { await call('POST', `/conv/${encodeURIComponent(c.id)}/leave`); return { ok: true, words: 'You left the group' }; })
-    : ask === 'block' ? run(async () => { await block(peer!, true); return { ok: true, words: 'Blocked' }; })
+  const report = (reason: string) => { const mine = scope(); return sendReport(call, peer!, reason, s => { if (!same(mine)) return; setSent(s); if (s === 'sent') { setAsk(null); show($t("app.chat.ChatSafety.report_sent", "Reported. A person on our team looks at it.")); } }, w => { if (same(mine)) show(w, true); }); };
+  const go = (reason?: string) => ask === 'leave' ? run(async () => { await call('POST', `/conv/${encodeURIComponent(c.id)}/leave`); return { ok: true, words: $t("app.chat.ChatSafety.left", "You left the group") }; })
+    : ask === 'block' ? run(async () => { await block(peer!, true); return { ok: true, words: $t("app.chat.ChatSafety.blocked", "Blocked") }; })
     : ask === 'both' ? run(() => blockAndReport({ account: () => useSession.getState().activeId, block: () => block(peer!, true), report: () => call('POST', '/reports', { target: peer, reason }) }))
-    : sendReport(call, peer!, reason ?? '', s => { setSent(s); if (s === 'sent') { setAsk(null); show('Reported. A person on our team looks at it.'); } }, w => show(w, true));
+    : report(reason ?? '');
   const reasons = ask === 'report' || ask === 'both';
   return <View>
     {c.group ? <><CRow icon="friends" title={$t("app.chat.ChatSafety.group", "Group info")} sub={$t("app.chat.ChatSafety.group_sub", "Members, rules and admins")} onPress={() => nav.navigate('GroupInfo', { id: c.id })} />
@@ -33,7 +38,7 @@ export function ChatSafety({ c, show }: { c: Conv; show: (m: string, e?: boolean
     {ask ? <View accessibilityLiveRegion="polite" style={{ marginVertical: 8 }}>
       <Text style={ct.small}>{ask === 'leave' ? $t("app.chat.ChatSafety.leave_ask", "Leave this group? To come back you have to be added or invited again.") : reasons ? $t("app.chat.ChatSafety.why", "What is it about?") : $t("app.chat.ChatSafety.block_ask", "Block this person? You can undo it in Settings.")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-        {reasons ? REASONS.map(r => <CChip key={r} icon="shield" label={r} onPress={busy || sent === 'sending' ? undefined : () => go(r)} />)
+        {reasons ? REASONS.map(r => <CChip key={r} icon="shield" label={reasonWords(r)} onPress={busy || sent === 'sending' ? undefined : () => go(r)} />)
           : <CBtn small kind="coral" disabled={busy} title={ask === 'leave' ? $t("app.chat.ChatSafety.leave", "Leave group") : $t("app.chat.ChatSafety.block", "Block")} onPress={() => go()} />}
         <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.ChatSafety.cancel", "Cancel")} onPress={() => setAsk(null)} /></View></View> : null}
   </View>;
