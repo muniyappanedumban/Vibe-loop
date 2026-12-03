@@ -189,8 +189,12 @@ def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     return {"available": bool(ua(db, "security.twoFactor")), "enabled": bool(u.totp_secret), "recoveryCodesLeft": left}
 
 @router.post("/me/2fa/setup")
-def mfa_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def mfa_setup(authorization: str = Header(default=""), x_step_up: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A session alone (a phone left open) can't turn it on: the person would be locked out of their own account. Whatever security.stepUp says."""
     if not ua(db, "security.twoFactor"): raise HTTPException(403, "Two-factor sign-in is not available right now")
+    from . import stepup
+    if not u.totp_secret and not stepup.fresh(authorization) and not (x_step_up and stepup._token_ok(x_step_up, u, "two_factor")):
+        raise HTTPException(401, {"code": "step_up_required", "scope": "two_factor", "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)
     if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")
