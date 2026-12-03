@@ -90,7 +90,7 @@ SETTINGS = {
     "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False, "senders": False}), "defaultFadeSec": I(0, 10**9),
                "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
               closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody"}),
-    "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ, "days": D(every=D({"off": B, "from": HOUR, "to": HOUR}))}),
+    "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ, "weekend": D({"on": B, "from": HOUR, "to": HOUR}), "days": D(every=D({"off": B, "from": HOUR, "to": HOUR}))}),
     "push": D({**{n: B for n in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 1000)}), "pushPausedUntil": N, "aiEnabled": B, "digest": ANY, "postDefaults": D({"likesOff": B, "commentsOff": B}), "privateChats": ANY, "gamesOff": L(S), "discovery": D({"useLocation": B, "state": S}),   # CAT10K M028: hashes, audit, unlock (private_chats)
  "chatLists": L(D({"id": S, "name": S})), "starLabels": D(every=S), "activity": D(every=B),   # activity: kind -> on/off
     "privacyRules": D({k: HIDE for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")},
@@ -129,7 +129,7 @@ SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False, "aiEnabled": Fals
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent", "privateChats"}, "social": set()}
 # privateChats (CAT10K M028 lock PIN / recovery / unlock hashes) is SERVER: never echoed in /me or settings answers, never in a data export; private_chats.py writes it.
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery", "passport", "aiEnabled"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "search", "savedSearches", "stories"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

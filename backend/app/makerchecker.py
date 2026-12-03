@@ -103,7 +103,8 @@ LOOK = {"earn.tierLimits": "Creator earning: are the membership price limits the
         "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
         "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
-        "trust.retention": "Trust rules: are the keep times the ones asked for?"}
+        "trust.retention": "Trust rules: are the keep times the ones asked for?",
+        "credits.adjust": "Service credits: is the adjustment in the person's credit history? Its key makes a second one impossible."}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints

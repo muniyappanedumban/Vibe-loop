@@ -193,11 +193,6 @@ def left_list(db: Session) -> list[dict]:
         out.append({"userId": r.key, "steps": v.get("left") or [], "since": since, "ageHours": max(0, now - since) // HOUR if since else None, "tries": t, "lastTry": at, "nextTry": at + pause(t)})
     return sorted(out, key=lambda x: x["since"])
 
-def _user_themes(db: Session, uid: str):
-    from . import user_themes   # APPEAR-3: personal colours + published themes
-    user_themes.erase(db, uid)
-
-
 def _ask_votes(db: Session, uid: str):
     """Their votes leave, and each ask they voted on is counted again from the votes that are left (so 'top' isn't inflated)."""
     from .glow_asks import GlowAsk, GlowAskVote
