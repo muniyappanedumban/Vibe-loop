@@ -22,11 +22,11 @@ DAY = 86_400_000
 DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "dsarDueDays": 30,  # ENT-12: daily run + request due dates
             # India-only admin spec §08 (owner defaults): one place for professional-data retention. Each module reads its
             # window with days(db, key) instead of a constant; until that module ships, the admin page says so.
-            "leadFormsDays": 90, "tempGroupsDays": 30, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365,
+            "leadFormsDays": 90, "tempGroupsDays": 0, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365,
             "safetyAlertsDays": 0}      # no confirmed period: a lawyer gives it, before features.safetyRules or safetyWords goes ON
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
     "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
-    "tempGroupsDays": ("Temporary groups (after they close)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
+    "tempGroupsDays": ("Messages of wrapped-up groups (the app tells people the history stays readable)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
     "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Hiring (#396)", "GET /admin/hiring/jobs"),
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
 }
@@ -48,7 +48,9 @@ def _live(route: str) -> bool:
     return any(walk(app.routes))
 
 def policy(db: Session) -> dict:
-    r = db.get(M.KV, ("privacy", "retention")); return {**DEFAULTS, **((r.value if r else None) or {})}
+    r = db.get(M.KV, ("privacy", "retention")); v = (r.value if r else None) or {}; p = {**DEFAULTS, **v}
+    if not v.get("tempGroupsSet"): p["tempGroupsDays"] = 0      # the released version stored its 30 with every save, and deleted nothing: only what staff set since then counts
+    return p
 
 @router.get("/admin/privacy/users/{uid}/export")
 def staff_export(uid: str, reason: str = Query("", max_length=300), a: M.User = Depends(PRIV), _s=Depends(require_step_up("export")), db: Session = Depends(get_db)):
@@ -78,6 +80,7 @@ def put_policy(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)
         if not isinstance(v, int) or isinstance(v, bool) or not LIMITS[0] <= v <= LIMITS[1]: raise HTTPException(400, f"{k} is days, 0 (keep) to 3650")
         if 0 < v < 30: raise HTTPException(400, f"{k}: at least 30 days, or 0 to keep")
         p[k] = v
+        if k == "tempGroupsDays": p["tempGroupsSet"] = True
     db.merge(M.KV(ns="privacy", key="retention", value=p)); audit(db, a.handle, "retention.policy", str(b)); db.commit(); return p
 
 def _targets(db: Session, p: dict, now: int):

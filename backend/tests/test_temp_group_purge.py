@@ -17,6 +17,7 @@ def test_purge_after_window(client, riya, admin):
         client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "bye"}); client.post(f"/conv/{cid}/close", headers=riya)
     _age(old, 31); _age(fresh, 5)
     assert _msgs(old) > 0
+    assert client.put("/admin/retention/policy", headers=admin, json={"tempGroupsDays": 30}).json()["tempGroupsDays"] == 30
     dry = client.post("/admin/retention/run", headers=admin).json()
     assert dry["wouldDelete"]["tempGroups"] >= 1 and _msgs(old) > 0
     real = client.post("/admin/retention/run?dryRun=false", headers=admin).json()
@@ -24,3 +25,17 @@ def test_purge_after_window(client, riya, admin):
     assert _msgs(old) == 0 and _msgs(fresh) > 0
     db = SessionLocal(); assert db.get(M.Conv, old).state["_g"]["purgedAt"]; db.close()
     assert client.post("/admin/retention/run?dryRun=false", headers=admin).json()["deleted"]["tempGroups"] == 0   # idempotent
+
+def test_kept_until_staff_set_a_period_and_while_on_hold(client, riya, admin):
+    """People are told "The history stays readable", and the released version stored its 30 days without using it."""
+    from app.chat_privacy import HOLD_NS
+    cid, _ = group_conv(client, riya); client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "bye"}); client.post(f"/conv/{cid}/close", headers=riya); _age(cid, 400); n = _msgs(cid); assert n
+    purge = lambda: client.post("/admin/retention/run?dryRun=false", headers=admin).json()["deleted"]["tempGroups"]      # noqa: E731
+    assert purge() == 0 and _msgs(cid) == n                                                             # nothing saved
+    with SessionLocal() as db: db.merge(M.KV(ns="privacy", key="retention", value={"tempGroupsDays": 30, "scheduled": True})); db.commit()
+    assert purge() == 0 and _msgs(cid) == n                                                             # saved by the released version
+    client.put("/admin/retention/policy", headers=admin, json={"searchHistoryDays": 90}); assert purge() == 0      # another setting saved since
+    with SessionLocal() as db: db.merge(M.KV(ns=HOLD_NS, key=cid, value={"kind": "legal"})); db.commit()
+    client.put("/admin/retention/policy", headers=admin, json={"tempGroupsDays": 30}); assert purge() == 0 and _msgs(cid) == n
+    with SessionLocal() as db: db.delete(db.get(M.KV, (HOLD_NS, cid))); db.commit()
+    assert purge() == 1 and _msgs(cid) == 0
