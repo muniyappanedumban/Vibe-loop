@@ -1,7 +1,7 @@
 // Creator tools, part 3 (backend/app/routes_creator_tools.py, switch creatorTools, OFF): a planner, what works, a series as others see it,
 // and what one Drop says about itself. All from your own data, no AI.
 import { LANG_NAMES, t as $t, useConfig } from '../lib/config';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
@@ -73,7 +73,8 @@ export function CreatorLearn({ navigation }: any) {
 type Tags = { realVoice: boolean; series: { id: string; title: string } | null; mine: boolean };
 /** On a Drop's page: the series it belongs to, and whether its maker says the voice is theirs. The maker can change both. */
 export function DropTags({ id, navigation }: any) {
-  const on = useConfig(s => s.cfg.features.creatorTools === true); const { d } = useGet<Tags>(on ? `/posts/${encodeURIComponent(id)}/creator-tags` : null);
+  const on = useConfig(s => s.cfg.features.creatorTools === true); const { d, load } = useGet<Tags>(on ? `/posts/${encodeURIComponent(id)}/creator-tags` : null);
+  useEffect(() => navigation.addListener?.('focus', load), [navigation, load]);      // back from Series and voice
   if (!d || !(d.series || d.realVoice || d.mine)) return null;
   return <View style={[wrap, { alignItems: 'center', marginTop: 8, paddingHorizontal: S.xs }]}>
     {d.series ? <Chip icon="layers" label={d.series.title} onPress={() => navigation.navigate('SeriesView', { id: d.series!.id })} /> : null}
