@@ -1,13 +1,13 @@
 /* Small staff cards whose server had no buttons: reported secret cheers, the colour of the day, the product on a post, group calls, wallet credits, whose number it is. */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, ApprovalPending, useApi } from '../api';
 import { ask, sure } from '../Ask';
 import { Got, words } from './Figures';
 
 export function useRun(after: () => void = () => {}) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const run = async (f: () => Promise<string | void>) => { setBusy(true); setMsg(null); try { const t = await f(); if (t) setMsg({ ok: true, text: t }); after(); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(false); } };
+  const run = async (f: () => Promise<string | void>) => { setBusy(true); setMsg(null); try { const t = await f(); if (t) setMsg({ ok: true, text: t }); after(); } catch (e) { setMsg(e instanceof ApprovalPending ? { ok: true, text: 'Sent to a second person (Approvals). Nothing has changed yet.' } : { ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(false); } };
   return { busy, run, said: msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null };
 }
 export const why = async (q: string, least = 3) => { const t = (await ask(q))?.trim(); if (t === undefined) return null; if (t.length < least) throw new Error(`Give a reason (${least} characters or more).`); return t; };

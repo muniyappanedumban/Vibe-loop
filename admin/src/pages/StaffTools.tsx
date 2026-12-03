@@ -8,16 +8,15 @@ import { useRun, why, With } from './SmallCards';
 
 const num = (x: number) => x.toLocaleString('en-IN');
 const Rows = ({ of }: { of: [string, string][] }) => <>{of.map(([k, v]) => <div key={k} className="frow"><span className="grow">{k}</span><b>{v}</b></div>)}</>;
-const waits = (r: unknown) => !!(r as { approvalRequired?: boolean } | null)?.approvalRequired;
 const paiseOf = (v: string) => /^\d{1,7}(\.\d{1,2})?$/.test(v.trim()) ? Math.round(Number(v) * 100) : 0;
 
 /* ---- Refunds page ---- */
 export function RefundTools({ reload }: { reload: () => void }) {
   const { Card } = KIT; const { busy, run, said } = useRun(reload); const [days, setDays] = useState(''); const d = Number(days); const ok = Number.isInteger(d) && d >= 1 && d <= 180;
   return <Card title="Refund rules and status">{said}<div className="row" style={{ flexWrap: 'wrap' }}>
-    <button className="btn sm ghost" disabled={busy} onClick={() => run(async () => { await api('/admin/money/refunds/sync', { method: 'POST' }); return 'Asked the payment company about refunds on their way'; })}>Check refunds on their way</button>
-    <label className="small">People can ask for a refund for <input aria-label="Days to ask for a refund" inputMode="numeric" placeholder="7" style={{ width: 64 }} value={days} onChange={e => setDays(e.target.value)} /> days after paying</label>
-    <button className="btn sm" disabled={busy || !ok} onClick={() => run(async () => { await api('/admin/money/refund-requests/settings', { method: 'PUT', body: { windowDays: d } }); setDays(''); return `Saved: ${d} days`; })}>Save</button></div></Card>;
+    <With perm="refunds.write"><button className="btn sm ghost" disabled={busy} onClick={() => run(async () => { await api('/admin/money/refunds/sync', { method: 'POST' }); return 'Asked the payment company about refunds on their way'; })}>Check refunds on their way</button></With>
+    <With perm="finance.write"><label className="small">People can ask for a refund for <input aria-label="Days to ask for a refund" inputMode="numeric" placeholder="7" style={{ width: 64 }} value={days} onChange={e => setDays(e.target.value)} /> days after paying</label>
+    <button className="btn sm" disabled={busy || !ok} onClick={() => run(async () => { await api('/admin/money/refund-requests/settings', { method: 'PUT', body: { windowDays: d } }); setDays(''); return `Saved: ${d} days`; })}>Save</button></With></div></Card>;
 }
 
 /* ---- Creator earnings page ---- */
@@ -38,7 +37,7 @@ export function CreatorMoney() {
 }
 export function StoreAccess() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [f, setF] = useState({ productId: '', userId: '', reason: '' }); const ok = f.productId.trim() && f.userId.trim() && f.reason.trim().length >= 5;
-  const go = (revoked: boolean) => run(async () => { if (revoked && !await sure('Take away what this person bought? They are told the reason.')) return; const r = await api('/admin/store/access', { method: 'PUT', body: { productId: f.productId.trim(), userId: f.userId.trim(), reason: f.reason.trim(), revoked } }); return waits(r) ? 'A second person has to approve this (Approvals)' : revoked ? 'Taken away' : 'Given back'; });
+  const go = (revoked: boolean) => run(async () => { if (revoked && !await sure('Take away what this person bought? They are told the reason.')) return; await api('/admin/store/access', { method: 'PUT', body: { productId: f.productId.trim(), userId: f.userId.trim(), reason: f.reason.trim(), revoked } }); return revoked ? 'Taken away' : 'Given back'; });
   return <Card title="Access to something bought">{said}<div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Product number" placeholder="Product number" maxLength={39} value={f.productId} onChange={e => setF({ ...f, productId: e.target.value })} /><input aria-label="Buyer’s number" placeholder="Buyer’s number" maxLength={40} value={f.userId} onChange={e => setF({ ...f, userId: e.target.value })} />
     <input aria-label="Reason the buyer reads" placeholder="Reason (the buyer reads it)" style={{ flex: '1 1 230px' }} maxLength={300} value={f.reason} onChange={e => setF({ ...f, reason: e.target.value })} />
     <button className="btn sm danger" disabled={busy || !ok} onClick={() => go(true)}>Take away</button><button className="btn sm ghost" disabled={busy || !ok} onClick={() => go(false)}>Give back</button></div></Card>;
@@ -46,9 +45,10 @@ export function StoreAccess() {
 
 /* ---- Vibe Connect page ---- */
 type Conn = { global: { emergencyOff?: boolean; reason?: string }; routes: Record<string, { primary?: string; fallback?: string | null }>; capabilities: Record<string, string[]> };
+const USED = ['sms', 'email', 'payments'];      // what the server asks a choice for today (auth_otp.py, routes_money.py; it skips payu)
 export function ConnectRoutes({ o, reload }: { o: Conn; reload: () => void }) {
-  const { Card } = KIT; const { busy, run, said } = useRun(reload); const off = !!o.global.emergencyOff; const caps = Object.entries(o.capabilities).filter(([, p]) => p.length);
-  const stop = () => run(async () => { const reason = await why(off ? 'Why may outside services be used again?' : 'Why stop every outside service? Calls, messages and payments that need one stop working.', 5); if (!reason) return; await api('/admin/connect/emergency', { method: 'POST', body: { on: !off, reason } }); return off ? 'Running again' : 'Stopped'; });
+  const { Card } = KIT; const { busy, run, said } = useRun(reload); const off = !!o.global.emergencyOff; const caps = USED.map((c): [string, string[]] => [c, (o.capabilities[c] ?? []).filter(p => p !== 'payu')]).filter(([, p]) => p.length);
+  const stop = () => run(async () => { const reason = await why(off ? 'Why may outside services be used again?' : 'Why stop all outside services? Nobody gets a sign-in code and nobody can pay until it’s on again.', 5); if (!reason) return; await api('/admin/connect/emergency', { method: 'POST', body: { on: !off, reason } }); return off ? 'Running again' : 'Stopped'; });
   const put = (cap: string, primary: string, fallback: string | null) => run(async () => { const reason = await why('Why this change?'); if (!reason) return; await api('/admin/connect/routes', { method: 'PUT', body: { routes: { [cap]: { primary, fallback } }, reason } }); return 'Saved'; });
   return <Card title="Which service is used" extra={<button className={'btn sm ' + (off ? '' : 'danger')} disabled={busy} onClick={stop}>{off ? 'Use outside services again' : 'Stop all outside services'}</button>}>
     {said}{off ? <p className="small error" role="status">All outside services are stopped. {o.global.reason}</p> : null}
@@ -59,7 +59,8 @@ export function ConnectRoutes({ o, reload }: { o: Conn; reload: () => void }) {
 
 /* ---- Ads desk ---- */
 type Auction = { candidates: { campaignId: string; name: string; ecpm: number; rank: number; freqCapped: boolean; pacedOut: boolean; belowFloor: boolean; belowMinimum: boolean }[]; winner: { campaignId: string } | null };
-export function WhichAd() {
+export const WhichAd = () => <With perm="moderation.read"><AdCard /></With>;
+function AdCard() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState(''); const [r, setR] = useState<Auction | null>(null);
   const not = (c: Auction['candidates'][number]) => [c.freqCapped && 'seen often enough', c.pacedOut && 'today’s budget is spread out', c.belowFloor && 'below the lowest price', c.belowMinimum && 'bid too low'].filter(Boolean).join(', ');
   return <Card title="Which ad would this person see?"><p className="note">Nothing is shown or charged.</p>{said}<div className="row"><input aria-label="Person’s number" placeholder="Person’s number" maxLength={40} value={id} onChange={e => { setId(e.target.value); setR(null); }} />
@@ -79,13 +80,13 @@ export function FilterPerson() {
 }
 
 /* ---- Access page ---- */
-export const ShortIds = () => <With perm="config.write"><ShortIdCard /></With>;
+export const ShortIds = () => <With perm="users.read"><ShortIdCard /></With>;
 function ShortIdCard() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState('');
   const all = () => run(async () => { let n = 0; for (;;) { const r = await api<{ given: number; more: boolean }>('/admin/short-ids/backfill?batch=1000', { method: 'POST' }); n += r.given; if (!r.more || !r.given) return `${num(n)} people got an ID`; } });
   return <Card title="Short IDs">{said}<div className="row"><input aria-label="Short ID" placeholder="Short ID" maxLength={5} style={{ width: 120 }} value={id} onChange={e => setId(e.target.value)} />
     <button className="btn sm" disabled={busy || id.trim().length < 5} onClick={() => run(async () => { const u = await api<{ id: string; handle: string; name: string }>(`/admin/users/by-short-id/${encodeURIComponent(id.trim())}`); return `${u.handle} · ${u.name} · ${u.id}`; })}>Find the person</button>
-    <button className="btn sm ghost" disabled={busy} onClick={all}>Give an ID to everybody without one</button></div></Card>;
+    <With perm="users.write"><button className="btn sm ghost" disabled={busy} onClick={all}>Give an ID to everybody without one</button></With></div></Card>;
 }
 
 /* ---- Vitals page ---- */
@@ -104,5 +105,5 @@ function FixCard() {
   const set = (x: Partial<typeof f>) => { setF({ ...f, ...x }); setKey(crypto.randomUUID()); }; const n = Number(f.amount); const ok = f.id.trim() && Number.isInteger(n) && n !== 0 && f.reason.trim().length >= 5;      // one key per exact change: pressing again never corrects twice
   return <Card title="Correct a wallet entry"><p className="note">The old entry stays. A new one is added with the difference, for example -50.</p>{said}<div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Number of the entry" placeholder="Number of the entry" maxLength={40} value={f.id} onChange={e => set({ id: e.target.value })} />
     <input aria-label="Difference in credits" placeholder="Difference" style={{ width: 110 }} value={f.amount} onChange={e => set({ amount: e.target.value })} /><input aria-label="Reason" placeholder="Why" maxLength={300} value={f.reason} onChange={e => set({ reason: e.target.value })} />
-    <button className="btn sm" disabled={busy || !ok} onClick={() => run(async () => { const r = await api<{ balance?: number }>(`/admin/wallet/entries/${encodeURIComponent(f.id.trim())}/correct`, { method: 'POST', body: { amount: n, reason: f.reason.trim(), idemKey: key } }); set({ id: '', amount: '', reason: '' }); return waits(r) ? 'A second person has to approve this (Approvals)' : `Saved. They now have ${r.balance} credits.`; })}>Correct</button></div></Card>;
+    <button className="btn sm" disabled={busy || !ok} onClick={() => run(async () => { const r = await api<{ balance?: number }>(`/admin/wallet/entries/${encodeURIComponent(f.id.trim())}/correct`, { method: 'POST', body: { amount: n, reason: f.reason.trim(), idemKey: key } }); set({ id: '', amount: '', reason: '' }); return `Saved. They now have ${r.balance} credits.`; })}>Correct</button></div></Card>;
 }
