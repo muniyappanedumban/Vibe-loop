@@ -90,6 +90,8 @@ def my_org(db: Session, u: M.User, write: bool = False) -> tuple[A.Advertiser, d
             if u.id in org["members"]: return adv, org, org["members"][u.id]["role"]
     raise HTTPException(404, "You're not part of an organisation workspace — create a business account first")
 
+LEAVE_FIRST = "Leave your current workspace first: in the app, open Account mode, then Workspaces"
+
 def member_of(db: Session, uid: str) -> A.Advertiser | None:
     """The other business whose workspace this person is in. A seat left over from one they are no longer in doesn't count."""
     seat = _kv(db, "org_seat", uid); oid = (seat.value or {}).get("orgId") if seat else None
@@ -272,7 +274,7 @@ def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: 
         if db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == u.id)):      # my_org() always opens their own: they could neither see nor leave this one
             raise HTTPException(409, "You have your own business account, so you can't join another workspace with this account")
         seat = _kv(db, "org_seat", u.id)
-        if seat and (seat.value or {}).get("orgId") not in (None, oid): raise HTTPException(409, "Leave your current organisation first")
+        if seat and (seat.value or {}).get("orgId") not in (None, oid): raise HTTPException(409, LEAVE_FIRST)
         org = _org(db, oid)
         org["members"][u.id] = {"role": inv["role"], "department": inv.get("department"), "addedAt": M.now_ms(), "invitedBy": inv["by"]}
         _save(db, oid, org); _seat(db, u.id, oid, org["verification"].get("status") == "verified")
