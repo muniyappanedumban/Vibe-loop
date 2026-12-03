@@ -18,6 +18,7 @@ import { VIBEMOJI } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, TRIBES, LIVES, compact, followLabel } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { MoodSearch, ColourSearch } from '../components/MoodSearch';
+import { MineSearch } from '../components/MineSearch';
 import { ago } from '../lib/util';
 
 // (Direct messages live in the Chat module — src/chat/screens. The old Social-side message screens were removed to avoid duplicates.)
@@ -91,6 +92,7 @@ export function Search({ navigation, route }: any) {
       </Section> : null}
       {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" now trigger={sugg.map((x: any) => x.text).join('|')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
       {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Mo key={t} motionKey="glow.r72_discover_search_search_tabs_underline" trigger={tabHits[t] ?? 0}><Chip label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => { setTy(t); setTabHits(h => ({ ...h, [t]: (h[t] ?? 0) + 1 })); }} /></Mo>)}</View> : null}
+      <MineSearch q={q} navigation={navigation} />
       {k && v3?.restricted ? <Shake motionKey="glow.no_results" trigger={k}><Card style={{ marginTop: 10 }}><Text style={T.small}>No results for this search.</Text></Card></Shake> : null}
       {k && v3?.results?.length ? <Section title={$t("app.screens.Connect.best_matches", "Best matches")}>{shown(st.blocked, v3.results).map((x: any, ri: number) => <Rise motionKey="glow.search_results" index={ri} key={x.type + x.id}><Row icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => { if (v3.clickToken) call('POST', '/search/click', { token: v3.clickToken, pos: ri }).catch(() => {}); openV3(x); }} /></Rise>)}</Section> : null}
       {k && v3?.expandedWith?.length ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Connect.also_searched", "Also searched:")} {v3.expandedWith.join(', ')}</Text> : null}
