@@ -80,7 +80,12 @@ function useAdButton(ad: Ad | null, click: () => void) {
       await require('../chat/useChat').chat.refreshConvs(); if (same(mine)) nav.navigate('ChatRoom', { id: j.open });
     } catch (e: any) { if (same(mine)) setNote(e?.message || $t("app.components.Sponsored.did_not_open", "That didn't open. Try again.")); } finally { setBusy(false); }
   };
-  const press = () => {
+  const press = async () => {
+    if (b.does === 'group' && !sure) {
+      const mine = scope(), inIt = () => require('../chat/useChat').useChat.getState().convs.some((c: any) => c.id === b.id);
+      if (!inIt()) { setBusy(true); await require('../chat/useChat').chat.refreshConvs().catch(() => {}); setBusy(false); if (!same(mine)) return; }      // Glow may not have loaded the chats yet
+      if (inIt()) { click(); return nav.navigate('ChatRoom', { id: b.id }); }      // already a member
+    }
     if (b.does === 'group' && !sure) return setSure(true);      // joining shows your name to the members: asked first
     click(); setSure(false);
     if (b.does === 'chat') open(() => call('POST', `/ads/creatives/${encodeURIComponent(b.id)}/chat`));
