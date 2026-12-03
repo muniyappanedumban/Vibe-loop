@@ -17,6 +17,7 @@ test('the vault: strict switch, only while something hidden is shown, never in a
 test('going back to Hush never lands on the PIN page of a locked vault', () => {
   const v = (open: any, on = true) => ({ on, open, ids: ['cv_secret'] }); const room = { screen: 'ChatRoom', params: { id: 'cv_secret' } };
   assert.equal(spotHidden(v(null), room), true); assert.equal(spotHidden(v(null), { screen: 'HushVault' }), true);
+  assert.equal(spotHidden(v('decoy'), room), true); assert.equal(spotHidden({ ...v('decoy'), dec: ['cv_secret'] }, room), false);
   for (const [a, b] of [[v('real'), room], [v(null, false), room], [v(null), { screen: 'ChatRoom', params: { id: 'cv_other' } }], [v(null), undefined]] as const) assert.equal(spotHidden(a, b), false);
   assert.match(readFileSync('src/components/ModuleSwitch.tsx', 'utf8'), /!spotHidden\(vaultNow\(\), lastSpot\[m\], chatOfMessage\)/);
 });
