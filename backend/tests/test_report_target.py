@@ -93,3 +93,11 @@ CASES = [tapped_again_is_one_ticket, the_staffs_list_asks_few_questions, nothing
 def test_rule(client, case):
     from app.db import SessionLocal
     case(SessionLocal)
+
+def test_a_reported_comment_is_taken_away(client, admin, riya):
+    from app.db import SessionLocal
+    from tests.conftest import login
+    with SessionLocal() as db: db.add(M.Post(id="rc_p", author_id="u1", kind="thought", text="t", hue=1, mood="Happy", interest="Food")); db.flush(); db.add(M.Comment(id="rc_c", post_id="rc_p", by="u2", text="mean words")); db.commit()
+    h = login(client, "u3@demo.vibeloop.app"); seen = lambda: "mean words" in client.get("/posts/rc_p/comments", headers=h).text  # noqa: E731
+    r = client.post("/reports", headers=h, json={"target": "comment:rc_c", "reason": "Reported comment"}).json()["id"]; assert seen()
+    assert client.patch(f"/admin/reports/{r}", headers=admin, json={"status": "removed", "reasonCode": "R-HARASS"}).status_code == 200 and not seen()

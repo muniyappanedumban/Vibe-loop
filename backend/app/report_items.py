@@ -1,8 +1,8 @@
-"""What people write for others and no module reports itself: comments, Hood messages, briefs and the add-ons. Through Speak Up, so it lands in the staff queue that exists.
+"""What people write for others and no module reports itself: Hood messages, live comments, briefs and the add-ons. Through Speak Up, so it lands in the staff queue that exists.
 One target type, "item", with the id "<key>:<id>" (ITEMS below); the app's WithReport sends it. A question of the Ask Box is its own type: it can be anonymous.
 Who may report: anybody but the writer who may see it. What went to one person (a request, a card, a note) only that person, also after blocking the writer."""
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .addons import (routes_addons_b2 as B2, routes_addons_b3 as B3, routes_addons_b4 as B4, routes_addons_b5 as B5, routes_addons_b10 as B10, routes_addons_b11 as B11,
@@ -14,9 +14,6 @@ from .routes_speakup import register_target
 
 GONE = "Removed"
 
-def _comment(db, u, c):
-    from .routes_feed import comment_shown, viewable_post
-    viewable_post(db, c.post_id, u); comment_shown(db, c, u); return not c.held
 def _hood(db, u, m):
     ch = db.get(M.TownChannel, m.channel_id); return bool(ch) and db.get(M.TownMember, (ch.town_id, u.id)) is not None
 def _live(db, u, c):
@@ -37,7 +34,7 @@ def _open_brief(db, u, b): return b.status != "draft"
 # key: (what staff read, model, the writer's column, the columns with words or pictures, who may see it, the columns that are emptied instead of deleting the row)
 _D, _ALL = None, None
 ITEMS: dict = {
-    "comment": ("Comment", M.Comment, "by", "text media_url", _comment, _D), "hoodmsg": ("Hood message", M.TownMessage, "sender", "text", _hood, _D),
+    "hoodmsg": ("Hood message", M.TownMessage, "sender", "text", _hood, _D),
     "livecomment": ("Live comment", LiveComment, "user_id", "text", _live, _D),
     "brief": ("Brief", Brief, "owner_id", "title body", _open_brief, _D), "pitch": ("Application to a brief", Application, "creator_id", "pitch", of(Brief, "brief_id", "owner_id"), "pitch"),
     "entry": ("Challenge entry", B2.ChallengeEntry, "user_id", "text media_url", _ALL, _D), "duel": ("Hot Take", B2.Duel, "author_id", "statement side_a side_b", opens(B2.get_duel), _D),
@@ -91,7 +88,6 @@ def remove(db: Session, i: str) -> str | None:
     if it[5]: setattr(x, it[5], GONE)                # somebody else's request, list or points hang on the row
     elif k == "brief": x.status = "removed"
     else:
-        if k == "comment": db.execute(update(M.Comment).where(M.Comment.reply_to == x.id).values(reply_to=None))
         if k == "answer" and (q := db.get(B13.B13Question, x.question_id)) and q.best_answer_id == x.id: q.best_answer_id = None
         db.delete(x)
     return f"removed {i}"

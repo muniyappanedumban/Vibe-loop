@@ -165,7 +165,7 @@ import importlib as _il
 for _n in range(2, 18):  # add-on batches (models register on import)
     app.include_router(_il.import_module(f".addons.routes_addons_b{_n}", __package__).router)
 from .addons import addon_safety as _addon_safety  # noqa: F401,E402  R152: reports about add-ons go to the Speak Up queue
-from . import report_items as _report_items  # noqa: F401,E402  comments, Hood messages and the other add-ons
+from . import report_items as _report_items  # noqa: F401,E402  Hood messages, live comments and the other add-ons
 app.include_router(routes_security.router)
 from . import google_signin; app.include_router(google_signin.router)  # #357 Sign in with Google (off until Admin → Integrations → googleSignIn)
 app.include_router(routes_trust.router)
@@ -966,6 +966,7 @@ def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db:
     if not b.get("reasonCode") or not isinstance(b["reasonCode"], str) or len(b["reasonCode"]) > 20: raise HTTPException(400, "Reason code required (≤20 chars)")
     r.status, r.reason_code = b["status"], b["reasonCode"]
     if r.status == "removed" and (p := db.get(M.Post, r.target)): p.hidden = True
+    if r.status == "removed" and (cm := db.get(M.Comment, r.target.removeprefix("comment:"))): cm.held = True      # only its writer still sees it
     audit(db, a.handle, f"moderation.{r.status}", f"{r.id} {r.reason_code}"); db.commit(); return {"ok": True}
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):

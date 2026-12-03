@@ -29,12 +29,11 @@ def test_the_table_names_real_columns():
         assert len(k) <= 19 and {writer, *words.split(), *([emptied] if emptied else [])} <= set(m.__table__.columns.keys()), k
 
 
-def test_a_comment(client, admin, say):
-    put(M.Post(id="ri_p", author_id="u1", kind="thought", text="t", hue=1, mood="Happy", interest="Food"), M.Comment(id="ri_c", post_id="ri_p", by="u2", text="mean words"), M.Comment(id="ri_r", post_id="ri_p", by="u3", text="reply", reply_to="ri_c"))
-    assert say("u2", "comment:ri_c") == 404 and say("u3", "comment:nope") == 404 and say("u3", "nope:ri_c") == 404 and say("u3", "comment") == 404
-    r = say("u3", "comment:ri_c"); t = target(client, admin, r)
+def test_not_ones_own_and_nothing_that_is_not_there(client, admin, say):
+    put(B4.B4Gem(id="ri_o", user_id="u2", name="Cafe", area="Hebbal", category="food", why="mean words"))
+    assert say("u2", "gem:ri_o") == 404 and say("u3", "gem:nope") == 404 and say("u3", "nope:ri_o") == 404 and say("u3", "gem") == 404
+    r = say("u3", "gem:ri_o"); t = target(client, admin, r)
     assert "mean words" in t["label"] and t["userId"] == "u2" and "mean words" not in r.text
-    take_away(client, admin, r); assert get(M.Comment, "ri_c") is None and get(M.Comment, "ri_r").reply_to is None
 
 
 def test_a_hood_message_only_by_its_members(client, admin, say):
