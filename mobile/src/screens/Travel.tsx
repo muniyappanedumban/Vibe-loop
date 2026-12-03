@@ -14,7 +14,7 @@ import { Mine, Side, TravelItem, TravelView, far, mapLink, spread, streetLink, u
 
 export const ICON: Record<string, IconName> = { travelSights: 'camera', travelStays: 'home', travelFood: 'heart', travelWays: 'compass', travelHelp: 'shield' };
 export const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: '#0D795C', travelHelp: C.danger };
-const TextLink = ({ on, children, style, lines }: { on: () => void; children: React.ReactNode; style?: any; lines?: number }) => <Text onPress={on} {...linkKey(on)} accessibilityRole="link" style={style} numberOfLines={lines}>{children}</Text>;
+export const TextLink = ({ on, children, style, lines }: { on: () => void; children: React.ReactNode; style?: any; lines?: number }) => <Text onPress={on} {...linkKey(on)} accessibilityRole="link" style={style} numberOfLines={lines}>{children}</Text>;
 export const word = (k = '') => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
 
 /** On a post: one line that opens its place. */

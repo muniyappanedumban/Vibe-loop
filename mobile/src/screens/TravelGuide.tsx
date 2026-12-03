@@ -8,7 +8,7 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToa
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, TravelNote, far, isOpen } from '../lib/travel';
-import { ICON, Item, TINT, word } from './Travel';
+import { ICON, Item, TINT, TextLink, word } from './Travel';
 
 const until = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 export const Notes = ({ notes }: { notes: TravelNote[] }) => <>{notes.map(n => <Card key={n.id} style={{ marginBottom: 10, ...(n.sort === 'alert' ? { borderLeftWidth: 4, borderLeftColor: C.danger } : null) }}>
@@ -41,7 +41,7 @@ export function TravelGuide({ navigation, route }: any) {
       {items.length ? <Card style={{ marginTop: S.md }}>{items.map((i, n) => { const k = d.parts.find(p => p.key === part)?.key ?? partOf(i.kind); return <Item key={i.id} i={i} icon={ICON[k]} tint={TINT[k]} last={n === items.length - 1}
         extra={k === 'travelStays' ? <Chip label={picked(i) ? 'In the comparison' : 'Compare'} active={picked(i)} onPress={() => setCmp(picked(i) ? cmp.filter(x => x.id !== i.id) : [...cmp, i].slice(-4))} /> : undefined} />; })}</Card> : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.TravelGuide.nothing_found_here", "Nothing found here.")}</Text>}
       {d.next != null ? <Btn small kind="ghost" title={$t("app.screens.TravelGuide.show_more", "Show more")} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
-      <Text onPress={() => openLinkSafely('https://www.openstreetmap.org/copyright')} accessibilityRole="link" style={[T.small, { marginTop: S.lg }]}>{"\u00a9"} OpenStreetMap contributors</Text></> : null}
+      <TextLink on={() => openLinkSafely('https://www.openstreetmap.org/copyright')} style={[T.small, { marginTop: S.lg }]}>{"\u00a9"} OpenStreetMap contributors</TextLink></> : null}
   </Screen>{toast}</View>;
 }
 const OF: Record<string, string> = { hotel: 'travelStays', guest_house: 'travelStays', hostel: 'travelStays', restaurant: 'travelFood', cafe: 'travelFood', ferry_terminal: 'travelWays', bus_station: 'travelWays', station: 'travelWays', metro: 'travelWays',

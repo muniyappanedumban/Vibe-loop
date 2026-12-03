@@ -44,7 +44,7 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side
     {t.days.map((dy, n) => { const way = plus ? routeLink(dy.items) : null; return <View key={dy.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={T.h3}>{[dy.label, tripDay(t.starts, n)].filter(Boolean).join(', ')}</Text>
         {fixed ? null : <View style={{ flexDirection: 'row', gap: 6 }}><Btn small kind="ghost" title="+ Stop" onPress={() => setF({ dayId: dy.id, time: '', title: '', note: '', cost: '' })} />
-          {t.days.length > 1 ? <Btn small kind="ghost" title="" icon="trash" accessibilityLabel={`Remove ${dy.label}`} disabled={busy} onPress={() => patch({ op: 'removeDay', dayId: dy.id }, 'Day removed')} /> : null}</View>}</View>
+          {t.days.length > 1 ? <Btn small kind="ghost" title={$t("app.screens.Trips.remove_day", "Remove day")} disabled={busy} onPress={() => patch({ op: 'removeDay', dayId: dy.id }, 'Day removed')} /> : null}</View>}</View>
       {!dy.items.length ? <Text style={T.small}>{$t("app.screens.extras.B7.no_stops_yet", "No stops yet.")}</Text> : dy.items.map((it, k) => <View key={it.id}>
         <Row icon={it.done ? 'check' : 'pin'} title={`${it.time ? it.time + ' ' : ''}${it.title}`} sub={[it.note, plus && it.cost ? rupees(it.cost) : ''].filter(Boolean).join(', ') || undefined}
           onPress={fixed ? undefined : () => setF(f?.id === it.id ? null : { dayId: dy.id, id: it.id, time: it.time, title: it.title, note: it.note, cost: it.cost ? String(it.cost) : '' })}
