@@ -108,3 +108,13 @@ def test_send_requires_verified_kyc_and_config(client, admin, riya, providers):
     p = request_payout(client, riya).json(); approve(client, admin, p["id"])
     assert client.post(f"/admin/payouts/{p['id']}/send", json={"provider": "razorpayx"}, headers=admin).status_code == 409  # never send to unverified details
     client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin)
+
+
+def test_the_company_account_number_is_masked_and_kept(client, admin):
+    from app.db import SessionLocal
+    from app.routes_integrations import get_config
+    put = lambda n: client.put("/admin/integrations", headers=admin, json={"razorpayx": {"keyId": "rzp_test_x", "keySecret": "s", "accountNumber": n}})  # noqa: E731
+    assert put("2323230000004321").status_code == 200
+    shown = client.get("/admin/integrations", headers=admin).json()["razorpayx"]["accountNumber"]; assert shown == "••••4321"
+    assert put(shown).status_code == 200
+    with SessionLocal() as db: assert get_config(db, "razorpayx")["accountNumber"] == "2323230000004321"
