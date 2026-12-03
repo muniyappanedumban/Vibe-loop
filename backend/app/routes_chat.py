@@ -969,7 +969,7 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     return status_json(db, s, u)
 
 @router.get("/status")
-def list_status(limit: int = Query(100, ge=1), place: Literal["hush", "glow"] = "hush", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user), db: Session = Depends(get_db), place: Literal["hush", "glow"] = "hush"):
     """Last 24 h, newest first, ≤100. Visibility is resolved with two batched lookups (friend rows + blocks), not per status."""
     limit = min(limit, 100)
     fr = {f.user_id: f.close for f in db.scalars(select(M.Friend).where(M.Friend.friend_id == u.id))}  # author → am I close
