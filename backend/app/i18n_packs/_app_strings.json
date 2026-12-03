@@ -5369,5 +5369,8 @@
  "app.screens.Money2.change_file": "Change",
  "app.screens.Money2.uploading": "Uploading…",
  "app.screens.Money2.choose_file": "Choose the file buyers get",
- "app.screens.Money2.rights": "I own this file or may sell it"
+ "app.screens.Money2.rights": "I own this file or may sell it",
+ "app.components.BrainNodes.note": "Private note (only you can read it)",
+ "app.components.BrainNodes.open": "Open",
+ "app.components.BrainNodes.save": "Save note"
 }

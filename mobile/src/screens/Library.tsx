@@ -1,6 +1,6 @@
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Line, Text as SText, Path } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -8,6 +8,8 @@ import { Screen, Header, Card, Chip, Tag, Thumb, Section, Field, Row, SyntheticT
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
 import { topicsOf } from '../lib/brainMap';
+import { BrainNodes } from '../components/BrainNodes';
+import { realDna } from '../lib/brainNodes';
 import { loopScore } from '../lib/score';
 import { ago } from '../lib/util';
 
@@ -55,7 +57,7 @@ export function Library({ navigation }: any) {
   );
 }
 
-export function Memory() {
+export function Memory({ navigation }: any) {
   const st = useStore();
   const [edit, setEdit] = useState<string | null>(null);
   const [txt, setTxt] = useState('');
@@ -78,6 +80,7 @@ export function Memory() {
           </Svg>
         </LinearGradient> : (
           <Card><Text style={T.h3}>{$t("app.screens.Library.your_map_starts_with_a_loop", "Your map starts with a Loop")}</Text><Text style={T.small}>{$t("app.screens.Library.make_a_loop_and_its_topic_shows_here", "Make a Loop and its topic shows here.")}</Text></Card>)}
+        <BrainNodes loops={scored} navigation={navigation} />
         {scored.length ? <Section title={$t("app.screens.Library.loop_score_trend", "Loop Score trend")}>
           <Card>
             <Svg width="100%" height={90} viewBox="0 0 300 90">
@@ -104,8 +107,8 @@ export function Memory() {
             </Card>
           ))}
         </Section> : null}
-        <Section title={$t("app.screens.Library.content_dna", "Content DNA")}>
-          {st.loops.slice(0, 3).map(l => (
+        {st.loops.some(l => realDna(l.dna)) ? <Section title={$t("app.screens.Library.content_dna", "Content DNA")}>
+          {st.loops.filter(l => realDna(l.dna)).slice(0, 3).map(l => (
             <Card key={l.id} style={{ marginBottom: 10 }}>
               <Text style={T.h3} numberOfLines={1}>{l.title}</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
@@ -113,10 +116,10 @@ export function Memory() {
               </View>
             </Card>
           ))}
-        </Section>
+        </Section> : null}
         <Btn kind="ghost" icon="download" title={$t("app.screens.Library.export_graph_backup_json", "Export graph backup (JSON)")} style={{ marginTop: S.lg }} onPress={() => {
-          const data = JSON.stringify({ insights: st.insights, neverIdeas: st.neverIdeas, loops: st.loops.map(l => ({ id: l.id, title: l.title, dna: l.dna, score: loopScore(l) })) }, null, 2);
-          if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'vibeloop-memory.json'; a.click(); show('Backup downloaded'); } else show(`Backup ready (${data.length} bytes)`);
+          const data = JSON.stringify({ insights: st.insights, neverIdeas: st.neverIdeas, loops: st.loops.map(l => ({ id: l.id, title: l.title, dna: realDna(l.dna) ? l.dna : undefined, score: loopScore(l) })) }, null, 2);
+          if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'vibeloop-memory.json'; a.click(); show('Backup downloaded'); } else Share.share({ message: data }).catch(() => {});
         }} />
       </Screen>
       {toast}

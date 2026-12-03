@@ -76,6 +76,7 @@ def test_creator_tools_batch2(client, riya, monkeypatch):
     assert a in [x["postId"] for x in client.get("/me/festival-memory", headers=riya).json()["festivals"]["diwali"]]
     client.post(f"/posts/{a}/comments", headers=fan, json={"text": "love it"})
     assert "items" in client.get("/me/top-fans", headers=riya).json()
+    assert all(f["id"] and f["handle"] for f in client.get("/me/top-fans", headers=riya).json()["items"])   # the Brain Map opens a fan and keeps a note by id
     assert "items" in client.get("/me/collab-memory", headers=riya).json()
     assert 1 <= len(client.get("/me/next-experiments", headers=riya).json()["items"]) <= 3
 
