@@ -108,3 +108,31 @@ test('four phones: one ball for everybody, only one player may take it, and bad 
   const a = play(s[0], 'serve', 0.5), v = L.event(s[0], a)!, on = [1, 2, 3].map(i => L.apply(s[i], v)); assert.equal(on.filter(x => x.ball!.to === 0).length, 1); assert.equal(play(s[1], 'serve').ball, null, 'only the server serves');
   for (const bad of [[], [1], v.map((x, i) => (i === 7 ? 9 : x)), v.map((x, i) => (i === 9 ? 0 : x)), v.map(() => NaN)]) assert.equal(L.apply(s[2], bad), s[2]); assert.equal(L.at(s[1], [9, 1, 1, 1]), s[1]); assert.ok(v.length <= 64 && JSON.stringify({ n: 999, v }).length < 400);
 });
+
+// ---- a competition: the server's referee (backend/app/game_rules/volleyball_ref.py) reads what two honest phones send. volleyball_rallies.json is what
+// this test plays, and the server's test judges the same file; run with WRITE=1 after a rules change.
+import { readFileSync, writeFileSync } from 'node:fs';
+test('a whole match between two phones is the one the referee is tested with', () => {
+  const L = VB_LIVE, ph = [0, 1].map(i => ({ s: L.start(i === 0), n: 0 })), out: [number, number, number[]][] = [], late: [number, number, number, number[]][] = [], kinds = new Set<number>();
+  for (let k = 0, t = 0; k < 60 * 3600 && ph.some(p => p.s.winner == null); k++, t = k / 60) {
+    for (let q = late.length - 1; q >= 0; q--) if (late[q][0] <= t) { const [, j, n, v] = late.splice(q, 1)[0]; if (n > ph[j].n) { ph[j].n = n; ph[j].s = L.apply(ph[j].s, v); } }
+    ph.forEach((p, i) => { if (p.s.winner != null) return; const go = (d: number) => (Math.abs(d) > 0.012 ? Math.sign(d) : 0);
+      const did = (n: VB) => { const v = L.event(p.s, n); p.s = n; if (v) { p.n++; out.push([Math.round(t * 1000) + 40, i, v]); late.push([t + 0.08, 1 - i, p.n, v]); if (v.length > 5) kinds.add(v[5]); } };
+      const s = p.s, b = s.ball, q = ballAt(s), ours = b?.side === 0, run = ours && b.by === 1 && s.touches === 2, wall = b?.side === 1 && b.kind === 'set';
+      if (!b) { if (s.server === 0 && s.t - s.idleFrom > 0.5) did(play(s, 'serve', 0.5)); }
+      else if (ours && canTouch(s, 0) && Math.sin(p.n * 37.1 + i * 6) < 0.8 && !(run && s.t - b.t0 < 0.6)) did(play(s, s.touches >= 2 ? (q!.z > 1 && s.pl[0].y <= 0.66 && Math.sin(p.n * 11.3) < 0.7 ? 'spike' : 'tip') : s.touches ? 'set' : 'bump', s.pl[2].x + s.pl[3].x > 1 ? 0.12 : 0.88));
+      else if ((wall && Math.sin(p.n * 53.1 + i) > -0.3 && s.t - b.t0 > 0.45) || (run && s.t - b.t0 > 0.4 && s.pl[0].y < 0.66)) did(jump(s));
+      const tx = ours || wall ? b!.tx : 0.3, ty = ours ? Math.max(NET_Y + 0.05, b!.ty) : wall ? 0.55 : 0.78; did(step(p.s, 1 / 60, go(tx - p.s.pl[0].x), go(ty - p.s.pl[0].y)));
+      if (k % 12 === i) ph[1 - i].s = L.at(ph[1 - i].s, L.stand(p.s)); });
+  }
+  const file = new URL('../../backend/tests/volleyball_rallies.json', import.meta.url); if (process.env.WRITE) writeFileSync(file, JSON.stringify(out) + '\n');
+  console.log('referee match', ph[0].s.score, out.length, 'events, kinds', [...kinds].sort().join()); assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), out);
+  assert.notEqual(ph[0].s.winner, null); assert.notEqual(ph[0].s.winner, ph[1].s.winner); assert.deepEqual([...ph[1].s.score].reverse(), ph[0].s.score); assert.ok(Math.min(...ph[0].s.score) > 2 && kinds.size === 6);
+});
+test('a competition: a refused touch costs the rally, and silence costs it too', () => {
+  const L = VB_LIVE, s = play(L.start(true), 'serve', 0.5), n = L.lose(s); assert.deepEqual([n.score, n.ball, n.server], [[0, 1], null, 1]); assert.equal(L.event(s, n)!.length, 4);
+  assert.equal(L.claim(s), null); assert.equal(L.claim({ ...s, t: 5 }), null); const c = L.claim({ ...s, t: 10 })!; assert.deepEqual([c.g.score, c.v], [[1, 0], [1, 0, 0, -1, 1]]);
+  const o = L.apply(L.start(false), c.v); assert.deepEqual([o.score, o.server], [[0, 1], 1]); assert.match(o.msg, /too long/);
+  assert.equal(L.claim({ ...L.start(true), t: 60 }), null, 'my own serve'); assert.deepEqual(L.claim({ ...L.start(false), t: 17 })!.g.score, [1, 0]);
+  assert.equal(L.claim({ ...s, t: 60, ball: { ...s.ball!, tx: 1.04 } }), null, 'my ball is out: I give it up'); assert.ok(L.claim({ ...s, t: 60, ball: { ...s.ball!, by: 2, side: 0, tx: 1.04 } }), 'theirs is out: they do');
+});

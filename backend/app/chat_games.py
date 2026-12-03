@@ -76,8 +76,8 @@ def judged(game: str) -> bool: return game in RULES
 
 # Played live between two phones; in a competition every shot and point passes a referee first (game_play.tick).
 try:
-    from .game_rules import badminton_ref as _BR
-    REFEREES = {"badminton": _BR}
+    from .game_rules import badminton_ref as _BR, volleyball_ref as _VR
+    REFEREES = {"badminton": _BR, "volleyball": _VR}
 except ImportError: REFEREES = {}
 
 

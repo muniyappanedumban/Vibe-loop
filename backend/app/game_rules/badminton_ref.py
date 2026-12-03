@@ -41,7 +41,7 @@ def check(state: dict, by: str, n: int, v: list, now: int) -> dict:
         to = other
         if len(v) == 5:
             to = seat; quiet = (now - (sh["at"] if sh else r["at"][other])) / 1000
-            if not r["begun"][other] or (sh["by"] != seat or _netted(sh) if sh else r["srv"] == seat): raise Illegal("They don't have to answer")
+            if not r["begun"][other] or ((sh["by"] == seat) == _netted(sh) if sh else r["srv"] == seat): raise Illegal("They don't have to answer")
             if quiet <= (sh["t"] + LATE + 1 if sh else SERVE): raise Illegal("They still have time")
         elif not sh and r["srv"] != seat: raise Illegal("No rally is being played")
         s = list(r["score"]); s[to] += 1; a, b = s

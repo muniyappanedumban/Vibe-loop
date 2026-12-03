@@ -51,7 +51,7 @@ def tick(gid: str, b: TickIn, req: Request, u: M.User = Depends(current_user), d
 def _referee(db: Session, g: M.GameSession, u: M.User, m: dict) -> None:
     """A competition match: the event counts (and reaches the other phone) only when it can have happened. The same event sent again is passed on again."""
     n = m.get("n"); seen = (g.state or {}).get("ref") or {}
-    if isinstance(n, bool) or not isinstance(n, int): raise HTTPException(400, "Not a badminton event")
+    if isinstance(n, bool) or not isinstance(n, int): raise HTTPException(400, "Not an event of this game")
     if n < seen.get("n", 0): raise HTTPException(409, "That was already answered")
     if n == seen.get("n"):
         if seen.get("by") != u.id or seen.get("v") != m["v"]: raise HTTPException(409, "That was already answered")

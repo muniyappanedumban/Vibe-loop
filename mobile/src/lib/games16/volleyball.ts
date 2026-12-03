@@ -126,7 +126,7 @@ export function step(s0: VB, dt: number, move = 0, fwd = 0): VB {
   if (b.side === 0 && !s.four) {
     const mate = 1; const tgt = { x: b.tx, y: clamp(b.ty, NET_Y + 0.05, 0.98) };
     if (b.by !== mate) moveTo(s, mate, tgt.x, tgt.y, SPEED.mate, dt);
-    if (canTouch(s, mate) && (b.by === 0 || Math.hypot(p.x - s.pl[0].x, p.y - s.pl[0].y) > REACH)) {   // after your touch the next one is always theirs
+    if (canTouch(s, mate) && (!s.friend || s.t - b.t0 > 0.3) && (b.by === 0 || Math.hypot(p.x - s.pl[0].x, p.y - s.pl[0].y) > REACH)) {   // after your touch the next one is always theirs
       if (s.touches === 0) launch(s, mate, 'bump', s.pl[0].x, 0.62, p.z);
       else if (s.touches === 1) launch(s, mate, 'set', s.pl[0].x, 0.56, p.z);
       else launch(s, mate, 'tip', 0.5, 0.25, p.z);
@@ -192,19 +192,27 @@ export function vbEvent(a: VB, b: VB): number[] | null {
 }
 /** The other phone's event on my court: everything turned round, the flight starting now. Anything malformed changes nothing. */
 export function vbApply(s: VB, v: number[]): VB {
-  if ((v.length !== 4 && v.length !== 15) || !v.every(Number.isFinite)) return s;
+  if ((v.length !== 4 && v.length !== 5 && v.length !== 15) || !v.every(Number.isFinite)) return s;
   const flip = (w: number) => (w === 0 || w === 1 ? ((1 - w) as Who) : null); const server = flip(v[2]); if (server == null) return s;
   const n: VB = { ...s, score: [v[1], v[0]], server, winner: flip(v[3]), ball: null, touches: 0 };
-  if (v.length === 4) n.jump = [-9, -9, -9, -9];
-  if (v.length === 4) return { ...n, pl: HOME.map(p => ({ ...p })) as VB['pl'], idleFrom: s.t, msg: n.winner === 0 ? 'You win the match!' : 'Your point.' };
+  if (v.length < 15) n.jump = [-9, -9, -9, -9];
+  if (v.length < 15) return { ...n, pl: HOME.map(p => ({ ...p })) as VB['pl'], idleFrom: s.t, msg: n.winner === 0 ? 'You win the match!' : n.winner === 1 ? 'They win the match.' : v.length === 5 ? 'You took too long. Their point.' : 'Your point.' };
   const kind = KINDS[v[5]], side = flip(v[7]); const [x0, y0, tx, ty, T, h, z0] = v.slice(8).map(x => x / 1000);
   if (!kind || side == null || (v[6] !== 0 && v[6] !== 1) || T < 0.3 || T > 3) return s;
   const b: Ball = { x0: 1 - x0, y0: 1 - y0, tx: 1 - tx, ty: 1 - ty, t0: s.t, T, h, z0, side, by: v[6] + 2, kind };
   const pl = s.pl.map(p => ({ ...p })) as VB['pl']; pl[b.by] = { x: b.x0, y: b.y0 };
   return { ...n, pl, touches: v[4], ball: { ...b, dead: doomed(b) }, last: kind, msg: kind === 'block' ? 'They blocked it.' : '' };
 }
+/** The referee of a competition (backend/app/game_rules/volleyball_ref.py) refused my touch: I lose the rally. */
+export const vbLose = (s0: VB): VB => { const s = { ...s0 }; if (s.winner == null) point(s, 1, 'That touch didn’t count.'); return s; };
+/** A competition: they went silent in the middle of the match, so I ask the referee for the rally. Null: they still have time, or it is up to me. */
+export function vbClaim(s0: VB): { g: VB; v: number[] } | null {
+  const b = s0.ball, owes = b ? (doomed(b) ? sideOf(b.by) : b.side) : s0.server; if (s0.winner != null || owes !== 1 || s0.t - (b ? b.t0 + b.T + 8 : s0.idleFrom + 16) <= 0) return null;
+  const g = { ...s0 }; point(g, 0, 'They didn’t answer.'); return { g, v: [...g.score, g.server, g.winner ?? -1, 1] };
+}
 /** For useLiveGame. */
 export const VB_LIVE = {
+  lose: vbLose, claim: vbClaim,
   start: (iServe: boolean): VB => ({ ...vbNew(), friend: true, server: iServe ? 0 : 1, msg: iServe ? 'Your serve.' : 'They serve.' }), event: vbEvent, apply: vbApply,
   stand: (s: VB) => [...[s.pl[0].x, s.pl[0].y, s.pl[1].x, s.pl[1].y].map(th), aloft(s, 0) ? th(s.t - s.jump[0]) : -1],   // the last: how long I have been in the air
   at: (s: VB, p: number[]): VB => (p.length === 5 ? { ...s, jump: [s.jump[0], s.jump[1], p[4] < 0 ? -9 : s.t - p[4] / 1000, -9], pl: [s.pl[0], s.pl[1], { x: 1 - p[0] / 1000, y: 1 - p[1] / 1000 }, { x: 1 - p[2] / 1000, y: 1 - p[3] / 1000 }] } : s),

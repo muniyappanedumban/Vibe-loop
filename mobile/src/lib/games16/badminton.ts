@@ -231,7 +231,7 @@ export function badApply(s: Bad, v: number[]): Bad {
 export const badLose = (s0: Bad): Bad => { const s = copy(s0); if (s.winner == null) point(s, 1, 'That shot didn’t count.'); return s; };
 /** A competition: they went silent in the middle of the match, so I ask the referee for the rally. Null: they still have time. */
 export function badClaim(s0: Bad): { g: Bad; v: number[] } | null {
-  const f = s0.sh; if (s0.winner != null || !(f ? f.by === 0 && s0.t - f.t0 > f.T + 8 : s0.server === 1 && s0.t - (s0.idleFrom ?? 0) > 16)) return null;
+  const f = s0.sh; if (s0.winner != null || !(f ? (f.by === 0) !== netZ(f) < NET_H && s0.t - f.t0 > f.T + 8 : s0.server === 1 && s0.t - (s0.idleFrom ?? 0) > 16)) return null;
   const g = copy(s0); point(g, 0, 'They didn’t answer.'); return { g, v: [...g.score, g.server, g.winner ?? -1, 1] };
 }
 /** For useLiveGame. */
