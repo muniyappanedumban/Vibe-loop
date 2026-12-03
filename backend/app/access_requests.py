@@ -11,8 +11,9 @@ from sqlalchemy import BigInteger, ForeignKey, Index, String, select, text, tupl
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
-from .access import ADM, ADULT_ONLY, AccessGrant, may_give
+from .access import ADULT_ONLY, AccessGrant, may_give
 from .db import Base, get_db
+from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
 from .trust_models import DOC_KINDS, NEVER_NEEDED, TrustDoc, TrustSeal
@@ -39,7 +40,7 @@ def _on(db: Session, u: M.User):
     if not (feature(db, u, "access_v2") and feature(db, u, "accessRequests")): raise HTTPException(404, "Not found")
 
 def asker(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.User: _on(db, u); return u
-def staff(a: M.User = Depends(ADM), db: Session = Depends(get_db)) -> M.User: _on(db, a); return a
+def staff(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)) -> M.User: _on(db, a); return a
 
 def _known(feature: str) -> str:
     from .entitlements import keys
