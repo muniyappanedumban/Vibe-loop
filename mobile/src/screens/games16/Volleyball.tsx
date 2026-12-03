@@ -127,5 +127,5 @@ export function GameVolleyball({ route, navigation }: any = {}) {
 
 /** Words in so many lines of about the same length. */
 const inLines = (t: string, n: number) => { const i = n < 2 ? -1 : t.indexOf(' ', t.length / 2); return i < 0 ? [t] : [t.slice(0, i), t.slice(i + 1)]; };
-const pad = { width: 58, height: 52, borderRadius: 14, borderWidth: 1, borderColor: '#D9D3C4', backgroundColor: '#FFFFFF', alignItems: 'center' as const, justifyContent: 'center' as const };
+const pad = { flex: 1, maxWidth: 58, height: 52, borderRadius: 14, borderWidth: 1, borderColor: '#D9D3C4', backgroundColor: '#FFFFFF', alignItems: 'center' as const, justifyContent: 'center' as const };
 const padT = { fontSize: 22, fontWeight: '800' as const, color: '#22201C' };
