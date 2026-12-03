@@ -1,6 +1,6 @@
 // Badminton and Volleyball on two phones: both always agree on the score, whatever the delay, and the match ends the same way on both.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { badNew, badEvent, badApply, hit, step, reach, type Bad, type Shot } from '../src/lib/games16/badminton';
+import { BAD_LIVE, badNew, badEvent, badApply, hit, step, reach, type Bad, type Shot } from '../src/lib/games16/badminton';
 function match(delay: number, lazy: number) {
   const S: Bad[] = [0, 1].map(i => ({ ...badNew(), friend: true, server: i as 0 | 1 })); const mail: { to: number; at: number; v: number[] }[] = []; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let t = 0; const put = (i: number, n: Bad) => { const ev = badEvent(S[i], n); S[i] = n; if (ev) mail.push({ to: 1 - i, at: t + delay, v: ev }); };
@@ -33,3 +33,16 @@ for (const delay of [0, 0.15, 0.6]) test(`volleyball: both phones agree with a d
   const [a, b] = volley(delay, 0.95); assert.ok(a.winner != null, `not finished: ${a.score}`); assert.deepEqual(a.score, [...b.score].reverse()); assert.equal(a.winner, 1 - b.winner!); assert.ok(Math.max(...a.score) >= 15);
 });
 test('volleyball: a malformed message changes nothing', () => { const s = vbNew(); for (const v of [[], [0, 0, 5, -1], Array(15).fill(9), Array(15).fill(NaN)]) assert.equal(vbApply(s, v), s); });
+
+test('badminton: lost messages and a phone restarting in the middle change nothing', () => {
+  type Talk = { n: number; held: { n: number; v: number[] } | null }; const S: Bad[] = [BAD_LIVE.start(true), BAD_LIVE.start(false)]; const T: Talk[] = [{ n: 0, held: null }, { n: 0, held: null }]; const saved = ['', '']; let restarts = 0;
+  const mail: { to: number; at: number; m: { n: number; v: number[] } }[] = []; let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let t = 0;
+  const post = (i: number) => { if (rnd() > 0.3) mail.push({ to: 1 - i, at: t + 0.1, m: T[i].held! }); }; const keep = (i: number) => { saved[i] = JSON.stringify({ t: T[i], s: S[i] }); };
+  const put = (i: number, n: Bad) => { const ev = badEvent(S[i], n); S[i] = n; if (ev) { const k = T[i].n + 1; T[i] = { n: k, held: { n: k, v: ev } }; post(i); keep(i); } };
+  for (let k = 0; k < 60 * 6000 && (S[0].winner == null || S[1].winner == null); k++) { t = k / 60;
+    while (mail.length && mail[0].at <= t) { const { to, m } = mail.shift()!; if (m.n > T[to].n) { T[to] = { n: m.n, held: null }; S[to] = badApply(S[to], m.v); keep(to); } }
+    if (k % 60 === 0) for (const i of [0, 1]) if (T[i].held) post(i);
+    if (k % 997 === 0 && k) { const i = restarts++ % 2; if (saved[i]) { const o = JSON.parse(saved[i]); T[i] = o.t; S[i] = o.s; } }
+    for (const i of [0, 1]) { const s = S[i]; if ((!s.sh && s.server === 0) || (reach(s, 0) && rnd() > 0.9)) put(i, hit(s, 'clear', rnd())); put(i, step(S[i], 1 / 60)); } }
+  assert.ok(restarts > 2); assert.ok(S[0].winner != null, `not finished: ${S[0].score} ${S[1].score}`); assert.deepEqual(S[0].score, [...S[1].score].reverse());
+});
