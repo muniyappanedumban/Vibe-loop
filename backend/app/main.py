@@ -76,6 +76,7 @@ def start_loops(stop):
             try:
                 with SessionLocal() as db: SJ.run_once(db)
             except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+    from .studio_ffmpeg import install as _ffi; _ffi()     # R142: the FFmpeg engine when STUDIO_FFMPEG points at the binary
     jobs.start("studiojobs", _studio_loop, stop, leader=False)
     def _adloc_loop(stop):
         from .db import SessionLocal

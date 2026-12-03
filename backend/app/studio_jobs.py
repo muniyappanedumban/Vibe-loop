@@ -25,7 +25,7 @@ router = APIRouter(tags=["studio"])
 NS = "studiojob"
 MAX_SEC, MAX_TRIES = 2 * 3600, 3
 QUALITIES = ("480p", "720p", "1080p", "2k", "4k")
-VIDEO_FORMATS, AUDIO_FORMATS, BITRATES = ("mp4", "webm", "mov"), ("mp3", "aac", "wav", "ogg"), (128, 192, 320)
+VIDEO_FORMATS, AUDIO_FORMATS, BITRATES = ("mp4", "webm", "mov"), ("mp3", "aac", "wav", "ogg"), (128, 192, 320)   # what a job may ask; studio_ffmpeg.can_make narrows it to what the engine makes
 TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import")
 DEFAULT = {t: {"on": True, "glow": True, "hush": False, "maxQuality": "4k", "perDay": 20} for t in TOOLS}
 
@@ -86,6 +86,9 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
         if b.format not in VIDEO_FORMATS: raise HTTPException(400, f"Format: {', '.join(VIDEO_FORMATS)}")
         from .entitlements import export_allowed
         if (why := export_allowed(db, u, b.quality)): raise HTTPException(402, why)      # R135 §5: paid HD, told before anything is made
+    from .studio_ffmpeg import can_make      # R142: a format the installed FFmpeg can't make is refused now, never failed later
+    if b.type in ("export", "cut_video") and not can_make(b.format or "mp4", "video"): raise HTTPException(400, "This format can't be made yet")
+    if b.type in ("convert_audio", "cut_audio") and b.format and not can_make(b.format, "audio"): raise HTTPException(400, "This audio format can't be made yet")
     if b.type in ("convert_audio", "cut_audio", "tts"):
         if b.format and b.format not in AUDIO_FORMATS: raise HTTPException(400, f"Audio format: {', '.join(AUDIO_FORMATS)}")
         if b.bitrate and b.bitrate not in BITRATES: raise HTTPException(400, "Audio quality: 128, 192 or 320 kbps")

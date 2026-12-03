@@ -134,7 +134,8 @@ def test_what_was_made_stays_readable(client, riya):
 # ---- complete: whoever starts a program or an outside AI call has a row ----
 KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
          "media_privacy.py": "never stopped: location data", "routes_uploads.py": "never stopped: reads a file's length",
-         "magic_filters.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks",          # R114 port: on the tip since the branch
+         "magic_filters.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks",
+         "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters"}
 def test_every_file_that_runs_a_program_is_known():
     app = pathlib.Path(A.__file__).parent; found = set()
