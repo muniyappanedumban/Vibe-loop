@@ -257,6 +257,22 @@ def is_member(db: Session, member_id: str, creator_id: str) -> bool:
                                                    E.Membership.status.in_(("active", "cancelled")), E.Membership.renews_at > M.now_ms())) is not None
 
 
+def _one_at_a_time(db: Session, o: M.Order) -> None:
+    """Two payments, or a payment and a refund, for the same membership take turns (the order is locked before this, everywhere)."""
+    from sqlalchemy import text
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"membership:{o.user_id}:{o.ref_id}"})
+
+def on_membership_back(db: Session, o: M.Order) -> None:
+    """The whole payment went back (refund or lost dispute): the membership lasts as long as the payments that are left, 30 days each."""
+    if o.kind != "membership": return
+    _one_at_a_time(db, o); db.flush(); now = M.now_ms(); end = 0
+    for at in db.scalars(select(M.Order.paid_at).where(M.Order.user_id == o.user_id, M.Order.kind == "membership", M.Order.ref_id == o.ref_id, M.Order.status == "paid", M.Order.paid_at != None).order_by(M.Order.paid_at)):  # noqa: E711
+        end = max(end, at) + PERIOD
+    for m in db.scalars(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id, E.Membership.status.in_(("active", "cancelled"))).execution_options(populate_existing=True)):
+        m.renews_at = min(m.renews_at, max(end, now))
+        if m.renews_at <= now: m.status = "expired"
+
+
 # ---------- webhook hook ----------
 def on_earn_paid(db: Session, o: M.Order):
     """Called from mark_paid after the ledger booking. Idempotent per order."""
@@ -270,15 +286,17 @@ def on_earn_paid(db: Session, o: M.Order):
         db.add(M.Notice(user_id=o.creator_id, kind="gift", title=f"{sender.handle if sender else 'Someone'} sent you {item.name if item else 'a gift'}",
                         body=g.message, route="Earnings", params={"giftId": o.ref_id, "animation": item.animation if item else "pop"}))
     elif o.kind == "membership":
+        _one_at_a_time(db, o)
         if db.scalar(select(E.Membership.id).where(E.Membership.order_id == o.id)): return
-        cur = db.scalar(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id).order_by(E.Membership.at.desc()))
+        cur = db.scalar(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id).order_by(E.Membership.at.desc()).limit(1).execution_options(populate_existing=True))
         now = o.paid_at or M.now_ms()
-        if cur and cur.status in ("active", "cancelled") and cur.renews_at > now:
+        more = bool(cur and cur.status in ("active", "cancelled") and cur.renews_at > now)
+        if more:
             cur.renews_at += PERIOD; cur.status = "active"; cur.order_id = o.id
         else:
             db.add(E.Membership(tier_id=o.ref_id, creator_id=o.creator_id, member_id=o.user_id, renews_at=now + PERIOD, order_id=o.id))
         member = db.get(M.User, o.user_id)
-        db.add(M.Notice(user_id=o.creator_id, kind="earning", title=f"{member.handle if member else 'Someone'} joined your membership", route="Earnings"))
+        db.add(M.Notice(user_id=o.creator_id, kind="earning", title=f"{member.handle if member else 'Someone'} {'renewed' if more else 'joined'} your membership", route="Earnings"))
 
 
 # ---------- history ----------

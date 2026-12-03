@@ -104,6 +104,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             alert(db, o, "a refund completed on an order that was already charged back; the money may have gone back twice")
         if refunded_sum(db, o.id) >= o.amount and o.status == "paid":   # a chargeback stays a chargeback
             o.status = "refunded"
+            from .routes_earn import on_membership_back; on_membership_back(db, o)
             if o.kind == "subscription":
                 for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
         if o.kind == "service":
