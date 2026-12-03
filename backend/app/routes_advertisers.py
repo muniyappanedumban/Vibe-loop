@@ -815,10 +815,12 @@ class RefundIn(BaseModel):
 @router.post("/admin/campaigns/{cid}/refund")
 def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Return spend to the advertiser's wallet (e.g. invalid traffic). Reverses the recognised ad revenue."""
-    c = db.get(A.Campaign, cid)
+    c = db.get(A.Campaign, cid, with_for_update=True, populate_existing=True)      # two refunds at once can't pass what was spent
     if not c: raise HTTPException(404, "Campaign not found")
     already = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == cid, A.AdWalletEntry.kind == "refund")) or 0)
     if b.amount > c.spent - already: raise HTTPException(400, f"Refund exceeds what was spent (refundable ₹{(c.spent - already) / 100:g})")
+    from . import makerchecker as MC      # as refund.create: the limit is on all refunds of this campaign with this one, so splitting it doesn't help
+    if (g := MC.gate(db, a, "refund", "ads.refund", {**b.model_dump(), "cid": cid}, already + b.amount, f"₹{b.amount / 100:g} back for campaign {cid}: {b.reason}")): return g
     e = wallet_add(db, c.advertiser_id, "refund", b.amount, idem=f"adrefund:{b.idempotencyKey}", campaign_id=cid, note=b.reason)
     if not e: return {"duplicate": True}
     from . import ledger as L
@@ -827,6 +829,11 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     _AN.refunded(db, c, b.amount)
     audit(db, a.handle, "campaign.refund", f"{cid} {b.amount} {b.reason}"); db.commit()
     return {"refunded": b.amount, "wallet": wallet(db, c.advertiser_id)}
+
+def _register_refund():
+    from . import makerchecker as MC
+    MC.register("ads.refund")(lambda db, p, ap: refund_campaign(p["cid"], RefundIn(**{k: v for k, v in p.items() if k != "cid"}), ap, db))
+_register_refund()
 
 @router.get("/admin/advertisers/{aid}/invoice")
 def invoice(aid: str, month: str | None = Query(None, max_length=7), a: M.User = Depends(FIN), db: Session = Depends(get_db)):

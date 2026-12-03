@@ -38,6 +38,8 @@ def test_reset_scopes(client, admin, riya):
 
 def test_mood_discovery(client, admin, riya):
     assert client.get("/discovery/moods", headers=riya).status_code == 403
+    names = lambda: [m["key"] for m in client.get("/app-config").json()["moods"]]      # AD7: the moods a Drop can get, with discovery off too  # noqa: E731
+    assert names() == ["Happy", "Funny", "Inspiring", "Relaxing", "Emotional"]
     _cfg(client, admin, moodDiscovery=True)
     ms = client.get("/discovery/moods", headers=riya).json(); assert ms[0]["key"] == "Happy" and len(ms) == 5
     v = login(client, "u5@demo.vibeloop.app")
@@ -48,7 +50,7 @@ def test_mood_discovery(client, admin, riya):
     bad = {"mood": {"moods": [{"key": "A", "weight": 5}, {"key": "a", "weight": 1}]}}
     assert client.put("/admin/glow/discovery", json=bad, headers=admin).status_code == 400
     client.put("/admin/glow/discovery", json={"mood": {"moods": [{"key": "Chai", "emoji": "☕", "weight": 90}, {"key": "Funny", "weight": 10, "on": False}]}}, headers=admin)
-    assert [m["key"] for m in client.get("/discovery/moods", headers=riya).json()] == ["Chai"]
+    assert [m["key"] for m in client.get("/discovery/moods", headers=riya).json()] == ["Chai"] == names()
     assert client.get("/discovery/mood?key=Funny", headers=v).status_code == 404
 
 def test_focus_viewing_panels(client, admin, riya):

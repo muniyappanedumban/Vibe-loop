@@ -91,6 +91,7 @@ def start_loops(stop):
             except Exception: import logging; logging.getLogger("vibeloop").exception("ad location sweep")
     jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
+    from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -1014,7 +1015,12 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
             if key in MC.FEE_SWITCHES and (g := MC.gate(db, a, "fee", "kill.switch", {"key": key, "value": value}, 0, f"resume {key}")): return g
             # …and owner decision 50: taking ANY stop off is the owner or two people, also while maker-checker is off. Stopping never waits.
             if (g := MC.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
-    db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
+    db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit()
+    if ns == "emoji":
+        from .cache import cache
+        from .vibemoji_art import HIDDEN
+        cache.delete(HIDDEN)
+    return {"ok": True}
 def _kill_off(db: Session, p: dict, ap: M.User):
     db.merge(M.KV(ns="kill", key=p["key"], value={"on": False})); audit(db, ap.handle, "kill.set", f"{p['key']}=off (second person)"); db.commit(); return {"ok": True}
 from . import makerchecker as _MCk0; _MCk0.register("kill.off")(_kill_off)
@@ -1086,6 +1092,9 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import moods; app.include_router(moods.router)  # Mood settings, staff page
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
+from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes for plans (OFF)
+from . import costs as _costs; app.include_router(_costs.router)  # E/099 what VibeLoop itself costs
+from . import module_stats as _mst; app.include_router(_mst.router)  # item 34: use of each part of the app
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
@@ -1243,6 +1252,9 @@ from . import job_board; app.include_router(job_board.router); app.include_route
 from . import credits; app.include_router(credits.router)  # R90 credits wallet: points only, never money (features.credits, OFF; vibeloop8)
 from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4/HD5: Hood rules re-accept, events + RSVP, reputation (features.hoodPlus OFF; vibeloop8)
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
+from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
+from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
+from . import vibemoji_art; app.include_router(vibemoji_art.router)  # V4: pictures for VibeMoji (off)
 from . import legal_settings; app.include_router(legal_settings.router)  # R111a legal.businessName (one admin setting for the registered business name; vibeloop3)
 from . import trust as _trust; app.include_router(_trust.router)  # R123 Trust & Seals server (features.trust, OFF; design .coord/R123_DESIGN_vibeloop8.md)
 from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow

@@ -38,6 +38,8 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     U("/admin/rights/settings", {"strikeLimit": 20}); U("/admin/promotions/settings", {"nonSkippable": True}); P("/admin/promotions/kill"); P("/admin/promotions/unkill"); U("/admin/gst/settings", {"enabled": False})
     with SessionLocal() as db: x = A.Advertiser(owner_id="u3", business_name="B", email="a@b.co", category="food", status="verified"); db.add(x); db.commit(); aid = x.id
     U(f"/admin/advertisers/{aid}/credit", {"creditLimit": 1000, "reason": "test"})
+    with SessionLocal() as db: x = A.Campaign(advertiser_id=aid, name="Gate", budget=1000, start_at=1, end_at=2, spent=500); db.add(x); db.commit(); cmp = x.id
+    P(f"/admin/campaigns/{cmp}/refund", {"amount": 100, "reason": "test", "idempotencyKey": "gate-calls-ad"})
     from app import disputes as D
     od = _order(amount=10000); _pay(od)
     with SessionLocal() as db: i = D.open_dispute(db, "razorpay", "gate_1", od, 100, "", "t")["id"]; cid = D._creator(db, D._get(db, i).value); db.commit()
@@ -63,6 +65,8 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True,
                                                             "prices": {c: v + 100 for c, v in p["prices"].items()} if p is p0 else p["prices"]} for p in ps])
     client.put(f"/admin/money/plans/{p0['id']}/meta", headers=admin, json={"trialDays": 9})
+    from app.models import now_ms
+    assert client.post("/admin/money/coupons", headers=admin, json={"code": "GATE1", "percent": 5, "startAt": now_ms(), "endAt": now_ms() + 86_400_000, "reason": "gate calls"}).status_code == 202   # always a second person
     from tests.test_admin_roles import as_role
     code = "jobs.individual_job_posting"; two = as_role(client, "finance_approver")
     client.put("/admin/prices/ranges/pro.consultation", json={"min": 50000, "max": 100000, "note": "gate calls"}, headers=admin)

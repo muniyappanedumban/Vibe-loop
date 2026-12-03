@@ -26,7 +26,8 @@ def _once(db: Session, key: str) -> bool:
 
 def paused_for_money(db: Session, c) -> None:
     if _once(db, f"paused:{c.id}"):
-        _send(db, c.advertiser_id, "Campaign paused: add money", f"“{c.name}” couldn't start: the wallet (or your monthly spend limit) doesn't cover ₹{c.budget / 100:g}. Top up, then resume it.")
+        from .notice_words import say
+        _send(db, c.advertiser_id, *say(db, "ads.paused", campaign=c.name, amount=f"₹{c.budget / 100:g}"))
 
 
 def resumed(db: Session, c) -> None:

@@ -43,6 +43,8 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   schedules: 'App Control',
   discovery: 'Glow',
   moods: 'Hush',
+  compare: 'Glow',
+  mktplans: 'Reach & Brands',
   workdesk: 'Work & Leads',
   trustdesk: 'Users & Orgs',
   professioncerts: 'Users & Orgs',
@@ -51,6 +53,11 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   safetyrules: 'Security & Staff',
   callsdesk: 'App Control',
   festivals: 'App Control',
+  noticewords: 'Notifications',
+  aimodels: 'App Control',
+  coupons: 'Pricing & Finance',
+  personbilling: 'Pricing & Finance',
+  settingshealth: 'App Control',
   publicwebsite: 'Websites',
   safetydesk: 'Security & Staff',
   studioadmin: 'Design Studio',
@@ -162,7 +169,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
 export const HELP: Record<string, string> = {  // one page per line
   dashboard: 'Live overview: open reports, cashouts, privacy requests and health at a glance.',
   health: 'Server, database and queue health. Check here first when something feels slow.',
-  costs: 'What the platform costs to run, by service.',
+  costs: 'What the platform costs to run: monthly bills, a budget, and recorded spend.',
   incidents: 'Open, track and close incidents (outages, safety events).',
   zones: 'India region zones: which settings apply where. More specific zones win.',
   geo: 'States, districts and PIN codes used for targeting.',
@@ -176,6 +183,11 @@ export const HELP: Record<string, string> = {  // one page per line
   staffaccess: 'Per-staff limits (R136): Hush/Glow, zones, campaigns, read-only, prepare-only, approve, money, export and an end date. Unset = as today; the owner is never limited; nobody sets their own; saving is confirmed and audited.',
   emergency: 'Break-glass for emergency info (R138): one person asks with a listed reason and proof, a Super admin who is not them approves, the asker reads it for 15 minutes; every view is logged and the person is told.',
   festivals: 'Festival colours by date and region. New ones start off.',
+  noticewords: 'The words of the in-app notices about plans, payouts and ads.',
+  aimodels: 'Versions of our own AI models: train one, put it live or go back.',
+  coupons: 'Codes that lower the first period of a plan. A second person approves each one.',
+  personbilling: "A member's orders, plans, refunds and receipts. Opening it is recorded.",
+  settingshealth: 'Settings that are missing, conflict, or need something that isn’t set up. Read-only.',
   callsdesk: 'Calls and group calls per app, account type and plan.',
   safetyrules: 'What is never allowed, and what the server really checks now. Read only.',
   subsdesk: 'Subscriptions and renewal rules. Finance staff only; each action needs a reason.',
@@ -209,6 +221,7 @@ export const HELP: Record<string, string> = {  // one page per line
   stickers: 'Sticker reports and blocks.',
   moments: 'Zaps and Sparks: viewer filters and moments shown on Glow, with their switches.',
   sections: 'Which sections each screen shows, per mode (Hush/Glow), with the server switch behind each.',
+  compare: 'Price comparison: which shops may send prices, and hiding a product or one shop’s offer. The switches are on All Switches.',
   websites: 'Public websites and their properties: pages, SEO and what each site shows.',
   badges: 'Creator and member badges: who has one, award or remove with a reason (audited).',
   sounds: 'Licensed sound library for posts.',
@@ -234,6 +247,7 @@ export const HELP: Record<string, string> = {  // one page per line
   boosts: 'Boost packs.',
   promos: 'In-app promo placements.',
   appfamily: 'The Our apps section on Glow Home and app update notes. Edits are proposed and approved before users see them.',
+  mktplans: 'What marketing plans to do and a record of what was spent, within the limits the owner sets. Nothing is paid from here.',
   campaigns: 'Notification/marketing campaigns (sandbox until approved).',
   finance: 'Finance overview (INR).',
   money: 'Money master switches: tips, subscriptions, ads, fees.',
@@ -279,7 +293,7 @@ export const HELP: Record<string, string> = {  // one page per line
   bi: 'Business intelligence reports.',
   pulse: 'Vibe Pulse health score.',
   audit: 'Every staff action with who, when and why.',
-  settings: 'Platform-wide settings cockpit.',
+  settings: 'Reason codes staff choose from in the Mod Queue.',
   learn: 'Admin Academy: this guide.',
   search: 'Search across all admin data.',
   gifs: 'Review GIFs people offer to the shared pack. Nothing appears for others until it is approved here.',
@@ -297,3 +311,6 @@ export const groupOf = (slug: string): NavGroup => NAV_GROUP[slug] ?? 'Other';
 const FAV = 'vl.admin.favs';
 export const loadFavs = (): string[] => { try { return JSON.parse(localStorage.getItem(FAV) || '[]'); } catch { return []; } };
 export const saveFavs = (f: string[]) => localStorage.setItem(FAV, JSON.stringify(f.slice(0, 20)));
+
+/** Not in the menu, the guides or the search, and not opened by their address: nothing on the server reads what this page saves (R151). The code stays. */
+export const HIDDEN_PAGES: readonly string[] = ['features'];

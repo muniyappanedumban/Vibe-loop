@@ -1,0 +1,74 @@
+"""What "download my data" takes from the KV store: what the person wrote or chose themselves. Every namespace erase_extra deletes with a person is in GIVEN or in LEFT
+(tests/test_export_kv.py fails for a new one). Only the named fields are given; who else is in a shared item, and what they answered, never is.
+The person's own download only: staff who make one for them don't get private notes or plans."""
+import json, logging
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .crypto_store import decrypt
+
+log = logging.getLogger("vibeloop.export")
+MOST, OTHERS = 1000, {"shared", "guests", "rsvp", "owner", "by"}
+
+
+def _own(v):
+    """Without the other people, at any depth."""
+    if isinstance(v, dict): return {k: _own(x) for k, x in v.items() if k not in OTHERS}
+    return [_own(x) for x in v] if isinstance(v, list) else v
+
+def some(*fields): return lambda v: _own({k: v[k] for k in fields if k in v})
+def each(field, *fields): return lambda v: {field: [some(*fields)(x) for x in v.get(field) or []]}
+
+def _notes(v):
+    v = some("items", "folders")(v)
+    for n in v.get("items") or []:
+        if n.get("private") and n.get("body"): n["body"] = decrypt(n["body"])
+    return v
+
+def _winner(v): return {**some("name", "location", "skills", "profession", "consentAt")(v), **json.loads(decrypt(v.get("private") or "") or "{}")}
+
+# namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
+GIVEN = {
+    "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
+    "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
+    "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
+    "comment_rules": (["{u}"], some("mentionsFrom", "slowSec")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "access_pref": (["{u}"], _own),
+    "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),
+    "intapp": (["{u}:*"], lambda v: {**some("status", "at", "consentAt", "profile")(v), **each("history", "status", "at")(v)}),
+    "hoodrsvp": (["*:{u}"], some("a")), "helpVotes": (["*:{u}"], some("helpful")), "loopx": (["note:*:{u}"], some("text", "at")),
+    "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*"], _own),
+    "assistantConv": (["=user"], some("module", "lang", "at", "messages")), "enq": (["=from"], some("brand", "email", "budget", "message", "status", "at")),
+    "org_enquiry": (["=from"], some("subject", "message", "topic", "contact", "status", "at")), "store_revoked": (["*:{u}"], some("reason", "at")), "biz_page": (["=owner"], some("on", "about")), "biz_update": (["=by"], some("kind", "text", "until", "at")),
+    "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
+}
+# Not given, and why.
+LEFT = {
+    "codes, proofs and locks: giving them would weaken the account": "pwreset totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue",
+    "in the download already, from elsewhere": "guardian worth_post worth_review",
+    "what others wrote or shared, or work between two people": "notes_in planner_in col_shared cheer leadinv org_invite gmatchq sa_raise sa_told",
+    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy cutroom studiofx lifereel trust_views contact_find idea_vote",
+    "staff decisions and records": "signupReview audienceReview access_groups acadone themereport",
+    "OPEN: about the person and not given yet": "acct_mode ent feedlog suggestlog hoodrules r78winner r78grant intcert",
+}
+
+
+def _where(p: str, uid: str):
+    k = M.KV.key
+    if p[0] == "=": return M.KV.value[p[1:]].as_string() == uid
+    head, star, tail = p.replace("{u}", uid).partition("*")
+    if not star: return k == head
+    w = k.startswith(head, autoescape=True) if head else k.endswith(tail, autoescape=True)
+    return w & k.endswith(tail, autoescape=True) if head and tail else w
+
+def export(db: Session, uid: str) -> tuple[dict, list]:
+    """(records by namespace, what is missing). One that can't be read is named, and the rest still comes."""
+    out: dict = {}; missing: list = []
+    for ns, (places, give) in GIVEN.items():
+        sp = db.begin_nested()
+        try:
+            rows = [r for p in places for r in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == ns, _where(p, uid)).order_by(M.KV.key).limit(MOST + 1)).all()]
+            got = [{"id": r.key, **give(r.value)} for r in rows[:MOST] if isinstance(r.value, dict)]; sp.commit()
+        except Exception as e: sp.rollback(); missing.append(ns); log.warning("export: %s missing (%s)", ns, type(e).__name__); continue
+        if len(rows) > MOST: missing.append(f"{ns}: first {MOST} only")
+        if got: out[ns] = got
+    return out, missing

@@ -10,13 +10,17 @@ import { AdPlacePrices } from './OwnerPricing';
 import { HUSH_PLACES, withPlace } from '../hushAds';
 
 type Book = { version: number; items: PriceRow[]; drafts: number };
-type Policy = { placements?: string[]; usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
+type Policy = { goalsOff?: string[]; placements?: string[]; usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 /** The lines the Ads Manager reads when the switch is ON (same codes as the server's PRICE_BOOK_KEYS / BID_MIN_CODES). */
 const USED: Record<string, string> = {
   'ads.cpm_per_1000_valid_impressions': 'Campaign CPM rate', 'ads.minimum_campaign_budget': 'Minimum campaign budget',
   'ads.cpc_per_valid_click': 'Lowest CPC bid', 'ads.cpv_per_qualified_view': 'Lowest CPV bid',
 };
+
+/* the same keys as OBJECTIVES in backend/app/ads_goals.py */
+const GOALS: [string, string][] = [['reach', 'Reach'], ['engagement', 'Engagement'], ['profile_visits', 'Profile visits'], ['clicks', 'Website clicks'], ['video_views', 'Video views'], ['leads', 'Leads'],
+  ['followers', 'Followers'], ['app_installs', 'App installs'], ['events', 'Events']];
 
 export function AdsPricing() {
   const { Card, Pill, Toggle } = KIT;
@@ -41,6 +45,11 @@ export function AdsPricing() {
     await api('/admin/ads/policy', { method: 'PUT', body: { placements: next } });
   }, 'Saved');
 
+  const goal = (key: string, offer: boolean) => run(async () => {
+    const off = (await api<Policy>('/admin/ads/policy')).goalsOff ?? [];   // read again: another admin's change stays
+    await api('/admin/ads/policy', { method: 'PUT', body: { goalsOff: offer ? off.filter(x => x !== key) : [...off.filter(x => x !== key), key] } });
+  }, 'Saved');
+
   if (missing) return <Card title="Ads pricing"><p className="muted">The price book isn't on this server yet, so there is nothing to edit.</p></Card>;
   if (!book || !pol) return <Card title="Ads pricing"><p className="muted">{err ?? 'Loading…'}</p></Card>;
   const rows = book.items.filter(i => i.section === 'ads');
@@ -58,6 +67,11 @@ export function AdsPricing() {
         <p className="muted">Paid business ads only, and never inside chats, calls or the Vault. Nothing shows while ads are off for the first release, whatever is set here. Before you turn the first one on, check that the website's "no ads in private chats" text is still true.</p>
         {HUSH_PLACES.map(([k, l]) => { const is = !!pol.placements?.includes(k); return <div key={k} className="frow"><div className="grow">{l}</div>
           <Toggle label={`Ads in Hush: ${l}`} on={is} disabled={busy} onClick={() => hushPlace(k, !is)} /></div>; })}
+      </Card>
+      <Card title="Goals advertisers can pick">
+        <p className="muted">A goal that is off can't be picked for a new campaign. Campaigns that were approved keep running.</p>
+        {GOALS.map(([k, l]) => { const is = !pol.goalsOff?.includes(k); return <div key={k} className="frow"><div className="grow">{l}</div>
+          <Toggle label={`Goal: ${l}`} on={is} disabled={busy} onClick={() => goal(k, !is)} /></div>; })}
       </Card>
       <Card title={`Ad rate card · price book v${book.version}`}>
         {rows.length === 0 ? <p className="muted">No ad lines in the price book.</p> : (

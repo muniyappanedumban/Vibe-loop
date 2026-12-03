@@ -131,6 +131,7 @@ WRITE_LIMITS = {
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
     "promo_event":    (300, 30000, 3600),
+    "coupon":         (20, 400, 3600),    # trying coupon codes
     "fee_quote":      (60, 600, 3600),     # GET /money/fee-quote: rates may be per creator; no bulk reading of every creator's rate  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
     "link_preview":   (30, 300, 60),       # GET /link-preview: each miss fetches a page (cached a day after)
     "sealed_keys":    (20, 200, 3600),     # R23 (b): POST /keys/upload (device keys, one-time keys): a phone tops up a few times an hour

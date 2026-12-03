@@ -37,7 +37,8 @@ def expo(monkeypatch):
 # ---------- config ----------
 def test_app_config_flags_rtc_screens(client):
     cfg = client.get("/app-config").json()
-    for f in ["realtime", "readReceipts", "typing", "voiceNotes", "calls", "push", "e2ee", "snaps", "storyViewers", "followRequests", "liveCamera", "demoMode"]: assert cfg["features"][f] is True
+    for f in ["realtime", "readReceipts", "typing", "voiceNotes", "calls", "push", "e2ee", "snaps", "storyViewers", "followRequests", "liveCamera"]: assert cfg["features"][f] is True
+    assert cfg["features"]["demoMode"] is False      # R151: no made-up people unless staff turn it on
     assert cfg["rtc"]["iceServers"][0]["urls"] == ["stun:stun.l.google.com:19302"]
     assert {"CreatorHub", "CreateHub", "Vault", "Loops", "IconKit"} <= set(cfg["screens"])
 
