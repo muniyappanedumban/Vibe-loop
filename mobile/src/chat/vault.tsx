@@ -16,7 +16,7 @@ import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { CScreen, CHeader, CCard, CBtn, ct } from './ui';
 import { chat, useChat } from './useChat';
-import { feature, useFeature } from '../lib/config';
+import { feature, useConfig, useFeature } from '../lib/config';
 import { useSession, call, online } from '../lib/api';
 import { setVaultAnswer } from '../lib/vaultState';
 import { MAX_ROUNDS, MIN_ROUNDS, decoyIds, decoyRooms, hiddenIds, mayLoad, shownChat, withRooms, type Saved } from '../lib/vaultRules';
@@ -136,7 +136,7 @@ function PinPad({ title, sub, onDone }: { title: string; sub: string; onDone: (p
 /** A new account starts a new page: a PIN typed for one must not be used for another. */
 export function HushVault(p: any) { const id = useSession(s => s.activeId); return <VaultPage key={id ?? ''} {...p} />; }
 function VaultPage({ navigation }: any) {
-  const on = useFeature('hiddenVault'); const v = useVault(); const convs = useChat(s => s.convs);
+  const on = useFeature('hiddenVault'); const v = useVault(); const convs = useChat(s => s.convs); const tapOn = useConfig(s => (s.cfg.features as any).vaultTap === true);
   const [step, setStep] = useState<'decoy' | null>(null); const [first, setFirst] = useState(''); const [err, setErr] = useState('');
   useEffect(() => { v.load(); }, []);
   if (!on) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>Hidden Vault is switched off.</Text></CScreen>;
@@ -167,6 +167,7 @@ function VaultPage({ navigation }: any) {
           <CCard key={c.id} onLongPress={saved.includes(c.id) ? () => { v.unhide(c.id).catch(() => setErr('Couldn’t save. Nothing was changed.')); } : undefined} hint={saved.includes(c.id) ? 'Long-press to move back to your chats' : undefined} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>{saved.includes(c.id) ? 'Long-press to move back' : 'Room of a group in the vault'}</Text></View>
           </CCard>))}
+      {tapOn ? <Text style={[ct.small, { marginVertical: 8 }]}>To hide the vault quickly, tap an empty spot three times.</Text> : null}
       {err ? <Text style={[ct.small, { color: CC.coral }]}>{err}</Text> : null}
       {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>Nothing here</Text>
         <Text style={[ct.small, { textAlign: 'center' }]}>Long-press any chat in Hush and choose “Move to Vault”.</Text></CCard> : null}
