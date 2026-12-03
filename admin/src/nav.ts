@@ -164,6 +164,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   safetytools: 'Security & Staff',
   wordrules: 'Security & Staff',
   openwork: 'Security & Staff',
+  accounttools: 'Security & Staff',
   breaches: 'Security & Staff',
 };
 
@@ -308,6 +309,7 @@ export const HELP: Record<string, string> = {  // one page per line
   safetytools: 'Stop a live room, look at new accounts, and list dangerous web addresses.',
   wordrules: 'Blocked links and words, the help assistant’s answers, support reasons, and limits for premieres and trails.',
   openwork: 'Money problems, disputed ad charges, gifts, balance corrections, follower reviews, questions and undelivered messages.',
+  accounttools: 'Agreed documents, nominee, one-time password code, chats to keep, and the location gate.',
   breaches: 'Personal-data breaches: tell the Data Protection Board within 72 hours and tell the affected people.',
 };
 

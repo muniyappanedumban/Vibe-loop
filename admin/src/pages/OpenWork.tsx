@@ -10,7 +10,7 @@ const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFract
 
 function useRun(reload: () => void) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const run = async (path: string, body: unknown, ok: string, method = 'POST') => { setBusy(true); setMsg(''); try { await api(path, { method, body }); setMsg(ok); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); reload(); } };
+  const run = async (path: string, body: unknown, ok: string, method = 'POST') => { setBusy(true); setMsg(''); try { const x = await api<{ duplicate?: boolean } | null>(path, { method, body }); setMsg(x?.duplicate ? 'Already booked, nothing changed' : ok); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); reload(); } };
   return { busy, msg, run };
 }
 function List({ title, note, extra, r, n, msg, none, head, children }: { title: string; note?: string; extra?: ReactNode; r: { error?: string | null; data?: unknown }; n: number; msg: string; none: string; head: string[]; children: ReactNode }) {
@@ -59,7 +59,7 @@ function Followers() { const r = useApi<Aud[]>('/admin/audience/reviews'); const
 type Ask = { id: string; kind: string; text: string; status: string; votes: number; at: number };
 function Asks() { const r = useApi<{ items: Ask[] }>('/admin/asks'); const { busy, msg, run } = useRun(r.reload);
   return <List title="Questions and requests to creators" note="The newest 300." r={r} n={r.data?.items.length ?? 0} msg={msg} none="None." head={['Text', 'Votes', 'State', '']}>{r.data?.items.map(x => <tr key={x.id}><td>{x.text}<br /><small className="muted">{x.kind} {when(x.at)}</small></td><td>{x.votes}</td><td>{x.status}</td>
-    <td><button className="btn sm ghost" disabled={busy} onClick={() => run(`/admin/asks/${encodeURIComponent(x.id)}/${x.status === 'hidden' ? 'restore' : 'hide'}`, undefined, 'Saved')}>{x.status === 'hidden' ? 'Show again' : 'Hide'}</button></td></tr>)}</List>; }
+    <td>{x.status === 'withdrawn' ? null : <button className="btn sm ghost" disabled={busy} onClick={() => run(`/admin/asks/${encodeURIComponent(x.id)}/${x.status === 'hidden' ? 'restore' : 'hide'}`, undefined, 'Saved')}>{x.status === 'hidden' ? 'Show again' : 'Hide'}</button>}</td></tr>)}</List>; }
 
 type Dead = { id: number; source: string; ref: string; error: string; attempts: number; nextAt: number | null; at: number };
 function Undelivered() { const r = useApi<Dead[]>('/admin/dead-letters'); const { busy, msg, run } = useRun(r.reload);

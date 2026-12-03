@@ -152,6 +152,7 @@ def admin_list(kind: str | None = None, a: M.User = Depends(MOD), db: Session = 
 def admin_action(aid: str, action: Literal["hide", "restore"], a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     x = db.get(GlowAsk, aid)
     if not x: raise HTTPException(404, "Not found")
+    if x.status == "withdrawn": raise HTTPException(409, "Its author took it back")      # "restore" must not make it public again
     x.status = "hidden" if action == "hide" else ("answered" if x.answer_post_id else "open")
     audit(db, a.handle, f"asks.{action}", aid); db.commit(); return {"id": x.id, "status": x.status}
 
