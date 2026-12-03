@@ -25,8 +25,8 @@ from . import models as M
 from .security import audit
 
 DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True,
-            "feeSwitches": True, "expiryHours": 72}
-ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "fee", "policy", "hold_end")
+            "feeSwitches": True, "appSettings": False, "expiryHours": 72}      # appSettings: settings changes wait for a second person (config_approval), also while "enabled" is off
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "fee", "policy", "hold_end", "settings")
 FEE_SWITCHES = ("publishing", "payouts", "ai_generation")   # the three staging switches of the owner's 29 Nov answer (row 681)
 _executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
 
@@ -59,6 +59,7 @@ def settings(db: Session) -> dict:
 
 def needed(db: Session, action: str, amount: int = 0) -> bool:
     s = settings(db)
+    if action == "settings": return s["appSettings"] and not _executing.get()
     if not s["enabled"] or _executing.get(): return False
     if action == "adjustment": return abs(amount) > s["adjustmentAbove"]
     if action == "refund": return amount >= s["refundAbove"]
@@ -105,7 +106,8 @@ LOOK = {"connect.emergency": "Connect: is the emergency stop off?", "feature.hol
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
         "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
         "adreview.settings": "Ads Desk: is the two-approval limit the one asked for?",
-        "trust.retention": "Trust rules: are the keep times the ones asked for?"}
+        "trust.retention": "Trust rules: are the keep times the ones asked for?",
+        "config.layer": "App settings: are the values the ones asked for?"}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints
@@ -199,6 +201,7 @@ class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 def approver_perm(r: "ApprovalRequest") -> str:
     """Who may decide a request: finance for money; resuming publishing or AI generation is an ops/safety call (vibeloop2)."""
     if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
+    if r.target == "config.layer" and not (r.payload or {}).get("money"): return "config.write"
     return "ops.write" if r.target == "feature.hold_release" else "finance.write"
 
 def _may_decide(db: Session, rid: str, a: M.User, request: Request):
@@ -223,7 +226,7 @@ def reject(rid: str, b: DecideIn, request: Request, a: M.User = Depends(STAFF_AN
     return req_json(decide(db, rid, a, False, b.note))
 
 @router.post("/admin/approvals/requests/{rid}/cancel")
-def cancel(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def cancel(rid: str, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
     r = db.get(ApprovalRequest, rid, with_for_update=True, populate_existing=True)   # or a decision made meanwhile would be written over
     if not r or r.requested_by != a.id: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
@@ -252,13 +255,20 @@ def attention(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
 @router.get("/admin/approvals/settings")
 def get_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return settings(db)
 
+def _somebody_else(db: Session, a: M.User):
+    """With nobody else to approve, no setting could ever be changed again, this one neither."""
+    from .perms import STAFF_ROLES, user_perms
+    have = set()
+    for u in db.scalars(select(M.User).where(M.User.role.in_(["owner", *STAFF_ROLES]), M.User.id != a.id, M.User.suspended.is_(False))): have |= {"config.write", "finance.write"} if u.role == "owner" else user_perms(db, u)
+    if not {"config.write", "finance.write"} <= have: raise HTTPException(409, "First somebody else on the team needs the permission to approve settings, and somebody the one to approve money")
+
 @router.put("/admin/approvals/settings")
 def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Changing these settings is itself protected: when maker-checker is on, turning it OFF or loosening it needs
     approval from a different finance staff member."""
     s = settings(db); new = dict(s)
     for k, v in b.items():
-        if k in ("enabled", "commissionRules", "taxSettings", "feeSwitches"):
+        if k in ("enabled", "commissionRules", "taxSettings", "feeSwitches", "appSettings"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k in ("adjustmentAbove", "refundAbove", "payoutAbove"):
             if not isinstance(v, int) or not 0 <= v <= 1_000_000_000: raise HTTPException(400, f"{k} is in paise (0–₹1,00,00,000)")
@@ -270,6 +280,8 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
                                    or (s["taxSettings"] and not new["taxSettings"])
                                    or (s["feeSwitches"] and not new["feeSwitches"])
                                    or any(new[k] > s[k] for k in ("adjustmentAbove", "refundAbove", "payoutAbove")))
+    loosening = loosening or (s["appSettings"] and not new["appSettings"])
+    if new["appSettings"] and not s["appSettings"]: _somebody_else(db, a)
     if loosening and not _executing.get():
         g = gate(db, a, "commission", "makerchecker.settings", b, 0, f"loosen maker-checker: {b}")
         if g: return g

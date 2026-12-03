@@ -17,6 +17,7 @@ from . import i18n_admin as _I18N  # noqa: E402  ADMIN-1 translations (PUT /keys
 router.include_router(_I18N.router)
 from .perms import perm
 from . import settings_guard as SG  # noqa: E402
+from . import config_approval as CA  # noqa: E402  settings changes that wait for a second person
 STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
     from .security import signed_in
@@ -99,11 +100,12 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     if not h: raise HTTPException(404, "No such change for this layer")
     SG.hold_settings(db); target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
     SG.check(db, a, layer_key, before, target, was)
+    if target is None and layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
+    if target is not None and (err := R.validate_layer(layer_key, target, R.layers(db))): raise HTTPException(400, f"Can't roll back: {err}")
+    if (g := CA.gate(db, a, layer_key, before, target, f"back to before v{version}")): return g
     if target is None:
-        if layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
         if cur: db.delete(cur)
     else:
-        if err := R.validate_layer(layer_key, target, R.layers(db)): raise HTTPException(400, f"Can't roll back: {err}")
         db.merge(M.KV(ns="config", key=layer_key, value=target))
     v = bump(db); _snapshot(db, layer_key, before, target, a, v, f"rollback of v{version}")
     audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
@@ -112,7 +114,8 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
 def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
     return save_layer(db, a, layer_key, override, was)
 
-def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True) -> dict:
+def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True, why: str = "", asked_by: str | None = None):
+    """asked_by: an approved change of that person, who was checked when asking (config_approval). Returns the 202 answer instead while changes wait for a second person."""
     SG.hold_settings(db)
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
     if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
@@ -124,11 +127,13 @@ def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str 
         return {"ok": True, "version": R.version(db)}
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
     cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
-    SG.check(db, a, layer_key, before, override, was)
+    if not asked_by:
+        SG.check(db, a, layer_key, before, override, was)
+        if (g := CA.gate(db, a, layer_key, before, override, why)): return g
     from .media_publish import files_in, goes_live
     old = set(files_in(before))
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
-        if f not in old: goes_live(db, f, a.id, "A picture in the settings")
+        if f not in old: goes_live(db, f, asked_by or a.id, "A picture in the settings")
     db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
     audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}")
     if commit: db.commit()
@@ -146,6 +151,11 @@ def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(
     r = db.get(M.KV, ("config", layer_key), populate_existing=True)
     if not r: raise HTTPException(404, "No such layer")
     SG.check(db, a, layer_key, r.value, None, was)
+    return CA.gate(db, a, layer_key, r.value, None) or remove_layer(db, a, layer_key)
+
+def remove_layer(db: Session, a: M.User, layer_key: str) -> dict:
+    r = db.get(M.KV, ("config", layer_key))
+    if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
     if "base" in rest and (err := R.validate_layer("base", rest["base"], rest)): raise HTTPException(400, err)
     before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
@@ -169,6 +179,7 @@ def design_looks(a: M.User = Depends(STAFF)):
     return {n: _D.LOOKS[n] for n in _D.NAMES}
 
 
+router.include_router(CA.router)
 from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
 router.include_router(_FS.router)
 
@@ -324,7 +335,8 @@ def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF
     SG.hold_settings(db)
     r = db.get(M.KV, ("config_draft", layer_key))
     if not r: raise HTTPException(404, "No draft")
-    out = save_layer(db, a, layer_key, r.value["override"], was, commit=False)        # one commit for the layer, the cleared draft and the audit row
+    out = save_layer(db, a, layer_key, r.value["override"], was, commit=False, why=reason)        # one commit for the layer, the cleared draft and the audit row
+    if not isinstance(out, dict): return out      # it waits for a second person; the draft stays until then
     db.delete(r); audit(db, a.handle, "config.publish", f"{layer_key} v{out['version']}: {reason}"[:300]); db.commit()
     return out
 
