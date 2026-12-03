@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { KIT } from '../App';
 
-type PlaceRate = { id: string; name: string; states: string[]; cpmRate: number };
+type PlaceRate = { id: string; name: string; states: string[]; districts?: string[]; pins?: string[]; cpmRate: number };
 type Fee = { id: string; name: string; bps: number };
 type Series = { enabled: boolean; invoicePrefix: string; creditPrefix: string; digits: number; caReference: string; fy: string; maxLength: number;
   series: Record<'inv' | 'cn', { issued: number; next: string }>; by?: string };
@@ -30,25 +30,25 @@ export function AdPlacePrices() {
   if (!rates) return <Card title="Ad prices by place"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   const feePct = fees.reduce((s, f) => s + f.bps, 0) / 100;
   const addRate = () => {
-    const states = nr.states.toUpperCase().split(/[\s,]+/).filter(Boolean); const cpm = Math.round(Number(nr.rupees) * 100);
-    save({ placeRates: [...rates, { id: slug(nr.name), name: nr.name.trim(), states, cpmRate: cpm }] }, `${nr.name}: ${rs(cpm)} per 1,000`).then(() => setNr({ name: '', states: '', rupees: '' }));
+    const all = nr.states.split(/[\s,]+/).filter(Boolean); const pins = all.filter(x => /^\d/.test(x)); const cpm = Math.round(Number(nr.rupees) * 100);
+    save({ placeRates: [...rates, { id: slug(nr.name), name: nr.name.trim(), states: all.filter(x => !/^\d|:/.test(x)).map(x => x.toUpperCase()), districts: all.filter(x => x.includes(':')).map(x => x.slice(0, 2).toUpperCase() + x.slice(2).toLowerCase()), pins, cpmRate: cpm }] }, `${nr.name}: ${rs(cpm)} per 1,000`).then(() => setNr({ name: '', states: '', rupees: '' }));
   };
   const addFee = () => save({ fees: [...fees, { id: slug(nf.name), name: nf.name.trim(), bps: Math.round(Number(nf.pct) * 100) }] }, `${nf.name}: ${nf.pct}%`).then(() => setNf({ name: '', pct: '' }));
   return (
     <Card title="Ad prices by place and platform fees">
-      <p className="muted small">All-India rate: {rs(base)} per 1,000 people shown (set above). A campaign aimed at states listed here pays the highest matching
-        place rate. Fees are added on top as a share of that rate. Campaigns keep the price they had when approved (shown on the campaign); changes apply to new approvals and quotes. If an advertiser changes the states after the estimate, the approved price follows the saved states.</p>
+      <p className="muted small">All-India rate: {rs(base)} per 1,000 people shown (set above). A campaign aimed at places listed here pays the highest matching
+        place rate. A PIN’s own rate counts before its district’s, and a district’s before its state’s. Fees are added on top as a share of that rate. Campaigns keep the price they had when approved (shown on the campaign); changes apply to new approvals and quotes. If an advertiser changes the states after the estimate, the approved price follows the saved states.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <label className="row small"><input type="checkbox" checked={highest} disabled={busy || !rates.length} onChange={e => save({ allIndiaUsesHighest: e.target.checked }, e.target.checked ? 'All-India campaigns now pay the highest place price' : 'All-India campaigns pay the all-India rate')} />
-        All-India campaigns (no state chosen) pay the highest place price instead of the all-India rate</label>
-      <table className="tbl"><thead><tr><th>Place</th><th>States</th><th className="num">Per 1,000</th><th className="num">With fees</th><th /></tr></thead>
-        <tbody>{rates.map(r => <tr key={r.id}><td>{r.name}</td><td className="small">{r.states.join(', ')}</td><td className="num">{rs(r.cpmRate)}</td>
+        All-India campaigns (no place chosen) pay the highest place price instead of the all-India rate</label>
+      <table className="tbl"><thead><tr><th>Name</th><th>Places</th><th className="num">Per 1,000</th><th className="num">With fees</th><th /></tr></thead>
+        <tbody>{rates.map(r => <tr key={r.id}><td>{r.name}</td><td className="small">{[...(r.states ?? []), ...(r.districts ?? []), ...(r.pins ?? [])].join(', ')}</td><td className="num">{rs(r.cpmRate)}</td>
           <td className="num">{rs(Math.round(r.cpmRate * (1 + feePct / 100)))}</td>
           <td><button className="btn sm ghost" disabled={busy} onClick={() => save({ placeRates: rates.filter(x => x.id !== r.id) }, `${r.name} removed`)}>Remove</button></td></tr>)}
           {!rates.length ? <tr><td colSpan={5} className="muted small">No place prices: every campaign pays the all-India rate.</td></tr> : null}</tbody></table>
       <div className="row">
         <input aria-label="Place name" placeholder="Name (e.g. Metro states)" value={nr.name} maxLength={60} onChange={e => setNr({ ...nr, name: e.target.value })} />
-        <input aria-label="States" placeholder="State codes: MH, KA, TN" value={nr.states} onChange={e => setNr({ ...nr, states: e.target.value })} />
+        <input aria-label="States, districts or PINs" placeholder="MH, TN:coimbatore or 641001" value={nr.states} onChange={e => setNr({ ...nr, states: e.target.value })} />
         <input aria-label="Rupees per 1,000" type="number" min={1} placeholder="₹ per 1,000" value={nr.rupees} onChange={e => setNr({ ...nr, rupees: e.target.value })} />
         <button className="btn sm" disabled={busy || nr.name.trim().length < 2 || !nr.states.trim() || !(Number(nr.rupees) >= 1)} onClick={addRate}>Add place price</button>
       </div>

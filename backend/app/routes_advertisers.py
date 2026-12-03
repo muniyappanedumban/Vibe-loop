@@ -774,7 +774,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
     if b.action == "resume": _AN.resumed(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
-        from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting)["cpm"]
+        from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting, db)["cpm"]
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))

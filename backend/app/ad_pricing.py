@@ -1,15 +1,17 @@
 """R82 (owner, 2 Dec): ad prices by place and ad platform fees, set by the owner in Admin → Ads pricing; the quote and the charge
 use the same function, so what an advertiser is quoted is what they pay.
 Policy keys (PUT /admin/ads/policy, finance, audited):
-  placeRates: [{id, name, states:[2-letter codes], cpmRate (paise per 1,000)}]   empty = one rate for all India (cpmRate)
+  placeRates: [{id, name, states:[2-letter codes], districts:["TN:coimbatore"], pins:["600001"], cpmRate (paise per 1,000)}]   at least one place; empty = one rate for all India (cpmRate)
   fees:       [{id, name, bps (1 = 0.01%)}]                                      empty = no platform fee
   allIndiaUsesHighest: bool (default false) — all-India campaigns pay the highest place rate instead of the base rate (owner's choice)
-A campaign's rate is the HIGHEST place rate among the states it targets (all-India campaigns: the base cpmRate, or the top place rate), plus each fee
+Each place a campaign targets has the price of the most exact rate that names it: its PIN, else its district, else its state. The campaign pays the HIGHEST
+of them (all-India campaigns: the base cpmRate, or the top place rate), plus each fee
 as a share of that rate. It is locked when staff approve the campaign (routes_advertisers.review)."""
 import re
 from fastapi import HTTPException
 
 ID = re.compile(r"^[a-z0-9-]{2,30}$")
+PLACES = {"pins": (r"[1-9]\d{5}", "6-digit PIN codes"), "districts": (r"[A-Z]{2}:[a-z0-9-]{1,80}", 'like "TN:coimbatore"'), "states": (r"[A-Z]{2}", "2-letter codes")}
 
 
 def check(key: str, v) -> list:
@@ -20,9 +22,11 @@ def check(key: str, v) -> list:
         seen.add(x["id"])
         if not isinstance(x.get("name"), str) or not 2 <= len(x["name"]) <= 60: raise HTTPException(400, f"{key}: name 2–60 characters")
         if key == "placeRates":
-            if set(x) - {"id", "name", "states", "cpmRate"}: raise HTTPException(400, "placeRates: {id, name, states, cpmRate}")
-            st = x.get("states")
-            if not isinstance(st, list) or not st or any(not isinstance(s, str) or not re.fullmatch(r"[A-Z]{2}", s) for s in st): raise HTTPException(400, "placeRates: states are 2-letter codes")
+            if set(x) - {"id", "name", "states", "districts", "pins", "cpmRate"}: raise HTTPException(400, "placeRates: {id, name, states, districts, pins, cpmRate}")
+            for k, (form, say) in PLACES.items():
+                l = x.get(k, [])
+                if not isinstance(l, list) or len(l) > 2000 or any(not isinstance(s, str) or not re.fullmatch(form, s) for s in l): raise HTTPException(400, f"placeRates: {k} are {say}")
+            if not any(x.get(k) for k in PLACES): raise HTTPException(400, "placeRates: name at least one state, district or PIN")
             r = x.get("cpmRate")
             if not isinstance(r, int) or isinstance(r, bool) or not 100 <= r <= 10_000_000: raise HTTPException(400, "placeRates: cpmRate ₹1–₹1,00,000 per 1,000")
         else:
@@ -33,18 +37,32 @@ def check(key: str, v) -> list:
     return v
 
 
-def states_of(targeting: dict | None) -> list[str]:
-    z = (targeting or {}).get("zone") or {}
-    return [s.upper() for s in (z.get("states") or []) if isinstance(s, str)]
+def chains(targeting: dict | None, db=None) -> list[list[tuple[str, str]]]:
+    """Every place the campaign targets, each from the most exact level up. db: to find a PIN's district and state (one that isn't in the PIN list has neither)."""
+    z = (targeting or {}).get("zone") or {}; l = lambda k: [s for s in (z.get(k) or []) if isinstance(s, str)]  # noqa: E731
+    up = lambda d: [("districts", d), ("states", d[:2].upper())]  # noqa: E731
+    out = [[("states", s.upper())] for s in l("states")] + [up(d) for d in l("districts")]
+    if pins := l("pins"):
+        from sqlalchemy import select
+        from .geo_india import GeoPin
+        of = {p.pin: p for p in db.scalars(select(GeoPin).where(GeoPin.pin.in_(pins)))} if db is not None else {}
+        out += [[("pins", p), *([("districts", of[p].district_id), ("states", of[p].state_code)] if p in of else [])] for p in pins]
+    return out
 
 
-def price(pol: dict, targeting: dict | None) -> dict:
+def price(pol: dict, targeting: dict | None, db=None) -> dict:
     """{base, slab, fees:[{id,name,bps,amount}], cpm} — cpm is what is charged per 1,000."""
     base, slab = int(pol.get("cpmRate") or 0), None
-    st = set(states_of(targeting))
+    top: dict = {}                                                               # (level, place): its highest rate
     for r in pol.get("placeRates") or []:
-        if st & set(r["states"]) and (slab is None or r["cpmRate"] > slab["cpmRate"]): slab = r
-    if not st and pol.get("allIndiaUsesHighest") and pol.get("placeRates"):   # owner's choice: all-India pays the top place rate
+        for k in PLACES:
+            for s in r.get(k) or []:
+                if (k, s) not in top or r["cpmRate"] > top[k, s]["cpmRate"]: top[k, s] = r
+    at = chains(targeting, db) if top else []
+    for c in at:
+        r = next((top[p] for p in c if p in top), None)
+        if r and (slab is None or r["cpmRate"] > slab["cpmRate"]): slab = r
+    if not at and pol.get("allIndiaUsesHighest") and pol.get("placeRates"):   # owner's choice: all-India pays the top place rate
         slab = max(pol["placeRates"], key=lambda r: r["cpmRate"]); slab = {**slab, "name": f"All India ({slab['name']} rate)"}
     if slab: base = int(slab["cpmRate"])
     fees = [{"id": f["id"], "name": f["name"], "bps": f["bps"], "amount": base * f["bps"] // 10000} for f in (pol.get("fees") or [])]
