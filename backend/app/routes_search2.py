@@ -187,6 +187,8 @@ def person_json(x: M.User) -> dict:
     return {"id": x.id, "handle": x.handle, "name": x.name, "hue": x.hue, "verified": bool(getattr(x, "verified", False)), "avatar": x.avatar_social}
 
 def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
+    from .search_pause import paused
+    if paused(u): return
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     db.execute(pg_insert(SearchHistory).values(user_id=u.id, module=module, q=q, at=M.now_ms())
                .on_conflict_do_update(index_elements=["user_id", "module", "q"], set_={"at": M.now_ms()}))
