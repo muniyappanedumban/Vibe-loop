@@ -42,6 +42,17 @@ def test_anything_else_is_no_verdict(monkeypatch, tmp_path, said):
     with clamd(monkeypatch, said), pytest.raises(VS.Unavailable): VS.scan(str(f))
 
 
+def test_at_most_four_at_a_time(monkeypatch, tmp_path):
+    f = tmp_path / "f"; f.write_bytes(PDF)
+    with clamd(monkeypatch, b"stream: OK\0") as got:
+        for _ in range(4): assert VS.SLOTS.acquire(blocking=False)
+        try:
+            with pytest.raises(VS.Unavailable, match="busy"): VS.scan(str(f))
+        finally:
+            for _ in range(4): VS.SLOTS.release()
+        assert got == [] and VS.scan(str(f)) is None
+
+
 def test_off_by_default(client, riya, monkeypatch):
     monkeypatch.delenv("CLAMD_ADDR", raising=False); assert VS.address() is None and send(client, riya)[1].status_code == 200
 

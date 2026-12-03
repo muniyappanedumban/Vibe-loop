@@ -72,4 +72,4 @@ Check in this order:
 
 ## Virus check of shared documents (OFF)
 
-Set `CLAMD_ADDR=host:port` on the API to have PDFs, Office files, archives and text files checked by ClamAV when an upload finishes. clamd has no password: keep it on the private network. `CLAMD_MAX_MB` (25) must not exceed clamd's `StreamMaxLength`; larger files are let through and noted in the audit log as `upload.not_scanned`. While the scanner is down, documents can't be sent (photos and videos can). To turn it off, remove `CLAMD_ADDR` and restart.
+Set `CLAMD_ADDR=host:port` on the API to have PDFs, Office files, archives and text files checked by ClamAV when an upload finishes. clamd has no password: keep it on the private network. `CLAMD_MAX_MB` (25) must not exceed clamd's `StreamMaxLength`; larger files are let through and noted in the audit log as `upload.not_scanned`. Before switching it on, raise both together to cover normal documents (100 MB, say), check that such a file takes under 15 seconds, and have the app say that a larger file wasn't checked. While the scanner is down, documents can't be sent (photos and videos can). To turn it off, remove `CLAMD_ADDR` and restart.

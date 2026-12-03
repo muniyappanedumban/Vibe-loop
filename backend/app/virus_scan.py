@@ -1,9 +1,10 @@
 """B/24: shared documents and archives go through a virus scanner (ClamAV's clamd) before anybody can open them.
 OFF until CLAMD_ADDR (host:port, on the private network only: clamd has no password) is set; no scanner is bundled.
 Photos, videos and voice notes aren't scanned, nor is anything above CLAMD_MAX_MB, which must not exceed clamd's own StreamMaxLength (25 MB as delivered)."""
-import os, socket, struct, time
+import os, socket, struct, threading, time
 
 BLOCK = 1 << 16
+SLOTS = threading.BoundedSemaphore(4)      # each scan holds a database connection and a thread: a hanging scanner must not take them all
 
 
 class Unavailable(Exception): """The scanner gave no verdict."""
@@ -19,6 +20,12 @@ def too_big(size: int) -> bool: return size > int(os.environ.get("CLAMD_MAX_MB",
 
 
 def scan(path: str, seconds: float = 15) -> str | None:
+    if not SLOTS.acquire(blocking=False): raise Unavailable("busy")
+    try: return _scan(path, seconds)
+    finally: SLOTS.release()
+
+
+def _scan(path: str, seconds: float) -> str | None:
     """None: clean. Otherwise the name of what was found. Never "clean" without the scanner saying so."""
     end = time.monotonic() + seconds
     def left() -> float:
