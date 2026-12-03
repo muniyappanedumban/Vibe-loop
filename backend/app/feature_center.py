@@ -257,13 +257,13 @@ SHOWN = ("ok", "pref_off", "legal", "audience", "region", "platform", "plan")   
 
 @router.get("/me/extensions")
 def extensions(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """What can be switched on and off, for one section. Nothing unfinished, hidden or switched off by the admin is in it."""
+    """What can be switched on and off, for one section. Nothing hidden, not released or switched off by the admin is in it."""
     _need(db, u); client = {"mode": mode}
     on, cfg = _own_switches(db, u, client); v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); rules, lay, out = rules_of(db), _layout(db, u.id), []
     for k in sorted(ids()):
         r = rules.get(k, {}); a = about(k, r if isinstance(r, dict) else None)
-        if not on.get(k) or a["category"] == "future" or side(k) not in (None, mode): continue      # core ones too: the app shows their entries, but nobody switches them off
-        if not isinstance(r, dict) or r.get("visible") is False or (inventory().get(k) or {}).get("status", "active") != "active": continue
+        if not on.get(k) or side(k) not in (None, mode): continue      # its own switch decides, whatever the list calls it; core ones too: the app shows their entries, but nobody switches them off
+        if not isinstance(r, dict) or r.get("visible") is False: continue
         code = why(k, r, v) or "ok"
         if code not in SHOWN: continue
         out.append({**a, "mode": side(k) or "both", "available": code in ("ok", "pref_off"), "why": code, "on": code == "ok", "canSwitchOff": may_switch_off(k, r),
