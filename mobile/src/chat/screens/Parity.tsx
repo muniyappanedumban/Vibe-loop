@@ -145,7 +145,7 @@ function CallRoom({ navigation, route }: any) {
     const offs = [
       onEvent('call.ringing', ev => mine(ev) && setState('ringing')),
       onEvent('call.wake', ev => { const d = pc.current?.localDescription; if (mine(ev) && isCaller && d && stateRef.current !== 'connected') rtSend({ type: 'call.again', callId: callId.current, sdp: { type: d.type, sdp: d.sdp } }); }),   // their phone just woke up
-      onEvent('call.answer', async ev => { if (!isCaller || !mine(ev)) return;
+      onEvent('call.answer', async ev => { if (!mine(ev)) return;
         const a = onAnswer(isCaller, stateRef.current, answering.current); if (a === 'elsewhere') { setErr($t("app.chat.screens.Parity.answered_elsewhere", "Answered on another device")); end(false, 2500); }
         if (a !== 'connect' || !pc.current) return;   // both people get it: the one who answered has nothing to do with it
         await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); myIce.current.answered(); setState('connected'); }),
