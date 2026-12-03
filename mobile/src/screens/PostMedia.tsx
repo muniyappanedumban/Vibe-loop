@@ -35,6 +35,7 @@ import { VideoClip } from '../components/VideoClip';
 import { call } from '../lib/api';
 import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
+import type { DualLayout } from '../lib/dual';
 import { PostCard } from './Social';
 
 export type MediaItem = { url: string; kind: 'image' | 'video' };
@@ -62,10 +63,15 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
   );
 }
 
-/** Dual camera: one picture with the other in its corner. A tap on the small one swaps them. */
-export function DualPhoto({ items, h, lens, place, hue, photos, onIndex }: { items: MediaItem[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
+/** Two photos as one picture: one in the other's corner (a tap on the small one swaps them), next to each other, or one above the other. */
+export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex }: { layout?: DualLayout; items: Pick<MediaItem, 'url'>[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
   const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
   const pic = (i: number, pw: number, ph: number) => photos?.[i] ? <EditedMedia uri={mediaUri(items[i].url)!} edit={photos[i]} width={pw} height={ph} /> : <Media uri={mediaUri(items[i].url)} hue={hue ?? 200} lens={lens} city={place?.split(',').pop()?.trim()} h={ph} />;
+  if (layout !== 'corner') {   // a touch says which photo a tap opens
+    const side = layout === 'side', pw = side ? (width - 2) / 2 : width, ph = side ? h : (h - 2) / 2;
+    return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, flexDirection: side ? 'row' : 'column', gap: 2, overflow: 'hidden' }}>
+      {[0, 1].map(i => <View key={i} onTouchStart={() => onIndex?.(i)} style={{ width: pw, height: ph, overflow: 'hidden' }}>{pic(i, pw, ph)}</View>)}</View>;
+  }
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }}>
       {pic(big, width, h)}

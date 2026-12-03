@@ -5,7 +5,7 @@ import { captionMissing } from '../lib/captionRule';
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import { tabAlias } from '../lib/tabs';
 import { takeHandOver } from '../lib/liveShot';
-import { Pair, stillPair, takePair } from '../lib/dual';
+import { DualLayout, Pair, stillPair, takePair } from '../lib/dual';
 import { MagicFilters } from '../components/MagicFilters';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Mo } from '../lib/motionKit';
@@ -47,7 +47,7 @@ import { useMyLockTiers } from '../lib/membersPosts'; import { offerMembers, mem
 import { enabledVideoTypes, videoMaxSec, tooLong, fmtDur, type VideoType } from '../lib/videoTypes';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAutosave, listDrafts } from '../lib/drafts';
-import { schedulePresets, fmt } from './PostMedia';
+import { DualPhoto, schedulePresets, fmt } from './PostMedia';
 import { useSoundPick } from '../store/useSoundPick';
 import { ProductTagPicker } from '../components/ProductTags';
 
@@ -129,14 +129,16 @@ export function NewPost({ navigation, route }: any) {
   const blinkLayers = mode === 'story' && textOk && layers.length ? { layers: layers.map(layerBody) } : {};
   // Dual camera (features.dualCamera, OFF): two photos shown as one picture
   const dualOn = useConfig(c => c.cfg.features.dualCamera === true); const [pair, setPair] = useState<Pair | null>(null); const fromDual = route?.params?.fromDual;
+  const frameOn = useConfig(c => c.cfg.features.dualFrame === true); const [frame, setFrame] = useState<DualLayout | null>(null);   // two picked photos as one picture (OFF)
+  const twoPhotos = frameOn && mode === 'post' && isOnline && tray.items.length === 2 && tray.items.every(x => x.file.kind === 'image');
   useEffect(() => {
     if (!fromDual) return; const p = takePair(); if (!p) return; setMode('post');
     if (tray.current().length) show('Added as two photos. Remove the others to show them as one picture.');
-    tray.add(p.map((uri, i) => ({ uri, name: i ? 'front.jpg' : 'back.jpg', mime: 'image/jpeg', size: 0, kind: 'image' as const }))); setPair(p);
+    tray.add(p.map((uri, i) => ({ uri, name: i ? 'front.jpg' : 'back.jpg', mime: 'image/jpeg', size: 0, kind: 'image' as const }))); setPair(p); setFrame('corner');
   }, [fromDual]);
   const applyDual = async (p: any) => {
-    if (!dualOn || mode !== 'post' || !stillPair(pair, tray.current())) return p;
-    try { return await call<any>('PUT', `/posts/${p.id}/dual`); } catch { show('Posted, but as two separate photos', 'err'); return p; }
+    const layout = frameOn ? (twoPhotos ? frame : null) : dualOn && mode === 'post' && stillPair(pair, tray.current()) ? 'corner' : null; if (!layout) return p;
+    try { return await call<any>('PUT', `/posts/${p.id}/dual`, { layout }); } catch { show('Posted, but as two separate photos', 'err'); return p; }
   };
   // Darkroom: per-item edits are saved on the Drop after it exists (a failure never loses the Drop).
   const applyEdits = async (p: any) => {
@@ -276,6 +278,9 @@ export function NewPost({ navigation, route }: any) {
             </View> : null}
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
             {dualOn && mode === 'post' && isOnline && Platform.OS !== 'web' && !tray.items.length ? <View style={{ marginTop: 8, flexDirection: 'row' }}><Chip icon="camera" label={$t("app.screens.Studio.front_and_back", "Front and back photo")} onPress={() => navigation.navigate('DualCamera')} /></View> : null}
+            {twoPhotos ? <View style={{ marginTop: 8, gap: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{([[null, $t("app.screens.Studio.frame_two", "Two photos")], ['side', $t("app.screens.Studio.frame_side", "Side by side")], ['stack', $t("app.screens.Studio.frame_stack", "One above the other")], ['corner', $t("app.screens.Studio.frame_corner", "One in the corner")]] as const).map(([k, t]) => <Chip key={t} label={t} active={frame === k} onPress={() => setFrame(k)} />)}</View>
+              {frame ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><DualPhoto layout={frame} items={tray.items.map(x => ({ url: x.file.uri }))} lens={drawn} place={place} hue={hue} photos={darkroomOn ? tray.apiEdits() : null} h={330} /></View> : null}</View> : null}
             {mode === 'post' ? <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} /> : null}
             <MagicFilters tray={tray} onError={m => show(m, 'err')} onSwap={(was, now) => setAlts(a => moved(a, was, now))} />
             {mode === 'story' && !heldChoice && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
