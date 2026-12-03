@@ -76,13 +76,21 @@ def test_subscription_intra_state_cgst_sgst_and_report(client, admin):
     assert (s.source, s.taxable, s.cgst, s.sgst, s.igst) == ("subscription", 10000, 900, 900, 0)
     assert J.balances(db, include_test=True)["deferred_revenue"] == -10000  # LS-5: net of GST, earned over the period
     db.close()
-    from app.routes_advertisers import month_range
-    _, _, m = month_range(None)
+    import time; m = time.strftime('%Y-%m', time.gmtime(time.time() + 19_800))      # India's month
     r = client.get(f"/admin/gst/report?from={m}&to={m}&includeTest=true", headers=admin).json()
     assert r["bySource"]["subscription"]["cgst"] == 900 and r["byPlaceOfSupply"]["33"]["count"] >= 1
     csv = client.get(f"/admin/gst/report.csv?from={m}&to={m}&includeTest=true", headers=admin)
     assert csv.status_code == 200 and "subscription" in csv.text and "9.00" in csv.text
     assert client.get(f"/admin/gst/report?from={m}&to={m}", headers=login(client, "u5@demo.vibeloop.app")).status_code == 403
+
+
+def test_months_and_dates_are_indias(client, admin):
+    """1 February 2025, 00:30 in India is still 31 January in UTC: it belongs to February."""
+    db = SessionLocal(); at = 1738350000000
+    db.add(gst.TaxSnapshot(source="subscription", ref="sale:ist", party_id="u3", place_of_supply="33", gross=11800, taxable=10000, rate_bps=1800, cgst=900, sgst=900, igst=0, test_mode=False, at=at)); db.commit(); db.close()
+    n = lambda m: client.get(f"/admin/gst/report?from={m}&to={m}", headers=admin).json()["totals"]["count"]
+    assert (n("2025-01"), n("2025-02")) == (0, 1)
+    assert "2025-02-01,subscription,sale:ist" in client.get("/admin/gst/report.csv?from=2025-02&to=2025-02", headers=admin).text
 
 
 def test_gst_off_changes_nothing(client, admin):

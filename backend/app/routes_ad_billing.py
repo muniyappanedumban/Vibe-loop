@@ -299,11 +299,12 @@ def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     audit(db, a.handle, "gst.settings", f"enabled={b.enabled} gstin={g or '-'} rate={b.rateBps} gstLegalName={name}"); db.commit()
     return {**gst.settings(db), "on": gst.on(db)}
 
+IST_MS = 19_800_000
 def _period(frm: str, to: str) -> tuple[int, int]:
     from .routes_advertisers import month_range
     s, _, _ = month_range(frm); _, e, _ = month_range(to)
     if e <= s: raise HTTPException(400, "'to' must not be before 'from'")
-    return s, e
+    return s - IST_MS, e - IST_MS      # a month in India starts 5:30 hours before the UTC one
 
 @router.get("/admin/gst/report")
 def gst_report(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to: str = Query(..., pattern=r"^\d{4}-\d{2}$"), includeTest: bool = False,
@@ -320,7 +321,7 @@ def gst_report_csv(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$")
     w.writerow(["date", "source", "ref", "party", "buyer_gstin", "place_of_supply", "gross", "taxable", "rate_pct", "cgst", "sgst", "igst", "test_mode"])
     import datetime as dt
     for x in gst.report(db, s, e, includeTest)["rows"]:
-        w.writerow([dt.datetime.fromtimestamp(x.at / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), x.source, x.ref, x.party_id or "", x.buyer_gstin or "",
+        w.writerow([dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), x.source, x.ref, x.party_id or "", x.buyer_gstin or "",
                     x.place_of_supply, *(f"{v / 100:.2f}" for v in (x.gross, x.taxable)), f"{x.rate_bps / 100:g}",
                     *(f"{v / 100:.2f}" for v in (x.cgst, x.sgst, x.igst)), "yes" if x.test_mode else "no"])
     audit(db, a.handle, "gst.export", f"{frm}..{to}"); db.commit()

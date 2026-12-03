@@ -35,6 +35,7 @@ import { ModuleStats } from './pages/ModuleStats';
 import { CallsDesk } from './pages/CallsDesk';
 import { SafetyRules } from './pages/SafetyRules';
 import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
+import { TaxDesk } from './pages/TaxDesk';
 import { AccessDesk } from './pages/AccessDesk';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
@@ -197,6 +198,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['txmon', 'Tx Monitor'],
+  ['taxdesk', 'GST & invoices'],
   ['kyc', 'KYC Desk'],
   ['cashflow', 'Cashflow'],
   ['refunds', 'Refund Desk'],
@@ -248,6 +250,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   adspricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
+  taxdesk: 'finance.read',
   adsdesk: 'finance.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
@@ -2977,6 +2980,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   themes: ThemesPage,
   trends: RegionalTrends,
   txmon: TxMonitor,
+  taxdesk: TaxDesk,
   uploadrights: UploadRights,
   uploads: UploadsPage,
   userapp: UserAppSettingsPage,
