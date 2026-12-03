@@ -22,8 +22,8 @@ def run(url, bash=None, **env):
         r = subprocess.run([bash or BASH[0], str(OPS / "restore-test.sh"), str(d / "vibeloop-1.dump")], capture_output=True, text=True, env={"PATH": f"{b}:/usr/bin:/bin", "LOG": str(log), "ADMIN_URL": url, **env})
         return r, [x for x in log.read_text().splitlines() if x]
 
-def created(log): return [x.split("CREATE DATABASE ")[1].split()[0].rstrip("-qc") for x in log if "CREATE DATABASE" in x]
-def dropped(log): return [x.split("IF EXISTS ")[1].split()[0].rstrip("-qc") for x in log if "DROP DATABASE" in x]
+def created(log): return [x.split("CREATE DATABASE ")[1].split()[0].removesuffix("-qc") for x in log if "CREATE DATABASE" in x]
+def dropped(log): return [x.split("IF EXISTS ")[1].split()[0].removesuffix("-qc") for x in log if "DROP DATABASE" in x]
 
 
 @pytest.mark.parametrize("bash", BASH)
