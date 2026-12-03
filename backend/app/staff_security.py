@@ -148,13 +148,28 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
 
 # Records that name a person but aren't limited by state (RECORDS): whose a case is, so nobody decides their own.
 CASES = (("/admin/spam/", "fid", lambda: (M.SpamFlag, "user_id")), ("/admin/incidents/", "iid", lambda: (M.Incident, "user_id")), ("/admin/media/", "mid", lambda: (M.MediaFile, "owner_id")),
+         ("/admin/lead-forms/", "fid", lambda: (__import__("app.routes_leadforms", fromlist=["LeadForm"]).LeadForm, "owner_id")),
          ("/admin/copyright/", "nid", lambda: (__import__("app.routes_copyright", fromlist=["CopyrightNotice"]).CopyrightNotice, "author_id")))
 OWN_OK = ("/admin/location/testers", "/admin/push/test")      # staff's own accounts are what these are for
 STAFF_CASES = ("/admin/users/", "/admin/spam/", "/admin/appeals/")      # suspending, limiting, or lifting that
 
+def reported(db: Session, path: str, p) -> tuple:
+    """(the Speak Up ticket a staff request names, who was reported in it)."""
+    tid = p.get("tid") if path.startswith(("/admin/speakup/", "/admin/support/tickets/")) else p.get("cid") if path.startswith("/admin/case-files/ticket/") else None
+    t = db.get(M.Ticket, str(tid)) if tid else None
+    if not t: return None, None
+    from .routes_speakup import target_info
+    return t, (target_info(db, t) or {}).get("userId")
+
 def not_about_yourself(db: Session, a: M.User, request: Request, path: str) -> None:
     """Every change staff make (the owner isn't asked): never in a case about themselves, and other staff's accounts only by the owner."""
     who = people_named(db, request, path); p = request.path_params
+    t, accused = reported(db, path, p)
+    if t and t.category == "legal_order": who.discard(t.reporter_id)      # whoever filed a court order acts on it, within 3 hours
+    who.add(accused)
+    if path.startswith("/admin/reports/") and p.get("rid"):
+        from .report_target import owner
+        who.add(owner(db, db.scalar(select(M.Report.target).where(M.Report.id == str(p["rid"]))) or ""))
     for start, name, of in CASES:
         if path.startswith(start) and p.get(name):
             m, col = of(); i = str(p[name])
@@ -163,6 +178,10 @@ def not_about_yourself(db: Session, a: M.User, request: Request, path: str) -> N
     if path.startswith("/admin/campaigns/") and p.get("cid"):
         from .models_ads import Advertiser, Campaign
         who.add(db.scalar(select(Advertiser.owner_id).join(Campaign, Campaign.advertiser_id == Advertiser.id).where(Campaign.id == str(p["cid"]))))
+    if path.startswith("/admin/ads/creatives/") and p.get("crid"):
+        from .models_ads import Advertiser
+        from .routes_ad_creatives import AdCreative
+        who.add(db.scalar(select(Advertiser.owner_id).join(AdCreative, AdCreative.advertiser_id == Advertiser.id).where(AdCreative.id == str(p["crid"]))))
     if a.id in who and not path.startswith(OWN_OK) and not path.endswith("/sessions/revoke") and not (path.startswith("/admin/approvals/") and not path.endswith("/approve")):
         raise HTTPException(403, "Somebody else has to decide what is about you")
     if path.startswith(STAFF_CASES) and (others := who - {a.id, None, ""}):
@@ -244,6 +263,7 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     if sc["zones"] and route_path(request.scope).startswith("/admin/kv/") and request.path_params.get("ns") not in SETTINGS_KV:
         raise HTTPException(403, NOT_HERE)
     if sc["zones"] and request.method in ("GET", "HEAD") and not may_read(request, route_path(request.scope)): raise HTTPException(403, NOT_HERE)
+    if request.method in ("GET", "HEAD") and reported(db, route_path(request.scope), request.path_params)[1] == u.id: raise HTTPException(404, "Ticket not found")      # who reported them stays unknown to them
     if sc["zones"]:
         db.info["staff_zones"] = sc["zones"]
         for who in people_named(db, request, route_path(request.scope)) - {u.id}:

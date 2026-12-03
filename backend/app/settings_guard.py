@@ -17,6 +17,7 @@ STAFF_SECURITY = ("staffMfaRequired", "stepUp", "adminIpAllow", "granularRoles",
 # off = turning it off is weaker · lower = a lower number is weaker · both = either way takes something from people
 PROTECT = {**{f"safety.{k}": ("roles.manage", "off") for k in ("ageGate", "parentalConsent", "teenDefaults", "scanUploads", "hashBlocklist")}, "safety.minAge": ("roles.manage", "lower"),
            **{p: ("moderation.write", "off") for p in ("safety.appeals", "features.speakUp", "features.safeSearch", "features.hoodWatch", "features.safetyRules", "features.safetyWords")},
+           "limits.walletAdminSingleMax": ("roles.manage", "both"),
            "safety.appealWindowDays": ("moderation.write", "lower"),
            **{f"features.{k}": ("security.write", "off") for k in ("e2ee", "sealed", "piiEncrypted")}, "features.sealedOnly": ("security.write", "both"),
            "security.twoFactor": ("roles.manage", "off"), "features.staff_scopes": ("roles.manage", "off"),      # sign-in without the second step, for the owner too; what limits staff

@@ -229,6 +229,7 @@ def admin_list(status: Literal[STATUSES] | None = None, category: Literal[ADMIN_
     if priority: q = q.where(M.Ticket.priority == priority)
     rows = list(db.scalars(q))
     if overdue_only: rows = [t for t in rows if overdue(t, now)][:100]
+    if a.role != "owner": rows = [t for t in rows if (target_info(db, t) or {}).get("userId") != a.id]      # a report about themselves
     rows = sorted(rows, key=lambda t: (t.status in DONE, not overdue(t, now), PRIORITY_RANK.get(t.priority, 3), -t.at))
     counts = dict(db.execute(select(M.Ticket.status, func.count()).group_by(M.Ticket.status)).all())
     live = ("open", "reviewing", "assigned", "waiting", "internal", "escalated", "reopened")
