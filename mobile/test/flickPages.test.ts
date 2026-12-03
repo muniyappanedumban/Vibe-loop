@@ -12,7 +12,6 @@ test('every list that swipes page by page and watches what is in view says where
 test('a Flick that takes the place in view without a swipe starts too', () => {
   assert.deepEqual([pageAt(0, 0), pageAt(0, 5), pageAt(4, 5), pageAt(4, 2)], [0, 0, 4, 1]);
   assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /onView\(\{ viewableItems: x \? \[\{ item: x, index: i \}\] : \[\] \}\); \}, \[hereId\]\)/);
-  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /<FlatList key=\{fmode\} ref=\{pages\}/);      // each tab from its first Flick
-  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /shown\.current === x\.id\) return;[^\n]*\n[^\n]*scrollToOffset/);      // a swipe is never cut short
-  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /if \(viewableItems\?\.\[0\]\) shown\.current = [\s\S]*if \(!x\) shown\.current = null;/);      // nor is a fast fling, where nothing is in view for a moment
+  const t = readFileSync(new URL('screens/Social.tsx', src), 'utf8'); assert.match(t, /<FlatList key=\{fmode\} data=\{withAd\} keyExtractor=\{pageKey\}/);      // each tab from its first Flick
+  assert.match(t, /Platform\.OS === 'web' \? String\(i\) : p\.id/); assert.match(t, /<SponsoredPage key=\{p0\.id\}/); assert.match(t, /<Pressable key=\{p\.id\} \{\.\.\.HOLDS\}/);      // a page stays in its place, and no Flick takes over another one's player
 });
