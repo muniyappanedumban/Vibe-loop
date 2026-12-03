@@ -132,11 +132,11 @@ type Question = { id: string; q: string; options: string[]; status: 'draft' | 'o
 type Quiz = { items: Question[]; score?: { right: number; of: number }; scores?: { userId: string; right: number; of: number }[] };
 /** LearnLive: the host asks, everyone inside answers once. Server: loop_quiz.py. Loads again whenever the session does. */
 function QuizCard({ s }: { s: Session }) {
-  const url = `/loop-sessions/${encodeURIComponent(s.id)}/quiz`; const [d, setD] = useState<Quiz | null>(null); const [err, setErr] = useState(''); const [q, setQ] = useState(''); const [opts, setOpts] = useState(['', '', '', '']); const [right, setRight] = useState(0);
+  const url = `/loop-sessions/${encodeURIComponent(s.id)}/quiz`; const [d, setD] = useState<Quiz | null>(null); const [err, setErr] = useState(''); const [q, setQ] = useState(''); const [opts, setOpts] = useState(['', '', '', '']); const [right, setRight] = useState(0); const [adding, setAdding] = useState(false);
   const load = useCallback(() => { setErr(''); call<Quiz>('GET', url).then(setD).catch(e => setErr(e.message)); }, [url]);
   useEffect(load, [load, s]); const { toast, busy, run } = useRun(load);
   const filled = opts.filter(o => o.trim()); const live = s.status === 'live'; const name = (id: string) => s.people?.find(p => p.user.id === id)?.user.handle;
-  const add = () => run(async () => { await call('POST', url, { q: q.trim(), options: filled.map(o => o.trim()), correct: filled.indexOf(opts[right]) }); setQ(''); setOpts(['', '', '', '']); setRight(0); });
+  const add = () => run(async () => { await call('POST', url, { q: q.trim(), options: filled.map(o => o.trim()), correct: filled.indexOf(opts[right]) }); setQ(''); setOpts(['', '', '', '']); setRight(0); setAdding(false); });
   if (d && !d.items.length && !s.isHost) return null;
   return <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'quiz', 'Quiz')}</Text>
     {err ? <><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></> : !d ? <ActivityIndicator color={C.violet} /> : <>
@@ -153,7 +153,7 @@ function QuizCard({ s }: { s: Session }) {
           <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => run(() => call('DELETE', `${url}/${i.id}`))} /></View> : null}</View>)}
       {d.score ? <Text style={T.body}>{$t(K + 'quiz_score', 'Your score')}: {d.score.right}/{d.score.of}</Text> : null}
       {d.scores?.map(x => <Text key={x.userId} style={T.body}>{name(x.userId)}: {x.right}/{x.of}</Text>)}
-      {s.isHost && (live || s.status === 'open') ? <View style={{ marginTop: S.md }}>
+      {s.isHost && (live || s.status === 'open') ? !adding ? <Btn small kind="ghost" icon="plus" title={$t(K + 'quiz_add', 'Add question')} onPress={() => setAdding(true)} style={{ marginTop: S.md }} /> : <View style={{ marginTop: S.md }}>
         <Field label={$t(K + 'quiz_new', 'New question')} value={q} onChangeText={setQ} maxLength={200} />
         {opts.map((o, n) => <Field key={n} label={`${$t(K + 'quiz_option', 'Answer')} ${n + 1}${n > 1 ? ` ${$t(K + 'quiz_opt', '(optional)')}` : ''}`} value={o} onChangeText={v => setOpts(opts.map((x, j) => j === n ? v : x))} maxLength={80} />)}
         <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'quiz_right', 'Right answer')}</Text>
