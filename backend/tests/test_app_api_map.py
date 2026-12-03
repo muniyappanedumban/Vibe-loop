@@ -12,7 +12,6 @@ SKIP_MAX = 45      # calls whose last piece is chosen at run time: the blind spo
                    # server route on vibeloop2 d3c20a46; two ids end the path)
                    # +1 on purpose: DELETE /admin/prices/{code}/rules/{rid} (admin PriceParts.tsx; the route exists, two ids end the path)
 PENDING = {
-    "GET /posts/X/web-views": "site341 web/app view split (mobile Insights.tsx, failure is silent)",
     # the Vibe Reach portal's 7 business routes have their server now (vibeloop8 campaign_wizard R114 port): no longer pending
 }
 
@@ -35,7 +34,7 @@ def norm(path: str) -> str | None:
 
 
 def calls():
-    pat_m = re.compile(r"""\bcall(?:<[^>]*>)?\(\s*['"](GET|POST|PUT|PATCH|DELETE)['"]\s*,\s*([`'"])(/[^`'"]*)\2""")
+    pat_m = re.compile(r"""\b(?:call|run)(?:<[^>]*>)?\(\s*['"](GET|POST|PUT|PATCH|DELETE)['"]\s*,\s*([`'"])(/[^`'"]*)\2""")
     pat_a = re.compile(r"""\bapi(?:<(?:[^<>]|<[^<>]*>)*>)?\(\s*([`'"])(/[^`'"]*)\1(?:\s*\+\s*was\([^()]*\))?\s*(?:,\s*\{\s*method:\s*['"]([A-Z]+)['"])?""")
     for f in (ROOT / "mobile" / "src").rglob("*.ts*"):
         for m in pat_m.finditer(f.read_text()): yield m.group(1), m.group(3), f

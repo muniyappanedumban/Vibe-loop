@@ -1495,7 +1495,7 @@
  "app.screens.Connect.search_vibeloop": "Search VibeLoop",
  "app.screens.Connect.seek": "Seek",
  "app.screens.Connect.vibemoji": "VibeMoji",
- "app.screens.Consents.consent_records_arrive_with_the_next_ser": "Consent records arrive with the next server update.",
+ "app.screens.Consents.consent_records_arrive_with_the_next_ser": "Consent records aren’t available right now.",
  "app.screens.Consents.consents": "Consents",
  "app.screens.Consents.delete_account": "Delete account",
  "app.screens.Consents.download_my_data": "Download my data",

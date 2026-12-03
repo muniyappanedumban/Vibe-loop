@@ -98,7 +98,7 @@ const PUSH_CATS: [string, any, string, string][] = [
 export function PushPrefsCard() {
   const moBell = useMotion('both.notifications_toggle'); const [ring, setRing] = useState<string | null>(null);
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
+  useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings aren’t available right now.' : e.message)); }, []);
   const [no, setNo] = useState(''); const keep = useRef(inTurn(saver<any>({ set: r => { setP(r); setNo(''); }, load: () => call('GET', '/me/push-prefs'), fail: e => setNo(e.message) }))).current;
   const [ok, setOk] = useState(false); useEffect(() => { if (!ok) return; const h = setTimeout(() => setOk(false), 2500); return () => clearTimeout(h); }, [ok]);
   const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); setOk(false); keep(() => call<any>('PUT', '/me/push-prefs', { [k]: v })).then(setOk); };

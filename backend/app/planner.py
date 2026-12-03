@@ -226,6 +226,13 @@ def patch_task(owner: str, tid: str, b: dict = Body(...), req: Request = None, u
                 else: nxt["shared"] = [x for x in nxt["shared"] if x != g]
     h.save(); db.commit(); return t if owner == u.id else for_guest(t, u, owner)
 
+@router.delete("/me/planner/tasks/{tid}")
+def del_task(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, "task"); h = opened(db, u, u.id, "task", tid); t = next((t for t in h.d["tasks"] if t["id"] == tid), None)
+    if not t: raise HTTPException(404, "Task not found")
+    SI.change(db, u, IN, t["shared"], [], {"kind": "task", "id": tid})
+    h.d["tasks"] = [x for x in h.d["tasks"] if x["id"] != tid]; h.save(); db.commit(); return {"ok": True}
+
 @router.post("/me/planner/templates")
 def add_template(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, "template"); items = b.get("items")
