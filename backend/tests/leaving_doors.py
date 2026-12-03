@@ -88,11 +88,11 @@ KEPT = {
     "inside a chat: the members' own record (leaving.py: chats stay)": ["GET /conv/{cid}/export.pdf"],
     "asked by the helper that loads the thing (get_..., leaving's blocked_between), or the author's own change": [
         "DELETE /addons/b10/polls/{qid}/vote", "DELETE /addons/b5/moodboards/{bid}/pins/{pid}", "GET /addons/b12/fits/{fid}", "GET /addons/b12/pets/{pid}",
-        "GET /addons/b13/guides/{gid}", "GET /addons/b13/needs/{vid}", "GET /addons/b4/meetups/{mid}", "GET /addons/b5/moodboards/{bid}", "PATCH /addons/b5/moodboards/{bid}",
+        "GET /addons/b13/guides/{gid}", "GET /addons/b13/needs/{vid}", "GET /addons/b5/moodboards/{bid}", "PATCH /addons/b5/moodboards/{bid}",
         "POST /addons/b10/countdowns/{cid}/subscribe", "POST /addons/b10/polls/{qid}/vote", "POST /addons/b11/pins/{pid}/save", "POST /addons/b12/deals/{did}/upvote",
         "POST /addons/b12/pets/{pid}/follow", "POST /addons/b12/pets/{pid}/like", "POST /addons/b13/answers/{aid}/upvote", "POST /addons/b13/guides/{gid}/follow",
         "POST /addons/b13/needs/{vid}/signup", "POST /addons/b13/needs/{vid}/status", "POST /addons/b13/signups/{sid}/decide", "POST /addons/b2/duels/takes/{tid}/back",
-        "POST /addons/b4/meetups/{mid}/cancel", "POST /addons/b4/meetups/{mid}/rsvp", "POST /addons/b5/moodboards/{bid}/pins", "POST /addons/spark/{aid}/cheer",
+        "POST /addons/b5/moodboards/{bid}/pins", "POST /addons/spark/{aid}/cheer",
         "PUT /addons/b12/fits/{fid}/rating", "PUT /addons/b12/pets/{pid}", "PUT /addons/b13/guides/{gid}",
     ],
     'Hush: members of one chat, or friends; the name stays there': [
@@ -241,7 +241,7 @@ KEPT = {
         "PATCH /addons/b4/books/{bid}", "PATCH /comments/{cid}", "POST /addons/b10/polls", "POST /addons/b11/pins", "POST /addons/b11/throwback/{prid}/entry",
         "POST /addons/b11/truths", "POST /addons/b11/truths/{gid}/reveal", "POST /addons/b12/deals", "POST /addons/b12/doodles", "POST /addons/b12/fits", "POST /addons/b12/notes",
         "POST /addons/b12/pets", "POST /addons/b13/guides", "POST /addons/b13/needs", "POST /addons/b2/challenges/{cid}/entry", "POST /addons/b3/goals",
-        "POST /addons/b3/goals/{gid}/tick", "POST /addons/b3/pulse", "POST /addons/b3/skills", "POST /addons/b4/books", "POST /addons/b4/gems", "POST /addons/b4/meetups",
+        "POST /addons/b3/goals/{gid}/tick", "POST /addons/b3/pulse", "POST /addons/b3/skills", "POST /addons/b4/books", "POST /addons/b4/gems",
         "POST /addons/b4/photo-prompt/entries", "POST /addons/b4/recipes", "POST /addons/b5/missions", "POST /addons/b5/missions/{mid}/close", "POST /addons/b5/moodboards",
         "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
     ],
