@@ -571,6 +571,9 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"
         if not isinstance(v, TOP_KEYS[k]): return f"{k} has the wrong type"
+    if isinstance(bn := override.get("banner"), dict) and (l := bn.get("link")):
+        from .safe_links import problem
+        if p := problem(l if isinstance(l, str) else "x"): return f"banner.link: {p}"
     if key.startswith("lang:"):
         if "theme" in override: return "A language layer may not change the theme"
         if "moduleNames" in override: return "A language layer renames modules via languages.strings module.social / module.chat"
