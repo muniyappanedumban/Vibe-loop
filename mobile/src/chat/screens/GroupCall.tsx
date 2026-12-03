@@ -169,6 +169,8 @@ function GroupRoom({ navigation, route }: any) {
   const swapVideo = (track: any) => peers.current.forEach(p => p.pc.getSenders?.().filter((x: any) => x.track?.kind === 'video' || (!x.track && track)).forEach((x: any) => x.replaceTrack?.(track)));
   const stopShare = () => { try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; swapVideo(local.current?.getVideoTracks()[0] ?? null); setSharing(false); };
   const toggleShare = async () => {
+    // Android 10 and newer only lets an app record the screen while its screen-sharing service runs. The app has none yet (Google Play must approve it first).
+    if (!sharing && Platform.OS === 'android' && Number(Platform.Version) >= 29) { setErr($t("app.chat.screens.GroupCall.share_not_android", "Screen sharing isn't available on this phone yet")); return; }
     if (sfu.current) { const on = !sharing; return sfu.current.setScreen(on).then(() => setSharing(on)).catch((e: any) => setErr(e.message)); }
     if (sharing) return stopShare();
     if (!may.screen) { setErr('Ask the host to allow screen share'); return; }
