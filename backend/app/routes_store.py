@@ -20,6 +20,8 @@ CREATORS = ("creator", "owner")
 def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
     if not u: return False
     if u.id == p.creator_id: return True
+    from .store_revoke import revoked
+    if revoked(db, u.id, p.id): return False
     if db.get(M.StoreClaim, (u.id, p.id)): return True
     return db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid").limit(1)) is not None
 
@@ -105,7 +107,8 @@ def access(pid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     paid = {o.ref_id: o for o in db.scalars(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.status == "paid"))}
     claimed = set(db.scalars(select(M.StoreClaim.product_id).where(M.StoreClaim.user_id == u.id)))
-    ids = set(paid) | claimed
+    from .store_revoke import NS
+    ids = set(paid) | claimed; gone = set(db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.in_([f"{i}:{u.id}" for i in ids])))); ids = {i for i in ids if f"{i}:{u.id}" not in gone}
     prods = db.scalars(select(M.Product).where(M.Product.id.in_(ids or {""}))).all()
     return [{**product_json(p, owner_view=True), "orderId": paid[p.id].id if p.id in paid else None, "paidAt": paid[p.id].paid_at if p.id in paid else None} for p in prods]
 
@@ -133,6 +136,8 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
     if not p or not p.active: raise HTTPException(404, "Product not found")
     if p.kind == "physical": raise HTTPException(409, NO_PHYSICAL)
     if p.creator_id == u.id: raise HTTPException(400, "That's your own item")
+    from .store_revoke import revoked
+    if revoked(db, u.id, p.id): raise HTTPException(403, "Your access to this item was removed. Contact support")
     if owns(db, u, p): raise HTTPException(409, "You already own this — open it from your purchases")
     if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
     if p.price == 0:  # v5: record the claim so free claimers can write Real Talk (no payment order is created)

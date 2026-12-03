@@ -1,7 +1,8 @@
 """Search history can be paused, and staff see what many people look for (R114 port of search_ux.py, 7a0fdc288, on the search history there is: no new table).
 PUT /me/search-prefs {historyPaused} (features.searchPause, OFF: 404): while paused nothing new is written down; what is there stays until it is cleared. A pause that was set holds, and can be ended, also
 when the switch goes OFF again. GET /admin/search/top (features.searchTop, OFF: 404): Glow only, and only words that PEOPLE or more different people have in their history. Nothing that could point at one person: no @, no long numbers,
-no name, handle or short ID of an account that isn't verified, also not inside a longer search. The list is kept for ten minutes."""
+no name, handle or short ID of an account that isn't verified, also not inside a longer search. The list is kept for ten minutes.
+BEFORE IT GOES ON: the list can still hold a name that matches no account (a first name, a nickname, somebody who isn't on VibeLoop)."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -54,4 +55,4 @@ def _top(db: Session, days: int) -> list[dict]:
 @router.get("/admin/search/top")
 def top(days: int = Query(7, ge=1, le=90), a: M.User = Depends(perm("analytics")), db: Session = Depends(get_db)):
     if resolve(db, None)["features"].get("searchTop") is not True: raise HTTPException(404, "Not found")
-    return {"days": days, "atLeast": PEOPLE, "items": cache.get_or_set(f"search_top:{days}", 600, lambda: _top(db, days))}
+    return {"days": days, "atLeast": PEOPLE, "note": "A word can still be the name of somebody who has no account here.", "items": cache.get_or_set(f"search_top:{days}", 600, lambda: _top(db, days))}
