@@ -25,6 +25,8 @@ STATUS = ("planned", "development", "testing", "ready", "approved", "active", "m
 STAFF_ONLY = ("testing", "ready", "approved")
 NEW_DAYS, KEEP_VERSIONS, INFO_TTL, RECENT = 30, 20, 30, 12
 PLATFORM_OK: set[str] = set()      # new modules (feature_registry.NEW_OFF) that guard neither money, privacy nor safety: a platform limit is allowed
+# never remembered as used or pinned: whoever makes a person unlock the phone must not see it
+QUIET = {"hiddenVault", "vaultTap", "duressPin", "chatLock", "emergency_info", "speakUp", "addons.hush.emergencyCard", "addons.hush.safeArrival", "addons.hush.silentCheck"}
 LAYOUT, PREF = "ext_layout", "access_pref"
 ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "access_v2", "extensions", "addons.hush.safeArrival", "addons.hush.emergencyCard",
              "staff_scopes", "adNumbersFloor", "duressPin", "vaultTap", "screenProtection", "chatPrivacyMode", "chatSafety", "sealedGroups", "sealedOnly", "followRequests", "emailOldAddress",
@@ -247,7 +249,7 @@ def _need(db: Session, u: M.User) -> None:
 def _layout(db: Session, uid: str, lock: bool = False) -> dict:
     r = db.get(M.KV, (LAYOUT, uid), with_for_update=True) if lock else db.get(M.KV, (LAYOUT, uid))
     v = r.value if r and isinstance(r.value, dict) else {}
-    return {k: [x for x in v.get(k) or [] if isinstance(x, str)] for k in ("hidden", "pinned", "recent", "muted")}
+    return {k: [x for x in v.get(k) or [] if isinstance(x, str) and (x not in QUIET or k in ("hidden", "muted"))] for k in ("hidden", "pinned", "recent", "muted")}
 
 def _save_layout(db: Session, uid: str, v: dict) -> None:
     from .kvutil import kv_put
@@ -262,7 +264,7 @@ def extensions(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(curre
     on, cfg = _own_switches(db, u, client); v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); rules, lay, out = rules_of(db), _layout(db, u.id), []
     for k in sorted(ids()):
         r = rules.get(k, {}); a = about(k, r if isinstance(r, dict) else None)
-        if not on.get(k) or side(k) not in (None, mode): continue      # its own switch decides, whatever the list calls it; core ones too: the app shows their entries, but nobody switches them off
+        if not on.get(k) or side(k) not in (None, mode) or (essential(k) and not k.startswith("addons.") and k != "safeSearch"): continue      # its own switch decides, whatever the list calls it; core ones too: the app shows their entries, but nobody switches them off. Of the essential ones only what has an entry in the app
         if not isinstance(r, dict) or r.get("visible") is False: continue
         code = why(k, r, v) or "ok"
         if code not in SHOWN: continue
@@ -294,7 +296,7 @@ def set_extension(key: str, b: ExtIn, u: M.User = Depends(current_user), db: Ses
     if b.hidden is not None or b.pinned is not None or b.notifications is not None:
         lay = _layout(db, u.id, lock=True)
         for name, yes in (("hidden", b.hidden), ("pinned", b.pinned), ("muted", None if b.notifications is None else not b.notifications)):
-            if yes is not None: lay[name] = [x for x in lay[name] if x != key] + ([key] if yes else [])
+            if yes is not None and (name != "pinned" or key not in QUIET): lay[name] = [x for x in lay[name] if x != key] + ([key] if yes else [])
         _save_layout(db, u.id, lay)
     db.commit(); return {"ok": True}
 
@@ -303,11 +305,13 @@ class OrderIn(BaseModel): pinned: list[str] = Field(max_length=100)
 @router.put("/me/extensions")
 def order(b: OrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); db.get(M.User, u.id, with_for_update=True); lay = _layout(db, u.id, lock=True)
-    lay["pinned"] = [k for k in dict.fromkeys(b.pinned) if k in ids()]; _save_layout(db, u.id, lay); db.commit(); return {"pinned": lay["pinned"]}
+    lay["pinned"] = [k for k in dict.fromkeys(b.pinned) if k in ids() and k not in QUIET]; _save_layout(db, u.id, lay); db.commit(); return {"pinned": lay["pinned"]}
 
 @router.post("/me/extensions/{key}/opened")
 def opened(key: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u); _ext(key); db.get(M.User, u.id, with_for_update=True); lay = _layout(db, u.id, lock=True)
+    _need(db, u); _ext(key)
+    if key in QUIET: return {"ok": True}
+    db.get(M.User, u.id, with_for_update=True); lay = _layout(db, u.id, lock=True)
     lay["recent"] = [key, *[x for x in lay["recent"] if x != key]][:RECENT]; _save_layout(db, u.id, lay); db.commit(); return {"ok": True}
 
 @router.delete("/me/extensions")

@@ -64,9 +64,16 @@ def test_the_app_gets_core_features_too_and_can_undo_its_choices(client, riya, m
     from app.config_resolver import BASE
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "extensions", True); cache.clear()
     def mine(): r = client.get("/me/extensions?mode=glow", headers=riya).json(); return r, {x["id"]: x for x in r["items"]}
-    _, m = mine(); assert m["push"]["canSwitchOff"] is False and "jobs" not in m
+    _, m = mine(); assert not {"jobs", "staff_scopes", "hiddenVault"} & set(m)
     monkeypatch.setitem(BASE["features"], "jobs", True); cache.clear(); assert "jobs" in mine()[1]
     assert client.put("/me/extensions/push", headers=riya, json={"on": False}).status_code == 403
     for b in ({"on": False}, {"hidden": True}): assert client.put(f"/me/extensions/{K}", headers=riya, json=b).status_code == 200
-    for k in (K, "push"): assert client.post(f"/me/extensions/{k}/opened", headers=riya).status_code == 200
-    r, m = mine(); assert m[K]["why"] == "pref_off" and m[K]["available"] and not m[K]["on"] and m[K]["hidden"] and r["recent"] == ["push", K]
+    for k in (K, "hiddenVault", "addons.hush.safeArrival"): assert client.post(f"/me/extensions/{k}/opened", headers=riya).status_code == 200
+    r, m = mine(); assert m[K]["why"] == "pref_off" and m[K]["available"] and not m[K]["on"] and m[K]["hidden"] and r["recent"] == [K]
+    for k in ("hiddenVault", "addons.hush.safeArrival"): assert client.put(f"/me/extensions/{k}", headers=riya, json={"pinned": True}).status_code == 200
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        v = db.get(M.KV, (F.LAYOUT, "usr_riya")); assert "hiddenVault" not in str(v.value)                # not stored either
+        v.value = {**v.value, "recent": ["hiddenVault", K]}; db.commit(); assert F._layout(db, "usr_riya")["recent"] == [K]
+    hush = {x["id"]: x for x in client.get("/me/extensions?mode=hush", headers=riya).json()["items"]}; assert hush["addons.hush.safeArrival"]["canSwitchOff"] is False
