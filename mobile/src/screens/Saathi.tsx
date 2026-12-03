@@ -39,7 +39,7 @@ export function Saathi({ navigation, route }: any) {
       {(l.actions ?? []).filter(followable).map(a => <Btn key={a.route} small kind="ghost" title={a.label} onPress={() => navigation.navigate(a.route, { module })} style={{ marginTop: 6 }} />)}
       {l.offerHandover && !ticket ? <Btn small kind="ghost" title={sure ? 'Yes, share this chat with our team' : 'Talk to a person'} onPress={() => (sure ? handover() : setSure(true))} style={{ marginTop: 6 }} /> : null}
     </Card>)}
-    {ticket ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Saathi.passed_to_our_team_as", "Passed to our team as")} {ticket}. A person will reply in Speak Up.</Text> : null}
+    {ticket ? <Ev motionKey="both.hand_off_to_a_person" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Saathi.passed_to_our_team_as", "Passed to our team as")} {ticket}. A person will reply in Speak Up.</Text></Ev> : null}
     <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Saathi.ask_about_your_account_privacy_payments", "Ask about your account, privacy, payments…")} maxLength={1000} />
     <Ev motionKey="both.thinking" kind="pop" when={busy} trigger={busy}><Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || !txt.trim()} onPress={send} /></Ev>
     {sure && !ticket ? <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Saathi.share_this_chat_with_our_team_a_person_w", "Share this chat with our team? A person will read it and reply in Speak Up.")}</Text> : null}

@@ -37,6 +37,8 @@ const PLAYS: [string, string, string][] = [
   ['screens/JoinClips', 'glow.r132_studio_render_done', 'kind="pop"'],
   ['screens/Duet', 'glow.duet_split', 'trigger={layout}'],
   ['screens/Winners', 'both.apply_sent', 'when={sent === x.id}'],
+  ['screens/Saathi', 'both.hand_off_to_a_person', 'kind="rise"'],
+  ['screens/DeviceSignIn', 'hush.device_linked', 'trigger={linked}'],
   ['screens/extras/B10', 'hush.event_reminder', 'when={asked === c.id}'],
   ['screens/LifeReel', 'glow.lifereel_intro', 'kind="rise"'],
   ['screens/LifeReel', 'glow.lifereel_chapters', 'trigger={i}'],
