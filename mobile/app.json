@@ -104,6 +104,54 @@
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
               "backgroundColor": "#FF9F3D"
             }
+          },
+          {
+            "name": "Pongal",
+            "ios": "./assets/icon-pongal.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#2E7D32"
+            }
+          },
+          {
+            "name": "Holi",
+            "ios": "./assets/icon-holi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#D81B60"
+            }
+          },
+          {
+            "name": "Eid",
+            "ios": "./assets/icon-eid.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#00695C"
+            }
+          },
+          {
+            "name": "Onam",
+            "ios": "./assets/icon-onam.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#B26A00"
+            }
+          },
+          {
+            "name": "Diwali",
+            "ios": "./assets/icon-diwali.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#6A1B9A"
+            }
+          },
+          {
+            "name": "Christmas",
+            "ios": "./assets/icon-christmas.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#C62828"
+            }
           }
         ]
       ]
