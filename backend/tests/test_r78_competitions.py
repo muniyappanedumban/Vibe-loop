@@ -253,3 +253,21 @@ def test_the_lists_the_screens_need(client, riya, admin, monkeypatch):
     with SessionLocal() as db:
         for T in (C.CompetitionMatch, C.CompetitionEntry, C.Competition): db.query(T).delete()
         db.commit()
+
+
+def test_somebody_leaving_or_erased_is_not_named(client, riya, admin, monkeypatch):
+    """A solo entry is called by the player's @ID: others see "Player" while they leave, and the saved name goes with the account."""
+    _on(monkeypatch)
+    with SessionLocal() as db: cid, us = _comp(db, 2)
+    client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+    names = lambda: {m[k] for m in client.get(f"/competitions/{cid}", headers=riya).json()["matches"] for k in ("a", "b")}      # noqa: E731
+    with SessionLocal() as db:
+        x = db.get(M.User, us[0]); e = db.query(C.CompetitionEntry).filter_by(competition_id=cid, captain_id=x.id).one(); e.name = x.handle; h, old = x.handle, dict(x.settings or {}); db.commit()
+    assert h in names()
+    with SessionLocal() as db: db.get(M.User, us[0]).settings = {**old, "deleteAt": 2**45}; db.commit()
+    try: assert h not in names() and "Player" in names()
+    finally:
+        with SessionLocal() as db: db.get(M.User, us[0]).settings = old; db.commit()
+    with SessionLocal() as db:
+        C.erase(db, us[0]); db.commit()
+        assert h not in {e.name for e in db.query(C.CompetitionEntry).filter_by(competition_id=cid)}; _clean(db)

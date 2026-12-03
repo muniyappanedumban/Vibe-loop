@@ -311,6 +311,10 @@ def erase(db: Session, uid: str):
     # Same lock order as every other path (competition row first, then entries/matches), so erasure never deadlocks with them
     for cid in sorted(set(db.scalars(select(CompetitionEntry.competition_id).where(*who)))): db.get(Competition, cid, with_for_update=True)
     mine = db.scalars(select(CompetitionEntry).where(*who).order_by(CompetitionEntry.id).with_for_update()).all()
+    x = db.get(M.User, uid)
+    for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.captain_id == uid).order_by(CompetitionEntry.id)):
+        c = db.get(Competition, e.competition_id)
+        if not c or c.kind != "team" or (x and e.name == x.handle): e.name = "Team" if c and c.kind == "team" else "Player"      # a solo entry is called by the player's @ID
     for e in mine:
         if uid not in (e.members or []) and e.captain_id != uid: continue
         was_captain = e.captain_id == uid
@@ -340,11 +344,17 @@ def one(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     ms = db.scalars(select(CompetitionMatch).where(CompetitionMatch.competition_id == c.id).order_by(CompetitionMatch.round, CompetitionMatch.slot)).all()
     es = {e.id: e for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id))}
     own = next((e for e in es.values() if e.status != "gone" and u.id in (e.members or [])), None); teams = []
+    from .leaving import gone_for
+    caps = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({e.captain_id for e in es.values()})))} if es else {}
+    def nm(i):
+        """Who plays, as this viewer may see it: somebody leaving, erased or suspended isn't named."""
+        e = es.get(i); x = caps.get(e.captain_id) if e else None
+        if not e or e is own or not gone_for(u, x) or (c.kind == "team" and x and e.name != x.handle): return e.name if e else None
+        return "Team" if c.kind == "team" else "Player"
     if c.kind == "team" and c.status == "open":
         from .routes_feed import blocked_ids
         hide = blocked_ids(db, u)      # as in join(): a team with a blocked person in it isn't there
-        teams = [{"id": e.id, "name": e.name, "members": len(e.members or []), "mine": e is own} for e in es.values() if e.status == "in" and not hide.intersection(e.members or [])]
-    nm = lambda i: es[i].name if i in es else None   # noqa: E731
+        teams = [{"id": e.id, "name": nm(e.id), "members": len(e.members or []), "mine": e is own} for e in es.values() if e.status == "in" and not hide.intersection(e.members or [])]
     cap = lambda i: es[i].captain_id if i in es else None   # noqa: E731
     return {**comp_json(db, c, u), "in": own is not None, "myName": own.name if own else None, "teams": teams, "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "a": nm(m.a_entry), "b": nm(m.b_entry), "winner": nm(m.winner_entry),
                                                 "state": "decided" if m.winner_entry else m.result_sig or ("playing" if m.session_id else "waiting"),

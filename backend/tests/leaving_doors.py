@@ -186,6 +186,9 @@ KEPT = {
         "POST /meetings/{mid}/complete", "POST /meetings/{mid}/feedback", "POST /meetings/{mid}/join", "POST /meetings/{mid}/minutes", "POST /meetings/{mid}/reschedule",
         "POST /meetings/{mid}/respond",
     ],
+    "_emerging asks gone_for about everyone who could be picked": ["GET /fame"],
+    "why_not_join asks gone_for about the Loop's owner": ["GET /me/loop-offers"],
+    "status_visible asks gone_for about a stranger; friends keep the Mood, as the chat does": ["GET /status/{sid}/mood", "POST /status/{sid}/view"],
     '_check asks gone_for': [
         "GET /calls/links/{token}/preview",
     ],
