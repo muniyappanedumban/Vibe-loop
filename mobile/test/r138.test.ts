@@ -50,11 +50,11 @@ test('emergency info, access and wallet start again when the account changes', (
   assert.match(r('EmergencyInfo.tsx'), /fill\(null\); setInfo\(undefined\);[^\n]*\[on, account\]/); assert.match(r('MyAccess.tsx'), /setItems\(null\); load\(\); \}, \[mode, on, account\]/); assert.match(r('MyAccess.tsx'), /setW\(null\); load\(\); \}, \[on, account\]/);
 });
 test('who opened it: the role and reason only, listed with the feature on and off, behind the app lock when that is on', () => {
-  assert.equal(openingLine({ id: 'r', by: 'super_admin', reason: 'missing_person', at: 1, minutes: 15 }), 'By a VibeLoop super admin. Reason: missing person. For up to 15 minutes.');
+  assert.equal(openingLine({ id: 'r', by: 'super_admin', reason: 'missing_person', at: 1, minutes: 15 }), 'By VibeLoop staff (super admin). Reason: missing person. For up to 15 minutes.');
   const e = readFileSync(new URL('../src/screens/EmergencyInfo.tsx', import.meta.url), 'utf8'); assert.equal([...e.matchAll(/<Openings show=\{show\} \/>/g)].length, 2);
   const o = e.slice(e.indexOf('function Openings('), e.indexOf('export function EmergencyInfo(')); assert.doesNotMatch(o, /useConfig|features/); assert.ok(o.indexOf('askPerson(') > 0 && o.indexOf('askPerson(') < o.indexOf("'/me/emergency-info/openings'"));
 });
 test('creator fees: OFF unless the server says so, and every number is the server\'s', () => {
   const s = readFileSync(new URL('../src/screens/Earn.tsx', import.meta.url), 'utf8'); const f = s.slice(s.indexOf('function FeesCard('), s.indexOf('/** PRD-187'));
-  assert.match(f, /creatorFees === true/); assert.match(f, /if \(!on\) return null/); assert.doesNotMatch(f, /[*\/] ?100\b/);
+  assert.match(s, /<Dashboard key=\{account\}/); assert.match(f, /creatorFees === true/); assert.match(f, /if \(!on\) return null/); assert.doesNotMatch(f, /[*\/] ?100\b/);
 });

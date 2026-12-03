@@ -15,5 +15,5 @@ export function infoProblem(i: EmergencyInfo): string | null {
 }
 export type Opening = { id: string; by: string; reason: string; at: number; minutes: number };
 /** The staff role, never a name and never the info itself. */
-export const openingLine = (o: Opening) => `By a VibeLoop ${o.by.replace(/_/g, ' ')}. Reason: ${o.reason.replace(/_/g, ' ')}. For up to ${o.minutes} minutes.`;
+export const openingLine = (o: Opening) => `By VibeLoop staff${o.by === 'staff' ? '' : ` (${o.by.replace(/_/g, ' ')})`}. Reason: ${o.reason.replace(/_/g, ' ')}. For up to ${o.minutes} minutes.`;
 export const isInfo = (x: any): x is EmergencyInfo => !!x && Array.isArray(x.contacts) && x.contacts.length <= 2 && !('idDocument' in x) && !('passport' in x);

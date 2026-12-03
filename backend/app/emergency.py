@@ -11,7 +11,7 @@ import json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Index, String, Text, func, select, text
+from sqlalchemy import BigInteger, Index, String, Text, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
@@ -120,10 +120,12 @@ def delete(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/me/emergency-info/openings")
 def openings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Who opened it: one line per request, like the notice. Also while OFF and after the info is deleted. Never the info, the proof or a staff name."""
-    first = select(EmergencyAccessLog.request_id, func.min(EmergencyAccessLog.at).label("at")).where(EmergencyAccessLog.action == "view").group_by(EmergencyAccessLog.request_id).subquery()
-    rows = db.execute(select(EmergencyRequest, first.c.at, M.User.role).join(first, first.c.request_id == EmergencyRequest.id)
-                      .outerjoin(M.User, M.User.id == EmergencyRequest.requester_id).where(EmergencyRequest.user_id == u.id).order_by(first.c.at.desc()).limit(100)).all()
-    return {"items": [{"id": r.id, "by": role or "staff", "reason": r.reason, "at": at, "minutes": VIEW_MS // 60_000} for r, at, role in rows]}
+    rows = db.execute(select(EmergencyRequest, EmergencyAccessLog).join(EmergencyAccessLog, EmergencyAccessLog.request_id == EmergencyRequest.id)
+                      .where(EmergencyRequest.user_id == u.id, EmergencyAccessLog.action == "view").order_by(EmergencyAccessLog.at)).all()
+    out: dict[str, dict] = {}
+    for r, l in rows:      # the first view counts, with the role held then
+        out.setdefault(r.id, {"id": r.id, "by": l.detail or "staff", "reason": r.reason, "at": l.at, "minutes": VIEW_MS // 60_000})
+    return {"items": list(out.values())[::-1]}
 
 
 def erase(db: Session, uid: str):
@@ -202,7 +204,7 @@ def view(rid: str, response: Response, a: M.User = Depends(STAFF), _s=Depends(re
     if (r.approved_until or 0) < M.now_ms(): raise HTTPException(410, "The 15 minutes are over")
     info = db.get(EmergencyInfo, r.user_id)
     first = r.status == "approved"; r.status = "viewed"
-    _log(db, rid, a.id, "view")
+    _log(db, rid, a.id, "view", a.role)
     if first:      # the person is told at the opening (not at the approval): who by role, when, why, for how many minutes
         db.add(M.Notice(user_id=r.user_id, kind="security", route="EmergencyInfo", title="Your emergency info was opened",
                         body=f"By VibeLoop staff ({a.role}) for {r.reason.replace('_', ' ')}, for up to 15 minutes."))

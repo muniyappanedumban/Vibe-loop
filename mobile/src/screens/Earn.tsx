@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, Segmented, StatStrip, useToast } from '../components/UI';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
 import type { IconName } from '../components/Icon';
 
@@ -23,7 +23,9 @@ const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: C.m
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const shiftMonth = (m: string, d: number) => { const [y, mo] = m.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + d, 1)); return t.toISOString().slice(0, 7); };
 
-export function EarnDashboard({ navigation }: any) {
+/** Starts again for another account: one person's earnings never stay on the screen for the next, and a late answer has nowhere to land. */
+export function EarnDashboard(p: any) { const account = useSession(s => s.activeId); return <Dashboard key={account} {...p} />; }
+function Dashboard({ navigation }: any) {
   const [tab, setTab] = useState<'overview' | 'activity' | 'statement'>('overview');
   const [bal, setBal] = useState<Balances | null>(null); const [st, setSt] = useState<Status | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
