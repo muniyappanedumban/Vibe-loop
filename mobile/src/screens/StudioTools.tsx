@@ -32,6 +32,7 @@ function Time({ label, value, onSet }: { label: string; value: number; onSet: (n
 }
 
 function Open() {
+  const ads = useConfig(c => (c.cfg.features as any).adsManager === true && (c.cfg.features as any)['adworks.studioCreatives'] === true);      // R132 screen 74
   const { toast, show } = useToast(); const [info, setInfo] = useState<Tools | null>(null); const [bad, setBad] = useState(''); const [again, setAgain] = useState(0);
   const [tool, setTool] = useState<ToolId>('export'); const [src, setSrc] = useState<Src | null>(null); const [p, setP] = useState<Picks | null>(null);
   const [busy, setBusy] = useState(''); const lock = useRef(false); const [shown, setShown] = useState(20); const [jobs, setJobs] = useState<StudioJob[] | null>(null);
@@ -108,6 +109,7 @@ function Open() {
             ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.no_watermark", "Without watermark")}</Text><Toggle value={p.plain} onChange={v => set({ plain: v })} label={$t("app.screens.StudioTools.no_watermark", "Without watermark")} /></View>
             : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.StudioTools.watermark", "The video carries your name and VibeLoop in a corner.")}</Text>) : null}
           {tool === 'export' && info.tools.convert_audio ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.also_sound", "Also save the sound")}</Text><Toggle value={p.sound} onChange={v => set({ sound: v })} label={$t("app.screens.StudioTools.also_sound", "Also save the sound")} /></View> : null}
+          {ads ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.for_ads", "Offer it in my Ads Manager")}</Text><Toggle value={p.ads} onChange={v => set({ ads: v })} label={$t("app.screens.StudioTools.for_ads", "Offer it in my Ads Manager")} /></View> : null}
           {whyText ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8, color: C.danger }]}>{whyText}</Text> : null}
           <Btn title={name(tool)} disabled={!!busy || !!why} onPress={start} style={{ marginTop: S.md }} /></View> : null}
         {busy ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}

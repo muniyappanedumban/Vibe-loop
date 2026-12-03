@@ -81,7 +81,7 @@ def test_stub_engine_never_fails_and_a_real_one_finishes_or_retries(client, riya
     assert client.get("/business/studio-creatives", headers=riya).status_code == 404               # adworks.studioCreatives still OFF
     on(monkeypatch, "adworks.studioCreatives")
     items = client.get("/business/studio-creatives", headers=riya).json()["items"]
-    assert [(i["id"], i["ai"], i["madeWith"]) for i in items] == [(j2, True, "Studio")]
+    assert [(i["id"], i["ai"], i["madeWith"], i["mediaId"], i["kind"]) for i in items] == [(j2, True, "Studio", "out1", "video")]
 
 
 def test_the_ai_stop_holds_the_queue(client, riya, monkeypatch):

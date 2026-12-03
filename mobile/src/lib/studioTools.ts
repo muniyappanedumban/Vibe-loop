@@ -3,7 +3,7 @@ export type ToolId = 'export' | 'convert_audio' | 'cut_video' | 'cut_audio' | 'p
 export type ToolInfo = { formats: string[]; qualities?: { id: string; why: string | null }[] };
 export type Tools = { ready: boolean; tools: Partial<Record<ToolId, ToolInfo>>; bitrates: number[]; maxSec: number; watermark: string; withoutWatermark: boolean };
 export type Src = { url: string; name: string; dur: number };
-export type Picks = { quality: string; format: string; fps: number; bitrate: number; start: number; end: number; cut: 'keep' | 'remove' | 'silence' | 'split'; parts: number; plain: boolean; sound: boolean };
+export type Picks = { quality: string; format: string; fps: number; bitrate: number; start: number; end: number; cut: 'keep' | 'remove' | 'silence' | 'split'; parts: number; plain: boolean; sound: boolean; ads: boolean };
 export type StudioJob = { id: string; type: string; status: string; at?: number; size?: number | null; error?: string | null; reason?: string | null; view?: string | null; part?: number | null; parts?: number | null };
 
 export const TOOL_IDS: ToolId[] = ['export', 'convert_audio', 'cut_video', 'cut_audio', 'photos'];
@@ -24,7 +24,7 @@ export function seconds(text: string): number | null {
 }
 /** The best quality this person may use, never above 1080p by itself. */
 export const firstQuality = (i?: ToolInfo) => { const ok = (i?.qualities ?? []).filter(q => !q.why).map(q => q.id); return ['1080p', '720p', '480p'].find(q => ok.includes(q)) ?? ok[0] ?? ''; };
-export const firstPicks = (i: ToolInfo, t: Tools, dur: number): Picks => ({ quality: firstQuality(i), format: i.formats[0], fps: 0, bitrate: t.bitrates.includes(192) ? 192 : t.bitrates[0], start: 0, end: dur, cut: 'keep', parts: 1, plain: false, sound: false });
+export const firstPicks = (i: ToolInfo, t: Tools, dur: number): Picks => ({ quality: firstQuality(i), format: i.formats[0], fps: 0, bitrate: t.bitrates.includes(192) ? 192 : t.bitrates[0], start: 0, end: dur, cut: 'keep', parts: 1, plain: false, sound: false, ads: false });
 export type Problem = 'file' | 'long' | 'time' | 'all' | 'quality' | 'short' | 'length' | null;
 export function problem(tool: ToolId, src: Src | null, p: Picks, maxSec: number): Problem {
   if (!src) return 'file';
@@ -45,6 +45,7 @@ export const jobBody = (tool: ToolId, src: Src, p: Picks) => ({
   ...(tool === 'photos' ? { start: p.start, parts: p.parts, ...(p.parts > 1 ? { end: p.end } : {}) } : {}),
   ...(tool !== 'photos' && !isVideo(tool) && p.format !== 'wav' ? { bitrate: p.bitrate } : {}),
   ...(isVideo(tool) && p.plain ? { watermark: 'none' } : {}),
+  ...(p.ads ? { forAds: true, title: src.name.slice(0, 120) } : {}),
 });
 /** "Also save the sound": a second request for the same video, when that tool is open too. */
 export const soundBody = (src: Src, t: Tools) => { const i = t.tools.convert_audio; return i ? jobBody('convert_audio', src, firstPicks(i, t, src.dur)) : null; };

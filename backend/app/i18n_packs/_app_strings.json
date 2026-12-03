@@ -3361,6 +3361,7 @@
  "app.screens.StudioTools.leave_second": "Leave at least a second.",
  "app.screens.StudioTools.no_length": "The length of this file isn't known, so it can't be split.",
  "app.screens.StudioTools.more": "Show more",
+ "app.screens.StudioTools.for_ads": "Offer it in my Ads Manager",
  "app.screens.StudioTools.again": "Try again",
  "app.screens.StudioTools.another": "Choose another file",
  "app.screens.StudioTools.as_it_is": "As it is",

@@ -1,9 +1,9 @@
 /* R132 (R126 prototype screens 15, 30, 74): Trustcheck page, advertiser type chooser, Studio creatives section and the Trusted
    Business seal. Each is shown only while its admin switch is on (trustModel.ts). Server calls live in trustApi.ts. */
 import { useState } from 'react';
-import { rupees } from './api';
+import { api, rupees } from './api';
 import { Empty, ErrorBox, FormError, Loading, Status, useAction, useLoad } from './ui';
-import { ADV_TYPES, STATE_TEXT, STUDIO_TOOLS, SEAL_GREEN, creativeLabels, docRows, extraNeed, isSlabKey, latestTrustcheck, liveDocIds, mergeSlabs, needsFromServer, slabPricesFromCatalogue, trustcheckBody, vaultFromServer, type AdvType, type SlabKey } from './trustModel';
+import { ADV_TYPES, STATE_TEXT, STUDIO_TOOLS, SEAL_GREEN, creativeLabels, sizeText, studioCreativesOn, studioFits, docRows, extraNeed, isSlabKey, latestTrustcheck, liveDocIds, mergeSlabs, needsFromServer, slabPricesFromCatalogue, trustcheckBody, vaultFromServer, type AdvType, type SlabKey } from './trustModel';
 import { getCatalogue, getChecks, getNeeds, getStudioCreatives, getVaultDocs, setAdvertiserType, startTrustcheck } from './trustApi';
 
 /** Trusted Business seal: a plain shield with a tick, drawn here (no outside artwork). */
@@ -94,6 +94,13 @@ function AdvertiserTypeChooser({ current }: { current: AdvType | null }) {
   );
 }
 
+/** Puts a finished Studio file into a new ad (screen 74). Nothing is asked or shown while the switch is off. */
+export function StudioPick({ format, taken, add }: { format: string; taken: string[]; add: (m: { id: string; url: string; name: string }) => void }) {
+  const q = useLoad(async () => { const c = await api<{ features?: Record<string, unknown> }>('/app-config'); if (!studioCreativesOn(c.features)) return []; const r = await getStudioCreatives(); return r.available ? r.data : []; }, []);
+  const can = studioFits(q.data ?? [], format).filter(c => !taken.includes(c.mediaId!));
+  return can.length ? <label className="field"><span className="field__label">Or use one you made in Studio</span>
+    <select value="" onChange={e => { const c = can.find(x => x.id === e.target.value); if (c) add({ id: c.mediaId!, url: '', name: c.title }); }}><option value="">Choose…</option>{can.map(c => <option key={c.id} value={c.id}>{c.title} · {sizeText(c.size)}</option>)}</select></label> : null;
+}
 export function StudioCreatives() {
   const q = useLoad(getStudioCreatives, []);
   if (q.data && !q.data.available) return null;      // nothing to show or pick from
@@ -105,7 +112,7 @@ export function StudioCreatives() {
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : q.loading && !q.data ? <Loading rows={2} label="Loading Studio creatives" />
       : !q.data?.available ? null : !q.data.data.length ? <Empty title="No Studio creatives yet">Ads you make with Studio tools appear here.</Empty>
       : <div className="table-wrap"><table><thead><tr><th>Creative</th><th>Made with</th><th>Size</th><th>Status</th></tr></thead><tbody>
-          {q.data.data.map(c => <tr key={c.id}><td>{c.title}{creativeLabels(c).map(l => <span key={l} className="pill pill--muted ai-label" aria-label={l}> {l}</span>)}</td><td>{c.madeWith}</td><td>{c.size ?? '—'}</td><td><Status s={c.status} /></td></tr>)}
+          {q.data.data.map(c => <tr key={c.id}><td>{c.title}{creativeLabels(c).map(l => <span key={l} className="pill pill--muted ai-label" aria-label={l}> {l}</span>)}</td><td>{c.madeWith}</td><td>{sizeText(c.size)}</td><td><Status s={c.status} /></td></tr>)}
         </tbody></table></div>}
       <p className="muted small">Ad videos follow the same safety and ASCI rules; AI-made ads keep the “Made with AI” label, and it can’t be removed.</p>
     </div>

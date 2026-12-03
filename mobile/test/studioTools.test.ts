@@ -26,6 +26,9 @@ test('each tool sends only what is its own', () => {
   assert.deepEqual(jobBody('convert_audio', src, { ...p, format: 'aac', plain: true }), { type: 'convert_audio', src: '/media/a.mp4', format: 'aac', bitrate: 192 });
   assert.deepEqual(jobBody('cut_audio', src, { ...p, format: 'wav', start: 1, end: 2 }), { type: 'cut_audio', src: '/media/a.mp4', format: 'wav', start: 1, end: 2, cut: 'keep' });
 });
+test('only what is marked for ads says so, with its name', () => {
+  assert.deepEqual(jobBody('export', { ...src, name: 'x'.repeat(200) }, { ...p, ads: true }), { type: 'export', src: '/media/a.mp4', format: 'mp4', quality: '720p', forAds: true, title: 'x'.repeat(120) });
+});
 test('split, cut silence and photos', () => {
   const s = { ...p, start: 5, end: 9, parts: 3 };
   assert.deepEqual(jobBody('cut_video', src, { ...s, cut: 'split' }), { type: 'cut_video', src: '/media/a.mp4', format: 'mp4', cut: 'split', parts: 3 });
