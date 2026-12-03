@@ -1,14 +1,14 @@
 """CAT10K M054.A09 "How is VibeLoop for you?": 1 to 5 and a note, per app, asked at most every 13 weeks and never in somebody's first two. Switch: catalogue item M054.A09, per app.
 An answer has no person, and both it and "this person was asked" keep only the WEEK: the same millisecond in both named whoever answered. Answers go after 26 weeks.
 Rows of the released version (a time in milliseconds, a key without a week) are still read until then."""
-import secrets
+import logging, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 from . import catalog10k, models as M
-from .db import get_db
+from .db import SessionLocal, get_db
 from .kvutil import kv_ms
 from .perms import perm
 from .security import current_user
@@ -29,6 +29,18 @@ def when(r: M.KV) -> int: return int(r.key.split(":")[0]) if ":" in r.key else i
 
 NEW = M.KV.key.contains(":", autoescape=True)      # keys begin with the week, so older ones sort first
 def stale(): w = week() - KEEP; return or_(and_(NEW, M.KV.key < f"{w:05d}"), and_(~NEW, kv_ms("at") < w * WEEK))
+
+def blur_old(db: Session) -> int:
+    """At the start of the server: the released version kept the same millisecond in an answer and in "this person was asked", which named whoever answered. Both keep their week."""
+    n = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns.in_((NS, LAST)), kv_ms("at") % WEEK != 0).with_for_update(skip_locked=True)):
+        r.value = {**r.value, "at": int(r.value["at"]) // WEEK * WEEK}; n += 1
+    db.commit(); return n
+
+def blur_at_start() -> None:
+    try:
+        with SessionLocal() as db: blur_old(db)
+    except Exception as e: logging.getLogger("vibeloop").warning("old feedback times not rounded (%s)", type(e).__name__)      # the next start tries again
 
 @router.get("/feedback/due")
 def due(app: App = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

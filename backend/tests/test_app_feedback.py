@@ -37,6 +37,15 @@ def test_answers_of_the_released_version_still_count(client, riya, admin):
     assert client.post("/feedback", headers=riya, json={"app": "hush", "score": 3}).status_code == 200
     with SessionLocal() as db: assert db.get(M.KV, (F.NS, "00ab")) and db.get(M.KV, (F.NS, "ffab")) is None
 
+def test_old_rows_no_longer_name_anybody(client):
+    at = 123 * F.WEEK + 456_789
+    with SessionLocal() as db:
+        db.add_all([M.KV(ns=F.NS, key="00ab", value={"app": "glow", "score": 1, "note": "n", "at": at}), M.KV(ns=F.LAST, key="usr_riya:glow", value={"at": at}), M.KV(ns=F.LAST, key="u1:glow", value={"week": 5, "gave": True})]); db.commit()
+        assert (F.blur_old(db), F.blur_old(db)) == (2, 0)
+    with SessionLocal() as db:
+        a, b = db.get(M.KV, (F.NS, "00ab")).value, db.get(M.KV, (F.LAST, "usr_riya:glow")).value
+        assert a == {"app": "glow", "score": 1, "note": "n", "at": 123 * F.WEEK} and b == {"at": 123 * F.WEEK} and db.get(M.KV, (F.LAST, "u1:glow")).value == {"week": 5, "gave": True}
+
 def test_switched_off_in_the_catalogue(client, riya, monkeypatch):
     age("usr_riya", 30); monkeypatch.setattr(catalog10k, "enabled", lambda *a: False)
     assert client.get("/feedback/due", headers=riya).json() == {"due": False} and client.post("/feedback", headers=riya, json={"score": 5}).status_code == 403

@@ -105,6 +105,7 @@ async def lifespan(_app):
     from .routes_uploads import cleanup_abandoned
     n = cleanup_abandoned()  # abandoned resumable uploads (> 24 h)
     if n: import logging; logging.getLogger("vibeloop").warning("removed %d abandoned upload sessions", n)
+    from .routes_app_feedback import blur_at_start; blur_at_start()
     import threading as _thr
     _stop = _thr.Event(); start_loops(_stop)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
     yield

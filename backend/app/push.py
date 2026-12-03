@@ -34,6 +34,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
+CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting", "social"}  # no category of their own, but a pause holds them back; any other unlisted kind (security, account, safety) arrives
 ALWAYS = {"security"}  # sent whatever the person or a retry says: quiet hours, focus, category switch, digest
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
 RECEIPT_DELAY_SEC = 20
@@ -368,7 +369,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
             if not vip and not urgent and in_quiet_hours(u.settings or {}):
                 NR.hold_for_quiet(db, u, kind, title); return no("quiet_hours")        # R72: delivered after the window (features.quietHoldDeliver), else as before
-            if paused_until(u.settings, M.now_ms()) and not urgent and CATEGORY.get(kind, "account") != "account": return no("paused")  # curated #038: one-tap pause; account and security notices still arrive
+            if paused_until(u.settings, M.now_ms()) and not urgent and (kind in CAN_WAIT or CATEGORY.get(kind, "account") != "account"): return no("paused")  # curated #038: one-tap pause; account and security notices still arrive
             budget = push_budget(u.settings)  # proposal P10: you set the ceiling; calls + account alerts are exempt
             if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
