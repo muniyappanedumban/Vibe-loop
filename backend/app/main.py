@@ -1111,6 +1111,7 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
+from . import indic_search  # noqa: F401  its switch
 from . import voice_effects; app.include_router(voice_effects.router)
 from . import interest_list; app.include_router(interest_list.router)
 from . import pro_hub; app.include_router(pro_hub.router)

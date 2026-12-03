@@ -98,6 +98,8 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int) -> d
     if any(r and r in nq for r in restricted(db, module)):
         return {"q": q, "normalized": nq, "expandedWith": [], "results": [], "related": [], "restricted": True}
     syn = expand(db, nq, module)
+    from .indic_search import more
+    syn += [x for x in more(db, u, nq, restricted(db, module)) if x not in syn]      # its Latin spelling (OFF)
     types = [t for t in MODULE_TYPES[module] if type in ("all", t)]
     best: dict = {}
     for t in types:
