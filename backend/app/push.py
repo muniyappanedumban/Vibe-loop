@@ -280,6 +280,24 @@ def minimise(module: str | None, kind: str, title: str, body: str, data: dict | 
     return "VibeLoop", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
 
 
+def waiting_words(db, u: M.User, data: dict) -> str | None:
+    """"3 new messages": how many wait for this person in that chat (features.pushCounts, OFF). A number only, never words. None = say "New message":
+    one message, previews or sender names switched off, a locked chat that shows no preview, or a chat that isn't named here any more (Hidden Vault).
+    A muted chat sends no push at all (routes_chat)."""
+    from .realtime import feature
+    cid = ((data or {}).get("params") or {}).get("id")
+    if not cid or not feature(db, u, "pushCounts"): return None
+    n = ((u.settings or {}).get("hush") or {}).get("notif") or {}
+    if n.get("previews") is False or n.get("senders") is False: return None
+    c = db.get(M.Conv, cid)
+    if c is None or u.id not in (c.members or []): return None
+    from . import private_chats as PCx
+    if PCx.no_preview(db, u, c): return None
+    from .routes_chat import unread_count
+    n = unread_count(db, c, u)
+    return None if n < 2 else "99+ new messages" if n > 99 else f"{n} new messages"
+
+
 UNCAPPED = {"messages", "calls", "money", "account", "location"}
 
 def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
@@ -364,6 +382,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         system = (force and kind != "digest") or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
         full = data      # what it is about (an alarm, whose arrival) is read from this one, here and at a retry; Expo gets only the minimised copy
         title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
+        if kind == "message" and body == "New message": body = waiting_words(db, u, data) or body
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo" and not _retrying: db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
