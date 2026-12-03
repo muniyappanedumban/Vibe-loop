@@ -388,3 +388,12 @@ def test_crossing_guests(client):
                     except Exception as e: db.rollback(); bad.append(repr(e))
         ts = [threading.Thread(target=go, args=(O, ([G], [G, X]))), threading.Thread(target=go, args=(X, ([G, O], [G])))]; [t.start() for t in ts]; [t.join(60) for t in ts]
     assert bad == [] and not any(t.is_alive() for t in ts)
+
+def test_reminders_read_documents_in_batches(client):
+    """Who has nothing due isn't given, a document that can't be read is, and the last batch isn't lost."""
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        for i in range(7): db.add(M.KV(ns="notes", key=f"rb_{i}", value={"items": [{"remindAt": 1}] if i in (0, 6) else []}))
+        db.add(M.KV(ns="notes", key="rb_9", value=[5])); db.commit()
+        got = [u for u in SI.with_due(db, "notes", lambda v: N._due(v, 5), batch=2) if u.startswith("rb_")]
+        assert got == ["rb_0", "rb_6", "rb_9"]

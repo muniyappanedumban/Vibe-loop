@@ -280,13 +280,13 @@ def weekly(tzOffsetMin: int = Query(330, ge=-720, le=840), u: M.User = Depends(c
     return {"days": days, "totalMin": sum(days.values()), "goalMin": goal, "daysMetGoal": sum(v >= goal > 0 for v in days.values())}
 
 # ---------------- reminders (called from routes_schedule.schedule_loop)
-def _due(db, d: dict, t: int) -> list[tuple[dict, str, list, str, str, dict]]:
+def _due(db, d: dict, t: int, sw: tuple | None = None) -> list[tuple[dict, str, list, str, str, dict]]:
     """(item, mark, with whom, title, body, params) of what is due now."""
-    out = []
-    if on(db, "reminder"):
+    out = []; reminder, alert = sw or (on(db, "reminder"), on(db, "alert"))
+    if reminder:
         for tk in d.get("tasks") or []:
             if tk.get("remindAt") and not tk.get("reminded") and not tk.get("done") and tk["remindAt"] <= t: out.append((tk, "reminded", tk.get("shared") or [], "Task reminder", tk["title"], {"taskId": tk["id"]}))
-    if on(db, "alert"):
+    if alert:
         for e in d.get("events") or []:
             if e.get("alertMin") is None: continue
             at = e["at"]
@@ -304,14 +304,14 @@ def remind_due(db: Session) -> int:
     """Each person in a transaction of their own: one that can't be read stops nobody else. Guests only if they accepted, are there and aren't blocked."""
     import logging
     from .v2common import chat_notice
-    n = 0
-    for uid in list(db.scalars(select(M.KV.key).where(M.KV.ns == "planner").order_by(M.KV.key))):
+    n = 0; sw = (on(db, "reminder"), on(db, "alert"))      # asked once a run
+    for uid in SI.with_due(db, "planner", lambda v: _due(db, v, now_ms(), sw)):
         try:
-            t = now_ms(); r = db.get(M.KV, ("planner", uid), populate_existing=True); due = _due(db, r.value, t) if r else []
+            t = now_ms(); r = db.get(M.KV, ("planner", uid), populate_existing=True); due = _due(db, r.value, t, sw) if r else []
             if not due: continue
             ok = {uid, *(g for x in due for g in x[2])}; SI.people(db, *ok); owner = db.get(M.User, uid); h = SI.Held(db, "planner", uid)
             if not SI.here(owner): db.rollback(); continue
-            for item, mark, guests, title, body, params in _due(db, h.d, t):
+            for item, mark, guests, title, body, params in _due(db, h.d, t, sw):
                 for who in [uid, *(g for g in guests if g in ok and SI.accepted(db, IN, g, uid, item["id"]) and SI.between(db, uid, g) and SI.here(db.get(M.User, g)))]: chat_notice(db, who, "reminder", title, body, "Planner", params)
                 item[mark] = t; n += 1
             h.save(); db.commit()

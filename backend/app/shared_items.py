@@ -83,6 +83,16 @@ def room(db: Session, ns: str, g: str, u: M.User, items: list) -> list | None:
     if st.count("shown") >= WAIT_MAX and not are_friends(db, u.id, g): return None
     return [x for x, s in zip(items, st) if s != "gone"]
 
+def with_due(db: Session, ns: str, due, batch: int = 500):
+    """The people in whose document due(document) finds something, a few hundred documents a query and without a lock. One that can't be read is given too: its own turn says so in the log."""
+    last = ""
+    while rows := db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == ns, M.KV.key > last).order_by(M.KV.key).limit(batch)).all():
+        last = rows[-1][0]
+        for uid, v in rows:
+            try: yes = bool(due(v))
+            except Exception: yes = True
+            if yes: yield uid
+
 def names(v, me: str) -> list[str]:
     if not isinstance(v, list) or len(v) > 50 or not all(isinstance(x, str) for x in v): raise HTTPException(400, "up to 50 users")
     return [x for x in dict.fromkeys(v) if x != me]

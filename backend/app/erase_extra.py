@@ -108,14 +108,15 @@ def _typed_handle(db: Session, uid: str):
     from sqlalchemy import String, cast, func
     u = db.get(M.User, uid); h = (u.handle if u else "").lstrip("@").lower()
     if not h or h.startswith("deleted_"): return
+    # The JSON text is searched with its quotes: "@raj" doesn't find, and lock, every post tagged @rajesh. Reads all posts once for an erasure (no index on tags as text): for the list of indexes.
     same = lambda x: isinstance(x, str) and x.startswith("@") and x[1:].lower() == h  # noqa: E731
-    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "lifereel", func.lower(cast(M.KV.value, String)).contains("@" + h, autoescape=True)))):
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "lifereel", func.lower(cast(M.KV.value, String)).contains(f'"@{h}"', autoescape=True)))):
         k = db.get(M.KV, ("lifereel", key), with_for_update=True, populate_existing=True); v = k.value if k and isinstance(k.value, dict) else {}
         d = v.get("data") if isinstance(v.get("data"), dict) else {}; f = d.get("friends") if isinstance(d.get("friends"), dict) else {}
         if not isinstance(f.get("newest"), list): continue
         now = [x for x in f["newest"] if not (isinstance(x, dict) and same(x.get("handle")))]
         if now != f["newest"]: k.value = {**v, "data": {**d, "friends": {**f, "newest": now}}}
-    for i in sorted(db.scalars(select(M.Post.id).where(func.lower(cast(M.Post.tags, String)).contains("@" + h, autoescape=True) | (func.lower(func.ltrim(M.Post.collab, "@")) == h)))):
+    for i in sorted(db.scalars(select(M.Post.id).where(func.lower(cast(M.Post.tags, String)).contains(f'"@{h}"', autoescape=True) | (func.lower(func.ltrim(M.Post.collab, "@")) == h)))):
         p = db.get(M.Post, i, with_for_update=True, populate_existing=True)
         if not p: continue
         if (p.collab or "").lstrip("@").lower() == h: p.collab = None

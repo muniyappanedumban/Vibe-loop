@@ -167,7 +167,7 @@ def remind_due(db: Session) -> int:
     if not on(db, "reminder"): return 0
     from .v2common import chat_notice
     n = 0
-    for uid in list(db.scalars(select(M.KV.key).where(M.KV.ns == "notes").order_by(M.KV.key))):
+    for uid in SI.with_due(db, "notes", lambda v: _due(v, now_ms())):
         try:
             t = now_ms(); r = db.get(M.KV, ("notes", uid), populate_existing=True)
             if not r or not _due(r.value, t): continue
