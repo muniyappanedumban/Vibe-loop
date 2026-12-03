@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { TransparencyCard } from './TransparencyCard';
 
 type Item = { id: string; code: string; category: string; priority: string; status: string; at: number; assignee: string | null;
   sla: { ackOverdue: boolean; resolveOverdue: boolean; resolveDueAt: number } };
@@ -40,6 +41,7 @@ export function GrievanceDesk() {
             <tbody>{Object.entries(rep.data.byCategory).map(([c, v]) => <tr key={c}><td>{c}</td>{keys.map(k => <td key={k}>{v[k]}</td>)}</tr>)}
               <tr><td><b>Total</b></td>{keys.map(k => <td key={k}><b>{rep.data!.totals[k]}</b></td>)}</tr></tbody></table>)}
       </Card>
+      <TransparencyCard />
       <Card title="Canned replies (JSON)">
         <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={ct} onChange={e => setCt(e.target.value)} />
         <div className="row mt"><button className="btn sm prism" disabled={busy !== null} aria-busy={busy === 'canned'} onClick={() => { let v: unknown; try { v = JSON.parse(ct); } catch { setMsg('Not valid JSON'); return; } go('canned', () => api('/admin/speakup/canned', { method: 'PUT', body: v }), 'Canned replies saved'); }}>{busy === 'canned' ? 'Saving…' : 'Save'}</button></div>
