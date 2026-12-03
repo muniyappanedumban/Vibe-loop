@@ -20,6 +20,7 @@ from ..security import current_user, require, audit
 from ..v2common import find_by_handle
 from ..leaving import blocked_between
 from ..feature_center import usable
+from ..follow_only import personal_hidden
 from ..routes_addons import on, need, push, who, DAY, push_always
 
 router = APIRouter()
@@ -122,7 +123,7 @@ def canvas_json(db: Session, c: Canvas, me: M.User) -> dict:
 
 def canvas_get(db: Session, cid: str, me: M.User) -> Canvas:
     c = db.get(Canvas, cid)
-    if not c or not (me.id in authors(c) or c.locked) or blocked_between(db, me.id, c.owner_id): raise HTTPException(404, "Canvas not found")
+    if not c or not (me.id in authors(c) or c.locked) or (blocked_between if me.id in authors(c) else personal_hidden)(db, me.id, c.owner_id): raise HTTPException(404, "Canvas not found")
     return c
 
 class CanvasIn(BaseModel): title: str = Field(min_length=1, max_length=80); coauthors: list[str] = Field(default_factory=list, max_length=20)
@@ -141,7 +142,7 @@ def canvas_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     need(db, u, F_CANVAS, "Collab Canvas")
     rows = db.scalars(select(Canvas).order_by(Canvas.at.desc()).limit(300)).all()
     mine = [c for c in rows if u.id in authors(c)]
-    final = [c for c in rows if c.locked and u.id not in authors(c) and not blocked_between(db, u.id, c.owner_id)][:30]
+    final = [c for c in rows if c.locked and u.id not in authors(c) and not personal_hidden(db, u.id, c.owner_id)][:30]
     return {"mine": [canvas_json(db, c, u) for c in mine], "final": [canvas_json(db, c, u) for c in final]}
 
 @router.get("/addons/b5/canvas/{cid}")
