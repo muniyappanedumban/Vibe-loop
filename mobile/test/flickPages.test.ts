@@ -1,0 +1,10 @@
+// The browser's list wraps every page when pagingEnabled is set, so a page measures its place as 0: without getItemLayout only the first Flick ever plays.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+const src = new URL('../src/', import.meta.url);
+test('every list that swipes page by page and watches what is in view says where its pages are', () => {
+  let seen = 0;
+  for (const f of readdirSync(src, { recursive: true }) as string[]) if (f.endsWith('.tsx'))
+    for (const tag of readFileSync(new URL(f, src), 'utf8').split('<FlatList').slice(1).map(x => x.split('renderItem=')[0]))
+      if (/\bpagingEnabled\b/.test(tag) && /onViewableItemsChanged/.test(tag)) { seen++; assert.match(tag, /getItemLayout=/, f); }
+  assert.ok(seen > 0);
+});
