@@ -38,7 +38,7 @@ def test_subscription_files(client, admin):
     from app.routes_subs import SubEvent
     t = M.now_ms() - 60_000; at = f"&from={t - 1000}&to={M.now_ms() + 60_000}"
     with SessionLocal() as db:
-        db.get(M.User, "u4").state = "TN"; db.get(M.User, "u5").state = None
+        db.get(M.User, "u4").state = "TN"; db.get(M.User, "u5").state = ""
         db.add(M.Plan(id="plan_f", name="=Gold", prices={"IN": 10000}))
         for i, (u, note, test) in enumerate([("u4", "", False), ("u4", "renewal:sub_f", False), ("u5", "", False), ("u5", "", True), ("u5", "demo plan", False), ("u5", "", False)]):
             db.add(M.Order(id=f"ord_f{i}", user_id=u, kind="subscription", ref_id="plan_f", amount=10000, provider="razorpay", status="paid", note=note, test_mode=test, at=t, paid_at=t))
