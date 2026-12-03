@@ -21,7 +21,7 @@ export function deviceIdFromToken(token: string): string | null {
   } catch { return null; }
 }
 
-export const sealedSupported = () => Platform.OS === 'web' && typeof WebAssembly !== 'undefined';
+import { sealedSupported } from './supported'; export { sealedSupported };
 
 export async function startSealed(userId: string, token: string): Promise<boolean> {
   if (!sealedSupported()) return false;
@@ -30,7 +30,9 @@ export async function startSealed(userId: string, token: string): Promise<boolea
   sdk = sdk ?? await import('@matrix-org/matrix-sdk-crypto-wasm');
   await sdk.initAsync();
   // One IndexedDB store per account + device; keys never leave the browser except public halves.
-  machine = await sdk.OlmMachine.initialize(new sdk.UserId(userId), new sdk.DeviceId(deviceId), `vl-sealed-${userId}-${deviceId}`);
+  // Browsers keep the keys in IndexedDB; where there is none (the node two-device test, test/real/sealed2.mjs) the machine lives in memory.
+  const store = typeof (globalThis as any).indexedDB !== 'undefined' ? `vl-sealed-${userId}-${deviceId}` : undefined;
+  machine = await sdk.OlmMachine.initialize(new sdk.UserId(userId), new sdk.DeviceId(deviceId), store);
   sinceKey = `vl-sealed-since-${userId}-${deviceId}`; try { since = ls()?.getItem(sinceKey) ?? ''; } catch { since = ''; }
   await pump();
   return true;
@@ -63,6 +65,9 @@ export async function syncSealed(): Promise<void> {
   since = s.next; try { if (sinceKey) ls()?.setItem(sinceKey, since); } catch {}
   await pump();
 }
+
+/** Started for this account? (the chat screen starts it once per account) */
+export const sealedReadyFor = (userId: string) => !!machine && machine.userId?.toString?.() === MX(userId);
 
 export function stopSealed() { machine?.close?.(); machine = null; since = ''; }
 
@@ -112,6 +117,14 @@ export async function checkTrust(memberIds: string[]): Promise<PendingDevice[]> 
   return pending;
 }
 
+/** R23 step 4: each member's current device ids (for keyPins.groupDeviceLines). Fresh UserIds per call (wasm-bindgen moves them). */
+export async function deviceSnapshot(memberIds: string[]): Promise<Record<string, string[]>> {
+  if (!machine || !sdk) return {};
+  const out: Record<string, string[]> = {};
+  for (const id of memberIds) out[id] = ((await machine.getUserDevices(new sdk.UserId(MX(id)))).devices() as any[]).map(d => d.deviceId.toString()).sort();
+  return out;
+}
+
 /** The user looked at the warning and approves (true) or blocks (false) a new device. */
 export async function decideDevice(userId: string, deviceId: string, approve: boolean): Promise<void> {
   if (!machine || !sdk) return;
@@ -132,17 +145,28 @@ export class NewDeviceError extends Error { constructor(public devices: PendingD
 
 export async function sealMessage(convId: string, memberIds: string[], text: string): Promise<Record<string, unknown>> {
   if (!machine || !sdk) throw new Error('Sealed is not ready on this device');
-  const users = memberIds.map(u => new sdk!.UserId(MX(u)));
-  await machine.updateTrackedUsers(users); await pump();
+  // wasm-bindgen MOVES the UserId objects passed in a call (found by test/real/sealed2.mjs: the 2nd call threw "array contains a value
+  // of the wrong type"), so every call gets its own fresh list.
+  const users = () => memberIds.map(u => new sdk!.UserId(MX(u)));
+  await machine.updateTrackedUsers(users()); await pump();
   const pending = await checkTrust(memberIds);
   if (pending.length) throw new NewDeviceError(pending);   // the chat screen shows the warning; never send around it
-  const claim = await machine.getMissingSessions(users);
+  const claim = await machine.getMissingSessions(users());
   if (claim) await machine.markRequestAsSent(claim.id, claim.type, JSON.stringify(await call('POST', '/e2ee/keys/claim', JSON.parse(claim.body))));
-  for (const r of await machine.shareRoomKey(roomOf(convId), users, settings())) {
+  for (const r of await machine.shareRoomKey(roomOf(convId), users(), settings())) {
     const res = await call('PUT', `/e2ee/sendToDevice/${encodeURIComponent(r.event_type)}/${encodeURIComponent(r.txn_id)}`, JSON.parse(r.body));
     await machine.markRequestAsSent(r.id, r.type, JSON.stringify(res));
   }
   return JSON.parse(await machine.encryptRoomEvent(roomOf(convId), 'm.room.message', JSON.stringify({ msgtype: 'm.text', body: text })));
+}
+
+/** Seal for a conversation using its CURRENT members as the server lists them (GET /conv), never a list the caller kept.
+ *  A removed member is gone from that list, so the engine starts a new group session for the next message (R23 step 2). */
+export async function sealToConv(convId: string, myId: string, text: string): Promise<Record<string, unknown>> {
+  const convs = await call<{ id: string; members: (string | { id: string })[] }[]>('GET', '/conv');
+  const c = (Array.isArray(convs) ? convs : []).find(x => x.id === convId); if (!c) throw new Error('This chat is no longer yours');
+  const ids = c.members.map(m => (typeof m === 'string' ? m : m?.id)).filter((m): m is string => !!m && m !== myId);
+  return sealMessage(convId, ids, text);
 }
 
 /** Decrypt a received v3 message. Returns null (shown as "Waiting for this message's key") when the key hasn't arrived yet. */
@@ -164,12 +188,14 @@ export async function openMessage(convId: string, msg: { id: string; senderId: s
     const d = await machine.decryptRoomEvent(JSON.stringify(ev), roomOf(convId), new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted));
     // Review MEDIUM: d.sender just echoes what we passed in. Check the Olm key that actually sent the room key belongs to
     // a known device of the claimed sender, so one member can't post messages "as" another.
-    const devId = d.senderDevice; if (!devId) return null;
-    let dev = await machine.getDevice(new sdk.UserId(MX(msg.senderId)), devId);
-    if (!dev) { await machine.updateTrackedUsers([new sdk.UserId(MX(msg.senderId))]); await pump(); dev = await machine.getDevice(new sdk.UserId(MX(msg.senderId)), devId); }
+    const devName = d.senderDevice?.toString(); if (!devName) return null;
+    // wasm-bindgen moves the ids passed in, so each call gets fresh ones (see sealMessage).
+    const getDev = () => machine.getDevice(new sdk!.UserId(MX(msg.senderId)), new sdk!.DeviceId(devName));
+    let dev = await getDev();
+    if (!dev) { await machine.updateTrackedUsers([new sdk.UserId(MX(msg.senderId))]); await pump(); dev = await getDev(); }
     if (!dev || dev.isBlacklisted() || dev.curve25519Key?.toBase64?.() !== d.senderCurve25519Key) return null;
-    lastSenderDevice.set(msg.id, devId.toString());
+    lastSenderDevice.set(msg.id, devName);
     const body = JSON.parse(d.event)?.content?.body;
     return typeof body === 'string' ? body : null;
-  } catch { return null; }
+  } catch (e) { if ((globalThis as any).process?.env?.SEALED_DEBUG) console.error('openMessage', e); return null; }
 }

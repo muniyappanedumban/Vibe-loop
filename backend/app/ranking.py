@@ -98,6 +98,9 @@ def completion_rates(db: Session, post_ids: list[str]) -> dict[str, float]:
     rows = db.execute(select(PV.post_id, func.count(), func.sum(func.cast(PV.completed, Integer))).where(PV.post_id.in_(post_ids)).group_by(PV.post_id)).all()
     return {pid: (done or 0) / n for pid, n, done in rows if n}
 
+SEEN_MAX, NI_MAX = 5000, 5000   # per feed request: a heavy scroller's whole month is never loaded
+
+
 def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     cfg = cfg or get_config(db)
     from .v2common import followed_by, friends_of
@@ -118,7 +121,8 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
         inter_authors[a] = inter_authors.get(a, 0) + 0.5 * n
     from .models_signals import PostView
     seen_since = max(now - int(cfg["seenDays"]) * 86_400_000, since)
-    seen = set(db.scalars(select(PostView.post_id).where(PostView.viewer_id == u.id, PostView.last_at >= seen_since))) if cfg["seenDays"] else set()
+    seen = set(db.scalars(select(PostView.post_id).where(PostView.viewer_id == u.id, PostView.last_at >= seen_since)
+                          .order_by(PostView.last_at.desc()).limit(SEEN_MAX))) if cfg["seenDays"] else set()   # scale: the newest SEEN_MAX only
     # skips: opened but left within 2 s, more than once for that author → that author sinks (one accidental skip doesn't)
     skips = dict(db.execute(select(M.Post.author_id, func.count()).join(PostView, PostView.post_id == M.Post.id)
                             .where(PostView.viewer_id == u.id, PostView.last_at >= since, PostView.watch_ms < 2000, PostView.completed == False)  # noqa: E712
@@ -131,7 +135,7 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
                                                                   SearchHistory.at >= max(since, now - 7 * 86_400_000)))}
     chosen = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
     ni = {k: set() for k in NI_KINDS.values()}
-    for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values())))).all():
+    for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values()))).order_by(M.Edge.at.desc()).limit(NI_MAX)).all():   # scale: bounded
         ni[kind].add(target.lower() if kind == "ni_topic" else target)
     from .realtime import feature
     dial = ((u.social or {}).get("feedDial") or {}) if feature(db, u, "feedDial") else {}      # switched off: what was saved shapes nothing, as in /feed

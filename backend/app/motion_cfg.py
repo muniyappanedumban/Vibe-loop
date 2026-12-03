@@ -4,7 +4,8 @@ Master switch and strength are NOT duplicated here: they stay the existing Theme
 theme.<social|chat>.motion.enabled / .durationMs. This adds only the per-area and per-place switches:
 Config top-key `motion` (all config layers: base / zone / slab …; preview, versions and rollback come from routes_config):
   {"areas": {areaId: bool}, "places": {key: bool}}
-Effective rule for a place (the app's useMotion): theme motion enabled AND areas[area] != false AND places[key] (default
+R124 master kill switch: motion.master=false stops every motion everywhere, games included (one switch, any layer; Theme Studio's per-module
+switch stays for social/chat). Effective rule for a place (the app's useMotion): motion.master != false AND theme motion enabled AND areas[area] != false AND places[key] (default
 from the catalogue) AND the phone's Reduce Motion is off. Keys come only from the catalogue.
 Admin artwork slots (catalogue rows with upload=true):
   GET  /motion/assets                     live artwork per slot (public; only inside its schedule)
@@ -25,16 +26,20 @@ router = APIRouter()
 STAFF = perm("config")
 CATALOGUE: list[dict] = json.load(open(os.path.join(os.path.dirname(__file__), "data", "motion_catalogue.json")))
 KEYS = {r["key"]: r for r in CATALOGUE}
-AREAS = sorted({r["area"] for r in CATALOGUE})
+GAMES = "games"   # R124 item 6: games have their own area switch even before their keys are listed (never on a game loop's critical path)
+AREAS = sorted({r["area"] for r in CATALOGUE} | {GAMES})
 SLOTS = [r["key"] for r in CATALOGUE if r["upload"]]
 IMAGE_MIMES = {"image/png", "image/webp", "image/gif", "image/jpeg"}   # no SVG: it can carry script when opened from the media origin
 
-DEFAULT = {"areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE}}
+DEFAULT = {"master": True, "areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE},
+           "reduced": {"social": False, "chat": False}, "userControl": {"social": False, "chat": False}}
 
 def validate(v: dict) -> str | None:
-    bad = set(v) - {"areas", "places"}
+    bad = set(v) - {"master", "areas", "places", "reduced", "userControl"}
+    if "master" in v and not isinstance(v["master"], bool): return "motion.master must be true/false"
     if bad: return f"motion: unknown keys {sorted(bad)} (master switch and speed are Theme Studio motion tokens)"
-    for name, allowed in (("areas", set(AREAS)), ("places", set(KEYS))):
+    for name, allowed in (("areas", set(AREAS)), ("places", set(KEYS)),
+                          ("reduced", {"social", "chat"}), ("userControl", {"social", "chat"})):
         m = v.get(name, {})
         if not isinstance(m, dict): return f"motion.{name} must be an object"
         unk = set(m) - allowed

@@ -1,3 +1,4 @@
+import { ShareProfileCard } from '../components/ShareProfileCard';
 import { t as $t } from '../lib/config';
 import { lensOf } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -23,7 +24,7 @@ import { online } from '../lib/api';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
 import { openLink } from '../lib/guard';
-import { useConfig, useFeature } from '../lib/config';
+import { useConfig, useFeature, useStrings } from '../lib/config';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { gridSet, postOf } from '../lib/viewerSet';
 import { Media } from '../components/Lens';
@@ -51,7 +52,7 @@ const PROFILE_W = (() => { try { const v = require('../theme/applyTheme').TOKENS
 export function Profile({ navigation }: any) {
   const narrowMe = useWindowDimensions().width < 400;  // vlq #374: keep 'New Drop' on one line on small phones
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
-  const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useConfig(s => (s.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings();
   // same switches the hard-coded rows use: money for Cash Flow, screen switches, follow requests and live camera features
   const gateRoute = (it: any) => !it.route ? true : it.route === 'CashFlow' ? moneyOn : it.route === 'FollowRequests' ? feats.followRequests !== false : it.route === 'LiveCamera' ? feats.liveCamera !== false : scr(it.route);
   const released = st.loops.filter(l => l.status === 'released').length; const personasOn = useFeature('personas'); const reelOn = useFeature('lifeReel');
@@ -63,6 +64,7 @@ export function Profile({ navigation }: any) {
   const local = so.posts.filter(p => p.mine);
   const mine = srv ? srv.items : local;
   const [tab, setTab] = useState<'all' | 'motion' | 'photo'>('all');
+  const shareCardOn = useConfig(c => (c.cfg.features as any).shareProfileCard === true); const [showShare, setShowShare] = useState(false);   // R95 share-profile card (OFF)
   const grid = tab === 'all' ? mine : mine.filter((p: any) => (tab === 'motion' ? p.kind === 'motion' || p.mediaKind === 'video' : p.kind === 'photo' || p.kind === 'carousel')); const dropCount = srv?.user?.posts ?? mine.length;
   const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(grid, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
   const acct = useSess(x => x.accounts.find(a => a.id === x.activeId));
@@ -81,6 +83,8 @@ export function Profile({ navigation }: any) {
         {(prof?.links?.length || (moneyOn && feats.store)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 10 }}>
           {(prof?.links ?? []).map((l: string) => <Chip key={l} icon="link" label={l.replace(/^https?:\/\//, '').slice(0, 28)} onPress={() => Linking.openURL(/^https?:/.test(l) ? l : 'https://' + l).catch(() => {})} />)}
           {moneyOn && feats.store ? <Chip icon="shop" label={$t("app.screens.Money.my_stash", "My Stash")} onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
+        {shareCardOn ? <View style={{ flexDirection: 'row', marginTop: S.sm }}><Chip icon="link" label={$t("app.screens.Money.share_profile", "Share profile")} active={showShare} onPress={() => setShowShare(v => !v)} /></View> : null}
+        {shareCardOn && showShare ? <ShareProfileCard name={prof?.name ?? acct?.name ?? st.user.name} handle={prof?.handle ?? acct?.handle ?? st.user.handle} /> : null}
         {/* vlq #374: one even row — same 42 px height for buttons and icon buttons; "New Drop" never wraps */}
         <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 14, alignItems: 'center' }}>
           <Btn small title={$t("app.screens.Money.edit_profile", "Edit profile")} kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
@@ -94,7 +98,7 @@ export function Profile({ navigation }: any) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>{hl.map(h => (
             <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
               <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: 3 }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
-              <Text style={{ fontSize: 11, fontWeight: '700', marginTop: S.xs }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView>
+              <Text style={{ fontSize: 11, fontWeight: '700', marginTop: S.xs, color: C.ink }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView>
         </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ Save your Blinks as Glints</Text></Pressable> : null}
         <Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: 'Drops' }, { key: 'motion', label: 'Flicks' }, { key: 'photo', label: 'Photos' }]} value={tab} onChange={setTab} />
         <Section title={`${tab === 'motion' ? 'Flicks' : tab === 'photo' ? 'Photos' : 'Drops'} · ${tab === 'all' ? dropCount : grid.length}`}>

@@ -158,3 +158,38 @@ def test_row1449_no_age_or_gender_targeting_for_any_ad(client, admin, riya):    
     ok = client.post("/business/campaigns", headers=riya, json={"name": "Hiring", "type": "sponsored_post", "postId": pid, "placements": ["feed"], "pricing": "cpm", "budget": 100000,
                      "dailyCap": 50000, "startAt": M.now_ms(), "endAt": M.now_ms() + 7 * 86_400_000, "targeting": {"countries": ["IN"], "category": "jobs"}})
     assert ok.status_code == 200, ok.text[:160]      # the same jobs ad without age/gender is accepted: the refusals above are about those keys only
+
+
+def test_money_game_ads_are_refused_and_never_served(client, admin, riya):
+    """R125 row 19 (Online Gaming Act 2025): ads for online money games / gambling are refused, and one saved before the rule is never served."""
+    on(client, admin)
+    business(client, admin, riya); fund(client, riya, 300000)
+    pid = post(client, riya); now = M.now_ms()
+    for cat in ("gambling", "online_money_games", "Gambling", " betting ", "Casino", "online-money games", "rummy", "Poker"):
+        r = client.post("/business/campaigns", json={"name": "Win big", "postId": pid, "budget": 100000, "startAt": now - 1000, "endAt": now + DAY,
+                                                     "targeting": {"countries": ["IN"], "category": cat}}, headers=riya)
+        assert r.status_code == 400 and "Online Gaming Act" in r.text, r.text
+    c = campaign(client, riya, pid, targeting={"countries": ["IN"]})
+    client.post(f"/business/campaigns/{c['id']}/submit", headers=riya)
+    client.post(f"/admin/campaigns/{c['id']}/review", json={"action": "approve"}, headers=admin)
+    viewer = login(client, "u4@demo.vibeloop.app")
+    db = SessionLocal(); u = db.get(M.User, "u4"); u.profile = {**(u.profile or {}), "birthDate": "1995-01-01", "teen": False, "country": "IN"}; db.commit(); db.close()
+    assert client.get("/ads/slot?place=feed", headers=viewer).json()["ad"]["campaignId"] == c["id"]   # a lawful ad serves
+    db = SessionLocal(); x = db.get(A.Campaign, c["id"]); x.targeting = {**(x.targeting or {}), "category": "gambling"}; db.commit(); db.close()   # as saved before the rule
+    assert (client.get("/ads/slot?place=feed", headers=viewer).json()["ad"] or {}).get("campaignId") != c["id"]
+
+
+def test_gambling_has_no_staff_override_and_is_never_charged(client, admin, riya):
+    """R127: one saved before the rule can't be sent in, approved or resumed, and a fixed price isn't taken for an ad that can't be shown."""
+    on(client, admin); business(client, admin, riya); fund(client, riya, 300000); pid = post(client, riya)
+    def put(cid, status, cat="Teen Patti"):
+        with SessionLocal() as db: x = db.get(A.Campaign, cid); x.targeting = {**(x.targeting or {}), "category": cat}; x.status = status; db.commit()
+    c = campaign(client, riya, pid, pricing="fixed")["id"]; before = client.get("/business/account", headers=riya).json()["wallet"]
+    for status, url, who, body in (("draft", f"/business/campaigns/{c}/submit", riya, None), ("pending", f"/admin/campaigns/{c}/review", admin, {"action": "approve"}),
+                                   ("paused", f"/business/campaigns/{c}/resume", riya, None), ("paused", f"/admin/campaigns/{c}/review", admin, {"action": "resume"})):
+        put(c, status); assert client.post(url, headers=who, json=body).status_code == 400, (status, url)
+    put(c, "approved"); client.get("/ads/slot?place=feed", headers=login(client, "u4@demo.vibeloop.app"))
+    with SessionLocal() as db: assert db.get(A.Campaign, c).status == "rejected"
+    assert client.get("/business/account", headers=riya).json()["wallet"] == before
+    r = client.post("/business/campaigns", headers=riya, json={"name": "x", "postId": pid, "budget": 100000, "startAt": M.now_ms(), "endAt": M.now_ms() + DAY, "targeting": {"category": "gamblng"}})
+    assert r.status_code == 400      # a misspelt category isn't a known one

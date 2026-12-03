@@ -1,0 +1,3673 @@
+[
+ {
+  "set": "approved 266",
+  "key": "both.launch_logo",
+  "module": "both",
+  "place": "Launch logo",
+  "motion": "Logo strokes draw in",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-lane-vibeloop1",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.glow_hush_switch",
+  "module": "both",
+  "place": "Glow↔Hush switch",
+  "motion": "Pill morphs, theme cross-fades",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.bottom_tabs",
+  "module": "both",
+  "place": "Bottom tabs",
+  "motion": "Active icon bounces once",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.tab_change",
+  "module": "both",
+  "place": "Tab change",
+  "motion": "Screens slide sideways",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.pull_to_refresh",
+  "module": "both",
+  "place": "Pull to refresh",
+  "motion": "Brand ring loops",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.loading_lists",
+  "module": "both",
+  "place": "Loading lists",
+  "motion": "Skeleton shimmer",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.offline_banner",
+  "module": "both",
+  "place": "Offline banner",
+  "motion": "Drops down / lifts away",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.back_online",
+  "module": "both",
+  "place": "Back online",
+  "motion": "Green tick flash",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.toasts",
+  "module": "both",
+  "place": "Toasts",
+  "motion": "Rise and fade",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.error_card",
+  "module": "both",
+  "place": "Error card",
+  "motion": "Gentle wobble",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.empty_states",
+  "module": "both",
+  "place": "Empty states",
+  "motion": "Illustration floats",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.maintenance_screen",
+  "module": "both",
+  "place": "Maintenance screen",
+  "motion": "Tools icon sways",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.update_required",
+  "module": "both",
+  "place": "Update required",
+  "motion": "Arrow nudges up",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.account_switcher",
+  "module": "both",
+  "place": "Account switcher",
+  "motion": "Avatars fan out",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.sign_in_otp_boxes",
+  "module": "both",
+  "place": "Sign-in OTP boxes",
+  "motion": "Digits pop in",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.otp_success",
+  "module": "both",
+  "place": "OTP success",
+  "motion": "Lock opens",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.theme_toggle",
+  "module": "both",
+  "place": "Theme toggle",
+  "motion": "Sun/moon rotate swap",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.search_bar_focus",
+  "module": "both",
+  "place": "Search bar focus",
+  "motion": "Field widens",
+  "area": "App shell",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.feed_cards",
+  "module": "glow",
+  "place": "Feed cards",
+  "motion": "Fade up in order",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.like",
+  "module": "glow",
+  "place": "Like",
+  "motion": "Heart bursts",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.double_tap_photo",
+  "module": "glow",
+  "place": "Double-tap photo",
+  "motion": "Big heart pops",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.unlike",
+  "module": "glow",
+  "place": "Unlike",
+  "motion": "Heart shrinks",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.save_post",
+  "module": "glow",
+  "place": "Save post",
+  "motion": "Bookmark fills from bottom",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.share_sheet",
+  "module": "glow",
+  "place": "Share sheet",
+  "motion": "Springs up",
+  "area": "Glow feed",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.share_sent",
+  "module": "glow",
+  "place": "Share sent",
+  "motion": "Paper plane flies off",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.carousel_dots",
+  "module": "glow",
+  "place": "Carousel dots",
+  "motion": "Active dot stretches",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.carousel_swipe",
+  "module": "glow",
+  "place": "Carousel swipe",
+  "motion": "Slight parallax",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.caption_more",
+  "module": "glow",
+  "place": "Caption more",
+  "motion": "Text unfolds",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.hashtag_tap",
+  "module": "glow",
+  "place": "Hashtag tap",
+  "motion": "Chip glows",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.mention_tap",
+  "module": "glow",
+  "place": "Mention tap",
+  "motion": "Underline sweeps",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.poll_vote",
+  "module": "glow",
+  "place": "Poll vote",
+  "motion": "Bars fill to result",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.poll_winner",
+  "module": "glow",
+  "place": "Poll winner",
+  "motion": "Crown drops on",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.new_posts_pill",
+  "module": "glow",
+  "place": "New posts pill",
+  "motion": "Slides down with count",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.scroll_to_top",
+  "module": "glow",
+  "place": "Scroll to top",
+  "motion": "Rocket lifts",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.post_menu",
+  "module": "glow",
+  "place": "Post menu",
+  "motion": "Items cascade",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.hide_post",
+  "module": "glow",
+  "place": "Hide post",
+  "motion": "Card collapses",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.not_interested",
+  "module": "glow",
+  "place": "Not interested",
+  "motion": "Card tilts away",
+  "area": "Glow feed",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.unseen_ring",
+  "module": "glow",
+  "place": "Unseen ring",
+  "motion": "Gradient rotates",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.seen_ring",
+  "module": "glow",
+  "place": "Seen ring",
+  "motion": "Fades to grey",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.open_blink",
+  "module": "glow",
+  "place": "Open Blink",
+  "motion": "Zooms from the ring",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.progress_bars",
+  "module": "glow",
+  "place": "Progress bars",
+  "motion": "Fill smoothly",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.next_blink",
+  "module": "glow",
+  "place": "Next Blink",
+  "motion": "Cube turn",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.close_blink",
+  "module": "glow",
+  "place": "Close Blink",
+  "motion": "Shrinks back to ring",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.reply_bar",
+  "module": "glow",
+  "place": "Reply bar",
+  "motion": "Slides up on focus",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.quick_reactions",
+  "module": "glow",
+  "place": "Quick reactions",
+  "motion": "Emoji float up",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.close_friends_tag",
+  "module": "glow",
+  "place": "Close friends tag",
+  "motion": "Green glow pulse",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.blink_sticker",
+  "module": "glow",
+  "place": "Blink sticker",
+  "motion": "Wiggles once",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.blink_poll",
+  "module": "glow",
+  "place": "Blink poll",
+  "motion": "Options slide in",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.blink_countdown",
+  "module": "glow",
+  "place": "Blink countdown",
+  "motion": "Digits flip",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.add_blink",
+  "module": "glow",
+  "place": "Add Blink",
+  "motion": "Plus spins into camera",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.blink_posted",
+  "module": "glow",
+  "place": "Blink posted",
+  "motion": "Ring draws around avatar",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.viewers_list",
+  "module": "glow",
+  "place": "Viewers list",
+  "motion": "Avatars stack in",
+  "area": "Blinks (stories)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.swipe_next",
+  "module": "glow",
+  "place": "Swipe next",
+  "motion": "Vertical slide with depth",
+  "area": "Flicks (video)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.sound_tag",
+  "module": "glow",
+  "place": "Sound tag",
+  "motion": "Equaliser bars",
+  "area": "Flicks (video)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.mute_toggle",
+  "module": "glow",
+  "place": "Mute toggle",
+  "motion": "Speaker waves fade",
+  "area": "Flicks (video)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.pause",
+  "module": "glow",
+  "place": "Pause",
+  "motion": "Play icon pops",
+  "area": "Flicks (video)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.scrub",
+  "module": "glow",
+  "place": "Scrub",
+  "motion": "Thumb grows",
+  "area": "Flicks (video)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.like_on_flick",
+  "module": "glow",
+  "place": "Like on Flick",
+  "motion": "Hearts stream up",
+  "area": "Flicks (video)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.remix_button",
+  "module": "glow",
+  "place": "Remix button",
+  "motion": "Two circles merge",
+  "area": "Flicks (video)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.follow_from_flick",
+  "module": "glow",
+  "place": "Follow from Flick",
+  "motion": "Plus turns to tick",
+  "area": "Flicks (video)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.captions",
+  "module": "glow",
+  "place": "Captions",
+  "motion": "Words highlight as spoken",
+  "area": "Flicks (video)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.loading_flick",
+  "module": "glow",
+  "place": "Loading Flick",
+  "motion": "Ring around thumbnail",
+  "area": "Flicks (video)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.duet_split",
+  "module": "glow",
+  "place": "Duet split",
+  "motion": "Panels slide apart",
+  "area": "Flicks (video)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.make_button",
+  "module": "glow",
+  "place": "Make button",
+  "motion": "Soft pulse",
+  "area": "Create & Make",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.create_menu",
+  "module": "glow",
+  "place": "Create menu",
+  "motion": "Options fan out",
+  "area": "Create & Make",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.camera_shutter",
+  "module": "glow",
+  "place": "Camera shutter",
+  "motion": "Iris closes",
+  "area": "Create & Make",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.filter_swipe",
+  "module": "glow",
+  "place": "Filter swipe",
+  "motion": "Edge wipe between filters",
+  "area": "Create & Make",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.lens_pick",
+  "module": "glow",
+  "place": "Lens pick",
+  "motion": "Lens bounces into slot",
+  "area": "Create & Make",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.trim_handles",
+  "module": "glow",
+  "place": "Trim handles",
+  "motion": "Handles snap",
+  "area": "Create & Make",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.text_tool",
+  "module": "glow",
+  "place": "Text tool",
+  "motion": "Cursor blinks with colour",
+  "area": "Create & Make",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.sticker_drop",
+  "module": "glow",
+  "place": "Sticker drop",
+  "motion": "Sticker pops and settles",
+  "area": "Create & Make",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.upload_progress",
+  "module": "glow",
+  "place": "Upload progress",
+  "motion": "Ring fills",
+  "area": "Create & Make",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.publish",
+  "module": "glow",
+  "place": "Publish",
+  "motion": "Confetti burst",
+  "area": "Create & Make",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.draft_saved",
+  "module": "glow",
+  "place": "Draft saved",
+  "motion": "Cloud tick",
+  "area": "Create & Make",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.schedule_post",
+  "module": "glow",
+  "place": "Schedule post",
+  "motion": "Clock hands spin to time",
+  "area": "Create & Make",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.cover_photo",
+  "module": "glow",
+  "place": "Cover photo",
+  "motion": "Parallax on scroll",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.avatar_tap",
+  "module": "glow",
+  "place": "Avatar tap",
+  "motion": "Ring ripple",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.stats",
+  "module": "glow",
+  "place": "Stats",
+  "motion": "Numbers count up",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.follow_button",
+  "module": "glow",
+  "place": "Follow button",
+  "motion": "Morphs to tick",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.grid_load",
+  "module": "glow",
+  "place": "Grid load",
+  "motion": "Tiles pop in sequence",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.pinned_post",
+  "module": "glow",
+  "place": "Pinned post",
+  "motion": "Pin drops in",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.creator_passport",
+  "module": "glow",
+  "place": "Creator Passport",
+  "motion": "Card flips in",
+  "area": "Profile & creator",
+  "seenIn": [
+   "task/331-creator-passport"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.passport_qr",
+  "module": "glow",
+  "place": "Passport QR",
+  "motion": "Corners trace",
+  "area": "Profile & creator",
+  "seenIn": [
+   "task/331-creator-passport"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.edit_profile_save",
+  "module": "glow",
+  "place": "Edit profile save",
+  "motion": "Button fills then tick",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.verified_badge",
+  "module": "glow",
+  "place": "Verified badge",
+  "motion": "Shine sweep",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.milestone",
+  "module": "glow",
+  "place": "Milestone",
+  "motion": "Trophy rises",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.earnings",
+  "module": "glow",
+  "place": "Earnings",
+  "motion": "Coin flips",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.tip_received",
+  "module": "glow",
+  "place": "Tip received",
+  "motion": "Coins rain briefly",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.shop_item",
+  "module": "glow",
+  "place": "Shop item",
+  "motion": "Price tag swings",
+  "area": "Profile & creator",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.search_results",
+  "module": "glow",
+  "place": "Search results",
+  "motion": "Fade up in order",
+  "area": "Discover & search",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.trending_tag",
+  "module": "glow",
+  "place": "Trending tag",
+  "motion": "Flame flickers",
+  "area": "Discover & search",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.interest_chips",
+  "module": "glow",
+  "place": "Interest chips",
+  "motion": "Bounce when picked",
+  "area": "Discover & search",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.explore_grid",
+  "module": "glow",
+  "place": "Explore grid",
+  "motion": "Mosaic fades",
+  "area": "Discover & search",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.no_results",
+  "module": "glow",
+  "place": "No results",
+  "motion": "Magnifier sweeps",
+  "area": "Discover & search",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.recent_searches",
+  "module": "glow",
+  "place": "Recent searches",
+  "motion": "Slide out on clear",
+  "area": "Discover & search",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.nearby",
+  "module": "glow",
+  "place": "Nearby",
+  "motion": "Map pin drops",
+  "area": "Discover & search",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.live_badge_discover",
+  "module": "glow",
+  "place": "Live badge",
+  "motion": "Red dot pulses",
+  "area": "Discover & search",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.sponsored_label",
+  "module": "glow",
+  "place": "Sponsored label",
+  "motion": "Quiet fade-in",
+  "area": "Ads & business (Glow only)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.ad_card_cta",
+  "module": "glow",
+  "place": "Ad card CTA",
+  "motion": "Arrow nudges",
+  "area": "Ads & business (Glow only)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.ads_manager_kpis",
+  "module": "glow",
+  "place": "Ads Manager KPIs",
+  "motion": "Count up",
+  "area": "Ads & business (Glow only)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.budget_slider",
+  "module": "glow",
+  "place": "Budget slider",
+  "motion": "Fill follows thumb",
+  "area": "Ads & business (Glow only)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.campaign_live",
+  "module": "glow",
+  "place": "Campaign live",
+  "motion": "Status dot pulses",
+  "area": "Ads & business (Glow only)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.lead_arrives",
+  "module": "glow",
+  "place": "Lead arrives",
+  "motion": "Inbox tray bounces",
+  "area": "Ads & business (Glow only)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.wallet_top_up",
+  "module": "glow",
+  "place": "Wallet top-up",
+  "motion": "Coins drop into wallet",
+  "area": "Ads & business (Glow only)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.pay_with_upi",
+  "module": "glow",
+  "place": "Pay with UPI",
+  "motion": "QR corners trace",
+  "area": "Ads & business (Glow only)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.chats_list",
+  "module": "hush",
+  "place": "Chats list",
+  "motion": "New row slides in",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.unread_badge",
+  "module": "hush",
+  "place": "Unread badge",
+  "motion": "Count pops",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.pin_chat",
+  "module": "hush",
+  "place": "Pin chat",
+  "motion": "Pin twists in",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.archive",
+  "module": "hush",
+  "place": "Archive",
+  "motion": "Row slides into box",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.mute",
+  "module": "hush",
+  "place": "Mute",
+  "motion": "Bell swings and stops",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.swipe_actions",
+  "module": "hush",
+  "place": "Swipe actions",
+  "motion": "Icons scale with swipe",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.chat_open",
+  "module": "hush",
+  "place": "Chat open",
+  "motion": "Avatar grows into header",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.search_chats",
+  "module": "hush",
+  "place": "Search chats",
+  "motion": "Results fade",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.folders_tabs",
+  "module": "hush",
+  "place": "Folders tabs",
+  "motion": "Underline glides",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.requests",
+  "module": "hush",
+  "place": "Requests",
+  "motion": "Envelope opens",
+  "area": "Hush chats",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.send_message",
+  "module": "hush",
+  "place": "Send message",
+  "motion": "Bubble pops from composer",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.typing",
+  "module": "hush",
+  "place": "Typing",
+  "motion": "Three dots bounce",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.delivered_read",
+  "module": "hush",
+  "place": "Delivered→read",
+  "motion": "Tick morphs",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.reply_swipe",
+  "module": "hush",
+  "place": "Reply swipe",
+  "motion": "Arrow follows finger",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.quoted_reply",
+  "module": "hush",
+  "place": "Quoted reply",
+  "motion": "Highlight flashes",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.edit_message",
+  "module": "hush",
+  "place": "Edit message",
+  "motion": "Pencil scribble",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.delete_for_all",
+  "module": "hush",
+  "place": "Delete for all",
+  "motion": "Bubble dissolves",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.star_message",
+  "module": "hush",
+  "place": "Star message",
+  "motion": "Star twinkles",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.forward",
+  "module": "hush",
+  "place": "Forward",
+  "motion": "Arrow loops",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.long_press_menu",
+  "module": "hush",
+  "place": "Long-press menu",
+  "motion": "Blurs background",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.reactions",
+  "module": "hush",
+  "place": "Reactions",
+  "motion": "BubbleMoji pops",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.link_preview",
+  "module": "hush",
+  "place": "Link preview",
+  "motion": "Card unfolds",
+  "area": "Hush messages",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.location_message",
+  "module": "hush",
+  "place": "Location message",
+  "motion": "Pin bounces",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.contact_card",
+  "module": "hush",
+  "place": "Contact card",
+  "motion": "Card slides",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.poll_in_chat",
+  "module": "hush",
+  "place": "Poll in chat",
+  "motion": "Bars fill",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.send_later",
+  "module": "hush",
+  "place": "Send later",
+  "motion": "Clock spins once",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.scroll_to_bottom",
+  "module": "hush",
+  "place": "Scroll to bottom",
+  "motion": "Arrow bounces with count",
+  "area": "Hush messages",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.voice_record",
+  "module": "hush",
+  "place": "Voice record",
+  "motion": "Mic pulses",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.voice_playback",
+  "module": "hush",
+  "place": "Voice playback",
+  "motion": "Waveform moves",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.photo_send",
+  "module": "hush",
+  "place": "Photo send",
+  "motion": "Thumbnail rises",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.view_once",
+  "module": "hush",
+  "place": "View once",
+  "motion": "Blur lifts",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.zap_open",
+  "module": "hush",
+  "place": "Zap open",
+  "motion": "Countdown ring",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.mystery_drop",
+  "module": "hush",
+  "place": "Mystery Drop",
+  "motion": "Shake then reveal",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.together_timer",
+  "module": "hush",
+  "place": "Together Timer",
+  "motion": "Ring ticks down",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.decision_tap",
+  "module": "hush",
+  "place": "Decision Tap",
+  "motion": "Yes/No split bar",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.file_upload",
+  "module": "hush",
+  "place": "File upload",
+  "motion": "Paper fills",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.gallery_picker",
+  "module": "hush",
+  "place": "Gallery picker",
+  "motion": "Checks pop",
+  "area": "Hush media & private",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.id_card",
+  "module": "hush",
+  "place": "ID Card",
+  "motion": "Card slides from wallet",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.scanner",
+  "module": "hush",
+  "place": "Scanner",
+  "motion": "Scan line sweeps",
+  "area": "Hush media & private",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.incoming_call",
+  "module": "hush",
+  "place": "Incoming call",
+  "motion": "Ripples",
+  "area": "Hush calls",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.ringing_out",
+  "module": "hush",
+  "place": "Ringing out",
+  "motion": "Dots orbit",
+  "area": "Hush calls",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.connected",
+  "module": "hush",
+  "place": "Connected",
+  "motion": "Timer fades in",
+  "area": "Hush calls",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.mute_in_call",
+  "module": "hush",
+  "place": "Mute in call",
+  "motion": "Slash draws",
+  "area": "Hush calls",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.camera_flip",
+  "module": "hush",
+  "place": "Camera flip",
+  "motion": "Card flip",
+  "area": "Hush calls",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.raise_hand",
+  "module": "hush",
+  "place": "Raise hand",
+  "motion": "Hand waves",
+  "area": "Hush calls",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.call_ended",
+  "module": "hush",
+  "place": "Call ended",
+  "motion": "Button shrinks to dot",
+  "area": "Hush calls",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.call_log",
+  "module": "hush",
+  "place": "Call log",
+  "motion": "Rows slide",
+  "area": "Hush calls",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.moods_ring",
+  "module": "hush",
+  "place": "Moods ring",
+  "motion": "Fills for unseen",
+  "area": "Squad, Moods, Hoods",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.post_a_mood",
+  "module": "hush",
+  "place": "Post a Mood",
+  "motion": "Ring draws",
+  "area": "Squad, Moods, Hoods",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.squad_list",
+  "module": "hush",
+  "place": "Squad list",
+  "motion": "Avatars cascade",
+  "area": "Squad, Moods, Hoods",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.friend_request",
+  "module": "hush",
+  "place": "Friend request",
+  "motion": "Two hands meet",
+  "area": "Squad, Moods, Hoods",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.accept",
+  "module": "hush",
+  "place": "Accept",
+  "motion": "Cards merge",
+  "area": "Squad, Moods, Hoods",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.hoods_groups",
+  "module": "hush",
+  "place": "Hoods (groups)",
+  "motion": "Houses rise",
+  "area": "Squad, Moods, Hoods",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.join_group",
+  "module": "hush",
+  "place": "Join group",
+  "motion": "Door opens",
+  "area": "Squad, Moods, Hoods",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.group_slow_mode",
+  "module": "hush",
+  "place": "Group slow mode",
+  "motion": "Hourglass flips",
+  "area": "Squad, Moods, Hoods",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.channels",
+  "module": "hush",
+  "place": "Channels",
+  "motion": "Megaphone pulse",
+  "area": "Squad, Moods, Hoods",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.community_event",
+  "module": "hush",
+  "place": "Community event",
+  "motion": "Calendar page turns",
+  "area": "Squad, Moods, Hoods",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.encrypted_lock",
+  "module": "hush",
+  "place": "Encrypted lock",
+  "motion": "Shimmers once",
+  "area": "Hush safety & privacy",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.key_changed",
+  "module": "hush",
+  "place": "Key changed",
+  "motion": "Key turns",
+  "area": "Hush safety & privacy",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.privacy_split",
+  "module": "hush",
+  "place": "Privacy split",
+  "motion": "Toggle glides",
+  "area": "Hush safety & privacy",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.block_confirm",
+  "module": "hush",
+  "place": "Block confirm",
+  "motion": "Shield closes",
+  "area": "Hush safety & privacy",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.report_sent",
+  "module": "hush",
+  "place": "Report sent",
+  "motion": "Check stamps",
+  "area": "Hush safety & privacy",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.safe_arrival",
+  "module": "hush",
+  "place": "Safe Arrival",
+  "motion": "Path traces home",
+  "area": "Hush safety & privacy",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.chat_lock",
+  "module": "hush",
+  "place": "Chat lock",
+  "motion": "Padlock clicks",
+  "area": "Hush safety & privacy",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.screen_hidden",
+  "module": "hush",
+  "place": "Screen hidden",
+  "motion": "Eye closes",
+  "area": "Hush safety & privacy",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.checkout_open",
+  "module": "both",
+  "place": "Checkout open",
+  "motion": "Sheet rises",
+  "area": "Money & payments",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.paying",
+  "module": "both",
+  "place": "Paying",
+  "motion": "Spinner in rupee ring",
+  "area": "Money & payments",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.payment_confirmed",
+  "module": "both",
+  "place": "Payment confirmed",
+  "motion": "₹ tick stamps",
+  "area": "Money & payments",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.payment_failed",
+  "module": "both",
+  "place": "Payment failed",
+  "motion": "Card shakes",
+  "area": "Money & payments",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.receipt",
+  "module": "both",
+  "place": "Receipt",
+  "motion": "Paper prints down",
+  "area": "Money & payments",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.refund_status",
+  "module": "both",
+  "place": "Refund status",
+  "motion": "Steps light up",
+  "area": "Money & payments",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.credits_balance",
+  "module": "both",
+  "place": "Credits balance",
+  "motion": "Count up",
+  "area": "Money & payments",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.quote_expiry",
+  "module": "both",
+  "place": "Quote expiry",
+  "motion": "Ring counts down",
+  "area": "Money & payments",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.subscription_badge",
+  "module": "both",
+  "place": "Subscription badge",
+  "motion": "Glint",
+  "area": "Money & payments",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.payout_sent",
+  "module": "both",
+  "place": "Payout sent",
+  "motion": "Bank arrow sweeps",
+  "area": "Money & payments",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.help_search_help",
+  "module": "both",
+  "place": "Help search",
+  "motion": "Typing dots",
+  "area": "Help & settings",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.faq_expand",
+  "module": "both",
+  "place": "FAQ expand",
+  "motion": "Chevron rotates",
+  "area": "Help & settings",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.ticket_sent",
+  "module": "both",
+  "place": "Ticket sent",
+  "motion": "Envelope flies",
+  "area": "Help & settings",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.support_hours",
+  "module": "both",
+  "place": "Support hours",
+  "motion": "Clock face ticks",
+  "area": "Help & settings",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.notifications_toggle",
+  "module": "both",
+  "place": "Notifications toggle",
+  "motion": "Bell rings",
+  "area": "Help & settings",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.data_saver",
+  "module": "both",
+  "place": "Data saver",
+  "motion": "Leaf grows",
+  "area": "Help & settings",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.storage_cleanup",
+  "module": "both",
+  "place": "Storage cleanup",
+  "motion": "Bars shrink",
+  "area": "Help & settings",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.appearance",
+  "module": "both",
+  "place": "Appearance",
+  "motion": "Swatches flip",
+  "area": "Help & settings",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.wallpaper_pick",
+  "module": "both",
+  "place": "Wallpaper pick",
+  "motion": "Preview slides",
+  "area": "Help & settings",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.keyboard_look",
+  "module": "both",
+  "place": "Keyboard look",
+  "motion": "Keys tap",
+  "area": "Help & settings",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.splash_art",
+  "module": "admin",
+  "place": "Splash art",
+  "motion": "Fades in behind logo",
+  "area": "Admin-uploaded graphics",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.onboarding_slides",
+  "module": "admin",
+  "place": "Onboarding slides",
+  "motion": "Slide with each step",
+  "area": "Admin-uploaded graphics",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/hush-motion-dendo-80",
+   "task/motion-foundation-vibeloop3",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.festival_header",
+  "module": "admin",
+  "place": "Festival header",
+  "motion": "Seasonal overlay floats",
+  "area": "Admin-uploaded graphics",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/hush-motion-dendo-80",
+   "task/motion-foundation-vibeloop3",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.festival_blink_ring",
+  "module": "admin",
+  "place": "Festival Blink ring",
+  "motion": "Themed ring rotates",
+  "area": "Admin-uploaded graphics",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.badge_artwork",
+  "module": "admin",
+  "place": "Badge artwork",
+  "motion": "Shines once",
+  "area": "Admin-uploaded graphics",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.empty_state_art",
+  "module": "admin",
+  "place": "Empty-state art",
+  "motion": "Floats",
+  "area": "Admin-uploaded graphics",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/hush-motion-dendo-80",
+   "task/motion-foundation-vibeloop3",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.chat_wallpapers",
+  "module": "admin",
+  "place": "Chat wallpapers",
+  "motion": "Subtle parallax",
+  "area": "Admin-uploaded graphics",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.card_frames",
+  "module": "admin",
+  "place": "Card frames",
+  "motion": "Frame draws around card",
+  "area": "Admin-uploaded graphics",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.confetti_shapes",
+  "module": "admin",
+  "place": "Confetti shapes",
+  "motion": "Custom confetti",
+  "area": "Admin-uploaded graphics",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/hush-motion-dendo-80",
+   "task/motion-foundation-vibeloop3",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.milestone_art",
+  "module": "admin",
+  "place": "Milestone art",
+  "motion": "Rises with trophy",
+  "area": "Admin-uploaded graphics",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.go_live_countdown",
+  "module": "glow",
+  "place": "Go-live countdown",
+  "motion": "3-2-1 rings collapse",
+  "area": "Glow Live",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.live_badge_glow",
+  "module": "glow",
+  "place": "LIVE badge",
+  "motion": "Badge breathes",
+  "area": "Glow Live",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.viewer_count",
+  "module": "glow",
+  "place": "Viewer count",
+  "motion": "Digits roll",
+  "area": "Glow Live",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.gift_sent",
+  "module": "glow",
+  "place": "Gift sent",
+  "motion": "Gift box bursts",
+  "area": "Glow Live",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.live_comments",
+  "module": "glow",
+  "place": "Live comments",
+  "motion": "Comments drift up",
+  "area": "Glow Live",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.pinned_comment",
+  "module": "glow",
+  "place": "Pinned comment",
+  "motion": "Pin snaps on",
+  "area": "Glow Live",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.host_joins_guest",
+  "module": "glow",
+  "place": "Host joins guest",
+  "motion": "Split screen opens",
+  "area": "Glow Live",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.end_of_live_summary",
+  "module": "glow",
+  "place": "End-of-live summary",
+  "motion": "Stats tiles pop",
+  "area": "Glow Live",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.add_to_cart",
+  "module": "glow",
+  "place": "Add to cart",
+  "motion": "Item drops into bag",
+  "area": "Kiosk shop & paid files",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.cart_badge",
+  "module": "glow",
+  "place": "Cart badge",
+  "motion": "Count bounces",
+  "area": "Kiosk shop & paid files",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.buy_unlock",
+  "module": "glow",
+  "place": "Buy unlock",
+  "motion": "Padlock opens",
+  "area": "Kiosk shop & paid files",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.file_download",
+  "module": "glow",
+  "place": "File download",
+  "motion": "Arrow fills down",
+  "area": "Kiosk shop & paid files",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.order_status",
+  "module": "glow",
+  "place": "Order status",
+  "motion": "Steps light up",
+  "area": "Kiosk shop & paid files",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.price_change",
+  "module": "glow",
+  "place": "Price change",
+  "motion": "Old price strikes through",
+  "area": "Kiosk shop & paid files",
+  "seenIn": [
+   "feature/motion-areas-vibeloop6",
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.loop_progress",
+  "module": "glow",
+  "place": "Loop progress",
+  "motion": "Path fills",
+  "area": "Loops & LifeReel",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.release_notes",
+  "module": "glow",
+  "place": "Release notes",
+  "motion": "Cards fan out",
+  "area": "Loops & LifeReel",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.experiment_result",
+  "module": "glow",
+  "place": "Experiment result",
+  "motion": "Bars rise",
+  "area": "Loops & LifeReel",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.lifereel_intro",
+  "module": "glow",
+  "place": "LifeReel intro",
+  "motion": "Year counts up",
+  "area": "Loops & LifeReel",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.lifereel_chapters",
+  "module": "glow",
+  "place": "LifeReel chapters",
+  "motion": "Pages turn",
+  "area": "Loops & LifeReel",
+  "seenIn": [
+   "task/motion-glow-vibeloop2",
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.lifereel_share",
+  "module": "glow",
+  "place": "LifeReel share",
+  "motion": "Card flies out",
+  "area": "Loops & LifeReel",
+  "seenIn": [
+   "task/motion-glow-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.new_notice",
+  "module": "both",
+  "place": "New notice",
+  "motion": "Slides in from the top",
+  "area": "Notifications screen",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.grouped_stack",
+  "module": "both",
+  "place": "Grouped stack",
+  "motion": "Cards stack and expand",
+  "area": "Notifications screen",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.mark_all_read",
+  "module": "both",
+  "place": "Mark all read",
+  "motion": "Sweep across the list",
+  "area": "Notifications screen",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.notice_action_done",
+  "module": "both",
+  "place": "Notice action done",
+  "motion": "Tick stamps",
+  "area": "Notifications screen",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.live_pin",
+  "module": "hush",
+  "place": "Live pin",
+  "motion": "Pin pulses with rings",
+  "area": "Orbit location sharing",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.share_timer",
+  "module": "hush",
+  "place": "Share timer",
+  "motion": "Ring counts down",
+  "area": "Orbit location sharing",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.friend_arrives",
+  "module": "hush",
+  "place": "Friend arrives",
+  "motion": "Pins meet",
+  "area": "Orbit location sharing",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.stop_sharing",
+  "module": "hush",
+  "place": "Stop sharing",
+  "motion": "Pin fades out",
+  "area": "Orbit location sharing",
+  "seenIn": [
+   "task/hush-motion-dendo-80"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.capture",
+  "module": "hush",
+  "place": "Capture",
+  "motion": "Shutter flash",
+  "area": "Moments & magic filters",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.magic_filter_swipe",
+  "module": "hush",
+  "place": "Magic filter swipe",
+  "motion": "Colour wipe",
+  "area": "Moments & magic filters",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.moment_sent",
+  "module": "hush",
+  "place": "Moment sent",
+  "motion": "Card zips away",
+  "area": "Moments & magic filters",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.moment_opened",
+  "module": "hush",
+  "place": "Moment opened",
+  "motion": "Blur lifts",
+  "area": "Moments & magic filters",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.moment_reply",
+  "module": "hush",
+  "place": "Moment reply",
+  "motion": "Bubble pops",
+  "area": "Moments & magic filters",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.expiry",
+  "module": "hush",
+  "place": "Expiry",
+  "motion": "Card fades with clock",
+  "area": "Moments & magic filters",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.rsvp",
+  "module": "hush",
+  "place": "RSVP",
+  "motion": "Ticket stamps",
+  "area": "Towns & Hoods events",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.event_countdown",
+  "module": "hush",
+  "place": "Event countdown",
+  "motion": "Digits flip",
+  "area": "Towns & Hoods events",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.vote_results",
+  "module": "hush",
+  "place": "Vote results",
+  "motion": "Bars race",
+  "area": "Towns & Hoods events",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "hush.event_reminder",
+  "module": "hush",
+  "place": "Event reminder",
+  "motion": "Bell swings",
+  "area": "Towns & Hoods events",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.apply_sent",
+  "module": "both",
+  "place": "Apply sent",
+  "motion": "Paper plane flies",
+  "area": "Vibe Work (jobs, meetings, leads)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.interview_booked",
+  "module": "both",
+  "place": "Interview booked",
+  "motion": "Calendar ticks",
+  "area": "Vibe Work (jobs, meetings, leads)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.new_lead",
+  "module": "both",
+  "place": "New lead",
+  "motion": "Inbox bounces",
+  "area": "Vibe Work (jobs, meetings, leads)",
+  "seenIn": [
+   "task/motion-glow-vibeloop4",
+   "task/motion-shell-vibeloop4"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.lead_to_group",
+  "module": "both",
+  "place": "Lead to group",
+  "motion": "Avatar joins circle",
+  "area": "Vibe Work (jobs, meetings, leads)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.excel_pdf_export_done",
+  "module": "both",
+  "place": "Excel/PDF export done",
+  "motion": "File stamps",
+  "area": "Vibe Work (jobs, meetings, leads)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.meeting_link",
+  "module": "both",
+  "place": "Meeting link",
+  "motion": "Link pulses",
+  "area": "Vibe Work (jobs, meetings, leads)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.job_post_live",
+  "module": "both",
+  "place": "Job post live",
+  "motion": "Badge shines",
+  "area": "Vibe Work (jobs, meetings, leads)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.verified_company",
+  "module": "both",
+  "place": "Verified company",
+  "motion": "Seal draws",
+  "area": "Vibe Work (jobs, meetings, leads)",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.thinking",
+  "module": "both",
+  "place": "Thinking",
+  "motion": "Dots orbit",
+  "area": "Saathi help assistant",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.answer_reveal",
+  "module": "both",
+  "place": "Answer reveal",
+  "motion": "Lines fade up",
+  "area": "Saathi help assistant",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.hand_off_to_a_person",
+  "module": "both",
+  "place": "Hand-off to a person",
+  "motion": "Two avatars merge",
+  "area": "Saathi help assistant",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.drop_countdown",
+  "module": "glow",
+  "place": "Drop countdown",
+  "motion": "Ring ticks",
+  "area": "Brand Drops & promotions",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.drop_reveal",
+  "module": "glow",
+  "place": "Drop reveal",
+  "motion": "Curtain lifts",
+  "area": "Brand Drops & promotions",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "glow.promo_banner",
+  "module": "glow",
+  "place": "Promo banner",
+  "motion": "Shine sweep",
+  "area": "Brand Drops & promotions",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.dashboard_numbers",
+  "module": "admin",
+  "place": "Dashboard numbers",
+  "motion": "Count up",
+  "area": "Admin panel (web)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.save",
+  "module": "admin",
+  "place": "Save",
+  "motion": "Button fills then tick",
+  "area": "Admin panel (web)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.publish",
+  "module": "admin",
+  "place": "Publish",
+  "motion": "Stamp",
+  "area": "Admin panel (web)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.preview_frame",
+  "module": "admin",
+  "place": "Preview frame",
+  "motion": "Phone frame zooms",
+  "area": "Admin panel (web)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.approval_queue",
+  "module": "admin",
+  "place": "Approval queue",
+  "motion": "Rows slide in",
+  "area": "Admin panel (web)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.rollback",
+  "module": "admin",
+  "place": "Rollback",
+  "motion": "Arrow loops back",
+  "area": "Admin panel (web)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.error_field",
+  "module": "admin",
+  "place": "Error field",
+  "motion": "Field shakes",
+  "area": "Admin panel (web)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "admin.upload_artwork",
+  "module": "admin",
+  "place": "Upload artwork",
+  "motion": "Ring fills",
+  "area": "Admin panel (web)",
+  "seenIn": [
+   "task/motion-lane-vibeloop1"
+  ],
+  "state": "on a branch"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.hero",
+  "module": "both",
+  "place": "Hero",
+  "motion": "Phones float in",
+  "area": "Public website & Ads Manager web",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.campaign_wizard_steps",
+  "module": "both",
+  "place": "Campaign wizard steps",
+  "motion": "Steps light up",
+  "area": "Public website & Ads Manager web",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.upi_qr",
+  "module": "both",
+  "place": "UPI QR",
+  "motion": "Corners trace",
+  "area": "Public website & Ads Manager web",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.plan_cards",
+  "module": "both",
+  "place": "Plan cards",
+  "motion": "Cards lift on hover",
+  "area": "Public website & Ads Manager web",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.sign_in",
+  "module": "both",
+  "place": "Sign in",
+  "motion": "Lock opens",
+  "area": "Public website & Ads Manager web",
+  "state": "to build"
+ },
+ {
+  "set": "approved 266",
+  "key": "both.help_search_public",
+  "module": "both",
+  "place": "Help search",
+  "motion": "Typing dots",
+  "area": "Public website & Ads Manager web",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.call_quality",
+  "module": "hush",
+  "place": "Call quality",
+  "motion": "Signal bars settle",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.screen_share",
+  "module": "hush",
+  "place": "Screen share",
+  "motion": "Frame draws open",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.call_hold",
+  "module": "hush",
+  "place": "Call on hold",
+  "motion": "Ring breathes slowly",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.add_to_call",
+  "module": "hush",
+  "place": "Add people to a call",
+  "motion": "Faces fan out",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.voice_video_switch",
+  "module": "hush",
+  "place": "Voice to video",
+  "motion": "Card turns over",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.backup_progress",
+  "module": "hush",
+  "place": "Chat backup running",
+  "motion": "Vault fills up",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.backup_done",
+  "module": "hush",
+  "place": "Chat backup done",
+  "motion": "Seal stamps",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.backup_partial",
+  "module": "hush",
+  "place": "Backup incomplete",
+  "motion": "Card wobbles once",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.peek_preview",
+  "module": "hush",
+  "place": "Quiet preview",
+  "motion": "Blur lifts",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.message_info",
+  "module": "hush",
+  "place": "Message details",
+  "motion": "Panel unfolds",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.timer_set",
+  "module": "hush",
+  "place": "Disappearing timer set",
+  "motion": "Clock hand turns",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.online_dot",
+  "module": "hush",
+  "place": "Friend comes online",
+  "motion": "Dot glows",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.wallpaper_change",
+  "module": "hush",
+  "place": "Chat wallpaper",
+  "motion": "Colour wipes across",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.draft_restored",
+  "module": "hush",
+  "place": "Draft restored",
+  "motion": "Cursor blinks back",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.pinned_bar",
+  "module": "hush",
+  "place": "Pinned message bar",
+  "motion": "Drops in",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.mention_jump",
+  "module": "hush",
+  "place": "Jump to mention",
+  "motion": "Highlight sweeps",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.album_open",
+  "module": "hush",
+  "place": "Photo album",
+  "motion": "Tiles pop in order",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.voice_speed",
+  "module": "hush",
+  "place": "Voice note speed",
+  "motion": "Numbers flip",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.device_linked",
+  "module": "hush",
+  "place": "New device linked",
+  "motion": "Two phones meet",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.invite_qr",
+  "module": "hush",
+  "place": "Group invite code",
+  "motion": "Scan line moves",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "Hush +21",
+  "key": "hush.squad_streak",
+  "module": "hush",
+  "place": "Squad streak",
+  "motion": "Flame flickers",
+  "area": "Hush (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.splash_aura",
+  "module": "both",
+  "place": "Start: logo aura",
+  "motion": "Light breathes",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.splash_loops_join",
+  "module": "both",
+  "place": "Start: two loops join",
+  "motion": "Loops slide together",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.splash_letters",
+  "module": "both",
+  "place": "Start: name letters",
+  "motion": "Letters rise one by one",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.splash_ripple",
+  "module": "both",
+  "place": "Start: Hush ripple",
+  "motion": "Rings spread",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.splash_beads",
+  "module": "both",
+  "place": "Start: loading beads",
+  "motion": "Beads bounce",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.splash_credit",
+  "module": "both",
+  "place": "Start: Dendo line",
+  "motion": "Rises softly",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_tiles_fan",
+  "module": "both",
+  "place": "Glow intro: photos",
+  "motion": "Photos fan out",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_lens_sweep",
+  "module": "both",
+  "place": "Glow intro: lens",
+  "motion": "Light sweeps across",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_spark_twinkle",
+  "module": "both",
+  "place": "Glow intro: spark",
+  "motion": "Spark twinkles",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_title_wipe",
+  "module": "both",
+  "place": "Intro titles",
+  "motion": "Title wipes in",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_text_rise",
+  "module": "both",
+  "place": "Intro text",
+  "motion": "Text rises",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_bubbles",
+  "module": "both",
+  "place": "Hush intro: chat",
+  "motion": "Bubbles talk",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_voice_wave",
+  "module": "both",
+  "place": "Hush intro: voice",
+  "motion": "Wave moves",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_typing",
+  "module": "both",
+  "place": "Hush intro: typing",
+  "motion": "Dots hop",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_lock",
+  "module": "both",
+  "place": "Hush intro: privacy",
+  "motion": "Lock clicks",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_language_cards",
+  "module": "both",
+  "place": "India intro: languages",
+  "motion": "Cards flip in",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_orbit",
+  "module": "both",
+  "place": "India intro: people",
+  "motion": "Friends orbit",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_page_dots",
+  "module": "both",
+  "place": "Page dots",
+  "motion": "Dot stretches",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "starting pages 20",
+  "key": "both.intro_next",
+  "module": "both",
+  "place": "Next button",
+  "motion": "Soft pulse",
+  "area": "Starting pages (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_bg",
+  "module": "both",
+  "place": "Sign-in background",
+  "motion": "Background moves slowly",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_floats",
+  "module": "both",
+  "place": "Sign-in shapes",
+  "motion": "Shapes drift (was floating emojis)",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_mark_glint",
+  "module": "both",
+  "place": "Sign-in logo",
+  "motion": "Light glint on the existing logo (was blinking eyes)",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_title_rise",
+  "module": "both",
+  "place": "Sign-in title",
+  "motion": "Title rises",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_tabs_slide",
+  "module": "both",
+  "place": "Phone / email / @ID",
+  "motion": "Selected tab slides",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_fields_rise",
+  "module": "both",
+  "place": "Fields",
+  "motion": "Fields rise in",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_box_glow",
+  "module": "both",
+  "place": "Field in use",
+  "motion": "Box glows",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_flag_wave",
+  "module": "both",
+  "place": "+91",
+  "motion": "Flag waves once",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_cursor",
+  "module": "both",
+  "place": "Field in use",
+  "motion": "Cursor blinks",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_button_shine",
+  "module": "both",
+  "place": "Main button",
+  "motion": "Light sweeps",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_button_press",
+  "module": "both",
+  "place": "Main button",
+  "motion": "Presses in",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_send_code",
+  "module": "both",
+  "place": "Code sent",
+  "motion": "Plane flies",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_error_shake",
+  "module": "both",
+  "place": "Error",
+  "motion": "Box shakes once",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_progress_fill",
+  "module": "both",
+  "place": "Steps 1 to 4",
+  "motion": "Bar fills",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_date_wheel",
+  "module": "both",
+  "place": "Date of birth",
+  "motion": "Wheel turns",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_id_card_tilt",
+  "module": "both",
+  "place": "Claim ID",
+  "motion": "Card tilts",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_tick_draw",
+  "module": "both",
+  "place": "ID free",
+  "motion": "Tick draws",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ },
+ {
+  "set": "sign-in 20",
+  "key": "both.signin_approve_radar",
+  "module": "both",
+  "place": "Other phone",
+  "motion": "Radar sweeps",
+  "area": "Sign-in (new)",
+  "state": "to build"
+ }
+]

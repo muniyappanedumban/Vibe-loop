@@ -2,7 +2,7 @@
 
 One EC2 host (t3.large, Docker Compose like staging) + Amazon RDS PostgreSQL 16 (db.t4g.medium, single-AZ, 7-day automated
 backups, encrypted, not public) + S3 for media (no CloudFront) + Secrets Manager + CloudWatch alarms to support@dendo.store.
-Region ap-south-1, everything tagged `Project=vibeloop`; Dendo/Nxa resources are never touched. Rough cost: US$110–160/month
+Region ap-south-1, everything tagged `Project=vibeloop`; the owner's other projects' resources (untagged) are never touched. Rough cost: US$110–160/month
 before media traffic.
 
 ## 1. Provision (once)

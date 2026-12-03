@@ -71,6 +71,7 @@ def start_loops(stop):
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
+    from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -156,7 +157,10 @@ from . import ads_quote as _ads_quote; app.include_router(_ads_quote.router)  # 
 from . import smart_filters as _smart_filters; app.include_router(_smart_filters.router)  # R50 smart filters (OFF)
 from . import learn_centre as _learn_centre; app.include_router(_learn_centre.router)  # R62 sections + guides (OFF)
 from . import r78_rewards as _r78; app.include_router(_r78.router)  # R78 rewards engine + winner details (all OFF)
+from . import internships as _intern; app.include_router(_intern.router); app.include_router(_intern.staff); app.include_router(_intern.public)  # R78 internship programme (features.internships, OFF)
+from . import academy as _acad; app.include_router(_acad.router)  # R90 Admin Academy: lessons, checks, progress, mandatory per role
 from . import key_rotation as _key_rotation; app.include_router(_key_rotation.router)  # R97 master-key rotation: owner re-encrypt job
+from . import pii as _pii; app.include_router(_pii.router)  # R113 email/phone encrypted at rest + blind index (features.piiEncrypted OFF)
 from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
@@ -195,7 +199,7 @@ from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
 from . import routes_duet; app.include_router(routes_duet.router)  # EM-13-052 duets (side-by-side remix)
-from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (Dendo, NXA Ride…) + VibeLoop update info
+from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (NXA Ride…) + VibeLoop update info
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
@@ -262,7 +266,7 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ip = client_ip(req)
     if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
-    q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(M.User.email == ident).order_by(M.User.created_at)
+    q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, ident)).order_by(M.User.created_at)
     cands = db.scalars(q).all()
     u = next((x for x in cands if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
     if not u:
@@ -286,7 +290,10 @@ def _lives_for(db: Session, u: M.User, hide: set, n: int) -> list[dict]:
     follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
     q = select(M.LiveEvent).where(M.LiveEvent.status.in_(("scheduled", "live")), (M.LiveEvent.status == "live") | (M.LiveEvent.at > soon),
                                   (M.LiveEvent.audience != "followers") | (M.LiveEvent.author_id == u.id) | M.LiveEvent.author_id.in_(follows))   # in SQL, so the list is never short
-    if hide: q = q.where(M.LiveEvent.author_id.not_in(hide))
+    from .leaving import blocked_sql
+    q = q.where(blocked_sql(M.LiveEvent.author_id, u.id)) if hasattr(hide, "load") else (q.where(M.LiveEvent.author_id.not_in(hide)) if hide else q)
+    from .leaving import away_sql
+    q = q.where(away_sql(M.LiveEvent.author_id, u.id))        # leaving and deactivated hosts too, inside the query
     q = q.where(M.LiveEvent.author_id.not_in(select(M.User.id).where(M.User.suspended == True)))   # noqa: E712  a suspended person's live isn't listed (39)
     return [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(q.order_by(M.LiveEvent.at).limit(n))]
 
@@ -302,15 +309,16 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         lst = _ek.setdefault(kind, [])
         if len(lst) < 1000: lst.append(target)
     E = lambda kind: list(_ek.get(kind, []))
-    from .leaving import away_ids; _away = away_ids(db, u) | {""}
-    blocked = set(E("block")); hide = blocked_ids(db, u)
+    from .leaving import away_sql
+    from .leaving import Blocked, blocked_sql
+    blocked = set(E("block")); hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
     from .routes_feed import can_see, my_circles
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private, view_counts
     hid = hidden_private(db, u)
-    _all = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all(); hid.load(p.author_id for p in _all)  # noqa: E712
+    _all = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all(); hid.load(p.author_id for p in _all); hide.load(p.author_id for p in _all)  # noqa: E712
     posts = [p for p in _all if p.author_id not in hide and can_see(db, p, u, circles, hid)]
-    sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
+    sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), blocked_sql(M.Spark.author_id, u.id)).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
     from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
@@ -326,7 +334,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     sparks = [s for s in sparks if s.author_id == u.id or _chosen(s, u.id)]
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     _looks = look_recipe.blinks(db, u, sparks)
-    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(set(hide) | _away)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
+    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, blocked_sql(M.User.id, u.id), away_sql(M.User.id, u.id)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     from .v2common import photo_friends
     _pf = photo_friends(db, others)  # friends-only Hush photos: one query for the whole list, none when not needed
@@ -337,7 +345,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_duet import duets_allowed
     soc = u.social or {}
     # PERF-2: reactions for all loops and the newest 100 messages of every chat, each in one query (was one per item)
-    _rs = {}; from .leaving import leaving_ids as _lv; _left = _lv(db) if loops else set()
+    _rs = {}; from .leaving import Leaving as _Lv; _left = _Lv(db)
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
     _sa = authors_for(db, {s.author_id for s in sparks}, u)
@@ -365,7 +373,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                         **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id]) if s.id in boosted else {}), **_looks.get(s.id, {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
-            "lives": _lives_for(db, u, hide | _away, N),
+            "lives": _lives_for(db, u, hide, N),
             "following": E("follow"), "saved": E("save"), "joined": E("join"), "blocked": E("block"),
             "restricted": E("restrict"), "reminders": E("remind"), "myReacts": my_reacts,
             "privacy": privacy_for_app(u), "reactionPack": soc.get("reactionPack"), "lessons": soc.get("lessons", []), "profileMood": soc.get("profileMood"), "bio": u.bio,
@@ -587,7 +595,7 @@ class VideoEdit(BaseModel):
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
 class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$'); alt: str | None = Field(default=None, max_length=420)  # CAT10K M050.A09 image description
-class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=2200); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
+class PostIn(BaseModel): minTier: str | None = Field(default=None, max_length=40); id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=2200); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
@@ -624,9 +632,10 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if media and len(media) > 1 and b.kind == "photo": b.kind = "carousel"
     if not ua_get(ucfg, "defaults.glow.hashtags"): b.tags = []
     if b.audience not in ('public', 'circle', 'quiet', 'members'): raise HTTPException(400, 'Audience must be public, circle, quiet or members')
-    if b.audience == 'members':
-        from .routes_earn import can_post_for_members
-        if not can_post_for_members(db, u): raise HTTPException(403, 'Members-only posts need VibeLoop Earn memberships and at least one active tier')
+    _members = None
+    if b.audience == 'members':   # R105: admin AND creator level, and the tier is the creator's own
+        from .members_posts import check_create; _members = check_create(db, u, b.minTier)
+        if b.collab: raise HTTPException(400, "A members-only post has no collaborator")
     if b.collab and b.audience == "quiet": raise HTTPException(400, "An \"Only me\" post has no collaborator")      # nobody else is asked or named
     mf = db.get(M.MediaFile, b.mediaUrl.split('/')[-1].split('.')[0]) if b.mediaUrl else None
     if b.mediaUrl and not mf: raise HTTPException(400, 'Upload the media first')
@@ -655,7 +664,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .serial import no_coords; no_coords(data.get('place'))   # a place is a name, never a position (vibeloop4 #64)
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     from .interactions import defaults_for_new
+    data.pop('minTier', None)
     p = M.Post(author_id=u.id, **data, **defaults_for_new(db, u)); db.add(p); db.flush()   # R44 item 6: the person's own defaults
+    if _members is not None: from .members_posts import remember; remember(db, p, _members)   # R105 minTier
     from .ai_label import set_by_author; set_by_author(db, u, p, ai_made)   # ONE LIST 1507 (features.aiLabels)
     if vtype: p.canvas = {**(p.canvas or {}), 'videoType': vtype}      # shown in post_json's canvas; the app lists by it
     if aspect: p.canvas = {**(p.canvas or {}), 'aspect': aspect}  # #366 crop preset for text (thought) posts; photos/video use Darkroom
@@ -736,7 +747,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
     if not held and not restricted and u.id != p.author_id:
-        from . import ai_spam; held = ai_spam.hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
+        from . import ai_spam; held = ai_spam.should_hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
     if media_url:
         from .routes_media import mark_public
         mark_public(db, media_url, u)
@@ -865,7 +876,7 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
-    if q: s = s.where(or_(M.User.email.ilike(f"%{q}%"), M.User.handle.ilike(f"%{q}%"), M.User.name.ilike(f"%{q}%")))
+    if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, f"%{q}%"))   # R113: email exact once encrypted
     return [user_admin_json(u) for u in db.scalars(s)]
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
@@ -1023,7 +1034,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
     """Sections the caller can't open elsewhere come back empty and are not queried (same permissions as their own pages)."""
     from .perms import user_perms
     mine = user_perms(db, a); like = f"%{q}%"
-    return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(or_(M.User.handle.ilike(like), M.User.name.ilike(like), M.User.email.ilike(like))).limit(20))],
+    return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, like)).limit(20))],
             "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like), *([] if "moderation.read" in mine else [M.Post.hidden.is_(False)])).limit(20))] if "content.read" in mine else [],
             "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like)).limit(20))] if "content.read" in mine else [],
             "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(20))] if "audit.read" in mine else [],
@@ -1058,6 +1069,7 @@ from . import disputes; app.include_router(disputes.router)  # chargebacks: disp
 from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
+from . import post_tags as _post_tags  # noqa: F401  R104: post_tags table + its flush hook (kept with posts.tags)
 from . import routes_search2; app.include_router(routes_search2.router)  # search v2: fuzzy people, hashtags, Loops/Hoods, suggest, history
 from . import routes_insights; app.include_router(routes_insights.router)  # creator analytics + privacy dashboard
 from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # wellbeing: limits, bedtime, quiet, usage
@@ -1083,6 +1095,8 @@ from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundbo
 from . import routes_recovery; app.include_router(routes_recovery.router)  # email change + staff-assisted account recovery
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
+from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # OneTap orders (all switches off; nothing is connected)
+from . import routes_worthit; app.include_router(routes_worthit.router)  # WorthIt (features.worthit, worthitReviews: both off)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
 from . import botcheck; app.include_router(botcheck.router)  # sign-up bot check: GET /auth/challenge
@@ -1162,7 +1176,9 @@ from . import monetize_eligibility; app.include_router(monetize_eligibility.rout
 from . import routes_app_feedback; app.include_router(routes_app_feedback.router)  # CAT10K M054.A09 feedback prompt
 from . import me_links; app.include_router(me_links.router)  # /me/media-prefs (Vibe Lite, features.vibeLite OFF) + /links/resolve (vibeloop8)
 from . import glow_library; app.include_router(glow_library.router)  # V2 F021 Library: history, saved (features.library, vlq #371)
-from . import job_board; app.include_router(job_board.router); app.include_router(job_board.admin_router)  # R90 jobs marketplace + interviews (features.jobs, OFF; vibeloop8)
+from . import job_board; app.include_router(job_board.router); app.include_router(job_board.staff)  # R90 jobs marketplace + interviews (features.jobs, OFF; vibeloop8)
 from . import credits; app.include_router(credits.router)  # R90 credits wallet: points only, never money (features.credits, OFF; vibeloop8)
 from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4/HD5: Hood rules re-accept, events + RSVP, reputation (features.hoodPlus OFF; vibeloop8)
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
+from . import legal_settings; app.include_router(legal_settings.router)  # R111a legal.businessName (one admin setting for the registered business name; vibeloop3)
+from . import trust as _trust; app.include_router(_trust.router)  # R123 Trust & Seals server (features.trust, OFF; design .coord/R123_DESIGN_vibeloop8.md)

@@ -43,11 +43,11 @@ def history(cursor: int | None = Query(None, ge=0), u: M.User = Depends(current_
 def _visible(db: Session, u: M.User, ids: list) -> set:
     """One batched answer (feed.viewable_posts: blocks both ways, suspended and leaving authors, audience): no query per Drop."""
     from .routes_feed import viewable_posts
-    from .leaving import leaving_ids
     ok = viewable_posts(db, ids, u)
     if not ok: return ok
-    away = leaving_ids(db)
     authors = dict(db.execute(select(M.Post.id, M.Post.author_id).where(M.Post.id.in_(ok))).all())
+    from .leaving import Leaving
+    away = Leaving(db).load(authors.values())
     sus = set(db.scalars(select(M.User.id).where(M.User.id.in_(set(authors.values())), M.User.suspended == True)))  # noqa: E712
     return {i for i in ok if authors.get(i) not in sus and (authors.get(i) not in away or authors.get(i) == u.id)}
 

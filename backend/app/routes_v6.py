@@ -24,11 +24,15 @@ class KeyIn(BaseModel):
 @router.put("/keys")
 def put_key(b: KeyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "e2ee")
+    from .ratelimit import enforce_write; enforce_write("ping", u.id, "", db, u)      # sweep: no key churn
     try: raw = base64.b64decode(b.publicKey, validate=True)
     except Exception: raise HTTPException(400, "publicKey must be base64")
     if len(raw) != 32: raise HTTPException(400, "publicKey must be 32 bytes (X25519)")
     k = db.get(M.DeviceKey, (u.id, b.deviceId))
-    if k: k.public_key, k.at = b.publicKey, M.now_ms()
+    if k:
+        if k.public_key != b.publicKey:                                    # sweep: a device's key replaced is written down (who, which device, when)
+            from .security import audit; audit(db, u.handle, "e2ee.key_replaced", b.deviceId)
+        k.public_key, k.at = b.publicKey, M.now_ms()
     else:
         from .user_app import setting
         mx = int(setting(db, "limits.maxDevices", u) or MAX_DEVICES)   # R96: admin value (default 5)
@@ -55,11 +59,16 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
 def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
     users = db.scalar(select(func.count(func.distinct(M.DeviceKey.user_id)))) or 0
     keyed = set(db.scalars(select(M.DeviceKey.user_id).distinct()))
-    convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
+    if db.bind.dialect.name == "postgresql":      # scale: counted in SQL, never every 1:1 chat and every keyed id in Python
+        from sqlalchemy import text
+        convs = db.scalar(text("SELECT count(*) FROM convs c WHERE c.\"group\" = false AND jsonb_array_length(c.members::jsonb) = 2 AND NOT EXISTS "
+                               "(SELECT 1 FROM jsonb_array_elements_text(c.members::jsonb) m(uid) WHERE NOT EXISTS (SELECT 1 FROM device_keys k WHERE k.user_id = m.uid))")) or 0
+    else: convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
             "note": "Staff (and the database) see only ciphertext for encrypted messages (not for a whole chat): no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
-                    "Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path."}
+                    "Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path. "
+                    "A legacy device key that is replaced is audited (e2ee.key_replaced) but chat partners are not told; Sealed (/e2ee, key-change warnings) is the real E2EE."}
 
 # ---------- Blink (spark) viewers + replies ----------
 def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:
@@ -86,7 +95,7 @@ def spark_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     if not s or s.author_id != u.id: raise HTTPException(404, "Blink not found")
     rows = db.execute(select(M.SparkView, M.User).join(M.User, M.User.id == M.SparkView.viewer_id).where(M.SparkView.spark_id == s.id).order_by(M.SparkView.at.desc()).limit(500)).all()
     from .leaving import away_ids
-    hide = away_ids(db, u)   # blocked since, by either: neither is shown to the other
+    hide = __import__("app.leaving", fromlist=["Away"]).Away(db, u).load(usr.id for _, usr in rows)   # blocked since, by either: neither is shown to the other
     return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows if usr.id not in hide]
 
 def view_counts(db: Session, ids: list[str]) -> dict:
@@ -102,6 +111,7 @@ class SparkReplyIn(BaseModel):
     template: str | None = Field(default=None, max_length=40)
 @router.post("/sparks/{sid}/reply")
 def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import enforce_write; enforce_write("message", u.id, "", db, u)   # sweep: replies are messages, limited like them (guardian consent unchanged)
     from .routes_chat import open_dm, check_can_send, add_message, msg_json, conv_json, publish_msg, make_snap
     need(db, u, "storyViewers"); s = live_spark(db, sid, u)
     if s.author_id == u.id: raise HTTPException(400, "That's your own Blink")
@@ -137,8 +147,11 @@ def follow_toggle(db: Session, u: M.User, target: str) -> dict | None:
     """Handles /edges/follow/{id} when the target is private. None → normal toggle. followRequests off: no new requests, and never a follow without one."""
     t = db.get(M.User, target)
     if not t or db.get(M.Edge, (u.id, "follow", target)) or not is_private(t): return None
+    from .ratelimit import enforce_write; enforce_write("friend_request", u.id, "", db, u)   # sweep: no request/cancel loop to spam a private account
     pend = db.scalar(select(M.FollowRequest).where(M.FollowRequest.from_id == u.id, M.FollowRequest.to_id == t.id, M.FollowRequest.status == "pending"))
-    if pend: db.delete(pend); db.commit(); return {"on": False, "state": "none"}
+    if pend:
+        db.execute(delete(M.Notice).where(M.Notice.user_id == t.id, M.Notice.kind == "follow_request", M.Notice.params["requestId"].as_string() == pend.id))   # the notice goes with it
+        db.delete(pend); db.commit(); return {"on": False, "state": "none"}
     if not feature(db, u, "followRequests"): raise HTTPException(403, "This account is private and isn't taking follow requests right now")
     if blocked_between(db, u.id, t.id): raise HTTPException(403, "You can't follow this person")
     r = M.FollowRequest(from_id=u.id, to_id=t.id); db.add(r); db.flush()
@@ -187,11 +200,16 @@ class HiddenAuthors:
         priv = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), private_rows()))) - {me.id}
         if priv: priv -= set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(priv))))
         for i in ids: self.known[i] = i in going or i in priv
+        from .v2common import pending
+        pending(db).load(ids)          # can_see asks pending(db) about the same authors next: warmed here, no query per post
         return self
 
     def __contains__(self, i) -> bool:
         if i not in self.known: self.load({i})
         return self.known.get(i, False)
+
+    def _no(self, *a): raise TypeError("HiddenAuthors answers `author in hid` only (it is not the whole set)")
+    __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
 
 
 def hidden_private(db: Session, me: M.User) -> HiddenAuthors: return HiddenAuthors(db, me)

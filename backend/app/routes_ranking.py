@@ -40,9 +40,8 @@ def dec(s: str) -> dict:
 def _base(db: Session, u: M.User):
     from .routes_schedule import publish_due
     publish_due(db)
-    hide = blocked_ids(db, u)
-    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None))  # noqa: E712
-    if hide: q = q.where(M.Post.author_id.not_in(hide))
+    from .leaving import blocked_sql
+    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), blocked_sql(M.Post.author_id, u.id))  # noqa: E712
     return q
 
 def _visible(db: Session, u: M.User, posts: list[M.Post], ctx: dict | None = None) -> list[M.Post]:

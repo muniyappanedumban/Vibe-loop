@@ -14,10 +14,10 @@ export const usePresets = create<S>()(persist(set => ({
 
 /** Admin-managed presets (vibeloop3 #140): GET /app-config → media.presets, already filtered server-side (enabled, zone,
  *  teen) and sorted. We render kind "filter" only, use `lens` + params.light, and show the name in the app language. */
-import { useConfig } from './config';
+import { useConfig, useShownLang } from './config';
 const EMPTY: Preset[] = [];
 export const useAdminPresets = (): Preset[] => {
-  const raw = useConfig(s => (s.cfg as any).media?.presets); const lang = useConfig(s => s.cfg.resolvedFor.lang);
+  const raw = useConfig(s => (s.cfg as any).media?.presets); const lang = useShownLang();
   if (!Array.isArray(raw)) return EMPTY;
   return raw.filter((p: any) => p && (p.kind ?? 'filter') === 'filter' && typeof p.lens === 'string' && p.enabled !== false).slice(0, 60)
     .map((p: any) => ({ id: `adm_${p.id}`, name: String(p.i18n?.[lang] || p.name || p.id).slice(0, 24), filter: p.lens, light: Math.max(-0.5, Math.min(0.5, Number(p.params?.light) || 0)) }));

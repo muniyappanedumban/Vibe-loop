@@ -3,10 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Public website for VibeLoop by Dendo",
+  "description": "Public website for VibeLoop",
   "scripts": {
     "dev": "vite --port 5288 --strictPort",
-    "build": "tsc -b && vite build && node scripts/prerender.mjs",
+    "build": "tsc -b && vite build && node scripts/prerender.mjs && node scripts/check-brand.mjs dist",
     "preview": "PORT=5289 HOST=127.0.0.1 node server/index.mjs",
     "typecheck": "tsc -b --noEmit",
     "lint": "oxlint src scripts tests",

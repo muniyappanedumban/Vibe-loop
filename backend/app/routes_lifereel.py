@@ -30,7 +30,7 @@ router = APIRouter()
 IST = timezone(timedelta(hours=5, minutes=30))
 SECTIONS = ("glow", "moods", "places", "friends", "hush", "creator", "bucket")
 SHARE_TTL_MS = 90 * 86_400_000
-CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
+CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
 
 
 def _on(db: Session, u: M.User):

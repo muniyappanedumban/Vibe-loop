@@ -1,4 +1,4 @@
-"""CAT10K admin gaps (M059/M062/M074/M078/M079, vlq #263, dendo-80). Reuses existing tables; no migration.
+"""CAT10K admin gaps (M059/M062/M074/M078/M079, vlq #263, task 80). Reuses existing tables; no migration.
 
   GET  /admin/audit.csv                 audit log as CSV (audit.read) — the security / compliance export
   GET  /admin/roles.csv                 permission export: role → permissions (roles.read via audit.read)

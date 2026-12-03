@@ -1,7 +1,8 @@
 // Hush privacy checkup (EM-12-059 / Vibe Shield): one pass through the settings that matter, each with its current value
 // and a one-tap fix. Reads and writes only the existing APIs (/me/hush-settings, /me/2fa, /me/sessions, /me/blocked).
 import { t as $t } from '../../lib/config';
-import React, { useEffect, useState } from 'react';
+import { inTurn, saver } from '../../lib/saver';
+import React, { useEffect, useState, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CChip, CRow, CToggle, useCToast, ct } from '../ui';
 import { CC } from '../theme';
@@ -14,7 +15,7 @@ const label = (w: Who) => ({ everyone: 'Everyone', friends: 'Friends', nobody: '
 export function PrivacyCheckup({ navigation }: any) {
   const { toast, show } = useCToast(); const [s, setS] = useState<any>(null); const [mfa, setMfa] = useState<any>(null); const [sess, setSess] = useState<number | null>(null);
   const [blocked, setBlocked] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null);
-  // EM-14-006 Vibe Shield (dendo-01's GET /me/shield): when the server has it, show its scored checks for Glow + Hush
+  // EM-14-006 Vibe Shield (the server's GET /me/shield): when the server has it, show its scored checks for Glow + Hush
   // (same screen, no second checkup); the six local checks below stay as the fallback for older servers.
   const [shield, setShield] = useState<{ score: number; items: { id: string; status: 'ok' | 'warn' | 'risk'; title: string; why: string; action?: { route: string }; dismissed?: boolean }[] } | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/shield').then(setShield).catch(() => setShield(null)); }, []);
@@ -28,7 +29,8 @@ export function PrivacyCheckup({ navigation }: any) {
     call<any[]>('GET', '/me/blocked').then(r => setBlocked(r.length)).catch(() => {});
   };
   useEffect(load, []);
-  const set = (k: string, v: any) => { setS((x: any) => ({ ...x, [k]: v })); call('PATCH', '/me/hush-settings', { [k]: v }).catch(e => { show(e.message, true); load(); }); };
+  const keep = useRef(inTurn(saver<any>({ set: setS, load: () => call<any>('GET', '/me/hush-settings').then(r => r.settings), fail: e => show(e.message, true) }))).current;
+  const set = (k: string, v: any) => keep(() => call<any>('PATCH', '/me/hush-settings', { [k]: v }).then(r => r.settings));
   const step = (n: number, title: string, good: boolean, body: React.ReactNode) => (
     <CCard key={title} style={{ marginBottom: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>

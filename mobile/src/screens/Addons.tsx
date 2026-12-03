@@ -4,9 +4,11 @@ import { Fx, useMotion } from '../lib/motion';
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
 // Glow: Daily Spark · Time Capsules · Kudos.  Hush: Pacts · Hush Tab · Safe Arrival.  Hubs: GlowExtras · HushExtras.
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
+import { Icon } from '../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../components/UI';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
@@ -130,7 +132,7 @@ export function Kudos() {
 // ---------------- Hush · Pacts ----------------
 type PItem = { id: string; text: string; done: boolean; by: string | null };
 type Pct = { id: string; title: string; dueAt: number | null; items: PItem[]; done: number; total: number; createdBy: U };
-export function Pacts({ route }: any) {
+function PactsScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Pct[]>(cid ? `/addons/convs/${cid}/pacts` : null);
   const [title, setTitle] = useState(''); const [items, setItems] = useState(''); const [adds, setAdds] = useState<Record<string, string>>({});
   const act = (p: Pct, body: any) => call('PATCH', `/addons/pacts/${p.id}`, body).then(reload).catch(e => show(e.message, 'err'));
@@ -155,10 +157,11 @@ export function Pacts({ route }: any) {
     {d && !d.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Addons.no_pacts_in_this_chat_yet", "No Pacts in this chat yet.")}</Text> : null}
   </Screen>{toast}</View>;
 }
+export const Pacts = withVault('Pacts', PactsScreen);
 
 // ---------------- Hush · Tab ----------------
 type TabT = { id: string; title: string; amount: number; currency: string; at: number; paidBy: U; split: { user: U; share: number; settled: boolean }[] };
-export function HushTab({ route }: any) {
+function HushTabScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<{ tabs: TabT[]; balances: { user: U; net: number }[]; myNet: number }>(cid ? `/addons/convs/${cid}/tabs` : null);
   const [title, setTitle] = useState(''); const [amt, setAmt] = useState('');
@@ -183,6 +186,7 @@ export function HushTab({ route }: any) {
     {d && !d.tabs.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Addons.nothing_on_the_tab_yet", "Nothing on the Tab yet.")}</Text> : null}
   </Screen>{toast}</View>;
 }
+export const HushTab = withVault('HushTab', HushTabScreen);
 
 // ---------------- Hush · Safe Arrival ----------------
 type SA = { id: string; warning?: string | null; note: string; dueAt: number; status: string; user: U; watchers: U[] };
@@ -201,7 +205,7 @@ export function SafeArrival() {
       {d.mine.warning ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, fontWeight: '700', marginTop: 6 }]}>{d.mine.warning}. Start it again with someone else.</Text> : null}
       <Text style={T.small}>{d.mine.note || 'No note'} · watching: {d.mine.watchers.map(x => x?.name).join(', ')}</Text>
       <Btn title={$t("app.screens.Addons.i_ve_arrived_safely", "I’ve arrived safely")} icon="check" style={{ marginTop: S.md }} onPress={() => act('arrived')} />
-      {home ? <Fx on={moHome} kind="slide" trigger={home} style={{ alignSelf: 'center', marginTop: 8 }}><Text style={{ fontSize: 30 }} accessibilityLabel={$t("app.screens.Addons.arrived_home", "Arrived home")}>🏠</Text></Fx> : null}
+      {home ? <Fx on={moHome} kind="slide" trigger={home} style={{ alignSelf: 'center', marginTop: 8 }}><View accessible accessibilityLabel={$t("app.screens.Addons.arrived_home", "Arrived home")}><Icon name="home" size={30} color={C.violet} /></View></Fx> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="+15 min" onPress={() => act('extend', 15)} style={{ flex: 1 }} /><Btn small kind="ghost" title="+1 hour" onPress={() => act('extend', 60)} style={{ flex: 1 }} /><Btn small kind="danger" title={$t("app.screens.Addons.cancel", "Cancel")} onPress={() => act('cancel')} style={{ flex: 1 }} /></View>
     </Card> : <Card>
       <Text style={T.tiny}>{$t("app.screens.Addons.i_should_be_there_in", "I SHOULD BE THERE IN")}</Text>

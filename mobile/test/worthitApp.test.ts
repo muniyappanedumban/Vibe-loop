@@ -1,0 +1,12 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chosenOf, factNumber, ratingLine, shared, toggled, toItem } from '../src/lib/worthitApp.ts';
+import { bestPick } from '../src/lib/worthitRules.ts';
+const P = (name: string, ...f: [string, string][]) => ({ name, facts: f.map(([key, value]) => ({ key, value })) });
+test('numbers as people write them', () => { assert.deepEqual(factNumber('5,000 mAh'), { value: 5000, unit: 'mah' }); assert.deepEqual(factNumber('1,00,000'), { value: 100000, unit: '' }); assert.deepEqual(factNumber('6.5"'), { value: 6.5, unit: '"' }); });
+for (const s of ['', 'big', 'v2', '5-6 hours', '1/2', '5 to 10', '3 x 4', '2–3', '-5']) test(`not a comparable number: ${s}`, () => assert.equal(factNumber(s), null));
+test('only facts everybody states once, in one unit', () => { const a = toItem('a', P('A', ['Battery', '5000 mAh'], ['Weight', '200 g'], ['Ram', '8 GB'])); const b = toItem('b', P('B', ['battery ', '4000 mah'], ['Weight', '0.2 kg'])); assert.deepEqual(shared([a, b]), ['battery']); assert.deepEqual(shared([a]), []); const pick = bestPick([a, b], [{ key: 'battery', better: 'more' }]); assert.equal(pick.best?.id, 'a'); });
+test('three at most, off by the same tap', () => { let l = toggled([], { id: '1', name: '' }); l = toggled(l, { id: '2', name: '' }); l = toggled(l, { id: '3', name: '' }); assert.equal(toggled(l, { id: '4', name: '' }).length, 3); assert.deepEqual(toggled(l, { id: '2', name: '' }).map(x => x.id), ['1', '3']); });
+test("another account doesn't see them", () => { const s = { who: 'a', list: [{ id: '1', name: 'x' }] }; assert.equal(chosenOf(s, 'b').length, 0); assert.equal(chosenOf(s, null).length, 0); assert.equal(chosenOf(s, 'a').length, 1); });
+test('no average is invented', () => { assert.equal(ratingLine({ avg: null, count: 0, items: [] }), 'No reviews yet'); assert.match(ratingLine({ avg: null, count: 1, items: [] }), /^1 review\. /); assert.match(ratingLine({ avg: null, count: 2, items: [] }), /^2 reviews\. /); assert.equal(ratingLine({ avg: 4.3, count: 3, items: [] }), '4.3 of 5, 3 reviews'); });
+test('a fact stated twice is nobody’s', () => { const a = toItem('a', P('A', ['Ram', '8 GB'], ['ram', '4 GB'])); const b = toItem('b', P('B', ['Ram', '6 GB'])); assert.deepEqual(shared([a, b]), []); assert.deepEqual(shared([b, a]), []); });

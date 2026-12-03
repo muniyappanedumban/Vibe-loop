@@ -2,6 +2,7 @@
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
 import { t as $t } from '../../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
@@ -9,6 +10,7 @@ import { Screen, Header, Card, Btn, Field, Chip, Tag, useToast } from '../../com
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
+import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -26,7 +28,6 @@ const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const clock = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
-const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0)).getTime() : NaN; };
 // "6:30" / "06:30" → the next time that clock time comes round (today or tomorrow); NaN when malformed
 const nextClock = (s: string) => { const m = s.trim().match(/^(\d{1,2}):(\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return NaN;
   const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() <= Date.now() + 60_000) d.setDate(d.getDate() + 1); return d.getTime(); };
@@ -39,7 +40,7 @@ function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 
 // ---------------- Expense Cards ----------------
 type PayCard = { id: string; name: string; upi: string; note: string; owner: U; mine: boolean; at: number; sharedAt?: number };
-export function ExpenseCards({ route }: any) {
+function ExpenseCardsScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [mine, errM, reloadM] = useLoad<{ cards: PayCard[]; max: number }>('/addons/b15/cards', false);
   const [shared, errS, reloadS] = useLoad<PayCard[]>(cid ? `/addons/b15/convs/${cid}/cards` : null);
@@ -84,10 +85,11 @@ export function ExpenseCards({ route }: any) {
     </Card>)}
   </Screen>{toast}</View>;
 }
+export const ExpenseCards = withVault('ExpenseCards', ExpenseCardsScreen);
 
 // ---------------- House Rules ----------------
 type Rules = { rules: string[]; version: number; updatedBy: U; updatedAt: number | null; isKeeper: boolean; keepers: U[]; acked: boolean; acknowledged: U[]; pending: U[]; members: { user: U; keeper: boolean }[] };
-export function HouseRules({ route }: any) {
+function HouseRulesScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Rules>(cid ? `/addons/b15/convs/${cid}/rules` : null);
   const { busy, act } = useAct(reload, show); const [draft, setDraft] = useState<string | null>(null);
   const list = (draft ?? '').split('\n').map(s => s.trim()).filter(Boolean);
@@ -121,11 +123,12 @@ export function HouseRules({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const HouseRules = withVault('HouseRules', HouseRulesScreen);
 
 // ---------------- Place Note Drop ----------------
 type PlaceNote = { id: string; place: string; note: string; untilAt: number; at: number; user: U; mine: boolean; minutesLeft: number };
 const SPANS = [30, 60, 120, 240, 480, 720];
-export function PlaceNoteDrop({ route }: any) {
+function PlaceNoteDropScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ notes: PlaceNote[]; maxHours: number }>(cid ? `/addons/b15/convs/${cid}/place-notes` : null);
   const { busy, act } = useAct(reload, show); const [place, setPlace] = useState(''); const [note, setNote] = useState(''); const [mins, setMins] = useState(60);
   const left = (m: number) => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim() : `${m}m`;
@@ -150,22 +153,23 @@ export function PlaceNoteDrop({ route }: any) {
     </Card>)}
   </Screen>{toast}</View>;
 }
+export const PlaceNoteDrop = withVault('PlaceNoteDrop', PlaceNoteDropScreen);
 
 // ---------------- Countdown Together ----------------
 type Countdown = { id: string; title: string; targetAt: number; done: boolean; createdBy: U; mine: boolean; myReaction: string | null; reactions: { emoji: string; count: number }[]; at: number };
 const span = (ms: number) => { if (ms <= 0) return 'It’s time!'; const s = Math.floor(ms / 1000); const dd = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
   return dd ? `${dd}d ${h}h ${m}m` : `${h}h ${m}m ${ss}s`; };
-export function CountdownTogether({ route }: any) {
+function CountdownTogetherScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ countdowns: Countdown[]; emoji: string[] }>(cid ? `/addons/b15/convs/${cid}/countdowns` : null);
   const { busy, act } = useAct(reload, show); const [title, setTitle] = useState(''); const [at, setAt] = useState(''); const [tick, setTick] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setTick(Date.now()), 1000); return () => clearInterval(t); }, []);
-  const add = () => { const t = parseWhen(at); if (isNaN(t)) return show('Use the format 2026-12-31 23:59', 'err');
+  const add = () => { const t = parseWhen(at, 0); if (isNaN(t)) return show('Use the format 31-12-2026 23:59', 'err');
     act('POST', `/addons/b15/convs/${cid}/countdowns`, { title: title.trim(), targetAt: t }, 'Countdown started').then(r => { if (r) { setTitle(''); setAt(''); } }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B15.countdown_together", "Countdown Together")} sub={$t("app.screens.extras.B15.count_down_as_a_chat_everyone_gets_a_pin", "Count down as a chat — everyone gets a ping at zero")} />
     <Card>
-      <Field label={$t("app.screens.extras.B15.counting_down_to", "Counting down to")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B15.goa_trip", "Goa trip 🌴")} />
-      <Field label={$t("app.screens.extras.B15.when_yyyy_mm_dd_hh_mm", "When (YYYY-MM-DD HH:MM)")} value={at} onChangeText={setAt} placeholder="2026-12-31 23:59" autoCapitalize="none" />
+      <Field label={$t("app.screens.extras.B15.counting_down_to", "Counting down to")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B15.goa_trip", "Goa trip")} />
+      <Field label={$t("app.screens.extras.B15.when_dd_mm_yyyy_hh_mm", "When (DD-MM-YYYY HH:MM)")} value={at} onChangeText={setAt} placeholder="31-12-2026 23:59" autoCapitalize="none" />
       <Btn title={$t("app.screens.extras.B15.start_countdown", "Start countdown")} icon="clock" disabled={busy || !title.trim() || !at.trim() || !cid} onPress={add} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : !d.countdowns.length ? <Empty text="No countdowns yet. Something exciting coming up?" /> : d.countdowns.map(x => { const left = x.targetAt - tick;
@@ -183,6 +187,7 @@ export function CountdownTogether({ route }: any) {
       </Card>; })}
   </Screen>{toast}</View>;
 }
+export const CountdownTogether = withVault('CountdownTogether', CountdownTogetherScreen);
 
 // ---------------- Wake-up Buddy ----------------
 type Wake = { id: string; dueAt: number; note: string; status: string; onTime: boolean; wokeAt: number | null; from: U; to: U; sentByMe: boolean; canConfirm: boolean; canCancel: boolean; buddyStreak?: number };
@@ -202,7 +207,7 @@ export function WakeUpBuddy() {
       </View>
       <Text style={[T.small, { marginTop: 2 }]}>{when(w.dueAt)}{w.note ? ` · “${w.note}”` : ''}{w.sentByMe && w.buddyStreak ? ` · their streak ${w.buddyStreak}` : ''}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        {w.canConfirm ? <Btn small title={$t("app.screens.extras.B15.i_m_up", "I'm up!")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/awake`, undefined, 'Good morning ☀️')} /> : null}
+        {w.canConfirm ? <Btn small title={$t("app.screens.extras.B15.i_m_up", "I'm up!")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/awake`, undefined, 'Good morning')} /> : null}
         {w.canCancel ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.cancel", "Cancel")} disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/cancel`, undefined, 'Cancelled')} /> : null}
       </View>
     </Card>; };
@@ -210,7 +215,7 @@ export function WakeUpBuddy() {
     <Header title={$t("app.screens.extras.B15.wake_up_buddy", "Wake-up Buddy")} sub={$t("app.screens.extras.B15.wake_a_friend_up_they_confirm_streaks_gr", "Wake a friend up — they confirm, flames grow")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Text style={T.h2}>🔥 {d.me.streak} {$t("app.screens.extras.B15.on_time_wake", "on-time wake")}{d.me.streak === 1 ? '' : 's'}</Text>
+        <Text style={T.h2}>{d.me.streak} {$t("app.screens.extras.B15.on_time_wake", "on-time wake")}{d.me.streak === 1 ? '' : 's'}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.extras.B15.best", "Best")} {d.me.best} · {d.me.onTime}/{d.me.total} {$t("app.screens.extras.B15.on_time_confirm_within", "on time · confirm within")} {d.graceMinutes} {$t("app.screens.extras.B15.min_to_count", "min to count")}</Text>
       </Card>
       <Card style={{ marginTop: S.md }}>
@@ -232,7 +237,7 @@ export function WakeUpBuddy() {
 // ---------------- Gratitude Round ----------------
 type Appr = { id: string; from: U; to: U; text: string; at: number; aboutMe: boolean };
 type Round = { week: string; meId: string; current: boolean; endsAt: number; revealed: boolean; members: U[]; taken: U[]; waitingOn: U[]; mine: Appr | null; entries: Appr[]; pastWeeks: string[] };
-export function GratitudeRound({ route }: any) {
+function GratitudeRoundScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [week, setWeek] = useState<string | null>(null);
   const [d, err, reload] = useLoad<Round>(cid ? `/addons/b15/convs/${cid}/gratitude${week ? `?week=${week}` : ''}` : null);
   const { busy, act } = useAct(reload, show); const [to, setTo] = useState(''); const [text, setText] = useState('');
@@ -265,6 +270,7 @@ export function GratitudeRound({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const GratitudeRound = withVault('GratitudeRound', GratitudeRoundScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { ExpenseCards, HouseRules, PlaceNoteDrop, CountdownTogether, WakeUpBuddy, GratitudeRound };
 export const ENTRIES: AddonEntry[] = [

@@ -83,7 +83,7 @@ def test_legal_order_intake(client, admin, riya):
     body = {"authority": "MeitY s69A", "reference": "BLK/2026/41", "orderDate": "2026-11-20", "targetType": "post", "targetId": "p5", "details": "Block this post"}
     assert client.post("/admin/speakup/legal-order", headers=riya, json=body).status_code == 403
     t = client.post("/admin/speakup/legal-order", headers=admin, json=body).json()
-    assert t["category"] == "legal_order" and t["priority"] == "urgent" and t["status"] == "reviewing" and t["sla"]["windowHours"] == 36
+    assert t["category"] == "legal_order" and t["priority"] == "urgent" and t["status"] == "reviewing" and t["sla"]["windowHours"] == 3   # IT (Amendment) Rules 2026
     assert t["sla"]["ackAt"] and not t["sla"]["ackOverdue"] and "BLK/2026/41" in t["details"]
     assert any(x["id"] == t["id"] for x in client.get("/admin/speakup?category=legal_order", headers=admin).json()["items"])
     r = client.patch(f"/admin/speakup/{t['id']}", headers=admin, json={"action": "remove_content", "note": "complied"}).json()

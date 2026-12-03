@@ -4,7 +4,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Btn, Field } from '../components/UI';
-import { C, T, S } from '../theme/tokens';
+import { C, T, S, INK_ON_LIGHT } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { gamesOn } from '../lib/games';
 import { pzNew, pzMove, pzMine } from '../lib/games5/pallanguzhi';
@@ -52,7 +52,7 @@ function Guessing({ id, title, items }: { id: string; title: string; items: { q:
   return <Screen><View testID={`game-${id}`}><Header title={title} sub={it ? `${i + 1} of ${items.length} · score ${score}` : `Done · ${score} of ${items.length}`} />
     <View testID={`game-${id}-board`} style={{ marginVertical: S.lg }}>
       {last ? <Text style={[T.small, { marginBottom: S.sm }]}>{last}</Text> : null}
-      {it ? <><Text style={{ fontSize: 28, textAlign: 'center', marginBottom: S.md, color: C.ink }}>{it.q}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'center', marginBottom: S.md }}>{choices.map(c => <Pressable key={c} accessibilityRole="button" accessibilityLabel={`Answer ${c}`} onPress={() => answer(c)} style={{ paddingVertical: S.sm, paddingHorizontal: S.md, borderRadius: 14, backgroundColor: '#EEF2FF' }}><Text style={{ fontWeight: '700', color: C.ink }}>{c}</Text></Pressable>)}</View>
+      {it ? <><Text style={{ fontSize: 28, textAlign: 'center', marginBottom: S.md, color: C.ink }}>{it.q}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'center', marginBottom: S.md }}>{choices.map(c => <Pressable key={c} accessibilityRole="button" accessibilityLabel={`Answer ${c}`} onPress={() => answer(c)} style={{ paddingVertical: S.sm, paddingHorizontal: S.md, borderRadius: 14, backgroundColor: '#EEF2FF' }}><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{c}</Text></Pressable>)}</View>
         <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Games5b.tap_an_answer_or_type_your_own", "Tap an answer, or type your own")}</Text><Field value={g} onChangeText={setG} placeholder={$t("app.screens.Games5b.your_answer", "Your answer")} maxLength={40} /><Btn title={$t("app.screens.Games5b.answer", "Answer")} disabled={!g.trim()} onPress={check} /></> : null}
     </View>{!it ? <Btn kind="ghost" title={$t("app.screens.Games5b.play_again", "Play again")} onPress={() => { setI(0); setScore(0); setLast(null); }} /> : null}</View></Screen>;
 }

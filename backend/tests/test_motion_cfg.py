@@ -5,9 +5,9 @@ from app import models as M
 
 
 def test_catalogue_and_defaults(client):
-    assert len(MC.CATALOGUE) == 892 and len(MC.KEYS) == 892 and len(MC.SLOTS) >= 10
+    assert len(MC.CATALOGUE) == 1363 and len(MC.KEYS) == 1363 and len(MC.SLOTS) >= 10
     c = client.get("/app-config").json()["motion"]
-    assert len(c["places"]) == 892 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
+    assert len(c["places"]) == 1363 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
 
 
 def test_validation(client, admin):
@@ -17,7 +17,7 @@ def test_validation(client, admin):
     assert put({"enabled": False}).status_code == 400   # master switch lives in theme.*.motion.enabled
     assert put({"areas": {"glow-feed": False}, "places": {"glow.like": False}}).status_code in (200, 201)
     c = client.get("/app-config").json()["motion"]
-    assert c["areas"]["glow-feed"] is False and c["places"]["glow.like"] is False and c["places"]["hush.typing"] is True
+    assert c["areas"]["glow-feed"] is False and c["places"]["glow.like"] is False and c["places"]["hush.chats_list"] is True   # untouched ON key (hush.typing went OFF in the R124 interaction pass)
     put({"areas": {"glow-feed": True}, "places": {"glow.like": True}})
 
 
@@ -47,3 +47,33 @@ def test_r72_new_motions_are_off_until_switched_on():
     assert len(new) == 626 and all(r["default"] is False and r["area"].startswith("r72-") for r in new)
     root = pathlib.Path(__file__).resolve().parents[2]
     assert json.loads((root / "mobile/src/lib/motionCatalogue.json").read_text()) == MC.CATALOGUE
+
+
+def test_reduced_and_user_control(client, admin, riya):
+    put = lambda body, h=admin: client.put("/admin/config/base", headers=h, json={"motion": body})
+    off = {"social": False, "chat": False}
+    c = client.get("/app-config").json()["motion"]
+    assert c["reduced"] == off and c["userControl"] == off
+    assert put({"reduced": {"social": "yes"}}).status_code == 400
+    assert put({"userControl": {"glow": True}}).status_code == 400
+    assert put({"userControl": {"chat": True}}, riya).status_code == 403
+    try:
+        assert put({"reduced": {"chat": True}, "userControl": {"social": True}}).status_code in (200, 201)
+        c = client.get("/app-config").json()["motion"]
+        assert c["reduced"] == {"social": False, "chat": True} and c["userControl"] == {"social": True, "chat": False}
+        assert len(c["places"]) == len(__import__("app.motion_cfg", fromlist=["KEYS"]).KEYS)   # the whole catalogue (948 today)
+    finally: put({"reduced": off, "userControl": off})
+
+
+def test_r124_master_kill_switch_and_games_area():
+    """R124: one app-wide master (games included) and a Games area switch, both validated like the rest."""
+    from app import motion_cfg as MC
+    assert MC.DEFAULT["master"] is True and MC.GAMES in MC.AREAS
+    assert MC.validate({"master": False, "areas": {"games": False}}) is None
+    assert MC.validate({"master": "no"}) is not None and MC.validate({"areas": {"nope": False}}) is not None
+
+
+def test_moments_family_210_keys_all_off():   # R114 port (vibeloop1): the 210 "drawings that move once" kept as catalogue keys, OFF
+    m = [r for r in MC.CATALOGUE if r["key"].startswith("both.moment_")]   # (an older "moments-magic-filters" area exists; these are keyed both.moment_*)
+    assert len(m) == 210 and all(r["default"] is False and r["key"].startswith("both.moment_") for r in m)
+    assert {r["area"] for r in m} == {"moments-onetap", "moments-worthit", "moments-adsloc"}

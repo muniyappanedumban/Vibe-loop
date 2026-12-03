@@ -17,6 +17,7 @@ def on(c, admin):
     c.put("/admin/money/settings", json={"money": True, "tips": True, "platformFees": True, "holdDays": 0}, headers=admin)
     c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     c.post("/admin/commission/defaults", headers=admin)
+    c.put("/admin/earn/settings", json={"memberships": True}, headers=admin)   # R105 (CE 3 Dec, vibeloop5): creator memberships are OFF by default now; the admin turns them on
 
 def adult(uid):
     db = SessionLocal(); u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birthDate": "1990-01-01", "teen": False}; db.commit(); db.close()
@@ -142,3 +143,10 @@ def test_row1654_a_gift_on_one_post_names_only_a_post_of_theirs_the_sender_can_s
     o = send(mine).json(); pay(o["orderId"])
     got = client.get("/me/gifts", headers=riya).json()
     assert len(got) == 1 and got[0]["postId"] == mine
+
+
+def test_r105_money_switches_off_by_default(client, admin):
+    """R105: platform subscriptions, platform fees and creator memberships each have an admin switch, audited, OFF by default."""
+    m = client.get("/admin/money/settings", headers=admin).json()
+    assert m["subscriptions"] is False and m["platformFees"] is False and m["money"] is False
+    assert client.get("/admin/earn/settings", headers=admin).json()["memberships"] is False

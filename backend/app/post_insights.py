@@ -45,7 +45,7 @@ def _people_ok(db: Session, author: M.User, col):
     from .routes_feed import blocked_ids
     from .leaving import LIST
     gone = select(M.User.id).where(or_(M.User.suspended.is_(True), M.User.settings["deletedAt"].as_string().is_not(None)))
-    return and_(col.is_not(None), col != author.id, col.notin_(set(blocked_ids(db, author)) | {""}), col.notin_(gone),
+    return and_(col.is_not(None), col != author.id, __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(col, author.id), col.notin_(gone),
                 col.notin_(select(M.KV.key).where(M.KV.ns == LIST)))
 
 

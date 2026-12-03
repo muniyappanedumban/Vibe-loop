@@ -116,7 +116,10 @@ def _moderate(db: Session, tid: str, uid: str, u: M.User):
 def kick(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, target = _moderate(db, tid, uid, u)
     if not target: raise HTTPException(404, "Not a member")
-    db.delete(target); audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
+    db.delete(target)
+    if t.invite_code:                                                     # sweep 4: a kicked member can't walk back in with the old code
+        from .routes_chat import new_code; t.invite_code = new_code()
+    audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
 @router.post("/towns/{tid}/members/{uid}/ban")
 def ban(tid: str, uid: str, b: BanIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -131,6 +134,8 @@ def unban(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = D
     t, _ = _moderate(db, tid, uid, u)
     row = db.get(M.TownBan, (t.id, uid))
     if not row: raise HTTPException(404, "Not banned")
+    me, by = db.get(M.TownMember, (t.id, u.id)), db.get(M.TownMember, (t.id, row.by))
+    if by and RANK.get(by.role, 0) > RANK.get(me.role if me else "member", 0): raise HTTPException(403, "Only someone ranked at least as high as who banned them can lift it")   # sweep 4
     db.delete(row); audit(db, u.handle, "town.unban", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
 @router.get("/towns/{tid}/bans")
@@ -190,8 +195,9 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
 @router.get("/posts/{pid}/echoes")
 def list_echoes(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import viewable_post, blocked_ids
-    _on(db, u, "echoes"); p = viewable_post(db, pid, u); blocked = away_ids(db, u)
-    rows = [e for e in db.scalars(select(M.Echo).where(M.Echo.post_id == p.id).order_by(M.Echo.at.desc()).limit(100)) if e.by not in blocked]
+    _on(db, u, "echoes"); p = viewable_post(db, pid, u)
+    from .leaving import away_sql
+    rows = list(db.scalars(select(M.Echo).where(M.Echo.post_id == p.id, away_sql(M.Echo.by, u.id)).order_by(M.Echo.at.desc()).limit(100)))   # in the query: hidden echoes no longer use up the 100
     return [_echo_json(db, e, u) for e in rows]
 
 @router.delete("/echoes/{eid}")

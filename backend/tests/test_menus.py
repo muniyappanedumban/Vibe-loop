@@ -13,7 +13,7 @@ def test_defaults_and_validation(client, admin):
     assert v({"top": [{"key": "x", "route": "settings"}]})                                  # lower-case route
     assert v({"drawer": [{"key": "site", "url": "http://example.org"}]})                    # not https
     assert v({"drawer": [{"key": "site", "url": "https://evil.example"}]})                  # not allowed
-    assert v({"drawer": [{"key": "site", "url": "https://dendo.store/help"}], "allowedDomains": ["dendo.store"]}) is None
+    assert v({"drawer": [{"key": "site", "url": "https://shopkart.store/help"}], "allowedDomains": ["shopkart.store"]}) is None
     assert v({"quick": [{"key": f"k{i}", "route": "Home"} for i in range(13)]})              # too many
     assert v({"top": [{"key": "x", "label": "", "route": "Home"}]})
     assert v({"top": [{"key": "x", "route": "Home", "onClick": "js"}]})                      # unknown field

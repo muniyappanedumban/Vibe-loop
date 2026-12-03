@@ -93,7 +93,7 @@ export function Steps({ motionKey, steps, reached, style }: { motionKey: string;
 
 /** Ripple ring on press (avatar tap). Wraps a Pressable. */
 export function RipplePress({ motionKey, onPress, children, style, size = 72 }: Base & { onPress?: () => void; size?: number }) {
-  const on = useMotion(motionKey); const v = useRef(new Animated.Value(0)).current;
+  const on = useMotion(motionKey); const v = useRef(new Animated.Value(1)).current;   // 1 = finished: no ring until the first tap
   const go = () => { if (on) { v.setValue(0); Animated.timing(v, { toValue: 1, duration: DUR.slow, useNativeDriver: ND }).start(); } onPress?.(); };
   return (
     <Pressable onPress={go} style={style} accessibilityRole="button">

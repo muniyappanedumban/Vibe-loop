@@ -1,5 +1,5 @@
 """The two scripts that DROP databases touch only a database they just created. Stand-ins replace psql & co.: no database is used."""
-import importlib.util, os, pathlib, subprocess, sys, tempfile, types
+import hashlib, importlib.util, os, pathlib, subprocess, sys, tempfile, types
 import pytest
 
 OPS = pathlib.Path(__file__).resolve().parents[2] / "scripts/ops"
@@ -17,13 +17,13 @@ esac'''
 
 def run(url, bash=None, **env):
     with tempfile.TemporaryDirectory() as d:
-        d = pathlib.Path(d); log = d / "log"; log.write_text(""); (d / "vibeloop-1.dump").write_text("x"); b = d / "bin"; b.mkdir()
+        d = pathlib.Path(d); log = d / "log"; log.write_text(""); (d / "vibeloop-1.dump").write_text("x"); (d / "vibeloop-1.dump.sha256").write_text(hashlib.sha256(b"x").hexdigest()); b = d / "bin"; b.mkdir()
         for n, t in (("psql", PSQL), ("pg_restore", '#!/bin/bash\necho "pg_restore|$*" >> "$LOG"\n[ -z "$RESTORE_FAILS" ]\n')): (b / n).write_text(t); (b / n).chmod(0o755)
         r = subprocess.run([bash or BASH[0], str(OPS / "restore-test.sh"), str(d / "vibeloop-1.dump")], capture_output=True, text=True, env={"PATH": f"{b}:/usr/bin:/bin", "LOG": str(log), "ADMIN_URL": url, **env})
         return r, [x for x in log.read_text().splitlines() if x]
 
-def created(log): return [x.split("CREATE DATABASE ")[1].split()[0].rstrip("-qc") for x in log if "CREATE DATABASE" in x]
-def dropped(log): return [x.split("IF EXISTS ")[1].split()[0].rstrip("-qc") for x in log if "DROP DATABASE" in x]
+def created(log): return [x.split("CREATE DATABASE ")[1].split()[0].removesuffix("-qc") for x in log if "CREATE DATABASE" in x]
+def dropped(log): return [x.split("IF EXISTS ")[1].split()[0].removesuffix("-qc") for x in log if "DROP DATABASE" in x]
 
 
 @pytest.mark.parametrize("bash", BASH)

@@ -17,3 +17,16 @@ def test_lock_pool_holds_every_leader_loop_at_once(monkeypatch):
         for c in held: c.close()
     finally:
         eng.dispose()
+
+
+def test_the_pool_is_bigger_than_the_number_of_leader_loops_the_app_starts(monkeypatch):
+    """No database needed: the app's own start-up runs with a recorder in place of jobs.start, so a new loop is counted by itself."""
+    import threading
+    from app import main
+    seen = []
+    monkeypatch.setattr(jobs, "start", lambda name, fn, stop, *a, leader=True, **k: seen.append(name) if leader else None)
+    main.start_loops(threading.Event())
+    monkeypatch.setenv("DATABASE_DIRECT_URL", "postgresql+psycopg://x@127.0.0.1:1/none"); monkeypatch.delenv("LOCK_POOL_MAX_OVERFLOW", raising=False)
+    monkeypatch.setattr(jobs, "_lock_engine", None)
+    eng = jobs._engine(); cap = eng.pool.size() + eng.pool._max_overflow
+    assert {"payorders", "chatdue", "postexpiry", "mediascope"} <= set(seen) and cap >= len(seen) + 5, (len(seen), cap)

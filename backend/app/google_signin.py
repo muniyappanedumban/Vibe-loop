@@ -70,9 +70,9 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     claims = verify(b.idToken, ids)
     email = claims["email"].strip().lower()
     from .routes_deactivate import refused
-    users = sorted((u for u in db.scalars(select(M.User).where(M.User.email == email).order_by(M.User.created_at)) if not refused(u)), key=lambda u: u.suspended)   # active first; a self-deactivated one may come back
+    users = sorted((u for u in db.scalars(select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, email)).order_by(M.User.created_at)) if not refused(u)), key=lambda u: u.suspended)   # active first; a self-deactivated one may come back
     if not users:
-        if db.scalar(select(M.User.id).where(M.User.email == email, M.User.suspended == True)): raise HTTPException(403, "Account suspended")  # noqa: E712
+        if db.scalar(select(M.User.id).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, email), M.User.suspended == True)): raise HTTPException(403, "Account suspended")  # noqa: E712
         return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
     from . import signup_proof as SP
     users = [x for x in users if not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified) and SP.not_anothers(db, x, req)]   # a sign-up that still waits for its phone isn't finished this way

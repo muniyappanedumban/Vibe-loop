@@ -6,7 +6,7 @@ website, each OFF until an admin turns it on AND gives the address it is publish
   adsPortal  Ads Manager website     (staging: https://<admin host>/ads/)
 
 Server-rendered public pages (/_site: /@handle, /p/<id>) have their own master + section switches in site_settings (#341,
-dendo-01); this registry does not duplicate them.
+task 01); this registry does not duplicate them.
 
 Enforcement is at the edge: Caddy asks GET /web-properties/gate?prop=<key> (forward_auth) before serving a property's files,
 with the request's Host in X-Forwarded-Host. 204 = serve; 404 = not shown (the same answer whether the site is off, has no

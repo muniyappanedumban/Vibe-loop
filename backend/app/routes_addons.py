@@ -75,8 +75,8 @@ def spark_today(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), c
     mine = db.scalar(select(M.SparkAnswer).where(M.SparkAnswer.day == d, M.SparkAnswer.user_id == u.id))
     total = db.scalar(select(func.count()).select_from(M.SparkAnswer).where(M.SparkAnswer.day == d)) or 0
     from .routes_trust import restricted
-    from .leaving import away_ids
-    blocked = away_ids(db, u)
+    from .leaving import Away
+    blocked = Away(db, u)
     # answers are revealed once you've answered (no copying) — past days are always open
     rows = [] if (d == today() and not mine) else db.scalars(select(M.SparkAnswer).where(M.SparkAnswer.day == d).order_by(M.SparkAnswer.at.desc()).offset(cursor).limit(30)).all()
     rows = [a for a in rows if a.user_id not in blocked]
@@ -205,13 +205,13 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     week = M.now_ms() - 7 * DAY
     from .routes_feed import blocked_ids
     from .leaving import away_ids
-    blocked = blocked_ids(db, u) | away_ids(db, u)   # blocked either way, or leaving: kept out in the query, so they don't use up the 20 places (vibeloop2 NIT)
-    board = db.execute(select(M.Kudos.to_id, func.count()).where(M.Kudos.at > week, M.Kudos.to_id.not_in(blocked)).group_by(M.Kudos.to_id).order_by(func.count().desc()).limit(20)).all()
-    got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id, M.Kudos.from_id.not_in(blocked)).order_by(M.Kudos.at.desc()).limit(50)).all()
+    from .leaving import away_sql   # blocked either way, or leaving (blocked_ids ⊆ away_ids): kept out in the query, so they don't use up the 20 places (vibeloop2 NIT)
+    board = db.execute(select(M.Kudos.to_id, func.count()).where(M.Kudos.at > week, away_sql(M.Kudos.to_id, u.id)).group_by(M.Kudos.to_id).order_by(func.count().desc()).limit(20)).all()
+    got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id, away_sql(M.Kudos.from_id, u.id)).order_by(M.Kudos.at.desc()).limit(50)).all()
     mine = dict(db.execute(select(M.Kudos.kind, func.count()).where(M.Kudos.to_id == u.id).group_by(M.Kudos.kind)).all())
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
     from .leaving import away_ids
-    hide = away_ids(db, u); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
+    hide = __import__("app.leaving", fromlist=["Away"]).Away(db, u).load([i for i, _ in board] + [k.from_id for k in got]); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
     return {"kinds": KUDOS, "left": max(0, on(db, u, "addons.glow.kudosPerDay") - used),
             "board": [{"user": who(db, uid), "count": n} for uid, n in board],
             "received": [{"id": k.id, "kind": k.kind, "label": KUDOS.get(k.kind, k.kind), "note": k.note, "at": k.at, "from": who(db, k.from_id)} for k in got],

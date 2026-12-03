@@ -129,10 +129,11 @@ def get_sound(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not s or (s.status != "active" and s.created_by != u.id): raise HTTPException(404, "Sound not found")
     from .routes_feed import can_see, blocked_ids
     from .serial import posts_json
-    blocked = away_ids(db, u)
+    blocked = __import__("app.leaving", fromlist=["Away"]).Away(db, u)
     pids = db.scalars(select(PostSound.post_id).where(PostSound.sound_id == s.id).order_by(PostSound.at.desc()).limit(90)).all()
-    posts = [p for p in db.scalars(select(M.Post).where(M.Post.id.in_(pids), M.Post.hidden == False, M.Post.publish_at.is_(None))).all()  # noqa: E712
-             if p.author_id not in blocked and can_see(db, p, u)][:PAGE]
+    _rows = __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_(pids), M.Post.hidden == False, M.Post.publish_at.is_(None))), "author_id")  # noqa: E712
+    _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in _rows)   # scale: once per page
+    posts = [p for p in _rows if p.author_id not in blocked and can_see(db, p, u, None, _hid)][:PAGE]
     posts.sort(key=lambda p: -p.at)
     return {"sound": sound_json(s, db.get(M.User, s.created_by)), "posts": posts_json(db, posts, u)}
 

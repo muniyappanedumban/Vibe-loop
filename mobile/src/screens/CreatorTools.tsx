@@ -7,6 +7,7 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { showIsoDate, toIsoDate } from '../lib/whenField';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e?.message ?? 'Something went wrong');
 
@@ -64,13 +65,14 @@ export function ResearchNotes() {
   const [rows, setRows] = useState<any[] | null>(null); const [f, setF] = useState({ claim: '', sourceUrl: '', sourceDate: '' }); const { toast, show } = useToast();
   const load = () => call<any>('GET', '/me/research').then(r => setRows(r.items)).catch(e => show(off(e), 'err'));
   useEffect(() => { load(); }, []);
-  const add = () => call('POST', '/me/research', f).then(() => { setF({ claim: '', sourceUrl: '', sourceDate: '' }); load(); }).catch(e => show(e.message, 'err'));
+  const add = () => { const sourceDate = toIsoDate(f.sourceDate); if (!sourceDate) return show('Write the date as DD-MM-YYYY, for example 24-12-2026', 'err');
+    return call('POST', '/me/research', { ...f, sourceDate }).then(() => { setF({ claim: '', sourceUrl: '', sourceDate: '' }); load(); }).catch(e => show(e.message, 'err')); };
   return (<View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorTools.research_notes", "Research notes")} sub={$t("app.screens.CreatorTools.every_claim_needs_a_source_and_a_date", "Every claim needs a source and a date")} />
     <Card style={{ marginBottom: 10 }}>
       <Field value={f.claim} onChangeText={claim => setF({ ...f, claim })} placeholder={$t("app.screens.CreatorTools.the_claim", "The claim")} maxLength={500} multiline />
       <Field value={f.sourceUrl} onChangeText={sourceUrl => setF({ ...f, sourceUrl })} placeholder={$t("app.screens.CreatorTools.https_source", "https://source")} autoCapitalize="none" />
-      <Field value={f.sourceDate} onChangeText={sourceDate => setF({ ...f, sourceDate })} placeholder={$t("app.screens.CreatorTools.source_date_yyyy_mm_dd", "Source date YYYY-MM-DD")} maxLength={10} />
+      <Field value={f.sourceDate} onChangeText={sourceDate => setF({ ...f, sourceDate })} placeholder={$t("app.screens.CreatorTools.source_date_dd_mm_yyyy", "Source date DD-MM-YYYY")} maxLength={10} />
       <Btn small title={$t("app.screens.CreatorTools.save", "Save")} onPress={add} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></Card>
-    {rows?.slice().reverse().map(r => <Card key={r.id} style={{ marginBottom: 8 }}><Text style={T.body}>{r.claim}</Text><Text style={T.small}>{r.sourceUrl} · {r.sourceDate}</Text></Card>)}
+    {rows?.slice().reverse().map(r => <Card key={r.id} style={{ marginBottom: 8 }}><Text style={T.body}>{r.claim}</Text><Text style={T.small}>{r.sourceUrl} · {showIsoDate(r.sourceDate)}</Text></Card>)}
   </Screen>{toast}</View>);
 }

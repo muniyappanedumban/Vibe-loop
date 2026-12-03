@@ -1,4 +1,4 @@
-/** The existing VibeLoop mark (same drawing as admin/src/icons.tsx Logo) + the Adworks wordmark. Decorative: aria-hidden. */
+/** The existing VibeLoop mark (same drawing as admin/src/icons.tsx Logo) + the Adforge wordmark. Decorative: aria-hidden. */
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <svg className="logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden focusable="false">

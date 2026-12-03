@@ -1,4 +1,5 @@
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
+import { remarkFor } from '../lib/remarks';
 import { useScrollHost, ScrollHostCtx, BackToTop } from '../components/ScrollHost';
 import { useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
@@ -117,8 +118,9 @@ export function CInput(p: TextInputProps & { label?: string }) {
     </View>
   );
 }
-export function CNotReady({ what, why }: { what: string; why: string }) {
-  return <View style={s.nr}><ChatIcon name="clock" size={18} color="#C98A00" /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{what} — not ready yet</Text><Text style={ct.small}>{why}</Text></View></View>;
+export function CNotReady({ what, why, featureKey }: { what: string; why: string; /** R114: the switch key whose admin remark to show */ featureKey?: string }) {
+  const remark = useConfig(c => (featureKey ? remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: featureKey }) : null));
+  return <View style={s.nr}><ChatIcon name="clock" size={18} color="#C98A00" /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{what} — not ready yet</Text><Text style={ct.small}>{why}</Text>{remark ? <Text style={[ct.small, { color: CC.ink, marginTop: 4 }]}>{remark}</Text> : null}</View></View>;
 }
 export function useCToast() {
   const [t, setT] = React.useState<{ m: string; err?: boolean; undo?: () => void } | null>(null); const tm = React.useRef<any>(null);

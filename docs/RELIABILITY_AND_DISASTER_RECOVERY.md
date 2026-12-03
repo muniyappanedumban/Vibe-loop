@@ -44,12 +44,14 @@ All have `restart: unless-stopped`; `db` and `redis` have healthchecks; `api` wa
 | Media | **MISSING** | provider snapshots advised ([RUNBOOK.md §4](RUNBOOK.md)), not in repo |
 | Secrets (`MASTER_KEY`, `JWT_SECRET`, …) | **UNKNOWN** where the `.env` is backed up. Losing `MASTER_KEY` makes encrypted Plugs keys unreadable (`backend/app/crypto_store.py`) | UNKNOWN |
 | Monitoring | `backup_age` alert (> 26 h or missing), `backend/app/observability.py` `alerts()` | same |
-| Restore test | Manual: drill 26 Nov passed in 7 s ([RUNBOOK.md §4](RUNBOOK.md) "Staging drill") | weekly `restore-test.sh` (UNKNOWN whether scheduled) |
+| Restore test | Drills: 26 Nov passed in 7 s ([RUNBOOK.md §4](RUNBOOK.md) "Staging drill"); 2 Dec (R88) seeded DB 735 KB: dump 2 s, `restore-test.sh` OK in 16 s on macOS and 15 s inside the postgres container, all counts + schema b78c0e1d2f3a equal; a wrong digest still exits 3 | weekly `restore-test.sh` (UNKNOWN whether scheduled) |
 
 Note the mismatch: RUNBOOK §4 says "kept 14 days", but the staging `backup.sh` keeps 7. Both are correct for their target;
 the runbook should say which one it means.
 
-**Backup status overall: PARTIAL.** Dumps are taken and one restore was proven, but they sit on the same disk as the data.
+**Backup status overall: PARTIAL.** Dumps are taken and restores are proven (26 Nov, 2 Dec), but they sit on the same disk as the data (off-box copy = owner decision).
+
+**Restore-script fix (2 Dec, 445b18ffe):** `restore-test.sh` used `shasum`, which the postgres image lacks, so inside the backup container it reported a FALSE "CHECKSUM MISMATCH". It now uses `sha256sum` when present and `shasum` otherwise. Restore time scales with data size: measure on the real database before stating an RTO.
 
 ## 3. Detection
 

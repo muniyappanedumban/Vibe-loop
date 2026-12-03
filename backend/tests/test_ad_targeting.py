@@ -6,8 +6,8 @@ from app import models as M
 from tests.conftest import login
 from tests.test_ad_zones import live
 from tests.test_adworks import fake_provider  # noqa: F401  (autouse: stub payment links)
-import pytest
-pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
+import pytest as _pt
+pytestmark = _pt.mark.usefixtures("dated")   # R114 port: business accounts are for known adults on the tip
 
 
 def ms(h, m=0, day=1): return int(dt.datetime(2026, 12, day, h, m, tzinfo=AT.IST).timestamp() * 1000)  # 1 Dec 2026 = Tuesday
@@ -33,3 +33,11 @@ def test_slot_respects_language_and_version(client, admin, riya):
     assert not seen("2.3") and seen("2.4.1")
     with SessionLocal() as db: u = db.get(M.User, "u4"); u.profile = {**(u.profile or {}), "lang": "hi"}; db.commit()
     assert not seen("2.4.1")
+
+
+@_pt.fixture(autouse=True)
+def _ads_on(monkeypatch):
+    """The Ads Manager master is OFF in the first release; this file's helpers (test_ad_zones.live) use /business/ routes, so it is turned on here
+    (conftest only does it for files that name /business/ themselves)."""
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsManager", True)

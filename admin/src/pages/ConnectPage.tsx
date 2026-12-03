@@ -1,4 +1,4 @@
-/* Vibe Connect (EM-10, dendo-01 #308): every outside provider in one place — on/off, limits and spend caps per plug,
+/* Vibe Connect (EM-10, #308): every outside provider in one place — on/off, limits and spend caps per plug,
    providers an admin adds (EM-10-021, registered but not wired until code calls them) and the AI usage + cost view
    (EM-22-018). Reads need config.read; every change needs config.write and a reason (audited on the server).
    Keys are only ever shown masked. */

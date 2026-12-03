@@ -57,6 +57,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put("/admin/kv/kill/payouts", json={"on": True}, headers=admin); client.put("/admin/kv/kill/payouts", json={"on": False}, headers=admin)
     client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
     assert client.put("/admin/ads/policy", json={"usePriceBook": True}, headers=admin).status_code == 202   # ON always waits
+    assert client.put("/admin/trust/rules", headers=admin, json={"docFileKeepDays": 20}).status_code == 202   # R123 retention: always a second person (vibeloop8, CE 4 Dec)
     ps = client.get("/admin/money/plans", headers=admin).json(); p0 = ps[0]
     client.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True,
                                                             "prices": {c: v + 100 for c, v in p["prices"].items()} if p is p0 else p["prices"]} for p in ps])
@@ -71,4 +72,5 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=two, json={}).json()["status"] == "executed"
     assert client.post("/admin/prices/rollback", headers=admin, json={"version": 1}).status_code == 202
     client.post("/admin/service-credits/usr_riya/adjust", headers=admin, json={"amount": 100, "reason": "gate calls", "key": "gc1"})   # develop's service credits (HGV2-22)
+    assert client.put("/admin/legal", json={"businessName": "Gate Calls Pvt Ltd"}, headers=admin).status_code == 202   # R111a: the registered name always waits for a second person
     assert TARGETS - set(asked) == set()

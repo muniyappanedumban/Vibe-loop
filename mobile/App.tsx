@@ -24,6 +24,8 @@ import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/a
 import { useConfig as useCfgGate, versionLt } from './src/lib/config';
 import { refresh } from './src/lib/sync';
 import { startUsageReporter } from './src/lib/usage';
+import { startWellbeingNudges } from './src/lib/wellbeingNudge';
+import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
@@ -40,6 +42,8 @@ import { Profile } from './src/screens/Money';
 import CreatorHub from './src/screens/CreatorHub';
 import { LoopsScreen, NewLoop, LoopDetail, FanReact, Archive } from './src/screens/Loops';
 import { CreateHub, Copilot, Editor, Audio } from './src/screens/Create';
+import { OneTap } from './src/screens/OneTap';
+import { WorthIt, WorthItCompare, WorthItEdit } from './src/screens/WorthIt';
 import { Library, Memory } from './src/screens/Library';
 import { ReleaseGate, Payout } from './src/screens/Payouts';
 import { EarnDashboard as Earnings } from './src/screens/Earn';
@@ -60,7 +64,7 @@ import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
-import { Home, Motion, Sparks, NewPost } from './src/screens/Social';
+import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
 import { LifeReel } from './src/screens/LifeReel';
@@ -71,6 +75,7 @@ import { Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, Busin
 import { BoostCreate, Boosts, BoostDetail } from './src/screens/Boost';
 import { GuardianConsent, Nominee } from './src/screens/Dpdp';
 import { Emoji, Growth, Trust, SettingsHub } from './src/screens/Extras';
+import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, LockGate, ChatDecisions } from './src/chat/screens/Chats';
 import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
@@ -122,9 +127,9 @@ const STACK: Record<string, React.ComponentType<any>> = {
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
   Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
-  CreatorHub, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
+  CreatorHub, OneTap, WorthIt, WorthItCompare, WorthItEdit, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', FollowRequests),
-  ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
+  HushCatchUp, ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
 };
 /** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
 function LaunchLogo() {
@@ -202,6 +207,7 @@ export default function App() {
       if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
       setReady(true); refresh(); loadConfig();
     });
+    startWellbeingNudges();   // R4 reminders the person set themselves
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
     const pulse = setInterval(() => { if (online()) chat.pulse().catch(() => {}); }, 15000);
@@ -242,8 +248,10 @@ export default function App() {
       </NavigationContainer>
       </AppErrorBoundary>
       <ConsentGate />
+      <WellbeingNudge />
       <AnnouncementHost />
       <InAppHost />
+      <FlashHost />
       <LeaveDialog />
       <PromoInterstitial />
       <StepUpHost />

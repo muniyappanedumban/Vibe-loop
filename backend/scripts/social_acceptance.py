@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]; OUT = ROOT / "docs/registers/SOCIAL_
 UI = "needs the app UI on a real device/emulator (no device in this run)"
 # id: (owner test, [pytest node ids] or None, lane, note-if-not-run)
 T = {
- "T1":  ("Click a video → correct internal media page", None, "#334 vibeloop5/dendo-80", UI),
+ "T1":  ("Click a video → correct internal media page", None, "#334 vibeloop5/area-80", UI),
  "T2":  ("Play a video → audio works", None, "#334", UI),
  "T3":  ("Mute / unmute", None, "#334", UI),
  "T4":  ("Download an eligible UHD video", None, "#325/#339", "UHD variants + download entitlement not built yet"),
@@ -32,7 +32,7 @@ T = {
  "T17": ("Open the correct chat from the profile", ["tests/test_hardening.py::test_idor_conv_and_message_by_id"], "#334", "API only (right conv / no IDOR); tap-through is UI"),
  "T18": ("Send photo, video, audio and PDF in chat", ["tests/test_hush_media.py::test_chat_photo_and_video_messages", "tests/test_v6.py::test_voice_note",
          "tests/test_v4.py::test_chat_file_message_and_idempotent", "tests/test_hardening.py::test_non_media_files_download_as_attachment"], "chat", ""),
- "T19": ("Hide and restore a conversation", ["tests/test_hush_settings.py::test_archive_and_export"], "#332 dendo-80", "archive/unarchive today; 'hide' setting arrives with #332"),
+ "T19": ("Hide and restore a conversation", ["tests/test_hush_settings.py::test_archive_and_export"], "#332 area-80", "archive/unarchive today; 'hide' setting arrives with #332"),
  "T20": ("Generate a Creator Passport", None, "#331 vibeloop3", "not built yet"),
  "T21": ("Passport as PDF and image", None, "#331", "not built yet"),
  "T22": ("Share via WhatsApp / other apps", None, "#333/#339", UI),

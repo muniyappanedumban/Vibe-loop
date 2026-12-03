@@ -23,6 +23,7 @@ class PostPatch(BaseModel):
     text: str | None = Field(default=None, max_length=2200)      # "" takes the caption away; only a post with media may be left without words
     place: str | None = Field(default=None, max_length=120)
     audience: Literal["public", "circle", "quiet", "members"] | None = None
+    minTier: str | None = Field(default=None, max_length=40)      # R105: with audience "members"
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
     photos: list[dict | None] | None = Field(default=None, max_length=20)
     aiMade: bool | None = None
@@ -53,10 +54,13 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         new = no_coords((b.place or "").strip()) or None
         if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
     if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
-    if b.audience == "members":
-        from .routes_earn import can_post_for_members
-        if not can_post_for_members(db, u): raise HTTPException(403, "Members-only posts need VibeLoop Earn memberships and at least one active tier")
-    if b.audience: p.audience = b.audience
+    if b.audience == "members" or (p.audience == "members" and "minTier" in b.model_fields_set):
+        from .members_posts import check_create, remember
+        if p.collab: raise HTTPException(400, "Remove the collaborator before making it members-only")
+        meta = check_create(db, u, b.minTier); p.audience = "members"; remember(db, p, meta)
+    elif b.audience:
+        p.audience = b.audience
+        from .members_posts import remember; remember(db, p, None)
     from .ai_label import set_by_author; set_by_author(db, u, p, b.aiMade)
     if p.audience == "public":
         from .layers import without_places; from .routes_trust import is_teen

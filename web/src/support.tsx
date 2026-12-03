@@ -1,4 +1,6 @@
 // R67 part 2: support tickets inside the Ads Manager (the same desk the app uses; nothing new on the server).
+import { Grievance } from './grievance';
+import { Icon } from './icons';
 import { useState } from 'react';
 import { api, ApiError, when } from './api';
 import { CopyButton, Empty, ErrorBox, Field, FormError, Loading, useAction, useLoad } from './ui';
@@ -13,6 +15,7 @@ export function Tickets() {
   const mine = (q.data ?? []).filter(t => ['ads_billing', 'payment', 'technical', 'account', 'feedback'].includes(t.category));
   return (
     <>
+      <Grievance full />
       <form data-mscreen="Tickets" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const p = ticketProblem(f.subject, f.details); if (p) throw new Error(p);
         const t = await api<Ticket>('/support/tickets', { method: 'POST', body: { module: 'glow', category: f.category, subject: f.subject.trim(), details: f.details.trim() } }); go(`/support/${t.id}`); }); }}>
         <h2>Contact support</h2>
@@ -39,7 +42,7 @@ export function TicketView({ id }: { id: string }) {
     : api<Ticket>(`/support/tickets/${tid}/reopen`, { method: 'POST' }));
   return (
     <section data-mscreen="TicketView" className="page narrow">
-      <p><a href="#/support">← Help &amp; support</a></p>
+      <p><a href="#/support" className="back-link"><Icon name="back" size={14} /> Help &amp; support</a></p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={4} label="Loading ticket" /> : <>
         <h1>{q.data.ticket} · {q.data.subject}</h1><CopyButton text={q.data.ticket} label="Copy ticket number" /><p className="muted">{statusLabel(q.data.status)}</p>
         <ol className="list">{timeline(q.data).map((m, i) => <li key={i}><b>{m.who}</b> <span className="muted small">{when(m.at)}</span><br />{m.text}</li>)}</ol>

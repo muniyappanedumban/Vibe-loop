@@ -45,7 +45,7 @@ export const tok = {
 function Countdown({ at }: { at: number }) {
   const [now, setNow] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const d = Math.max(0, at - now); const h = Math.floor(d / 3600000), m = Math.floor((d % 3600000) / 60000), s = Math.floor((d % 60000) / 1000);
-  return <Text style={{ fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{d ? `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s` : "It's time!"}</Text>;
+  return <Text style={{ fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'], color: CC.ink }}>{d ? `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s` : "It's time!"}</Text>;
 }
 export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void }) {
   const [open, setOpen] = useState(false); const fg = me ? '#fff' : CC.ink; const soft = me ? 'rgba(255,255,255,.8)' : CC.inkSoft;
@@ -98,9 +98,9 @@ const RULES: [RegExp, string[]][] = [
 export const smartReplies = (last?: string) => { if (!last) return []; for (const [re, rs] of RULES) if (re.test(last)) return rs; return []; };
 
 // ---------- local prefs: quick replies, archived & unread chats ----------
-type Prefs = { quick: string[]; archived: string[]; unread: string[]; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
+type Prefs = { quick: string[]; archived: string[]; unread: string[]; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
 export const useChatPrefs = create<Prefs>()(persist((set) => ({
-  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [],
+  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], smartFolders: true, setSmartFolders: on => set({ smartFolders: on }),
   addQuick: t => set(s => ({ quick: Array.from(new Set([t, ...s.quick])).slice(0, 12) })), removeQuick: t => set(s => ({ quick: s.quick.filter(x => x !== t) })),
   toggleArchive: id => set(s => ({ archived: s.archived.includes(id) ? s.archived.filter(x => x !== id) : [...s.archived, id] })),
   toggleUnread: (id, on) => set(s => { const has = s.unread.includes(id); const want = on ?? !has; return { unread: want ? Array.from(new Set([...s.unread, id])) : s.unread.filter(x => x !== id) }; }),

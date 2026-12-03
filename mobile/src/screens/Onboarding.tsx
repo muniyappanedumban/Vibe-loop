@@ -1,6 +1,8 @@
+import { authLook, authLayout } from '../theme/authLook';
+import { design } from '../theme/designs';
 import { t as $t } from '../lib/config';
 import { DUR } from '../theme/motionTokens';
-// First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
+// First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · Made in India) → Sign in.
 import { useReduceMotion } from '../lib/motion';
 import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
@@ -24,7 +26,7 @@ export function Splash() {
   useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: DUR.slow, useNativeDriver: true }).start(); }, [rm]);
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
-      <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
       <Animated.View style={{ alignItems: 'center', opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
         <Logo size={84} />
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
@@ -41,8 +43,8 @@ const SLIDES = [
     points: [['image', 'Photos & 1-minute videos'], ['spark', 'Lenses, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
   { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and Hoods — one @ID, no phone number needed.',
     points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', 'Chat locks & privacy controls']] },
-  { key: 'dendo', tag: 'DENDO', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
-    points: [['loops', 'Up to 5 accounts, one switch'], ['globe', 'Your language, your region'], ['star', 'A product of Dendo']] },
+  { key: 'india', tag: 'VIBELOOP', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
+    points: [['loops', 'Up to 5 accounts, one switch'], ['globe', 'Your language, your region'], ['star', 'Made in India']] },
 ] as const;
 
 function Art({ k }: { k: string }) {
@@ -56,7 +58,7 @@ function Art({ k }: { k: string }) {
     </View>);
   if (k === 'hush') return (
     <View style={[s.collage, { justifyContent: 'center', gap: 10, paddingHorizontal: 6 }]}>
-      <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.saturday_8am", "Saturday 8am? ☕")}</Text></View>
+      <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.saturday_8am", "Saturday 8am?")}</Text></View>
       <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#0D795C' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.in_bringing_the_camera", "In. Bringing the camera")}</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text></View>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 }]}><Icon name="mic" size={16} color="#fff" /><View style={{ width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} /><Text style={s.bubT}>0:12</Text></View>
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '700', marginLeft: 4 }}>{$t("app.screens.Onboarding.typing", "typing…")}</Text>
@@ -66,7 +68,7 @@ function Art({ k }: { k: string }) {
       <Logo size={96} />
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -1, marginTop: 16 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}>
-        <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.a_product_of", "A product of")}</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.Onboarding.dendo", "DENDO")}</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.made_in", "Made in")}</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.Onboarding.india", "INDIA")}</Text>
       </View>
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12, marginTop: 10 }}>{MADE_BY.crafted}</Text>
     </View>);
@@ -79,12 +81,12 @@ export default function Onboarding({ navigation }: any) {
   const rm = useReduceMotion();      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
   if (loading) return <Splash />;
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
-  const last = i === SLIDES.length - 1;
+  const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
-      <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
-      <View style={[s.blob, { backgroundColor: i === 1 ? '#0D795C' : C.pink, top: 60, right: -60 }]} />
-      <View style={[s.blob, { backgroundColor: C.violet, top: 240, left: -80 }]} />
+      <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
+      <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[1] ?? (i === 1 ? '#0D795C' : C.pink), top: 60, right: -60 }]} />
+      <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[0] ?? C.violet, top: 240, left: -80 }]} />
       <View style={{ paddingTop: ins.top + 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
         <View style={{ flex: 1 }} />
@@ -94,12 +96,13 @@ export default function Onboarding({ navigation }: any) {
         {SLIDES.map(sl => (
           <ScrollView key={sl.key} style={{ width }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 20 }}>
             <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
-            <Art k={sl.key} />
-            <Text style={s.tag}>{sl.tag}</Text>
-            <Text style={s.h}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : C.lime }}>{sl.accent}</Text></Text>
-            <Text style={s.p}>{sl.body}</Text>
+            {lay.copyFirst ? null : <Art k={sl.key} />}
+            <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>
+            <Text style={[s.h, mid]}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : bright }}>{sl.accent}</Text></Text>
+            <Text style={[s.p, mid]}>{sl.body}</Text>
+            {lay.copyFirst ? <Art k={sl.key} /> : null}
             {sl.points.map(([ic, t]) => (
-              <View key={t} style={s.point}><View style={s.pointIcon}><Icon name={ic as any} size={18} color={C.lime} /></View><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t}</Text></View>))}
+              <View key={t} style={[s.point, lay.points]}><View style={s.pointIcon}><Icon name={ic as any} size={18} color={bright} /></View><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t}</Text></View>))}
           </ScrollView>))}
       </ScrollView>
       <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>

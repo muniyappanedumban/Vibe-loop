@@ -1,5 +1,5 @@
 // VibeLoop signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
-//  • Streamdial — the user tunes their own For You (Friends ↔ Discover, Calm ↔ Hype).
+//  • Streamdial — the user tunes their own For You (Friends to Discover, Calm to Hype).
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
 //  • Echo — 10-second voice reactions on a Drop.
 import { t as $t } from '../lib/config';
@@ -98,7 +98,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
       {items.map(e => (
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
-          <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
+          <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
           {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={8} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
     </View>

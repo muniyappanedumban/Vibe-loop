@@ -1,4 +1,4 @@
-"""EM-12 Hush gaps (vlq #208, dendo-80).
+"""EM-12 Hush gaps (vlq #208, task 80).
 
   GET  /handles/check?h=      EM-12-008 live @ID availability while typing (same rules as sign-up / change; rate limited per IP)
   POST /status/{sid}/react    EM-12-083 react to a friend's Vibe (status) with a BubbleMoji; arrives as a DM like a reply, once per Vibe

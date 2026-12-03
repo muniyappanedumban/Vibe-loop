@@ -131,9 +131,8 @@ def gone(x, name: str):
     return x
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked + everyone who blocked me — hidden both ways."""
-    from ..leaving import away_ids
-    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
-    return away_ids(db, uid) | (pending_deletion_ids(db) - {uid})
+    from ..leaving import Away     # away_ids() ∪ pending deletions == away_ids() (it holds them): asked about the people in hand, no platform-wide set
+    return Away(db, uid)
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
@@ -184,7 +183,7 @@ def fit_list(mine: bool = False, cursor: int = Query(0, ge=0), u: M.User = Depen
     need(db, u, F_FIT, "Fit Check"); bl = blocked_ids(db, u.id)
     q = select(B12Fit).order_by(B12Fit.at.desc())
     if mine: q = q.where(B12Fit.user_id == u.id)
-    elif bl: q = q.where(B12Fit.user_id.not_in(bl))
+    elif True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Fit.user_id, bl.uid))
     rows = db.scalars(q.offset(cursor).limit(20)).all()
     return {"items": [fit_json(db, f, u) for f in rows], "nextCursor": cursor + 20 if len(rows) == 20 else None}
 
@@ -251,7 +250,7 @@ def get_note(db: Session, nid_: str, u: M.User) -> B12Note:
 def note_list(subject: str | None = Query(None, max_length=40), saved: bool = False, cursor: int = Query(0, ge=0),
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SN, "Study Notes Exchange")
-    followed = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) - blocked_ids(db, u.id)
+    followed = (lambda f: f - blocked_ids(db, u.id).among(f))(set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))))
     if saved:
         q = select(B12Note).join(B12NoteSave, B12NoteSave.note_id == B12Note.id).where(B12NoteSave.user_id == u.id,
             B12Note.user_id.in_(followed | {u.id})).order_by(B12NoteSave.at.desc())
@@ -321,7 +320,7 @@ def pet_of_week(db: Session, u: M.User):
     bl = blocked_ids(db, u.id)
     q = (select(B12PetLike.pet_id, func.count().label("n")).join(B12Pet, B12Pet.id == B12PetLike.pet_id)
          .where(B12PetLike.at >= now_ms() - 7 * DAY).group_by(B12PetLike.pet_id).order_by(func.count().desc(), func.min(B12PetLike.at)).limit(1))
-    if bl: q = q.where(B12Pet.owner_id.not_in(bl))
+    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Pet.owner_id, bl.uid))
     top = db.execute(q).first()
     return pet_json(db, db.get(B12Pet, top[0]), u, top[1]) if top else None
 
@@ -329,7 +328,7 @@ def pet_of_week(db: Session, u: M.User):
 def pet_list(species: str | None = Query(None, pattern=r"^(" + "|".join(SPECIES) + r")$"), following: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_PET, "Pet Corner"); bl = blocked_ids(db, u.id)
     q = select(B12Pet).order_by(B12Pet.at.desc())
-    if bl: q = q.where(B12Pet.owner_id.not_in(bl))
+    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Pet.owner_id, bl.uid))
     if species: q = q.where(B12Pet.species == species)
     if following: q = q.join(B12PetFollow, B12PetFollow.pet_id == B12Pet.id).where(B12PetFollow.user_id == u.id)
     mine = db.scalars(select(B12Pet).where(B12Pet.owner_id == u.id).order_by(B12Pet.at)).all()
@@ -407,7 +406,7 @@ def deal_list(area: str | None = Query(None, max_length=60), sort: str = Query("
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_DEAL, "Local Deals Board"); bl = blocked_ids(db, u.id)
     q = select(B12Deal).where(B12Deal.expires_at > now_ms(), B12Deal.hidden == False)  # noqa: E712 — expired deals drop off on their own
-    if bl: q = q.where(B12Deal.user_id.not_in(bl))
+    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Deal.user_id, bl.uid))
     if area: q = q.where(B12Deal.area == area_of(area))
     rows = db.scalars(q.order_by(B12Deal.expires_at if sort == "ending" else B12Deal.at.desc()).limit(200)).all()
     if sort == "top": rows = sorted(rows, key=lambda d: (-len(d.upvotes or []), -d.at))
@@ -473,9 +472,9 @@ def doodle_day(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), u:
     need(db, u, F_DOO, "Daily Doodle Prompt"); d = day or today()
     if d > today(): raise HTTPException(400, "That day hasn't happened yet")
     from ..leaving import away_ids
-    bl = away_ids(db, u)   # blocked either way, or leaving (test_leaving_sweep)
+    bl = __import__("app.leaving", fromlist=["Away"]).Away(db, u)   # blocked either way, or leaving (test_leaving_sweep): asked about the people in hand
     q = select(B12Doodle).where(B12Doodle.day == d).order_by(B12Doodle.at.desc()).limit(100)
-    if bl: q = q.where(B12Doodle.user_id.not_in(bl))
+    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Doodle.user_id, bl.uid))
     rows = db.scalars(q).all(); mine = db.scalar(select(B12Doodle).where(B12Doodle.day == d, B12Doodle.user_id == u.id))
     from ..leaving import gone_for   # suspended and erased authors too (test_leaving_sweep slice 2)
     people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({x.user_id for x in rows} or {""})))}
@@ -528,12 +527,28 @@ def detect(db: Session, uids: list[str]) -> int:
     if n: db.commit()
     return n
 
+def ms_many(db: Session, ms: list, u: M.User) -> list[dict]:
+    """The board's lists: counts and "did I" for every milestone in two grouped queries, never the congrats rows themselves (a viral one has many)."""
+    ms = list(ms); ids = [m.id for m in ms] or [""]
+    from ..leaving import away_sql      # the erasure wait and blocks, in the query (leaving_doors RULES)
+    n = dict(db.execute(select(B12Congrats.milestone_id, func.count()).where(B12Congrats.milestone_id.in_(ids), away_sql(B12Congrats.user_id, u.id)).group_by(B12Congrats.milestone_id)).all())
+    mine = set(db.scalars(select(B12Congrats.milestone_id).where(B12Congrats.milestone_id.in_(ids), B12Congrats.user_id == u.id)))
+    db.scalars(select(M.User).where(M.User.id.in_({m.user_id for m in ms} or {""}))).all()   # who() then reads the identity map: no query per milestone
+    return [_ms_base_json(db, m, u, n.get(m.id, 0), m.id in mine) for m in ms]
+
+def _ms_base_json(db: Session, m: B12Milestone, u: M.User, n: int, did: bool) -> dict:
+    return {"id": m.id, "threshold": m.threshold, "label": f"{m.threshold:,} followers", "at": m.at, "user": who(db, m.user_id),
+            "mine": m.user_id == u.id, "congrats": n, "congratulated": did}
+
 def ms_json(db: Session, m: B12Milestone, u: M.User, full: bool = False) -> dict:
-    cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id).order_by(B12Congrats.at.desc())).all()
-    bl = blocked_ids(db, u.id); cs = [c for c in cs if c.user_id not in bl]
-    out = {"id": m.id, "threshold": m.threshold, "label": f"{m.threshold:,} followers", "at": m.at, "user": who(db, m.user_id),
-           "mine": m.user_id == u.id, "congrats": len(cs), "congratulated": any(c.user_id == u.id for c in cs)}
-    if full: out["notes"] = [{"id": c.id, "user": who(db, c.user_id), "note": c.note, "at": c.at} for c in cs[:100]]
+    from ..leaving import away_sql      # the erasure wait and blocks, in the query (leaving_doors RULES)
+    n = db.scalar(select(func.count()).select_from(B12Congrats).where(B12Congrats.milestone_id == m.id, away_sql(B12Congrats.user_id, u.id))) or 0
+    did = db.scalar(select(B12Congrats.id).where(B12Congrats.milestone_id == m.id, B12Congrats.user_id == u.id).limit(1)) is not None
+    out = _ms_base_json(db, m, u, n, did)
+    if full:
+        cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id, away_sql(B12Congrats.user_id, u.id)).order_by(B12Congrats.at.desc()).limit(100)).all()
+        db.scalars(select(M.User).where(M.User.id.in_({c.user_id for c in cs} or {""}))).all()   # one query for the notes' people
+        out["notes"] = [{"id": c.id, "user": who(db, c.user_id), "note": c.note, "at": c.at} for c in cs]
     return out
 
 def progress(db: Session, uid: str) -> dict:
@@ -549,11 +564,11 @@ def get_ms(db: Session, mid: str, u: M.User) -> B12Milestone:
 @router.get("/addons/b12/milestones")
 def ms_feed(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_MS, "Creator Milestones")
-    followed = list(set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow").limit(1000))) - blocked_ids(db, u.id))
+    followed = list((lambda f: f - blocked_ids(db, u.id).among(f))(set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow").limit(1000)))))
     detect(db, followed + [u.id])
     rows = db.scalars(select(B12Milestone).where(B12Milestone.user_id.in_(followed)).order_by(B12Milestone.at.desc()).limit(50)).all()
     mine = db.scalars(select(B12Milestone).where(B12Milestone.user_id == u.id).order_by(B12Milestone.threshold)).all()
-    return {"progress": progress(db, u.id), "thresholds": list(THRESHOLDS), "mine": [ms_json(db, m, u) for m in mine], "feed": [ms_json(db, m, u) for m in rows]}
+    return {"progress": progress(db, u.id), "thresholds": list(THRESHOLDS), "mine": ms_many(db, mine, u), "feed": ms_many(db, rows, u)}
 
 @router.get("/addons/b12/milestones/{mid}")
 def ms_get(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

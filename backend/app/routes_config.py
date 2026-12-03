@@ -143,6 +143,14 @@ def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M
 def theme_presets(a: M.User = Depends(STAFF)):
     return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
+@router.get("/admin/designs/looks")
+def design_looks(a: M.User = Depends(STAFF)):
+    """R110 (vibeloop1): what each app design looks like, light and dark, for the admin's read-only preview before switching it on.
+    Reads the built-in looks only; changes nothing for anyone."""
+    from . import designs as _D
+    return {n: _D.LOOKS[n] for n in _D.NAMES}
+
+
 from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
 router.include_router(_FS.router)
 
@@ -220,6 +228,7 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     ls = R.layers(db); m = R._meta(db)
     p = u.profile or {}
     country = (p.get("country") or "IN").upper()[:2]; lang = (p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
+    if R.english_only(m["layers"]): lang = "en"      # R100: the inspector shows what is served (English while languagePacks is OFF)
     slab = R.slab_for(R.followers(db, u.id), m["slabs"]); zone = R.zone_for(country, m["zones"], u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""

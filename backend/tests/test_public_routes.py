@@ -10,8 +10,10 @@ PUBLIC = {
     "GET /l/{code}",      # develop: promotional short link redirect to a brand's allowed page, 404 while off (promo_links)
     "GET /retention/policy",      # develop: how long data is kept, in plain words for anyone (routes_retention)
     "GET /speech/capabilities",      # develop: which speech buttons this server supports, no personal data (local_ai)
+    "GET /certificates/{no}",      # R78 internship certificate check: programme, partner, date only, never the person (internships.verify; per-IP limit)
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
+    "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
     "GET /_site",
@@ -66,6 +68,7 @@ PUBLIC = {
     "GET /status/public",
     "GET /support/availability",
     "GET /support/contacts",
+    "GET /trust/seals/catalogue",      # R123: seal types, plan lengths, live prices and the consent notice; names nobody, limited per IP, 404 while Trust is OFF
     "GET /pricing",      # item 40: live price lines only (active, approved amounts); a signed-in caller also gets their place rule
     "GET /pricing/ranges",      # item 40: the min–max band per category, nothing else
     "GET /support/help",

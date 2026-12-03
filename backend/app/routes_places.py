@@ -64,7 +64,7 @@ def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     labels = [p for p in db.scalars(select(M.Post.place).where(*ok, *of).group_by(M.Post.place).having(n >= PEOPLE).order_by(n.desc(), M.Post.place).limit(LABELS)) if not COORDS.search(p)]
     used: dict = {}
     for p, a in db.execute(select(M.Post.place, M.Post.author_id).where(*ok, *of, M.Post.place.in_(labels)).distinct()) if labels else (): used.setdefault(p, set()).add(a)
-    everyone = {a for x in used.values() for a in x}; hide = blocked_ids(db, u) | {u.id}
+    everyone = {a for x in used.values() for a in x}; hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).among(everyone) | {u.id}
     gone = {i for i, s in db.execute(select(M.User.id, M.User.settings).where(M.User.id.in_(everyone))) if (s or {}).get("deletedAt") or (s or {}).get("deleteAt")} if everyone else set()
     own = {p: (la, ln) for p, la, ln in db.execute(select(M.Post.place, func.avg(M.Post.lat), func.avg(M.Post.lng)).where(*ok, M.Post.author_id == u.id).group_by(M.Post.place).order_by(M.Post.place).limit(LABELS)) if not COORDS.search(p)}
     out = [(len(x - gone - hide), p, own.pop(p, (None, None))) for p, x in used.items() if len(x - gone - hide) >= PEOPLE]
@@ -145,10 +145,10 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
     la, ln = coarse(lat), coarse(lng); cells = lambda mid, d: ((round(mid * 100) - math.ceil(d * 100)) / 100 - 0.005, (round(mid * 100) + math.ceil(d * 100)) / 100 + 0.005)      # whole areas: the stored number decides nothing at the edge
     (la0, la1), (ln0, ln1) = cells(la, radiusKm / 111.0), cells(ln, radiusKm / 111.0 * 1.5)
     box = and_(M.Post.lat.between(la0, la1), M.Post.lng.between(ln0, ln1))
-    hide = blocked_ids(db, u)
     rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", box, func.trim(func.coalesce(M.Post.place, "")) != "",  # noqa: E712  (no place: its stored position is nobody's to find)
-                                           M.Post.author_id.not_in(hide or {""})).order_by(M.Post.at.desc()).offset(cursor).limit(60)).all()
-    out = [(p, _km(la, ln, *at)) for p in rows if (at := area(p)) and can_see(db, p, u)]
+                                           __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id)).order_by(M.Post.at.desc()).offset(cursor).limit(60)).all()
+    _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in rows)   # scale: authors and pending once per page
+    out = [(p, _km(la, ln, *at)) for p in rows if (at := area(p)) and can_see(db, p, u, None, _hid)]
     out = [(p, k) for p, k in out if k <= radiusKm][:30]
     items = posts_json(db, [p for p, _ in out], u)
     for it, (_, k) in zip(items, out):

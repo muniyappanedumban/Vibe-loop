@@ -1,8 +1,8 @@
-// Account mode (dendo-01 #254, GET/PUT /me/account-mode): General / Professional / Organisation, which app you use
+// Account mode (server lane #254, GET/PUT /me/account-mode): General / Professional / Organisation, which app you use
 // (Hush, Glow or both — asked only until chosen), personal vs work context, and per-context notification scopes.
 // Raising privilege with an old sign-in returns 401 → ask for the password or authenticator code and resend.
 import { t as $t } from '../lib/config';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, Toggle, Field, LoadError, useToast } from '../components/UI';
@@ -23,13 +23,14 @@ export function AccountMode() {
   const [busy, setBusy] = useState(false); const [confirm, setConfirm] = useState<Record<string, unknown> | null>(null); const [secret, setSecret] = useState('');
   const load = () => { if (!online()) { setErr('Sign in to change your account mode.'); return; } setErr(null); call<AM>('GET', '/me/account-mode').then(setAm).catch(e => setErr(e.message)); };
   useEffect(load, []);
+  const sending = useRef(false);
   const save = async (body: Record<string, unknown>) => {
-    setBusy(true);
+    if (sending.current) return; sending.current = true; setBusy(true);   // each save is built from the answer to the one before
     try { setAm(await call<AM>('PUT', '/me/account-mode', body)); setConfirm(null); setSecret(''); show('Saved'); }
     catch (e: any) {
       if (e?.status === 401) setConfirm(body);
       else show(e.message, 'err');
-    } finally { setBusy(false); }
+    } finally { sending.current = false; setBusy(false); }
   };
   const confirmSend = () => { if (!confirm) return; const s = secret.trim(); save({ ...confirm, ...(/^\d{6}$/.test(s) ? { totp: s } : { password: s }) }); };
   const setScope = (ctx: 'personal' | 'work', k: 'push' | 'email', v: boolean) => am && save({ notifications: { ...am.notifications, [ctx]: { ...am.notifications[ctx], [k]: v } } });

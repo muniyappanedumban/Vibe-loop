@@ -29,6 +29,8 @@ export const isNetworkError = (e: any) => e instanceof ApiError && e.status === 
 let running = false; const listeners = new Set<(it: OutItem, result: any) => void>();
 export const onSent = (fn: (it: OutItem, result: any) => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 
+/** Why a waiting message may not go any more, or null. Set by the chat store: a chat may have become encrypted since it was written. */
+export const outGate: { no: (it: OutItem) => string | null } = { no: () => null };
 export async function flush() {
   if (running) return; const sess = useSession.getState(); if (sess.mode !== 'online' || !sess.token) return;
   running = true;
@@ -39,6 +41,7 @@ export async function flush() {
     for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && i.status !== 'paused' && !((i.nextAt ?? 0) > Date.now()))) {
       if (!stillMine(it)) break;
       const no = blinkChoice(it.path, it.body); if (no) { patch(it.id, { status: 'failed', error: no, errorStatus: 422 }); continue; }   // kept, shown, never sent; its file isn't uploaded either
+      const shut = outGate.no(it); if (shut) { patch(it.id, { status: 'failed', error: shut, errorStatus: 409 }); continue; }   // Retry asks again; it never goes as plain text
       patch(it.id, { status: 'sending', error: undefined });
       let moved = false;
       try {

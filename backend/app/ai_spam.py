@@ -65,7 +65,7 @@ def score(blob: bytes, held: list) -> float:
 ai.register(ai.Spec(NAME, ("glow",), 0.7, rule, build, NB.train, predict, score))
 
 
-def hold(db: Session, author: M.User | None, text: str) -> bool:
+def should_hold(db: Session, author: M.User | None, text: str) -> bool:   # not signup_proof.hold (the address lock): a spam verdict for a comment
     """Called while a comment is written. True = hold it for the author's review. OFF / any error → False (never blocks a comment)."""
     try:
         with db.begin_nested():

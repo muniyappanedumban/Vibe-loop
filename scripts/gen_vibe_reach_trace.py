@@ -1,4 +1,4 @@
-"""Generate docs/registers/VIBE_REACH_TRACEABILITY.csv (owner spec 28 Nov, Vibe Reach §20/§23/§25; vlq #304, dendo-80).
+"""Generate docs/registers/VIBE_REACH_TRACEABILITY.csv (owner spec 28 Nov, Vibe Reach §20/§23/§25; vlq #304, area-80).
 Usage: cd backend && python ../scripts/gen_vibe_reach_trace.py
 
 One row per requirement: source id → screen (app/web/admin) → API → DB table → permission → admin switch → test →
@@ -60,7 +60,7 @@ L = {
  "EM-16-042": ("", "admin Promotion Centre archive", ["POST /admin/promotions/{pid}/{action}"], "promotions.status", "marketing", "", "backend/tests/test_promo_center.py", "#482 (Ads Manager archive via stop)", ""),
  "EM-16-059": ("", "app full-screen promo", ["POST /promos/events"], "promotion_events.type=skip", "viewer", "promotions nonSkippable caps", "backend/tests/test_promotions.py", "#478 (paid ads skip)", ""),
  "EM-16-019": ("", "app InAppHost toasts", ["GET /inapp/messages"], "promotions(channel inapp)", "viewer", "promotions formats.toast", "backend/tests/test_promo_center.py", "", ""),
- # ---- dendo-80 PRs ----
+ # ---- area-80 PRs ----
  "EM-16-001": ("", "admin Vibe Reach overview", ["GET /admin/reach/overview"], "ad_campaigns, ad_events, promotion_events, campaigns", "marketing.read", "", "backend/tests/test_reach_overview.py", "#420", ""),
  "EM-16-049": ("", "admin Vibe Reach overview", ["GET /admin/reach/overview"], "ad_events, promotion_events", "marketing.read", "", "backend/tests/test_reach_overview.py", "#420", ""),
  "EM-16-054": ("", "admin Vibe Reach overview", ["GET /admin/reach/overview"], "ad_events", "marketing.read", "", "backend/tests/test_reach_overview.py", "#420", ""),
@@ -103,7 +103,7 @@ L = {
  "EM-16-020": ("", "app Notifications / announcements", ["GET /announcements/pending"], "notices, announcements", "signed-in", "", "backend/tests/test_promo_center.py", "", ""),
  "EM-16-046": ("", "admin Vibe Reach (targeted accounts per notify campaign)", ["GET /admin/reach/overview"], "campaigns.targeted", "marketing.read", "", "backend/tests/test_reach_overview.py", "#420", ""),
  "EM-16-017": ("Push notifications (campaigns)", "admin Campaigns push", ["POST /admin/campaigns"], "campaigns.push", "marketing", "campaign push + marketing consent", "backend/tests/test_campaigns.py", "#306 (consent)", ""),
- "EM-16-045": ("", "admin campaign delivery report", [], "push_sends", "marketing", "", "", "#382 (vibeloop3) + dendo-01 push outcomes", ""),
+ "EM-16-045": ("", "admin campaign delivery report", [], "push_sends", "marketing", "", "", "#382 (vibeloop3) + area-01 push outcomes", ""),
  "EM-16-047": ("", "admin campaign delivery report", [], "push_sends", "marketing", "", "", "#382", ""),
  "EM-16-048": ("", "admin campaign delivery report", [], "push_sends", "marketing", "", "", "#382", ""),
  "EM-16-060": ("", "admin campaign delivery report", [], "push_sends.error", "marketing", "", "", "#382", ""),
@@ -131,7 +131,7 @@ SPEC = [  # Vibe Reach spec sections → where they live
  ("VR-HUSH-2", "Never in threads, calls, Vault/locked chats, payments, security, support, sign-in", "server placement allow-list", "", "#487 #485", "IN PR"),
  ("VR-HUSH-3", "Hush targeting only broad consented signals (18+, language, coarse region, chosen interests); never messages/contacts/E2EE/calls", "server eligible()", "", "#487", "IN PR"),
  ("VR-HUSH-4", "Every Hush ad: Sponsored + advertiser, Why this ad, Hide, Report, frequency cap; no push/toast ads", "app Hush", "", "#485", "IN PR"),
- ("VR-HUSH-5", "Wizard lets advertisers choose Hush and/or Glow placements; billed + reported separately", "web wizard placement groups", "", "#482 (dendo-80)", "IN PR"),
+ ("VR-HUSH-5", "Wizard lets advertisers choose Hush and/or Glow placements; billed + reported separately", "web wizard placement groups", "", "#482 (area-80)", "IN PR"),
  ("VR-HUSH-6", "Safety review sign-off before any Hush placement is switched on in production", "—", "", "vibeloop6", "BLOCKED"),
 ]
 

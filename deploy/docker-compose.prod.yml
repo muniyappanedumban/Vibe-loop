@@ -22,6 +22,9 @@ x-api-env: &api-env
   APPROVAL_SECRET: ${APPROVAL_SECRET:?set APPROVAL_SECRET}
   OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
   MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
+  AI_HASH_KEY: ${AI_HASH_KEY:?set AI_HASH_KEY}   # >=32 chars, distinct from every other secret
+  TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
+  PII_INDEX_KEY: ${PII_INDEX_KEY:?set PII_INDEX_KEY}   # R113 email/phone blind index: >=32 chars, distinct, set once, never rotated
   CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS}
   DEMO_OTP: "0"
   WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
@@ -42,7 +45,7 @@ services:
     environment: *api-env
     # Shared media volume so every replica on this host sees every upload. Across machines, move media to S3-compatible
     # object storage behind a CDN (docs/SCALING.md) - a shared POSIX volume does not scale out.
-    volumes: ["media:/var/lib/vibeloop/media"]
+    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media"]
     deploy: { replicas: 3, resources: { limits: { cpus: "2", memory: 1g } } }
     stop_grace_period: 30s
     depends_on:
@@ -126,6 +129,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  trust-data: {}   # R123 vault files (encrypted at rest by the app; EBS encrypted)
   media:
   pg-primary:
   pg-replica:

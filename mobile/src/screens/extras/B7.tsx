@@ -3,6 +3,7 @@ import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 7 (Hush): Chore Rotation · Watch Queue · Secret Santa · Lend Log · Habit Buddies · Trip Planner.
 // Every screen talks to /addons/b7/* — the server enforces membership, turns and the admin switches (addons.hush.*).
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
@@ -37,7 +38,7 @@ function useAct(reload: () => void) {
 
 // ---------------- Chore Rotation ----------------
 type Chore = { id: string; title: string; everyDays: number; dueAt: number; overdue: boolean; onDuty: U; myTurn: boolean; next: U; rota: U[]; lastBy: U; lastAt: number | null; mine: boolean };
-export function ChoreRotation({ route }: any) {
+function ChoreRotationScreen({ route }: any) {
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<Chore[]>(cid ? `/addons/b7/convs/${cid}/chores` : null);
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [every, setEvery] = useState(7);
   if (!isOn('choreRotation')) return <Off title={$t("app.screens.extras.B7.chore_rotation", "Chore Rotation")} />;
@@ -57,12 +58,13 @@ export function ChoreRotation({ route }: any) {
       </View></Card>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
+export const ChoreRotation = withVault('ChoreRotation', ChoreRotationScreen);
 
 // ---------------- Watch Queue ----------------
 type W = { id: string; title: string; kind: string; addedBy: U; votes: number; voted: boolean; watched: boolean; avg: number | null; ratings: number; myRating: number | null; mine: boolean };
 const Stars = ({ v, onPick }: { v: number | null; onPick: (n: number) => void }) => <View style={{ flexDirection: 'row', gap: 2 }}>
   {[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => onPick(n)} accessibilityRole="button" accessibilityLabel={`${n} stars`} hitSlop={4}><Text style={{ fontSize: 20, color: (v ?? 0) >= n ? C.violet : C.inkSoft }}>{(v ?? 0) >= n ? '★' : '☆'}</Text></Pressable>)}</View>;
-export function WatchQueue({ route }: any) {
+function WatchQueueScreen({ route }: any) {
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<{ queue: W[]; watched: W[] }>(cid ? `/addons/b7/convs/${cid}/watch` : null);
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [kind, setKind] = useState('movie'); const [rate, setRate] = useState<string | null>(null);
   if (!isOn('watchQueue')) return <Off title={$t("app.screens.extras.B7.watch_queue", "Watch Queue")} />;
@@ -88,10 +90,11 @@ export function WatchQueue({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const WatchQueue = withVault('WatchQueue', WatchQueueScreen);
 
 // ---------------- Secret Santa ----------------
 type Santa = { id: string; title: string; budget: string; status: string; organiser: U; isOrganiser: boolean; joined: boolean; members: U[]; myMatch: U };
-export function SecretSanta({ route }: any) {
+function SecretSantaScreen({ route }: any) {
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<Santa[]>(cid ? `/addons/b7/convs/${cid}/santa` : null);
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [budget, setBudget] = useState('');
   if (!isOn('secretSanta')) return <Off title={$t("app.screens.extras.B7.secret_santa", "Secret Santa")} />;
@@ -115,10 +118,11 @@ export function SecretSanta({ route }: any) {
     </Card>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
+export const SecretSanta = withVault('SecretSanta', SecretSantaScreen);
 
 // ---------------- Lend Log ----------------
 type Lend = { id: string; item: string; dueAt: number | null; returned: boolean; overdue: boolean; lender: U; borrower: U; iLent: boolean; remindedAt: number | null };
-export function LendLog({ route }: any) {
+function LendLogScreen({ route }: any) {
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<{ entries: Lend[]; members: U[] }>(cid ? `/addons/b7/convs/${cid}/lends` : null);
   const { toast, run, busy } = useAct(reload);
   const [item, setItem] = useState(''); const [other, setOther] = useState<string | null>(null); const [dir, setDir] = useState('lent'); const [due, setDue] = useState<number | null>(7);
@@ -145,6 +149,7 @@ export function LendLog({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const LendLog = withVault('LendLog', LendLogScreen);
 
 // ---------------- Habit Buddies ----------------
 type Habit = { id: string; title: string; status: string; buddy: U; invitedMe: boolean; meToday: boolean; buddyToday: boolean; streak: number; bothDays: number; week: { day: string; me: boolean; buddy: boolean }[] };
@@ -160,7 +165,7 @@ export function HabitBuddies() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <ActivityIndicator color={C.violet} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.extras.B7.add_friends_first", "Add friends first.")}</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>
       <Btn title={$t("app.screens.extras.B7.invite_buddy", "Invite buddy")} icon="users" disabled={busy || !title.trim() || !buddy} onPress={add} /></Card>
     <CollapsibleSection screen="HabitBuddies" id="shared-habits" index={0} title={$t("app.screens.extras.B7.shared_habits", "Shared habits")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No shared habits yet." /> : d.map(h => <Card key={h.id} style={{ marginBottom: S.sm }}>
-      <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`🔥 ${h.streak}`} />} />
+      <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`Streak ${h.streak}`} />} />
       {h.status === 'active' ? <>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.sm }}>{h.week.map(w => <View key={w.day} style={{ alignItems: 'center' }}>
           <Text style={T.tiny}>{w.day.slice(8)}</Text><View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, backgroundColor: w.me && w.buddy ? C.violet : w.me || w.buddy ? C.violetSoft : C.track }} /></View>)}</View>
@@ -175,7 +180,7 @@ export function HabitBuddies() {
 // ---------------- Trip Planner ----------------
 type Stop = { id: string; time: string; title: string; note: string };
 type Trip = { id: string; mine: boolean; title: string; createdBy: U; days: { id: string; label: string; items: Stop[] }[]; stops: number };
-export function TripPlanner({ route }: any) {
+function TripPlannerScreen({ route }: any) {
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<Trip[]>(cid ? `/addons/b7/convs/${cid}/trips` : null);
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [n, setN] = useState('2');
   const [open, setOpen] = useState<string | null>(null); const [f, setF] = useState<{ dayId: string; time: string; title: string; note: string } | null>(null);
@@ -215,6 +220,7 @@ export function TripPlanner({ route }: any) {
     </Card>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
+export const TripPlanner = withVault('TripPlanner', TripPlannerScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { ChoreRotation, WatchQueue, SecretSanta, LendLog, HabitBuddies, TripPlanner };
 export const ENTRIES: AddonEntry[] = [

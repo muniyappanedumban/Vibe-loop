@@ -1,9 +1,13 @@
+import { useMotionPick, useMyPicks } from '../lib/motionPick';
+import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
+import { block, restrict } from '../lib/blocked';   // R114 port: wanted state, after the server's yes
+import { TabEditor } from '../components/TabEditor';
 import { visibleSections } from '../lib/creatorGrowth';
 import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
-import { useConfig, useLimit } from '../lib/config';
+import { useConfig, useLimit, useStrings } from '../lib/config';
 import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,16 +15,21 @@ import { MadeBy } from '../components/MadeBy';
 import { SettingsFinder, SettingsSearchToggle } from './SettingsFinder';
 import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
+import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
-import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, amoledOn, setAmoled, resetAppearance } from '../theme/appearance';
+import { DesignPicker } from '../components/DesignPicker';
+import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
+import { ComfortToggles } from '../components/ComfortToggles';
 import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
+import { design } from '../theme/designs';
+import { settingsTiles } from '../theme/designLook';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
@@ -112,6 +121,15 @@ export function Trust({ navigation }: any) {
   const live = online(); const account = useSession(x => x.activeId); const [priv, setPrivState] = useState<boolean | null | undefined>(); const asked = useRef(0);
   const load = () => { const n = ++asked.current; if (online()) readPrivate(privateDeps).then(v => { if (n === asked.current) setPrivState(v); }); };
   useEffect(() => { setPrivState(undefined); load(); }, [account, live]);
+  /** Moves only after the server's answer; a block asks twice (it takes them off every page). */
+  const going = useRef<string | null>(null); const [edging, setEdging] = useState<string | null>(null); const [sure, setSure] = useState<string | null>(null);
+  const edge = async (kind: 'block' | 'restrict', c: { id: string; name: string }) => {
+    const k = `${kind} ${c.id}`; if (going.current) return; const want = !(kind === 'block' ? st.blocked : st.restricted).includes(c.id);
+    if (kind === 'block' && want && sure !== c.id) return setSure(c.id);
+    going.current = k; setEdging(k); setSure(null);
+    try { await (kind === 'block' ? block : restrict)(c.id, want); show(kind === 'block' ? (want ? `${c.name} is blocked. Undo in Muted & blocked` : `${c.name} is unblocked`) : want ? `${c.name} is restricted` : `${c.name} isn’t restricted any more`); }
+    catch (e: any) { show(e?.message || 'That did not work. Nothing was changed as far as we know.', 'err'); } finally { going.current = null; setEdging(null); }
+  };
   const setPriv = (v: boolean) => {
     if (!online()) return st.setPrivacy('privateAccount', v);
     const n = ++asked.current; savePrivate(privateDeps, v).then(r => { if (n === asked.current && r !== null) setPrivState(r); }).catch(e => show(e.message));
@@ -138,8 +156,8 @@ export function Trust({ navigation }: any) {
           {st.creators.slice(0, 4).map(c => (
             <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
               <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', gap: 6 }}>
-                <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => st.restrict(c.id)} />
-                <Chip label={st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id)} onPress={() => st.block(c.id)} />
+                <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => edge('restrict', c)} />
+                <Chip label={edging === `block ${c.id}` ? 'Blocking…' : sure === c.id ? 'Tap again to block' : st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id) || sure === c.id} onPress={() => edge('block', c)} />
               </View>} />
             </Card>))}
         </CollapsibleSection>
@@ -182,62 +200,68 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
     </Card>
   );
 }
-const LOOKS = [
-  { key: 'light', label: 'Both light', v: { social: 'light', chat: 'light' } },
-  { key: 'dark', label: 'Both dark', v: { social: 'dark', chat: 'dark' } },
-  { key: 'mix', label: 'Glow light · Hush dark', v: { social: 'light', chat: 'dark' } },
-  { key: 'system', label: 'Follow phone', v: { social: 'system', chat: 'system' } },
-] as const;
-function AppearanceCard() {
-  const moTheme = useMotion('both.theme_toggle');
-  const a = useConfig(s => s.cfg.appearance);
-  const [m, setM] = useState(appearanceModes());
-  const [kb, setKb] = useState(keyboardChoice());
-  const allowed = (mod: 'social' | 'chat') => a?.modes?.[mod] ?? ['light', 'dark', 'system', 'schedule'];
-  const [amo, setAmo] = useState(amoledOn());
-  const [draft, setDraft] = useState<any>(null);   // previewed, not yet applied (applying restarts the app)
-  const fits = (v: { social: string; chat: string }) => allowed('social').includes(v.social as any) && allowed('chat').includes(v.chat as any) && (a?.split !== false || v.social === v.chat);
-  const looks = LOOKS.filter(l => fits(l.v));
-  const cur = LOOKS.find(l => l.v.social === (draft ?? m).social && l.v.chat === (draft ?? m).chat)?.key ?? 'custom';
-  const pick = (v: any) => setDraft({ ...m, ...(draft ?? {}), ...v });
-  const shown = draft ?? m;
-  const LBL: Record<string, string> = { light: 'Light', dark: 'Dark', system: 'System', schedule: `Night ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}` };
-  const one = (mod: 'social' | 'chat') => <Segmented options={allowed(mod).map(k => ({ key: k, label: LBL[k] ?? k }))} value={shown[mod]} onChange={(v: string) => pick({ [mod]: v })} />;
+/** R114 port: the person's own motion choice per Glow/Hush, shown only while admin lets people choose (cfg.motion.userControl).
+ *  The phone's own Reduce Motion always wins. Nothing shown = nothing changes. */
+function MotionCard() {
+  const cfg = useConfig(c => c.cfg); const picks = useMyPicks(); const set = useMotionPick(s => s.set); const mods = MOTION_MODS.filter(m => pickShown(cfg, m.key));
+  const moPreview = useMotion('both.r132_settings_motion_setting_preview');   // R132 (OFF until the admin): the title moves when a choice changes, so the person sees what they picked
+  if (!mods.length) return null;
   return (
     <Card style={{ marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={(draft ?? m).social}><Text style={{ fontSize: 20 }} accessibilityElementsHidden importantForAccessibility="no">{(draft ?? m).social === 'dark' ? '🌙' : (draft ?? m).social === 'light' ? '☀️' : '🌗'}</Text></Fx><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></View>
-      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>Glow and Hush can each be light, dark or follow your phone. The app restarts once to apply it.</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {looks.map(l => <Chip key={l.key} label={l.label} active={cur === l.key} onPress={() => pick(l.v)} />)}
-      </View>
-      {a?.split !== false ? <>
-        <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Glow</Text>{one('social')}
-        <Text style={[T.small, { marginTop: 10, marginBottom: 6 }]}>Hush</Text>{one('chat')}
-      </> : null}
-      {draft ? <View style={{ marginTop: 12 }}>
-        <Text style={[T.small, { marginBottom: 6 }]}>Preview</Text>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {(['social', 'chat'] as const).map(mod => { const p = previewPalette(mod, draft[mod]); return (
-            <View key={mod} style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }} accessibilityLabel={`${mod === 'social' ? 'Glow' : 'Hush'} preview`}>
+      <Fx on={moPreview} kind="rise" changesOnly trigger={mods.map(m => picks[m.key]).join()}><Text style={T.h3}>{$t("app.screens.Extras.motion", "Motion")}</Text></Fx>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.motion_phone_wins", "If Reduce Motion is on in your phone, nothing moves, whatever you choose here.")}</Text>
+      {mods.map(m => (
+        <View key={m.key} style={{ marginBottom: 10 }}>
+          <Text style={[T.body, { marginBottom: 6 }]}>{m.key === 'chat' ? $t("app.screens.Extras.motion_hush", "Hush") : $t("app.screens.Extras.motion_glow", "Glow")}</Text>
+          <Segmented options={[{ key: 'on', label: $t("app.screens.Extras.motion_on", "On") }, { key: 'reduced', label: $t("app.screens.Extras.motion_reduced", "Reduced") }, { key: 'off', label: $t("app.screens.Extras.motion_off", "Off") }]} value={picks[m.key]} onChange={(v: string) => set(m.key, v as MotionPick)} />
+        </View>
+      ))}
+    </Card>
+  );
+}
+function AppearanceCard() {
+  const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
+  const blackOn = useConfig(x => (x.cfg.features as any).amoledTheme === true);   // R90 AMOLED (OFF by default)
+  // R114 port of APPEAR-2/3: everything new shows only when the admin turned it on (strict === true; missing = today's card).
+  const a = useConfig(x => x.cfg.appearance as any);
+  const allowed = (mod: 'social' | 'chat'): string[] => (Array.isArray(a?.modes?.[mod]) ? a.modes[mod] : ['light', 'dark', 'system']);
+  const sched = allowed('social').includes('schedule') && allowed('chat').includes('schedule');
+  const LBL = (k: string) => k === 'light' ? $t("app.screens.Extras.mode_light", "Light") : k === 'dark' ? $t("app.screens.Extras.mode_dark", "Dark") : k === 'system' ? $t("app.screens.Extras.mode_system", "System")
+    : k === 'black' ? $t("app.screens.Extras.black", "Black") : `${$t("app.screens.Extras.mode_night", "Night")} ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}`;
+  const opts = (mod?: 'social' | 'chat') => [...(mod ? allowed(mod).filter(k => ['light', 'dark', 'system', 'schedule'].includes(k)) : ['light', 'dark', 'system', ...(sched ? ['schedule'] : [])]), ...(blackOn ? ['black'] : [])].map(k => ({ key: k, label: LBL(k) }));
+  const splitOn = a?.split === true;
+  const [both, setBoth] = useState(appearanceModes()); const [kb, setKb] = useState(keyboardChoice()); const [draft, setDraft] = useState<any>(null);
+  const shown = draft ?? both; const pick = (mod: 'social' | 'chat', v: string) => setDraft({ ...shown, [mod]: v });
+  const fix = (v: string) => (blackOn || v !== 'black' ? v : 'dark');
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Text style={{ fontSize: 20 }} accessibilityElementsHidden importantForAccessibility="no">{m === 'dark' || m === 'black' ? '🌙' : m === 'light' ? '☀️' : '🌗'}</Text></Fx><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></View>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.light_dark_or_follow_your_phone_the_app_", "Light, Dark or follow your phone. The app restarts once to apply it.")}</Text>
+      <Segmented options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
+      {splitOn ? <View style={{ marginTop: 12 }}>
+        <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Extras.glow_and_hush_separately", "Glow and Hush separately")}</Text>
+        <Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.Extras.motion_glow", "Glow")}</Text><Segmented options={opts('social')} value={fix(shown.social)} onChange={(v: string) => pick('social', v)} />
+        <Text style={[T.small, { marginTop: 8, marginBottom: 4 }]}>{$t("app.screens.Extras.motion_hush", "Hush")}</Text><Segmented options={opts('chat')} value={fix(shown.chat)} onChange={(v: string) => pick('chat', v)} />
+        {draft ? <View style={{ marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>{(['social', 'chat'] as const).map(mod => { const p = previewPalette(mod, draft[mod]); return (
+            <View key={mod} style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }} accessibilityLabel={mod === 'social' ? $t("app.screens.Extras.glow_preview", "Glow preview") : $t("app.screens.Extras.hush_preview", "Hush preview")}>
               <Text style={{ color: p.ink, fontWeight: '700' }}>{mod === 'social' ? 'Glow' : 'Hush'}</Text>
-              <View style={{ backgroundColor: p.surface, borderRadius: 10, padding: 8, marginTop: 6 }}><Text style={{ color: p.ink, fontSize: 12 }}>Hello there 👋</Text></View>
-              <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Button</Text></View>
-            </View>); })}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <Btn small title="Apply (restarts once)" onPress={() => { setM(draft); setAppearance(draft); }} />
-          <Btn small kind="ghost" title="Cancel" onPress={() => setDraft(null)} />
-        </View>
+              <View style={{ backgroundColor: p.surface, borderRadius: 10, padding: 8, marginTop: 6 }}><Text style={{ color: p.ink, fontSize: 12 }}>{$t("app.screens.Extras.hello_there", "Hello there")}</Text></View>
+              <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Extras.button", "Button")}</Text></View>
+            </View>); })}</View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <Btn small title={$t("app.screens.Extras.apply_restarts_once", "Apply (restarts once)")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
+            <Btn small kind="ghost" title={$t("app.screens.Extras.cancel", "Cancel")} onPress={() => setDraft(null)} />
+          </View>
+        </View> : null}
       </View> : null}
-      {a?.amoled?.enabled !== false ? <Row icon="eye" title="Pure black (AMOLED)" sub="Darker dark mode — saves battery on OLED screens" right={<Toggle value={amo} label="Pure black" onChange={(v: boolean) => { setAmo(v); setAmoled(v); }} />} /> : null}
-      {a?.keyboard?.enabled !== false && Platform.OS === 'ios' ? <>
-        <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Keyboard</Text>
-        <Segmented options={[{ key: 'auto', label: 'Match app' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} />
+      {a?.keyboard?.enabled === true && Platform.OS === 'ios' ? <>
+        <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Extras.keyboard", "Keyboard")}</Text>
+        <Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} />
       </> : null}
-      <Text style={[T.small, { marginTop: 12 }]}>Glow home background</Text>
-      <HomeWallpaperPicker />
+      {a?.wallpapers?.enabled === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
       <ThemeStudio />
-      <Btn small kind="ghost" title="Reset looks to default" style={{ marginTop: 12 }} onPress={() => resetAppearance()} />
+      {splitOn || a?.keyboard?.enabled === true || a?.wallpapers?.enabled === true || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}
     </Card>
   );
 }
@@ -252,6 +276,7 @@ function AccessibilityCard() {
       <Segmented options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
         onChange={(v: string) => save({ ...a, text: v as any })} />
       <View style={{ marginTop: 10 }}><Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
+      <ComfortToggles />
     </Card>
   );
 }
@@ -262,7 +287,7 @@ export function SettingsHub({ navigation }: any) {
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
   const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by VibeLoop → the person's own settings come back   // OFF by default
   const feats = useConfig(c => c.cfg.features);
-  const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useConfig(c => (c.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useStrings();
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
   return (
     <Screen>
@@ -274,12 +299,16 @@ export function SettingsHub({ navigation }: any) {
       <QuickTapEditor />
       <SectionsToolbar screen="SettingsHub" />
       <CollapsibleSection screen="SettingsHub" id="settings" index={0} title={$t("app.screens.Extras.settings", "Settings")} summary={SET_SECTIONS.length}>
-      <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
+      {settingsTiles(design()) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{SET_SECTIONS.map(x => <Card key={x.key} onPress={() => navigation.navigate('Settings', { section: x.key })} style={{ width: '47%', flexGrow: 1, minHeight: 118 }}><Icon name={x.icon as any} size={24} color={C.violet} /><Text style={[T.h3, { marginTop: 10 }]}>{x.t}</Text><Text style={T.small}>{x.d}</Text></Card>)}</View>
+      : <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>}
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />
+      <DesignPicker />
+      <MotionCard />
       <Card><SettingsSearchToggle /></Card>
       <AccessibilityCard />
+      <TabEditor />
       </CollapsibleSection>
       {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From VibeLoop")}><Card>
         {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
@@ -343,7 +372,7 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? `Signed in · ${ss.email || ss.accounts.find(a => a.id === ss.activeId)?.handle || 'your account'}` : 'Offline demo mode'} sub={on ? `${ss.apiUrl} · ${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Offline demo mode'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
         <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />

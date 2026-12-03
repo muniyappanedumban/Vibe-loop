@@ -26,8 +26,8 @@ def _list(uid: str, which: Literal["followers", "following"], cursor: int, q: st
     col_me, col_other = (M.Edge.target, M.Edge.user_id) if which == "followers" else (M.Edge.user_id, M.Edge.target)
     ids = db.scalars(select(col_other).where(M.Edge.kind == "follow", col_me == t.id)).all()
     blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == u.id, M.Edge.kind == "block")))
-    from .v2common import pending_deletion_ids
-    blocked |= pending_deletion_ids(db) - {u.id}   # a pending deletion or a deactivation is hidden from lists too
+    from .v2common import pending
+    P = pending(db).load(ids); blocked |= {i for i in ids if i in P and i != u.id}   # a pending deletion or a deactivation is hidden from lists too (asked about these people only)
     people = [p for p in (db.get(M.User, i) for i in ids if i not in blocked) if p and not (p.settings or {}).get("deletedAt") and not hidden_from(u, p)]
     k = q.strip().lower().lstrip("@")
     if k: people = [p for p in people if k in (p.name or "").lower() or k in (p.handle or "").lower()]

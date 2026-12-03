@@ -5,6 +5,7 @@ import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, PRISM, R, T, VIVID, S, ICON } from './tokens';
 import { CC, AQUA, BUBBLE_THEMES } from '../chat/theme';
+import { dressed, type Designs } from './designs';
 
 /** EM-04 design tokens (vibeloop3 #360). All optional: an absent token keeps the built-in value. Validated (incl. WCAG
  *  contrast) on the server; the app re-checks shapes and ignores anything unexpected. */
@@ -12,9 +13,9 @@ export type Tokens = { border?: string; button?: string; buttonInk?: string; car
   type?: { scale?: number; bodySize?: number; headingWeight?: number; bodyWeight?: number };
   sizes?: { icon?: number; cardRadius?: number; buttonRadius?: number; spacing?: number; screenPadding?: number };
   motion?: { enabled?: boolean; durationMs?: number; transition?: string }; variants?: Record<string, string>;
-  dark?: { bg?: string; surface?: string; ink?: string; border?: string; card?: string }; logo?: string; splash?: { text?: string; image?: string; bg?: string } };
+  dark?: { bg?: string; surface?: string; ink?: string; border?: string; card?: string; primary?: string }; logo?: string; splash?: { text?: string; image?: string; bg?: string } };
 export type ModTheme = Tokens & { preset?: string; primary: string; secondary: string; tertiary?: string; accent: string; bg: string; surface: string; ink: string; navStyle: string; radius: 'sharp' | 'soft' | 'round'; density?: 'compact' | 'comfy' };
-export type Theme = { social: ModTheme; chat: ModTheme; hash?: string; campaign?: { key: string; name: string; endAt: number } | null };
+export type Theme = { social: ModTheme; chat: ModTheme; hash?: string; campaign?: { key: string; name: string; endAt: number } | null; designs?: Designs | null };
 export const TOKENS: { social: Tokens; chat: Tokens } = { social: {}, chat: {} };  // read by components that use variants/motion/logo
 const KEY = 'vibeloop-theme-applied';
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -76,7 +77,7 @@ export async function syncTheme(t: Theme | undefined) {
   const cur = await loadAppliedTheme();
   if (cur?.hash === t.hash) return false;
   await AsyncStorage.setItem(KEY, JSON.stringify(t));
-  if (!cur) { applyTheme(t); return false; } // first run: tokens not yet used heavily; next launch is fully themed
+  if (!cur) { applyTheme(dressed(t)); return false; } // first run: tokens not yet used heavily; next launch is fully themed
   reloading = true;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
   try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }

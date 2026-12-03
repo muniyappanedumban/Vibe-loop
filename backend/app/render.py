@@ -114,8 +114,16 @@ def cover_at(edit: dict) -> float:
     if c is None: return 0.3
     return max(0.0, (float(c) - float(edit.get("trimStart") or 0)) / float(edit.get("speed") or 1))
 
+JOB_SEC = int(os.environ.get("RENDER_JOB_SEC", "600"))        # one job, every ffmpeg call together (sweep: was only per call)
+THREADS = os.environ.get("RENDER_THREADS", "2")                # per ffmpeg: one job never takes every core
+_job = __import__("threading").local()
+
 def run(cmd: list[str]):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_SEC)
+    import time
+    left = TIMEOUT_SEC
+    if getattr(_job, "deadline", None): left = min(left, max(1.0, _job.deadline - time.monotonic()))
+    if cmd and cmd[0] == FFMPEG and "-threads" not in cmd: cmd = [cmd[0], "-threads", THREADS, *cmd[1:]]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=left)
     if r.returncode != 0: raise RuntimeError((r.stderr or "ffmpeg failed").strip()[-400:])
 
 def shift_captions(edit: dict | None) -> list:
@@ -134,6 +142,13 @@ def _new_media(db: Session, owner: str, path: str, kind: str, mime: str, ext: st
     db.add(mf); return mf, f"/media/{mid}.{ext}"
 
 def process(db: Session, job_row: M.KV) -> str:
+    import time
+    _job.deadline = time.monotonic() + JOB_SEC
+    try: return _process(db, job_row)
+    finally: _job.deadline = None
+
+
+def _process(db: Session, job_row: M.KV) -> str:
     """Render one job. Returns the final status."""
     job = dict(job_row.value); p = db.get(M.Post, job["postId"])
     def finish(status: str, error: str | None = None, **extra):

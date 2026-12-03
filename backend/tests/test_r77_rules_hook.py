@@ -69,3 +69,17 @@ def test_chess_against_the_computer(client, riya, monkeypatch):
 def test_the_thinking_time_never_reaches_the_app(client, riya):
     t = client.get("/app-config", headers=riya).text
     assert not any(k in t for k in ("chessComputerMs", "timeBudgetMs", "strength", "difficulty"))
+
+
+def test_a_second_start_resumes_the_open_computer_game(client, riya, monkeypatch):
+    """vibeloop7: an app that lost the game id was locked out for up to 24 h (409). Starting again now returns the open game, same shape, same id."""
+    if "chess" not in G.RULES: return
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatGames", True); monkeypatch.setitem(BASE["features"], "game_chess", True)
+    a = client.post("/games/computer", headers=riya, json={"game": "chess"}); assert a.status_code == 200, a.text
+    b = client.post("/games/computer", headers=riya, json={"game": "chess"}); assert b.status_code == 200, b.text
+    assert b.json()["id"] == a.json()["id"] and set(b.json()) == set(a.json())
+    with SessionLocal() as db: g = db.get(M.GameSession, a.json()["id"]); g.game = "othergame"; db.commit()
+    assert client.post("/games/computer", headers=riya, json={"game": "chess"}).status_code == 409      # an open game of another kind is never handed back as chess
+    with SessionLocal() as db: g = db.get(M.GameSession, a.json()["id"]); g.game = "chess"; g.status = "done"; db.commit()
+    c = client.post("/games/computer", headers=riya, json={"game": "chess"}); assert c.status_code == 200 and c.json()["id"] != a.json()["id"]   # finished: a new one
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([a.json()["id"], c.json()["id"]])).delete(synchronize_session=False); db.commit()

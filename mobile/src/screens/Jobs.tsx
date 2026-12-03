@@ -1,4 +1,4 @@
-// Jobs — app screens for dendo-01's hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
+// Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';

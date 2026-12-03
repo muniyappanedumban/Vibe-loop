@@ -30,6 +30,21 @@ _G16 = _os.path.join(_os.path.dirname(__file__), "data", "games16.json")
 if _os.path.exists(_G16):
     _old = {g["id"] for g in REGISTRY}
     REGISTRY = REGISTRY + [g for g in _json.load(open(_G16, encoding="utf-8")) if g["id"] not in _old]   # old ids stay as they were (vibeloop4 names new ones apart)
+def _modes(g: dict) -> list[str]:
+    """The R77 rows came without the "modes" list every other row has (the app maps over it: J1 crash). Worked out from min/max, as the 30 have it."""
+    def n(k):
+        try: return int(g.get(k) or 1)
+        except (TypeError, ValueError): return 1      # a bad number never takes the whole registry down (vibeloop5)
+    lo, hi = n("min"), n("max")
+    return [m for m, ok in (("solo", lo <= 1), ("duo", lo <= 2 <= hi), ("group", hi > 2)) if ok] or ["duo"]
+def _shape(g: dict) -> dict:
+    """What the app maps over: a list `modes` and a list of string `rules` on every row (the data files stay exactly as the app's copies)."""
+    out = dict(g)
+    if not isinstance(out.get("modes"), list): out["modes"] = _modes(out)
+    if not isinstance(out.get("rules"), list):
+        r = out.get("rules"); out["rulesDetail"] = r; out["rules"] = [str(x) for x in (r.values() if isinstance(r, dict) else [])]
+    if "built" not in out and out.get("group") == "r77": out["built"] = out["id"] not in RETIRED   # J1v2: the R77 games ship their app screens; retired ones never
+    return out
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
@@ -162,17 +177,19 @@ class StartIn(BaseModel): game: str = Field(min_length=2, max_length=30)   # lin
 
 
 @router.post("/conv/{cid}/games")
-def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):
+    from .ratelimit import enforce_write, client_ip; enforce_write("game_match", u.id, client_ip(req) if req else "", db, u)   # sweep: starts/joins are limited per person (no game spam across many chats)
     _on(db, u); c = _conv(db, cid, u); _game_on(db, u, b.game)
     n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
     if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
-    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": random.randint(1, 100), "tries": [], "hint": None}, "chain": {"words": []}, "relay": {"log": []}}[engine(b.game)]
+    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "relay": {"log": []}}[engine(b.game)]
     g = M.GameSession(conv_id=c.id, game=b.game, players=[u.id], state=st, turn=u.id, created_by=u.id, expires_at=M.now_ms() + TTL_MS)
     db.add(g); db.commit(); _tell(db, g); return game_json(g, u)
 
 
 @router.post("/games/{gid}/join")
-def join(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def join(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):
+    from .ratelimit import enforce_write, client_ip; enforce_write("game_match", u.id, client_ip(req) if req else "", db, u)   # sweep: starts/joins are limited per person (no game spam across many chats)
     _on(db, u); g = _get(db, gid, u, lock=True); _game_on(db, u, g.game)
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id in g.players: raise HTTPException(409, "You're already playing")
@@ -318,7 +335,7 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The 30 games as this person may see them: each with its rules version and whether it is open to them (admin switch AND theirs)."""
     off = set(((u.settings or {}).get("gamesOff") or []))
-    return [{**g, "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay", "retired": g["id"] in RETIRED, "hidden": g["id"] in RETIRED} for g in REGISTRY]
+    return [{**_shape(g), "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay", "retired": g["id"] in RETIRED, "hidden": g["id"] in RETIRED} for g in REGISTRY]
 
 
 @router.get("/games/{gid}")

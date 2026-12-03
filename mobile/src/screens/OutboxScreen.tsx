@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Bar, Btn, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
-import { C, T } from '../theme/tokens';
+import { C, T, INK_ON_LIGHT } from '../theme/tokens';
 import { useOutbox, retry, discard, flush, pause, resume } from '../lib/outbox';
 import { sendHelp } from '../lib/sendError';
 import { useSession } from '../lib/api';
@@ -39,7 +39,7 @@ export function OutboxBanner({ onPress }: { onPress: () => void }) {
   const moOff = useMotion('both.offline_banner'); const moBack = useMotion('both.back_online');
   const was = React.useRef(online); const [back, setBack] = React.useState(false);
   React.useEffect(() => { if (online && !was.current) { setBack(true); const t = setTimeout(() => setBack(false), 1800); was.current = online; return () => clearTimeout(t); } was.current = online; }, [online]);
-  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#E7F8EE', marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.OutboxScreen.back_online", "Back online")}</Text></Fx>;
+  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#E7F8EE', marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.OutboxScreen.back_online", "Back online")}</Text></Fx>;
   if (!n && online) return null;
   return (
     <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: online ? C.violetSoft : '#FFF1E6', marginBottom: 12 }} accessibilityRole="button">

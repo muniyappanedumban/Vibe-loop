@@ -1,5 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { MADE_BY } from './madeBy';
+import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
@@ -14,6 +15,12 @@ import { GamesDesk } from './pages/GamesDesk';
 import { SmartFilters } from './pages/SmartFilters';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { GameRewards } from './pages/GameRewards';
+import { AcademyLessons } from './pages/AcademyLessons';
+import { EarnSwitches } from './pages/EarnSwitches';
+import { FeatureSchedules } from './pages/FeatureSchedules';
+import { GlowDiscovery } from './pages/GlowDiscovery';
+import { OneTapDesk } from './pages/OneTapDesk';
+import { ThemeModeration } from './pages/ThemeModeration';
 import { PrivacyControls } from './pages/PrivacyControls';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
@@ -115,6 +122,10 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
   ['switches', 'All Switches'],
+  ['schedules', 'Scheduled Switches'],
+  ['discovery', 'Glow Discovery Limits'],
+  ['onetap', 'OneTap Orders'],
+  ['themesmod', 'Shared Themes'],
   ['gamesdesk', 'Games'],
   ['smartfilters', 'Smart Filters'],
   ['switchdesk', 'Switch Desk'],
@@ -235,6 +246,10 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   userapp: 'config.read',
   sections: 'config.read',
   switches: 'config.read',
+  schedules: 'config.read',
+  discovery: 'config.read',
+  onetap: 'support.read',
+  themesmod: 'moderation.read',
   screens: 'config.read',
   limits: 'config.read',
   zones: 'config.read',
@@ -433,7 +448,7 @@ function Login() {
       {viaCode && !ticket && <><label className="lbl" htmlFor="otp">Code from your email</label><input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="123456" /></>}
       <button className="btn prism" disabled={busy || !email || (viaCode ? otp.trim().length < 6 : !pw) || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
       <p className="note">API: <code>{API_URL}</code> · session token is kept in this tab only.</p>
-    </form><p className="madeby">{MADE_BY.product} · {MADE_BY.crafted}</p></div>
+    </form><p className="madeby">{MADE_BY.crafted}</p></div>
   </div>;
 }
 
@@ -797,8 +812,10 @@ function Extras() {
     pacts: ['Pacts', 'addons.hush.pacts'], tab: ['Hush Tab', 'addons.hush.tab'], safeArrival: ['Safe Arrival', 'addons.hush.safeArrival'] };
   const today = new Date().toISOString().slice(0, 10);
   const batches = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+  type AddonBatch = { title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] };
+  const ADDON_GET: Record<number, () => Promise<AddonBatch>> = { 2: () => api<AddonBatch>('/admin/addons/b2'), 3: () => api<AddonBatch>('/admin/addons/b3'), 4: () => api<AddonBatch>('/admin/addons/b4'), 5: () => api<AddonBatch>('/admin/addons/b5'), 6: () => api<AddonBatch>('/admin/addons/b6'), 7: () => api<AddonBatch>('/admin/addons/b7'), 8: () => api<AddonBatch>('/admin/addons/b8'), 9: () => api<AddonBatch>('/admin/addons/b9'), 10: () => api<AddonBatch>('/admin/addons/b10'), 11: () => api<AddonBatch>('/admin/addons/b11'), 12: () => api<AddonBatch>('/admin/addons/b12'), 13: () => api<AddonBatch>('/admin/addons/b13'), 14: () => api<AddonBatch>('/admin/addons/b14'), 15: () => api<AddonBatch>('/admin/addons/b15'), 16: () => api<AddonBatch>('/admin/addons/b16'), 17: () => api<AddonBatch>('/admin/addons/b17') };   // one literal api() per batch (r236 api-map reads each)
   const [more, setMore] = useState<({ n: number; title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] } | { n: number; error: string })[]>([]);
-  useEffect(() => { Promise.all(batches.map(n => api<{ title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] }>(`/admin/addons/b${n}`).then(r => ({ n, ...r })).catch(e => ({ n, error: (e as Error).message })))).then(setMore); }, []);
+  useEffect(() => { Promise.all(batches.map(n => ADDON_GET[n]().then(r => ({ n, ...r })).catch(e => ({ n, error: (e as Error).message })))).then(setMore); }, []);
   return <>
     <p className="note">Turn each add-on on or off (globally or per country) in <a className="link" href="#/userapp">User App Settings</a> → Glow / Hush → <code>addons.*</code>. Switched-off add-ons disappear from the app and the API refuses them.</p>
     <div className="grid g2">
@@ -1233,10 +1250,10 @@ const FEATURE_DESC: Record<string, string> = {
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
   searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Glints', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
-  feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
+  feedDial: 'Glow · Feed Dial (users tune For You: Friends to Discover, Calm to Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
-  dswitch: 'Social ⇄ Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Glow (off by default — the Glow ⇄ Hush switch is the chat entry)', post2chat: 'Share a post into a chat',
+  dswitch: 'Social and Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Glow (off by default — the Glow and Hush switch is the chat entry)', post2chat: 'Share a post into a chat',
   draftBridge: 'Carry drafts between modules', focusSwitch: 'Focus mode mutes the other module', statuses: 'Vibes (24h statuses)', towns: 'Towns (communities)', viewOnce: 'View-once messages',
   sendLater: 'Scheduled messages', polls: 'Polls in chats', fadeChat: 'Disappearing messages', chatLock: 'Lock a chat behind device auth', payouts: 'Creator payouts', paidLoops: 'Paid Loops', live: 'Live sessions',
   money: 'Money master switch (set from Money switches)', subscriptions: 'Backstage Pass plans', store: 'Stash creator store', tips: 'Props (tips)', ads: 'Boosts (sponsored cards)', platformFees: 'Platform fee on paid orders',
@@ -1259,13 +1276,14 @@ const CFG_DEFAULTS: J = {
   // V2 §0.2 tab sets (vlq #350), used only while features.navV2 is on
   navV2: { social: navDef([['Today', 'Today', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Spaces', 'Nooks', 'town'], ['Me', 'Me', 'user']]),
     chat: navDef([['Inbox', 'Inbox', 'message'], ['Rooms', 'Rooms', 'town'], ['Work', 'Work', 'users'], ['VaultTab', 'Vault', 'sparkle'], ['HushMe', 'Me', 'user']]) },
-  screens: {}, features: Object.fromEntries(FEATURE_KEYS.map(k => [k, true])),
+  screens: {}, features: {},   // R94 J3v2: never seeded ON; useLayerEditor fills them from the server registry's defaults
   limits: { maxAccounts: 5, maxGroupSize: 50, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 }, languages: { strings: {} }, moduleNames: { social: 'Glow', chat: 'Hush' },
 };
 type ThemeMod = Record<string, string>;
 type Preset = ThemeMod & { key: string; default: boolean };
 const THEME_COLORS: Record<string, string[]> = { social: ['primary', 'secondary', 'tertiary', 'accent', 'bg', 'surface', 'ink'], chat: ['primary', 'secondary', 'accent', 'bg', 'surface', 'ink'] };
 /** Mirrors THEME_PRESETS defaults in backend/app/config_resolver.py (base theme). */
+CFG_DEFAULTS.designs = { stage: false, tiles: false, aura: false, saffron: false, clean: false, midnight: false, default: 'current', userChoice: true };
 CFG_DEFAULTS.theme = {
   social: { preset: 'studio', primary: '#5B4CF5', secondary: '#7C6CFF', tertiary: '#A99BFF', accent: '#D4FF3F', bg: '#F5F5F7', surface: '#FFFFFF', ink: '#0A0A0F', navStyle: 'pill', radius: 'soft', density: 'comfy' },
   chat: { preset: 'mono', primary: '#0D9488', secondary: '#0EA5A0', accent: '#FF6B4A', bg: '#F3F6F6', surface: '#FFFFFF', ink: '#0B1416', navStyle: 'dock', radius: 'soft', density: 'comfy' },
@@ -1316,13 +1334,15 @@ function useLayerEditor() {
   const zones = useApi<Record<string, Zone>>('/admin/zones');
   const slabs = useApi<Slab[]>('/admin/slabs');
   const langs = useApi<Langs>('/admin/languages');
+  const reg = useApi<RegRow[]>('/admin/features/registry');       // R94 J3v2: what an unset feature really is (its code default, mostly OFF)
+  const defaults = useMemo(() => ({ ...CFG_DEFAULTS, features: registryDefaults(reg.data) }), [reg.data]);
   const savedStr = JSON.stringify(lr.data?.layers[layer] ?? {});
   const [draft, setDraft] = useState<J>({});
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { setDraft(JSON.parse(savedStr)); setErr(null); }, [savedStr, layer]);
   const exists = !!lr.data && layer in lr.data.layers;
   const isLang = layer.startsWith('lang:');
-  const inherited = layer === 'base' ? CFG_DEFAULTS : cfgMerge(CFG_DEFAULTS, lr.data?.layers.base ?? {});
+  const inherited = layer === 'base' ? defaults : cfgMerge(defaults, lr.data?.layers.base ?? {});
   const eff = withLabels(cfgMerge(inherited, draft));
   const upd = (f: (d: J) => void) => setDraft((d: J) => { const n = clone(d); f(n); return n; });
   const dirty = JSON.stringify(draft) !== savedStr;
@@ -1330,7 +1350,7 @@ function useLayerEditor() {
     undefined, r => { setErr(null); toast(`Saved layer ${layer} · config v${r.version}`); lr.reload(); });
   const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { toast(`Deleted layer ${layer} · config v${r.version}`); lr.reload(); });
-  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs] as Res<unknown>[] };
+  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
 }
 type LE = ReturnType<typeof useLayerEditor>;
 
@@ -1452,8 +1472,50 @@ function ThemesPage() {
   const pr = useApi<Record<string, Preset[]>>('/admin/theme/presets');
   return <Gate rs={[...e.rs, pr]}>{() => <>
     <LayerBar e={e} note={e.isLang ? 'Language layers cannot change the theme — pick base, a country, zone or slab.' : 'Picking a preset saves the preset name; colour and style edits are saved on top of it. Contrast (ink on bg) must be at least 4.5:1.'} />
+    <DesignsCard e={e} />
     <div className="grid g2">{MODS.map(m => <ThemeModule key={m} e={e} mod={m} presets={pr.data![m]} />)}</div>
   </>}</Gate>;
+}
+
+/** The seven app designs (owner 2 Dec): today's look plus 1 Stage, 2 Tiles, 3 Aura, 4 Saffron, 5 Clean light, 6 Midnight; each light and dark (backend/app/designs.py). All off = today's look. */
+function DesignsCard({ e }: { e: LE }) {
+  const own: J = e.draft.designs ?? {}; const eff: J = { ...CFG_DEFAULTS.designs, ...(e.inherited.designs ?? {}), ...own }; const dis = e.isLang;
+  const set = (k: string, v: boolean | string) => e.upd(d => { d.designs = { ...(d.designs ?? {}), [k]: v }; });
+  const NAMES = [['stage', '1 Stage'], ['tiles', '2 Tiles'], ['aura', '3 Aura'], ['saffron', '4 Saffron'], ['clean', '5 Clean light'], ['midnight', '6 Midnight']] as const; const on = NAMES.filter(([k]) => eff[k]);
+  return <Card title="App designs" extra={<Src set={!!e.draft.designs} />}>
+    <p className="small">Today's look is always there. Switch each new design on or off.</p>
+    {NAMES.map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={!!eff[k]} disabled={dis} onChange={x => set(k, x.target.checked)} /> {l}</label>)}
+    <label className="row"><input type="checkbox" checked={!!eff.userChoice} disabled={dis || !on.length} onChange={x => set('userChoice', x.target.checked)} /> People may choose (today's look and the designs that are on)</label>
+    <label className="row">Default <select value={eff.default} disabled={dis || !on.length} onChange={x => set('default', x.target.value)}><option value="current">Today's look</option>{on.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+    <p className="small">{on.length ? 'A design replaces the preset colours below in the app.' : 'All off: the app keeps today\'s look and the presets below.'}</p>
+    <DesignPreviews names={NAMES} />
+  </Card>;
+}
+/** R110 (vibeloop1): see each design on a sample screen before switching it on. Read-only (GET /admin/designs/looks); changes nothing for anyone. */
+function DesignPreviews({ names }: { names: readonly (readonly [string, string])[] }) {
+  const looks = useApi<Record<string, Record<'social' | 'chat', J>>>('/admin/designs/looks'); const [dark, setDark] = useState(false); const [mod, setMod] = useState<'social' | 'chat'>('social');
+  if (looks.error) return <p className="small">Preview could not load: {looks.error}</p>;
+  if (!looks.data) return <p className="small">Loading previews…</p>;
+  return <div data-testid="design-previews" style={{ marginTop: 12 }}>
+    <div className="row" style={{ gap: 12 }}><b>Preview</b>
+      <label className="row"><input type="checkbox" checked={dark} onChange={x => setDark(x.target.checked)} /> Dark</label>
+      <select value={mod} onChange={x => setMod(x.target.value as 'social' | 'chat')}><option value="social">Glow</option><option value="chat">Hush</option></select>
+      <span className="small">Preview only: nothing changes in the app until you switch a design on and save.</span></div>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 12, marginTop: 8 }}>
+      {names.map(([k, label]) => { const t = looks.data![k]?.[mod]; if (!t) return null; const d = dark ? { ...t, ...(t.dark ?? {}), primary: t.dark?.primary ?? t.primary } : t;
+        const r = t.radius === 'sharp' ? 6 : t.radius === 'soft' ? 14 : 22;
+        return <div key={k} aria-label={`${label} preview`} style={{ background: d.bg, color: d.ink, borderRadius: 18, padding: 10, border: `1px solid ${d.border ?? '#ddd'}`, minHeight: 230, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontWeight: t.type?.headingWeight ?? 700, fontSize: 17 }}>{label}</div>
+          <div style={{ background: d.card ?? d.surface, borderRadius: r, padding: 10, border: `1px solid ${d.border ?? '#ddd'}` }}>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>{mod === 'chat' ? 'Riya' : 'Aanya Rao'}</div>
+            <div style={{ fontSize: 12, opacity: 0.8 }}>{mod === 'chat' ? 'See you at 6?' : 'Golden hour in Pune'}</div>
+            <div style={{ color: d.primary, fontSize: 12, fontWeight: 700, marginTop: 4 }}>#chai</div></div>
+          <button type="button" tabIndex={-1} style={{ background: d.primary, color: '#fff', border: 0, borderRadius: r, padding: '8px 10px', fontWeight: 700, cursor: 'default' }}>{mod === 'chat' ? 'Send' : 'Follow'}</button>
+          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-around', background: d.card ?? d.surface, borderRadius: 999, padding: 6, border: `1px solid ${d.border ?? '#ddd'}` }}>
+            {[0, 1, 2, 3].map(i => <span key={i} style={{ width: 18, height: 18, borderRadius: 6, background: i === 0 ? d.primary : d.border ?? '#ccc' }} />)}</div>
+        </div>; })}
+    </div>
+  </div>;
 }
 function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; presets: Preset[] }) {
   const own: ThemeMod | undefined = e.draft.theme?.[mod];
@@ -1534,8 +1596,8 @@ function LimitsPage() {
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="Feature switches turn whole capabilities off (API enforces payouts, towns and statuses). Limits and fees are numbers the app and API read from the resolved config." />
     <div className="grid g2">
-      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => e.eff.features[k] === false).length} off</Pill>}>
-        {FEATURE_KEYS.map(k => { const on = e.eff.features[k] !== false; const set = e.draft.features && k in e.draft.features;
+      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => e.eff.features[k] !== true).length} off</Pill>}>
+        {FEATURE_KEYS.map(k => { const on = e.eff.features[k] === true; const set = e.draft.features && k in e.draft.features;
           return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k]}</b><code>features.{k}</code></div><Src set={!!set} />
             {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d.features[k]; })}><Icon name="x" size={13} /></button>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
@@ -1895,6 +1957,7 @@ function MoneyPage() {
     const dirty = JSON.stringify(d) !== JSON.stringify(st.data); const set = (p: Partial<MoneySettings>) => setD({ ...d, ...p });
     const payReady = plugs.data!.razorpay?.configured || plugs.data!.cashfree?.configured;
     return <>
+      <EarnSwitches />
       <Card title="Master switch" extra={<div className="row"><LivePill />{d.money ? <Pill tone="mint">Money ON</Pill> : <Pill tone="gray">Money OFF</Pill>}</div>}>
         <Field label="Money" hint="Off = the app hides all money UI and the API returns 403 for every money endpoint. Each module below also needs its own switch."><Toggle label="Money master switch" on={d.money} onClick={() => set({ money: !d.money })} /></Field>
         {!payReady && <NotReady>No payment Plug is connected — even with money on, checkout answers “Payments not configured by admin”. Connect <a className="link" href="#/plugs">Razorpay or Cashfree</a>.</NotReady>}
@@ -2064,7 +2127,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     <div className="row mt">
       <button className="btn sm prism" disabled={!dirty || busy} onClick={() => run(() => api('/admin/integrations', { method: 'PUT', body: { [p.k]: d } }), `${p.name} saved`, () => { setD({}); reload(); })}>Save</button>
       <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api<{ ok: boolean; message: string }>(`/admin/integrations/${p.k}/test`, { method: 'POST' }), undefined, setRes)}>Test connection</button>
-      {res && <span className={'small ' + (res.ok ? '' : 'red')} data-test-result>{res.ok ? '✓ ' : '✕ '}{res.message}</span>}
+      {res && <span className={'small ' + (res.ok ? '' : 'red')} data-test-result><Icon name={res.ok ? 'check' : 'x'} size={14} /> {res.message}</span>}
     </div>
   </Card>;
 }
@@ -2290,7 +2353,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
   return <div className="drawer-wrap" onClick={close}><aside className="drawer" role="dialog" aria-label="Member details" onClick={e => e.stopPropagation()}>
     <header className="drawer-h"><b>Member</b><button className="iconbtn sm" aria-label="Close" onClick={close}><Icon name="x" size={14} /></button></header>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !m ? <p className="loading">Loading from API…</p> : <>
-      <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' ✓' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' ✓' : ' (unverified)'}` : ' · no phone'}</small>
+      <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' (verified)' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' (verified)' : ' (unverified)'}` : ' · no phone'}</small>
         <div className="row mt">{m.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}<Pill tone="gray">{m.role}</Pill>{m.verified && <Pill tone="violet">verified</Pill>}</div></div></div>
       <div className="mstats">{Object.entries(m.counts).map(([k, v]) => <div key={k}><strong>{v}</strong><span>{k}</span></div>)}</div>
       <h6 className="dsec">Presence</h6>
@@ -2447,7 +2510,7 @@ type AdminSticker = { id: string; kind: string; config: Record<string, any>; sta
 type StickerResp = { userId: string; handle: string; value: Record<string, any>; at: number };
 const STICKER_KINDS = ['', 'quiz', 'slider', 'question', 'countdown', 'link'];
 const stickerSummary = (s: AdminSticker) => { const c = s.config ?? {};
-  if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `✓ ${o}` : o)).join(' / ')}`;
+  if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `${o} (correct)` : o)).join(' / ')}`;
   if (s.kind === 'slider') return `${c.emoji ?? ''} ${c.prompt || 'Slider'}`;
   if (s.kind === 'link') return `${c.label || 'Link'} → ${c.url ?? ''}`;
   if (s.kind === 'countdown') return `${c.prompt || 'Countdown'}${c.endsAt ? ' · ends ' + when(c.endsAt) : ''}`;
@@ -2459,7 +2522,7 @@ function StickersPage() {
   const r = useApi<{ items: AdminSticker[]; total: number; limit: number; offset: number }>('/admin/stickers?' + qs);
   const { run, busy } = useAct(); const [notes, setNotes] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null); const [resp, setResp] = useState<StickerResp[] | null>(null);
-  const act = (id: string, a: 'hide' | 'remove' | 'restore') => run(() => api(`/admin/stickers/${id}/${a}`, { method: 'POST', body: { note: notes[id] || undefined } }),
+  const act = (id: string, a: 'hide' | 'remove' | 'restore') => run(() => { const body = { note: notes[id] || undefined }; return a === 'hide' ? api(`/admin/stickers/${id}/hide`, { method: 'POST', body }) : a === 'remove' ? api(`/admin/stickers/${id}/remove`, { method: 'POST', body }) : api(`/admin/stickers/${id}/restore`, { method: 'POST', body }); },
     { hide: 'Sticker hidden', remove: 'Sticker removed', restore: 'Sticker restored' }[a], r.reload);
   const showResp = (id: string) => { if (open === id) { setOpen(null); return; } setOpen(id); setResp(null); api<StickerResp[]>(`/admin/stickers/${id}/responses`).then(setResp).catch(() => setResp([])); };
   return <Gate rs={[r]}>{() => { const d = r.data!; return <Card title={`${n0(d.total)} stickers`} extra={<div className="row">
@@ -2633,7 +2696,7 @@ function PushPage() {
       <form className="row" onSubmit={e => { e.preventDefault(); run(() => api<{ queued: boolean; tokens: number; message: string }>('/admin/push/test', { method: 'POST', body: { userId: uid.trim() } }), undefined, x => { setRes(x); r.reload(); }); }}>
         <input className="mono" aria-label="User id" value={uid} onChange={e => setUid(e.target.value)} placeholder="User id, e.g. usr_riya" />
         <button className="btn sm prism" disabled={busy || !uid.trim()}>Send test</button>
-        {res && <span className={'small ' + (res.queued ? '' : 'red')} data-test-result>{res.queued ? '✓ ' : '✕ '}{res.message} ({res.tokens} token{res.tokens === 1 ? '' : 's'})</span>}
+        {res && <span className={'small ' + (res.queued ? '' : 'red')} data-test-result><Icon name={res.queued ? 'check' : 'x'} size={14} /> {res.message} ({res.tokens} token{res.tokens === 1 ? '' : 's'})</span>}
       </form></Card>
   </>;
 }
@@ -2739,7 +2802,7 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
   const ql = f.trim().toLowerCase();
   const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
   const link = ([k, l]: readonly [string, string]) => <span key={k} className="sidenavrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
-    <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}>{favs.includes(k) ? '★' : '☆'}</button></span>;
+    <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}><Icon name="star" size={14} filled={favs.includes(k)} /></button></span>;
   const fav = shown.filter(([k]) => favs.includes(k));
   return <nav>
     <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
@@ -2757,6 +2820,7 @@ function LearnPage() {
     <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
     <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
+    <AcademyLessons />
     <Card title="Search the guides"><form onSubmit={e => { e.preventDefault(); location.hash = '#/learn?q=' + encodeURIComponent(qq.trim()); }}><input aria-label="Search guides" value={qq} onChange={e => setQq(e.target.value)} placeholder="e.g. refunds, zones, push" /></form>
       {qq.trim() ? hits.length ? <ul className="small mt">{hits.map(([k, t]) => <li key={k}><a href={'#/learn/' + k}><b>{label(k)}</b></a> · {groupOf(k)} — {t}</li>)}</ul> : <p className="muted mt">No guide matches.</p> : null}</Card>
     <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = PAGES.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
@@ -2889,6 +2953,10 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   smartfilters: SmartFilters,
   switchdesk: SwitchDesk,
   gamerewards: GameRewards,
+  schedules: FeatureSchedules,
+  discovery: GlowDiscovery,
+  onetap: OneTapDesk,
+  themesmod: ThemeModeration,
   privacyctl: PrivacyControls,
   revenue: Revenue,
   reviews: ReviewsPage,
@@ -2962,7 +3030,7 @@ function Console() {
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
         <SideNav pages={pages} slug={slug} badge={badge} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
-        <p className="madeby side-madeby">{MADE_BY.product}<br />{MADE_BY.crafted}</p>
+        <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header className="top">
@@ -3052,10 +3120,11 @@ function ItemsEditor({ kind, items, set }: { kind: string; items: PageItem[]; se
 function useFeatureSwitches() {
   const layers = useApi<LayersRes>('/admin/config/layers');
   const { run, busy } = useAct();
+  const reg = useApi<RegRow[]>('/admin/features/registry');
   const base = layers.data?.layers.base ?? {};
-  const on = (k: string) => base.features?.[k] !== false;
+  const on = (k: string) => featureOn(base.features?.[k], k, reg.data);     // unset = the registry default, never assumed ON (R94 J3v2)
   const flip = (k: string, label: string) => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [k]: !on(k) } } }), `${label} ${on(k) ? 'switched off' : 'switched on'} for everyone`, layers.reload);
-  const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data} /></span>;
+  const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data || !reg.data} /></span>;
   return { layers, on, sw, base };
 }
 
@@ -3191,7 +3260,7 @@ type TicketRow = { id: string; ticket: string; category: string; targetType: str
   reporter: { id: string; handle: string; name: string } | null; target: { label: string; userId: string; [k: string]: unknown } | null;
   history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[]; sla?: TicketSla };
 type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number; overdue?: number };
-/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 24h). */
+/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 2h, legal orders 3h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
 const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'child_safety', 'legal_order', 'account_recovery', 'other'];
@@ -3213,7 +3282,7 @@ function SpeakUpPage() {
         <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
       <LegalOrderForm onDone={q.reload} />
-      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 24 h. The first staff update counts as the acknowledgement.</p>
+      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">
@@ -3226,7 +3295,7 @@ function SpeakUpPage() {
     </div>}</Gate>
   </>;
 }
-/** Court / government takedown order → urgent ticket with a 36-hour clock (IT Rules 2021, Rule 3(1)(d)). */
+/** Court / government takedown order → urgent ticket with a 3-hour clock (IT Rules 2021 Rule 3(1)(d), amended 2026). */
 function LegalOrderForm({ onDone }: { onDone: () => void }) {
   const { run, busy } = useAct();
   const [open, setOpen] = useState(false);
@@ -3234,7 +3303,7 @@ function LegalOrderForm({ onDone }: { onDone: () => void }) {
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
   if (!open) return <div className="row mt"><button className="btn sm ghost" onClick={() => setOpen(true)}>Record a legal / government order</button></div>;
   const ok = v.authority.trim().length >= 3 && v.reference.trim().length >= 2 && /^\d{4}-\d{2}-\d{2}$/.test(v.orderDate) && v.targetId.trim();
-  return <div className="mt"><span className="lbl">Legal order (36-hour deadline)</span>
+  return <div className="mt"><span className="lbl">Legal order (3-hour deadline)</span>
     <div className="row"><input aria-label="issuing authority" placeholder="Authority (court, MeitY s69A, police cyber cell…)" value={v.authority} onChange={set('authority')} />
       <input aria-label="order reference" placeholder="Reference no." value={v.reference} onChange={set('reference')} />
       <input aria-label="order date" type="date" value={v.orderDate} onChange={set('orderDate')} /></div>

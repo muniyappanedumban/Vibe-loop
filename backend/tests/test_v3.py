@@ -179,11 +179,12 @@ def test_admin_plans_and_countries(client, admin, riya):
     assert client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900, "GB": 99}}], headers=admin).status_code == 400  # INR only
     assert client.get("/admin/money/plans", headers=riya).status_code == 403
 
-def test_genz_names_in_config(client):
+def test_genz_names_in_config(client, admin):
     c = client.get("/app-config").json()
     assert [i["label"] for i in c["nav"]["social"]] == ["Hub", "Drift", "Make", "Flicks", "Me"]
     assert [i["key"] for i in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
     s = c["languages"]["strings"]; assert s["module.social"] == "Glow" and s["module.chat"] == "Hush" and s["name.store"] == "Kiosk"
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
     assert client.get("/app-config?lang=hi").json()["languages"]["strings"]["module.social"] == "ग्लो"
 
 

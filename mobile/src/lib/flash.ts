@@ -1,5 +1,5 @@
 // vlq #377: one app-wide feed toast (success / error / with Undo) so actions taken from a card that then disappears
-// (archive, delete) still show their result. Rendered by <FlashHost /> on the Glow feed.
+// (archive, delete) still show their result. Rendered by <FlashHost /> once, at the top of the app (App.tsx), so every page shows it.
 import { create } from 'zustand';
 import type { Removed } from './postActions';
 /** Own Drops taken off the screen this session; `tick` asks the feed to reload after one comes back. */

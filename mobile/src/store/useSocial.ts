@@ -77,7 +77,7 @@ type A = {
   react: (postId: string, key: string) => void; save: (postId: string) => void; follow: (id: string) => void; comment: (postId: string, text: string) => void; share: (postId: string) => void;
   addPost: (p: Omit<Post, 'id' | 'at' | 'reactions' | 'comments' | 'shares' | 'views' | 'by'>) => void; deletePost: (id: string) => void;
   send: (chatId: string, text: string) => void; reactMsg: (chatId: string, msgId: string, moji: number) => void; togglePin: (id: string) => void; toggleMute: (id: string) => void; acceptRequest: (id: string) => void; deleteChat: (id: string) => void;
-  join: (id: string) => void; block: (id: string) => void; restrict: (id: string) => void; report: (target: string, reason: string) => void;
+  join: (id: string) => void;
   seeSpark: (id: string) => void; vote: (id: string, v: 'a' | 'b') => void; setPrivacy: (k: keyof S['privacy'], v: any) => void;
   togglePack: (id: number) => void; doneLesson: (id: string) => void; remind: (id: string) => void; setMood: (id: number) => void; setBio: (b: string) => void;
 };
@@ -109,9 +109,6 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   acceptRequest: id => { bg('PATCH', `/chats/${id}`, { request: false }); set(s => { const c = s.chats.find(x => x.id === id); if (c) c.request = false; }); },
   deleteChat: id => set(s => { s.chats = s.chats.filter(c => c.id !== id); }),
   join: id => { bg('POST', `/edges/join/${id}`); set(s => { s.joined = s.joined.includes(id) ? s.joined.filter(x => x !== id) : [...s.joined, id]; }); },
-  block: id => { bg('POST', `/edges/block/${id}`); set(s => { s.blocked = s.blocked.includes(id) ? s.blocked.filter(x => x !== id) : [...s.blocked, id]; }); },
-  restrict: id => { bg('POST', `/edges/restrict/${id}`); set(s => { s.restricted = s.restricted.includes(id) ? s.restricted.filter(x => x !== id) : [...s.restricted, id]; }); },
-  report: (target, reason) => { bg('POST', '/reports', { target, reason }); set(s => { s.reports.unshift({ id: uid('rp'), target, reason, at: Date.now() }); }); },
   seeSpark: id => set(s => { if (!s.seenSparks.includes(id)) s.seenSparks.push(id); }),
   vote: (id, v) => { if (!useSocial.getState().votes[id]) bg('POST', `/sparks/${id}/vote`, { v }); set(s => { const sp = s.sparks.find(x => x.id === id); if (!sp?.poll || s.votes[id]) return; s.votes[id] = v; v === 'a' ? sp.poll.va++ : sp.poll.vb++; }); },
   setPrivacy: (k, v) => { set(s => { (s.privacy as any)[k] = v; }); prefs(); },

@@ -1,0 +1,15 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FREE, HOUR, NONE, WAITS, count, pass, readTries, say } from '../src/lib/pinLimit.ts';
+const wrong = (k: number) => { let s = NONE; for (let i = 0; i < k; i++) s = count(s); return s; };
+test('four wrong: no wait; the fifth starts one; it grows and is capped', () => { assert.equal(wrong(FREE - 1).wait, 0); WAITS.forEach((w, i) => assert.equal(wrong(FREE + i).wait, w)); assert.equal(wrong(99).wait, HOUR); });
+test('running time ends the wait; the count stays', () => { const s = wrong(5); assert.equal(pass(s, 29_999).wait, 1); const t = pass(s, 30_000); assert.deepEqual([t.wait, t.n, count(t).wait], [0, 5, WAITS[1]]); });
+test('one forgotten per hour of running, in pieces or at once, never below zero', () => { assert.equal(pass(wrong(7), 2 * HOUR).n, 5); assert.equal(pass(wrong(2), 99 * HOUR).n, 0); let s = wrong(7); for (let i = 0; i < 120; i++) s = pass(s, 60_000); assert.equal(s.n, 5); assert.equal(pass(wrong(7), HOUR - 1).n, 7); });
+test('a wrong entry does not restart the hour, and nothing is saved up while the count is zero', () => { assert.equal(pass(count(pass(wrong(2), HOUR - 1)), 1).n, 2); assert.equal(pass(NONE, HOUR - 1).run, 0); });
+test('time never goes back or jumps', () => { for (const ms of [-5, NaN, Infinity, -Infinity]) assert.deepEqual(pass(wrong(7), ms), wrong(7)); });
+test('guessing as fast as allowed for 30 days of running: at most one an hour plus the free ones and the climb', () => { let s = NONE, k = 0, t = 0; while (t < 30 * 24 * HOUR) { if (s.wait) { t += s.wait; s = pass(s, s.wait); continue; } s = count(s); k++; } assert.ok(k <= 30 * 24 + FREE + WAITS.length, String(k)); });
+test('waiting for the count to fall first brings no more', () => { let s = NONE, k = 0, t = 0; while (t < 30 * 24 * HOUR) { if (s.n >= FREE - 1) { t += HOUR; s = pass(s, HOUR); } s = count(s); k++; } assert.ok(k <= 30 * 24 + FREE + WAITS.length, String(k)); });
+test('damaged is not "none", and never a long lock', () => { for (const v of [{}, 'x', 7, [], { n: -1, wait: 0, run: 0 }, { n: 1.5, wait: 0, run: 0 }, { n: 1, wait: 1e18, run: 0 }, { n: NaN, wait: 0, run: 0 }, { n: 1, wait: 0, run: 1e18 }, { n: 0, at: 0, until: 0 }]) assert.deepEqual(readTries(v), { n: FREE, wait: WAITS[0], run: 0 }); assert.equal(readTries(null), NONE); assert.deepEqual(readTries(wrong(9)), wrong(9)); });
+test('texts', () => assert.deepEqual([say(1), say(30_000), say(60_000), say(61_000), say(HOUR)], ['1 second', '30 seconds', '1 minute', '2 minutes', '60 minutes']));
+test('nothing about PINs looks at the date', () => { for (const f of ['lib/pinLimit.ts', 'lib/vaultStore.ts', 'chat/vault.tsx']) assert.doesNotMatch(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), /Date\.now|new Date/); });

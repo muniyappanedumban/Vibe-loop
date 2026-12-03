@@ -1,134 +1,126 @@
-// Appearance: Light / Dark / System, chosen by the user (Settings → Appearance) and remembered on the device.
-// Like the server theme, styles are built at module load, so Dark is applied in index.ts BEFORE the app modules load,
-// and changing it reloads the app once. Dark swaps the neutral surfaces and lifts the brand colours so they stay readable on dark.
+// Appearance: chosen by the person (Settings → Appearance), remembered on the device, applied BEFORE the app modules load
+// (index.ts); changing it reloads the app once. R114 port of APPEAR-2/3 (feat/appearance-restack-vibeloop3, c04a2e714) onto
+// R90 Black + R110 designs: Glow (social) and Hush (chat) each have a mode; the admin decides the allowed modes, whether they
+// may differ (split), the defaults and the dark-hours window (/app-config → appearance). Missing config = today's behaviour.
 import { Appearance, Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, T } from './tokens';
+import { isMode, inWindow, startMode, darkNow, stillAllowed, applyChoice, startPair } from './appearanceRules';
 import { CC } from '../chat/theme';
 
-export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule';
+export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
 export type Mod = 'social' | 'chat';
 export type KeyboardLook = 'auto' | 'light' | 'dark';
-// APPEAR-2: Glow (social) and Hush (chat) each have their own mode — e.g. Glow light + Hush dark. The admin decides which
-// modes are allowed per module, whether they may differ (split) and the defaults (/app-config → appearance).
-const KEY = 'vl.appearance';                 // legacy single choice (#161) — still read as the value for both modules
+const KEY = 'vl.appearance';                 // today's single choice: still read as the value for both modules
 const KEYS: Record<Mod, string> = { social: 'vl.appearance.social', chat: 'vl.appearance.chat' };
-const DEF_KEY = 'vl.appearance.defaults';    // last admin defaults seen, so first boot after sign-in respects them
-const KB_KEY = 'vl.keyboard';
-const AMO_KEY = 'vl.amoled';
-const MYC_KEY = 'vl.mycolors';             // APPEAR-3 personal colours {glow?, hush?} (server-checked for contrast)                // pure-black dark (OLED)
-const SCH_KEY = 'vl.appearance.schedule';   // admin's dark-hours window, cached
-const ok = (v: any): v is AppearanceMode => v === 'light' || v === 'dark' || v === 'system' || v === 'schedule';
+const DEF_KEY = 'vl.appearance.defaults'; const KB_KEY = 'vl.keyboard'; const MYC_KEY = 'vl.mycolors'; const SCH_KEY = 'vl.appearance.schedule';
+const ok = (v: any): v is AppearanceMode => isMode(v);
+let split = true;
 let cur: Record<Mod, AppearanceMode> = { social: 'light', chat: 'light' };
 let chosen: Record<Mod, boolean> = { social: false, chat: false };
 let kb: KeyboardLook = 'auto';
-let amoled = false; let amoledAllowed = true;
 type Pal = { bg: string; surface: string; ink: string; primary: string; accent: string };
 let mine: { glow?: Pal; hush?: Pal } = {};
 let sched = { from: '19:00', to: '07:00' };
-const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-/** Inside the dark-hours window right now (phone time)? Handles windows that cross midnight. */
-export function inDarkHours(d = new Date()) { const n = d.getHours() * 60 + d.getMinutes(), f = mins(sched.from), t = mins(sched.to); return f < t ? n >= f && n < t : n >= f || n < t; }
+export function inDarkHours(d = new Date()) { return inWindow(d.getHours() * 60 + d.getMinutes(), sched.from, sched.to); }
 
 export async function loadAppearance(): Promise<Record<Mod, AppearanceMode>> {
   try {
-    const [legacy, so, ch, defs, k, amo, sc] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, AMO_KEY, SCH_KEY].map(x => AsyncStorage.getItem(x)));
-    amoled = amo === '1'; try { mine = JSON.parse((await AsyncStorage.getItem(MYC_KEY)) || '{}') || {}; } catch {} if (sc) { const v = JSON.parse(sc); if (v?.from && v?.to) sched = v; if (v?.amoledAllowed === false) amoledAllowed = false; }
+    const [legacy, so, ch, defs, k, sc, myc] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, SCH_KEY, MYC_KEY].map(x => AsyncStorage.getItem(x)));
+    try { mine = JSON.parse(myc || '{}') || {}; } catch {}
+    if (sc) { try { const v = JSON.parse(sc); if (v?.from && v?.to) sched = { from: v.from, to: v.to }; if (v?.split === false) split = false; } catch {} }
     const d = defs ? JSON.parse(defs) : {};
-    for (const [m, v] of [['social', so], ['chat', ch]] as [Mod, string | null][]) {
-      const pick = ok(v) ? v : ok(legacy) ? legacy : ok(d[m]) ? d[m] : (m === 'chat' ? 'system' : 'light');
-      cur[m] = pick; chosen[m] = ok(v) || ok(legacy);
-    }
+    for (const [m, v] of [['social', so], ['chat', ch]] as [Mod, string | null][]) { cur[m] = startMode(m, v, legacy, d[m]) as AppearanceMode; chosen[m] = ok(v) || ok(legacy); }
+    cur = startPair(cur as any, split) as Record<Mod, AppearanceMode>;
     if (k === 'light' || k === 'dark' || k === 'auto') kb = k;
   } catch {}
   return cur;
 }
 export const appearanceMode = (m: Mod = 'social') => cur[m];
 export const appearanceModes = () => ({ ...cur });
-export const isDark = (m: AppearanceMode | Mod = 'social') => { const v = ok(m) ? m : cur[m]; return v === 'dark' || (v === 'system' && Appearance.getColorScheme() === 'dark') || (v === 'schedule' && inDarkHours()); };
-export const amoledOn = () => amoled && amoledAllowed;
-export async function setAmoled(v: boolean) { amoled = v; await AsyncStorage.setItem(AMO_KEY, v ? '1' : '0'); try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
-/** iOS keyboard look for a module's text fields (Android always follows the system keyboard). */
+export const isDark = (m: AppearanceMode | Mod = 'social') => { const v = ok(m) ? m : cur[m as Mod]; return darkNow(v as any, Appearance.getColorScheme() === 'dark', v === 'schedule' && inDarkHours()); };
 export const keyboardLook = (m: Mod): 'light' | 'dark' | 'default' => kb === 'auto' ? (isDark(m) ? 'dark' : 'light') : kb;
 export const keyboardChoice = () => kb;
 export async function setKeyboardLook(v: KeyboardLook) { kb = v; await AsyncStorage.setItem(KB_KEY, v); }
 
-/** Called after /app-config loads: remember the admin defaults; if the user never chose and they changed, apply on next start. */
-export async function syncAppearanceDefaults(a?: { defaults?: Partial<Record<Mod, AppearanceMode>>; modes?: Partial<Record<Mod, AppearanceMode[]>>; schedule?: { from: string; to: string }; amoled?: { enabled: boolean } }) {
+/** After /app-config: remember the admin's defaults, window and split; a choice the admin no longer allows falls back next start. */
+export async function syncAppearanceDefaults(a?: { defaults?: Partial<Record<Mod, AppearanceMode>>; modes?: Partial<Record<Mod, AppearanceMode[]>>; schedule?: { from: string; to: string }; split?: boolean }) {
   if (!a) return;
-  try { await AsyncStorage.setItem(DEF_KEY, JSON.stringify(a.defaults ?? {})); await AsyncStorage.setItem(SCH_KEY, JSON.stringify({ ...(a.schedule ?? sched), amoledAllowed: a.amoled?.enabled !== false })); } catch {}
-  for (const m of ['social', 'chat'] as Mod[]) {   // a mode the admin no longer allows falls back to the default
-    const allowed = a.modes?.[m]; if (allowed && !allowed.includes(cur[m]) && chosen[m]) { chosen[m] = false; try { await AsyncStorage.removeItem(KEYS[m]); } catch {} }
-  }
+  split = a.split !== false;
+  try { await AsyncStorage.setItem(DEF_KEY, JSON.stringify(a.defaults ?? {})); await AsyncStorage.setItem(SCH_KEY, JSON.stringify({ ...(a.schedule ?? sched), split })); } catch {}
+  for (const m of ['social', 'chat'] as Mod[]) { const allowed = a.modes?.[m] as any; if (cur[m] !== 'black' && !stillAllowed(cur[m] as any, allowed) && chosen[m]) { chosen[m] = false; try { await AsyncStorage.removeItem(KEYS[m]); } catch {} } }
+  if (!split && cur.chat !== cur.social && (chosen.social || chosen.chat)) { try { await AsyncStorage.setItem(KEYS.chat, cur.social); } catch {} }
 }
 
-/** Swap the neutral tokens for dark ones and lift brand colours for contrast. */
+/** Swap the neutral tokens for dark ones per module; then the design's dark tint (R110), Black (R90) and personal colours (APPEAR-3). */
 export function applyAppearance(_m?: unknown) {
-  if (isDark('social')) applyGlowDark();
-  if (isDark('chat')) applyHushDark();
-  const g = mine.glow, h = mine.hush;   // personal colours win over light/dark (already WCAG-checked by the server)
-  if (g) { Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent });
-    for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; }
+  if (isDark('social')) applyGlowDark(cur.social === 'black');
+  if (isDark('chat')) applyHushDark(cur.chat === 'black');
+  const g = mine.glow, h = mine.hush;   // personal colours win (already WCAG-checked by the server)
+  if (g) { Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent }); for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; }
   if (h) Object.assign(CC, { bg: h.bg, surface: h.surface, ink: h.ink, ink2: h.ink, teal: h.primary, aqua: h.accent });
 }
-/** After /app-config: fetch my colours (only when the admin has the colour studio on) and keep them for the next start. */
+const H = /^#[0-9a-fA-F]{6}$/;
+function applyGlowDark(black: boolean) {
+  Object.assign(C, { bg: '#0B1020', surface: '#161C2F', ink: '#EEF1FA', ink2: '#D9DEEC', inkSoft: '#9AA3BD', line: '#28304A', track: '#232A40',
+    violetSoft: '#1F2552', pinkSoft: '#232750', mintSoft: '#123A2E', dangerSoft: '#3D1B22', moneySoft: '#113322', warnSoft: '#3A2E10', money: '#3CCB86', warn: '#F2C14E', white: '#FFFFFF' });
+  try { const { TOKENS } = require('./applyTheme'); const d = TOKENS.social?.dark ?? {};
+    for (const [k, v] of [['bg', d.bg], ['surface', d.card ?? d.surface], ['ink', d.ink], ['line', d.border]] as const) if (H.test(v ?? '')) (C as any)[k] = v; } catch {}
+  Object.assign(C, { violet: '#7C8CF2', pink: '#8C90F5' });
+  // R110: the design's dark-mode brand tint (lighter, readable on the dark ground); no dark.primary = nothing changes.
+  try { const { TOKENS } = require('./applyTheme'); const sp = TOKENS.social?.dark?.primary; if (H.test(sp ?? '')) C.violet = sp; } catch {}
+  for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink;
+  for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft;
+  if (black) Object.assign(C, AMOLED.C);
+}
+function applyHushDark(black: boolean) {
+  Object.assign(CC, { teal: '#5FA8E8', aqua: '#3FC1C9' });
+  Object.assign(CC, { bg: '#0A1418', surface: '#13222A', ink: '#E8F1F3', ink2: '#D2E0E3', inkSoft: '#93A6AD', line: '#25363D', track: '#1E2E34',
+    tealSoft: '#16283A', aquaSoft: '#0F2E31', coralSoft: '#3A2219', sunSoft: '#0F2F2C', moneySoft: '#113322', money: '#3CCB86', them: '#1B2C33', me: '#E8F1F3' });
+  try { const { TOKENS } = require('./applyTheme'); const d = TOKENS.chat?.dark ?? {};
+    for (const [k, v] of [['bg', d.bg], ['surface', d.card ?? d.surface], ['ink', d.ink], ['line', d.border]] as const) if (H.test(v ?? '')) (CC as any)[k] = v; } catch {}
+  try { const { TOKENS } = require('./applyTheme'); const cp = TOKENS.chat?.dark?.primary; if (H.test(cp ?? '')) CC.teal = cp; } catch {}
+  if (black) Object.assign(CC, AMOLED.CC);
+}
+/** R90: Black only while the admin keeps features.amoledTheme on; once config loaded with it off, Black moves to Dark. Pure. */
+export const blackFallback = (m: AppearanceMode, features: Record<string, unknown> | null | undefined): AppearanceMode | null =>
+  m === 'black' && features && features.amoledTheme !== true ? 'dark' : null;
+export const AMOLED = { C: { bg: '#000000', surface: '#0E0E10', track: '#1A1A1E', line: '#2A2A30' }, CC: { bg: '#000000', surface: '#0E0E10', track: '#1A1A1E', line: '#2A2A30', them: '#16161A' } } as const;
+
+/** After /app-config: my colours (only while the admin's colour studio is on), kept for the next start. */
 export async function syncMyColors(enabled?: boolean) {
   try {
-    if (!enabled) { await AsyncStorage.removeItem(MYC_KEY); return; }
+    if (enabled !== true) { await AsyncStorage.removeItem(MYC_KEY); return; }
     const { call, online } = require('../lib/api'); if (!online()) return;
     const r = await call('GET', '/me/theme-colors'); await AsyncStorage.setItem(MYC_KEY, JSON.stringify(r?.colors ?? {}));
   } catch {}
 }
 export const myColors = () => mine;
-export function restartToApply() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
-function applyGlowDark() {
-  Object.assign(C, { bg: '#0B1020', surface: '#161C2F', ink: '#EEF1FA', ink2: '#D9DEEC', inkSoft: '#9AA3BD', line: '#28304A', track: '#232A40',
-    violetSoft: '#1F2552', pinkSoft: '#232750', mintSoft: '#123A2E', dangerSoft: '#3D1B22', moneySoft: '#113322', warnSoft: '#3A2E10', money: '#3CCB86', warn: '#F2C14E', white: '#FFFFFF' });
-  // EM-04 #360: an admin dark palette (validated for contrast on the server) overrides the built-in dark neutrals.
-  try { const { TOKENS } = require('./applyTheme'); const d = TOKENS.social?.dark ?? {}; const H = /^#[0-9a-fA-F]{6}$/;
-    for (const [k, v] of [['bg', d.bg], ['surface', d.card ?? d.surface], ['ink', d.ink], ['line', d.border]] as const) if (H.test(v ?? '')) (C as any)[k] = v; } catch {}
-  // Brand colours used as text/icon colour on dark surfaces (active tab, links, chips) were too dark to read:
-  // lift them. Buttons that use them as a background keep white text with enough contrast.
-  Object.assign(C, { violet: '#7C8CF2', pink: '#8C90F5' });
-  // T (typography) captured C.ink / C.inkSoft when tokens.ts loaded, before this ran: refresh its colours.
-  for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink;
-  for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft;
-  if (amoledOn()) Object.assign(C, { bg: '#000000', surface: '#0B0B0F', line: '#1C1C24', track: '#15151C' });
-}
-function applyHushDark() {
-  Object.assign(CC, { teal: '#5FA8E8', aqua: '#3FC1C9' });
-  Object.assign(CC, { bg: '#0A1418', surface: '#13222A', ink: '#E8F1F3', ink2: '#D2E0E3', inkSoft: '#93A6AD', line: '#25363D', track: '#1E2E34',
-    tealSoft: '#16283A', aquaSoft: '#0F2E31', coralSoft: '#3A2219', sunSoft: '#0F2F2C', moneySoft: '#113322', money: '#3CCB86', them: '#1B2C33', me: '#E8F1F3' });
-  if (amoledOn()) Object.assign(CC, { bg: '#000000', surface: '#0A0D0E', line: '#1A2226', track: '#121A1D', them: '#11191C' });
-}
+function reloadApp() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
+export const restartToApply = reloadApp;
 
-/** CAT10K M004 a4 — preview palettes (the built-in light/dark values, so a look can be previewed before the app restarts). */
+/** Preview palettes (built-in light/dark), so a look can be seen before the app restarts. */
 export type PreviewPal = { bg: string; surface: string; ink: string; primary: string };
 export function previewPalette(mod: Mod, mode: AppearanceMode): PreviewPal {
-  const dark = isDark(mode); const p = (mine as any)[mod === 'social' ? 'glow' : 'hush'];
-  if (p) return { bg: p.bg, surface: p.surface, ink: p.ink, primary: p.primary };
-  const amo = dark && amoledOn();
-  if (mod === 'social') return dark ? { bg: amo ? '#000000' : '#0B1020', surface: amo ? '#0B0B0F' : '#161C2F', ink: '#EEF1FA', primary: '#7C8CF2' } : { bg: '#F3F4F8', surface: '#FFFFFF', ink: '#0E1838', primary: '#1B2A7A' };
-  return dark ? { bg: amo ? '#000000' : '#0A1418', surface: amo ? '#0A0D0E' : '#13222A', ink: '#E8F1F3', primary: '#5FA8E8' } : { bg: '#F1F6F7', surface: '#FFFFFF', ink: '#0C1E28', primary: '#173B66' };
+  const dark = isDark(mode); const p = (mine as any)[mod === 'social' ? 'glow' : 'hush']; if (p) return { bg: p.bg, surface: p.surface, ink: p.ink, primary: p.primary };
+  const blk = mode === 'black';
+  if (mod === 'social') return dark ? { bg: blk ? '#000000' : '#0B1020', surface: blk ? '#0E0E10' : '#161C2F', ink: '#EEF1FA', primary: '#7C8CF2' } : { bg: '#F3F4F8', surface: '#FFFFFF', ink: '#0E1838', primary: '#1B2A7A' };
+  return dark ? { bg: blk ? '#000000' : '#0A1418', surface: blk ? '#0E0E10' : '#13222A', ink: '#E8F1F3', primary: '#5FA8E8' } : { bg: '#F1F6F7', surface: '#FFFFFF', ink: '#0C1E28', primary: '#173B66' };
 }
-
-/** CAT10K theme reset: forget my choices (modes, AMOLED, keyboard) so the admin defaults apply, and clear chat wallpapers/bubbles. */
+/** Reset: forget my looks so the admin defaults apply, and clear wallpapers / my colours on the server. */
 export async function resetAppearance() {
   try { const { call, online } = require('../lib/api'); if (online()) await call('POST', '/me/appearance/reset'); } catch {}
-  await AsyncStorage.multiRemove([KEY, KEYS.social, KEYS.chat, KB_KEY, AMO_KEY, 'vl.glow.homeWallpaper', MYC_KEY]);
+  await AsyncStorage.multiRemove([KEY, KEYS.social, KEYS.chat, KB_KEY, 'vl.glow.homeWallpaper', MYC_KEY]);
   try { const { call, online } = require('../lib/api'); if (online()) { await call('DELETE', '/me/theme-colors?module=glow'); await call('DELETE', '/me/theme-colors?module=hush'); } } catch {}
-  if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
-  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
+  reloadApp();
 }
-
-/** Save the choice (one module, or both) and reload once so every screen is rebuilt with it. */
+/** Save the choice (one mode for both, or per module) and reload once. A single mode also keeps today's KEY so older code paths read it. */
 export async function setAppearance(m: AppearanceMode | Partial<Record<Mod, AppearanceMode>>) {
-  const next = ok(m) ? { social: m, chat: m } : { ...cur, ...m };
+  const next = ok(m) ? { social: m, chat: m } : (applyChoice(cur as any, m as any, split) as Record<Mod, AppearanceMode>);
   if (next.social === cur.social && next.chat === cur.chat) return;
-  cur = next as Record<Mod, AppearanceMode>; chosen = { social: true, chat: true };
-  await Promise.all([AsyncStorage.setItem(KEYS.social, cur.social), AsyncStorage.setItem(KEYS.chat, cur.chat), AsyncStorage.removeItem(KEY)]);
-  if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
-  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }
+  cur = next; chosen = { social: true, chat: true };
+  await Promise.all([AsyncStorage.setItem(KEYS.social, cur.social), AsyncStorage.setItem(KEYS.chat, cur.chat), cur.social === cur.chat ? AsyncStorage.setItem(KEY, cur.social) : AsyncStorage.removeItem(KEY)]);
+  reloadApp();
 }
 
 // ---- Accessibility: text size + high contrast (EM-18-022 / EM-18-024). Same pattern as Dark: applied before the app

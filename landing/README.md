@@ -1,6 +1,6 @@
 # VibeLoop public website
 
-Public marketing website for **VibeLoop by Dendo** (Dendo = company, VibeLoop = product; crafted in Dharmapuri, Tamil Nadu).
+Public marketing website for **VibeLoop** (crafted in Dharmapuri, Tamil Nadu). R111 (owner, 2 Dec 2026): the parent-company name is not used anywhere; `npm run build` fails if it appears in the build (scripts/check-brand.mjs), except the support email and the dendoadd.in domains.
 Separate from the app repo (`../vibeloop`) and from the Admin app — nothing here links to or calls Admin.
 
 Stack: Vite + React 19 + TypeScript + React Router 7. Every route is prerendered to static HTML at build time

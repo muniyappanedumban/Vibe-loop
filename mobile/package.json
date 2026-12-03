@@ -52,7 +52,7 @@
   },
   "scripts": {
     "test:unit": "node --no-warnings --import ./test/resolve-ts.mjs --test test/*.test.ts",
-    "test:real": "node --no-warnings test/real/run.mjs",
+    "test:real": "node --no-warnings test/real/run.mjs && node --no-warnings test/real/seal.mjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",

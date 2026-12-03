@@ -15,7 +15,7 @@ export function GroupInvites() {
   useEffect(load, [load]);
   const answer = async (i: Inv, action: 'accept' | 'decline') => {
     setBusy(i.formId);
-    try { await call('POST', `/me/group-invites/${i.formId}/${action}`); show(action === 'accept' ? `You joined ${i.title}` : 'Invitation declined'); load(); }
+    try { await (action === 'accept' ? call('POST', `/me/group-invites/${i.formId}/accept`) : call('POST', `/me/group-invites/${i.formId}/decline`)); show(action === 'accept' ? `You joined ${i.title}` : 'Invitation declined'); load(); }
     catch (e: any) { show(e?.message ?? 'Something went wrong', true); } finally { setBusy(null); }
   };
   return (

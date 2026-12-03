@@ -1,4 +1,4 @@
-// DPDP Act screens (#106, API by dendo-ea in #80): guardian consent for under-18 accounts (s9), a nominee who can use
+// DPDP Act screens (#106, API by server lane in #80): guardian consent for under-18 accounts (s9), a nominee who can use
 // your data rights if you can't (s14), and the Grievance Officer card (IT Rules 2021, Rule 3(2)).
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';

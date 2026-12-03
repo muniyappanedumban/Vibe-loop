@@ -191,3 +191,18 @@ def test_erasing_a_captain_mid_game_is_a_walkover(client, admin, monkeypatch):
         C.erase(db, g.players[0]); db.commit()
         assert db.get(C.CompetitionMatch, m.id).result_sig == "walkover" and db.get(C.Competition, cid).status == "done"
         _clean(db)
+
+
+def test_a_leaving_person_cant_enter_or_join(client, riya, admin, monkeypatch):
+    """leaving.py: while a deletion waits nothing new starts. Entering and joining a team are refused; cancelling the deletion opens them again."""
+    _on(monkeypatch)
+    for kind in ("solo", "team"):
+        c = client.post("/admin/competitions", headers=admin, json={"game": "chess", "title": f"Leave {kind}", "kind": kind, "entryMax": 8, "reason": "leaving test"}).json()
+        client.post(f"/admin/competitions/{c['id']}/open", headers=admin, json={"reason": "entries open"})
+        with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "deleteAt": 2**45}; db.commit()
+        assert client.post(f"/competitions/{c['id']}/entries", headers=riya, json={"name": "Team R"}).status_code == 403
+        if kind == "team":
+            e = client.post(f"/competitions/{c['id']}/entries", headers=admin, json={"name": "Team A"}).json()
+            assert client.post(f"/competitions/{c['id']}/entries/{e['id']}/join", headers=riya, json={}).status_code == 403
+        with SessionLocal() as db: u = db.get(M.User, "usr_riya"); s = dict(u.settings); s.pop("deleteAt"); u.settings = s; db.commit()
+        assert client.post(f"/competitions/{c['id']}/entries", headers=riya, json={"name": "Team R"}).status_code == 200

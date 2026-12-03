@@ -15,6 +15,7 @@ import { usePresets, useAdminPresets, MAX_PRESETS } from '../lib/presets';
 import { EditedMedia } from './EditedMedia';
 import { Segmented } from './UI';
 import { ASPECTS, MediaEdit, NO_EDIT, TrayItem, toApiEdit, rotatedAr, cropOf } from '../lib/media';
+import { useCovered } from './VaultGate';
 
 type Tab = 'size' | 'filter' | 'light';
 
@@ -22,7 +23,8 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   items: TrayItem[]; startId?: string; visible: boolean; onClose: () => void;
   onSave: (id: string, e: MediaEdit) => void; onSaveAll?: (e: MediaEdit) => void; onReplace?: (id: string) => void; onRemove?: (id: string) => void;
   tone?: 'glow' | 'hush'; allowedFilters?: string[] | null;
-}) {
+}) {  const covered = useCovered();
+
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
   const brand = tone === 'hush' ? CC.teal : C.violet;
   const [cur, setCur] = useState<string | undefined>(startId); const id = cur ?? startId ?? items[0]?.id; const it = items.find(x => x.id === id);
@@ -58,7 +60,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
     </Pressable>);
   if (!it) return null;
   return (
-    <MoModal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
+    <MoModal visible={visible && !covered} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={[st.wrap, { paddingTop: ins.top + 8, paddingBottom: ins.bottom + 12 }]}>
         <View style={st.top}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.cancel_editing", "Cancel editing")} hitSlop={10}><Text style={st.topBtn}>{$t("app.components.MediaEditor.cancel", "Cancel")}</Text></Pressable>

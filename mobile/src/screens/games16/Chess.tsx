@@ -1,16 +1,18 @@
 // R77 first playable: Chess, full rules (lib/games16/chess), pass-the-phone. Board and pieces are our own drawings (react-native-svg).
 // Tap a piece to see its moves, tap a square to move. Switch: chatGames AND game_chess (OFF).
+// R79: vs the computer = the server's chess_ai at the hardest level (no level picker); the server judges every move. Pass-the-phone stays.
 import { t as $t } from '../../lib/config';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, G, Path, Circle, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
-import { useSession } from '../../lib/api';
+import { useSession, call, online } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
-import { Celebrate } from '../../lib/motion';
-import { chessNew, play, status, targets, legal, sq, name, inCheck, type Chess } from '../../lib/games16/chess';
+import { Celebrate, Fx, useMotion } from '../../lib/motion';
+import { chessNew, play, status, targets, legal, sq, name, inCheck, fromServer, type Chess } from '../../lib/games16/chess';
 
 const LIGHT = '#F3E3C3', DARK = '#B5835A', PICK = '#F7D154', HINT = '#2B2D6E';
 /** Our own piece outlines in a 100×100 box (base + body + head), filled per side. */
@@ -28,22 +30,51 @@ function Piece({ p, x, y, u }: { p: string; x: number; y: number; u: number }) {
     <Path d={ART[p.toUpperCase()]} fill={w ? '#FFFDF6' : '#2A2522'} stroke={w ? '#3A2E22' : '#E8D9C0'} strokeWidth={3} strokeLinejoin="round" /></G>;
 }
 
+const CPU_KEY = 'vl.chess.cpu';   // the open vs-computer game on this phone, so leaving the screen never strands it (the server allows one)
+/** The exact move to send: a pawn reaching the last rank becomes a queen (same as pass-the-phone). Null if not legal. Pure. */
+/** Forget the stored game id only when the server says the game is gone (404/410); a blip or a 5xx keeps it. Pure. */
+export const forgetOn = (e: any) => e?.status === 404 || e?.status === 410;
+export function cpuMove(s: Chess, m: string): string | null { const L = legal(s); return L.includes(m) ? m : L.includes(m + 'q') ? m + 'q' : null; }
+/** The server's result in words (chess.py: winner = a player id or null, plus a reason). Pure. */
+export function cpuResult(r: { winner?: string | null; draw?: boolean; reason?: string }, names: string[]): string {
+  if (r.draw) return `Draw: ${r.reason ?? 'agreed'}`;
+  const who = r.winner === 'computer' ? names[1] : names[0]; return `${who} ${who === 'You' ? 'win' : 'wins'}${r.reason ? ` (${r.reason})` : ''}`;
+}
+
 export function GameChess() {
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_chess === true);
-  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const names = [(me as any)?.name || 'You', 'Friend'];
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
   const { width } = useWindowDimensions(); const size = Math.min(width - 32, 384); const u = size / 8;
-  const [s, setS] = useState<Chess>(chessNew); const [sel, setSel] = useState<number | null>(null); const [party, setParty] = useState(false);
+  const [local, setLocal] = useState<Chess>(chessNew); const [sel, setSel] = useState<number | null>(null); const [party, setParty] = useState(false);
+  const [cpu, setCpu] = useState<any | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { AsyncStorage.getItem(CPU_KEY).then(id => { if (id && online()) call<any>('GET', `/games/${encodeURIComponent(id)}`).then(g => { if (g?.status === 'open') setCpu(g); else AsyncStorage.removeItem(CPU_KEY); }).catch(e => { if (forgetOn(e)) AsyncStorage.removeItem(CPU_KEY); }); }).catch(() => {}); }, []);   // a network blip keeps the id; the server also hands the open game back on the next start
+  const startCpu = () => { if (!online()) { setMsg('Playing the computer needs a connection.'); return; } setBusy(true); setMsg(null); setParty(false);
+    call<any>('POST', '/games/computer', { game: 'chess' }).then(g => { setCpu(g); setSel(null); AsyncStorage.setItem(CPU_KEY, g.id).catch(() => {}); }).catch(e => setMsg(e?.message ?? 'Could not start')).finally(() => setBusy(false)); };
+  const sendCpu = (move: object) => { if (!cpu || busy) return; setBusy(true); setMsg(null);
+    call<any>('POST', `/games/${cpu.id}/move`, { version: cpu.version, move }).then(g => { setCpu(g); if (g?.status !== 'open') AsyncStorage.removeItem(CPU_KEY).catch(() => {}); if (g?.state?.result?.winner && g.state.result.winner !== 'computer') setParty(true); })
+      .catch(e => setMsg(e?.message ?? 'Move not sent')).finally(() => setBusy(false)); };
+  const vsCpu = !!cpu; const s: Chess = vsCpu ? fromServer(cpu.state) : local; const setS = setLocal;
+  const names = [myName, vsCpu ? $t("app.screens.games16.Chess.computer", "Computer") : 'Friend'];
+  const moMove = useMotion('glow.game_chess_piece_move'); const moCapture = useMotion('glow.game_chess_capture'); const moCheck = useMotion('glow.game_chess_check'); const moMate = useMotion('glow.game_chess_mate');   // hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
-  const st = status(s); const over = st === 'checkmate' || st === 'stalemate' || st === 'draw50';
+  const st = status(s); const over = st === 'checkmate' || st === 'stalemate' || st === 'draw50' || (vsCpu && cpu?.status !== 'open');
   const hints = sel != null ? targets(s, sel) : [];
-  const tap = (i: number) => { if (over) return; const p = s.b[i]; const mine = !!p && (p === p.toUpperCase()) === s.white;
-    if (sel != null && hints.includes(i)) { const n = play(s, name(sel) + name(i)); setS(n); setSel(null); if (status(n) === 'checkmate') setParty(true); return; }
+  const tap = (i: number) => { if (over || (vsCpu && (busy || !s.white))) return; const p = s.b[i]; const mine = !!p && (p === p.toUpperCase()) === s.white;
+    if (sel != null && hints.includes(i)) { if (vsCpu) { const m = cpuMove(s, name(sel) + name(i)); setSel(null); if (m) sendCpu({ uci: m }); return; }
+      const n = play(s, name(sel) + name(i)); setS(n); setSel(null); if (status(n) === 'checkmate') setParty(true); return; }
     setSel(mine ? i : null); };
   const xy = (i: number) => ({ x: (i % 8) * u, y: (7 - Math.floor(i / 8)) * u });   // White at the bottom
   const last = s.history[s.history.length - 1]; const lastSq = last ? [sq(last.slice(0, 2)), sq(last.slice(2, 4))] : [];
   const king = inCheck(s) ? s.b.indexOf(s.white ? 'K' : 'k') : -1;
+  const captured = 32 - s.b.filter(Boolean).length;   // pieces off the board: changes only on a capture
   const taken = (w: boolean) => { const all = 'PPPPPPPPNNBBRRQ'; const now = s.b.filter(p => p && (p === p.toUpperCase()) === w).map(p => p.toUpperCase()).join(''); let rest = all; for (const c of now) rest = rest.replace(c, ''); return rest; };
   return <Screen><View testID="game-chess">
+    <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
+      <Btn small kind={vsCpu ? 'prism' : 'ghost'} title={vsCpu ? $t("app.screens.games16.Chess.playing_the_computer", "Playing the computer") : $t("app.screens.games16.Chess.play_the_computer", "Play the computer")} disabled={busy || vsCpu} onPress={startCpu} />
+      <Btn small kind={vsCpu ? 'ghost' : 'prism'} title={$t("app.screens.games16.Chess.pass_the_phone", "Pass the phone")} disabled={busy || (vsCpu && cpu?.status === 'open')} onPress={() => { setCpu(null); setSel(null); }} />
+    </View>
+    {vsCpu ? <Text style={[T.small, { marginBottom: S.sm }]}>{busy ? $t("app.screens.games16.Chess.computer_thinking", "The computer is thinking…") : $t("app.screens.games16.Chess.you_are_white_strongest", "You are white. The computer always plays its strongest.")}</Text> : null}
+    {msg ? <Text style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{msg}</Text> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: S.sm }}>
       <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#2A2522' }} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }} numberOfLines={1}>{names[1]} (black){!s.white && !over ? ' · to move' : ''}</Text><Text style={T.small}>{taken(true).length ? `took ${taken(true).length}` : ''}</Text></View>
     <View testID="game-chess-board" style={{ alignSelf: 'center', borderRadius: 10, overflow: 'hidden', borderWidth: 4, borderColor: '#5C3A21' }}>
@@ -61,8 +92,13 @@ export function GameChess() {
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.sm }}>
       <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFDF6', borderWidth: 2, borderColor: '#3A2E22' }} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }} numberOfLines={1}>{names[0]} (white){s.white && !over ? ' · to move' : ''}</Text><Text style={T.small}>{taken(false).length ? `took ${taken(false).length}` : ''}</Text></View>
-    <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{st === 'checkmate' ? `Checkmate: ${names[s.white ? 1 : 0]} wins` : st === 'stalemate' ? 'Stalemate: a draw' : st === 'draw50' ? 'Draw: 50 moves without a capture or pawn move' : st === 'check' ? 'Check!' : `${legal(s).length} moves possible`}</Text>
-    {over || s.history.length ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game", "New game")} onPress={() => { setS(chessNew()); setSel(null); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
+    {/* R124 game motions (area 'games', each OFF until the admin turns it on; master + Reduce Motion stop them). Only the status line moves, never the board. */}
+    <Fx on={moMove} kind="slide" changesOnly trigger={s.history.length}><Fx on={moCapture} kind="pop" changesOnly trigger={captured}><Fx on={moCheck} kind="pop" changesOnly trigger={st === 'check' ? s.history.length : -1}><Fx on={moMate && over} kind="rise" changesOnly trigger={over}>
+    <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{vsCpu && cpu?.state?.result ? cpuResult(cpu.state.result, names) : st === 'checkmate' ? `Checkmate: ${names[s.white ? 1 : 0]} wins` : st === 'stalemate' ? 'Stalemate: a draw' : st === 'draw50' ? 'Draw: 50 moves without a capture or pawn move' : st === 'check' ? 'Check!' : `${legal(s).length} moves possible`}</Text>
+    </Fx></Fx></Fx></Fx>
+    {vsCpu ? (cpu?.status === 'open' ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.resign", "Resign")} disabled={busy} onPress={() => sendCpu({ resign: true })} style={{ marginTop: S.sm }} />
+      : <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game_vs_computer", "New game vs the computer")} disabled={busy} onPress={startCpu} style={{ marginTop: S.sm }} />)
+      : over || s.history.length ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game", "New game")} onPress={() => { setS(chessNew()); setSel(null); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
     <Celebrate show={party} emoji={['♛', '🏆', '✨']} onDone={() => setParty(false)} />
   </View></Screen>;
 }

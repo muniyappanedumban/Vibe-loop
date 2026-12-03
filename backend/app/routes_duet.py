@@ -47,8 +47,8 @@ def _original(db: Session, pid: str, u: M.User) -> tuple[M.Post, M.User]:
     p = db.get(M.Post, pid); nf = HTTPException(404, "Video not found")
     if not p or p.hidden or p.publish_at or p.media_kind != "video" or not p.media_url: raise nf
     a = db.get(M.User, p.author_id)
-    if gone_for(u, a) or a.id in blocked_ids(db, u) or not can_see(db, p, u): raise nf
-    if a.id != u.id and u.id in blocked_ids(db, a): raise nf
+    if gone_for(u, a) or a.id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id) or not can_see(db, p, u): raise nf
+    if a.id != u.id and u.id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, a.id): raise nf
     if p.audience != "public": raise HTTPException(403, "Only public videos can be dueted")
     return p, a
 
@@ -76,7 +76,7 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
     row = db.get(M.KV, (render.NS, out["id"]))
     if row: row.value = {**row.value, "duet": {"other": orig.media_url, "layout": b.layout}}
     if author.id != u.id:
-        db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120] or "A video Drop", route="Post", params={"postId": out["id"]}))
+        db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120] or "A video Drop", route="PostDetail", params={"id": out["id"]}))
     audit(db, u.handle, "post.duet", f"{out['id']} of {orig.id}"); db.commit()
     from .post_edit import edit_json
     out["edit"] = edit_json(np.edit, orig.media_url)
@@ -86,9 +86,9 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
 def list_duets(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import can_see, blocked_ids
     from .serial import post_json
-    orig, _ = _original(db, pid, u); blocked = away_ids(db, u)
+    orig, _ = _original(db, pid, u); blocked = __import__("app.leaving", fromlist=["Away"]).Away(db, u)
     keys = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS)) if (r.value or {}).get("of") == orig.id]
-    posts = [p for p in (db.get(M.Post, k) for k in keys) if p and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
+    posts = [p for p in __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_(keys or [""]))), "author_id") if p and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
     return {"items": [post_json(db, p, u) for p in sorted(posts, key=lambda x: -x.at)][:50]}
 
 class AllowIn(BaseModel): allow: bool

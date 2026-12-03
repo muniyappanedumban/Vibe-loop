@@ -85,6 +85,6 @@ def test_admin_test_button_uses_the_same_connection_as_a_real_send(client, admin
 
 
 def test_msg91_from_name_and_dlt_id_are_admin_fields(client, admin):
-    r = client.put("/admin/integrations", headers=admin, json={"msg91": {"emailFromName": "Dendo", "dltTemplateId": "1207000000000000000"}})
-    assert r.status_code == 200 and r.json()["msg91"]["emailFromName"] == "Dendo" and r.json()["msg91"]["dltTemplateId"] == "1207000000000000000"
-    assert client.get("/admin/integrations", headers=admin).json()["msg91"]["emailFromName"] == "Dendo"
+    r = client.put("/admin/integrations", headers=admin, json={"msg91": {"emailFromName": "Shopkart", "dltTemplateId": "1207000000000000000"}})
+    assert r.status_code == 200 and r.json()["msg91"]["emailFromName"] == "Shopkart" and r.json()["msg91"]["dltTemplateId"] == "1207000000000000000"
+    assert client.get("/admin/integrations", headers=admin).json()["msg91"]["emailFromName"] == "Shopkart"

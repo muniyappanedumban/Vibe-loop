@@ -1,0 +1,11 @@
+// The vault with the real session, chat store and account switch, in their own process (test/real/vault.mjs).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+test('the vault across real account switches', { timeout: 120_000 }, () => { const r = spawnSync(process.execPath, ['--no-warnings', fileURLToPath(new URL('./real/vault.mjs', import.meta.url))], { encoding: 'utf8', timeout: 110_000 }); assert.equal(r.status, 0, r.stdout + r.stderr); assert.ok((r.stdout.match(/^PASS /gm) ?? []).length >= 12, r.stdout); });
+test('the app locks before another account is active', () => assert.match(readFileSync(new URL('../src/chat/vault.tsx', import.meta.url), 'utf8'), /^onLeave\(\(\) => useVault\.getState\(\)\.lock\(\)\); onEnter\(\(\) => useVault\.getState\(\)\.lock\(\)\);/m));
+const orders = [0, 1, 2].flatMap(a => [0, 1, 2].filter(b => b !== a).map(b => [a, b, 3 - a - b])); // session, social, store in every order
+for (const o of orders) for (const cache of [0, 40]) for (const vault of [0, 60]) test(`cold start: session ${o[0]}, feed ${o[1]}, store ${o[2]}, saved chats ${cache ? 'late' : 'early'}, vault ${vault ? 'late' : 'early'}`, { timeout: 60_000 }, () => { const r = spawnSync(process.execPath, ['--no-warnings', fileURLToPath(new URL('./real/vaultCold.mjs', import.meta.url)), ...o.map(x => String(x * 20)), String(cache), String(vault)], { encoding: 'utf8', timeout: 50_000 }); assert.equal(r.status, 0, r.stdout + r.stderr.slice(0, 1500)); assert.match(r.stdout, /^PASS$/m); });
+for (const when of ['before', 'unreadable', 'never']) for (const ids of ['A', 'A,B', 'none', 'X', 'X,A']) for (const storage of when === 'never' ? ['late'] : ['late', 'fails']) test(`V1 real session: X signs in ${when === 'before' ? 'before it is read' : when === 'unreadable' ? 'after it could not be read' : 'never'}; stored ${ids}; storage ${storage}`, { timeout: 60_000 }, () => { const r = spawnSync(process.execPath, ['--no-warnings', fileURLToPath(new URL('./real/vaultLate.mjs', import.meta.url)), when, ids, storage], { encoding: 'utf8', timeout: 50_000 }); assert.equal(r.status, 0, r.stdout + r.stderr.slice(0, 1500)); assert.match(r.stdout, /^PASS$/m); });

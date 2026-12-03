@@ -45,7 +45,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
   };
   return <Card title={a.selfApp ? 'VibeLoop — update info' : id ? `Edit ${a.name}` : 'Add an app'}>
     <div className="grid oaf" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
-      {!id ? <label>App id<input value={aid} onChange={e => setAid(e.target.value.toLowerCase())} placeholder="e.g. dendo" /></label> : null}
+      {!id ? <label>App id<input value={aid} onChange={e => setAid(e.target.value.toLowerCase())} placeholder="e.g. nxaride" /></label> : null}
       <label>Name<input value={a.name} onChange={e => setA({ ...a, name: e.target.value })} /></label>
       {!a.selfApp ? <><label>Tagline<input value={a.tagline} onChange={e => setA({ ...a, tagline: e.target.value })} /></label>
         <LogoField label="Logo" value={a.iconUrl} onChange={u => setA({ ...a, iconUrl: u })} />
@@ -57,7 +57,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
       {(['android', 'ios', 'web'] as const).map(p => <tr key={p}>
         <td><b>{p === 'android' ? 'Android' : p === 'ios' ? 'iPhone' : 'Web'}</b></td>
         <td><input style={{ width: '100%' }} value={a[p].url} onChange={e => link(p, 'url', e.target.value.trim())} placeholder="https://…" /></td>
-        {!a.selfApp ? <td>{p === 'web' ? <span className="small muted">—</span> : <input style={{ width: '100%' }} value={a[p].appUrl ?? ''} onChange={e => link(p, 'appUrl', e.target.value.trim())} placeholder={p === 'android' ? 'dendo://home or intent://…' : 'dendo://home'} />}</td> : null}
+        {!a.selfApp ? <td>{p === 'web' ? <span className="small muted">—</span> : <input style={{ width: '100%' }} value={a[p].appUrl ?? ''} onChange={e => link(p, 'appUrl', e.target.value.trim())} placeholder={p === 'android' ? 'nxaride://home or intent://…' : 'nxaride://home'} />}</td> : null}
         <td><input type="checkbox" aria-label={`${p} link on`} checked={a[p].enabled} onChange={e => link(p, 'enabled', e.target.checked)} /></td>
         {a.selfApp ? <><td><input style={{ width: 90 }} value={a[p].latestVersion ?? ''} onChange={e => link(p, 'latestVersion', e.target.value)} placeholder="2.4.0" /></td>
           <td><input style={{ width: 90 }} value={a[p].minVersion ?? ''} onChange={e => link(p, 'minVersion', e.target.value)} placeholder="2.0.0" /></td></> : null}
@@ -90,7 +90,7 @@ export function AppFamily() {
     const confirm = on ? '' : prompt(`With this off, one person can put an Our Apps change live alone. Changes already waiting still need a second person. Type ${confirmOff} to turn it off.`); if (confirm === null) return;
     const reason = prompt('Reason (kept in the audit trail)'); if (!reason) return;
     try { await api('/admin/app-family/second-person', { method: 'PUT', body: { on, reason, confirm } }); setMsg(on ? 'A second person must approve again' : 'Second person is off for Our Apps'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
-  const decide = async (cid: string, d: 'approve' | 'reject' | 'withdraw') => { try { await api(`/admin/app-family/changes/${cid}/${d}`, { method: 'POST', body: { note: '' } }); setMsg(d === 'approve' ? 'Approved — live now' : d === 'withdraw' ? 'Withdrawn' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const decide = async (cid: string, d: 'approve' | 'reject' | 'withdraw') => { try { const body = { note: '' }; await (d === 'approve' ? api(`/admin/app-family/changes/${cid}/approve`, { method: 'POST', body }) : d === 'reject' ? api(`/admin/app-family/changes/${cid}/reject`, { method: 'POST', body }) : api(`/admin/app-family/changes/${cid}/withdraw`, { method: 'POST', body })); setMsg(d === 'approve' ? 'Approved — live now' : d === 'withdraw' ? 'Withdrawn' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const cur = (): Section & { reason: string } => sec ?? { ...v.data!.live.section, reason: '' };
   const patch = (x: Partial<Section & { reason: string }>) => setSec({ ...cur(), ...x });
   const proposeSection = async (enabled: boolean) => { const s = cur();

@@ -137,18 +137,48 @@ def pending_deletion_ids(db: Session) -> set:
         db.info[k] |= deactivated_ids(db)
     return db.info[k]
 
-def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None)
+def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None); db.info.pop("vl_pending_known", None)
+
+
+class Pending:
+    """`x in pending(db)`: pending_deletion_ids() asked about the people in hand (scale: not every scheduled deletion and deactivated account per
+    request). Known answers are kept on the session (one request), cleared with forget_pending_deletion. load(ids) = two keyed queries."""
+    def __init__(self, db: Session):
+        self.db = db; self.known = db.info.setdefault("vl_pending_known", {})
+
+    def load(self, ids) -> "Pending":
+        ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
+        if ids:
+            from .leaving import DEACT
+            sched = {u.id for u in self.db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id.in_(
+                        select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled"))))
+                     if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")}
+            deact = set(self.db.scalars(select(M.KV.key).where(M.KV.ns == DEACT, M.KV.key.in_(ids))))
+            for i in ids: self.known[i] = i in sched or i in deact
+        return self
+
+    def __contains__(self, i) -> bool:
+        if i not in self.known: self.load({i})
+        return bool(self.known.get(i, False))
+
+    def _no(self, *a): raise TypeError("Pending answers `id in pending` only; pending_deletion_ids() is the whole set")
+    __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
+
+def pending(db: Session) -> Pending: return Pending(db)
 
 def blocked_between(db: Session, a: str, b: str) -> bool:
-    if pending_deletion_ids(db) & {a, b}: return True   # a pending deletion hides the account both ways (vibeloop3, 30 Nov)
+    P = pending(db).load((a, b))
+    if a in P or b in P: return True   # a pending deletion hides the account both ways (vibeloop3, 30 Nov)
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
 
 def blocked_with(db: Session, a: str, ids) -> set[str]:
     """Of `ids`, the ones in a block with `a` (either way), in ONE query; the same rule as blocked_between."""
     ids = {i for i in ids if i and i != a}
     if not ids: return set()
-    if a in pending_deletion_ids(db): return ids
-    out = ids & pending_deletion_ids(db)
+    P = pending(db).load(ids | {a})
+    if a in P: return ids
+    out = {i for i in ids if i in P}
     for x, y in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target.in_(ids)), and_(M.Edge.target == a, M.Edge.user_id.in_(ids))))):
         out.add(y if x == a else x)
     return out

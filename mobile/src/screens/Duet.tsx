@@ -1,4 +1,4 @@
-// Duets (EM-13-052, API on dendo-01's task/duet-dendo-01): record or pick your own video to play side by side with a
+// Duets (EM-13-052, API on the server's the duet branch): record or pick your own video to play side by side with a
 // public video Drop. The server checks permission (author + account switch, no teens, no duet of a duet) and joins the
 // two clips in the render worker; until that's done the feed plays both clips side by side.
 import { t as $t } from '../lib/config';
