@@ -13,7 +13,17 @@ module.exports = function textSize({ types: t }) {
     if (t.isConditionalExpression(n)) return t.conditionalExpression(n.test, wrap(n.consequent, limit), wrap(n.alternate, limit));
     return n;
   };
-  return { name: 'vibeloop-text-size', visitor: { ObjectProperty(p, state) {
+  const ours = state => { const f = state.filename || ''; return /\/src\/.*\.tsx$/.test(f) && !/\/node_modules\//.test(f) && !SKIP.test(f); };
+  // The person's own font (theme/fonts.ts) goes in front of each text's own style, so whatever a screen sets still wins.
+  const font = () => t.memberExpression(t.identifier('globalThis'), t.identifier('__ff'));
+  const JSXOpeningElement = (p, state) => {
+    const n = p.node; if (n.__ff || !ours(state) || !t.isJSXIdentifier(n.name) || !['Text', 'TextInput'].includes(n.name.name)) return;
+    const from = p.scope.getBinding(n.name.name)?.path.parent; if (!t.isImportDeclaration(from) || from.source.value !== 'react-native') return;
+    n.__ff = true; const a = n.attributes.find(x => t.isJSXAttribute(x) && x.name.name === 'style');
+    if (a) { if (t.isJSXExpressionContainer(a.value)) a.value.expression = t.arrayExpression([font(), a.value.expression]); }
+    else if (!n.attributes.some(x => t.isJSXSpreadAttribute(x))) n.attributes.push(t.jsxAttribute(t.jsxIdentifier('style'), t.jsxExpressionContainer(font())));
+  };
+  return { name: 'vibeloop-text-size', visitor: { JSXOpeningElement, ObjectProperty(p, state) {
     const file = state.filename || ''; if (!/\/src\/.*\.tsx$/.test(file) || /\/node_modules\//.test(file) || SKIP.test(file)) return;
     const k = t.isIdentifier(p.node.key) ? p.node.key.name : null; if (!k || !LIMIT[k] || p.node.computed || p.node.__fz) return;
     p.node.__fz = true; p.node.value = wrap(p.node.value, LIMIT[k]);
