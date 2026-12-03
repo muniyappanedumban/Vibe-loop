@@ -1,7 +1,7 @@
 """v4 resumable uploads (≤ 1 GB): images, video, audio, pdf, zip, office docs, txt.
 Type = extension allowlist AND magic bytes of the first chunk must agree; executables/scripts are rejected (415).
 Chunks must arrive in order (offset == received) — anything else is 409 with the current `received` so clients resume."""
-import hashlib, json, os, secrets, shutil, subprocess
+import hashlib, json, logging, os, secrets, shutil, subprocess
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -73,6 +73,42 @@ def probe_duration(path: str) -> float | None:
 
 def part_path(sid: str) -> str: return os.path.join(PART_DIR, f"{sid}.part")
 
+# With MEDIA_BACKEND=s3 the chunks of an unfinished upload lie in the bucket, so any host can take the next one and finish.
+# kv ns "upload_parts", key = the session: {"names": every object ever tried (written down before it is sent), "parts": those that count, in order}.
+PARTS = "upload_parts"
+
+def new_part(sid: str):
+    from . import storage
+    if not storage.is_s3(): open(part_path(sid), "wb").close()
+
+def _shared(db: Session, s: M.UploadSession) -> bool:
+    """An upload that began on this host's disk (before S3 was on) ends there."""
+    from . import storage
+    return storage.is_s3() and (s.received == 0 or db.get(M.KV, (PARTS, s.id)) is not None)
+
+def _store_shared(db: Session, s: M.UploadSession, offset: int, data: bytes):
+    from . import storage
+    from .kvutil import kv_lock
+    sid, name = s.id, f"up-{s.id}-{offset}-{hashlib.sha256(data).hexdigest()[:12]}"
+    k = kv_lock(db, PARTS, sid, {"names": [], "parts": []})
+    if name not in k.value["names"]: k.value = {**k.value, "names": [*k.value["names"], name]}
+    db.commit()                                    # neither the row nor a connection is held while S3 answers
+    try: storage.put_part(name, data)
+    except Exception: raise HTTPException(429, "Couldn't store this part, try again in a moment", headers={"Retry-After": "5"})      # 429: apps read 503 as maintenance
+    s = db.scalar(select(M.UploadSession).where(M.UploadSession.id == sid).with_for_update().execution_options(populate_existing=True))
+    if not s: storage.erase([name], db); db.commit(); raise HTTPException(404, "Upload not found")      # cancelled meanwhile
+    if s.done or s.received != offset: return JSONResponse({"detail": "Out-of-order chunk — resume from `received`", "received": s.received}, status_code=409)
+    k = kv_lock(db, PARTS, sid); k.value = {**k.value, "parts": [*k.value["parts"], name]}
+    s.received += len(data); db.commit()
+    return {"received": s.received}
+
+def _erase_shared(db: Session, sid: str):
+    """The caller commits. What S3 refuses to delete is queued there and tried again (storage.erase)."""
+    k = db.get(M.KV, (PARTS, sid))
+    if not k: return
+    from . import storage
+    storage.erase(k.value.get("names") or [], db); db.delete(k)
+
 def get_session(db: Session, sid: str, u: M.User) -> M.UploadSession:
     s = db.get(M.UploadSession, sid)
     if not s or s.owner_id != u.id: raise HTTPException(404, "Upload not found")
@@ -81,7 +117,7 @@ def get_session(db: Session, sid: str, u: M.User) -> M.UploadSession:
 def drop(db: Session, s: M.UploadSession):
     try: os.remove(part_path(s.id))
     except FileNotFoundError: pass
-    db.delete(s); db.commit()
+    _erase_shared(db, s.id); db.delete(s); db.commit()
 
 class UploadIn(BaseModel):
     filename: str = Field(min_length=1, max_length=200); size: int = Field(gt=0); mime: str = Field(default="", max_length=100)
@@ -107,7 +143,7 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     s = M.UploadSession(owner_id=u.id, filename=name, ext=ext, mime=mime, kind=kind, size=b.size, sha256=(b.sha256 or "").lower() or None, duration_sec=b.durationSec)
     db.add(s)
     if b.mode: db.flush(); db.add(M.KV(ns="upload_mode", key=s.id, value={"mode": b.mode}))   # the same section's maximum is asked again at completion
-    db.commit(); open(part_path(s.id), "wb").close()
+    db.commit(); new_part(s.id)
     return {"uploadId": s.id, "chunkSize": CHUNK, "received": 0}
 
 async def _chunk_body(req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> bytes:
@@ -134,6 +170,7 @@ def chunk(sid: str, offset: int, req: Request, data: bytes = Depends(_chunk_body
         if fam == "exec" or fam != ALLOWED[s.ext][2]:
             audit(db, u.handle, "upload.rejected", f"{s.id} {s.filename} magic={fam}"); drop(db, s)
             raise HTTPException(415, "File contents don't match an allowed type")
+    if _shared(db, s): return _store_shared(db, s, offset, data)
     with open(part_path(s.id), "r+b") as f: f.seek(offset); f.write(data); f.truncate()
     s.received += len(data); db.commit()
     return {"received": s.received}
@@ -161,6 +198,10 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         audit(db, u.handle, "upload.over_limit", f"{s.id} {s.size}B"); drop(db, s)
         raise HTTPException(413, "This file is now over the upload limit set by the admins")
     path = part_path(s.id)
+    if (parts := db.get(M.KV, (PARTS, s.id), populate_existing=True)):
+        from . import storage
+        try: storage.join_parts(parts.value["parts"], path)
+        except Exception: raise HTTPException(429, "Still finishing this upload, try again in a moment", headers={"Retry-After": "5"})
     if not os.path.exists(path):   # an earlier finish moved the file and died before saving: the client starts again
         drop(db, s); raise HTTPException(404, "Upload not found")
     if os.path.getsize(path) != s.size: drop(db, s); raise HTTPException(400, "The stored file isn't the declared size — upload again")   # R96 final size check
@@ -187,6 +228,7 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     s.done, s.media_id = True, mid
     ext, mime = s.ext, s.mime
     audit(db, u.handle, "upload.complete", f"{mid} {mime} {s.size}B"); db.commit()
+    _erase_shared(db, sid); db.commit()
     from . import storage
     storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: row first, then the bucket; a retry of /complete is already idempotent
     return media_out(mf, ext)
@@ -227,15 +269,17 @@ def media_for(db: Session, url: str | None) -> M.MediaFile | None:
     return db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
 
 def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
-    """Startup: drop unfinished upload sessions older than 24 h and their partial files."""
+    """At startup and every hour: drop unfinished upload sessions older than 24 h and their partial files; and chunks in the bucket whose session is done or gone (an erased account)."""
     db = SessionLocal(); n = 0
     try:
         for s in db.scalars(select(M.UploadSession).where(M.UploadSession.done == False, M.UploadSession.at < M.now_ms() - max_age_ms)).all():  # noqa: E712
             try: os.remove(part_path(s.id))
             except FileNotFoundError: pass
-            db.delete(s); n += 1
+            _erase_shared(db, s.id); db.delete(s); n += 1
         db.commit()
-    except Exception: db.rollback()
+        for key in db.scalars(select(M.KV.key).outerjoin(M.UploadSession, M.UploadSession.id == M.KV.key).where(M.KV.ns == PARTS, (M.UploadSession.id == None) | (M.UploadSession.done == True))).all():  # noqa: E711, E712
+            _erase_shared(db, key); db.commit()
+    except Exception: db.rollback(); logging.getLogger("vibeloop").exception("unfinished uploads weren't cleaned up")
     finally: db.close()
     return n
 

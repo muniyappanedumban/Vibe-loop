@@ -342,6 +342,20 @@ def open_stream(name: str):
     return chunks(), int(o.get("ContentLength") or 0)
 
 
+# ---------- chunks of unfinished uploads (routes_uploads) ----------
+def put_part(name: str, data: bytes) -> None:
+    client().put_object(Bucket=_bucket(), Key=_key(name), Body=data, **_upload_args(name, None))
+
+def join_parts(names: list[str], path: str) -> None:
+    """All chunks in order into one local file; it is only there once it is whole."""
+    tmp = f"{path}.{secrets.token_hex(4)}"
+    try:
+        with open(tmp, "wb") as f:
+            for n in names: client().download_fileobj(_bucket(), _key(n), f)
+        os.replace(tmp, path)
+    finally: _quiet_remove(tmp)
+
+
 # ---------- temp copies for jobs (ffmpeg, whisper) ----------
 def _temp_dir() -> str:
     d = os.path.join(_media_dir(), ".s3tmp"); os.makedirs(d, exist_ok=True); return d

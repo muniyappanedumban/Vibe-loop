@@ -47,7 +47,7 @@ def limits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.post("/transfers")
 def create(b: TransferIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import transfer_limits as TL
-    from .routes_uploads import ALLOWED, ext_of, part_path, PART_DIR, CHUNK
+    from .routes_uploads import ALLOWED, ext_of, new_part, PART_DIR, CHUNK
     from .user_app import setting
     most = max(1, min(int(setting(db, "limits.transferMaxFiles", u) or 500), MAX_FILES))
     if len(b.files) > most: raise HTTPException(400, f"A transfer can hold up to {most} files")
@@ -67,7 +67,7 @@ def create(b: TransferIn, u: M.User = Depends(current_user), db: Session = Depen
     for f, sp in zip(b.files, paths):
         ext = ext_of(sp); kind, mime, _ = ALLOWED[ext]
         s = M.UploadSession(owner_id=u.id, filename=posixpath.basename(sp)[:200], ext=ext, mime=mime, kind=kind, size=f.size, sha256=(f.sha256 or "").lower() or None)
-        db.add(s); db.flush(); open(part_path(s.id), "wb").close()
+        db.add(s); db.flush(); new_part(s.id)
         files.append({"path": sp, "size": f.size, "sha256": (f.sha256 or "").lower() or None, "uploadId": s.id})
     db.add(M.KV(ns=NS, key=tid, value={"owner": u.id, "name": b.name.strip(), "files": files, "at": M.now_ms(), "cancelled": False}))
     audit(db, u.handle, "transfer.create", f"{tid} files={len(files)} bytes={sum(f.size for f in b.files)}"); db.commit()
