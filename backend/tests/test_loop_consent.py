@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from app import main, models as M, routes_loop_extras as X
 
+pytestmark = pytest.mark.usefixtures("dated")      # only known adults come into a Loop
 OWNER, FAN = "usr_riya", "m1"
 def do(S, who, f):
     with S() as db:
