@@ -21,9 +21,10 @@ FIN = perm("finance")
 from .routes_advertisers import month_range  # noqa: E402  (single source)
 
 def as_csv(rows: list[dict], name: str) -> Response:
+    from .csv_safe import cell
     buf = io.StringIO()
     if rows:
-        w = csv.DictWriter(buf, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
+        w = csv.DictWriter(buf, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows({k: cell(v) for k, v in r.items()} for r in rows)
     return Response(buf.getvalue(), media_type="text/csv", headers={"content-disposition": f'attachment; filename="{name}.csv"'})
 
 def iso(ms: int | None) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).isoformat(timespec="seconds") if ms else ""
