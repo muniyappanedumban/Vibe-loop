@@ -104,14 +104,14 @@ SETTINGS = {
         "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": I(-10**6, 10**6), "days": L(I(0, 6))})}))}),
     "storageTools": D({"warnBytes": N, "overrides": D(every=F("photos", "videos"))}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
-    "blinkStrangers": B, "search": D({"historyPaused": B}, closed={"historyPaused": True}),   # unreadable: no strangers' Blinks (blink_order), nothing is remembered (search_pause)
+    "blinkStrangers": B, "search": D({"historyPaused": B, "personalized": B}, closed={"historyPaused": True}),   # unreadable: no strangers' Blinks (blink_order), nothing is remembered (search_pause)
     "mediaPrefs": D({"autoplay": S}),   # /me/media-prefs: always | wifi | never
     "passport": D({"visibility": S}),   # R78 /me/passport: public | friends | private (competitions.py)
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
     "trustedDevices": L(S), "safeSearch": B, "allowDuets": B, "showSettingsSearch": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deleteMovedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
     "totpLastStep": N, "totpPending": S,
-    "search": D({"historyPaused": B, "personalized": B}), "savedSearches": L(ANY), "stories": D({"suggestions": B}),   # FSI-6/7 search prefs + saved searches · story suggestions (own routes)
+    "savedSearches": L(ANY), "stories": D({"suggestions": B}),   # FSI-6/7 search prefs + saved searches · story suggestions (own routes)
 }
 # Unreadable = still in force; the stored value is kept as it is. suspendedAt: the appeal window counts as not yet over.
 RESTRICTIONS = {"restrictedUntil": FAR, "suspendedAt": FAR, "deleteAt": FAR, "deleteRequestedAt": FAR, "deleteMovedAt": FAR, "deletedAt": FAR, "deletedBy": "unknown",
