@@ -110,13 +110,43 @@ def bundle_ready(d: dict, waiting: int, waited_ms: int) -> bool:
     n = d.get("atCount"); n = n if isinstance(n, int) else 0
     return waited_ms >= int(d.get("everyMin", 60)) * 60_000 or (n > 0 and waiting >= n)
 
+# R71: the daily bundle comes when this person usually reads (features.digestHour, OFF, and their own choice digest.usual). Kept: how often they marked
+# notifications as read in each of the 24 hours (UTC, so no place or time zone is needed). Switching it off deletes that.
+_B.setdefault("digestHour", False); HOURS, ENOUGH, HOUR = "read_hours", 5, 3_600_000
+
+def _may_count(db: Session, u: M.User) -> bool:
+    """Adults only: for a child it could count as following what they do."""
+    from .realtime import feature
+    from .adult import is_known_adult
+    return bool(feature(db, u, "digestHour")) and is_known_adult(u)
+
+def noted(db: Session, u: M.User) -> None:
+    """The person marked notifications as read. Caller commits."""
+    if not rules(u)["digest"].get("usual") or not _may_count(db, u): return
+    from .kvutil import kv_lock
+    r = kv_lock(db, HOURS, u.id); h = list((r.value or {}).get("h") or [0] * 24); h[time.gmtime().tm_hour] += 1
+    r.value = {"h": [x // 2 for x in h] if sum(h) > 60 else h}      # what they do now counts more than last year
+
+def usual_hour(h: list[int]) -> int | None: return max(range(24), key=lambda i: h[i] * 2 + h[i - 1] + h[(i + 1) % 24]) if sum(h) >= ENOUGH else None
+
+def daily_ready(hour: int, now_hour: int, waited_ms: int) -> bool:
+    """At their hour, though not twice within twelve hours; never later than a day and a half."""
+    return waited_ms >= 36 * HOUR or (now_hour == hour and waited_ms >= 12 * HOUR)
+
+def _hour_of(db: Session, u: M.User, d: dict) -> int | None:
+    if not d.get("usual") or d.get("everyMin") != 1440 or not _may_count(db, u): return None
+    r = db.get(M.KV, (HOURS, u.id)); return usual_hour((r.value or {}).get("h") or []) if r else None
+
 def _digest_ready(db: Session, u: M.User | None, v: dict, t: int) -> bool:
     from .realtime import feature
     from .routes_wellbeing import quiet_now
     if not u or not v.get("items"): return False
     d = digest_of(db, u)
     if d.get("atCount") and not feature(db, u, "pushBundles"): d = {**d, "atCount": 0}      # switched off since: by time only
-    return bundle_ready(d, len(v["items"]), t - int(v.get("since", t))) and not quiet_now(db, u)      # in quiet time it goes out afterwards, nothing is lost
+    waited = t - int(v.get("since", t)); full = d.get("atCount") and len(v["items"]) >= d["atCount"]
+    hour = None if full else _hour_of(db, u, d)
+    due = bundle_ready(d, len(v["items"]), waited) if hour is None else daily_ready(hour, time.gmtime(t / 1000).tm_hour, waited)
+    return due and not quiet_now(db, u)      # in quiet time it goes out afterwards, nothing is lost
 
 def digest_due(db: Session) -> int:
     from . import push
@@ -132,7 +162,7 @@ def digest_due(db: Session) -> int:
 
 @router.get("/me/notif-rules")
 def get_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {**rules(u), "options": {"sounds": SOUNDS, "vibrations": VIBES}}
+    return {**rules(u), "options": {"sounds": SOUNDS, "vibrations": VIBES, "usual": _may_count(db, u)}}
 
 @router.put("/me/notif-rules")
 def put_rules(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -176,7 +206,12 @@ def put_rules(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessio
         if at and "atCount" in d:
             from .realtime import feature
             if not feature(db, u, "pushBundles"): raise HTTPException(403, "Not enabled")
-        r["digest"] = {"on": bool(d.get("on", r["digest"].get("on"))), "everyMin": every, **({"atCount": at} if at else {})}
+        usual = d.get("usual", r["digest"].get("usual", False))
+        if type(usual) is not bool: raise HTTPException(400, "usual true|false")
+        if usual and "usual" in d:
+            if not _may_count(db, u): raise HTTPException(403, "Not enabled")
+        if not usual and (k := db.get(M.KV, (HOURS, u.id))): db.delete(k)
+        r["digest"] = {"on": bool(d.get("on", r["digest"].get("on"))), "everyMin": every, **({"atCount": at} if at else {}), **({"usual": True} if usual else {})}
     u.settings = {**(u.settings or {}), "notifRules": r}; db.commit(); return r
 
 @router.post("/me/notif-rules/item")

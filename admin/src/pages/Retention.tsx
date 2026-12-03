@@ -2,6 +2,7 @@
    GET/PUT /admin/retention/policy, POST /admin/retention/run, GET /admin/privacy/users/{uid}/export */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { PrivacyDue } from './CareCards';
 import { api, useApi } from '../api';
 
 type Policy = { readNoticesDays: number; searchHistoryDays: number; safetyAlertsDays?: number; securityLogsDays?: number; leadFormsDays?: number; tempGroupsDays?: number; cvAfterJobCloseDays?: number; meetingRecordsDays?: number;
@@ -39,6 +40,7 @@ export function Retention() {
       <Card title="Export a user's data (DSAR)">
         <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download JSON</button></div>
       </Card>
+      <PrivacyDue />
     </div>
   );
 }

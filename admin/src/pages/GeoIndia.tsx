@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { GeoReady } from './GeoReady';
 
 type Sum = { states: { code: string; name: string; kind: string; gstCode: string; districts: number; pincodes: number }[]; totals: { districts: number; pincodes: number; demoRows: number } };
 
@@ -20,6 +21,7 @@ export function GeoIndia() {
           <table><thead><tr><th>State / UT</th><th>Code</th><th>GST</th><th>Districts</th><th>PIN codes</th></tr></thead>
             <tbody>{sum.data.states.map(s => <tr key={s.code}><td>{s.name} {s.kind === 'ut' ? <Pill tone="amber">UT</Pill> : null}</td><td>{s.code}</td><td>{s.gstCode}</td><td>{s.districts}</td><td>{s.pincodes}</td></tr>)}</tbody></table>)}
       </Card>
+      {sum.data ? <GeoReady codes={sum.data.states.map(s => s.code)} /> : null}
       <Card title="Import CSV">
         <p className="muted small">{kind === 'districts' ? 'state_code,name' : 'pin,state_code,district,office'} — existing rows are updated; one bad row and nothing is imported.</p>
         <div className="row">{(['pincodes', 'districts'] as const).map(k => <button key={k} className={'btn sm ' + (kind === k ? 'prism' : 'ghost')} onClick={() => setKind(k)}>{k}</button>)}</div>

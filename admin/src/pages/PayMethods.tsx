@@ -2,6 +2,7 @@
    GET/PUT /admin/money/methods (finance perm; audited). New orders only; the app reads payments.methods from /app-config. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { StoreRules } from './CareCards';
 import { api, useApi } from '../api';
 
 type Methods = { upi: { enabled: boolean; intent: boolean; collect: boolean; qr: boolean; maxPerTxn: number }; card: boolean; netbanking: boolean; wallet: boolean; minOrder: number; unreadable?: boolean };
@@ -34,6 +35,7 @@ export function PayMethods() {
         <div className="row mt"><button className="btn sm prism" disabled={busy} aria-busy={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
         <p className="muted small">Hosted payment pages choose the UPI flow themselves; the intent/collect/QR switches steer the app and the sandbox checkout.</p>
       </Card>
+      <StoreRules />
     </div>
   );
 }

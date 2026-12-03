@@ -79,6 +79,9 @@ META["vaultTap"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
 META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses"])
 META["resumeScreen"] = ("core", "vibeloop4", "normal", [])
 META["callScreenShare"] = ("hush", "vibeloop4", "normal", ["callsV2"])
+META["nearCopies"] = ("core", "vibeloop7", "normal", [])     # R71 near_copies.py
+META["digestHour"] = ("glow", "vibeloop7", "normal", [])     # R71 notif_rules.py: the daily bundle at their usual reading time
+META["joinAlerts"] = ("hush", "vibeloop7", "normal", [])     # R71 join_alerts.py
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])

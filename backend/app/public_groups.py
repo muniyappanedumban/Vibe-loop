@@ -88,12 +88,13 @@ def join(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     from .routes_groups import may_join
     if not may_join(db, c, u.id): raise HTTPException(404, "Group not found")
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
+    from .join_alerts import came
     if g.get("approval"):
         full = {**((c.state or {}).get("_g") or {}), **g}; reqs = [r for r in full.get("requests") or [] if r.get("uid") != u.id]
-        full["requests"] = [*reqs, {"uid": u.id, "at": M.now_ms()}][-500:]; save(c, full); db.commit()
+        full["requests"] = [*reqs, {"uid": u.id, "at": M.now_ms()}][-500:]; save(c, full); came(db, c, u); db.commit()
         return {"requested": True}
     st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {}; c.state = st; c.members = [*c.members, u.id]
-    changed(db, c, u, f"{u.name} joined"); return out(db, c, u)
+    came(db, c, u); changed(db, c, u, f"{u.name} joined"); return out(db, c, u)
 
 
 class BanIn(BaseModel): reason: str = Field(default="", max_length=200)

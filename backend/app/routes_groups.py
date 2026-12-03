@@ -348,6 +348,7 @@ def _admit(db: Session, u: M.User, cid: str) -> dict:
     if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(403, "You can't join this group")
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
     st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {}; c.state = st; c.members = [*c.members, u.id]
+    from .join_alerts import came; came(db, c, u)
     add_message(db, c, u, "system", f"{u.name} joined with a code")
     db.flush()
     from .realtime import publish

@@ -184,6 +184,7 @@ def _use_group(db: Session, x: QrToken, u: M.User, b: UseIn) -> dict:
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
     _count_use(db, x)
     tgt = {"kind": "group", "id": c.id, "name": c.title}
+    from .join_alerts import came; came(db, c, u)
     if x.kind == "join":
         st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {}; c.state = st; c.members = [*c.members, u.id]
         audit(db, u.handle, "qr.join", f"{x.id} group:{c.id}"); changed(db, c, u, f"{u.name} joined with a QR code")
