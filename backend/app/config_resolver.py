@@ -164,6 +164,7 @@ BASE["features"].update({"quietDays": False, "pushBundles": False})  # audit E/0
 BASE["features"].setdefault("meetingPages", False)  # setting up meetings and interviews in the app, and a page per meeting
 BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
 BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
+BASE.setdefault("limits", {}).update({"businessPlanSeats": 5, "businessPlanUpdates": 5, "accountsPerPhone": 5}); BASE["features"].setdefault("phoneAccounts", False); BASE["features"].setdefault("businessPlans", False); BASE["features"].setdefault("businessPage", False)  # R153 business profile (business_page.py)
 BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
 BASE["features"].setdefault("viewOnceMark", False)  # the viewer's own name, faint across view-once photos and videos
 BASE["features"].setdefault("callRelay", False)  # people may hide their network address in calls (needs a TURN relay)

@@ -268,5 +268,6 @@ def lookup(b: NumberIn, a: M.User = Depends(perm("support.write")), db: Session 
     tag = (bidx("phone", b.mobile) or "")[:16]
     audit(db, a.handle, "access.lookup", f"mobile #{tag}"); db.commit()      # traceable without keeping the number
     if not u: return {"found": False}
-    return {"found": True, "userId": u.id, "handle": u.handle, "phoneVerified": bool(getattr(u, "phone_verified", False)),
+    from .phone_accounts import others
+    return {"found": True, "userId": u.id, "handle": u.handle, "phoneVerified": bool(getattr(u, "phone_verified", False)), "accounts": 1 + len(others(db, u)),
             "note": "A mobile number is not proof of identity; check the account's own verification."}

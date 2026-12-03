@@ -160,19 +160,20 @@ function SubHistory() {
 
 // R67 no duplicates: the plan itself (see, cancel, resume, change) lives on one screen, My plan (MyPlan.tsx, vibeloop5 7d679c7f).
 
-export function BackstagePass({ navigation }: any) {
+export function BackstagePass({ navigation, route }: any) {
+  const forBiz = route?.params?.type === 'business';
   const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => {
     if (!online()) { setErr('Sign in to see Backstage Pass plans.'); setLoading(false); return; }
     setErr(null); setLoading(true);
-    call<Plan[]>('GET', '/money/plans').then(setPlans).catch(e => setErr(e.message)).finally(() => setLoading(false)); call('GET', '/money/me').then(setMe).catch(() => {});
+    call<Plan[]>('GET', forBiz ? '/money/plans?type=business' : '/money/plans').then(setPlans).catch(e => setErr(e.message)).finally(() => setLoading(false)); call('GET', '/money/me').then(setMe).catch(() => {});
   };
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.subscription', 'Backstage Pass')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.subscription', 'Backstage Pass')} sub={$t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
+      <Header title={forBiz ? $t("app.screens.BusinessPage.plans", "Business plans") : tr('name.subscription', 'Backstage Pass')} sub={forBiz ? $t("app.screens.BusinessPage.plans_sub", "Optional. You can have one plan at a time, for you or your business.") : $t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
       <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
       <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}

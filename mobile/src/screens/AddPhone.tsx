@@ -12,7 +12,7 @@ export function AddPhone({ navigation, route }: any) {
   const required = !!route?.params?.required; const fromLogin = !!route?.params?.fromLogin;
   const [cur, setCur] = useState<{ phone: string | null; phoneVerified: boolean } | null>(null);
   const [phone, setPhone] = useState(''); const [ticket, setTicket] = useState<any>(null); const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const { toast, show } = useToast();
+  const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const [waiting, setWaiting] = useState(false); const { toast, show } = useToast();
   useEffect(() => { call<any>('GET', '/me/contact').then(setCur).catch(() => setCur({ phone: null, phoneVerified: false })); }, []);
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const send = async () => {
@@ -22,13 +22,14 @@ export function AddPhone({ navigation, route }: any) {
   };
   const confirm = async (c = code) => {
     if (c.length !== 6) return; setBusy(true);
-    try { const r = await call<any>('POST', '/me/phone/confirm', { code: c }); setCur({ phone: r.phone, phoneVerified: true }); setTicket(null); show('Phone verified'); if (fromLogin) setTimeout(() => navigation.goBack(), 600); }
+    try { const r = await call<any>('POST', '/me/phone/confirm', { code: c }); setTicket(null); if (r.waiting) { setWaiting(true); return; } setCur({ phone: r.phone, phoneVerified: true }); show('Phone verified'); if (fromLogin) setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
   };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={cur?.phoneVerified ? 'Phone number' : 'Add your phone'} sub={required ? 'Needed to keep using VibeLoop' : 'Sign in by SMS and recover your account more easily'} />
       {cur?.phoneVerified ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{cur.phone}</Text><Text style={T.small}>{$t("app.screens.AddPhone.verified_to_change_it_enter_a_new_number", "Verified. To change it, enter a new number below — we'll text a code to the new number.")}</Text></Card> : null}
+      {waiting ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t("app.screens.AddPhone.request_sent", "Request sent")}</Text><Text style={T.small}>{$t("app.screens.AddPhone.number_in_use", "Another account uses this number. If its owner says yes, you can sign in with it too. We'll tell you in your notifications.")}</Text></Card> : null}
       {!ticket ? (<>
         <PhoneField value={phone} onChange={setPhone} label={cur?.phoneVerified ? 'New mobile number' : 'Mobile number'} autoFocus />
         <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : 'Send code by SMS'} icon="send" disabled={busy || wait > 0 || !validPhone(phone)} onPress={send} />

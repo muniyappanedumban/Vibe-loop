@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Tag, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Tag, Segmented, useToast } from '../components/UI';
+import { usePages } from '../lib/businessPages';
+import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
@@ -29,12 +31,14 @@ export function UpdateCard({ u, onCompany }: { u: Upd; onCompany?: (id: string) 
 /** "Near you": updates from verified businesses in your state. */
 export function LocalBuzz({ navigation }: any) {
   const [d, setD] = useState<{ needsRegion: boolean; state?: string; items: Upd[] } | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { call<any>('GET', '/local/business-updates').then(setD).catch(e => setErr(off(e))); }, []);
+  const pages = usePages(); const [tab, setTab] = useState<'near' | 'following'>('near');
+  useEffect(() => { let live = true; setD(null); setErr(null); call<any>('GET', `/local/business-updates${tab === 'following' ? '?following=true' : ''}`).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(off(e)); }); return () => { live = false; }; }, [tab]);
   return (<View style={{ flex: 1 }}><Screen>
     <Header title="Local business" sub={d?.state ? `Updates from verified businesses in ${d.state}` : 'Updates from verified businesses near you'} />
+    {pages ? <Segmented options={[{ key: 'near', label: $t('app.screens.BusinessPage.near_you', 'Near you') }, { key: 'following', label: $t('app.screens.BusinessPage.following', 'Following') }]} value={tab} onChange={setTab} style={{ marginBottom: 8 }} /> : null}
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : d?.needsRegion ? <Card><Text style={T.body}>Add your state to see businesses near you.</Text>
       <Btn small title="Set my state" onPress={() => navigation.navigate('EditProfile')} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card>
-    : d ? (d.items.length ? d.items.map(u => <UpdateCard key={u.id} u={u} onCompany={id => navigation.navigate('CompanyPage', { id })} />) : <Text style={T.small}>No updates near you yet.</Text>) : null}
+    : d ? (d.items.length ? d.items.map(u => <UpdateCard key={u.id} u={u} onCompany={id => navigation.navigate('CompanyPage', { id })} />) : <Text style={T.small}>{tab === 'following' ? $t('app.screens.BusinessPage.no_followed', 'No updates from businesses you follow yet.') : 'No updates near you yet.'}</Text>) : null}
   </Screen></View>);
 }
 

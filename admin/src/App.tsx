@@ -1928,7 +1928,7 @@ function DashConfig() {
 
 /* ===================== Money & growth (v3) ===================== */
 type MoneySettings = { money: boolean; subscriptions: boolean; store: boolean; tips: boolean; ads: boolean; platformFees: boolean; feePercent: number; minPayout: number; currency: string };
-type PlanRow = { id?: string; name: string; perks: string[]; period: 'month' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
+type PlanRow = { features?: string[]; id?: string; name: string; perks: string[]; period: 'month' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
 type CountryPricing = Record<string, { currency: string; symbol: string }>;
 type AdRow = { id?: string; title: string; body: string; cta: string; url: string; sponsor: string; places: string[]; active: boolean; demo?: boolean; impressions?: number };
 type AdSlabs = Record<string, { enabled: boolean; places: string[]; frequency: number }>;
@@ -2000,6 +2000,15 @@ function MoneyPage() {
   }}</Gate>;
 }
 
+/** R153: a plan for businesses. What it raises is set in Limits (businessPlanSeats, businessPlanUpdates). */
+function PlanForBusiness({ p, set }: { p: PlanRow; set: (f: string[]) => void }) {
+  const m = useApi<{ type: string }>(`/admin/money/plans/${encodeURIComponent(p.id!)}/meta`); const { run, busy } = useAct(); const f = p.features ?? [];
+  if (!m.data) return null;
+  const biz = m.data.type === 'business';
+  return <div className="row small"><label className="row"><input type="checkbox" checked={biz} disabled={busy} onChange={() => run(() => api(`/admin/money/plans/${encodeURIComponent(p.id!)}/meta`, { method: 'PUT', body: { ...m.data, type: biz ? 'individual' : 'business' } }), biz ? 'An ordinary plan again' : 'This plan is for businesses', m.reload)} />For businesses</label>
+    {biz ? [['business_team', 'More people in the team'], ['business_updates', 'More updates a day']].map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={f.includes(k)} onChange={() => set(f.includes(k) ? f.filter(x => x !== k) : [...f, k])} />{l}</label>) : null}</div>;
+}
+
 function PlansPage() {
   const pl = useApi<PlanRow[]>('/admin/money/plans');
   const cp = useApi<CountryPricing>('/admin/money/country-pricing');
@@ -2018,6 +2027,7 @@ function PlansPage() {
           <select aria-label="Period" value={p.period} onChange={e => set(i, { period: e.target.value as 'month' | 'year' })}><option value="month">per month</option><option value="year">per year</option></select>
           <Toggle label="Active" on={p.active} onClick={() => set(i, { active: !p.active })} /><span className="muted small">{p.active ? 'active' : 'inactive'}</span>
           <button className="iconbtn sm" aria-label="Remove plan" onClick={() => setD(d.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button></div>
+        {p.id ? <PlanForBusiness p={p} set={f => set(i, { features: f })} /> : null}
         <label className="lbl">Perks</label><Chips items={p.perks} set={v => set(i, { perks: v })} ph="Add a perk" />
         <label className="lbl">Prices by country</label>
         <div className="row">{cs.map(([c, v]) => <label key={c} className="row small"><b className="mono">{c}</b><span className="muted">{v.symbol}</span>

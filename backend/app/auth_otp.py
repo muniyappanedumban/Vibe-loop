@@ -163,7 +163,9 @@ def login_extras(db: Session, u: M.User) -> dict:
     from .user_app import setting
     try: req = bool(setting(db, "auth.requirePhone"))
     except Exception: req = False
-    return {"needsPhone": not u.phone_verified, "requirePhone": req and not u.phone_verified, "phone": mask_phone(u.phone) if u.phone_verified else None}
+    from .phone_accounts import has_mobile
+    has = has_mobile(db, u)
+    return {"needsPhone": not has, "requirePhone": req and not has, "phone": mask_phone(u.phone) if u.phone_verified else None}
 
 
 # ---------- sign-up: verify both ----------
@@ -231,9 +233,10 @@ def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user)
     Whoever holds the unlocked phone may still get a code on it: that's why the person is told of every new number (confirm)."""
     p = normalize_phone(b.phone)
     if not p: raise HTTPException(400, "Enter a valid mobile number")
+    from . import phone_accounts as PA
     if p == u.phone and u.phone_verified: raise HTTPException(400, "That's already your verified number")
     enforce("otp_request", "phone:" + u.id)      # before anybody's number is looked up: the answer below says whether it has an account
-    if not free_phone_from_pending(db, p, u.id, take=False): raise HTTPException(409, "This number is already used by another account")      # taken only when its code comes back (confirm)
+    if not free_phone_from_pending(db, p, u.id, take=False) and not PA.on(db): raise HTTPException(409, PA.TAKEN)      # shared numbers on: the same answer whoever holds it. Taken only when its code comes back (confirm)
     if (wait := resend_wait(db, u, "change_phone", "sms")) > 0: raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
     return issue(db, u, channel="sms", purpose="change_phone", target=p, identifier=p, ip=client_ip(req))
 
@@ -243,8 +246,11 @@ class PhoneConfirmIn(BaseModel): code: str = Field(min_length=6, max_length=6)
 def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # the person first, then the code: as an email change and an erasure take them
     r = check(db, u, purpose="change_phone", channel="sms", code=b.code, ip=client_ip(req))
-    if not r.target or not free_phone_from_pending(db, r.target, u.id): raise HTTPException(409, "This number is already used by another account")
-    old = u.phone if u.phone_verified else None; u.phone, u.phone_verified = r.target, True
+    from . import phone_accounts as PA
+    if not r.target or not free_phone_from_pending(db, r.target, u.id):
+        if r.target and PA.on(db): return PA.ask(db, u, r.target, client_ip(req))
+        raise HTTPException(409, PA.TAKEN)
+    old = u.phone if u.phone_verified else None; u.phone, u.phone_verified = r.target, True; PA.moved(db, u)
     from .routes_security import event
     event(db, u, "phone_changed" if old else "phone_added", mask_phone(r.target), client_ip(req))
     if old and old != r.target:

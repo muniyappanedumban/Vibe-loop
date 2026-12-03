@@ -1,7 +1,7 @@
 """Shared helpers for the v2 identity + chat modules."""
 import re
 from fastapi import HTTPException
-from sqlalchemy import select, or_, and_
+from sqlalchemy import select, or_, and_, text
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -22,6 +22,8 @@ def handle_problem(db: Session, raw: str, for_user: M.User | None = None) -> tup
     """Validate a handle for registration/change. Returns (status, message) or None if OK."""
     h = bare_handle(raw)
     if not HANDLE_RE.match(h): return 400, "@ID must be 3–20 characters: a–z, 0–9, dot or underscore"
+    if db.get_bind().dialect.name == "postgresql": db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": "handle:" + h})      # two asking for one @ID at once: the second looks after the first is done
+    if db.get(M.KV, ("biz_handle", h), populate_existing=True): return 409, "That @ID is taken"      # a business's page (business_page.py)
     kv = db.get(M.KV, ("reserved", h))
     if h in RESERVED or (kv and (kv.value or {}).get("on", True)): return 409, "That @ID is reserved"
     if db.scalar(select(M.User.id).where(M.User.handle == "@" + h)): return 409, TAKEN

@@ -248,13 +248,16 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
 
 # ---------- app endpoints ----------
 @router.get("/money/plans")
-def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions"); c = country_of(u)
     from .plan_extras import offered, meta as _meta
     ps = list(db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)))  # noqa: E712
     ms = {p.id: _meta(db, p.id) for p in ps}                                                  # one read of each plan's extras
     out = [plan_json(db, p, c, u, ms[p.id]) for p in ps if offered(db, u, p.id, ms[p.id])]   # where-am-I is asked once per request
-    return [x for x in out if not module or x["module"] in (module, "both")]
+    from .business_plans import listed
+    from .routes_subs import current_sub
+    mine = s.plan_id if (s := current_sub(db, u.id)) else None
+    return [x for x in out if (not module or x["module"] in (module, "both")) and listed(db, u, type, x, mine)]
 
 @router.get("/money/fee-quote")
 def quote(kind: Literal["tip", "product", "membership", "gift"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),

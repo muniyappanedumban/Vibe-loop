@@ -267,6 +267,7 @@ def strip(db: Session, u: M.User, *, words: str = "out", tell: bool = False) -> 
     for ns in ("email_change", "email_own", "totpUsed", LATE):
         if k := db.get(M.KV, (ns, u.id)): db.delete(k)
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete(); end(db, u.id, tell=tell, words=words)
+    from .phone_accounts import stripped; stripped(db, u)
 
 def proved(db: Session, u: M.User, ip: str = "") -> None:
     """The address was proved just now. If it never was before and somebody had already put a password on the account (POST /auth/signup), that wasn't the owner's doing as far as we can

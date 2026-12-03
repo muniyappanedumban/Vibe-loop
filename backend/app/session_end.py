@@ -33,6 +33,8 @@ def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None =
     if ids:
         from .duress import forget_session
         for i in ids: forget_session(db, i)       # a decoy mark ends with its session
+    from .phone_accounts import forget_keys
+    forget_keys(db, uid, sids, keep)      # a phone that was signed out isn't a known phone
     drop_tokens(db, uid, None if sids is None and not keep else ids, tell, by, words)
     return ids
 

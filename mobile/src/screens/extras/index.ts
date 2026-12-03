@@ -18,6 +18,8 @@ export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
 import { AddPhone } from '../AddPhone';
 Object.assign(ADDON_SCREENS, { AddPhone });
+import { PhoneAccounts } from '../PhoneAccounts';
+Object.assign(ADDON_SCREENS, { PhoneAccounts });
 
 // device sign-in (Security → Sign in another device; notices route to DeviceApprovals)
 import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
@@ -84,6 +86,9 @@ ADDON_ENTRIES.push({ route: 'ProHome', title: 'Vibe Work', sub: 'Professional pr
 import { LocalBuzz, OrgUpdates } from '../BusinessBuzz';
 Object.assign(ADDON_SCREENS, { LocalBuzz, OrgUpdates });
 ADDON_ENTRIES.push({ route: 'LocalBuzz', title: 'Local business', sub: 'News, offers and events from verified businesses near you', icon: 'shop', module: 'glow', flag: 'glow.businessBuzz' });
+// R153 business profile (business_page.py)
+import { BusinessHome, BusinessPageEdit } from '../BusinessPage';
+Object.assign(ADDON_SCREENS, { BusinessHome, BusinessPageEdit });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });

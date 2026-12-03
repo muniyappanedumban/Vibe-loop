@@ -181,12 +181,21 @@ def _openness_changed(o: M.User) -> bool:
     return False
 
 
+def _on_business_page(db: Session, f: M.MediaFile) -> bool:
+    """A business's logo and cover are for everybody, also when whoever uploaded them has a private account."""
+    u = db.get(M.User, f.owner_id); s = (u.settings or {}) if u else {}
+    if u is None or u.suspended or s.get("deletedAt") or s.get("deleteAt"): return False
+    refs = db.scalars(select(M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id, M.MediaUse.place == "biz_prof").limit(5)).all()
+    return any(((r := db.get(M.KV, ("biz_prof", oid))) is not None and (r.value or {}).get("live")) for oid in refs)
+
+
 def is_open(db: Session, f: M.MediaFile) -> bool:
     """May anybody open this public file? Piece one's rule for files never used in a post or Blink (scope NULL, no uses). Else only when its scope is everyone AND
     its owner is still open (a stale scope never widens). Old posts and Blinks get their uses from backfill (python -m app.media_scope), run before release."""
     if f.scope is None:
         if db.scalar(select(M.MediaUse.media_id).where(M.MediaUse.media_id == f.id).limit(1)) is None: return True
         recompute(db, [f.id]); db.flush()
+    if f.scope == EVERYONE and _on_business_page(db, f): return True
     if f.scope != EVERYONE or not _owner_open(db.get(M.User, f.owner_id)): return False
     uses = db.execute(select(M.MediaUse.place, M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id, M.MediaUse.audience == EVERYONE).limit(50)).all()
     if uses and all(p == "spark" for p, _ in uses) and all(_ended(db.get(M.Spark, r)) for _, r in uses) and not _used_elsewhere(db, f.id): return False      # its Blinks ended

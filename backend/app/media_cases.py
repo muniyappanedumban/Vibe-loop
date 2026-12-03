@@ -89,6 +89,7 @@ def _staff(kind: str, ok):
 def _org_ok(db: Session, oid: str, f: M.MediaFile, name: str) -> bool:
     from . import models_ads as A
     adv, k = db.get(A.Advertiser, oid), db.get(M.KV, ("org", oid)); v = k.value if k and isinstance(k.value, dict) else {}
+    if __import__("app.business_page", fromlist=["taken_file"]).taken_file(db, oid, name): return True      # a page staff took down: kept for the appeal
     return adv is not None and f.owner_id == adv.owner_id and _proof(v.get("verification"), name)
 
 
