@@ -40,6 +40,7 @@ PUBLIC = {
     "GET /brands/{bid}",
     "GET /brands/{bid}/drops",
     "GET /catalog10k/public",
+    "GET /errors/catalog",
     "GET /f/{code}",
     "GET /geo/pin/{pin}",
     "GET /geo/states",
