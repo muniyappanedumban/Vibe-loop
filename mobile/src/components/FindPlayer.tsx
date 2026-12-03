@@ -13,8 +13,8 @@ type Ans = { status: 'none' | 'waiting' | 'matched'; game?: { id: string } };
 export function FindPlayer({ game, navigation }: { game: string; navigation: any }) {
   const on = useConfig(s => (s.cfg.features as any).gameMatch === true && (s.cfg.features as any)[`game_${game}`] === true) && online(); const path = `/games/match/${game}`;
   const [wait, setWait] = useState(false); const [old, setOld] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null); const waiting = useRef(false); waiting.current = wait; const here = useRef(true);
-  const open = (id: string) => { waiting.current = false; setWait(false); setMsg(null); (navigation.push ?? navigation.navigate)(PHONE_SCREEN[game], { gameId: id }); };   // its own screen: this one may hold a game against the computer
   const stop = () => { if (waiting.current) { waiting.current = false; setWait(false); call('DELETE', path).catch(() => {}); } };
+  const open = (id: string) => { stop(); setMsg(null); (navigation.push ?? navigation.navigate)(PHONE_SCREEN[game], { gameId: id }); };   // its own screen: this one may hold a game against the computer
   const look = () => { const who = scope(); return call<Ans>('GET', path).then(r => { if (same(who)) setOld(r.game?.id ?? null); return same(who) ? r : null; }); };
   useEffect(() => { if (!on) return; here.current = true; look().catch(() => {}); const back = navigation.addListener('focus', () => { here.current = true; look().catch(() => {}); }), away = navigation.addListener('blur', () => { here.current = false; stop(); }); return () => { here.current = false; back(); away(); stop(); }; }, [on, game]);   // nobody is paired while they are somewhere else
   useEffect(() => {

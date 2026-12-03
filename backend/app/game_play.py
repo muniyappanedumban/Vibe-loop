@@ -113,9 +113,13 @@ def _match_on(db: Session, u: M.User):
 
 @router.get("/games/match/{game}")
 def matched(game: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .v2common import blocked_between
+    from .leaving import gone_for
     G._on(db, u); G._game_on(db, u, game); _match_on(db, u)
     f = db.get(M.KV, (FOUND, f"{u.id}:{game}")); g = db.get(M.GameSession, f.value["gid"]) if f else None
-    if g and g.game == game and g.status == "open" and g.expires_at > M.now_ms() and u.id in (g.players or []): return {"status": "matched", "game": G.game_json(g, u)}
+    if g and g.game == game and g.status == "open" and g.expires_at > M.now_ms() and u.id in (g.players or []) \
+       and not any(blocked_between(db, u.id, p) or gone_for(u, db.get(M.User, p)) for p in G.humans(g) if p != u.id):   # as in join: never offered across a block, nor with somebody gone
+        return {"status": "matched", "game": G.game_json(g, u)}
     w = db.get(M.KV, (QNS, u.id)); v = (w.value or {}) if w else {}
     return {"status": "waiting" if v.get("game") == game and M.now_ms() - int(v.get("at", 0)) <= WAIT_MS else "none"}
 

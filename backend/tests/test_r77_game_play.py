@@ -84,6 +84,23 @@ def test_play_again_needs_both(client, riya, monkeypatch):
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([g["id"], n["id"]])).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
 
 
+def test_searching_again_after_nobody_came_and_no_game_offered_across_a_block(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
+    find = lambda h: client.post("/games/match", headers=h, json={"game": "football"}).json(); ask = lambda h: client.get("/games/match/football", headers=h).json()
+    find(riya)
+    with SessionLocal() as db: db.get(M.KV, (P.QNS, "usr_riya")).value = {"game": "football", "at": M.now_ms() - P.WAIT_MS - 1000}; db.commit()
+    assert ask(riya) == {"status": "none"}
+    assert find(riya)["status"] == "waiting" and ask(riya) == {"status": "waiting"}                       # the old wait is renewed, so others see this person again
+    g = find(two)["game"]; assert ask(riya)["game"]["id"] == g["id"]; other = next(p for p in g["players"] if p != "usr_riya")
+    with SessionLocal() as db: db.merge(M.Edge(user_id=other, kind="block", target="usr_riya")); db.commit()
+    try: assert ask(riya) == {"status": "none"} == ask(two)
+    finally:
+        with SessionLocal() as db:
+            db.query(M.Edge).filter(M.Edge.user_id == other, M.Edge.kind == "block", M.Edge.target == "usr_riya").delete()
+            db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
+
+
 def test_an_unanswered_rematch_never_blocks_a_new_search(client, riya, monkeypatch):
     from tests.conftest import login
     _on(monkeypatch, "football"); _adults(monkeypatch); two, third = login(client, "u2@demo.vibeloop.app"), login(client, "u3@demo.vibeloop.app")
