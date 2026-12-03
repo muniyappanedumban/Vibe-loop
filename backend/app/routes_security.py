@@ -290,11 +290,19 @@ def admin_user_security(uid: str, a: M.User = Depends(STAFF), db: Session = Depe
     return {"twoFactor": bool(u.totp_secret), "sessions": [session_json(s, None) for s in ses],
             "events": [{"at": e.at, "kind": e.kind, "detail": e.detail, "ip": e.ip} for e in ev]}
 
+def _may_touch(a: M.User, u: M.User) -> None:
+    """As on the Users page: other staff, and the owner, only by the owner."""
+    from .perms import STAFF_ROLES
+    if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
+
 @router.post("/admin/users/{uid}/2fa-reset")
 def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Support path for a user who lost both their authenticator and recovery codes (after identity checks offline)."""
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
+    _may_touch(a, u)
+    if u.id == a.id: raise HTTPException(403, "Turn off your own two-factor sign-in in Settings, with a code")
+    if u.role == "owner": raise HTTPException(403, "An owner's two-factor sign-in is never reset here")
     clear_second_factor(db, u); u.token_version = (u.token_version or 0) + 1
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == uid).delete()
     from .session_end import drop_tokens; drop_tokens(db, uid, tell=True, words="2fa_reset_by_staff")   # every token of this person has just ended
@@ -305,6 +313,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
 def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
+    _may_touch(a, u)
     from .session_end import end; end(db, uid)
     u.token_version = (u.token_version or 0) + 1
     event(db, u, "sessions_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.sessions_revoke", uid); db.commit()
