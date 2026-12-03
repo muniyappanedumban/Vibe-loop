@@ -247,7 +247,7 @@ def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Sessio
     for f in top:
         inv[f["userId"]] = until
         db.add(M.Notice(user_id=f["userId"], kind="system", title=f"{u.name or u.handle} invited you to a supporters-only Loop",
-                        body=lp.title[:120], route="LoopDetail", params={"loop": lp.id, "supporterInvite": True}))
+                        body=lp.title[:120], route="LoopDetail", params={"id": lp.id, "supporterInvite": True}))
     _put(db, f"loopinv:{lid}", inv); audit(db, u.id, "loop.invite_top", f"{lp.id} n={len(top)}"); db.commit()
     return {"invited": len(top), "pending": len(inv), "expiresAt": until}
 

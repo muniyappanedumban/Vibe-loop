@@ -85,9 +85,9 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
         if c is not None and PCx.no_preview(db, u, c): return "nopreview"
         return True if n["previews"] else "nopreview"
     if kind == "screenshot" and not n["messages"]: return False
-    if kind in ("call", "call_invite") and not n["calls"]: return False
+    if kind in ("call", "call_invite", "group_call") and not n["calls"]: return False
     if kind == "mood" and not n["moods"]: return False
-    return True
+    return "private" if not n["senders"] and kind in HUSH_NAMED else True      # no name on the lock screen, also not who calls or pings
 
 def queue_notice(uid: str, n: dict):
     """Called after commit for every new Notice — decides in the worker whether it becomes a push."""
@@ -156,9 +156,15 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
 def _addon(actor: str, uid: str, *a):
     from .v2common import blocked_between
     db = SessionLocal()
-    try: blocked = blocked_between(db, actor, uid)
+    try: blocked = blocked_between(db, actor, uid) or not (len(a) > 4 and a[4]) and _muted(db, uid, a[3])
     finally: db.close()
     if not blocked: _send(uid, *a, by=actor)
+
+def _muted(db: Session, uid: str, data: dict) -> bool:
+    """What somebody starts in a chat (a poll, a plan, a list) is as quiet as their messages there. What is by itself (push_always) and calls still come."""
+    p = (data or {}).get("params"); c = db.get(M.Conv, str(p["convId"])) if isinstance(p, dict) and p.get("convId") else None
+    from .routes_chat import is_muted, my_state
+    return c is not None and is_muted(my_state(c, uid))
 
 SECURITY_PER_HOUR = 5
 def _security(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False):
@@ -268,7 +274,7 @@ _EMAIL = _re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
 _ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
 DATA_KEEP = {"kind", "route", "params", "sound", "vibration", "noticeId", "category"}
-PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent"}
+PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent", "media", "ring"}   # media, ring: a group call rings first, and as the voice or video call it is
 
 
 def _scrub(t: str) -> str:
@@ -291,8 +297,8 @@ def minimise(module: str | None, kind: str, title: str, body: str, data: dict | 
     p = d.get("params") if isinstance(d.get("params"), dict) else {}
     keep = {k: v for k, v in p.items() if k in PARAMS_KEEP and (isinstance(v, (bool, int)) or (isinstance(v, str) and _ID.match(v)))}
     if keep: out["params"] = keep
-    if module not in (None, "social") and kind not in ALWAYS:      # the title is what the person chose to show (hush_gate: sender or 'VibeLoop'), never the words
-        return (_scrub(title)[:100] if kind in HUSH_NAMED else "VibeLoop") or "Hush", ("You have a reminder" if kind == "reminder" else "Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
+    if (module not in (None, "social") or CATEGORY.get(kind) == "calls") and kind not in ALWAYS:      # the title is what the person chose to show (hush_gate: sender or 'VibeLoop'), never the words
+        return (_scrub(title)[:100] if kind in HUSH_NAMED else "VibeLoop") or "Hush", ("You have a reminder" if kind == "reminder" else "Missed call" if kind == "call" else "Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
     if kind == "digest" and not preview: return _scrub(title)[:100], "Open VibeLoop to see them", out      # the title is a count
     if kind in ALWAYS or preview: return _scrub(title)[:100], _scrub(body)[:180], out
     return "VibeLoop", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on

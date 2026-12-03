@@ -84,7 +84,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent})
         if not hub.online(to.id) and not silent:
             from . import push
-            push.queue(to.id, "call_invite", f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "callId": cid, "route": "Call"})
+            push.queue(to.id, "call_invite", f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
         return {"type": "call.ringing", "callId": cid}
     c = db.get(M.Call, str(msg.get("callId", ""))[:40])
     if not c or u.id not in (c.caller_id, c.callee_id): return err("not_found", "Call not found", t)
@@ -98,6 +98,13 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     if t == "call.ice":
         if c.status not in ("ringing", "answered"): return None   # late candidates after a hang-up are normal; just don't relay them
         publish([peer], {"type": "call.ice", "callId": c.id, "candidate": msg.get("candidate")}); db.commit(); return None
+    if t in ("call.wake", "call.again"):
+        # Opened from the notification, so this phone never got the ring: it asks, and the caller's phone sends the same offer once more. Nothing of it is kept here.
+        if c.status != "ringing" or u.id != (c.callee_id if t == "call.wake" else c.caller_id): return err("bad_state", f"Call is {c.status}", t)
+        if t == "call.wake": publish([peer], {"type": t, "callId": c.id}); db.commit(); return None
+        sdp = msg.get("sdp")
+        if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
+        publish([peer], {"type": "call.invite", "callId": c.id, "from": user_json(u), "media": c.media, "sdp": sdp, "silent": silenced(db, u, db.get(M.User, peer))}); db.commit(); return None
     if t == "call.answer":
         if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
         n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == "ringing").values(status="answered", answered_at=M.now_ms())

@@ -31,6 +31,20 @@ def test_reoffer_reanswer_and_state(client, riya, admin):
         rws.send_json({"type": "call.state", "callId": "call_v2b", "state": {"reconnecting": True}}); assert recv_until(ws, "call.state")["state"] == {"reconnecting": True}
 
 
+def test_a_phone_woken_by_the_notification_gets_the_ring(client, riya):
+    a1 = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws:
+        recv_until(rws, "hello"); rws.send_json({"type": "call.invite", "callId": "call_wake", "to": "u1", "media": "video", "sdp": "v=0"}); recv_until(rws, "call.ringing")
+        with client.websocket_connect(f"/ws?token={tok(a1)}") as ws:      # opened after the ring
+            recv_until(ws, "hello")
+            ws.send_json({"type": "call.again", "callId": "call_wake", "sdp": "x"}); assert recv_until(ws, "error")["code"] == "bad_state"      # only the caller offers
+            ws.send_json({"type": "call.wake", "callId": "call_wake"}); assert recv_until(rws, "call.wake")["callId"] == "call_wake"
+            rws.send_json({"type": "call.again", "callId": "call_wake", "sdp": "v=1"}); ev = recv_until(ws, "call.invite"); assert (ev["sdp"], ev["media"], ev["from"]["id"]) == ("v=1", "video", "usr_riya")
+            ws.send_json({"type": "call.answer", "callId": "call_wake", "sdp": "ans"}); recv_until(rws, "call.answer")
+            ws.send_json({"type": "call.wake", "callId": "call_wake"}); assert recv_until(ws, "error")["code"] == "bad_state"
+            rws.send_json({"type": "call.end", "callId": "call_wake"})
+
+
 def test_admin_switches_calls_per_app_account_type_and_plan(client, riya, admin, monkeypatch):
     """R132 screen 54: ordinary config layers; a call that is on can always be hung up."""
     from app import config, models as M
