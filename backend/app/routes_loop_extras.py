@@ -76,9 +76,10 @@ def lock_loop(db, l: M.Loop, *people: str) -> M.Loop:
     if len(now := live_members(l)) != len(l.members or []): l.members = now
     return l
 
+AGE = "Loops are for people aged 18 and over"
 def why_not_join(db, l: M.Loop, x: M.User | None) -> str | None:
     """ONE rule for every way into a Loop (code, request, gift): None, or a word for the code that asks (never shown as it is: it would say who blocked whom)."""
-    from .adult import is_minor
+    from .adult import is_known_adult, is_minor
     from .v2common import blocked_between
     o = db.get(M.User, l.owner_id)
     from .leaving import gone_for
@@ -88,7 +89,8 @@ def why_not_join(db, l: M.Loop, x: M.User | None) -> str | None:
     if is_minor(x): return "minor"
     if l.status != "testing": return "closed"
     if x.id in _members(l): return "member"
-    return "full" if len(live_members(l)) >= l.size_limit else None
+    if len(live_members(l)) >= l.size_limit: return "full"
+    return None if is_known_adult(x) else "age"      # nobody knows it: the last question, and only for who comes new. Members stay.
 
 def add_member(l: M.Loop, x: M.User, **more) -> None: l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms(), **more}]
 
@@ -276,6 +278,7 @@ def request_join(lid: str, b: dict = Body(default={}), u: M.User = Depends(curre
     if is_teen(u): raise HTTPException(403, "Not available for teen accounts")
     from .v2common import blocked_between
     if blocked_between(db, u.id, l.owner_id): raise HTTPException(404, "Loop not found")
+    from .adult import need_adult; need_adult(u, AGE)
     if any(r["uid"] == u.id and r["status"] == "pending" for r in cur["requests"]): raise HTTPException(409, "You already asked to join")
     cur = {**cur, "requests": [*cur["requests"], {"uid": u.id, "note": (b.get("note") or "").strip()[:200], "status": "pending", "at": M.now_ms()}][-300:]}
     _put(db, "join", lid, cur); _notice(db, l.owner_id, "Someone asked to join your Loop", f"@{u.handle}", lid); db.commit()
@@ -433,6 +436,7 @@ def gift(lid: str, b: dict = Body(...), u: M.User = Depends(write_limit("friend_
 def gift_answer(lid: str, answer: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if answer not in ("accept", "decline"): raise HTTPException(404, "Not found")
     _gate(db, u); l = _loop(db, lid); lock_loop(db, l, u.id, l.owner_id); items = _offers(db, lid, True); o = next((x for x in items if x["uid"] == u.id and not x.get("no") and x["at"] > M.now_ms() - OFFER_MS), None); why = why_not_join(db, l, u)
+    if o and answer == "accept" and why == "age": db.rollback(); from .adult import need_adult; need_adult(u, AGE)
     if not o or (answer == "accept" and why not in (None, "full")): db.rollback(); raise HTTPException(404, "This offer isn't valid any more")
     if answer == "accept":
         if why == "full": raise HTTPException(409, "This Loop is full")

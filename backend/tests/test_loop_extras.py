@@ -1,5 +1,7 @@
 from app.config_resolver import BASE
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # new members of a Loop are known adults
 
 D = {"title": "T", "hook": "h", "caption": "", "hue": 1, "durationSec": 30, "synthetic": False}
 

@@ -258,6 +258,7 @@ def accept_invite(lid: str, u: M.User = Depends(current_user), db: Session = Dep
     lp = db.get(M.Loop, lid)
     if lp: lock_loop(db, lp, u.id, lp.owner_id)
     inv = _locked(db, f"loopinv:{lid}") or {}; why = why_not_join(db, lp, u) if lp else "gone"
+    if why == "age" and inv.get(u.id, 0) >= M.now_ms(): db.rollback(); from .adult import need_adult; from .routes_loop_extras import AGE; need_adult(u, AGE)
     if not lp or inv.get(u.id, 0) < M.now_ms() or why not in (None, "member", "full"): db.rollback(); raise HTTPException(404, "No open invite")
     if why == "full": raise HTTPException(409, "This Loop is full")
     if why is None: add_member(lp, u, via="supporter")
