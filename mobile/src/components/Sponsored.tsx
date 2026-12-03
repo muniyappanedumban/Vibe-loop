@@ -15,7 +15,7 @@ import { useFocus } from '../lib/focusView';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { AdEvent, AdSeen, onScreen } from '../lib/adSeen';
+import { AdEvent, AdSeen, onScreen, seenOf } from '../lib/adSeen';
 import { VideoClip } from './VideoClip';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, S, T } from '../theme/tokens';
@@ -74,7 +74,7 @@ function useAdEvents(ad: Ad | null, page?: boolean) {
   const box = useRef<React.ComponentRef<typeof View>>(null); const focused = useIsFocused(); const { height } = useWindowDimensions(); const [on, setOn] = useState(false);
   const seen = useRef(new AdSeen()); const send = (e: AdEvent[]) => { if (ad) e.forEach(x => event(ad, x)); };
   const now = useRef(send); now.current = send;
-  useEffect(() => { seen.current = new AdSeen(); setOn(false); }, [ad]);
+  useEffect(() => { seen.current = seenOf(ad); setOn(false); }, [ad]);
   useEffect(() => {
     if (!ad || !focused || page === false) { seen.current.look(false, Date.now()); setOn(false); return; }
     let alive = true;
@@ -82,7 +82,7 @@ function useAdEvents(ad: Ad | null, page?: boolean) {
     const look = () => { if (page) return take(true); const b = box.current; if (!b) return take(false); b.measureInWindow((_x, y, _w, h) => take(onScreen(y, h, height))); };
     look(); const t = setInterval(look, 500); return () => { alive = false; clearInterval(t); };
   }, [ad, focused, page, height]);
-  return { box, on, end: () => now.current(seen.current.end()), leave: () => now.current(seen.current.leave()), click: () => { seen.current.clicked(); if (ad) event(ad, 'click'); } };
+  return { box, on, end: () => now.current(seen.current.end()), leave: () => now.current(seen.current.leave()), click: () => now.current(seen.current.clicked()) };
 }
 
 function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad; place: Place; onHide: () => void; dark?: boolean; pal?: { ink: string; inkSoft: string; line: string; bg: string }; part?: 'both' | 'trigger' | 'panel'; state?: [('menu' | 'why' | null), (v: any) => void] }) {

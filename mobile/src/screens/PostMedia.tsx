@@ -1,3 +1,5 @@
+import { VoiceWait } from '../components/VoiceFx';
+import { voiceFailed, waitsForVoice } from '../lib/voiceFx';
 import { isGone } from '../lib/gone';
 import { usePulled } from '../lib/usePulled';
 import { Ev } from '../lib/motionEvent';
@@ -38,6 +40,7 @@ import { VideoClip } from '../components/VideoClip';
 import { call } from '../lib/api';
 import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
+import type { DualLayout } from '../lib/dual';
 import { PostCard } from './Social';
 import { MomentCard, useMoments } from '../components/MomentCard';
 import { momentTrim } from '../lib/moment';
@@ -68,10 +71,15 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
   );
 }
 
-/** Dual camera: one picture with the other in its corner. A tap on the small one swaps them. */
-export function DualPhoto({ items, h, lens, place, hue, photos, onIndex }: { items: MediaItem[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
+/** Two photos as one picture: one in the other's corner (a tap on the small one swaps them), next to each other, or one above the other. */
+export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex, onTap }: { layout?: DualLayout; onTap?: () => void; items: (Pick<MediaItem, 'url'> & { alt?: string | null })[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
   const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
   const pic = (i: number, pw: number, ph: number) => photos?.[i] ? <EditedMedia uri={mediaUri(items[i].url)!} edit={photos[i]} width={pw} height={ph} /> : <Media uri={mediaUri(items[i].url)} hue={hue ?? 200} lens={lens} city={place?.split(',').pop()?.trim()} h={ph} />;
+  if (layout !== 'corner') {   // each photo is a button: the one that was tapped opens, also with a mouse, a keyboard or a screen reader
+    const side = layout === 'side', pw = side ? (width - 2) / 2 : width, ph = side ? h : (h - 2) / 2;
+    return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, flexDirection: side ? 'row' : 'column', gap: 2, overflow: 'hidden' }}>
+      {[0, 1].map(i => <Pressable key={i} disabled={!onTap} onPress={() => { onIndex?.(i); onTap?.(); }} accessibilityRole="imagebutton" accessibilityLabel={items[i].alt || `Photo ${i + 1} of 2`} style={{ width: pw, height: ph, overflow: 'hidden' }}><View pointerEvents="none">{pic(i, pw, ph)}</View></Pressable>)}</View>;
+  }
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }}>
       {pic(big, width, h)}
@@ -84,6 +92,7 @@ export function DualPhoto({ items, h, lens, place, hue, photos, onIndex }: { ite
 
 export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
+  const { toast, show } = useToast();
   const id: string = route?.params?.id ?? ''; const focused = useIsFocused();   // sound stops when another screen covers the post
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
   useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
@@ -101,21 +110,22 @@ function PostDetailScreen({ navigation, route }: any) {
   const cut = React.useMemo(() => (moments && !whole && p && (p as any).mediaKind === 'video' && !(p as any).edit?.duetOf ? momentTrim((p as any).edit, mt, mEnd) : null), [moments, whole, p, mt, mEnd]);
   const shownPost = React.useMemo(() => (cut && p ? ({ ...p, edit: { ...((p as any).edit ?? {}), ...cut, own: { trimStart: (p as any).edit?.trimStart ?? 0, trimEnd: (p as any).edit?.trimEnd ?? 0 } } } as Post) : p), [cut, p]);
   return (
-    <Screen>
+    <View style={{ flex: 1 }}><Screen>
       {w.view}
       <Header title={$t("app.screens.PostMedia.drop", "Drop")} right={focus.offered ? <Btn small kind={focus.on ? 'prism' : 'ghost'} title={focus.on ? $t("app.screens.PostMedia.focus_on", "Focus on") : $t("app.screens.PostMedia.focus", "Focus")} onPress={focus.toggle} /> : undefined} />
       {busy ? <SkeletonCard /> :
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
         p && gone ? <Card><Text style={T.small}>You blocked the person who shared this. You can undo it in Muted &amp; blocked.</Text></Card> :
         p ? (<>
-          {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.scheduled_for", "Scheduled for")} {fmt(p.publishAt!)}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
+          <VoiceWait post={p} onDone={load} show={show} />
+          {p.scheduled && !waitsForVoice(p) ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.scheduled_for", "Scheduled for")} {fmt(p.publishAt!)}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
           {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
-    </Screen>
+    </Screen>{toast}</View>
   );
 }
 
@@ -248,8 +258,10 @@ export function schedulePresets(maxDays: number): { label: string; at: number }[
 export function Scheduled({ navigation }: any) {
   const [items, setItems] = useState<Post[] | null>(null); const [err, setErr] = useState<string | null>(null); const [maxDays, setMaxDays] = useState(30);
   const [editing, setEditing] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
+  const focused = useIsFocused();
   const load = useCallback(() => { setErr(null); call<{ items: Post[]; maxDays: number }>('GET', '/posts/scheduled').then(r => { setItems(r.items); setMaxDays(r.maxDays); }).catch(e => setErr(e.message ?? 'Could not load')); }, []);
   useEffect(() => { load(); const unsub = navigation.addListener?.('focus', load); return unsub; }, [load, navigation]);
+  useEffect(() => { if (!focused || !items?.some(p => waitsForVoice(p) && !voiceFailed(p))) return; const t = setTimeout(load, 15_000); return () => clearTimeout(t); }, [items, focused, load]);   // a voice effect is being made
   const act = async (pid: string, fn: () => Promise<any>, msg: string) => {
     setBusy(pid);
     try { await fn(); show(msg); load(); } catch (e: any) { show(e.message ?? 'Something went wrong', 'err'); } finally { setBusy(null); setEditing(null); }
@@ -265,6 +277,7 @@ export function Scheduled({ navigation }: any) {
         <Card key={p.id} style={{ marginBottom: S.md }}>
           {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
           <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={2}>{p.text}</Text>
+          {waitsForVoice(p) ? <View style={{ marginTop: 8 }}><VoiceWait post={p} onDone={load} show={show} /><Btn small kind="ghost" icon="close" title={$t("app.screens.PostMedia.cancel", "Cancel")} disabled={busy === p.id} onPress={() => act(p.id, () => call('DELETE', `/posts/${p.id}/schedule`), 'Scheduled Drop cancelled')} /></View> : <>
           <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.PostMedia.goes_live", "Goes live")} {fmt(p.publishAt!)}{p.media && p.media.length > 1 ? ` · ${p.media.length} photos` : ''}</Text>
           {editing === p.id ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -275,7 +288,7 @@ export function Scheduled({ navigation }: any) {
               <Btn small kind="ink" icon="clock" title={$t("app.screens.PostMedia.change_time", "Change time")} disabled={busy === p.id} onPress={() => setEditing(p.id)} style={{ flex: 1 }} />
               <Btn small icon="send" title={$t("app.screens.PostMedia.post_now", "Post now")} disabled={busy === p.id} onPress={() => act(p.id, async () => { const r = await call<Post>('POST', `/posts/${p.id}/publish-now`); useSocial.setState(s => ({ posts: [r, ...s.posts.filter(x => x.id !== r.id)] })); }, 'Posted')} style={{ flex: 1 }} />
               <Btn small kind="ghost" icon="close" title={$t("app.screens.PostMedia.cancel", "Cancel")} disabled={busy === p.id} onPress={() => act(p.id, () => call('DELETE', `/posts/${p.id}/schedule`), 'Scheduled Drop cancelled')} />
-            </View>)}
+            </View>)}</>}
         </Card>))}
       {toast}
     </Screen>

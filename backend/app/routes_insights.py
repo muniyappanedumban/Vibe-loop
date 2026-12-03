@@ -54,7 +54,7 @@ def creator_analytics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(c
     earn["net"] = earn["gross"] - earn["fees"]
     return {"days": days, "totals": tot, "followers": {"total": followers, "new": sum(new_f.values()), "byDay": growth},
             "topPosts": sorted(rows, key=lambda r: (-r["engagement"], -r["views"]))[:5], "earnings": earn,
-            "note": "Views are counted by the app when a post is opened; reactions exclude demo seed counts. Earnings count only provider-confirmed live payments."}
+            "note": "Views are counted when someone opens a post. Earnings count only payments that have been confirmed."}
 
 
 def _yesno(v) -> str: return "on" if v else "off"

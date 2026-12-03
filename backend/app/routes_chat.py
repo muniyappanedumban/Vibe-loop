@@ -96,6 +96,7 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     """What a shared Drop says is asked anew for each reader: the words were kept when it was shared, and a chat has people (and times) that may not see the Drop. Old messages too."""
     r = m.ref
     if isinstance(r, dict) and "silent" in r: r = {k: v for k, v in r.items() if k != "silent"} or None   # the flag is msg_json["silent"], not a reference
+    if isinstance(r, dict) and r.get("type") == "moment" and "look" in r: r = {k: v for k, v in r.items() if k != "look"}   # given out only by opening the Zap
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -493,6 +494,7 @@ class MegolmIn(BaseModel):
     """#54 Sealed (v3): an m.room.encrypted content object produced by the device's audited Megolm engine. Opaque to us."""
     algorithm: Literal["m.megolm.v1.aes-sha2"]; ciphertext: str = Field(min_length=16, max_length=60_000)
     session_id: str = Field(min_length=10, max_length=100); sender_key: str | None = Field(default=None, max_length=100); device_id: str | None = Field(default=None, max_length=40)
+from .moments import SnapLook
 class MsgIn(BaseModel):
     sealed: MegolmIn | None = None
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); attachment: AttachIn | None = None
@@ -507,6 +509,7 @@ class MsgIn(BaseModel):
     urgent: bool = False  # proposal P05 quiet escalation (1:1, friends, recipient opted in, ≤ 3 a day)
     silent: bool = False  # audit-A H8: delivered and counted as unread, but no notice and no push (features.silentMessages, per section)
     showSec: int | None = Field(default=None, ge=1, le=3600); replay: Literal["once", "one", "many"] | None = None   # Moments (#335)
+    look: SnapLook | None = None   # R150: what is drawn over a Zap when it is opened
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     return send_into(db, get_conv(db, cid, u), b, u)
@@ -524,9 +527,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         return msg_json(db, ex, u)
     check_can_send(db, c, u)
     from .routes_trust import check_message
-    check_message(db, u, c, b.text)
+    said = " ".join(x for x in (b.text, b.look.words() if b.look else "") if x)   # words drawn on a Zap follow the same rules
+    check_message(db, u, c, said)
     from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
-    group_tools.check_send(db, c, u, b.text, bool(b.enc))
+    group_tools.check_send(db, c, u, said, bool(b.enc))
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
     flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
@@ -572,8 +576,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         if kind == "snap":
             att = make_snap(db, mf, b.attachment.url)
             extra_kw["expires_at"] = (b.sendAt or now) + DAY
-            from .moments import moment_ref
-            extra_kw["ref"] = moment_ref(db, b.showSec, b.replay)
+            from .moments import moment_ref, snap_look
+            extra_kw["ref"] = {**moment_ref(db, b.showSec, b.replay), **snap_look(db, u, b.look)}
         else: grant_media(db, mf.id, c.id)
     elif kind == "contact":
         t = db.get(M.User, b.contactId or "")
@@ -777,7 +781,7 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
         r = m.ref if isinstance(m.ref, dict) else {}
         out["mediaUrl"] = snap_link((m.attachment or {}).get("url", ""), int(r.get("showSec") or 0))
         left = limit - (m.opened_by or []).count(u.id)
-        return {"message": out, "mediaUrl": out["mediaUrl"], "showSec": r.get("showSec", 10), "replaysLeft": max(0, left)}
+        return {"message": out, "mediaUrl": out["mediaUrl"], "showSec": r.get("showSec", 10), "replaysLeft": max(0, left), **({"look": r["look"]} if r.get("look") and feature(db, u, "snapLooks") else {})}
     return out
 
 @router.post("/conv/{cid}/screenshot")

@@ -1,4 +1,5 @@
 import { confirm } from '../lib/dialog';
+import { pageAt } from '../lib/flickPage';
 import { layoutFor, avatarLook } from '../theme/designLook';
 import { GlowMoods } from '../components/GlowMoods';
 import { Seals } from '../components/Seals';
@@ -68,6 +69,7 @@ import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { shareOutside } from './Micro';
 import { call as apiCall } from '../lib/api';
+import { SaveMedia } from '../components/SaveMedia';
 import { flash, useFlash, useRemoved } from '../lib/flash';
 import { feedList, makePostActions } from '../lib/postActions';
 import { QuickTapBar } from '../components/QuickTaps';
@@ -96,7 +98,7 @@ import { OutboxBanner } from './OutboxScreen';
 import { EditedMedia } from '../components/EditedMedia';
 import { CanvasText } from '../components/CanvasText';
 import { Carousel, DualPhoto } from './PostMedia';
-import { isDual } from '../lib/dual';
+import { dualLayout, isDual } from '../lib/dual';
 import { glowUnread } from '../lib/counts';
 import { OurApps, OurAppsTopButton } from '../components/OurApps';
 import { MindfulPause } from '../components/MindfulPause';
@@ -167,8 +169,6 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const stageFeed = layoutFor(design()).feed === 'stage';
   const glassFeed = layoutFor(design()).feed === 'glass';   // R110 layouts: Aura = the photo floats inside the glass card, inset with rounded corners   // R110 layouts: Stage = one big photo with a veil (design off = today)
   const dlOn = useConfig(x => x.cfg.features.mediaDownloads === true) && !!(p.mediaUrl || p.media?.length);   // R90/§5: download with or without the label (server media_rights; OFF)
-  const download = (clean: boolean) => { setMenu(false); apiCall<any>('GET', `/posts/${encodeURIComponent(p.id)}/download?item=0&quality=standard&clean=${clean ? 1 : 0}`)
-    .then(r => { const u = mediaUri(r.url); if (u) Linking.openURL(u); }).catch((e: any) => flash(e?.status === 402 ? 'Saving without the VibeLoop label is a separate unlock for this post.' : e?.message ?? 'Not available. Try again later', 'err')); };   // a toast also shows on web (Alert doesn't)
   const statsOn = useConfig(x => sectionOn({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow', 'creatorAnalytics'));   // R62 (OFF)   // R44 #6: author's like/comment switches (OFF by default)
   const setTurnOff = (k: 'likesOff' | 'commentsOff', v: boolean) => apiCall<any>('PATCH', `/posts/${p.id}`, { [k]: v })
     .then(() => useSocial.setState(x => ({ posts: x.posts.map(q => q.id === p.id ? { ...q, [k]: v } : q) })))
@@ -197,6 +197,10 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'muted' ? `${c.name} is muted for 7 days.` : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
       <Pressable onPress={() => ((gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable>
     </Card></Fx>);
+  const twoButtons = ['side', 'stack'].includes(dualLayout((p as any).canvas, p.media) ?? '');   // each photo is its own button there
+  const tapPicture = () => { const n = Date.now();
+    if (isDoubleTap(n, lastTap.current)) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (canLike(p)) { if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = 0; return; }
+    lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); const full = { ...p, edit: ownEdit((p as any).edit) } as Post; if (nvOn && onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(full, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (full as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); };
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: S.lg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md }}>
@@ -214,8 +218,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.edit_post_caption_photos_videos", "Edit post · caption, photos, videos")}</Text></Pressable>
           {boostOn && (p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openBoost(); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.boost_this_reach_more_people", "Boost this · reach more people")}</Text></Pressable> : null}
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.advertise_this_drop_adforge_campaign", "Advertise this Drop · Adforge campaign")}</Text></Pressable> : null}
-          {dlOn ? <Pressable onPress={() => download(false)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_with_vibeloop_label", "Save (with VibeLoop label)")}</Text></Pressable> : null}
-          {dlOn ? <Pressable onPress={() => download(true)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_without_label", "Save without label")}</Text></Pressable> : null}
+          {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.analytics_reach_over_time", "Analytics · reach over time")}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('likesOff', canLike(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canLike(p) }}><Icon name="heart" size={16} color={C.ink} /><Text style={s.niT}>{canLike(p) ? 'Turn off likes' : 'Turn likes back on'}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('commentsOff', canComment(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canComment(p) }}><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{canComment(p) ? 'Turn off comments' : 'Turn comments back on'}</Text></Pressable> : null}
@@ -225,6 +228,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         </>) : (<>
           {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').feature('duets') ? <Pressable onPress={() => { setMenu(false); navigation.navigate('Duet', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="play" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.duet_with_this_video", "Pairclip with this video")}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.loopBattles === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('LoopBattles', { theirPostId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.loop_battle", "Ask for a Loop Battle")}</Text></Pressable> : null}
+          {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {niOn ? <Pressable onPress={() => setNiAsk(!niAsk)} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.not_interested_in_this_post", "Not interested in this post")}</Text></Pressable> : null}
           {niOn && niAsk ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: S.md, paddingBottom: S.sm }}>{WHY.map(([k, l]) => <Chip key={k} label={l} onPress={() => notInterested('post', k)} />)}<Chip label={$t("app.screens.Social.skip", "Skip")} onPress={() => notInterested('post')} /></View> : null}
           {niOn && (p as any).interest ? <Pressable onPress={() => notInterested('topic', 'topic')} style={s.niRow} accessibilityRole="button"><Icon name="hash" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.fewer_posts_about", "Fewer posts about")} {(p as any).interest}</Text></Pressable> : null}
@@ -249,10 +253,8 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><Text style={s.thoughtT}>{p.text}</Text></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
-        <Pressable onPress={() => { const n = Date.now();
-          if (isDoubleTap(n, lastTap.current)) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (canLike(p)) { if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = 0; return; }
-          lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); const full = { ...p, edit: ownEdit((p as any).edit) } as Post; if (nvOn && onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(full, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (full as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityLabel={pictureLabel(p as any, c.name)} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
-          {p.media && p.media.length > 1 ? <View>{isDual((p as any).canvas, p.media) ? <DualPhoto items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} photos={(p as any).canvas?.photos} h={440} onIndex={i => { slide.current = i; }} /> : <Carousel items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />}{burst ? <View style={s.burstSmall} pointerEvents="none"><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</View> :
+        <Pressable onPress={tapPicture} accessible={!twoButtons} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityLabel={pictureLabel(p as any, c.name)} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
+          {p.media && p.media.length > 1 ? <View>{isDual((p as any).canvas, p.media) ? <DualPhoto onTap={tapPicture} layout={dualLayout((p as any).canvas, p.media)!} items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} photos={(p as any).canvas?.photos} h={440} onIndex={i => { slide.current = i; }} /> : <Carousel items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />}{burst ? <View style={s.burstSmall} pointerEvents="none"><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</View> :
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
           p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />{burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</EditedMedia> :
@@ -479,6 +481,8 @@ export function Home({ navigation }: any) {
   );
 }
 
+/** In a browser a page belongs to its place: a page that moves when the order changes takes the list along. What is on it still belongs to its Flick (the keys below). */
+const pageKey = (p: any, i: number) => (Platform.OS === 'web' ? String(i) : p.id);
 export function Motion({ navigation }: any) {
   useLiveSync();
   const tr = useT();
@@ -512,7 +516,9 @@ export function Motion({ navigation }: any) {
   const [burst, setBurst] = useState<string | null>(null); const bare = useFocus().hides('counts');
   const current = useRef<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);   // only the visible Flick plays (audio fix)
+  const at = useRef(0);   // the page in view
   const onView = useRef(({ viewableItems }: any) => {
+    if (viewableItems?.[0]?.index != null) at.current = viewableItems[0].index;
     const it0 = viewableItems?.[0]?.item; const id = it0 && !it0.__ad ? it0.id : null; setActiveId(it0?.id ?? null);  // sponsored pages are counted by the ad events, not as Flick views
     if (current.current && current.current !== id) viewEnd(current.current);
     if (id && id !== current.current) viewStart(id, 'flicks');
@@ -522,14 +528,19 @@ export function Motion({ navigation }: any) {
   // #74: one sponsored page after the 3rd Flick (Glow only — useAd returns nothing in Hush or when ads are off)
   const flickAd = useAd('flicks'); const [adGone, setAdGone] = useState(false);
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
+  // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
+  const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick
+  const hereId = withAd[pageAt(at.current, withAd.length)]?.id;
+  useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList key={fmode} data={withAd} keyExtractor={pageKey} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
+        getItemLayout={(_: any, index: number) => ({ length: height, offset: height * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></Ev></View>}
-        renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; return (
-          <Pressable {...HOLDS} onPress={() => { if (!canLike(p)) return; st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
+        renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; return (
+          <Pressable key={p.id} {...HOLDS} onPress={() => { if (!canLike(p)) return; st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}

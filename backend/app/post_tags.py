@@ -22,7 +22,7 @@ class PostTag(Base):
 
 def norm(t) -> str | None:
     """The search's own rule (routes_search2.tag_norm) cut to the column; mentions (@…) and empty ones are not hashtags."""
-    s = str(t or "").strip().lstrip("#").lower()[:MAX_TAG]
+    s = str(t or "").replace("\x00", "").strip().lstrip("#").lower()[:MAX_TAG]      # posts.tags (JSON) keeps a zero character, this text column refuses it
     return s if s and not s.startswith("@") else None
 
 

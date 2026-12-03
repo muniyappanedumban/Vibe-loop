@@ -8,6 +8,7 @@ import { IN_STATES, stateForPin, stateName } from '../../lib/india';
 import { lexName } from '../../lib/lexicon';
 import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Ev } from '../../lib/motionEvent';
 import { switchModule } from '../../components/ModuleSwitch';
 import { CollapsibleSection } from '../../components/Collapsible';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
@@ -142,12 +143,12 @@ export function LanguageRegion() {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} />
+      <Ev motionKey="both.r132_screen_language_enter" kind="rise"><CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} /></Ev>
       <CCard>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{offeredLangs(cfg).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
         {langPacksOn(cfg.features as any) ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text> : <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.english_only_for_now", "English only for now. More languages arrive once a native speaker has checked each one.")}</Text>}
-        <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only (owner R90), so there is nothing to choose here.")}</Text>
+        <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only, so there is nothing to choose here.")}</Text>
       </CCard>
       {true ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>

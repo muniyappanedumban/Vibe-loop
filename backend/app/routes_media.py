@@ -39,6 +39,7 @@ def sniff(head: bytes):
 def sniff_video(head: bytes):
     """ISO-BMFF (ftyp box at offset 4): QuickTime brand 'qt  ' → mov, else mp4. EBML header 1A45DFA3 → webm."""
     if head[4:8] == b"ftyp":
+        if head[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1", b"avif", b"avis"): return None      # a photo in a film's box (HEIC, AVIF), with its position: not a video
         return ("video/quicktime", "mov") if head[8:12] == b"qt  " else ("video/mp4", "mp4")
     if head.startswith(b"\x1a\x45\xdf\xa3"): return "video/webm", "webm"
     return None

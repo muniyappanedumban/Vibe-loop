@@ -38,10 +38,12 @@ if (EU?.getGlobalHandler) {
   const prev = EU.getGlobalHandler();
   EU.setGlobalHandler((e: unknown, isFatal?: boolean) => { try { report(e, !!isFatal); } catch {} prev?.(e, isFatal); });
 }
+/** A browser says this when a video is paused or leaves the page before it started, as in a quick swipe. Nothing is wrong. */
+const playStopped = (e: any) => e?.name === 'AbortError' && /^The play\(\) request was interrupted/.test(e?.message ?? '');
 const g = globalThis as any;
 if (typeof g.addEventListener === 'function') {               // web build
   g.addEventListener('error', (ev: any) => report(ev?.error ?? ev?.message));
-  g.addEventListener('unhandledrejection', (ev: any) => report(ev?.reason));
+  g.addEventListener('unhandledrejection', (ev: any) => { if (!playStopped(ev?.reason)) report(ev?.reason); });
 }
 
 // Count the first session once the app module loads, and later ones on return from the background.

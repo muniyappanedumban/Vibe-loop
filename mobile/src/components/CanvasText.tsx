@@ -6,6 +6,7 @@ import { useLooksOn } from '../lib/config';
 import { useReduceMotion } from '../lib/motion';
 import { shownLayers, themeOf, typed, type Layer } from '../lib/layers';
 import { CanvasArt } from './CanvasArt';
+import { Icon } from './Icon';
 import { Theme } from './Theme';
 
 export type CanvasSticker = Layer;
@@ -23,10 +24,14 @@ function Anim({ l, children }: { l: Layer; children: React.ReactNode }) {
     : l.anim === 'pop' ? { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] } : { transform: [{ translateY: v.interpolate({ inputRange: [0, 0.25, 0.75, 1], outputRange: [0, -8, 8, 0] }) }] };
   return <Animated.View style={s}>{children}</Animated.View>;
 }
+/** The words have a dark shadow; a drawing inside a Text gets none, so a darker pin stands behind it (a white pin on a bright sky). */
+function Pin({ size, color }: { size: number; color: string }) {
+  return <View style={{ width: size, height: size }}><View style={StyleSheet.absoluteFill}><Icon name="pin" size={size} color="#000000" stroke={5} duo={false} /></View><View style={StyleSheet.absoluteFill}><Icon name="pin" size={size} color={color} duo={false} /></View></View>;
+}
 function Typed({ l, style, lines }: { l: Layer; style: any; lines: number }) {
   const rm = useReduceMotion(); const on = l.anim === 'type' && !rm; const [ms, setMs] = useState(0);
   useEffect(() => { if (!on) return; setMs(0); const t0 = Date.now(); const h = setInterval(() => { const d = Date.now() - t0; setMs(d); if (typed(l.value, d) === l.value) clearInterval(h); }, 60); return () => clearInterval(h); }, [on, l.value]);
-  return <Text style={style} numberOfLines={lines} accessibilityLabel={l.tag === 'place' ? `Place: ${l.value}` : l.value}>{l.tag === 'place' ? '📍 ' : ''}{on ? typed(l.value, ms) : l.value}</Text>;
+  return <Text style={style} numberOfLines={lines} accessibilityLabel={l.tag === 'place' ? `Place: ${l.value}` : l.value}>{l.tag === 'place' ? <><Pin size={Math.round((StyleSheet.flatten(style).fontSize ?? 18) * 0.9)} color={l.color ?? '#FFFFFF'} />{' '}</> : null}{on ? typed(l.value, ms) : l.value}</Text>;
 }
 
 export function CanvasText({ stickers, photo = 0, base = 26, play = true }: { stickers?: CanvasSticker[] | null; photo?: number; base?: number; play?: boolean }) {

@@ -19,5 +19,13 @@ export class AdSeen {
   end(): AdEvent[] { this.ended = true; if (!this.viewed || this.over) return []; this.over = true; return ['complete']; }
   /** The viewer moved on from a full-screen video. Opening the advertiser's link isn't a skip. */
   leave(): AdEvent[] { if (!this.shown || this.ended || this.over || this.opened) return []; this.over = true; return ['skip']; }
-  clicked() { this.opened = true; }
+  /** A tap proves it was on the screen, also before the next look: the server counts a click without an impression, or a second one, as invalid traffic. */
+  clicked(): AdEvent[] { if (this.opened) return []; this.opened = true; if (this.shown) return ['click']; this.shown = true; return ['impression', 'click']; }
+}
+
+const kept = new WeakMap<object, AdSeen>();
+/** One ad is reported once, also when its page is built again (a swipe back, another tab): the server counts a repeat as invalid traffic. A new 2 seconds starts. */
+export function seenOf(ad: object | null): AdSeen {
+  if (!ad) return new AdSeen();
+  let s = kept.get(ad); if (!s) kept.set(ad, (s = new AdSeen())); s.look(false, 0); return s;
 }

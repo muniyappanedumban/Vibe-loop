@@ -23,3 +23,8 @@ export const canNote = (m: { kind: string; text?: string; enc?: unknown; plain?:
   m.kind === 'text' && !!m.text?.trim() && !m.enc && m.plain === undefined && !m.deleted && !m.pending && !m.expiresAt && !c.locked && !c.fadeSec && !c.e2ee && !c.privacy?.inForce && (!v.on || (v.ready && !v.ids.includes(c.id)));
 /** The next plans that can be sent into a chat. A yearly one has its own turn each year, so it isn't a date to share. */
 export const coming = <E extends { at: number; yearly?: boolean }>(all: E[], now: number, max = 5): E[] => all.filter(e => !e.yearly && e.at > now).sort((a, b) => a.at - b.at).slice(0, max);
+/** Friends to pick from: those picked are always shown, the others by what was typed. */
+export const findPeople = <F extends { id: string; name: string; handle: string }>(all: F[], q: string, picked: string[]): F[] => { const x = q.trim().toLowerCase().replace(/^@/, ''); return all.filter(f => picked.includes(f.id) || !x || f.name.toLowerCase().includes(x) || f.handle.toLowerCase().includes(x)); };
+export type ExportNote = { title?: string | null; body?: string | null; url?: string | null; tags?: string[]; private?: boolean };
+/** My notes as one text to keep. */
+export const notesText = (all: ExportNote[], withPrivate: boolean): string => (Array.isArray(all) ? all : []).filter(n => withPrivate || !n.private).map(n => [n.title, n.url, n.body, n.tags?.length ? n.tags.map(x => `#${x}`).join(' ') : ''].filter(Boolean).join('\n')).filter(Boolean).join('\n\n----\n\n');

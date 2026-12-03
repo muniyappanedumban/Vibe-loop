@@ -8,6 +8,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { APPLY_STATUS, canWithdraw, fromSaved, rewardLine, toSend, type Details } from '../lib/competitions';
+import { Ev } from '../lib/motionEvent';
 
 const useOn = (k: 'gameRewards' | 'internships') => useConfig(s => (s.cfg.features as Record<string, unknown>)[k] === true) && online();
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
@@ -45,9 +46,9 @@ type Prog = { id: string; title: string; partner: string; about: string; seats: 
 type App = { programme: string; status: string; at: number; history: { status: string; at: number }[]; certificate: string | null };
 export function Internships() {
   const on = useOn('internships'); const p = useGet<{ eligible: boolean; items: Prog[]; note: string }>(on ? '/internships' : null); const a = useGet<{ items: App[] }>(on ? '/me/internships' : null);
-  const [ask, setAsk] = useState<string | null>(null); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const title = $t("app.screens.Winners.internships", "Internships"); if (!on) return <Off title={title} />;
+  const [ask, setAsk] = useState<string | null>(null); const [sent, setSent] = useState<string | null>(null); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const title = $t("app.screens.Winners.internships", "Internships"); if (!on) return <Off title={title} />;
   const reload = () => Promise.all([p.load(), a.load()]);
-  const run = async (method: string, path: string, body?: object) => { if (busy) return; setBusy(true); try { await call(method, path, body); await reload(); setAsk(null); setOk(false); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const run = async (method: string, path: string, body?: object) => { if (busy) return; setBusy(true); try { await call(method, path, body); setSent(method === 'POST' ? ask : null); await reload(); setAsk(null); setOk(false); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const name = (id: string) => p.d?.items.find(x => x.id === id)?.title ?? id.replace(/-/g, ' ');
   return <View style={{ flex: 1 }}><Screen onRefresh={reload}><Header title={title} />
     {a.d?.items.length ? <Section title={$t("app.screens.Winners.mine", "My applications")}>{a.d.items.map(x => <Card key={x.programme} style={{ marginBottom: S.sm }}><Text style={T.h3}>{name(x.programme)}</Text>
@@ -55,7 +56,7 @@ export function Internships() {
       {canWithdraw(x.status) ? <Btn small kind="ghost" title={$t("app.screens.Winners.withdraw", "Withdraw")} disabled={busy} onPress={() => run('DELETE', `/me/internships/${encodeURIComponent(x.programme)}`)} /> : null}</Card>)}</Section> : a.err ? <LoadState err={a.err} onRetry={a.load} /> : null}
     {!p.d ? <LoadState loading={!p.err} err={p.err} onRetry={p.load} /> : !p.d.eligible ? <Text style={T.body}>{$t("app.screens.Winners.who", "Internships are for verified competition winners aged 18 or over.")}</Text>
       : p.d.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{[x.partner, x.seats ? `${x.seats} ${x.seats === 1 ? 'place' : 'places'}` : '', `apply by ${day(x.closesAt)}`].filter(Boolean).join(' · ')}</Text>{x.about ? <Text style={[T.body, { marginTop: 4 }]}>{x.about}</Text> : null}
-        {x.applied && x.applied !== 'withdrawn' ? <Text style={[T.small, { marginTop: S.sm }]}>{APPLY_STATUS[x.applied] ?? x.applied}</Text> : ask === x.id ? <><Row title={$t("app.screens.Winners.share", "Share my saved details with VibeLoop staff for this")} right={<Toggle value={ok} onChange={setOk} label={$t("app.screens.Winners.share", "Share my saved details with VibeLoop staff for this")} />} />
+        {x.applied && x.applied !== 'withdrawn' ? <Ev motionKey="both.apply_sent" kind="pop" when={sent === x.id}><Text style={[T.small, { marginTop: S.sm }]}>{APPLY_STATUS[x.applied] ?? x.applied}</Text></Ev> : ask === x.id ? <><Row title={$t("app.screens.Winners.share", "Share my saved details with VibeLoop staff for this")} right={<Toggle value={ok} onChange={setOk} label={$t("app.screens.Winners.share", "Share my saved details with VibeLoop staff for this")} />} />
           <Btn small title={$t("app.screens.Winners.send", "Send application")} disabled={busy || !ok} onPress={() => run('POST', `/internships/${encodeURIComponent(x.id)}/apply`, { consent: true })} /></> : <Btn small title={$t("app.screens.Winners.apply", "Apply")} style={{ marginTop: S.sm }} onPress={() => { setAsk(x.id); setOk(false); }} />}</Card>)}
     {p.d?.eligible && !p.d.items.length ? <Text style={T.small}>{$t("app.screens.Winners.none", "No internships are open right now.")}</Text> : null}
     {p.d?.eligible ? <><Text style={[T.small, { marginTop: S.sm }]}>{p.d.note}</Text><DetailsForm /></> : null}</Screen>{toast}</View>;

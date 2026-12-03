@@ -141,7 +141,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if t != "call.state" and not feature(db, u, "callsV2"): return err("disabled", "Not enabled", t)
         if t == "call.state":
             st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
-            out = {k: bool(st[k]) for k in ("muted", "camOff", "reconnecting") if k in st}
+            out = {k: bool(st[k]) for k in ("muted", "camOff", "reconnecting", "sharing") if k in st}
             publish([peer], {"type": "call.state", "callId": c.id, "by": u.id, "state": out}); return None
         sdp = msg.get("sdp")
         if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
