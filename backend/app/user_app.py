@@ -200,7 +200,7 @@ for _m in ("hush", "glow"):
                    ("rewardCoupon", "Coupon rewards"), ("rewardGift", "Gift rewards"), ("rewardCash", "Wallet cash rewards (legal check first)"),
                    ("gamingPassport", "Gaming passport"), ("proPassport", "Professional passport"), ("internships", "Internship programme"),
                    ("assessments", "Assessment centre"), ("winnerDetails", "Winner details collection")):
-        SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", _k in ("gameRewards", "rewardBadge", "rewardSkin")))   # R112: cosmetic rewards ON
+        SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", False))   # all OFF, cosmetic rewards too until a lawyer has checked Game Rewards
 import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS

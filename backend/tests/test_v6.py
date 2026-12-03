@@ -233,7 +233,7 @@ def test_push_tokens_and_dm_push(client, riya, admin, expo):
     client.post("/conv/cv_u1/messages", headers=riya, json={"text": "secret plans"})
     assert len(expo) == 1 and {m["to"] for m in expo[0]["json"]} == {"ExponentPushToken[abc]", "ExponentPushToken[dead]"} and expo[0]["json"][0]["body"] == "New message" and "secret plans" not in str(expo)      # R125: a message's words never go to the push service
     st = client.get("/admin/push/stats", headers=admin).json()
-    assert st["tokens"]["total"] == 2 and st["last24h"] == {"sent": 1, "failed": 1, "skipped": 1}  # dead token removed
+    assert st["tokens"]["total"] == 2 and st["last24h"] == {"sent": 1, "delivered": 0, "failed": 1, "skipped": 1, "heldBack": 0}  # dead token removed
     assert st["tokens"]["byProvider"] == {"expo": 1, "fcm": 1}
     # muted conv → no push
     client.patch("/conv/cv_u1", headers=a1, json={"muted": True}); n = len(expo)

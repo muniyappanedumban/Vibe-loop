@@ -245,10 +245,12 @@ BASE["features"]["messageInfo"] = False  # R114 port: message info (who got / re
 BASE["features"]["pushCounts"] = False  # a Hush message push says how many wait in that chat ("3 new messages"); OFF until an admin turns it on
 BASE["features"]["phoneColors"] = False  # curated 060: a person may keep their own colours on the phone only; OFF until an admin turns it on
 BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
-# R112 (owner, 4 Dec: "switch on what's ready"; list from vibeloop1): ON in the code defaults; staff can still turn each one OFF.
-# Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21).
+# R112: ON in the code defaults; staff can still turn each one OFF. Source: the owner, 2 Dec 2026 19:34 IST (vibeloop4's chat), asked us to follow our own
+# recommendation for features that were OFF. They named no features: this list is our recommendation, and the owner confirms it before any deploy.
+# Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21),
+# and gameRewards, rewardBadge and rewardSkin until a lawyer has checked Game Rewards (rewards already given stay with their owners).
 R112_ON = ("tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
-           "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn", "gameRewards", "rewardBadge", "rewardSkin")
+           "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn")
 R112_MOTION_ON = json.load(open(__import__("os").path.join(__import__("os").path.dirname(__file__), "data", "r112_motion_on.json")))   # vibeloop3's 199 proven web places
 BASE["motion"] = copy.deepcopy(BASE["motion"]); BASE["motion"]["places"].update(dict.fromkeys(R112_MOTION_ON, True))   # the other places keep their catalogue default
 BASE["designs"].update(dict.fromkeys(_DES.NAMES, True))   # R112: every look can be picked; default stays "current" and userChoice True, so nobody's look changes
@@ -611,7 +613,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
     if not LAYER_RE.match(key): return "Layer key must be base | country:XX | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | plan:id | acct:general|professional|organisation | mode:hush|glow | user:id"
     if not isinstance(override, dict): return "Layer must be a JSON object"
-    if key.startswith("user:") and set(override) - {"features", "modules", "screens"}: return "A person's layer may only turn features, modules or screens off"
+    if key.startswith("user:") and (set(override) - {"features", "modules", "screens", "defaults"} or override.get("defaults", NO_MOODS) != NO_MOODS): return "A person's layer may only turn features, modules or screens off"
     if not isinstance(override, dict): return "Layer must be a JSON object"
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"
@@ -755,6 +757,8 @@ def validate_theme_layer(key: str, override, existing: dict) -> str | None:
 
 
 
+NO_MOODS = {"hush": {"moods": {"post": False}}}      # the one default a person's layer may hold: staff stopped them posting Moods (moods.py)
+
 def user_overlay(cfg: dict, ul: dict) -> dict:
     """A per-person layer (R67) only takes things AWAY: features/modules/screens set false are OFF for this person; a true can't switch
     on what the layers above have OFF (the admin's master OFF wins)."""
@@ -765,6 +769,7 @@ def user_overlay(cfg: dict, ul: dict) -> dict:
             for k, v in ul[part].items():
                 if v is False and k in cur: cur[k] = False
             out[part] = cur
+    if ul.get("defaults") == NO_MOODS: out["defaults"] = deep_merge(cfg.get("defaults") or {}, NO_MOODS)
     return out      # no limits: for some a lower value is looser (cooldowns, minimum ages), so a person's layer never touches them
 
 BASE["features"].update(dict.fromkeys(R112_ON, True))   # R112, last so no earlier default line puts them back OFF

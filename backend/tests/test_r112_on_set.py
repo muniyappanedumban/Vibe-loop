@@ -5,8 +5,8 @@ from app.main import app  # noqa: F401  (every module's defaults loaded)
 from app.user_app import SETTINGS
 
 ON = {"tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
-      "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn", "gameRewards", "rewardBadge", "rewardSkin"}
-STAY_OFF = {"chatExport", "scheduledLive", "rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport",
+      "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn"}
+STAY_OFF = {"gameRewards", "rewardBadge", "rewardSkin", "chatExport", "scheduledLive", "rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport",
             "proPassport", "membersPosts", "competitions", "adsManager"}
 
 
@@ -25,8 +25,7 @@ def test_r112_on_set_is_pinned():
     assert all(d[n] is True for n in DES.NAMES) and d["default"] == "current" and d["userChoice"] is True
     r78 = {s["path"]: s["default"] for s in SETTINGS if ".r78." in s["path"]}
     for m in ("hush", "glow"):
-        for k in ("gameRewards", "rewardBadge", "rewardSkin"): assert r78[f"defaults.{m}.r78.{k}"] is True
-        for k in ("rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport", "proPassport", "competitions"):
+        for k in ("gameRewards", "rewardBadge", "rewardSkin", "rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport", "proPassport", "competitions"):
             assert r78[f"defaults.{m}.r78.{k}"] is False
 
 

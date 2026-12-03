@@ -89,3 +89,31 @@ def test_settings_validation(client, admin):
     assert client.put("/admin/risk/settings", json={"creatorRefundRatio": 2}, headers=admin).status_code == 400
     assert client.put("/admin/risk/settings", json={"scanEveryMin": 1}, headers=admin).status_code == 400
     assert client.put("/admin/risk/settings", json={"enabled": False}, headers=admin).json()["enabled"] is False
+
+
+def test_a_flag_gives_no_more_power_than_the_users_page(client, admin):
+    """Finance staff could suspend anyone through a flag, the owner too, and decide flags about themselves."""
+    from app.routes_risk import RiskFlag
+    db = SessionLocal(); fin = db.get(M.User, "u4"); fin.role = "finance_admin"; db.get(M.User, "u5").role = "moderator"; email = fin.email
+    boss = db.query(M.User).filter(M.User.role == "owner").first().id
+    for uid in ("u1", "u4", "u5", boss): db.add(RiskFlag(id=f"rf_p{uid}", kind="earnings_spike", severity="medium", subject_type="creator", subject_id=uid, dedupe=f"p{uid}"))
+    db.add(RiskFlag(id="rf_ppost", kind="fake_engagement", severity="medium", subject_type="post", subject_id="po_x", evidence={"authorId": "u4"}, dedupe="ppost"))
+    db.commit(); db.close(); h = login(client, email)
+    def act(fid, action, who): return client.post(f"/admin/risk/flags/rf_p{fid}/resolve", json={"action": action, "note": "a test"}, headers=who).status_code
+    assert [act(x, "suspend", h) for x in (boss, "u5", "u1")] == [403, 403, 403]          # finance staff hold no users.write
+    assert [act("u4", x, h) for x in ("dismiss", "release", "suspend")] == [403] * 3 and act("post", "dismiss", h) == 403     # about themselves
+    assert act("u1", "hold", h) == 200 and act("u1", "release", h) == 200                   # what finance staff are there for
+    db = SessionLocal(); db.get(M.User, "u4").role = "super_admin"; db.commit(); db.close()   # holds users.write
+    assert [act(x, "suspend", h) for x in (boss, "u5", "u1")] == [403, 403, 200] and act(boss, "suspend", admin) == 403 and act("u5", "suspend", admin) == 200
+    db = SessionLocal(); assert not db.get(M.User, boss).suspended and db.get(M.User, "u5").suspended; db.close()
+
+
+def test_a_state_limit_covers_the_person_behind_a_flag(client):
+    from types import SimpleNamespace as N
+    from app.routes_risk import RiskFlag
+    from app.staff_security import people_named
+    with SessionLocal() as db:
+        db.add(RiskFlag(id="rf_z1", kind="x", severity="low", subject_type="user", subject_id="u1", dedupe="z1"))
+        db.add(RiskFlag(id="rf_z2", kind="x", severity="low", subject_type="post", subject_id="po_1", evidence={"authorId": "u4"}, dedupe="z2")); db.flush()
+        ask = lambda i: people_named(db, N(query_params={}, path_params={"fid": i}, _json={}), f"/admin/risk/flags/{i}/resolve")
+        assert ask("rf_z1") == {"u1"} and ask("rf_z2") == {"u4"}; db.rollback()

@@ -103,6 +103,7 @@ SETTINGS = {
         "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": I(-10**6, 10**6), "days": L(I(0, 6))})}))}),
     "storageTools": D({"warnBytes": N, "overrides": D(every=F("photos", "videos"))}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
+    "blinkStrangers": B, "search": D({"historyPaused": B}, closed={"historyPaused": True}),   # unreadable: no strangers' Blinks (blink_order), nothing is remembered (search_pause)
     "mediaPrefs": D({"autoplay": S}),   # /me/media-prefs: always | wifi | never
     "passport": D({"visibility": S}),   # R78 /me/passport: public | friends | private (competitions.py)
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
@@ -122,14 +123,14 @@ SOCIAL = {
     "screenProtect": D({"glow": B}),   # R44 item 3 (screen_protect)
     "savedSearches": D({"glow": L(D({"q": S, "at": N})), "hush": L(D({"q": S, "at": N}))}),  # ONE LIST 923 (routes_saved_search)
 }
-SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False, "aiEnabled": False}), "social": D(SOCIAL)}
+SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False, "aiEnabled": False, "blinkStrangers": False}), "social": D(SOCIAL)}
 
 # The registry: every key server code reads or writes is in exactly one of these. Anything else a client sends is stored and echoed, and
 # no server code may use it (tests/test_user_json.py reads the source and fails otherwise).
 # SERVER: kept by the server. Clients can neither write nor see them ("totp…" and "_…" names are always server-only).
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent"}, "social": set()}
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery", "passport", "aiEnabled"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "blinkStrangers", "search"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

@@ -43,12 +43,13 @@ def test_soc_originals(client, riya, admin, monkeypatch):
     assert fm["creator"] is not None and fm["endsAt"] > 0
 
 
-def test_local_talent(client, riya, monkeypatch):
+def test_local_talent(client, dated, riya, monkeypatch):
     """150 list #80: only who asked, only in their own state, and gone again when they say so."""
     from app import models as M
+    from app.cache import cache
     from app.db import SessionLocal
     fan = login(client, "fan2@demo.vibeloop.app"); assert client.get("/fame/local", headers=riya).status_code == 404
-    monkeypatch.setitem(BASE["features"], "socOriginals", True)
+    monkeypatch.setitem(BASE["features"], "socOriginals", True); cache.clear()      # the settings are kept for some seconds
     rid, fid = (client.get("/me", headers=h).json()["id"] for h in (riya, fan))
     def live(i, st):
         with SessionLocal() as db: db.get(M.User, i).state = st; db.commit()
@@ -65,5 +66,5 @@ def test_local_talent(client, riya, monkeypatch):
     live(rid, "KA"); assert not seen()                            # moved: the old state's list no longer shows them, the new one not until they ask
     live(fid, "TN"); assert not seen()
     client.put("/fame/local", headers=riya, json={"on": False}); live(rid, "TN"); assert not seen()      # off takes every state's entry away
-    monkeypatch.setitem(BASE["features"], "socOriginals", False)
+    monkeypatch.setitem(BASE["features"], "socOriginals", False); cache.clear()
     assert [client.put("/fame/local", headers=riya, json={"on": x}).status_code for x in (False, True)] == [200, 404]

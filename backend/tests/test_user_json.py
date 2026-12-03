@@ -228,6 +228,7 @@ def writers(mp):
         for n in ("_need", "_on"): mp.setattr(mod, n, lambda *a, **k: True, raising=False)
     mp.setattr(RT, "ua", lambda db, k, *a: {"spam.autoRestrict": True, "privacy.deletionGraceDays": 30}.get(k, True)); mp.setattr(SEC, "ua", lambda *a: True); mp.setattr(SEC, "encrypt", lambda x: "enc:" + x); mp.setattr(SEC, "enforce", lambda *a: None)
     mp.setattr(SEC, "event", lambda *a: None); mp.setattr(SEC, "new_recovery_codes", lambda *a: []); mp.setattr(PS, "_visible_user", lambda u: True)
+    mp.setattr("app.interest_list.on", lambda *a: False)      # the admin's own list of interests isn't what is tested here
     me = M.User(id="u", handle="@u", email="u@u", name="u", role="creator", settings={}, social={}, profile={}, suspended=False)
     conv = M.Conv(id="c1", group=True, members=["u"]); friend = M.User(id="f1"); db = FakeDB(User=friend, Conv=conv, Campaign=object(), rows=["f1"])
     ids = FakeDB(User=friend, Conv=conv, rows=[friend]); convs = FakeDB(User=friend, Conv=conv, rows=[conv]); cid = FakeDB(Conv=conv, rows=["c1"])

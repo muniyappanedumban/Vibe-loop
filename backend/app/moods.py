@@ -230,7 +230,7 @@ def admin_limit(b: LimitIn, a: M.User = Depends(perm("moderation")), db: Session
     SG.hold_settings(db); cur = db.get(M.KV, (USER_NS, u.id)); layer = copy.deepcopy(cur.value) if cur else {}
     was = layer.get("defaults", {}).get("hush", {}).get("moods", {}).get("post") is False
     if b.on: _put(layer, P + "post", False)
-    else: layer.get("defaults", {}).get("hush", {}).get("moods", {}).pop("post", None)
+    else: layer.pop("defaults", None)      # nothing else can stand there (config_resolver.NO_MOODS)
     save_layer(db, a, f"user:{u.id}", layer, commit=False)
     if b.on and not was:      # told once
         from .v2common import chat_notice
