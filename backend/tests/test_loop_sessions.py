@@ -180,5 +180,11 @@ def test_a_shift_is_kept_until_the_host_accepts_somebody_else(client, riya, admi
     rule(client, admin, "shiftConnect", "video", "noReview", "kind_shop", "swaps")
     assert go(u3, "swap", {"on": True}).status_code == 409 and go(u1, "swap", {"on": True}).json()["mySwap"] is True
     seen = client.get(f"/loop-sessions/{sid}", headers=u3).json(); assert seen["swapOpen"] and seen["taken"] == 1 and "people" not in seen
+    rule(client, admin, "shiftConnect", "video", "noReview", "kind_shop"); assert go(riya, "people/u3", {"action": "accept"}).status_code == 409      # switched off again
+    rule(client, admin, "shiftConnect", "video", "noReview", "kind_shop", "swaps")
+    def starts(t):
+        with SessionLocal() as db: db.get(L.LoopSession, sid).starts_at = t; db.commit()
+    starts(M.now_ms() - MIN); assert go(riya, "people/u3", {"action": "accept"}).status_code == 409      # the shift has begun
+    starts(M.now_ms() + 60 * MIN)
     assert go(riya, "people/u3", {"action": "accept"}).json()["taken"] == 1
     assert client.get(f"/loop-sessions/{sid}", headers=u1).json()["my"] == "left" and client.get(f"/loop-sessions/{sid}", headers=u3).json()["my"] == "accepted"

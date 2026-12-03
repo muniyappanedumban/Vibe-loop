@@ -279,7 +279,7 @@ def seat(db: Session, s: LoopSession, uid: str):
     """One more accepted person: a place is left, and nobody inside is in a block with them (asked of the locked session)."""
     ps = people(db, s.id, "accepted")
     if len(ps) >= s.seats:
-        out = next((p for p in ps if p.swap), None) if s.status == "open" else None
+        out = next((p for p in ps if p.swap and fn(db, db.get(M.User, p.user_id), s.module, s.side, "swaps")), None) if s.status == "open" and s.starts_at > M.now_ms() else None
         if not out: raise HTTPException(409, "This session is full")
         out.status, out.swap = "left", False; ps.remove(out); tell(db, s, out.user_id, "Somebody else took your shift")
     inside = [p.user_id for p in ps]
@@ -324,7 +324,7 @@ def decide(sid: str, uid: str, b: ActIn, u: M.User = Depends(current_user), db: 
         t = db.get(M.User, uid); adult(u)
         if not t or not allowed(db, t, s.module, s.side): raise HTTPException(409, "This person can't join this session")
         seat(db, s, uid)
-    p.status = {"accept": "accepted", "decline": "declined", "remove": "removed"}[b.action]; db.flush(); chat_members(db, s)
+    p.status, p.swap = {"accept": "accepted", "decline": "declined", "remove": "removed"}[b.action], False; db.flush(); chat_members(db, s)
     tell(db, s, uid, {"accept": "You're in", "decline": "Your request was declined", "remove": "You were removed from a session"}[b.action]); done(db)
     return show(db, s, u)
 
