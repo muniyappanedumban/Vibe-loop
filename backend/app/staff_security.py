@@ -92,6 +92,7 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/trust/checks/", "cid", lambda: (__import__("app.trust_models", fromlist=["TrustCheck"]).TrustCheck, "user_id")),
            ("/admin/wallet/entries/", "eid", lambda: (__import__("app.wallet", fromlist=["WalletEntry"]).WalletEntry, "user_id")),
            ("/admin/channels/", "cid", lambda: (__import__("app.models_channels", fromlist=["HushChannel"]).HushChannel, "owner_id")),
+           ("/admin/blink-limits/", "sid", lambda: (M.Spark, "author_id")),
            ("/admin/child-safety/cases/", "cid", lambda: (M.Incident, "user_id")),
            ("/admin/access/requests/", "rid", lambda: (__import__("app.access_requests", fromlist=["AccessRequest"]).AccessRequest, "user_id")),
            ("/admin/access/grants/", "gid", lambda: (__import__("app.access", fromlist=["AccessGrant"]).AccessGrant, "subject_id")),
@@ -119,6 +120,7 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
     if path.startswith("/admin/ideas/"):      # the idea board; "into": the one it is combined with
         for i in (p.get("iid"), body.get("into")):
             if isinstance(i, str) and (r := db.get(M.KV, ("idea", i[:80]))): out.add((r.value or {}).get("by"))
+    if path.startswith("/admin/business-updates/") and (r := db.get(M.KV, ("biz_update", str(p.get("bid"))[:80]))): out.add((r.value or {}).get("by"))
     if path.startswith("/admin/ads/billing-events/") and p.get("eid"):
         from .models_ads import Advertiser
         from .ad_outcomes import AdBillingEvent

@@ -24,3 +24,10 @@ def kv_ms(field: str):
     from sqlalchemy import BigInteger, cast
     from . import models as M
     return cast(M.KV.value[field].as_string(), BigInteger)
+
+
+def insert_once(db: Session, model, **values) -> bool:
+    """Adds the row unless one with the same unique columns is there: True when this call made it. Two requests at once: neither fails (an ORM add would answer 500 to one)."""
+    from sqlalchemy.dialects import postgresql, sqlite
+    ins = (postgresql if db.bind.dialect.name == "postgresql" else sqlite).insert
+    return db.execute(ins(model).values(**values).on_conflict_do_nothing().returning(*model.__table__.primary_key.columns)).first() is not None

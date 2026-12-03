@@ -81,6 +81,7 @@ BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (o
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"].setdefault("passwordChange", False)  # change or reset a password (routes_password.py)
+BASE["features"].setdefault("audioSlides", False)  # M3 a sound among the photos and videos of a post (routes_schedule.check_media_list); older apps can't show it
 BASE["features"].setdefault("blinkShots", False)  # B5 the author is told about a screenshot of a Blink (routes_v6.py); the app has to report it
 BASE["features"].setdefault("relatedPosts", False)  # G17 "more like this" under a post (related_posts.py)
 BASE["features"].setdefault("contactMatch", False)  # O3 find people by phone number, both sides opted in (contact_match.py)
@@ -448,6 +449,9 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     cfg["theme"]["hash"] = theme_hash(cfg["theme"])
     cfg["sections"] = _sections.clean(cfg.get("sections"))
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
+    for key in (f"country:{country}", f"zone:{zone}"):      # C/13: a country or zone may offer fewer of them, never more, and always the default one
+        few = ((ls.get(key) or {}).get("languages") or {}).get("available")
+        if few and isinstance(few, list): cfg["languages"]["available"] = [c for c in cfg["languages"]["available"] if c in few or c == cfg["languages"]["default"]]
     strings = cfg["languages"].setdefault("strings", {})
     lang_strings = ((ls.get(f"lang:{lang}") or {}).get("languages") or {}).get("strings") or {}
     from . import i18n_packs as _packs  # code-shipped packs are the floor; the DB lang layer (admin) wins
@@ -654,6 +658,9 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         for i in items:
             if not isinstance(i, dict) or not isinstance(i.get("key"), str): return "Each nav item needs a key"
             if "label" in i and (not isinstance(i["label"], str) or not 1 <= len(i["label"]) <= 30): return "Nav labels are 1–30 characters"
+    few = override.get("languages", {}).get("available")
+    was = ((existing.get(key) or {}).get("languages") or {}).get("available")      # one saved earlier never blocks other changes to the layer
+    if few is not None and few != was and (not isinstance(few, list) or any(c not in ALL_LANGS for c in few)): return "languages.available must be a list of known language codes"
     strings = override.get("languages", {}).get("strings", {})
     if not isinstance(strings, dict) or any(not isinstance(v, str) or len(v) > 200 or len(k) > 80 for k, v in strings.items()): return "strings must map keys to text (≤200 chars)"
     for k in ("module.social", "module.chat"):

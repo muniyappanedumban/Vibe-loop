@@ -191,6 +191,7 @@ def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
 # ---------- public reads: per client IP only (security O3, denial of service; generous because many people share one IP) ----------
 IP_LIMITS = {                     # (requests per IP, window seconds)
     "theme_preview": (120, 60),
+    "promo_link":    (300, 60),     # GET /l/{code}: many people behind one address open the same poster
     "passkey":       (120, 60),     # POST /auth/passkey/*: nothing to guess, and many people share one IP
     "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
     "partner_feed": (120, 60),      # POST /partner-api/compare/feed (signed by the partner; 500 products a call)

@@ -76,6 +76,7 @@ META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
+META["audioSlides"] = ("glow", "vibeloop2", "normal", ["audioPosts"])
 META["relatedPosts"] = ("glow", "vibeloop2", "normal", ["safeSearch"])
 META["contactMatch"] = ("core", "vibeloop2", "normal", [])
 META["commentRules"] = ("glow", "vibeloop2", "normal", [])
