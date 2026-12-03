@@ -155,7 +155,7 @@ export function MoodboardPins() {
   const [b, berr, breload] = useLoad<MB>(openId ? `/addons/b5/moodboards/${openId}` : null); const [note, setNote] = useState(''); const [media, setMedia] = useState<string | null>(null);
   const [busy, run] = useAct(show, () => { reload(); breload(); });
   const pick = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 }); if (r.canceled) return;
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible }); if (r.canceled) return;
     const a = r.assets[0]; await run(async () => { const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', a.fileName ?? 'pin.jpg'); setMedia(up.url); }, 'Photo uploaded');
   };
   const pin = () => run(() => call('POST', `/addons/b5/moodboards/${openId}/pins`, { mediaUrl: media, note: note.trim() }).then(() => { setNote(''); setMedia(null); }), 'Pinned');

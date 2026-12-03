@@ -104,7 +104,7 @@ function Joining({ l, run, busy, reload }: P) {
 function Thumbs({ l, run, busy, owner }: P & { owner?: boolean }) {
   const t = useGet<{ test: { urls: string[]; myVote: number | null; votes?: number[] } | null }>(`${at(l)}/thumbnails`); const x = t.d?.test;
   const pick = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsMultipleSelection: true, selectionLimit: 3 }); if (r.canceled) return;
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, allowsMultipleSelection: true, selectionLimit: 3 }); if (r.canceled) return;
     await run(async () => {
       if (r.assets.length < 2 || r.assets.length > 3) throw new Error('Pick 2 or 3 pictures');
       const urls: string[] = []; for (const a of r.assets) urls.push((await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', a.fileName ?? 'cover.jpg')).url);

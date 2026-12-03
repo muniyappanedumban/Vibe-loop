@@ -156,7 +156,7 @@ export function BucketBoard({ navigation }: any) {
   const { busy, run } = useAct(show, () => { reload(); freload(); });
   const [txt, setTxt] = useState('');
   const done = async (i: Item) => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 }); if (r.canceled) return;
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible }); if (r.canceled) return;
     const a = r.assets[0];
     await run(async () => { const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', a.fileName ?? 'bucket.jpg'); await call('POST', `/addons/b11/bucket/${i.id}/done`, { photoUrl: up.url }); }, 'Ticked off!');
   };
