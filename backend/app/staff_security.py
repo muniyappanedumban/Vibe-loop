@@ -147,7 +147,7 @@ LISTS = {"Payout": "creator_id", "PayoutHold": "creator_id", "CreatorKyc": "crea
 # Pages about ONE person or record (RECORDS, {uid}) are open too: people_named asks whose it is.
 PEOPLE_PAGES = """users reports search payouts payouts/send-screen kyc appeals privacy privacy/consents privacy/queue speakup speakup/queue support/queue money/orders money/orders.csv money/refunds
  money/refund-requests ledger subscriptions trust/queue trust/docs otp identity incidents"""      # narrowed: LISTS, or the route itself
-SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles zones slabs languages pages pages/{} user-app/schema kv/{} config/layers config/tree theme/campaigns theme/presets designs/looks
+SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles zones zones/history slabs languages pages pages/{} user-app/schema kv/{} config/layers config/tree theme/campaigns theme/presets designs/looks
  features/registry features/modes features/switch/{} feature-schedules academy/lessons academy/lessons/{} ads/brand-safety ads/policy ads/slabs app-family assistant/faq assistant/settings badges/types boosts/settings
  catalog10k catalog10k/item/{} catalog10k/section/{} connect earn/settings earn/gifts games/tuning glow/discovery glow/premiere glow/trails gst/settings help/categories help/{}/rules i18n i18n/{} kyc/settings
  leads/settings legal media/presets moments money/billing-rules money/country-pricing money/methods money/plans money/plans/{}/meta money/settings money/recon/settings motion/assets motion/catalogue
