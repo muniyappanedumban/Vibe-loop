@@ -61,7 +61,8 @@ class BookIn(BaseModel): startsAt: int; note: str = Field(default="", max_length
 def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .v2common import find_by_handle
     from . import models_hiring as H
-    from .routes_meetings import _code
+    from .routes_meetings import _code, assert_open
+    assert_open(db, u)
     t = find_by_handle(db, handle)
     if not t or t.suspended or t.id == u.id or not _verified_provider(db, t): raise HTTPException(404, "No such service")
     svc = next((i for i in _list(db, t.id) if i["id"] == sid and i.get("active")), None)

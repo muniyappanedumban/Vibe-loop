@@ -171,7 +171,7 @@ export function PostJob({ navigation }: any) {
 const NEXT: Record<string, string[]> = { applied: ['shortlisted', 'rejected'], shortlisted: ['interview', 'offer', 'rejected'], interview: ['offer', 'rejected'], offer: ['hired', 'rejected'] };
 /** Employer: applicants for one job */
 export function Applicants({ route, navigation }: any) {
-  const pages = useConfig(x => (x.cfg.features as any).meetingPages === true);
+  const pages = useConfig(x => (x.cfg.features as any).meetingPages === true && (x.cfg.features as any).officialMeetings !== false);
   const id = route?.params?.id ?? route?.params?.jobId; const { toast, show } = useToast(); const { data, err, load } = useLoad<any>(`/hiring/jobs/${id}/applications`, [id]);
   const move = (aid: string, status: string) => call('POST', `/hiring/applications/${aid}/status`, { status }).then(() => { show(`Moved to ${status}`); load(); }).catch(e => show(e.message, 'err'));
   return <Screen>
