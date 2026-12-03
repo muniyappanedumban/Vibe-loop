@@ -18,7 +18,7 @@ with plain rules; nothing is guessed by a model.
   PRD-187 loop conversion     GET /me/loop-conversion  share of your Loops that were released publicly"""
 import re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
-from sqlalchemy import select, func
+from sqlalchemy import func, literal, select
 from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .config_resolver import BASE
@@ -52,6 +52,20 @@ def _put(db, key, value):
     if r: r.value = value
     else: db.add(M.KV(ns="ctool", key=key, value=value))
     db.flush()
+
+
+def _items(db, key) -> tuple[M.KV, list]:
+    """A list row held until commit, and its items as a copy: two phones never lose each other's entry."""
+    import copy
+    from .kvutil import kv_lock
+    row = kv_lock(db, "ctool", key, {"items": []}); v = (row.value or {}).get("items")
+    return row, copy.deepcopy(v) if isinstance(v, list) else []
+
+
+def _take_out(db, key, iid, what):
+    row, items = _items(db, key); left = [x for x in items if x["id"] != iid]
+    if len(left) == len(items): raise HTTPException(404, f"{what} not found")
+    row.value = {"items": left}
 
 
 def _own_post(db, u, pid):
@@ -242,9 +256,14 @@ def add_research(b: dict = Body(...), u: M.User = Depends(current_user), db: Ses
     if not 5 <= len(c) <= 500: raise HTTPException(400, "Write the claim (5–500 characters)")
     if not re.fullmatch(r"https://\S{4,300}", s): raise HTTPException(400, "Every claim needs a source link (https://)")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d): raise HTTPException(400, "Every claim needs the source date (YYYY-MM-DD)")
-    items = _kv(db, f"research:{u.id}", {"items": []})["items"]
+    row, items = _items(db, f"research:{u.id}")
     it = {"id": M.nid("rs"), "claim": c, "sourceUrl": s, "sourceDate": d, "at": M.now_ms()}
-    _put(db, f"research:{u.id}", {"items": [*items, it][-500:]}); db.commit(); return it
+    row.value = {"items": [*items, it][-500:]}; db.commit(); return it
+
+
+@router.delete("/me/research/{rid}")
+def remove_research(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _take_out(db, f"research:{u.id}", rid, "Research note"); db.commit(); return {"ok": True}      # deleting one's own words works with the tools off too
 
 
 # ---- removal requests ----
@@ -337,10 +356,10 @@ def _series_list(db, uid): return _kv(db, f"series:{uid}", {"items": []})["items
 def new_series(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); t = str(b.get("title", "")).strip()
     if not 2 <= len(t) <= 80: raise HTTPException(400, "Series title 2–80 characters")
-    items = _series_list(db, u.id)
+    plan = _plan(b.get("plan")); row, items = _items(db, f"series:{u.id}")
     if len(items) >= 50: raise HTTPException(429, "Up to 50 series")
-    s = {"id": M.nid("ser"), "title": t, "plan": _plan(b.get("plan")), "posts": [], "at": M.now_ms()}
-    _put(db, f"series:{u.id}", {"items": [*items, s]}); _put(db, f"seriesowner:{s['id']}", {"owner": u.id}); db.commit(); return s
+    s = {"id": M.nid("ser"), "title": t, "plan": plan, "posts": [], "at": M.now_ms()}
+    row.value = {"items": [*items, s]}; _put(db, f"seriesowner:{s['id']}", {"owner": u.id}); db.commit(); return s
 
 
 def _plan(p):
@@ -351,7 +370,7 @@ def _plan(p):
 
 @router.put("/me/series/{sid}")
 def edit_series(sid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); items = [dict(x) for x in _series_list(db, u.id)]; s = next((x for x in items if x["id"] == sid), None)
+    _gate(db, u); row, items = _items(db, f"series:{u.id}"); s = next((x for x in items if x["id"] == sid), None)
     if not s: raise HTTPException(404, "Series not found")
     if "title" in b:
         t = str(b["title"]).strip()
@@ -362,7 +381,15 @@ def edit_series(sid: str, b: dict = Body(...), u: M.User = Depends(current_user)
         ids = list(dict.fromkeys(b.get("posts") or []))[:200]
         for pid in ids: _own_post(db, u, pid)
         s["posts"] = ids
-    _put(db, f"series:{u.id}", {"items": items}); db.commit(); return s
+    row.value = {"items": items}; db.commit(); return s
+
+
+@router.delete("/me/series/{sid}")
+def remove_series(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The series goes, its Drops stay."""
+    _take_out(db, f"series:{u.id}", sid, "Series")
+    if o := db.get(M.KV, ("ctool", f"seriesowner:{sid}")): db.delete(o)
+    db.commit(); return {"ok": True}
 
 
 @router.get("/me/series")
@@ -403,7 +430,7 @@ def lineage(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     _gate(db, u); p = _own_post(db, u, pid); chain, cur, guard = [], _kv(db, f"src:{pid}", {}).get("from"), 0
     while cur and guard < 50:
         chain.append(cur); cur = _kv(db, f"src:{cur}", {}).get("from"); guard += 1
-    reuses = [r.key[4:] for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("src:%"))) if (r.value or {}).get("from") == pid]
+    reuses = [r.key[4:] for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.in_(select(literal("src:") + M.Post.id).where(M.Post.author_id == u.id)))) if (r.value or {}).get("from") == pid]
     return {"postId": p.id, "cameFrom": chain, "reusedIn": reuses}
 
 
@@ -468,9 +495,14 @@ def add_calendar(b: dict = Body(...), u: M.User = Depends(current_user), db: Ses
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d): raise HTTPException(400, "date YYYY-MM-DD")
     proven = proven_formats(u, db)["proven"]
     if f not in proven: raise HTTPException(409, f"Only formats that worked for you can go on the calendar: {', '.join(proven) or 'none yet'}")
-    items = _kv(db, f"cal:{u.id}", {"items": []})["items"]
+    row, items = _items(db, f"cal:{u.id}")
     it = {"id": M.nid("cal"), "date": d, "format": f, "title": t}
-    _put(db, f"cal:{u.id}", {"items": sorted([*items, it], key=lambda x: x["date"])[-300:]}); db.commit(); return it
+    row.value = {"items": sorted([*items, it], key=lambda x: x["date"])[-300:]}; db.commit(); return it
+
+
+@router.delete("/me/calendar/{cid}")
+def remove_calendar(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _take_out(db, f"cal:{u.id}", cid, "Plan"); db.commit(); return {"ok": True}
 
 
 @router.get("/me/content-gaps")
@@ -533,7 +565,16 @@ def next_experiments(u: M.User = Depends(current_user), db: Session = Depends(ge
 #                        fail reason and reaction summary that led to this public Drop)
 
 
-def _rv(db): return _kv(db, "reviews", {"items": []})["items"]
+# A review lies in the row of its two people, rev:<author>:<reviewer>, and goes with either of them; revs:<person> says whom to look at.
+def _rev_rows(db, uid: str) -> list[tuple[str, str, list]]:
+    w = _kv(db, f"revs:{uid}", {}); pairs = [(uid, x) for x in w.get("asked", [])] + [(x, uid) for x in w.get("asks", [])]
+    rows = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.in_([f"rev:{a}:{r}" for a, r in pairs] or [""])))}
+    return [(a, r, (rows.get(f"rev:{a}:{r}") or {}).get("items") or []) for a, r in pairs]
+
+
+def _people(db, *ids):
+    """The people before their rows: an erasure takes them in that order, and the Notices point at them."""
+    db.scalars(select(M.User.id).where(M.User.id.in_(set(ids))).order_by(M.User.id).with_for_update(read=True, key_share=True)).all()
 
 
 @router.post("/posts/{pid}/review-request")
@@ -542,31 +583,44 @@ def review_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_us
     h = h if h.startswith("@") else "@" + h
     rv = db.scalar(select(M.User).where(M.User.handle == h))
     if not rv or rv.id == u.id: raise HTTPException(404, "Reviewer not found")
+    from .kvutil import kv_lock
     from .v2common import blocked_between
-    if blocked_between(db, u.id, rv.id): raise HTTPException(404, "Reviewer not found")
-    items = _rv(db)
-    if any(x["postId"] == pid and x["reviewer"] == rv.id and x["status"] == "open" for x in items): raise HTTPException(409, "Already waiting for this reviewer")
+    if blocked_between(db, u.id, rv.id) or gone_for(u, rv): raise HTTPException(404, "Reviewer not found")
+    _people(db, u.id, rv.id)
+    row, items = _items(db, f"rev:{u.id}:{rv.id}")
+    if any(x["postId"] == pid and x["status"] == "open" for x in items): raise HTTPException(409, "Already waiting for this reviewer")
+    if sum(x["status"] == "open" for x in items) >= 10: raise HTTPException(429, "This person has 10 of your Drops to look at already")
     it = {"id": M.nid("rv"), "postId": pid, "author": u.id, "reviewer": rv.id, "note": str(b.get("note", "")).strip()[:500], "status": "open", "reply": "", "at": M.now_ms()}
-    _put(db, "reviews", {"items": [*items, it][-2000:]})
+    row.value = {"items": [*items, it][-50:]}
+    for who, side, other in sorted([(u.id, "asked", rv.id), (rv.id, "asks", u.id)]):
+        k = kv_lock(db, "ctool", f"revs:{who}"); v = k.value or {}; k.value = {**v, side: [*(x for x in v.get(side, []) if x != other), other][-200:]}
     db.add(M.Notice(user_id=rv.id, kind="system", title=f"{u.name or u.handle} asked you to review a Drop", body=it["note"][:120], route="CreatorTools"))
     db.commit(); return it
 
 
 @router.get("/me/reviews")
 def my_reviews(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); items = _rv(db)
-    return {"toMe": [x for x in items if x["reviewer"] == u.id][-100:], "byMe": [x for x in items if x["author"] == u.id][-100:]}
+    _gate(db, u); rows = _rev_rows(db, u.id); ppl = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({i for a, r, _ in rows for i in (a, r)} or {""})))}
+    def side(mine):      # mine: 0 = what I asked, 1 = what I am asked
+        out = []
+        for a, r, items in rows:
+            o = ppl.get((r, a)[mine])
+            if (a, r)[mine] == u.id and o and not gone_for(u, o): out += [{**x, "with": o.name or o.handle} for x in items]
+        return sorted(out, key=lambda x: x["at"])[-100:]
+    return {"toMe": side(1), "byMe": side(0)}
 
 
 @router.post("/reviews/{rid}")
 def answer_review(rid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); st = b.get("status")
     if st not in ("approved", "changes"): raise HTTPException(400, "status approved|changes")
-    items = [dict(x) for x in _rv(db)]; x = next((x for x in items if x["id"] == rid), None)
-    if not x or x["reviewer"] != u.id or x["status"] != "open": raise HTTPException(404, "Review not found")
+    author = next((a for a, r, items in _rev_rows(db, u.id) if r == u.id and any(x["id"] == rid for x in items)), None)
+    if not author: raise HTTPException(404, "Review not found")
+    _people(db, u.id, author); row, items = _items(db, f"rev:{author}:{u.id}"); x = next((x for x in items if x["id"] == rid), None)
+    if not x or x["status"] != "open" or not db.get(M.User, author): raise HTTPException(404, "Review not found")
     x["status"] = st; x["reply"] = str(b.get("note", "")).strip()[:1000]; x["answeredAt"] = M.now_ms()
-    _put(db, "reviews", {"items": items})
-    db.add(M.Notice(user_id=x["author"], kind="system", title="Your Drop was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorTools"))
+    row.value = {"items": items}
+    db.add(M.Notice(user_id=author, kind="system", title="Your Drop was reviewed", body=("Approved" if st == "approved" else "Changes asked") + (f": {x['reply'][:100]}" if x["reply"] else ""), route="CreatorTools"))
     db.commit(); return x
 
 
@@ -594,9 +648,18 @@ def put_outline(oid: str, b: dict = Body(...), u: M.User = Depends(current_user)
         ids = [i for i in (s or {}).get("researchIds", []) if isinstance(i, str)][:20]
         if any(i not in mine for i in ids): raise HTTPException(400, "Link only your own cited research notes")
         clean.append({"heading": str((s or {}).get("heading", "")).strip()[:120] or "Section", "notes": str((s or {}).get("notes", "")).strip()[:4000], "researchIds": ids})
-    allo = _kv(db, f"outlines:{u.id}", {})
+    from .kvutil import kv_lock
+    row = kv_lock(db, "ctool", f"outlines:{u.id}"); allo = dict(row.value or {})
     if oid not in allo and len(allo) >= 50: raise HTTPException(429, "Up to 50 outlines")
-    allo[oid] = {"title": t, "sections": clean, "at": M.now_ms()}; _put(db, f"outlines:{u.id}", allo); db.commit(); return {"id": oid, **allo[oid]}
+    allo[oid] = {"title": t, "sections": clean, "at": M.now_ms()}; row.value = allo; db.commit(); return {"id": oid, **allo[oid]}
+
+
+@router.delete("/me/outlines/{oid}")
+def remove_outline(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    row = kv_lock(db, "ctool", f"outlines:{u.id}"); allo = dict(row.value or {})
+    if allo.pop(oid, None) is None: raise HTTPException(404, "Outline not found")
+    row.value = allo; db.commit(); return {"ok": True}
 
 
 @router.get("/me/audience-languages")
@@ -634,7 +697,7 @@ def learnings(pid: str, u: M.User = Depends(current_user), db: Session = Depends
 
 
 # PRD-189 cost per verified relationship: your logged creation costs for a month (Earn → costs, vibeloop3 #405, KV
-# creator/costs:<uid>, rupees) ÷ fans who engaged with you that month at least 3 times (reactions + comments).
+# creator/costs:<uid>, paise) ÷ fans who engaged with you that month at least 3 times (reactions + comments).
 #   GET /me/cost-per-relationship?month=YYYY-MM
 @router.get("/me/cost-per-relationship")
 def cost_per_relationship(month: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -643,14 +706,14 @@ def cost_per_relationship(month: str, u: M.User = Depends(current_user), db: Ses
     import calendar as _cal
     y, mo = int(month[:4]), int(month[5:]); a = (_cal.timegm((y, mo, 1, 0, 0, 0)) - IST) * 1000
     b = (_cal.timegm((y + (mo == 12), mo % 12 + 1, 1, 0, 0, 0)) - IST) * 1000
-    r = db.get(M.KV, ("creator", f"costs:{u.id}")); costs = sum(float(x.get("amount", 0)) for x in ((r.value if r else None) or []) if x.get("month") == month)
+    r = db.get(M.KV, ("creator", f"costs:{u.id}")); costs = sum(int(x.get("amount", 0)) for x in ((r.value if r else None) or []) if x.get("month") == month)
     ids = [p.id for p in db.scalars(select(M.Post).where(M.Post.author_id == u.id))]
     n = {}
     if ids:
         for uid, c in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids), M.PostReaction.at >= a, M.PostReaction.at < b).group_by(M.PostReaction.user_id)).all(): n[uid] = n.get(uid, 0) + c
         for uid, c in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.at >= a, M.Comment.at < b).group_by(M.Comment.by)).all(): n[uid] = n.get(uid, 0) + c
     n.pop(u.id, None); rel = sum(1 for v in n.values() if v >= 3)
-    return {"month": month, "costs": costs, "relationships": rel, "costPerRelationship": round(costs / rel, 2) if rel else None,
+    return {"month": month, "costs": costs, "relationships": rel, "costPerRelationship": round(costs / rel) if rel else None,
             "rule": "fans with ≥ 3 reactions/comments on your Drops that month; costs are what you logged in Earn → costs (IST month)"}
 
 

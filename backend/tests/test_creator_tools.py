@@ -131,3 +131,24 @@ def test_soft_launch(client, riya, monkeypatch):
 def test_best_openings(client, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "creatorTools", True)
     r = client.get("/me/best-openings", headers=riya).json(); assert "items" in r and r["method"]
+
+
+def test_own_things_can_be_taken_away_and_reviews_go_with_their_people(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "creatorTools", True)
+    from app.db import SessionLocal
+    from app import models as M
+    from app.erase_extra import has_part
+    fan = login(client, "fan7@demo.vibeloop.app"); me = client.get("/me", headers=fan).json()
+    s = client.post("/me/series", headers=riya, json={"title": "Short one"}).json()["id"]
+    r = client.post("/me/research", headers=riya, json={"claim": "Tea grows in hills", "sourceUrl": "https://example.org/t", "sourceDate": "2025-01-01"}).json()["id"]
+    client.put("/me/outlines/gone1", headers=riya, json={"title": "To delete", "sections": []}); client.put("/me/outlines/stays", headers=riya, json={"title": "To keep", "sections": []})
+    assert {"gone1", "stays"} <= {x["id"] for x in client.get("/me/outlines", headers=riya).json()["items"]}      # the second one was really saved
+    for path in (f"/me/series/{s}", f"/me/research/{r}", "/me/outlines/gone1"):
+        assert client.delete(path, headers=fan).status_code == 404 and client.delete(path, headers=riya).status_code == 200 and client.delete(path, headers=riya).status_code == 404, path
+    assert client.get(f"/series/{s}", headers=fan).status_code == 404
+    a = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Look at this"}).json()["id"]; b = client.post("/posts", headers=riya, json={"kind": "thought", "text": "It came from that"}).json()["id"]
+    client.put(f"/posts/{b}/source", headers=riya, json={"fromPostId": a}); assert client.get(f"/posts/{a}/lineage", headers=riya).json()["reusedIn"] == [b]
+    rid = client.post(f"/posts/{a}/review-request", headers=riya, json={"reviewer": me["handle"]}).json()["id"]
+    assert [x["with"] for x in client.get("/me/reviews", headers=fan).json()["toMe"] if x["id"] == rid]
+    with SessionLocal() as db: k = [x.key for x in db.query(M.KV).filter_by(ns="ctool") if x.key.startswith("rev:") and rid in str(x.value)]
+    assert len(k) == 1 and has_part(k[0], {"usr_riya"}) and has_part(k[0], {me["id"]})
