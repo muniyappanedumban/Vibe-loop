@@ -732,7 +732,7 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
     if m.kind == "poll": n = add_message(db, c, u, "text", f"Poll: {m.poll['q']}")
     else:
-        n = add_message(db, c, u, m.kind, m.text, ref=m.ref, attachment=m.attachment)
+        n = add_message(db, c, u, m.kind, m.text, ref={k: v for k, v in m.ref.items() if k != "silent"} or None if isinstance(m.ref, dict) else m.ref, attachment=m.attachment)      # "silent" was the first sender's choice
         if m.attachment and (url := m.attachment.get("url", "")).startswith("/media/"): grant_media(db, url.split("/")[-1].split(".")[0], c.id)
     from .realtime import feature
     if feature(db, u, "forwardLabel"): n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}      # a count only, never whose it was or from which chat

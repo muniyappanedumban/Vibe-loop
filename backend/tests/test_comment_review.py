@@ -39,3 +39,14 @@ def test_the_author_reviews_what_was_held(client, riya, monkeypatch):
     assert client.post(f"/comments/{ids[0]}/allow", headers=riya).status_code == 404      # once
     assert client.delete(f"/comments/{ids[1]}", headers=riya).status_code == 200
     assert client.get("/posts/cr_p/comments", headers=riya).json()["waiting"] == 0
+
+
+def test_an_edited_comment_waits_like_a_new_one(client, riya):
+    """Guard words can't be written in afterwards. One's own comment never waits: nobody could let it through."""
+    from tests.test_addons_b7 import hdr
+    u4 = hdr(client, "u4")
+    with SessionLocal() as db: db.merge(M.Post(id="cr_e", author_id="usr_riya", kind="thought", text="my Drop", audience="public")); db.commit()
+    client.put("/social-prefs", headers=riya, json={"privacy": {"commentGuard": True, "guardWords": ["zebra"]}})
+    r = client.post("/posts/cr_e/comments", headers=u4, json={"text": "a horse"}).json(); assert r["held"] is False
+    e = client.patch(f"/comments/{r['comment']['id']}", headers=u4, json={"text": "a zebra"}); assert e.status_code == 200 and e.json()["held"] is True, e.text
+    assert client.post("/posts/cr_e/comments", headers=riya, json={"text": "my zebra"}).json()["held"] is False
