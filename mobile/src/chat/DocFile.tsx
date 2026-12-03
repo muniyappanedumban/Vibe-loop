@@ -6,7 +6,8 @@ import { t as $t, useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
 import { canRead, docKind, firstPart, type DocKind } from '../lib/docInfo';
 import { S } from '../theme/tokens';
-import { CBtn, CC } from './ui';
+import { CC } from './theme';
+import { CBtn } from './ui';
 
 type Att = { url?: string | null; name?: string | null; size?: number | null };
 export function DocFile({ att, me, pending, children }: { att?: Att | null; me: boolean; pending?: boolean; children: React.ReactNode }) {

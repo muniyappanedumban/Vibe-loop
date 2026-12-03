@@ -1,4 +1,4 @@
-import { extOf } from './fileKind.ts';
+import { extOf } from './fileKind';
 /** E/077 what a chat file is, from its name (the server already checked that name against the bytes). */
 export type DocKind = 'pdf' | 'word' | 'sheet' | 'slides' | 'text' | 'zip' | 'other';
 const KIND: Record<string, DocKind> = { pdf: 'pdf', docx: 'word', xlsx: 'sheet', pptx: 'slides', txt: 'text', zip: 'zip' };
