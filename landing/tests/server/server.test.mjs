@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, validateContact, rateLimited } from '../../server/index.mjs';
+import { createApp, oneSlash, validateContact, rateLimited } from '../../server/index.mjs';
 
 let server, base, dataDir;
 before(async () => {
@@ -32,6 +32,21 @@ test('unknown paths return the 404 page with HTTP 404; traversal is blocked', as
 test('trailing slash redirects to canonical URL', async () => {
   const r = await fetch(base + '/about/', { redirect: 'manual' });
   assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/about');
+});
+test('a trailing-slash redirect never leaves this site', async () => {
+  for (const p of ['/%5Cevil.example/', '/%5C%5Cevil.example/', '/%2Fevil.example/', '/about%2F']) {
+    const r = await fetch(base + p, { redirect: 'manual' });
+    assert.equal(r.status, 301, p); assert.equal(new URL(r.headers.get('location'), 'https://vibeloop.example').host, 'vibeloop.example', p);
+    assert.ok(!r.headers.get('location').endsWith('/') && !/%2f$/i.test(r.headers.get('location')), p);
+  }
+});
+test('an address that starts with two slashes redirects nowhere', async () => {
+  assert.equal((await fetch(base + '//evil.example/', { redirect: 'manual' })).headers.get('location'), null);
+});
+test('a trailing-slash redirect is quick on a very long address', () => {
+  const t = performance.now();
+  for (const x of ['/', '%2f']) assert.equal(oneSlash('/a' + x.repeat(50_000) + 'x/'), '/a' + x.repeat(50_000) + 'x');
+  assert.ok(performance.now() - t < 200);
 });
 test('hashed assets are immutable; ETag gives 304', async () => {
   const html = await (await fetch(base + '/')).text();
