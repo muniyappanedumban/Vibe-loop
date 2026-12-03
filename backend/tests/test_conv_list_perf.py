@@ -23,6 +23,8 @@ def test_batched_list_matches_per_conv_and_is_flat(client, riya):
         me = db.get(M.User, "usr_riya"); convs = RC.my_convs(db, me)
         pre = RC.prefetch_convs(db, convs, me)
         assert [RC.conv_json(db, c, me, pre) for c in convs] == [RC.conv_json(db, c, me) for c in convs]
+    h = person("usr_perfw"); cid = client.post("/conv", json={"members": ["usr_riya"], "group": False}, headers=h).json()["id"]   # something unread from the start: its "delivered" is looked up once for the whole list
+    client.post(f"/conv/{cid}/messages", json={"text": "hello"}, headers=h)
     client.get("/conv", headers=riya)                      # warm caches (config, session)
     base = count_queries(lambda: client.get("/conv", headers=riya))
     for i in range(12):                                   # 12 more chats, each with a message from the other person

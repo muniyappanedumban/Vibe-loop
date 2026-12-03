@@ -245,6 +245,7 @@ def list_convs(resp: Response, limit: int | None = Query(None, ge=1, le=INBOX_MA
     pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
     out = [conv_json(db, c, u, pre) for c in convs]
     out.sort(key=lambda c: (not c["pinned"], -((c["last"] or {}).get("at") or 0)))
+    from .receipts import caught_up; caught_up(db, u, convs, pre)   # last: it commits
     return out
 
 @router.post("/conv")
