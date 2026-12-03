@@ -23,7 +23,8 @@ export function ReadAloud({ text, lang = 'en' }: { text: string; lang?: string }
   useEffect(() => { if (url) try { player.play(); } catch {} }, [url]);
   const v = c?.voices.includes(lang) ? lang : c?.voices.includes('en') ? 'en' : null;
   if (!on('speechOutput') || !c?.speak || !v || !text.trim()) return null;
-  const go = () => { if (url) { try { player.seekTo(0); player.play(); } catch {} return; } setBusy(true); setErr(null);
+  const ends = Number(/[?&]exp=(\d+)/.exec(url ?? '')?.[1] ?? 0) * 1000;   // the link to the audio ends: after that a tap asks for a new one
+  const go = () => { if (url && Date.now() < ends) { try { player.seekTo(0); player.play(); } catch {} return; } setBusy(true); setErr(null);
     call<{ url: string }>('POST', '/speech/say', { text: text.slice(0, 1500), lang: v }).then(r => setUrl(r.url)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   return <Pressable onPress={go} disabled={busy} accessibilityRole="button" accessibilityLabel="Read aloud" hitSlop={8} style={{ marginTop: 4 }}>
     <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Preparing…' : 'Read aloud'}</Text>{err ? <Text style={T.tiny}>{err}</Text> : null}</Pressable>;
