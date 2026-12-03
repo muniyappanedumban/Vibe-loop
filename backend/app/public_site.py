@@ -106,7 +106,7 @@ FEATURES = [  # only what exists in the app today
     ("Blinks", "glow", "Stories that disappear after 24 hours, with stickers, polls and questions. Save the best ones as Glints."),
     ("Flicks", "glow", "Short vertical videos with sounds from the VibeLoop Sound Library."),
     ("Moods", "hush", "Share how you feel with the friends you choose, with an emoji, a line of text, a photo or a short video."),
-    ("Orbit Map", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
+    ("Orbit", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
     ("Nearby", "glow", "See public Drops tagged near you within 1 to 25 km. Your own location is rounded to about 1 km and never stored."),
     ("LifeReel", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as an animated reel or a PDF you can share."),
     ("Feed Dial", "glow", "Choose how your feed is ordered (friends first, fresh, trending or calm) instead of a hidden algorithm."),
@@ -119,7 +119,7 @@ FAQ = [
     ("What is the difference between Glow and Hush?", "Glow is for sharing with followers and discovering creators. Hush is for private conversations with friends: chats, groups and calls. One account, one tap to switch."),
     ("Does VibeLoop need my phone number?", "No. You sign in with a VibeLoop @ID and a one-time code sent to your email."),
     ("Are Hush messages encrypted?", "All messages are protected on the way (HTTPS). Don't count on end-to-end encryption unless the message itself shows a lock: it covers only 1:1 text, and only when both people's devices have keys. Group chats, media and calls are not end-to-end encrypted, and no independent security review has been done yet."),
-    ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, Nearby uses an approximate area, and Orbit Map sharing is with friends you pick, for a limited time."),
+    ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, Nearby uses an approximate area, and Orbit sharing is with friends you pick, for a limited time."),
     ("Where can I get VibeLoop?", "VibeLoop is available for Android. An iOS app is planned."),
 ]
 
@@ -265,15 +265,15 @@ def features(req: Request):
     if (r := marketing("/features")): return r
     rows = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h2>{E(n)}</h2><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     ld = [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "description": d} for i, (n, _, d) in enumerate(FEATURES)]}]
-    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit Map, LifeReel", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
+    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit, LifeReel", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
 
 
 @router.get("/safety", response_class=HTMLResponse)
 def safety(req: Request):
     if (r := marketing("/safety")): return r
     pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "Teen accounts get private defaults and never see personalised ads.",
-           "No ads in Hush, calls or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
-           "Grievance officer and Speak Up help desk with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
+           "No ads in Hush, calls or the Vault, ever.", "Location is optional, approximate by default, and Orbit sharing always ends by itself.",
+           "Grievance officer and Voiceup reports with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
     body = "<h1>Safety and privacy</h1><div class='grid'>" + "".join(f"<article class='card'><p>{E(p)}</p></article>" for p in pts) + "</div>"
     return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, teen protections, no ads in private chats, optional approximate location.", body, "/safety")
 

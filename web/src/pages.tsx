@@ -470,7 +470,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const minBudget = adv.policy?.minBudget;
   return (
     <section data-mscreen="CampaignWizard" className="page narrow">
-      <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}{dirty && <> <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" /></>}</h1>
+      <h1>{existing ? `Edit “${existing.name}”` : 'Kickoff'}{dirty && <> <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" /></>}</h1>
       {found && <p className="notice" role="status">You have an unfinished {existing ? 'change to this campaign' : 'campaign'} from {when(found.at)}. <button type="button" className="btn btn--link" onClick={() => { setD(found.d); setFound(null); }}>Continue it</button> <button type="button" className="btn btn--link" onClick={() => { try { localStorage.removeItem(key); } catch { /* blocked */ } setFound(null); }}>Start fresh</button></p>}
       {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); }}>{m === 'quick' ? 'Quick setup' : 'Advanced'}</button>)}</div>}
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{order.indexOf(i) + 1}. {s}</button></li>)}</ol>
@@ -842,7 +842,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   });
   return (
     <section data-mscreen="BillingPage" className="page">
-      <h1>Billing &amp; wallet</h1>
+      <h1>Billbook</h1>
       <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}{b.data?.creditLimit ? <Stat label="Credit line" value={rupees(b.data.creditLimit)} note={b.data.creditTermsDays ? `Invoices are due in ${b.data.creditTermsDays} days` : undefined} /> : null}</div>
       <div className="card">
         <h2>Add funds</h2>
@@ -1052,7 +1052,7 @@ function Devices({ signOut }: { signOut: () => void }) {
 export function Support() {
   return (
     <section data-mscreen="Support" className="page narrow">
-      <h1>Help &amp; support</h1>
+      <h1>Helpdesk</h1>
       <div className="card">
         <ul className="list">
           <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adworks%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>

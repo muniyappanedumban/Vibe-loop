@@ -161,7 +161,7 @@ export function Advertisers() {
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
             <li><h3>Set up your business</h3><p>Create a business account in Adforge and start verification — you can draft campaigns while it's reviewed.</p></li>
-            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and VibeLoop has opened payments. Billing & invoices keeps your spend limit and invoices.</p></li>
+            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and VibeLoop has opened payments. Billbook keeps your spend limit and invoices.</p></li>
             <li><h3>Build a campaign</h3><p>Pick a Drop to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>
