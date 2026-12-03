@@ -974,11 +974,12 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
     if staff_zones(db, a): raise HTTPException(403, "Your admin access covers some states only: change accounts one by one")
     audit(db, a.handle, "admin.users_bulk", f"{'suspend' if b.suspended else 'restore'} {len(set(b.ids))}: {b.reason}"); db.commit()
     from .child_safety import reported
+    from .routes_deactivate import is_deactivated
     done, failed, kept = [], {}, set() if b.suspended else reported(db, b.ids)
     for uid in dict.fromkeys(b.ids):
         x = db.get(M.User, uid)
         if not x or x.id == a.id or x.role in STAFF_ROLES: failed[uid] = "Staff accounts are changed one by one" if x else "Not found"; continue
-        if x.suspended == b.suspended:
+        if x.suspended == b.suspended and not (b.suspended and is_deactivated(x)):      # deactivated by its owner: signing in would open it again
             try:
                 if b.suspended and suspend_days.no_end(db, x): audit(db, a.handle, "safety.no_end", f"{uid} {b.reason[:200]}"); done.append(uid)
                 db.commit()

@@ -55,3 +55,9 @@ def test_who_was_away_stays_away(client, admin):
     with SessionLocal() as db: u = db.get(M.User, "u1"); u.suspended = True; u.settings = {**(u.settings or {}), KEY: M.now_ms()}; db.commit()
     assert give(client, admin).status_code == 200 and over() == 1
     with SessionLocal() as db: u = db.get(M.User, "u1"); assert is_deactivated(u) and "suspendedAt" not in u.settings
+
+def test_bulk_suspension_reaches_who_deactivated(client, admin):
+    from app.routes_deactivate import KEY, is_deactivated
+    with SessionLocal() as db: u = db.get(M.User, "u1"); u.suspended = True; u.settings = {**(u.settings or {}), KEY: M.now_ms()}; db.commit()
+    r = client.post("/admin/users/suspend", headers=admin, json={"ids": ["u1"], "suspended": True, "reason": "Spam before leaving"}); assert r.json()["done"] == ["u1"], r.text
+    with SessionLocal() as db: u = db.get(M.User, "u1"); assert u.suspended and not is_deactivated(u) and "suspendedAt" in u.settings
