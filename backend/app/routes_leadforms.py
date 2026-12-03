@@ -26,6 +26,7 @@ router = APIRouter()
 DAY = 86_400_000
 STD_FIELDS = ("name", "phone", "email", "city", "state", "pin")
 PLACES = ("group", "post", "chat", "qr", "web", "company")
+SIDES = {"hush": ("group", "chat"), "glow": ("post", "company")}   # audit F3: which inbox a lead belongs to; a QR code or web link is neither
 
 
 class LeadForm(Base):
@@ -263,12 +264,13 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
 
 @router.get("/lead-forms/{fid}/responses")
 def responses(fid: str, resp: Response, status: str | None = None, limit: int = Query(500, ge=1, le=500), before: str | None = Query(None, max_length=80),
-              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+              side: Literal["hush", "glow"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner view (decrypted, audited). Statuses, assignment and export arrive with the inbox (HGV2-14)."""
     from .crypto_store import decrypt
     _on(db, u); f = _own(db, fid, u)
     q = select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms())
     if status: q = q.where(LeadResponse.status == status)
+    if side: q = q.where(LeadResponse.placement_id.in_(select(LeadPlacement.id).where(LeadPlacement.form_id == f.id, LeadPlacement.kind.in_(SIDES[side]))))
     from .paging import page
     rows = page(db, q, LeadResponse.at, LeadResponse.id, limit, before, resp)
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}

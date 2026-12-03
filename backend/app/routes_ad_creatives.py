@@ -49,7 +49,7 @@ FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "ex
                      "event": ("feed", "explore"), "group_invite": ("feed", "explore"), "banner_ad": ("feed", "explore")}
 # Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
 TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
-CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group")
+CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group", "Order now", "Install")
 LEAD_FIELDS = ("name", "phone", "email", "city")
 SAFETY_DEFAULTS = {"blockedTerms": ["guaranteed returns", "miracle cure", "100% cure", "get rich quick", "fairness cream", "lose 10 kg in"],
                    "reviewTerms": ["free", "limited time", "only today", "cure", "investment", "loan"],
