@@ -71,5 +71,5 @@ def test_serving_loops_commit_after_every_start():
     """The deadlock rule lives in the callers now: each serving loop commits after every start_if_due."""
     import inspect
     from app import routes_advertisers as RA
-    for f in (RA.campaign_for_slot, RA.auction_preview):
-        assert "if start_if_due(db, c, now): db.commit()" in inspect.getsource(f), f.__name__
+    assert "if start_if_due(db, c, now): db.commit()" in inspect.getsource(RA.campaign_for_slot)
+    assert "start_if_due(" not in inspect.getsource(RA.auction_preview)      # looking starts and charges nothing

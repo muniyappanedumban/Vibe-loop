@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from . import models_ads as A
+from . import ad_hold as HOLD
 from . import promo_settings as PS
 from .perms import perm
 from .security import audit
@@ -51,7 +52,7 @@ def stop(b: StopIn, a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if not ps["killedAt"]: ps["killedAt"] = M.now_ms(); PS._save(db, ps)
     paused = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status == "active").with_for_update()).all():
-        c.status = "paused"; paused.append(c.id)
+        HOLD.pause(db, c, "reach"); paused.append(c.id)
     s = {"stopped": True, "at": M.now_ms(), "by": a.handle, "reason": b.reason, "pausedCampaigns": paused}
     _save(db, s); audit(db, a.handle, "reach.stop", f"{b.reason} · paused {len(paused)}"[:300]); db.commit()
     return s
@@ -65,8 +66,10 @@ def resume(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     from . import makerchecker as MC
     if not MC._executing.get() and (g := MC.stop_off(db, a, "reach.resume", {"at": s.get("at")}, "resume Vibe Reach after the emergency stop")): return g
     n = 0
-    for c in db.scalars(select(A.Campaign).where(A.Campaign.id.in_(s.get("pausedCampaigns") or []), A.Campaign.status == "paused")).all():
-        c.status = "active"; n += 1
+    for c in db.scalars(select(A.Campaign).where(A.Campaign.id.in_(s.get("pausedCampaigns") or []), A.Campaign.status == "paused").order_by(A.Campaign.id).with_for_update().execution_options(populate_existing=True)).all():
+        if HOLD.kept(db, c.id).get("by") not in (None, "reach"): continue      # paused by somebody else since: theirs
+        if HOLD.off(db, c.advertiser_id): HOLD.pause(db, c, "suspension"); continue
+        c.status = "active"; HOLD.forget(db, c); n += 1
     _save(db, {"stopped": False, "resumedAt": M.now_ms(), "by": a.handle, "last": s})
     audit(db, a.handle, "reach.resume", f"resumed {n}; promotions stay killed until unkill"); db.commit()
     return {"stopped": False, "resumedCampaigns": n, "promotionsKilled": bool(PS.settings(db)["killedAt"])}

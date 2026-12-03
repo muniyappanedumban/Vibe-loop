@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from .db import get_db
 from . import models as M
 from . import models_ads as A
+from . import ad_hold as HOLD  # who paused a campaign
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
 from . import routes_ad_creatives as CRV  # ADS-2 formats + creative review (router mounted below)
 from . import routes_ad_measure as MEAS  # ADS-3 conversions, attribution, A/B tests, Ad Library (router mounted below)
@@ -388,7 +389,7 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a, c = owned_campaign(db, u, cid)
+    a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if action in ("submit", "resume"):
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
@@ -399,13 +400,13 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         goal_on(db, c.objective); never_gambling(c); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
-        c.status = "paused"
+        HOLD.pause(db, c, "business")
     elif action == "resume":
         if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
-        never_gambling(c); c.status = "approved"; _AN.resumed(db, c)
+        never_gambling(c); HOLD.resume(db, c, staff=False); _AN.resumed(db, c)
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
-        c.status = "cancelled"
+        c.status = "cancelled"; HOLD.forget(db, c)
     WZ.record(db, c, action, u.handle); audit(db, u.handle, f"campaign.{action}", c.id); db.commit(); return cmp_json(c)
 
 @router.get("/business/campaigns")
@@ -468,6 +469,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     from .routes_money import country_of
     if place not in (c.placements or []): return False
     if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
+    if HOLD.off(db, c.advertiser_id): return False  # suspended or rejected
     if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
@@ -506,9 +508,14 @@ def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
         audit(db, "system:ads", "campaign.gambling_stopped", f"{c.id} fixed price already taken: {paid} (refund by hand)" if paid else c.id)
         return True
     if c.status == "approved" and now >= c.start_at:
+        from .reach_stop import stopped
+        if stopped(db) or HOLD.off(db, c.advertiser_id): return False  # it stays approved, and starts later
         if _no_sale(db, c): return False  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed": _start_fixed(db, c, now); return True      # rows locked: the caller commits now
-        c.status = "active"
+        db.flush()      # a pause committed since it was read is never overwritten
+        went = db.execute(A.Campaign.__table__.update().where(A.Campaign.id == c.id, A.Campaign.status == "approved").values(status="active")).rowcount; db.refresh(c)
+        if went and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+        return True
     if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
     return False
 
@@ -534,12 +541,20 @@ def _start_fixed(db: Session, c: A.Campaign, now: int) -> None:
     ad_event deadlock); a caller that rolls back undoes the start, charge and all."""
     if not _hold_start(db, c): return      # it starts at a later request
     if c.status != "approved" or c.pricing != "fixed" or now < c.start_at: return      # another request started, paused or changed it meanwhile
-    if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget:
-        c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
-    if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
+    paid = db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == f"fixed:{c.id}"))      # started before, paused and resumed: never asked for it again
+    if not paid and BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget:
+        HOLD.pause(db, c, "money"); c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
+    if not paid and wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
         c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
     c.status = "active"
     if now >= c.end_at: c.status = "completed"
+
+
+def would_run(db: Session, c: A.Campaign, now: int) -> bool:
+    """What start_if_due would make of it, without doing it: looking starts and charges nothing."""
+    from .reach_stop import stopped
+    if stopped(db) or prohibited((c.targeting or {}).get("category")) or now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget): return False
+    return c.status == "active" or (now >= c.start_at and (c.pricing != "fixed" or c.spent >= c.budget or BILL.can_spend(db, c.advertiser_id, c.budget, now) >= c.budget))
 
 
 def sponsorable(p, owner_id) -> bool:
@@ -733,8 +748,8 @@ def verify(aid: str, b: VerifyIn, a: M.User = Depends(FIN), db: Session = Depend
     x = db.get(A.Advertiser, aid)
     if not x: raise HTTPException(404, "Advertiser not found")
     x.status, x.review_note, x.reviewed_by = b.status, b.note, a.handle
-    if b.status == "suspended":
-        for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == aid, A.Campaign.status.in_(("pending", "approved", "active")))): c.status = "paused"
+    if b.status in HOLD.OFF:
+        for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == aid, A.Campaign.status.in_(("pending", "approved", "active"))).order_by(A.Campaign.id).with_for_update().execution_options(populate_existing=True)).all(): HOLD.pause(db, c, "suspension")
     db.add(M.Notice(user_id=x.owner_id, kind="business", title=f"Business account {b.status}", body=b.note, route="Business"))
     audit(db, a.handle, f"advertiser.{b.status}", f"{aid} {b.note}"); db.commit(); return adv_json(x, db)
 
@@ -764,14 +779,17 @@ class ReviewIn(BaseModel):
 
 @router.post("/admin/campaigns/{cid}/review")
 def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
-    c = db.get(A.Campaign, cid)
+    c = HOLD.locked(db, cid)
     if not c: raise HTTPException(404, "Campaign not found")
-    allowed = {"approve": ("pending",), "reject": ("pending",), "request_changes": ("pending",), "pause": ("approved", "active"),
+    allowed = {"approve": ("pending",), "reject": ("pending",), "request_changes": ("pending",), "pause": ("approved", "active", "paused"),
                "resume": ("paused",), "cancel": ("draft", "pending", "changes", "approved", "active", "paused")}[b.action]
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
+    if b.action == "pause" and c.status == "paused" and HOLD.by(db, c) == "staff": raise HTTPException(409, "Our team has paused it already")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     if b.action in ("approve", "resume"): never_gambling(c)
-    c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
+    if b.action == "pause": HOLD.pause(db, c, "staff")      # also one the business paused: from now on only staff resume it
+    elif b.action == "resume": HOLD.resume(db, c, staff=True)
+    else: c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "cancel": "cancelled"}[b.action]; HOLD.forget(db, c)
     if b.action == "resume": _AN.resumed(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
         from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting)["cpm"]
@@ -825,9 +843,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     now = M.now_ms(); cfg = auction_cfg(db)
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
-        if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
-        if c.status == "active" and eligible(db, u, c, place, now): cands.append(c)
-    db.commit()
+        if would_run(db, c, now) and eligible(db, u, c, place, now): cands.append(c)
     w = AU.run(db, u, cands, cfg, now)
     rows = []
     for c in cands:
