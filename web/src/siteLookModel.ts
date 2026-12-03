@@ -2,6 +2,8 @@
 // C/79: the banner, extra links, footer note and search details staff set for this website (admin "Websites", GET /web-properties → look).
 // Nothing set, no API or it fails: the site stays exactly as built. Staff can only add: the menu, the legal links and the credit stay.
 
+/** The Ads Manager's pages are hash addresses, and the site isn't at the root of its host: /help is #/help here. */
+export const here = (link: string) => (link.startsWith('/') ? `#${link}` : link);
 export type LookLink = { text: string; link: string };
 export type SiteLook = { banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean };
 

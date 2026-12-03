@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readLook, safeLink } from '../src/siteLookModel.ts';
+import { here, readLook, safeLink } from '../src/siteLookModel.ts';
 const EQ = assert.deepEqual;
 
 const D = [{ key: 'adsPortal', look: { banner: { text: ' New  offer ', link: '/help', until: 100 }, header: [{ text: 'Docs', link: 'https://example.in/a' }, { text: 'Bad', link: 'javascript:alert(1)' }], footer: [], note: 'n', title: 't', description: '', hideFromSearch: true } }];
@@ -11,3 +11,4 @@ test('the look staff set is read; a banner ends on time; only safe links stay', 
   for (const none of [null, {}, [], [{ key: 'adsPortal' }], 'x', D.map(x => ({ ...x, key: 'other' }))]) EQ(readLook(none, 'adsPortal', 1), null);
   EQ(readLook([{ key: 'adsPortal', look: {} }], 'adsPortal', 1), { banner: null, header: [], footer: [], note: '', title: '', description: '', hideFromSearch: false });
 });
+test('a page of the Ads Manager is a hash address', () => { EQ(here('/support'), '#/support'); EQ(here('https://example.in/a'), 'https://example.in/a'); });

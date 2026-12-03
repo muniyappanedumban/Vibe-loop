@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { api } from './api';
-import { readLook, type LookLink } from './siteLookModel';
+import { here, readLook, type LookLink } from './siteLookModel';
 import { useLoad } from './ui';
 
 /** What staff set for the Ads Manager website. Nothing set, or it fails: nothing is shown. */
@@ -15,7 +15,7 @@ export function useSiteLook() {
   return look;
 }
 type Look = ReturnType<typeof useSiteLook>;
-const Links = ({ xs }: { xs: LookLink[] }) => <>{xs.map(l => <a key={l.link + l.text} href={l.link} rel="noopener">{l.text}</a>)}</>;
-export const SiteBanner = ({ look }: { look: Look }) => look?.banner ? <div className="card" role="region" aria-label="Announcement"><p style={{ margin: 0 }}>{look.banner.text} {look.banner.link ? <a href={look.banner.link} rel="noopener">Learn more</a> : null}</p></div> : null;
+const Links = ({ xs }: { xs: LookLink[] }) => <>{xs.map(l => <a key={l.link + l.text} href={here(l.link)} rel="noopener">{l.text}</a>)}</>;
+export const SiteBanner = ({ look }: { look: Look }) => look?.banner ? <div className="card" role="region" aria-label="Announcement"><p style={{ margin: 0 }}>{look.banner.text} {look.banner.link ? <a href={here(look.banner.link)} rel="noopener">Learn more</a> : null}</p></div> : null;
 export const SiteMenu = ({ look }: { look: Look }) => look ? <Links xs={look.header} /> : null;
 export const SiteFooter = ({ look }: { look: Look }) => look && (look.footer.length || look.note) ? <footer className="small muted row">{look.footer.length ? <Links xs={look.footer} /> : null}{look.note ? <span>{look.note}</span> : null}</footer> : null;
