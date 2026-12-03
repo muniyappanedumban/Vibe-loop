@@ -105,10 +105,11 @@ class FeatureGateMiddleware:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
-            flags = flags_for(scope["method"], route_path(scope))
+            flags = flags_for(scope["method"], route_path(scope)); h = dict(scope.get("headers") or [])
+            from .feature_registry import CLIENT, PLATFORMS
+            plat = h.get(b"x-platform", b"").decode("latin-1")[:10].lower(); CLIENT.set({"platform": plat} if plat in PLATFORMS else None)
             if flags:
                 from starlette.concurrency import run_in_threadpool
-                h = dict(scope.get("headers") or [])
                 auth = h.get(b"authorization", b"").decode("latin-1")
                 client = {"platform": h.get(b"x-platform", b"").decode("latin-1")[:10].lower() or None, "version": h.get(b"x-app-version", b"").decode("latin-1")[:12] or None}
             for flag in flags:
