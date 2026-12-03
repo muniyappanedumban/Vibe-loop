@@ -46,7 +46,7 @@ export function FeatureDetail() {
   return (
     <>
       <Crumbs trail={[{ to: '/features', label: 'Features' }, { label: f.name }]} />
-      <section className="container page-hero page-hero--split">
+      <section className={`container page-hero ${f.visuals[0] ? 'page-hero--split' : ''}`}>
         <div>
           <span className="eyebrow"><Icon name={f.icon} size={16} /> {f.name}</span>
           <h1>{f.tagline}</h1>
@@ -57,9 +57,9 @@ export function FeatureDetail() {
             <CtaLink to="/features" id={`feature_${f.slug}_all`} variant="secondary">All features</CtaLink>
           </div>
         </div>
-        <div style={{ display: 'grid', justifyItems: 'center' }}>
+        {f.visuals[0] && <div style={{ display: 'grid', justifyItems: 'center' }}>
           <Visual v={f.visuals[0]} eager className="phone--sm" />
-        </div>
+        </div>}
       </section>
 
       <section className="section section--alt" aria-labelledby="how">
