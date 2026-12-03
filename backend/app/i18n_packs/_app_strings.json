@@ -4678,5 +4678,19 @@
  "app.screens.games16.Volleyball.teammate": "teammate",
  "app.screens.games16.Volleyball.the_computer_can_mis_aim_slightly_like_a": "The computer can mis-aim slightly, like a person.",
  "app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop": "This game is turned off by VibeLoop.",
- "app.screens.games16.Volleyball.you": "you"
+ "app.screens.games16.Volleyball.you": "you",
+ "app.screens.Studio.ai_not_blink": "A Blink can't carry the \"Made with AI\" label yet. Clear this text and write your own, or share it as a post.",
+ "app.screens.Studio.use_text": "Add to my text",
+ "app.screens.Create.use_in_post": "Use in a new post",
+ "app.screens.Social.ai_made": "Made with AI",
+ "app.components.WriteHelp.script": "Script",
+ "app.components.WriteHelp.caption": "Caption",
+ "app.components.WriteHelp.title": "Title",
+ "app.components.WriteHelp.description": "Description",
+ "app.components.WriteHelp.few_words": "Write a few words about your idea first.",
+ "app.components.WriteHelp.no_text": "That didn't work. Try again.",
+ "app.components.WriteHelp.head": "Help me write",
+ "app.components.WriteHelp.sub": "Free. Written by AI on our own computers, in English, from your words above.",
+ "app.components.WriteHelp.writing": "Writing",
+ "app.components.WriteHelp.made": "Made with AI. Check it and change what isn't true"
 }
