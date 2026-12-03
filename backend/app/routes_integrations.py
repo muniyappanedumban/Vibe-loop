@@ -53,6 +53,7 @@ def public_view(db: Session, name: str) -> dict:
     plain, secret, req = SPEC[name]; raw = _raw(db, name)
     out = {k: raw.get(k, DEFAULTS[name].get(k)) for k in plain}
     for k in secret: out[k] = C.mask(C.decrypt(raw.get(k)))  # never the secret itself
+    if out.get("accountNumber"): out["accountNumber"] = C.mask(out["accountNumber"])      # the company's bank account: the last four digits
     out["configured"] = get_config(db, name) is not None
     if name == "msg91":  # #137: configured = auth key + email template/sender + SMS template; old templateId/sender count as the email ones
         from .providers import msg91 as _m
@@ -75,6 +76,7 @@ def put_integrations(body: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
         plain, secret, _ = SPEC[name]; raw = _raw(db, name); old = dict(raw)
         for k, v in vals.items():
             if k in plain:
+                if k == "accountNumber" and isinstance(v, str) and v.startswith("••••"): continue      # the page sent back what it was shown
                 if k == "mode" and v not in ("test", "live"): raise HTTPException(400, "mode must be test or live")
                 if k == "provider" and name == "maps" and v not in ("google", "mapbox"): raise HTTPException(400, "maps provider must be google or mapbox")
                 if k == "provider" and name == "ai" and v not in ("anthropic", "openai", "gemini"): raise HTTPException(400, "AI provider must be anthropic, openai or gemini")

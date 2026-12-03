@@ -11,7 +11,7 @@ Storage: KV duress/<uid> = {salt, hash, signOutOthers} (scrypt, per-user salt, c
 hash runs when no PIN is set, so timing doesn't tell). KV duressS/<sid> marks a decoy session. If that row can't be read,
 the session is treated as a decoy (fails closed: private chats hidden).
 """
-import hashlib, hmac, os
+import functools, hashlib, hmac, os
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -29,6 +29,19 @@ _DUMMY_SALT = os.urandom(16)
 
 
 def _hash(pin: str, salt: bytes) -> bytes: return hashlib.scrypt(pin.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+
+def _new_key() -> str:
+    """A random key for one PIN, encrypted like every stored secret: while MASTER_KEY changes the previous one is still accepted, and
+    the re-encrypt job (key_rotation) rewrites it, so a PIN never stops working without a word."""
+    from .crypto_store import encrypt
+    return encrypt(os.urandom(32).hex())
+
+_dummy_key = functools.lru_cache(_new_key)
+
+def _keyed(h: bytes, key: str) -> bytes:
+    """4 to 8 digits can be tried one by one by whoever has the stored row alone, however slow the hash is: so a key of the server is needed too."""
+    from .crypto_store import decrypt
+    return hmac.new(bytes.fromhex(decrypt(key) or os.urandom(32).hex()), h, hashlib.sha256).digest()      # unreadable: nothing matches
 
 
 def is_decoy_session(db: Session, sid: str | None) -> bool:
@@ -124,7 +137,7 @@ def set_pin(b: PinIn, authorization: str = Header(default=""), u: M.User = Depen
     _on(db, u)
     if decoy(db): return {"ok": True}                 # from a decoy session: answered as if done, nothing changes
     if not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to set this PIN")
-    salt = os.urandom(16); v = {"salt": salt.hex(), "hash": _hash(b.pin, salt).hex(), "signOutOthers": b.signOutOthers, "at": M.now_ms()}
+    salt = os.urandom(16); key = _new_key(); v = {"salt": salt.hex(), "hash": _keyed(_hash(b.pin, salt), key).hex(), "key": key, "signOutOthers": b.signOutOthers, "at": M.now_ms()}
     row = db.get(M.KV, (NS, u.id))
     if row: row.value = v
     else: db.add(M.KV(ns=NS, key=u.id, value=v))
@@ -149,7 +162,9 @@ def enter(b: TryIn, req: Request, u: M.User = Depends(current_user), db: Session
     row = db.get(M.KV, (NS, u.id)); v = (row.value or {}) if row else {}
     salt = bytes.fromhex(v["salt"]) if v.get("salt") else _DUMMY_SALT
     want = bytes.fromhex(v["hash"]) if v.get("hash") else b"\0" * 32
-    match = hmac.compare_digest(_hash(b.pin, salt), want) and bool(v.get("hash"))
+    plain = _hash(b.pin, salt); keyed = _keyed(plain, v.get("key") or _dummy_key())
+    match = hmac.compare_digest(keyed if v.get("key") or not row else plain, want) and bool(v.get("hash"))
+    if match and not v.get("key"): key = _new_key(); v = {**v, "hash": _keyed(plain, key).hex(), "key": key}; row.value = v      # set before 4 Dec 2026: the same PIN, stored with a key from now on
     sid = sid_of(db)
     if match and sid:
         if not db.get(M.KV, (NS_S, sid)): db.add(M.KV(ns=NS_S, key=sid, value={"at": M.now_ms()}))

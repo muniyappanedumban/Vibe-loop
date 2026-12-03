@@ -96,7 +96,9 @@ def admin_list(status: str | None = None, limit: int = Query(100, ge=1, le=500),
     if status: q = q.where(CopyrightNotice.status == status)
     rows = db.scalars(q).all()
     strikes = dict(db.execute(select(CopyrightNotice.author_id, func.count()).where(CopyrightNotice.status.in_(("taken_down", "countered"))).group_by(CopyrightNotice.author_id)).all())
-    return [{**nj(n, True), "authorStrikes": strikes.get(n.author_id, 0)} for n in rows]
+    from .staff_security import may_see
+    who = () if may_see(db, a, "moderation.write", "rights.write") else ("claimantName", "claimantEmail", "signature", "filedBy", "counterSignature")
+    return [{**nj(n, True), **dict.fromkeys(who), "authorStrikes": strikes.get(n.author_id, 0)} for n in rows]
 
 class DecideIn(BaseModel):
     action: Literal["takedown", "reject", "restore"]

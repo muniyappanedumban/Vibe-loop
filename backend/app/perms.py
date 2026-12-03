@@ -88,7 +88,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "refund_operator": _rw("refunds") + ["refunds.limited", "finance.read", "support.read", "users.read"],
     "payout_approver": _rw("payouts") + ["payouts.approve", "payouts.delete", "payouts.limited", "finance.read", "users.read"],
     "ads_operator": _rw("marketing") + ["marketing.limited", "adreview.read", "analytics.read"],   # runs campaigns; can't approve its own or touch money
-    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance", "trust_docs")],
+    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance", "payouts", "refunds", "trust_docs")],
 }
 
 def granular_on(db: Session, u) -> bool:
@@ -132,7 +132,7 @@ def action_of(request: Request) -> str | None:
     if request.method == "DELETE": return "delete"
     last = path.rsplit("/", 1)[-1]
     if request.method in ("POST", "PUT") and last in ("approve", "decide", "review", "verify"): return "approve"
-    if "export" in path: return "export"
+    if "export" in path or path.endswith(".csv") or request.query_params.get("format", "").lower() == "csv": return "export"
     return None
 
 MONEY_AREAS = {"finance", "pricing", "refunds", "payouts"}
@@ -159,19 +159,20 @@ def perm(key: str | None = None):
         if not u.totp_secret and setting(db, "security.staffMfaRequired", u):
             raise HTTPException(403, "Turn on two-factor sign-in (Settings → Login & security) to use the admin console")
         from .staff_security import enforce_staff
-        enforce_staff(db, u, request)   # staff session lifetime, admin IP allow-list, module/zone scope (EM-19)
+        db.info.pop("private_read", None); enforce_staff(db, u, request)   # staff session lifetime, admin IP allow-list, module/zone scope (EM-19)
         from .staff_security import enforce_scope
         enforce_scope(db, u, request, key)   # R136 item 6: read-only / draft-only / approve / money / export / campaigns / end date (features.staff_scopes)
         if key and request.method not in ("GET", "HEAD") and key.split(".")[0] in MONEY_AREAS:
             money_step_up(db, u, request)   # India pricing/payments §9: every staff money change re-confirms identity (owner too)
         if u.role == "owner": return u
         if not granular_on(db, u): raise HTTPException(403, "Staff roles are switched off — owner only")
-        if key is None: return u
+        from .staff_security import log_private_read
+        if key is None: log_private_read(db, u); return u
         need = key if "." in key else f"{key}.{'read' if request.method in ('GET', 'HEAD') else 'write'}"
         mine = user_perms(db, u)
         if need not in mine: raise HTTPException(403, f"Requires permission: {need}")
         act = action_of(request) if need.endswith((".write", ".read")) else None
-        if act and f"{need.split('.')[0]}.{act}" in ALL and f"{need.split('.')[0]}.{act}" not in mine:
+        if act and not (act == "export" and u.role == "auditor") and f"{need.split('.')[0]}.{act}" in ALL and f"{need.split('.')[0]}.{act}" not in mine:
             raise HTTPException(403, f"Requires permission: {need.split('.')[0]}.{act}")
-        return u
+        log_private_read(db, u); return u
     return dep

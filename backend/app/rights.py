@@ -175,7 +175,7 @@ def approve(aid: str, b: ReasonIn | None = None, a: M.User = Depends(RIGHTS), db
     x = _get(db, aid)
     if x.status not in ("PENDING_REVIEW", "SUSPENDED"): raise HTTPException(409, f"Asset is {x.status}")
     last_editor = db.scalar(select(AssetRightsEvent.by).where(AssetRightsEvent.asset_id == x.id, AssetRightsEvent.action.in_(("create", "edit"))).order_by(AssetRightsEvent.id.desc()))
-    if last_editor == a.handle: raise HTTPException(403, "Another rights reviewer must approve what you filed or edited")
+    if last_editor in {a.handle, *db.scalars(select(M.HandleChange.old).where(M.HandleChange.user_id == a.id))}: raise HTTPException(403, "Another rights reviewer must approve what you filed or edited")
     if (p := problems(db, x)): raise HTTPException(400, {"message": "Can't approve", "problems": p})
     x.status, x.reviewer, x.reviewed_at, x.reason = "APPROVED", a.handle, M.now_ms(), (b.reason if b else "")[:300]
     _event(db, x, "approve", a.handle); db.commit(); return aj(x, db, True)

@@ -139,7 +139,8 @@ def test_a_reported_staff_member_neither_reads_nor_closes_the_report(client, adm
     for b in ({"status": "closed"}, {"note": "nothing here"}): assert client.patch(f"/admin/speakup/{t}", headers=h, json=b).status_code == 403
     assert client.patch(f"/admin/reports/{r}", headers=h, json={"status": "approved", "reasonCode": "ok"}).status_code == 403
     with SessionLocal() as db:
-        s = M.Spark(author_id="u5", hue=1, text="hi"); db.add(s); db.flush(); more = M.Report(reporter_id="usr_riya", target=f"spark:{s.id}", reason="spam"); db.add(more); db.commit(); m = more.id
+        s = M.Spark(author_id="u5", hue=1, text="hi"); db.add(s); db.flush(); more = M.Report(reporter_id="usr_riya", target=f"spark:{s.id}", reason="spam"); db.add(more); db.add(bare := M.Report(reporter_id="usr_riya", target=s.id, reason="spam")); db.commit(); m, b = more.id, bare.id
+    assert b not in client.get("/admin/reports", headers=h).text and client.patch(f"/admin/reports/{b}", headers=h, json={"status": "approved", "reasonCode": "ok"}).status_code == 403
     seen = client.get("/admin/reports", headers=h).text; assert m not in seen and m in client.get("/admin/reports", headers=admin).text
     assert r not in seen and r in client.get("/admin/reports", headers=admin).text
     assert client.patch(f"/admin/speakup/{l}", headers=h, json={"note": "working on it"}).status_code == 200      # a court order they filed
@@ -159,3 +160,64 @@ def test_asking_for_fewer_checks_needs_more_than_settings(client, admin):
     from app.trust import ACTIVITIES
     a = next(k for k, v in ACTIVITIES.items() if v[1] is not None)
     assert put(h, "needed") == 200 and put(h, "off") == 403 and put(admin, "off") == 200
+
+
+def test_staff_never_review_their_own_gif_theme_or_job(client):
+    from app.gif_library import NS
+    h = login(client, _set("u5", role="super_admin"))
+    with SessionLocal() as db:
+        for ns, key in ((NS, "gown"), ("themes", "OWNTHEME01")): db.merge(M.KV(ns=ns, key=key, value={"owner": "u5", "shared": "pending"}))
+        db.commit()
+    for path, b in (("/admin/gifs/gown/review", {"approve": True}), ("/admin/themes/owntheme01/unhide", None)): assert client.post(path, headers=h, json=b).status_code == 403
+
+
+def test_a_new_handle_does_not_make_a_second_reviewer(client):
+    from app.rights import AssetRightsEvent, MediaAsset
+    h = login(client, _set("u5", role="super_admin"))
+    with SessionLocal() as db:
+        x = MediaAsset(type="sound", title="t", rights_holder="h", source="x", license_name="l", status="PENDING_REVIEW"); db.add(x); db.flush()
+        db.add(AssetRightsEvent(asset_id=x.id, action="create", by="@before", detail={})); db.add(M.HandleChange(user_id="u5", old="@before", new="@after")); db.commit(); i = x.id
+    r = client.post(f"/admin/rights/assets/{i}/approve", headers=h, json={}); assert r.status_code == 403 and "Another" in r.text
+
+
+def test_settings_staff_read_settings_only(client, admin):
+    with SessionLocal() as db: db.merge(M.KV(ns="duress", key="usr_riya", value={"hash": "secret-hash"})); db.commit()
+    h = login(client, _set("u5", role="config_manager"))
+    for who in (h, admin): r = client.get("/admin/kv/duress", headers=who); assert r.status_code == 403 and "secret-hash" not in r.text
+    for ns in ("kill", "settings", "emoji", "feature"): assert client.get(f"/admin/kv/{ns}", headers=h).status_code == 200      # what the admin pages read
+
+
+def test_private_pages_need_more_than_reading_and_are_logged(client):
+    pages = ["/admin/addons/b9/confessions", "/admin/addons/b3/ask", "/admin/addons/b15/cards", "/admin/cheers/reports", "/admin/guardian-consent", "/admin/speakup", "/admin/child-safety/cases", "/admin/users/usr_riya/nominee"]
+    h = login(client, _set("u5", role="read_only"))
+    for p in pages: assert client.get(p, headers=h).status_code == 403, p
+    assert client.get("/admin/payouts", headers=h).status_code == 403 and client.get("/admin/reports", headers=h).status_code == 200
+    h = login(client, _set("u5", role="super_admin"))
+    for p in pages: assert client.get(p, headers=h).status_code == 200, p
+    with SessionLocal() as db: assert {a.detail for a in db.query(M.Audit).filter(M.Audit.action == "staff.private_read")} >= set(pages)
+
+
+def test_contacts_and_one_persons_money_are_masked_for_who_only_reads(client, admin):
+    h = login(client, _set("u5", role="analyst"))
+    mail = client.get("/admin/users/usr_riya", headers=admin).json()["email"]
+    for p in ("/admin/users?q=riya", "/admin/search?q=riya", "/admin/users/usr_riya"): r = client.get(p, headers=h); assert r.status_code == 200 and mail not in r.text, p
+    assert client.get(f"/admin/users?q={mail[:9]}", headers=admin).json() and not [x for x in client.get(f"/admin/users?q={mail[4:9]}", headers=h).json() if mail[4:9] not in (x["handle"] + x["name"]).lower()]      # not letter by letter
+    assert mail in client.get("/admin/users?q=riya", headers=admin).text and client.get("/admin/search?q=a", headers=h).json()["audit"] == []
+    for p in ("/admin/money/orders", "/admin/payouts", "/admin/advertisers", "/admin/ledger", "/admin/subscriptions"): assert client.get(p, headers=h).status_code == 403, p
+    with SessionLocal() as db: db.add(M.Report(reporter_id="u1", target="usr_riya", reason="spam")); db.commit()
+    assert all(x["reporter"] is None for x in client.get("/admin/reports", headers=h).json()) and any(x["reporter"] == "u1" for x in client.get("/admin/reports", headers=admin).json())
+
+
+def test_a_reports_own_page_is_private_and_not_for_who_was_reported(client):
+    """The page comes with the report desk: the rule is there before it."""
+    from fastapi import HTTPException
+    from app import staff_security as S
+    uid = "u5"; _set(uid, role="moderator")
+    with SessionLocal() as db:
+        me = db.get(M.User, uid); db.add(M.Report(id="rep_own", reporter_id="usr_riya", target=uid, reason="spam")); db.commit()
+        assert S.reported(db, "/admin/reports/rep_own", {"rid": "rep_own"}) == S.reported(db, "/admin/case-files/report/rep_own/a.jpg", {"cid": "rep_own", "name": "a.jpg"}) == (None, uid) and S.reported(db, "/admin/reports/none", {"rid": "none"}) == (None, None)
+        me.role = "read_only"
+        for p in ("/admin/reports/rep_own", "/admin/case-files/report/rep_own/a.jpg"):
+            with pytest.raises(HTTPException): S.private_read(db, me, p)
+        S.private_read(db, me, "/admin/reports")      # the list stays
+        db.rollback()

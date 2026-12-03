@@ -150,6 +150,7 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
 
 # Records that name a person but aren't limited by state (RECORDS): whose a case is, so nobody decides their own.
 CASES = (("/admin/spam/", "fid", lambda: (M.SpamFlag, "user_id")), ("/admin/incidents/", "iid", lambda: (M.Incident, "user_id")), ("/admin/media/", "mid", lambda: (M.MediaFile, "owner_id")),
+         ("/admin/reviews/", "rid", lambda: (M.Review, "author_id")), ("/admin/jobs/", "jid", lambda: (M.JobPost, "owner_id")),
          ("/admin/lead-forms/", "fid", lambda: (__import__("app.routes_leadforms", fromlist=["LeadForm"]).LeadForm, "owner_id")),
          ("/admin/copyright/", "nid", lambda: (__import__("app.routes_copyright", fromlist=["CopyrightNotice"]).CopyrightNotice, "author_id")))
 OWN_OK = ("/admin/location/testers", "/admin/push/test")      # staff's own accounts are what these are for
@@ -170,10 +171,19 @@ def case_of(db: Session, path: str, p) -> set:
         from .models_ads import Advertiser
         from .routes_ad_creatives import AdCreative
         who.add(db.scalar(select(Advertiser.owner_id).join(AdCreative, AdCreative.advertiser_id == Advertiser.id).where(AdCreative.id == str(p["crid"]))))
+    if path.startswith("/admin/stickers/") and p.get("stid"):
+        from .routes_blink_stickers import BlinkSticker
+        who.add(db.scalar(select(M.Spark.author_id).join(BlinkSticker, BlinkSticker.spark_id == M.Spark.id).where(BlinkSticker.id == str(p["stid"]))))
+    from .gif_library import NS as GIFS
+    for start, ns, key in (("/admin/gifs/", GIFS, p.get("gid")), ("/admin/themes/", "themes", str(p.get("code") or "").upper()[:16])):
+        if path.startswith(start) and key and (r := db.get(M.KV, (ns, str(key)[:80]))): who.add((r.value or {}).get("owner"))
     return who - {None, ""}
 
 def reported(db: Session, path: str, p) -> tuple:
-    """(the Speak Up ticket a staff request names, who was reported in it)."""
+    """(the Speak Up ticket a staff request names, who was reported in it or in the report it names)."""
+    if rid := p.get("rid") if path.startswith("/admin/reports/") else p.get("cid") if path.startswith("/admin/case-files/report/") else None:
+        from .report_target import owner
+        return None, owner(db, db.scalar(select(M.Report.target).where(M.Report.id == str(rid))) or "")
     tid = p.get("tid") if path.startswith(("/admin/speakup/", "/admin/support/tickets/")) else p.get("cid") if path.startswith("/admin/case-files/ticket/") else None
     t = db.get(M.Ticket, str(tid)) if tid else None
     if not t: return None, None
@@ -186,9 +196,6 @@ def not_about_yourself(db: Session, a: M.User, request: Request, path: str) -> N
     t, accused = reported(db, path, p)
     if t and t.category == "legal_order": who.discard(t.reporter_id)      # whoever filed a court order acts on it, within 3 hours
     who |= {accused, *case_of(db, path, p)}
-    if path.startswith("/admin/reports/") and p.get("rid"):
-        from .report_target import owner
-        who.add(owner(db, db.scalar(select(M.Report.target).where(M.Report.id == str(p["rid"]))) or ""))
     if a.id in who and not path.startswith(OWN_OK) and not path.endswith("/sessions/revoke") and not (path.startswith("/admin/approvals/") and not path.endswith("/approve")):
         raise HTTPException(403, "Somebody else has to decide what is about you")
     if path.startswith(STAFF_CASES) and (others := who - {a.id, None, ""}):
@@ -253,6 +260,42 @@ def _ip_ok(ip: str, allow: str) -> bool:
         except ValueError: continue
     return False
 
+# Pages with people's private words, papers or contacts: reading the area isn't enough, one of these is needed, and each opening is logged.
+# The auditor role sees everything and changes nothing, so it may read them too.
+PRIVATE_READS = [(re.compile("/admin/(?:" + p + ")/?"), need) for p, need in (
+    (r"cheers/reports|stickers/[^/]+/responses|addons/b15/cards|addons/b9/confessions|addons/b3/(?:ask|pulse/reports)", ("moderation.write",)),      # anonymous people's names, UPI IDs
+    (r"case-files/person/.+", ("moderation.write", "users.write")), (r"child-safety/cases", ("moderation.write", "security.write")),
+    (r"users/[^/]+/nominee|guardian-consent", ("privacy.write",)),
+    (r"reports/[^/]+|case-files/report/.+", ("moderation.write",)),      # the reported words and pictures, and whose they are
+    (r"calls", ("ops.write", "moderation.write")), (r"case-files/ticket/.+", ("support.write", "moderation.write")),
+    (r"speakup(?:/(?!queue/?$|report/?$|canned/?$)[^/]+)?|support/tickets/[^/]+/view", ("support.write", "moderation.write")))]
+
+# Analysts work with totals (/admin/bi, /admin/finance/overview), not with one person's money.
+PEOPLES_MONEY = re.compile(r"/admin/(?:advertisers(?:/[^/]+/invoice)?|orgs|subscriptions|journal|ledger(?:/.+)?|payouts|kyc|store|books/(?:liability|statements/.+)|money/(?:orders.*|refund-requests)|ads/invoices.*|risk/flags|service-credits/.+)/?")
+CONTACT = ("users.write", "support.write", "privacy.write")
+
+def may_see(db: Session, a: M.User, *need: str) -> bool:
+    from .perms import user_perms
+    return a.role in ("owner", "auditor") or bool(set(need) & user_perms(db, a))
+
+def hide_email(db: Session, a: M.User, rows: list[dict]) -> list[dict]:
+    """The whole address only for staff who answer people or change accounts."""
+    from .v2common import mask_email
+    return rows if may_see(db, a, *CONTACT) else [{**r, "email": mask_email(r["email"])} for r in rows]
+
+def private_read(db: Session, u: M.User, path: str) -> None:
+    if u.role == "analyst" and PEOPLES_MONEY.fullmatch(path) and not break_glass_active(db, u): raise HTTPException(403, "Analysts see totals, not one person's money")
+    need = next((n for rx, n in PRIVATE_READS if rx.fullmatch(path)), None)
+    if not need: return
+    from .perms import user_perms
+    if u.role != "auditor" and not set(need) & user_perms(db, u): raise HTTPException(403, f"Requires permission: {' or '.join(need)}")
+    db.info["private_read"] = path[:200]      # logged once the page's own permission is there too
+
+def log_private_read(db: Session, u: M.User) -> None:
+    if path := db.info.pop("private_read", None):
+        from .security import audit
+        audit(db, u.handle, "staff.private_read", path); db.commit()
+
 def enforce_staff(db: Session, u: M.User, request: Request):
     hours = int(_setting(db, "security.staffSessionHours") or 12)
     if not proved_within(request.headers.get("authorization", ""), hours * 3600):   # no proof time (older session, e-mail change, device sign-in): sign in, the owner too
@@ -270,7 +313,7 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     if sc["zones"] and route_path(request.scope).startswith("/admin/kv/") and request.path_params.get("ns") not in SETTINGS_KV:
         raise HTTPException(403, NOT_HERE)
     if sc["zones"] and request.method in ("GET", "HEAD") and not may_read(request, route_path(request.scope)): raise HTTPException(403, NOT_HERE)
-    if request.method in ("GET", "HEAD") and reported(db, route_path(request.scope), request.path_params)[1] == u.id: raise HTTPException(404, "Ticket not found")      # who reported them stays unknown to them
+    if request.method in ("GET", "HEAD") and reported(db, route_path(request.scope), request.path_params)[1] == u.id: raise HTTPException(404, "Not found")      # who reported them stays unknown to them
     if sc["zones"]:
         db.info["staff_zones"] = sc["zones"]
         path = route_path(request.scope)
@@ -278,6 +321,7 @@ def enforce_staff(db: Session, u: M.User, request: Request):
             if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")
         if request.method in ("GET", "HEAD"): narrow(db, sc["zones"])      # after the questions above: they must see the other people's records
     if request.method not in ("GET", "HEAD") and (path := route_path(request.scope)).startswith("/admin/"): not_about_yourself(db, u, request, path)
+    elif request.method == "GET": private_read(db, u, route_path(request.scope))
 
 
 def break_glass_active(db: Session, u: M.User) -> bool:
