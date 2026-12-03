@@ -1224,6 +1224,7 @@
  "app.screens.AskOrShare.post": "Post",
  "app.screens.AskOrShare.question": "Question",
  "app.screens.Asks.answer_with_my_drop": "Answer with my Drop",
+ "app.screens.Asks.everyone_can_see_this": "Everyone can see this.",
  "app.screens.Asks.report": "Report",
  "app.screens.Asks.see_the_answer": "See the answer",
  "app.screens.Asks.take_back": "Take back",

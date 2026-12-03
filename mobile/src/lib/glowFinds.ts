@@ -18,4 +18,7 @@ export const toggle = (xs: string[], id: string): string[] => (xs.includes(id) ?
 /** Only the creator who was asked may answer; a question to everybody may be answered by anyone but its author. */
 export const mayAnswer = (a: { mine: boolean; answerPostId: string | null; creator: { id: string } | null }, me: string | null): boolean =>
   !a.mine && !a.answerPostId && (!a.creator || a.creator.id === me);
+/** Requests without a named creator are the ones sent to me: the public list is by votes, so a new one could be missing from it. */
+export const askPath = (kind: 'question' | 'request', creatorId: string | undefined, me: string | null): string => {
+  const who = creatorId ?? (kind === 'request' ? me : null); return `/asks?kind=${kind}${who ? `&creatorId=${encodeURIComponent(who)}${creatorId ? '' : '&sort=new'}` : ''}`; };
 export const hour = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;

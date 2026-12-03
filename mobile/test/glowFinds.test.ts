@@ -1,6 +1,6 @@
 // Glow finds (audit B/59): strict switches, who may answer, the order of a trail, when a premiere's video jumps.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { FINDS, findsOn, hour, jumpTo, mayAnswer, toggle } from '../src/lib/glowFinds';
+import { askPath, FINDS, findsOn, hour, jumpTo, mayAnswer, toggle } from '../src/lib/glowFinds';
 import { untr } from './untr';
 import * as __fs from 'node:fs';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
@@ -16,6 +16,10 @@ test('only the creator who was asked answers; never the author, never twice', ()
   const a = { mine: false, answerPostId: null, creator: null };
   assert.equal(mayAnswer(a, 'me'), true); assert.equal(mayAnswer({ ...a, mine: true }, 'me'), false); assert.equal(mayAnswer({ ...a, answerPostId: 'p' }, 'me'), false);
   assert.equal(mayAnswer({ ...a, creator: { id: 'x' } }, 'me'), false); assert.equal(mayAnswer({ ...a, creator: { id: 'me' } }, 'me'), true);
+});
+test('a creator opens the requests sent to them, newest first', () => {
+  assert.equal(askPath('request', undefined, 'me'), '/asks?kind=request&creatorId=me&sort=new'); assert.equal(askPath('request', 'u1', 'me'), '/asks?kind=request&creatorId=u1');
+  assert.equal(askPath('question', undefined, 'me'), '/asks?kind=question'); assert.equal(askPath('request', undefined, null), '/asks?kind=request');
 });
 test('order of taps, small drift, hours', () => {
   assert.deepEqual(toggle(toggle(toggle([], 'b'), 'a'), 'b'), ['a']); assert.equal(jumpTo(10, 11), null); assert.equal(jumpTo(10, 40), 40);

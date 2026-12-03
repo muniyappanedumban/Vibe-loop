@@ -7,7 +7,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Screen, Segmented, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
-import { mayAnswer } from '../lib/glowFinds';
+import { askPath, mayAnswer } from '../lib/glowFinds';
 import { useGet } from '../lib/useGet';
 import type { Post } from '../store/useSocial';
 
@@ -18,18 +18,19 @@ export function Asks({ navigation, route }: any) {
   const f = useConfig(s => s.cfg.features as any); const on = { question: f.communityQuestions === true, request: f.creatorRequests === true };
   const creatorId: string | undefined = route?.params?.creatorId; const name: string | undefined = route?.params?.creatorName; const me = useSession(s => s.activeId);
   const [kind, setKind] = useState<Kind>(route?.params?.kind ?? (on.question ? 'question' : 'request')); const { toast, show } = useToast();
-  const { d, setD, err, load } = useGet<Ask[]>(`/asks?kind=${kind}${creatorId ? `&creatorId=${encodeURIComponent(creatorId)}` : ''}`);
+  const { d, setD, err, load } = useGet<Ask[]>(askPath(kind, creatorId, me));
   const [text, setText] = useState(''); const [answering, setAnswering] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const own = useGet<{ items: Post[] }>(answering && me ? `/users/${me}/posts` : null); const drops = (own.d?.items ?? []).filter(p => (p.audience ?? 'public') === 'public').slice(0, 20);
   const run = async (go: () => Promise<any>, then: (r: any) => void) => { if (busy) return; setBusy(true); try { then(await go()); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const put = (x: Ask) => setD(xs => xs?.map(y => (y.id === x.id ? x : y)) ?? null);
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
-    <Header title={kind === 'question' ? 'Questions' : 'Requests'} sub={name ? `For ${name}` : 'Answers are Drops'} />
+    <Header title={kind === 'question' ? 'Questions' : creatorId ? 'Requests' : 'Requests for you'} sub={name ? `For ${name}` : 'Answers are Drops'} />
     {on.question && on.request ? <Segmented options={[{ key: 'question', label: 'Questions' }, { key: 'request', label: 'Requests' }]} value={kind} onChange={k => { setKind(k); setAnswering(null); }} /> : null}
     {!on[kind] ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t("app.screens.Asks.this_isn_t_switched_on_right_now", "This isn't switched on right now.")}</Text></Card>
       : kind === 'request' && !creatorId ? <Card style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Asks.to_ask_for_a_drop_open_a_creator_s_profi", "To ask for a Drop, open a creator's profile and tap Request a Drop.")}</Text></Card>
       : <Card style={{ marginTop: S.md }}>
         <Field label={kind === 'question' ? 'Your question' : 'What would you like them to make?'} value={text} onChangeText={setText} multiline maxLength={500} />
+        <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.Asks.everyone_can_see_this", "Everyone can see this.")}</Text>
         <Btn small title={kind === 'question' ? 'Post question' : 'Send request'} disabled={busy || !text.trim()} onPress={() => run(() => call('POST', '/asks', { kind, creatorId, text }), () => { setText(''); show(kind === 'question' ? 'Question posted' : 'Request sent'); load(); })} /></Card>}
     {d?.map(a => <Card key={a.id} style={{ marginTop: S.md }}>
       <Text style={T.h3}>{a.text}</Text>
