@@ -7,6 +7,8 @@ import { Btn, Segmented, Toggle, useToast } from '../components/UI';
 import { useConfig, t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { myColors, restartToApply } from '../theme/appearance';
+import { useMyThemeFavs, useThemeFavs } from '../lib/themeFavs';
+import { isFav, MAX_FAVS } from '../lib/themeFavRules';
 
 type Pal = { bg: string; surface: string; ink: string; primary: string; accent: string };
 const KEYS: (keyof Pal)[] = ['bg', 'surface', 'ink', 'primary', 'accent'];
@@ -27,6 +29,7 @@ export function ThemeStudio() {
   const a = useConfig(s => s.cfg.appearance);
   const { show: toastShow, toast: node } = useToast();
   const show = (m: string, err?: boolean) => toastShow(m, err ? 'err' : 'ok');
+  const favs = useMyThemeFavs(); const toggleFav = useThemeFavs(x => x.toggle);
   const [mod, setMod] = useState<'glow' | 'hush'>('hush');
   const saved = (myColors() as any)[mod] as Pal | undefined;
   const [pal, setPal] = useState<Pal>(saved ?? START[mod]);
@@ -44,7 +47,7 @@ export function ThemeStudio() {
     try { const r = await call<any>('POST', '/me/themes', { name, module: mod, colors: pal }); show(`Shared — code ${r.code}`); setName(''); }
     catch (e: any) { show(e.message, true); }
   };
-  const load = async () => { try { setPv(await call<any>('GET', `/themes/${encodeURIComponent(code.trim())}`)); } catch (e: any) { setPv(null); show(e?.status === 429 ? $t("app.screens.ThemeStudio.too_many_tries", "Too many tries. Please wait a minute and try again.") : e.message, true); } };   // vibeloop8: GET /themes/{code} is limited per IP
+  const load = async (c = code) => { try { setPv(await call<any>('GET', `/themes/${encodeURIComponent(c.trim())}`)); } catch (e: any) { setPv(null); show(e?.status === 429 ? $t("app.screens.ThemeStudio.too_many_tries", "Too many tries. Please wait a minute and try again.") : e.message, true); } };   // vibeloop8: GET /themes/{code} is limited per IP
   const report = async () => { try { const r = await call<any>('POST', `/themes/${pv.code}/report`, { details: 'Reported from the theme preview' }); show(`Reported — ticket ${r.ticket}`); setPv(null); } catch (e: any) { show(e?.status === 409 ? $t("app.screens.ThemeStudio.already_reported", "You already reported this theme") : e.message, true); if (e?.status === 409) setPv(null); } };   // vibeloop8: a second report is 409
   const field = { borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, color: C.ink, minWidth: 96 } as const;
   return (
@@ -74,13 +77,20 @@ export function ThemeStudio() {
         <Text style={[T.h3, { marginTop: 16 }]}>Use a theme code</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
           <TextInput value={code} onChangeText={setCode} placeholder="e.g. 3F9A12BC" autoCapitalize="characters" maxLength={16} style={[field, { flex: 1 }]} accessibilityLabel="Theme code" />
-          <Btn small kind="ghost" title="Preview" disabled={code.trim().length < 4} onPress={load} />
+          <Btn small kind="ghost" title="Preview" disabled={code.trim().length < 4} onPress={() => load()} />
         </View>
+        {favs.length ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.ThemeStudio.favourites", "Favourites")}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+            {favs.map(f => <Pressable key={f.code} onPress={() => load(f.code)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }}>
+              <Text style={T.small}>{f.name} · {f.module === 'hush' ? 'Hush' : 'Glow'}</Text></Pressable>)}
+          </View></> : null}
         {pv ? <View style={{ marginTop: 8 }}>
           <Text style={T.small}>{pv.name} · {pv.module === 'hush' ? 'Hush' : 'Glow'} · font {pv.font}</Text>
           <Swatches p={pv.colors} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {a?.colorStudio?.enabled === true ? <Btn small title="Apply" onPress={() => save(pv.colors, pv.module)} /> : null}
+            <Btn small kind="ghost" title={isFav(favs, pv.code) ? $t("app.screens.ThemeStudio.remove_favourite", "Remove favourite") : $t("app.screens.ThemeStudio.add_favourite", "Add to favourites")}
+              onPress={() => (!isFav(favs, pv.code) && favs.length >= MAX_FAVS ? show(`You can keep ${MAX_FAVS} favourites. Remove one first.`, true) : toggleFav({ code: pv.code, name: pv.name, module: pv.module }))} />
             <Pressable onPress={report} accessibilityRole="button" accessibilityLabel="Report this theme"><Text style={[T.small, { color: C.danger, paddingVertical: 8 }]}>Report</Text></Pressable>
           </View>
         </View> : null}
