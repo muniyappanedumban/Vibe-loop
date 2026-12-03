@@ -482,12 +482,23 @@ def staff_act(sid: str, b: StaffIn, a: M.User = Depends(STAFF), db: Session = De
 
 
 # ---------------------------------------------------------------- clock (hiring_loop, every 10 minutes) and reports
+def host_left(db: Session, uid: str):
+    """The host's account is being erased and the session with it. Only a notice: this runs inside the erasure, which may still be undone."""
+    for s in db.scalars(select(LoopSession).where(LoopSession.host_id == uid, LoopSession.status.in_(ACTIVE))):
+        for p in people(db, s.id, "asked", "accepted"): db.add(M.Notice(user_id=p.user_id, kind="addon", title="A session was cancelled", body=s.title))
+
 def tidy(db: Session) -> int:
-    """A reminder in the hour before; what nobody started or finished closes by itself a day later."""
+    """A reminder in the hour before (or word that it was cancelled, when the host is gone); what nobody started or finished closes by itself a day later."""
+    from .leaving import gone_for
     now, n = M.now_ms(), 0
     for s in db.scalars(select(LoopSession).where(LoopSession.status == "open", LoopSession.reminded == False, LoopSession.starts_at.between(now, now + 60 * MIN)).limit(500).with_for_update(skip_locked=True)):  # noqa: E712
         s.reminded = True; n += 1
         ps = people(db, s.id, "accepted")
+        if gone_for(None, db.get(M.User, s.host_id)):      # suspended or leaving: nobody would be there
+            s.status = "cancelled"
+            for p in people(db, s.id, "asked", "accepted"):
+                db.add(M.Notice(user_id=p.user_id, kind="addon", title="A session was cancelled", body=s.title)); db.info.setdefault("ls_out", []).append((p.user_id, "A session was cancelled", "", {"id": s.id}, s.status, "LoopSession", s.module))
+            continue
         for i in (s.host_id, *(p.user_id for p in ps)):
             t = db.get(M.User, i)
             if t and allowed(db, t, s.module, s.side): tell(db, s, i, "Your session starts within an hour", "Somebody you blocked is also coming." if s.how == "in_person" and blocked_here(db, i, ps) else "")

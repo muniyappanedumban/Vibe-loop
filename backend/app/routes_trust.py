@@ -139,7 +139,14 @@ PURGE_KEEP = {
     "loops": "creator series others reacted to", "sounds": "other people's posts use the sound",
     "store_products": "deactivated above; buyers' claims/reviews reference it", "store_claims": "seller's sales record",
     "approval_tokens": "security audit of signed approvals",
+    "ui_layouts": "the app's own screens, made at work: erasing the staff member who made one must not change the app",
 }
+# Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
+DETACH = {("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open")}
+def _clear_sql(t: str, c: str) -> tuple[str, dict]:
+    if (t, c) not in DETACH: return f'DELETE FROM "{t}" WHERE "{c}" = :u', {}
+    was, now = DETACH[(t, c)]
+    return f'UPDATE "{t}" SET "{c}" = NULL, status = CASE WHEN status = :was THEN :now ELSE status END WHERE "{c}" = :u', {"was": was, "now": now}
 # Columns without a foreign key that still hold a user id (erased by name).
 PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
                ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
@@ -165,7 +172,11 @@ EXPORT_ROW_LIMIT = 1000
 # table -> (user-id column, the columns they get). The other party's id/handle is never given.
 EXPORT_EXTRA = {"product_access": ("user_id", "product_id mode at"),            # HGV2-23 paid files: your opens / downloads
                 "product_revocations": ("user_id", "product_id reason at"),     # HGV2-23: access removed from you, and why
-                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at")}  # #180 your pitches
+                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at"),
+                "wallet_entries": ("user_id", "kind amount new_balance category expires_at at"),                 # credits, not money
+                "access_grants": ("subject_id", "feature mode start_at end_at at revoked_at"),                   # what staff opened for you (who and why stays with staff)
+                "glow_asks": ("author_id", "kind text status answer_post_id at"), "glow_trails": ("owner_id", "kind title about category items visibility status at"),
+                "sticker_answers": ("user_id", "sticker_id value at")}  # #180 your pitches
 
 def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
     """(rows by table, what is missing). export_tables says what each side of a row may have; a table it doesn't know is left out and named."""
@@ -195,10 +206,11 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     from .safe_arrival import forget_first
     left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
     if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
+    if not erase_extra._try(db, "hosted sessions", lambda: __import__("app.loop_sessions", fromlist=["host_left"]).host_left(db, uid)): left.append("hosted sessions")   # before the rows go: who was coming hears it
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
     for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
-        todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(f'DELETE FROM "{t}" WHERE "{c}" = :u'), {"u": uid}))]
+        todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(_clear_sql(t, c)[0]), {"u": uid, **_clear_sql(t, c)[1]}))]
     left += [f"{t}.{c}" for t, c in todo]
     return left + erase_extra.run(db, uid)
 
@@ -361,6 +373,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
             "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
             "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
+            "emergencyInfo": __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None,   # only to the person: staff see it by two people's decision alone
             "adConversions": __import__("app.routes_ad_measure", fromlist=["export"]).export(db, u.id),
             "otherData": other}
 
