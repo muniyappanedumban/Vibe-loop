@@ -1,6 +1,6 @@
 // R90 faults 1 and 4: who may get a sealed chat's keys, and the key that locks the engine's store.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { decideMember, dropAccount, members, memory, storeKey } from '../src/chat/sealed/keep.ts';
+import { decideMember, dropAccount, dropOldStores, members, memory, storeKey } from '../src/chat/sealed/keep.ts';
 test('somebody added later gets no keys until the person says yes; a no stays a no; who left is asked about again', async () => {
   const d = memory(), A = '@a:vibeloop', now = (l: string[]) => members(d, A, 'c', l);
   assert.deepEqual(await now(['b', 'c']), { ok: ['b', 'c'], ask: [] });
@@ -21,4 +21,8 @@ test('the engine: locked store, nothing of an account that left, members checked
   const s = readFileSync('src/chat/sealed/machine.ts', 'utf8');
   assert.match(s, /StoreHandle\.openWithKey\(/); assert.match(s, /onLeave\(\(\) => \{ starting = null; stopSealed\(\); \}\)/); assert.match(s, /if \(!same\(mine\)\) \{ m\.close\(\); return false; \}/);
   assert.match(s, /if \(ask\.length\) throw new NewDeviceError[\s\S]*return sealMessage\(convId, ok, text\)/);
+});
+test('the old open stores are deleted, nothing else', async () => {
+  const gone: string[] = []; const names = ['vl-sealed-@a:vibeloop-1::matrix-sdk-crypto', 'vl-sealed-@a:vibeloop-1::matrix-sdk-crypto-meta', 'vl-sealed2-@a:vibeloop-1::matrix-sdk-crypto', 'vl-sealed-keep', 'other'];
+  await dropOldStores({ databases: async () => names.map(name => ({ name })), deleteDatabase: (n: string) => { gone.push(n); } }); assert.deepEqual(gone, names.slice(0, 2)); await dropOldStores({});
 });

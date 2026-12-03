@@ -5,7 +5,7 @@
 // Off unless the server switch features.sealed is on AND this is the web build.
 import { call } from '../../lib/api';
 import { onLeave, same, scope } from '../../lib/accountScope';
-import { decideMember, disk, members, storeKey } from './keep';
+import { decideMember, disk, dropOldStores, members, storeKey } from './keep';
 
 type Sdk = typeof import('@matrix-org/matrix-sdk-crypto-wasm');
 let sdk: Sdk | null = null;
@@ -30,7 +30,7 @@ const still = (m: any) => { if (!m || m !== machine) throw new Error('You switch
 let starting: { id: string; p: Promise<boolean> } | null = null;
 
 export function startSealed(userId: string, token: string): Promise<boolean> {
-  const id = `${userId} ${token}`; if (starting?.id === id) return starting.p;   // two chats opened at once: one engine
+  const id = `${userId} ${deviceIdFromToken(token)}`; if (starting?.id === id) return starting.p;   // two chats opened at once, or a renewed token: one engine
   const mine = { id, p: start(userId, token).finally(() => { if (starting === mine) starting = null; }) }; starting = mine; return mine.p;
 }
 async function start(userId: string, token: string): Promise<boolean> {
@@ -43,6 +43,7 @@ async function start(userId: string, token: string): Promise<boolean> {
   // Where there is no IndexedDB (the node tests, test/real/sealed2.mjs) the machine lives in memory.
   let m: any;
   if (typeof (globalThis as any).indexedDB !== 'undefined') {
+    await dropOldStores().catch(() => {});
     const key = await storeKey(disk, userId, deviceId), h = await sd.StoreHandle.openWithKey(`vl-sealed2-${userId}-${deviceId}`, key); key.fill(0);
     try { m = await sd.OlmMachine.initFromStore(new sd.UserId(userId), new sd.DeviceId(deviceId), h); } finally { h.free(); }
   } else m = await sd.OlmMachine.initialize(new sd.UserId(userId), new sd.DeviceId(deviceId));

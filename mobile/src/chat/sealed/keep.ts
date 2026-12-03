@@ -41,3 +41,7 @@ export const decideMember = (d: Keep, account: string, conv: string, who: string
 });
 /** The account leaves this device: without its key the engine's store can't be read any more. */
 export async function dropAccount(d: Keep, account: string): Promise<boolean> { try { for (const k of await d.keys()) if (k.startsWith(`${account}|`)) await d.remove(k); return true; } catch { return false; } }
+/** Browsers that tried Sealed before its store was locked still hold the old, open one. Only those names (vl-sealed-@…); the locked ones are vl-sealed2-@…. */
+export async function dropOldStores(idb: any = (globalThis as any).indexedDB): Promise<void> {
+  for (const x of (await idb?.databases?.()) ?? []) if (typeof x.name === 'string' && x.name.startsWith('vl-sealed-@')) idb.deleteDatabase(x.name);
+}
