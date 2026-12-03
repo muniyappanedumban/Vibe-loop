@@ -15,6 +15,7 @@ await p.route(/:8787\//, r => { const u = new URL(r.request().url()), path = u.p
   if (path === '/business/campaigns/c1/report') return j(camp);
   if (path === '/business/campaigns/c1/bid') { if (m === 'PUT') bids.push(JSON.parse(r.request().postData())); return j({ bidType: 'cpm', maxBid: 2000, freqCapPerDay: bids.length ? bids.at(-1).freqCapPerDay : 3, pacing: 'even' }); }
   if (path === '/lead-forms') return j([{ id: 'f1', name: 'Home visits', purpose: 'Visit', template: 'local_service', version: 1, fields: ['name'], status: 'active', responses: 2, at: now }]);
+  if (path === '/lead-forms/f1/funnel') return j({ views: 40, responses: 2, duplicates: 0, remaining: null, byPlacement: [] });
   if (path === '/lead-forms/f1/responses') return j([{ id: 'r1', version: 1, answers: { name: 'Asha' }, status: 'new', at: now, billing: { billed: true, amount: 2500, reason: 'valid lead' } }, { id: 'r2', version: 1, answers: { name: 'Ravi' }, status: 'invalid', at: now, billing: { billed: false, amount: 0, reason: 'refunded: staff found it invalid' } }]);
   if (path === '/business/campaigns/templates') return j({ templates: [] });
   return j([]); });

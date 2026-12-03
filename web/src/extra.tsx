@@ -48,7 +48,7 @@ export function AccountSwitcher({ current }: { current: string }) {
   );
 }
 
-type Org = { orgId: string; name: string; businessStatus: string; myRole: string; seats: number; seatsUsed: number; departments: string[];
+type Org = { orgId: string; name: string; businessStatus: string; myRole: string; seats: number; seatsUsed: number; departments?: string[];
   members: { userId: string; handle: string | null; name: string | null; role: string; department: string | null }[];
   invites: { handle?: string; role?: string }[]; verification: Record<string, unknown> };
 
@@ -66,10 +66,10 @@ export function OrgPage() {
       <div className="stats"><Stat label="Your role" value={o.myRole} /><Stat label="Seats" value={`${o.seatsUsed} / ${o.seats}`} /><Stat label="Business" value={<Status s={o.businessStatus} />} /></div>
       <div className="card"><h2>Members</h2>
         <table className="table"><thead><tr><th>Name</th><th>Role</th><th>Department</th></tr></thead>
-          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td><MemberDepartment mine={o.myRole} m={m} list={o.departments} done={q.reload} /></td></tr>)}</tbody></table>
+          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td><MemberDepartment mine={o.myRole} m={m} list={o.departments ?? []} done={q.reload} /></td></tr>)}</tbody></table>
         {o.invites.length ? <p className="muted small">{o.invites.length} invite(s) waiting for an answer.</p> : null}
       </div>
-      {canManage && <Departments list={o.departments} done={q.reload} />}
+      {canManage && <Departments list={o.departments ?? []} done={q.reload} />}
       {canManage && <form className="card" onSubmit={invite}><h2>Invite someone</h2>
         <div className="grid2"><Field label="Their @handle"><input value={handle} onChange={e => setHandle(e.target.value)} required minLength={2} /></Field>
           <Field label="Role"><select value={role} onChange={e => setRole(e.target.value)}><option value="admin">Admin</option><option value="member">Member</option><option value="viewer">Viewer</option></select></Field></div>
