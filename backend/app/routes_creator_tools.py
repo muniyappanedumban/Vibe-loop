@@ -644,11 +644,10 @@ def cost_per_relationship(month: str, u: M.User = Depends(current_user), db: Ses
     y, mo = int(month[:4]), int(month[5:]); a = (_cal.timegm((y, mo, 1, 0, 0, 0)) - IST) * 1000
     b = (_cal.timegm((y + (mo == 12), mo % 12 + 1, 1, 0, 0, 0)) - IST) * 1000
     r = db.get(M.KV, ("creator", f"costs:{u.id}")); costs = sum(float(x.get("amount", 0)) for x in ((r.value if r else None) or []) if x.get("month") == month)
-    ids = [p.id for p in db.scalars(select(M.Post).where(M.Post.author_id == u.id))]
+    ids = select(M.Post.id).where(M.Post.author_id == u.id)      # inside the two queries: never every Drop of a creator in memory
     n = {}
-    if ids:
-        for uid, c in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids), M.PostReaction.at >= a, M.PostReaction.at < b).group_by(M.PostReaction.user_id)).all(): n[uid] = n.get(uid, 0) + c
-        for uid, c in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.at >= a, M.Comment.at < b).group_by(M.Comment.by)).all(): n[uid] = n.get(uid, 0) + c
+    for uid, c in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids), M.PostReaction.at >= a, M.PostReaction.at < b).group_by(M.PostReaction.user_id)).all(): n[uid] = n.get(uid, 0) + c
+    for uid, c in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.at >= a, M.Comment.at < b).group_by(M.Comment.by)).all(): n[uid] = n.get(uid, 0) + c
     n.pop(u.id, None); rel = sum(1 for v in n.values() if v >= 3)
     return {"month": month, "costs": costs, "relationships": rel, "costPerRelationship": round(costs / rel, 2) if rel else None,
             "rule": "fans with ≥ 3 reactions/comments on your Drops that month; costs are what you logged in Earn → costs (IST month)"}
@@ -679,7 +678,7 @@ def softlaunch_loop(stop, every_sec: int = 60):
         db = SessionLocal()
         try:
             promote_due(db)   # runs even with the switch off, so launches already started still open on time
-        except Exception: db.rollback()
+        except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("soft launches failed")
         finally: db.close()
 
 

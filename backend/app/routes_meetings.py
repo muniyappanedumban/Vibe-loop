@@ -79,10 +79,17 @@ def _mine(db: Session, u: M.User, mid: str, host: bool = False, lock: bool = Fal
     if not m or not p or (host and p.role != "host") or _hidden(db, u, [m.host_id]): raise HTTPException(404, "Meeting not found")
     return m, p
 
-def meeting_json(db: Session, m: H.Meeting, me: H.MeetingParticipant) -> dict:
-    parts = _parts(db, m.id); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p.user_id for p in parts])))}
+def _people(db: Session, u: M.User | None, parts: list) -> tuple[dict, set]:
+    """The people in these meetings, and which of them u doesn't see."""
+    ids = {p.user_id for p in parts}
+    return ({x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}, _hidden(db, u, ids)) if parts else ({}, set())
+
+def meeting_json(db: Session, m: H.Meeting, me: H.MeetingParticipant, parts: list | None = None, people: tuple | None = None) -> dict:
+    """parts, people: read once for a list."""
+    if parts is None: parts = _parts(db, m.id)
+    users, gone = people or _people(db, db.get(M.User, me.user_id), parts)
     consent = m.recording and all(p.recording_consent for p in parts)   # asked of everyone, before anyone is hidden
-    gone = _hidden(db, users[me.user_id], [p.user_id for p in parts]); parts = [p for p in parts if p.user_id not in gone]
+    parts = [p for p in parts if p.user_id not in gone]
     host_side = me.role == "host"
     out = {"id": m.id, "code": m.code, "kind": m.kind, "title": m.title, "agenda": m.agenda, "startsAt": m.starts_at, "durationMin": m.duration_min,
            "endsAt": m.starts_at + m.duration_min * 60_000, "mode": m.mode, "place": m.place, "status": m.status, "myRole": me.role, "myResponse": me.response,
@@ -156,7 +163,11 @@ def list_mine(when: str = Query("upcoming", pattern="^(upcoming|past)$"), u: M.U
     s = select(H.Meeting, H.MeetingParticipant).join(H.MeetingParticipant, H.MeetingParticipant.meeting_id == H.Meeting.id).where(H.MeetingParticipant.user_id == u.id)
     s = s.where(H.Meeting.starts_at >= now - 4 * 3_600_000).order_by(H.Meeting.starts_at) if when == "upcoming" else s.where(H.Meeting.starts_at < now).order_by(H.Meeting.starts_at.desc())
     rows = db.execute(s.limit(100)).all(); gone = _hidden(db, u, {m.host_id for m, _ in rows})
-    return {"items": [meeting_json(db, m, p) for m, p in rows if m.host_id not in gone]}
+    rows = [(m, p) for m, p in rows if m.host_id not in gone]; by: dict = {m.id: [] for m, _ in rows}
+    parts = db.scalars(select(H.MeetingParticipant).where(H.MeetingParticipant.meeting_id.in_(by))).all() if by else []
+    for x in parts: by[x.meeting_id].append(x)
+    people = _people(db, u, parts)
+    return {"items": [meeting_json(db, m, p, by[m.id], people) for m, p in rows]}
 
 @router.get("/meetings/{mid}")
 def get_one(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

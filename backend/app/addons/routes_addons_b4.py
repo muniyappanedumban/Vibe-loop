@@ -269,8 +269,11 @@ def mentor_list(topic: str | None = Query(None, max_length=40), u: M.User = Depe
     ships = db.scalars(select(B4Mentorship).where((B4Mentorship.mentor_id == u.id) | (B4Mentorship.mentee_id == u.id), B4Mentorship.status.in_(["pending", "active"]))
                        .order_by(B4Mentorship.at.desc())).all()
     topics = [t for t, in db.execute(select(B4MentorProfile.topic).where(B4MentorProfile.role == "mentor").group_by(B4MentorProfile.topic).order_by(func.count().desc()).limit(20))]
+    from ..v2common import people
+    ids = {p.user_id for p in mentors}; _people = people(db, ids)
+    busy = dict(db.execute(select(B4Mentorship.mentor_id, func.count()).where(B4Mentorship.mentor_id.in_(ids), B4Mentorship.status == "active").group_by(B4Mentorship.mentor_id)).all()) if ids else {}
     return {"capacity": cap, "topics": topics,
-            "mentors": [{"id": p.id, "topic": p.topic, "bio": p.bio, "user": who(db, p.user_id), "openSlots": max(0, cap - active_count(db, p.user_id))} for p in mentors],
+            "mentors": [{"id": p.id, "topic": p.topic, "bio": p.bio, "user": who(db, p.user_id), "openSlots": max(0, cap - busy.get(p.user_id, 0))} for p in mentors],
             "profiles": [{"id": p.id, "role": p.role, "topic": p.topic, "bio": p.bio} for p in mine],
             "mentorships": [ms_json(db, m, u) for m in ships]}
 

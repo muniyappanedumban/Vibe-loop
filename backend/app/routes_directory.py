@@ -27,11 +27,9 @@ def directory(state: str | None = None, category: str | None = None, q: str = Qu
     from .routes_feed import blocked_ids
     st = state_code(state) if state else None
     blocked = blocked_ids(db, u); out = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "org")):
-        v = r.value or {}
-        if (v.get("verification") or {}).get("status") != "verified": continue
-        adv = db.get(A.Advertiser, r.key)
-        if not adv or adv.status == "suspended" or adv.owner_id in blocked: continue
+    for v, adv in db.execute(select(M.KV.value, A.Advertiser).join(A.Advertiser, A.Advertiser.id == M.KV.key)
+                             .where(M.KV.ns == "org", M.KV.value["verification"]["status"].as_string() == "verified")):
+        if adv.status == "suspended" or adv.owner_id in blocked: continue
         if category and adv.category != category: continue
         if q.strip() and q.strip().lower() not in (adv.business_name or "").lower(): continue
         ost = org_state(v.get("legal"))

@@ -907,13 +907,16 @@ def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
     if s.audience == "public": return True
     return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close))
 
-def status_json(db: Session, s: M.Status, me: M.User) -> dict:
+def status_json(db: Session, s: M.Status, me: M.User, life: int | None = None) -> dict:
+    """life: from the list, which has already asked who may see it."""
+    seen = life is not None
+    if life is None: life = __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, me))
     return {"id": s.id, "by": me_id(s.user_id, me), "user": user_json(db.get(M.User, s.user_id)), "kind": s.kind, "text": s.text, "moji": s.moji,
-            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, me)), "media": status_media(db, s, me), **__import__("app.moods", fromlist=["extra"]).extra(db, s, me)}
+            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + life, "media": status_media(db, s, me, seen), **__import__("app.moods", fromlist=["extra"]).extra(db, s, me)}
 
-def status_media(db: Session, s: M.Status, me: M.User) -> dict | None:
+def status_media(db: Session, s: M.Status, me: M.User, seen: bool = False) -> dict | None:
     """Mood media is private: only viewers the audience allows get an expiring signed URL (same scheme as chat attachments)."""
-    if not s.media or not status_visible(db, s, me): return None
+    if not s.media or not (seen or status_visible(db, s, me)): return None
     from .routes_media import signed_attachment
     return signed_attachment(s.media)
 
@@ -984,10 +987,10 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     from .content_prefs import active, muted_author
     prefs = active(db, u, "hush"); hidden = prefs["hide"].get("status", set()) | prefs["ni"].get("status", set())  # FSI-3
     from .leaving import gone_for
-    from .moments import mood_life_ms
+    from .moments import mood_ends, mood_life_ms
     ttl_all = mood_ttl(db, u); now_ = M.now_ms()
     def ok(s: M.Status) -> bool:
-        if now_ - s.at > mood_life_ms(db, s.id, ttl_all): return False   # a Mood set to end sooner is gone for everyone
+        if now_ - s.at > mood_life_ms(db, s.id, ttl_all, ends): return False   # a Mood set to end sooner is gone for everyone
         if s.user_id == u.id: return True
         if s.id in hidden or muted_author(prefs, s.user_id, "status"): return False
         if s.user_id not in fr and gone_for(u, db.get(M.User, s.user_id)): return False
@@ -1002,10 +1005,12 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
         if not feature(db, u, "moodGlow"): return []
         V = Viewer(db, u); q = q.where(M.Status.audience == "public", M.Status.user_id != u.id, M.Status.user_id.in_(chose_glow()), V.authors(M.Status.user_id)); ok_ = ok
         def ok(s: M.Status) -> bool: return ok_(s) and in_glow(db, s, V)
-    rows = [s for s in db.scalars(q.order_by(M.Status.at.desc()).limit(limit * 3)) if ok(s)][:limit]
-    if rows: db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all()
+    rows = db.scalars(q.order_by(M.Status.at.desc()).limit(limit * 3)).all()
+    ends = mood_ends(db, [s.id for s in rows])
+    _people = db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
+    rows = [s for s in rows if ok(s)][:limit]
     rows.sort(key=lambda s: s.user_id != u.id)
-    return [status_json(db, s, u) for s in rows]
+    return [status_json(db, s, u, mood_life_ms(db, s.id, ttl_all, ends)) for s in rows]
 
 @router.get("/status/{sid}/mood")
 def one_status(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -1049,16 +1054,29 @@ def get_town(db: Session, tid: str, u: M.User) -> tuple[M.Town, M.TownMember | N
 def need_role(mem: M.TownMember | None, *roles: str):
     if not mem or mem.role not in roles: raise HTTPException(403, f"Requires town role: {', '.join(roles)}")
 
-def town_json(db: Session, t: M.Town, u: M.User) -> dict:
-    mem = membership(db, t, u); role = mem.role if mem else None
-    n = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == t.id))
-    chans = db.scalars(select(M.TownChannel).where(M.TownChannel.town_id == t.id).order_by(M.TownChannel.name)).all()
-    board = db.scalars(select(M.TownBoard).where(M.TownBoard.town_id == t.id).order_by(M.TownBoard.at.desc()).limit(20)).all()
+def towns_json(db: Session, ts: list, u: M.User) -> list[dict]:
+    """Six queries, however many Hoods."""
+    ts = list(ts); ids = [t.id for t in ts]
+    if not ids: return []
+    per = lambda X: dict(db.execute(select(X.town_id, func.count()).where(X.town_id.in_(ids)).group_by(X.town_id)).all())      # noqa: E731
+    mem = {m.town_id: m for m in db.scalars(select(M.TownMember).where(M.TownMember.user_id == u.id, M.TownMember.town_id.in_(ids)))}
+    asked = set(db.scalars(select(M.TownJoinRequest.town_id).where(M.TownJoinRequest.user_id == u.id, M.TownJoinRequest.town_id.in_(ids))))
+    chans: dict = {}; board: dict = {}
+    for c in db.scalars(select(M.TownChannel).where(M.TownChannel.town_id.in_(ids)).order_by(M.TownChannel.name)): chans.setdefault(c.town_id, []).append(c)
+    nr = select(M.TownBoard.id, func.row_number().over(partition_by=M.TownBoard.town_id, order_by=M.TownBoard.at.desc()).label("nr")).where(M.TownBoard.town_id.in_(ids)).subquery()
+    for x in db.scalars(select(M.TownBoard).join(nr, nr.c.id == M.TownBoard.id).where(nr.c.nr <= 20).order_by(M.TownBoard.at.desc())): board.setdefault(x.town_id, []).append(x)
+    n, waiting = per(M.TownMember), per(M.TownJoinRequest)
+    return [_town_json(t, mem.get(t.id), n.get(t.id, 0), chans.get(t.id, []), board.get(t.id, []), t.id in asked, waiting.get(t.id, 0)) for t in ts]
+
+def town_json(db: Session, t: M.Town, u: M.User) -> dict: return towns_json(db, [t], u)[0]
+
+def _town_json(t: M.Town, mem: M.TownMember | None, n: int, chans: list, board: list, asked: bool, waiting: int) -> dict:
+    role = mem.role if mem else None
     return {"id": t.id, "name": t.name, "open": t.open, "hue": t.hue, "about": t.about, "members": n, "role": role,
             "channels": [{"id": c.id, "name": c.name} for c in chans] if (mem or t.open) else [],
             "board": [{"id": x.id, "text": x.text, "at": x.at} for x in board], "invite": t.invite_code if role in ("owner", "admin") else None,
-            "rules": t.rules, "approval": bool(t.approval), "requested": (not mem) and db.get(M.TownJoinRequest, (t.id, u.id)) is not None,
-            "pending": db.scalar(select(func.count()).select_from(M.TownJoinRequest).where(M.TownJoinRequest.town_id == t.id)) if role in ("owner", "admin", "moderator") else None}
+            "rules": t.rules, "approval": bool(t.approval), "requested": (not mem) and asked,
+            "pending": waiting if role in ("owner", "admin", "moderator") else None}
 
 def new_code() -> str: return secrets.token_urlsafe(6).replace("-", "x").replace("_", "y").upper()
 
@@ -1067,7 +1085,7 @@ def list_towns(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), u: M
     """Open towns + towns I belong to, ≤100 per page (offset paging)."""
     mine = select(M.TownMember.town_id).where(M.TownMember.user_id == u.id)
     q = select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at, M.Town.id)  # noqa: E712
-    return [town_json(db, t, u) for t in db.scalars(q.offset(offset).limit(min(limit, 100)))]
+    return towns_json(db, db.scalars(q.offset(offset).limit(min(limit, 100))).all(), u)
 
 class TownIn(BaseModel):
     name: str = Field(min_length=3, max_length=60); open: bool = True; about: str = Field(default="", max_length=500); hue: int | None = Field(default=None, ge=0, le=360)
@@ -1133,7 +1151,7 @@ def channel_messages(tid: str, cid: str, limit: int = Query(100, ge=1), before: 
     q = select(M.TownMessage).where(M.TownMessage.channel_id == ch.id)
     if before is not None: q = q.where(M.TownMessage.at < before)
     rows = list(reversed(db.scalars(q.order_by(M.TownMessage.at.desc(), M.TownMessage.id.desc()).limit(min(limit, 100))).all()))
-    if rows: db.scalars(select(M.User).where(M.User.id.in_({m.sender for m in rows}))).all()
+    _people = db.scalars(select(M.User).where(M.User.id.in_({m.sender for m in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     from .v2common import blocked_with
     away = set() if mem.role in ("owner", "admin", "moderator") else blocked_with(db, u.id, {m.sender for m in rows})      # who keeps order sees everything
     return [tmsg_json(m, u, db) for m in rows if m.sender not in away]

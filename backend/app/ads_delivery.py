@@ -67,7 +67,7 @@ def flush_loop(stop: threading.Event, every_sec: float = 60.0):
         try:
             flush(db)
             if purged != _day(): purge(db); purged = _day()
-        except Exception: db.rollback()
+        except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("ad delivery counts weren't saved")
         finally: db.close()
     if _buf:      # the last minute, when the server stops
         with SessionLocal() as db: flush(db)

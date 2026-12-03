@@ -15,7 +15,7 @@ expire after 7 days; existing members count toward the group cap. Storage: KV ns
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, String, literal_column
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -105,7 +105,7 @@ def invite(fid: str, b: InviteIn, u: M.User = Depends(current_user), db: Session
 
 
 def _form_rows(db: Session, fid: str):
-    return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"%:{fid}")))]
+    return db.scalars(select(M.KV).where(literal_column("kv.ns = 'leadinv'"), literal_column("(kv.value ->> 'form')", String) == fid)).all()      # constants, as the index has them (b2d4f6a8c0e3); kvutil.kv_by when that is folded
 
 def _status(v: dict) -> str:
     return "expired" if v.get("status") == "pending" and v.get("exp", 0) < M.now_ms() else v.get("status", "pending")

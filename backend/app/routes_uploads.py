@@ -317,7 +317,7 @@ def admin_uploads(q: str = "", limit: int = 100, a: M.User = Depends(perm("ops")
     s = select(M.MediaFile).order_by(M.MediaFile.at.desc()).limit(max(1, min(limit, 100)))
     if q: s = s.where((M.MediaFile.name.ilike(f"%{q[:100]}%")) | (M.MediaFile.id.ilike(f"%{q[:100]}%")))
     out = []; rows = db.scalars(s).all()
-    if rows: db.scalars(select(M.User).where(M.User.id.in_({m.owner_id for m in rows}))).all()  # batch owners
+    _people = db.scalars(select(M.User).where(M.User.id.in_({m.owner_id for m in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     for m in rows:
         owner = db.get(M.User, m.owner_id)
         out.append({"id": m.id, "name": m.name, "kind": m.kind, "mime": m.mime, "size": m.size, "owner": owner.handle if owner else None, "at": m.at,
