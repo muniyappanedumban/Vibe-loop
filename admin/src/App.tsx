@@ -2579,9 +2579,9 @@ function RenderPage() {
 /* ===================== Finance Centre (Mission Control) ===================== */
 type FinRow = { gross: number; fees: number; orders: number; refunded: number };
 type FinOverview = { currency: string; generatedAt: number; notes: string[];
-  revenue: { gross: number; net: number; platform: number; paidOrders: number; byKind: Record<string, FinRow>; byProvider: Record<string, { gross: number; orders: number }>; byMonth: (FinRow & { month: string })[] };
+  revenue: { gross: number; net: number; platform: number; paidOrders: number; tax: number; pending: { count: number; amount: number }; byKind: Record<string, FinRow>; byProvider: Record<string, { gross: number; orders: number }>; byMonth: (FinRow & { month: string })[] };
   commissions: { fees: number; effectiveRate: number; byKind: Record<string, { fees: number; rate: number }> };
-  refunds: { requested: { count: number; amount: number }; processed: { count: number; amount: number }; failed: { count: number; amount: number }; rate: number };
+  refunds: { requested: { count: number; amount: number }; processing: { count: number; amount: number }; processed: { count: number; amount: number }; failed: { count: number; amount: number }; rate: number };
   settlements: { providers: Record<string, { runId: string; at: number; by: string; rows: number; matched: number; issues: number; errors: number } | null>; ledgerCheck: { runId: string; at: number; issues: number; errors: number } | null; staleDays: number | null };
   liabilities: { creators: number; earned: number; paidOut: number; pendingPayouts: number; owed: number; overpaidCreators: number; top: { creatorId: string; handle: string; name: string; earned: number; paidOut: number; pendingPayout: number; owed: number; overpaid: boolean }[] } };
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -2598,9 +2598,12 @@ function FinancePage() {
             <tr><td><b>Total</b></td><td className="r num"><b>{paise(inc.data.total)}</b></td></tr></tbody></table>}</Card>
       <div className="kpis">
         <Kpi label="Gross paid volume" value={paise(d.revenue.gross)} sub={`${n0(d.revenue.paidOrders)} live orders`} />
+        <Kpi label="After refunds" value={paise(d.revenue.net)} sub="gross minus money paid back" />
+        <Kpi label="GST in the books" value={paise(d.revenue.tax)} sub="owed to the government, not income" />
+        <Kpi label="Started, not paid" value={paise(d.revenue.pending.amount)} sub={`${n0(d.revenue.pending.count)} in the last 7 days · not income`} />
         <Kpi label="Platform revenue" value={paise(d.revenue.platform)} sub="fees + platform plans" tone="good" />
         <Kpi label="Owed to creators" value={paise(d.liabilities.owed)} sub={`${n0(d.liabilities.creators)} creators · ${paise(d.liabilities.pendingPayouts)} in review`} tone={d.liabilities.overpaidCreators ? 'bad' : ''} />
-        <Kpi label="Refunded" value={paise(d.refunds.processed.amount)} sub={`${pct(d.refunds.rate)} of volume · ${d.refunds.requested.count} pending`} tone={d.refunds.rate > 0.05 ? 'bad' : ''} />
+        <Kpi label="Refunded" value={paise(d.refunds.processed.amount)} sub={`${pct(d.refunds.rate)} of volume · ${d.refunds.requested.count + d.refunds.processing.count} approved, not paid back yet`} tone={d.refunds.rate > 0.05 ? 'bad' : ''} />
       </div>
       <div className="grid g2-1">
         <Card title="Volume by month" extra={<button className="btn sm ghost" onClick={r.reload}>Refresh</button>}>
