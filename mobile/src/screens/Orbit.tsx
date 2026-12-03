@@ -14,6 +14,7 @@ import { Screen, Header, Card, Btn, Chip, Avatar, Tag, Toggle, useToast } from '
 import { Icon } from '../components/Icon';
 import { MapPreview } from '../components/LocationPicker';
 import { call, online } from '../lib/api';
+import { mixed, outgoing } from '../lib/orbitPos';
 import { ago } from '../lib/util';
 
 type U = { id: string; handle: string; name: string; hue: number; avatar?: string | null };
@@ -55,6 +56,7 @@ export function Orbit({ navigation }: any) {
   }, []);
   usePulled(load);
   useFocusEffect(load);
+  const running = useRef<Share[]>([]); running.current = st?.mine.shares ?? [];   // the watcher reads today's shares, not those of when it began
 
   // While this screen is open and I'm sharing: send my position (server keeps only the latest, throttled to 10 s).
   useEffect(() => {
@@ -63,7 +65,7 @@ export function Orbit({ navigation }: any) {
     Location.getForegroundPermissionsAsync().then(p => {
       if (!p.granted || gone || watch.current) return;
       Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 30_000, distanceInterval: 50 },
-        pos => { call('PUT', '/orbit/me/location', { lat: pos.coords.latitude, lng: pos.coords.longitude }).then(() => { putFailed.current = false; })
+        pos => { const out = outgoing({ lat: pos.coords.latitude, lng: pos.coords.longitude }, running.current); if (!out) return; call('PUT', '/orbit/me/location', out).then(() => { putFailed.current = false; })
           .catch(e => { if (!putFailed.current) show(`Couldn't update your location — friends may see an old spot (${e?.message ?? 'network error'})`, 'err'); putFailed.current = true; }); })
         .then(w => { if (gone) w.remove(); else watch.current = w; });
     });
@@ -76,7 +78,9 @@ export function Orbit({ navigation }: any) {
     try {
       const pos = await here();
       if (!pos) { show('Location permission is off — Orbit needs it only while you share', 'err'); return; }
-      setSt(await call<Status>('POST', '/orbit/shares', { viewerIds: pick, ttlMin: ttl, precision: precise ? 'precise' : 'approx', ...pos }));
+      const out = outgoing(pos, [...running.current, { precision: precise ? 'precise' : 'approx' }]);
+      if (!out) { show($t("app.screens.Orbit.no_usable_position", "Your phone gave no usable position. Nothing was sent."), 'err'); return; }
+      setSt(await call<Status>('POST', '/orbit/shares', { viewerIds: pick, ttlMin: ttl, precision: precise ? 'precise' : 'approx', ...out }));
       setPick([]); show(`Sharing for ${span(ttl)} — it stops by itself`);
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
@@ -99,6 +103,7 @@ export function Orbit({ navigation }: any) {
         {mine?.active ? (
           <Card style={{ marginTop: S.md, backgroundColor: C.mintSoft }}>
             <Ev motionKey="hush.live_pin" kind="pop"><Text style={T.h3}>{$t("app.screens.Orbit.you_re_sharing_your_location", "You’re sharing your location")}</Text></Ev>
+            {mixed(mine.shares) ? <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.Orbit.mixed_precision", "You share approximately with someone, so everybody gets the approximate area (about 1 km), also those you chose precise for.")}</Text> : null}
             <Text style={[T.small, { marginTop: 2 }]}>{mine.lastUpdate ? `Last sent ${ago(mine.lastUpdate)}` : 'Waiting for your first position'}</Text>
             {mine.shares.map(s => (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginTop: S.md }}>
