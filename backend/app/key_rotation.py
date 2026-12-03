@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .crypto_store import PREFIX, rotate
 from .db import Base, SessionLocal, get_db
+from .kvutil import kv_lock
 from .routes_roles import owner_only
 from .security import audit
 from .stepup import require_step_up as _stepup
@@ -26,8 +27,8 @@ STATE = ("keyrotation", "state")
 STALE_MS = 60 * 60_000     # one search through a very large table gives no sign of life
 
 
-def _load(db: Session, lock: bool = False) -> dict:
-    row = db.get(M.KV, STATE, with_for_update=lock or None, populate_existing=True); v = dict(row.value) if row else {"state": "idle"}
+def _load(db: Session) -> dict:
+    row = db.get(M.KV, STATE); v = dict(row.value) if row else {"state": "idle"}
     if v["state"] == "running" and M.now_ms() - v.get("at", 0) > STALE_MS: v["state"] = "stopped"
     return v
 
@@ -85,7 +86,7 @@ def _run(who: str) -> dict:
 
 @router.post("/admin/security/reencrypt")
 def start(wait: bool = False, a: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
-    v = _load(db, lock=True)
+    kv_lock(db, *STATE, {"state": "idle"}); v = _load(db)
     if v["state"] == "running": return {"running": True, **v}
     db.merge(M.KV(ns=STATE[0], key=STATE[1], value={"state": "running", "at": M.now_ms()}))
     audit(db, a.handle, "security.reencrypt.start", "re-encrypt under the current key"); db.commit()

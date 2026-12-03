@@ -16,7 +16,7 @@ export function ReencryptCard() {
   const go = async () => { setBusy(true); setMsg('');
     try { await api('/admin/security/reencrypt', { method: 'POST' }); setBackup(false); reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return (
-    <Card title="Move encrypted data to the new key" extra={<Pill tone={d.state === 'done' ? 'mint' : d.state === 'failed' || d.state === 'stopped' ? 'coral' : 'amber'}>{WORDS[d.state]}</Pill>}>
+    <Card title="Move encrypted data to the new key" extra={<Pill tone={d.state === 'done' ? 'mint' : d.state === 'failed' || d.state === 'stopped' ? 'red' : 'amber'}>{WORDS[d.state]}</Pill>}>
       {d.state !== 'idle' ? <p className="small">{n(d.rotated)} values moved in {n(d.rows)} rows · {n(d.unreadable)} can't be read with either key and were left as they are{d.error ? ` · ${d.error}` : ''}</p> : null}
       {d.previousKey ? <>
         <p className="small muted">Try it on staging first. Remove the old key from the server only after a finished run with 0 unreadable values.</p>
