@@ -461,7 +461,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
         mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
         if not mine & {str(x).lower() for x in t["interests"]}: return False
-    if c.spent >= c.budget: return False
+    if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
     if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
     if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1: return False  # no wallet + credit left, or monthly spend limit reached
     return True
@@ -469,7 +469,12 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
 def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status in ("approved", "active") and prohibited((c.targeting or {}).get("category")):      # before any charge (a fixed price is taken at the start)
-        c.status, c.review_note = "rejected", NO_GAMBLING; return True
+        paid = c.spent if c.pricing == "fixed" else 0
+        c.status, c.review_note = "rejected", NO_GAMBLING
+        adv = db.get(A.Advertiser, c.advertiser_id)
+        if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign stopped: {c.name}", body=NO_GAMBLING + (". Our team will look at what you paid for it." if paid else ""), route="Business"))
+        audit(db, "system:ads", "campaign.gambling_stopped", f"{c.id} fixed price already taken: {paid} (refund by hand)" if paid else c.id)
+        return True
     if c.status == "approved" and now >= c.start_at:
         if _no_sale(db, c): return False  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed": _start_fixed(db, c, now); return True      # rows locked: the caller commits now

@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import select
 from app.db import SessionLocal
 from app import models as M
 from app import models_ads as A
@@ -190,6 +191,22 @@ def test_gambling_has_no_staff_override_and_is_never_charged(client, admin, riya
         put(c, status); assert client.post(url, headers=who, json=body).status_code == 400, (status, url)
     put(c, "approved"); client.get("/ads/slot?place=feed", headers=login(client, "u4@demo.vibeloop.app"))
     with SessionLocal() as db: assert db.get(A.Campaign, c).status == "rejected"
+    with SessionLocal() as db: x = db.get(A.Campaign, c); x.status, x.spent = "active", x.budget; db.commit()      # running since before the rule, and already paid
+    client.get("/ads/slot?place=feed", headers=login(client, "u5@demo.vibeloop.app"))
+    with SessionLocal() as db:
+        assert db.get(A.Campaign, c).status == "rejected"
+        assert any("refund by hand" in x for x in db.scalars(select(M.Audit.detail).where(M.Audit.action == "campaign.gambling_stopped")))
+        assert any("what you paid" in x for x in db.scalars(select(M.Notice.body).where(M.Notice.user_id == "usr_riya")))
     assert client.get("/business/account", headers=riya).json()["wallet"] == before
     r = client.post("/business/campaigns", headers=riya, json={"name": "x", "postId": pid, "budget": 100000, "startAt": M.now_ms(), "endAt": M.now_ms() + DAY, "targeting": {"category": "gamblng"}})
     assert r.status_code == 400      # a misspelt category isn't a known one
+
+def test_a_fixed_price_ad_is_shown_after_it_is_paid(client, admin, riya):
+    """vibeloop5, 3 Dec: the whole budget is taken at the start, and then "budget spent" hid the ad from everybody."""
+    on(client, admin); business(client, admin, riya); fund(client, riya, 300000)
+    c = campaign(client, riya, post(client, riya), pricing="fixed")
+    client.post(f"/business/campaigns/{c['id']}/submit", headers=riya); client.post(f"/admin/campaigns/{c['id']}/review", json={"action": "approve"}, headers=admin)
+    for who in ("u4", "u5"):
+        v = login(client, f"{who}@demo.vibeloop.app"); ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+        assert ad and ad["campaignId"] == c["id"], who
+    with SessionLocal() as db: x = db.get(A.Campaign, c["id"]); assert (x.status, x.spent) == ("active", x.budget)
