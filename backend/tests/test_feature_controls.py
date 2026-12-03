@@ -61,7 +61,7 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"addons.glow.timeLockPolls", "adworks.audienceReport", "adworks.trustedSeal", "sealsGlow", "sealsHush", "transparencyReport", "trustVault"}
+FINE = {"addons.glow.timeLockPolls", "adworks.audienceReport", "adworks.trustedSeal", "callScreenShare", "resumeScreen", "sealsGlow", "sealsHush", "supportReportFile", "transparencyReport", "trustVault"}
 
 def test_what_sounds_like_safety_is_essential_or_was_looked_at():
     word = re.compile(r"safe|secur|priv|protect|lock|report|vault|consent|duress|emerg|abuse|scam|spam|appeal|moderat|staff|erase|delet|login|session|password|parent|seal|screen|block", re.I)

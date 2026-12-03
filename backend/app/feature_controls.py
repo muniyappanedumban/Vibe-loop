@@ -30,8 +30,9 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
 NOBODY = {
     "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
-    "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "officialMeetings", "realmark", "sealsGlow",
-    "sealsHush", "short_id", "trust"}
+    "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
+    "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
+    "publicSite.business", "searchTop", "storeRevoke", "supportProblems", "suspendDays"}
 
 def controls(key: str) -> list[str]:
     return [*(["use.private", "use.group"] if key in CHATS else []), *(["use.public"] if key in PUBLIC else []), *(["notifications"] if key in SCREENS.values() or key in FUNCTIONS else [])]
