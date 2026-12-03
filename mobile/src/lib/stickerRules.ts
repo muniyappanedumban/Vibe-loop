@@ -5,7 +5,7 @@ export const PAINTS = [['#2E1A87', '#FFFFFF'], ['#B3123F', '#FFFFFF'], ['#0B6B57
 export const MAX_WORDS = 24, MAX_MINE = 40;
 export type Sticker = { shape: number; paint: number; words: string };
 /** One line, no control characters, whole characters only (an emoji is never cut in half). */
-export const tidy = (s: string) => Array.from(s.replace(/[​⁠﻿]/g, '').replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]+/g, ' ').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')).slice(0, MAX_WORDS).join('');
+export const tidy = (s: string) => Array.from(s.replace(/[­ᅟᅠ​⁠ㅤ﻿]/g, '').replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]+/g, ' ').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')).slice(0, MAX_WORDS).join('');
 export const valid = (s: any): s is Sticker => !!s && Number.isInteger(s.shape) && !!SHAPES[s.shape] && Number.isInteger(s.paint) && !!PAINTS[s.paint] && typeof s.words === 'string' && /[^\s‌‍]/.test(tidy(s.words));   // U+200C/D stay: Indian scripts and emoji need them
 export const customToken = (s: Sticker) => `[[s:${s.shape}.${s.paint}.${tidy(s.words).trim().replace(/%/g, '%25').replace(/]/g, '%5D')}]]`;
 export function parseCustom(t: string): Sticker | null {

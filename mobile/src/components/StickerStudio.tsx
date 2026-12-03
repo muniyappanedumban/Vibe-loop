@@ -14,9 +14,10 @@ export function StickerView({ s, size = 120 }: { s: Sticker; size?: number }) {
     <Text maxFontSizeMultiplier={1} adjustsFontSizeToFit minimumFontScale={0.5} numberOfLines={k === 'pill' ? 1 : 3} style={{ color: ink, fontSize: size * 0.17, fontWeight: '800', textAlign: 'center' }}>{s.words}</Text>
   </View>;
 }
+/** Missing (older server) = off. */
+export const useStickersOn = () => useConfig(s => (s.cfg as any)?.features?.stickerStudio === true);
 export function StickerStudio({ onSend }: { onSend: (s: Sticker) => void }) {
-  const on = useConfig(s => (s.cfg as any)?.features?.stickerStudio === true);   // missing (older server) = off
-  const mine = useMyStickers(); const { add, remove } = useStickers.getState();
+  const on = useStickersOn(); const mine = useMyStickers(); const { add, remove } = useStickers.getState();
   const [words, setWords] = useState(''); const [shape, setShape] = useState(0); const [paint, setPaint] = useState(0);
   if (!on) return null;
   const s: Sticker = { shape, paint, words: words.trim() };

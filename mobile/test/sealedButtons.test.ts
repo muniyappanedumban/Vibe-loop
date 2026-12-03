@@ -8,12 +8,14 @@ const fn = (name: string) => { const a = src.indexOf(`const ${name} = `); if (a 
 const handler = (anchor: string, prop: string) => { const a = src.indexOf(anchor); assert.ok(a > 0, anchor); const [s, e] = block(src.indexOf(prop + '={', a)); return js(src.slice(s + 1, e - 1)); };
 const BUTTONS: [string, string, string, string][] = [
   ['quick reply', 'prefs.quick.map(q => <CChip', 'onPress', 'on my way'], ['suggested reply', 'map(r => <CChip key={r}', 'onPress', 'Yes!'], ['BubbleMoji', '<SuggestBar text={txt} kind="bubble"', 'onPick', '[[b:7]]'],
-  ['Place Drop', 'Chats.place_drop"', 'onPress', '[[place]]'], ['ID Card', 'Chats.id_card"', 'onPress', '[[id]]'], ['Mystery Drop', 'Chats.mystery_drop"', 'onPress', '[[mystery:secret]]'], ['Together Timer', 'Chats.together_timer_1h"', 'onPress', '[[timer]]']];
+  ['Place Drop', 'Chats.place_drop"', 'onPress', '[[place]]'], ['ID Card', 'Chats.id_card"', 'onPress', '[[id]]'], ['Mystery Drop', 'Chats.mystery_drop"', 'onPress', '[[mystery:secret]]'], ['Together Timer', 'Chats.together_timer_1h"', 'onPress', '[[timer]]'],
+  ['My stickers', '<StickerStudio', 'onSend', '[[s:0.0.Hi]]']];
 async function press(anchor: string, prop: string, mode: 'box' | 'v3' | 'normal') {
   const log: any[] = []; const no = () => {}; const p = async (f: any) => f();
   const env: any = { id: 'c1', q: 'on my way', r: 'Yes!', txt: 'secret', sealed: mode !== 'normal', v3: mode === 'v3', v3Ready: true, c: { members: [{ id: 'u2', name: 'A' }] }, urgentNext: false, silentOn: false, silentNext: false, expSec: 0,
     chat: { send: async (...a: any[]) => { log.push(['plain', ...a]); }, sendSealed: async (_: string, t: string) => { log.push(['v3', t]); }, sendEncrypted: async (_: string, __: string, t: string) => { log.push(['box', t]); return {}; } },
     run: p, show: no, setTxt: no, onType: no, setAttach: no, setNewDevs: no, setUrgentNext: no, setSilentNext: no, setKeyTurn: no, keyChangedWarning: no, NewDeviceError: class {}, stickerToken: () => '[[b:7]]',
+    customToken: () => '[[s:0.0.Hi]]',
     tok: { place: () => '[[place]]', id: () => '[[id]]', mystery: (t: string) => `[[mystery:${t}]]`, timer: () => '[[timer]]' }, useSession: { getState: () => ({ activeId: 'u1', accounts: [{ id: 'u1', handle: '@a', name: 'A' }] }) },
     Location: { requestForegroundPermissionsAsync: async () => ({ granted: true }), getCurrentPositionAsync: async () => ({ coords: {} }), reverseGeocodeAsync: async () => [] } };
   const ev = (code: string) => new Function('env', `with (env) { return (${code}); }`)(env);
