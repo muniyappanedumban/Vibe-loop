@@ -25,7 +25,6 @@ import { EmergencyDesk } from './pages/EmergencyDesk';
 import { SafetyDesk } from './pages/SafetyDesk';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
-import { MoodList } from './pages/MoodList';
 import { AiModels } from './pages/AiModels';
 import { CallsDesk } from './pages/CallsDesk';
 import { SafetyRules } from './pages/SafetyRules';
@@ -70,6 +69,7 @@ import type { Action, State } from './store';
 import { STAFF_ROLES } from './store';
 import type { Settings, SettingsSection, Staff } from './store';
 import { Icon, Logo } from './icons';
+import { VibeMojiPicture } from './pages/VibeMojiPicture';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
@@ -149,7 +149,6 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['callsdesk', 'Call switches'],
   ['festivals', 'Festival themes'],
   ['noticewords', 'Notice wording'],
-  ['moodlist', 'Mood list'],
   ['aimodels', 'AI models'],
   ['studioadmin', 'Studio Tools'],
   ['onetap', 'OneTap Orders'],
@@ -283,7 +282,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   callsdesk: 'config.read',
   festivals: 'config.read',
   noticewords: 'config.read',
-  moodlist: 'config.read',
   aimodels: 'config.read',
   studioadmin: 'config.read',
   emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
@@ -1184,6 +1182,7 @@ function Emoji() {
           <span>Reaction</span><b>{REACTIONS.find(r => r.id === d.id)?.label ?? '—'}</b></div>
         <Field label="Enabled in pickers" hint={off(d.id) ? 'Hidden from users. Existing uses still render.' : 'Visible in emoji pickers.'}><Toggle label="Enabled" disabled={busy || !kv.data} on={!off(d.id)} onClick={() => run(() => kvPut('emoji', String(d.id), { enabled: off(d.id), name: d.name }), `#${d.id} ${d.name} ${off(d.id) ? 'enabled' : 'disabled'}`, kv.reload)} /></Field>
         <div className="row mt">{[24, 32, 48, 64].map(z => <Moji key={z} id={d.id} size={z} uid={'s' + z} />)}</div>
+        <VibeMojiPicture key={d.id} id={d.id} />
       </Card>}
     </div>
   </>;
@@ -3008,7 +3007,6 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   callsdesk: CallsDesk,
   festivals: FestivalThemes,
   noticewords: NoticeWords,
-  moodlist: MoodList,
   aimodels: AiModels,
   studioadmin: StudioAdmin,
   onetap: OneTapDesk,

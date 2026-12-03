@@ -217,6 +217,7 @@ BASE["features"]["groupOwnerAccept"] = False  # audit B/16: a new group owner ac
 BASE["features"]["commentFilters"] = False  # audit C4: hold comments of non-followers and new accounts
 BASE["features"]["roomTemplates"] = False  # audit B/13: several group rooms from a template
 BASE["features"]["boostSeen"] = False  # owner decision 51: boosts are charged when seen; ON only once the app reports it
+BASE["features"]["vibemojiPictures"] = False  # V4: VibeMoji with a picture staff uploaded (vibemoji_art.py)
 BASE["features"]["soundClips"] = False  # Soundlab: crop a song, take the audio out of a video (sound_clip.py)
 BASE["features"]["studioJobs"] = False  # R132 Studio job queue: exports up to 4K, converters, cutters, import (studio_jobs.py); engines are downloads (owner yes)
 BASE["features"].setdefault("adworks.studioCreatives", False)  # R132: Studio-made creatives in the Ads Manager library (vibeloop3 web)

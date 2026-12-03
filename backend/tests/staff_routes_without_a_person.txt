@@ -192,5 +192,6 @@
 /admin/towns/{tid}/rules
 /admin/towns/{tid}/transfer
 /admin/users/by-short-id/{sid}
+/admin/vibemoji/pictures/{mid}
 /admin/web-properties/{key}
 /admin/worthit/{pid}

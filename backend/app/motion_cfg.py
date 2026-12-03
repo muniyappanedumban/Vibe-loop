@@ -68,6 +68,14 @@ def catalogue(a: M.User = Depends(STAFF)):
 def admin_assets(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return [{"key": k, "area": KEYS[k]["area"], "asset": _kv(db, k)} for k in SLOTS]
 
+def clean_image(db: Session, url: str) -> M.MediaFile:
+    """The uploaded image behind a /media/ link staff want to show to everybody."""
+    mf = db.get(M.MediaFile, url.split("/")[-1].split("?")[0].split(".")[0]) if url.startswith("/media/") else None
+    if not mf: raise HTTPException(400, "Upload the image first, then use its /media/ link")
+    if mf.mime not in IMAGE_MIMES: raise HTTPException(400, "Images only (PNG, WebP, GIF, JPEG)")
+    if mf.scan_status != "clean": raise HTTPException(409, "This image hasn't passed the safety check yet")
+    return mf
+
 class AssetIn(BaseModel):
     mediaUrl: str | None = Field(default=None, max_length=200); alt: str = Field(default="", max_length=120)
     startAt: int | None = None; endAt: int | None = None
@@ -77,11 +85,7 @@ def put_asset(key: str, b: AssetIn, a: M.User = Depends(STAFF), db: Session = De
     if key not in SLOTS: raise HTTPException(404, "This place doesn't take artwork")
     if b.startAt and b.endAt and b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
     if b.mediaUrl:
-        name = b.mediaUrl.split("/")[-1].split("?")[0]; mid = name.split(".")[0]
-        mf = db.get(M.MediaFile, mid) if b.mediaUrl.startswith("/media/") else None
-        if not mf: raise HTTPException(400, "Upload the image first, then use its /media/ link")
-        if mf.mime not in IMAGE_MIMES: raise HTTPException(400, "Images only (PNG, WebP, GIF, JPEG)")
-        if mf.scan_status != "clean": raise HTTPException(409, "This image hasn't passed the safety check yet")
+        mf = clean_image(db, b.mediaUrl)
         from .media_publish import publish
         publish(db, mf, a.id)   # the one door that makes a file public (as routes_schedule.publish_files)
     old = _kv(db, key)
