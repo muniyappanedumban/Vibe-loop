@@ -22,15 +22,14 @@ def _norm(t):
 
 
 def upgrade() -> None:
-    if not sa.inspect(op.get_bind()).has_table("post_tags"):      # an upgrade cut off below keeps the table: the next try goes on
-        op.create_table("post_tags",
-            sa.Column("tag", sa.String(40), nullable=False),
-            sa.Column("post_id", sa.String(40), sa.ForeignKey("posts.id", ondelete="CASCADE"), nullable=False),
-            sa.Column("author_id", sa.String(40), nullable=False),
-            sa.Column("at", sa.BigInteger(), nullable=False),
-            sa.PrimaryKeyConstraint("tag", "post_id"))
-        op.create_index("ix_post_tags_tag_at", "post_tags", ["tag", "at"])
-        op.create_index("ix_post_tags_post", "post_tags", ["post_id"])
+    op.create_table("post_tags",
+        sa.Column("tag", sa.String(40), nullable=False),
+        sa.Column("post_id", sa.String(40), sa.ForeignKey("posts.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("author_id", sa.String(40), nullable=False),
+        sa.Column("at", sa.BigInteger(), nullable=False),
+        sa.PrimaryKeyConstraint("tag", "post_id"))
+    op.create_index("ix_post_tags_tag_at", "post_tags", ["tag", "at"])
+    op.create_index("ix_post_tags_post", "post_tags", ["post_id"])
     bind = op.get_bind(); pg = bind.dialect.name == "postgresql"
     ins = ("INSERT INTO post_tags (tag, post_id, author_id, at) VALUES (:tag, :post_id, :author_id, :at) ON CONFLICT DO NOTHING" if pg
            else "INSERT OR IGNORE INTO post_tags (tag, post_id, author_id, at) VALUES (:tag, :post_id, :author_id, :at)")
