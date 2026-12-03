@@ -170,7 +170,8 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
         s = b.get("seconds", 6); v["preset"] = b["preset"]
         if b.get("videoUrl"):
             mf = _mf(db, b["videoUrl"], u, ("video",)); v["videoUrl"] = b["videoUrl"]; s = mf.duration_sec
-            if not s or s > 60: raise HTTPException(400, "Videos up to 60 seconds")
+            if not s: raise HTTPException(400, "The length of this video isn't known, so it can't be used here")
+            if s > 60: raise HTTPException(400, "Videos up to 60 seconds")
         else:
             _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
             if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")

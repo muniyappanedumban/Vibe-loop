@@ -26,8 +26,10 @@ export function MotionLibrary({ value, onPick }: { value: string; onPick: (id: s
   useEffect(() => { if (still || !groups) return; clock.setValue(0); const a = Animated.loop(Animated.timing(clock, { toValue: 1, duration: 3000, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [still, groups, clock]);
   if (bad) return <View style={{ marginTop: 8 }}><Text accessibilityRole="alert" style={T.small}>{bad.trim() || $t("app.components.MotionLibrary.no_load", "The movements couldn't be loaded.")}</Text><Btn small kind="ghost" title={$t("app.components.MotionLibrary.again", "Try again")} onPress={() => setAgain(n => n + 1)} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></View>;
   if (!groups) return <Text style={[T.small, { marginTop: 8 }]}>{$t("app.components.MotionLibrary.loading", "Loading")}</Text>;
+  const chosen = groups.flatMap(x => x.items).find(i => i.id === value);
   return <View style={{ marginTop: 8, gap: 10 }}>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{groups.map(x => <Chip key={x.id} label={x.name} active={x.id === g} onPress={() => setG(x.id)} />)}</ScrollView>
     <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{groups.find(x => x.id === g)?.items.map(i => <Tile key={i.id} item={i} clock={still ? null : clock} on={i.id === value} onPress={() => onPick(i.id)} />)}</View>
+    {chosen ? <Text accessibilityLiveRegion="polite" style={T.small}>{$t("app.components.MotionLibrary.chosen", "Chosen:")} {chosen.name}</Text> : null}
   </View>;
 }

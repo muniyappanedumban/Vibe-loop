@@ -7,7 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { useConfig } from '../lib/config';
@@ -17,7 +17,10 @@ type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter' | 'boomer
 const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video from a voice note or song'], ['motion', 'Image to motion', 'Slow zoom, pan or parallax on a photo'],
   ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly'], ['frame', 'Frame magic', 'Polaroid, film strip, border or side-by-side photo frames'], ['preset', 'Movements', '220 ready movements for a photo or a video']];
 
-export function StudioFx({ navigation }: any) {
+/** Another account starts with a fresh page. */
+export function StudioFx(p: any) { const me = useSession(s => s.activeId); return <Effects key={me ?? ''} {...p} />; }
+
+function Effects({ navigation }: any) {
   const { toast, show } = useToast(); const [op, setOp] = useState<Op>('motion');
   const lib = useConfig(c => (c.cfg.features as any).motionLibrary === true); const [preset, setPreset] = useState(''); const [photo, setPhoto] = useState(false);   // R132 screen 23
   const [src, setSrc] = useState<{ url: string; name: string } | null>(null); const [img, setImg] = useState<{ url: string } | null>(null);
@@ -81,7 +84,7 @@ export function StudioFx({ navigation }: any) {
       {op === 'motion' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
         <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /></> : null}
       {op === 'preset' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label={$t("app.screens.StudioFx.on_a_video", "On a video")} active={!photo} onPress={() => { setPhoto(false); setSrc(null); }} /><Chip label={$t("app.screens.StudioFx.on_a_photo", "On a photo")} active={photo} onPress={() => { setPhoto(true); setSrc(null); }} /></View>
-        {photo ? <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /> : null}
+        {photo ? <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /> : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.StudioFx.up_to_60", "Videos up to 60 seconds")}</Text>}
         <MotionLibrary value={preset} onPick={setPreset} /></> : null}
       {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
         {style === 'split2' ? <Btn small kind="ghost" title={img ? 'Change second photo' : 'Pick the second photo'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}</> : null}
