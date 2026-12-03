@@ -57,3 +57,15 @@ def test_one_switch_changes_nothing_else(client, admin):      # needs a database
     now = client.get("/admin/config/layers", headers=admin).json(); text = str(now)
     assert "'postVideoMaxSec': 45" in text and "'relatedPosts': True" in text
     assert client.put("/admin/features/center/nothing/switch", headers=admin, json={"on": True, "reason": "a test of one switch"}).status_code == 404
+
+def test_the_app_gets_core_features_too_and_can_undo_its_choices(client, riya, monkeypatch):      # needs a database
+    from app import config
+    from app.cache import cache
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "extensions", True); cache.clear()
+    def mine(): r = client.get("/me/extensions?mode=glow", headers=riya).json(); return r, {x["id"]: x for x in r["items"]}
+    _, m = mine(); assert m["push"]["canSwitchOff"] is False and all(x["category"] != "future" for x in m.values())
+    assert client.put("/me/extensions/push", headers=riya, json={"on": False}).status_code == 403
+    for b in ({"on": False}, {"hidden": True}): assert client.put(f"/me/extensions/{K}", headers=riya, json=b).status_code == 200
+    for k in (K, "push"): assert client.post(f"/me/extensions/{k}/opened", headers=riya).status_code == 200
+    r, m = mine(); assert m[K]["why"] == "pref_off" and m[K]["available"] and not m[K]["on"] and m[K]["hidden"] and r["recent"] == ["push", K]

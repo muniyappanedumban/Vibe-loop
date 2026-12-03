@@ -262,7 +262,7 @@ def extensions(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(curre
     on, cfg = _own_switches(db, u, client); v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); rules, lay, out = rules_of(db), _layout(db, u.id), []
     for k in sorted(ids()):
         r = rules.get(k, {}); a = about(k, r if isinstance(r, dict) else None)
-        if not on.get(k) or essential(k) or a["category"] not in ("social", "utility") or side(k) not in (None, mode): continue
+        if not on.get(k) or a["category"] == "future" or side(k) not in (None, mode): continue      # core ones too: the app shows their entries, but nobody switches them off
         if not isinstance(r, dict) or r.get("visible") is False or (inventory().get(k) or {}).get("status", "active") != "active": continue
         code = why(k, r, v) or "ok"
         if code not in SHOWN: continue
@@ -275,7 +275,7 @@ def extensions(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(curre
 class ExtIn(BaseModel): on: bool | None = None; hidden: bool | None = None; pinned: bool | None = None; notifications: bool | None = None
 
 def _ext(key: str) -> str:
-    if key not in ids() or essential(key): raise HTTPException(404, "Unknown extension")
+    if key not in ids(): raise HTTPException(404, "Unknown extension")
     return key
 
 @router.put("/me/extensions/{key}")
