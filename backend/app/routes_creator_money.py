@@ -358,26 +358,29 @@ def remove_slot(sid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 def on_coaching_paid(db: Session, o: M.Order):
     """From mark_paid, once per order: both are told. Paid after the time went to somebody else or was taken away: staff decide about a refund."""
+    from .leaving import gone_for
     from .routes_loop_extras import people_first
     people_first(db, o.user_id, o.creator_id)       # who gets a notice, before the row that names them (an erasure takes them in that order)
     s = next((x for x in _locked(db, f"slots:{o.creator_id}") or [] if x["id"] == o.ref_id), None)
     if not s or s.get("orderId") != o.id:
         from .pay_orders import alert
         return alert(db, o, "paid, but this session time is no longer theirs: refund it")
-    who, c = db.get(M.User, o.user_id), db.get(M.User, o.creator_id); at = dt.datetime.fromtimestamp(s["startAt"] / 1000, dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%d-%m-%Y %H:%M")
-    if c: db.add(M.Notice(user_id=c.id, kind="system", title=f"{who.name or who.handle if who else 'Someone'} booked {s['title']}", body=f"{at} (India time), {s['minutes']} minutes", route="CreatorSales", params={"tab": "sessions"}))
-    if who: db.add(M.Notice(user_id=who.id, kind="system", title=f"Booked: {s['title']}", body=f"With {(c.name or c.handle) if c else 'the creator'}, {at} (India time), {s['minutes']} minutes", route="CreatorProfile", params={"id": o.creator_id}))
+    who, c = db.get(M.User, o.user_id), db.get(M.User, o.creator_id); shown = lambda to, x, other: other if not x or (to and gone_for(to, x)) else x.name or x.handle    # a leaving person is named to nobody
+    at = dt.datetime.fromtimestamp(s["startAt"] / 1000, dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%d-%m-%Y %H:%M")
+    if c: db.add(M.Notice(user_id=c.id, kind="system", title=f"{shown(c, who, 'Someone')} booked {s['title']}", body=f"{at} (India time), {s['minutes']} minutes", route="CreatorSales", params={"tab": "sessions"}))
+    if who: db.add(M.Notice(user_id=who.id, kind="system", title=f"Booked: {s['title']}", body=f"With {shown(who, c, 'the creator')}, {at} (India time), {s['minutes']} minutes", route="CreatorProfile", params={"id": o.creator_id}))
 
 
 @router.get("/creators/{cid}/coaching", dependencies=SALES)
 def list_slots(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import gone_for
     _creator(db, cid, u); now = M.now_ms(); out = []
     for s in _get(db, f"slots:{cid}") or []:
         if s["startAt"] < now: continue
         st = _slot_state(db, s)
         row = {k: s[k] for k in ("id", "startAt", "minutes", "price", "title")} | {"state": st}
         if u.id == cid and st == "booked":
-            row["bookedBy"] = db.get(M.Order, s["orderId"]).user_id; b = db.get(M.User, row["bookedBy"]); row["bookedName"] = b and (b.name or b.handle)
+            row["bookedBy"] = db.get(M.Order, s["orderId"]).user_id; b = db.get(M.User, row["bookedBy"]); row["bookedName"] = None if not b or gone_for(u, b) else b.name or b.handle
         if s.get("by") == u.id and st in ("booked", "held"): row["mine"] = True
         if st == "open" or u.id == cid or row.get("mine"): out.append(row)
     return out

@@ -2,7 +2,9 @@
 from tests.conftest import login
 from tests.test_earn import fake_provider, on as money, adult, pay  # noqa: F401  (fake_provider: autouse)
 import pytest
-def switches(client, admin, yes=True): assert client.put("/admin/config/base", headers=admin, json={"features": {"money": True, "creatorBooks": yes, "creatorSales": yes}}).status_code == 200
+def switches(client, admin, yes=True):
+    base = client.get("/admin/config/layers", headers=admin).json(); base = (base.get("layers") or base)["base"]      # a save replaces the whole layer: what is on stays on
+    r = client.put("/admin/config/base", headers=admin, json={**base, "features": {**base.get("features", {}), "creatorBooks": yes, "creatorSales": yes}}); assert r.status_code == 200, r.text
 def on(client, admin): money(client, admin); switches(client, admin)
 pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
