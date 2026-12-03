@@ -287,7 +287,7 @@ export const HELP: Record<string, string> = {  // one page per line
   bi: 'Business intelligence reports.',
   pulse: 'Vibe Pulse health score.',
   audit: 'Every staff action with who, when and why.',
-  settings: 'Platform-wide settings cockpit.',
+  settings: 'Reason codes staff choose from in the Mod Queue.',
   learn: 'Admin Academy: this guide.',
   search: 'Search across all admin data.',
   gifs: 'Review GIFs people offer to the shared pack. Nothing appears for others until it is approved here.',
@@ -305,3 +305,6 @@ export const groupOf = (slug: string): NavGroup => NAV_GROUP[slug] ?? 'Other';
 const FAV = 'vl.admin.favs';
 export const loadFavs = (): string[] => { try { return JSON.parse(localStorage.getItem(FAV) || '[]'); } catch { return []; } };
 export const saveFavs = (f: string[]) => localStorage.setItem(FAV, JSON.stringify(f.slice(0, 20)));
+
+/** Not in the menu, the guides or the search, and not opened by their address: nothing on the server reads what this page saves (R151). The code stays. */
+export const HIDDEN_PAGES: readonly string[] = ['features'];

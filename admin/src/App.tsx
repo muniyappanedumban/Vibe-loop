@@ -1,4 +1,4 @@
-import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
+import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
@@ -69,9 +69,8 @@ import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
-import type { Dispatch, ReactNode } from 'react';
-import { initialState, reducer, ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
-import type { Action, State } from './store';
+import type { ReactNode } from 'react';
+import { ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
 import { STAFF_ROLES } from './store';
 import type { Settings, SettingsSection, Staff } from './store';
 import { Icon, Logo } from './icons';
@@ -79,7 +78,7 @@ import { VibeMojiPicture } from './pages/VibeMojiPicture';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
-import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
+import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
 import { NEXT, showsIntro } from './pageIntro';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
 import { tagLike, was } from './settingsTag';
@@ -101,8 +100,6 @@ import { PriceComparePage } from './pages/PriceCompare';
 import { MarketingPlansPage } from './pages/MarketingPlans';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
-/* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
-const Ctx = createContext<{ s: State; dispatch: Dispatch<Action> }>(null!);
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
   ['dashboard', 'Mission Control'],
@@ -385,7 +382,7 @@ function parseHash(): Route {
   const raw = location.hash.replace(/^#\/?/, '');
   const [path, qs = ''] = raw.split('?');
   const [h, sub = ''] = path.split('/');
-  const slug = (PAGES.some(p => p[0] === h) ? h : 'dashboard') as Slug;
+  const slug = (PAGES.some(p => p[0] === h) && !HIDDEN_PAGES.includes(h) ? h : 'dashboard') as Slug;
   return { slug, sub, q: new URLSearchParams(qs).get('q') ?? '' };
 }
 function useHash(): Route {
@@ -445,11 +442,11 @@ const useSettings = () => {
 };
 
 function LineChart({ data, labels }: { data: number[]; labels: string[] }) {
-  const W = 640, H = 200, pad = 28, max = Math.max(...data) * 1.15;
+  const W = 640, H = 200, pad = 28, max = Math.max(1, ...data) * 1.15;
   const pts = data.map((v, i) => [pad + (i * (W - pad * 2)) / (data.length - 1), H - pad - (v / max) * (H - pad * 2)]);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Loops opened per day, demo data">
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Active accounts per day">
       <defs>
         <linearGradient id="cg" x1="0" x2="1"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient>
         <linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5B4CF5" stopOpacity=".18" /><stop offset="1" stopColor="#5B4CF5" stopOpacity="0" /></linearGradient>
@@ -511,11 +508,12 @@ function Dashboard() {
   const health = useApi<{ ok: boolean; db: string; version: string }>('/health');
   const kill = useKv<{ on: boolean }>('kill');
   const audit = useApi<AuditRow[]>('/admin/audit?limit=5');
+  const act = useApi<{ series: { day: string; dau: number }[] }>('/admin/analytics/active?days=7');
   return <Gate rs={[ov, kill, audit]}>{() => {
     const o = ov.data!; const kills = Object.values(kill.data!).filter(v => v?.on).length;
     return <>
       <div className="hero">
-        <div><span className="eyebrow">Staff console</span><h2>Good morning — here’s the state of the Loop.</h2><p>Counts and queues below are live from the VibeLoop API ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}). The trend chart is demo data.</p></div>
+        <div><span className="eyebrow">Staff console</span><h2>Good morning — here’s the state of the Loop.</h2><p>Counts and queues below are live from the VibeLoop API ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
       <div className="kpis">
@@ -526,7 +524,7 @@ function Dashboard() {
       </div>
       <DashConfig />
       <div className="grid g2-1">
-        <Card title="Loops opened per day" extra={<Demo />}><LineChart data={[42, 51, 48, 63, 71, 66, 84]} labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']} /></Card>
+        {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<a className="link" href="#/analytics">More →</a>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
         <Card title="Queues" extra={<LivePill />}>
           <ul className="queues">
             <li><a href="#/moderation"><Icon name="moderation" /><span>Open reports</span><b>{o.openReports}</b></a></li>
@@ -619,7 +617,7 @@ function Payouts() {
     const pend = r.data!.filter(p => p.status === 'pending_review');
     return <>
       {killed && <div className="banner bad">Payouts are stopped (kill switch): the API refuses new requests, approving and sending. Rejecting still works, and so does recording one as paid or failed by hand (that moves no money). A payout a provider already has is not stopped. Disarm it on the Flags page.</div>}
-      <NotReady>Each decision needs a one-time approval token issued by the API (single use, bound to this payout and decision). Approving records the decision and notifies the creator.</NotReady>
+      <p className="note">Each decision needs a one-time approval token, for this payout and this decision only. The creator is told.</p>
       <PayoutRail />
       {sending ? <PayoutSend key={sending} id={sending} close={() => setSending(null)} changed={r.reload} /> : null}
       <Card title="Pending approvals" extra={<LivePill />}>
@@ -641,18 +639,17 @@ function Payouts() {
 }
 
 function Flags() {
-  const flag = useKv<{ on: boolean }>('flag');
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
-  return <Gate rs={[flag, kill]}>{() => {
-    const isOn = (k: string, kl?: boolean) => (kl ? kill.data! : flag.data!)[k]?.on ?? DEFAULT_FLAGS.find(f => f.key === k)!.on;
-    const set = (k: string, kl: boolean | undefined, on: boolean) => run(() => kvPut(kl ? 'kill' : 'flag', k, { on }), `${kl ? 'Kill switch' : 'Flag'} ${k} ${on ? (kl ? 'ENGAGED' : 'on') : 'off'}`, () => { setArm(null); (kl ? kill : flag).reload(); });
+  return <Gate rs={[kill]}>{() => {
+    const isOn = (k: string) => kill.data![k]?.on ?? false;
+    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Kill switch ${k} ${on ? 'ENGAGED' : 'off'}`, () => { setArm(null); kill.reload(); });
     return <div className="grid g2">
-      <Card title="Feature flags" extra={<LivePill />}>{DEFAULT_FLAGS.filter(f => !f.kill).map(f => <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>flag/{f.key}</code></div><Toggle disabled={busy} label={f.label} on={isOn(f.key)} onClick={() => set(f.key, false, !isOn(f.key))} /></div>)}</Card>
-      <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.filter(f => f.kill).map(f => { const on = isOn(f.key, true); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
-        {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
-        <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, true, false) : setArm(f.key)} /></div>; })}
+      <Card title="Feature switches"><p className="small">Features are switched on and off on <a className="link" href="#/switches">All switches</a>.</p></Card>
+      <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
+        {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
+        <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
         <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The API enforces the publishing and payouts switches; every change is written to the audit log.</p></Card>
     </div>;
   }}</Gate>;
@@ -674,26 +671,15 @@ function Audit() {
 
 function Privacy() {
   const r = useApi<PrivacyReq[]>('/admin/privacy');
-  const st = useSettings();
   const { run, busy } = useAct();
-  const [days, setDays] = useState<number | null>(null);
-  const [dry, setDry] = useState<{ days: number; wouldDelete: Record<string, number>; at: number } | null>(null);
-  return <Gate rs={[r, st]}>{() => {
-    const saved = st.settings!.privacy.retentionDays; const d = days ?? saved;
+  return <Gate rs={[r]}>{() => {
     return <div className="grid g2-1">
       <Card title="Data subject requests" extra={<LivePill />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} />{x.overdue ? <Pill tone="red">overdue</Pill> : null}{x.undated ? <Pill tone="gold">no waiting time</Pill> : null}{x.moneySince ? <Pill tone="gold">{`waits for money since ${when(x.moneySince)}`}</Pill> : null}{x.held ? <Pill tone="red">{`held since ${when(x.heldSince!)}: suspended`}</Pill> : null}{x.first ? <Pill tone="violet">{`1 of 2: ${x.first.action} by ${x.first.by}, until ${when(x.first.until)}${x.first.reason ? `: ${x.first.reason}` : ''}`}</Pill> : null}</td>
           <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = prompt('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
         {!r.data!.length && <tr><td colSpan={6} className="empty">No privacy requests. Users file them from the mobile app’s privacy settings.</td></tr>}
       </tbody></table></Card>
-      <Card title="Retention policy">
-        <label className="lbl">Delete hidden posts & read notices after</label>
-        <div className="row"><input type="range" min={30} max={365} step={15} value={d} onChange={e => setDays(+e.target.value)} /><b className="num">{d} days</b></div>
-        <div className="row mt"><button className="btn sm" disabled={busy || d === saved} onClick={() => run(() => kvPut('settings', 'privacy', { ...st.settings!.privacy, retentionDays: d }), `Retention set to ${d} days`, () => { setDays(null); st.reload(); })}>Save policy</button>
-          <button className="btn sm prism" disabled={busy} onClick={() => run(() => api<{ days: number; wouldDelete: Record<string, number> }>('/admin/retention/dry-run', { method: 'POST', body: { days: d } }), 'Dry-run complete', x => setDry({ ...x, at: Date.now() }))}>Run dry-run</button></div>
-        {dry && <div className="dry"><b>Dry-run result · {dry.days}-day policy</b><span>{Object.entries(dry.wouldDelete).map(([k, v]) => `${v} ${k}`).join(' · ')} would be purged. Nothing was deleted.</span><small>{when(dry.at)}</small></div>}
-        <p className="note">Saved to <code>settings/privacy</code>. Dry-runs are computed by the API and audited; real deletion jobs are not enabled.</p>
-      </Card>
+      <Card title="Retention policy"><p className="small">How long each kind of data is kept, and the dry run, are on <a className="link" href="#/retention">Retention</a>.</p></Card>
       <GuardianConsentCard />
     </div>;
   }}</Gate>;
@@ -981,12 +967,8 @@ function Roles() {
 }
 
 /* ---------- settings ---------- */
-const SET_SECTIONS: [SettingsSection, string, string][] = [
-  ['general', 'General', 'Name, tagline, language, maintenance'], ['security', 'Security', 'Passwords, MFA, sessions, passkeys'],
-  ['moderation', 'Moderation', 'Auto-hold, reason codes, comment guard'], ['monetisation', 'Monetisation', 'Fees, payouts, currencies'],
-  ['notifications', 'Notifications', 'Push & email categories, quiet hours'], ['content', 'Content', 'Uploads, types, labelling, Loop Score'],
-  ['privacy', 'Privacy', 'Retention, teen space, DSAR SLA'], ['integrations', 'Integrations', 'OAuth & sign-in providers'],
-  ['branding', 'Branding', 'Accent colour tokens'], ['admins', 'Admins', 'Staff accounts & roles'],
+/* R151: only what something reads. The other sections (their views stay below) saved values that nothing on the server ever asked for. */
+const SET_SECTIONS: [SettingsSection, string, string][] = [['moderation', 'Moderation', 'Reason codes staff choose from in the Mod Queue'],
 ];
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <div className="frow"><div className="grow"><b>{label}</b>{hint && <small>{hint}</small>}</div><div className="fctl">{children}</div></div>;
@@ -1025,10 +1007,6 @@ function SSecurity({ v, set }: Sec<'security'>) {
 function SModeration({ v, set }: Sec<'moderation'>) {
   const [code, setCode] = useState(''); const [label, setLabel] = useState('');
   return <>
-    <label className="lbl">Auto-hold when reports reach</label>
-    <div className="row"><input type="range" min={1} max={20} value={v.holdReports} onChange={e => set({ holdReports: +e.target.value })} /><b className="num">{v.holdReports} reports</b></div>
-    <label className="lbl">Auto-hold when classifier risk score ≥</label>
-    <div className="row"><input type="range" min={50} max={99} value={v.holdRisk} onChange={e => set({ holdRisk: +e.target.value })} /><b className="num">{v.holdRisk} / 100</b></div>
     <label className="lbl">Reason codes</label>
     <table><thead><tr><th>Code</th><th>Label</th><th /></tr></thead><tbody>
       {v.reasons.map((r, i) => <tr key={r.code}><td><code>{r.code}</code></td><td><input className="wide" value={r.label} onChange={e => set({ reasons: v.reasons.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} /></td>
@@ -1036,8 +1014,6 @@ function SModeration({ v, set }: Sec<'moderation'>) {
       <tr><td><input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="R-NEW" /></td><td><input className="wide" value={label} onChange={e => setLabel(e.target.value)} placeholder="Description" /></td>
         <td className="r"><button className="btn sm ghost" disabled={!code.trim() || !label.trim() || v.reasons.some(r => r.code === code.trim())} onClick={() => { set({ reasons: [...v.reasons, { code: code.trim(), label: label.trim() }] }); setCode(''); setLabel(''); }}>Add code</button></td></tr>
     </tbody></table>
-    <label className="lbl">Comment guard — blocked phrases</label>
-    <Chips items={v.guardWords} set={w => set({ guardWords: w })} ph="Add phrase, press Enter" />
   </>;
 }
 function SMonetisation(_: Sec<'monetisation'>) {
@@ -1143,7 +1119,7 @@ function SettingsPanel<K extends SettingsSection>({ section, saved, reload }: { 
 function SettingsPage() {
   const { sub } = useContext(RouteCtx);
   const st = useSettings();
-  const sec = (SET_SECTIONS.some(x => x[0] === sub) ? sub : 'general') as SettingsSection;
+  const sec = (SET_SECTIONS.some(x => x[0] === sub) ? sub : 'moderation') as SettingsSection;
   return <div className="setgrid">
     <nav className="subnav card">{SET_SECTIONS.map(([k, l]) => <a key={k} href={'#/settings/' + k} className={k === sec ? 'on' : ''}><Icon name={k} size={16} /><span>{l}</span></a>)}</nav>
     <Gate rs={[st]}>{() => <SettingsPanel key={sec + JSON.stringify(st.settings![sec])} section={sec} saved={st.settings![sec]} reload={st.reload} />}</Gate>
@@ -1250,8 +1226,6 @@ function GlobalSearch() {
     ['Promos', 'promos', (d.promos ?? []).map(p => ({ k: p.id, title: p.title, sub: `${p.id} · ${p.placement.join(', ')}`, tag: p.active ? <Pill tone="mint">active</Pill> : <Pill tone="gray">paused</Pill>, href: '#/promos?edit=' + p.id }))],
     ['Uploads', 'uploads', (d.uploads ?? []).map(m => ({ k: m.id, title: m.name ?? m.id, sub: `${m.kind} · ${m.mime} · ${bytes(m.size)}`, href: '#/uploads' }))],
     ['Audit entries', 'audit', d.audit.slice(0, 8).map(a => ({ k: 'a' + a.id, title: <code>{a.action}</code>, sub: `#${a.id} · ${a.detail}`, href: '#/audit' }))],
-    ['PRD features (catalog)', 'features', PRD.filter(f => has(f.name, f.group)).slice(0, 8).map(f => ({ k: 'p' + f.n, title: `#${f.n} ${f.name}`, sub: f.group, tag: <Pill tone={prdTone(f.route)}>{prdLabel(f.route)}</Pill>, href: '#/features' }))],
-    ['Features (catalog)', 'features', ALL_FEATURES.filter(f => !f.same && has(f.name, f.desc)).slice(0, 8).map(f => ({ k: 'f' + f.n, title: f.name, sub: f.desc, tag: <Pill tone={f.route ? 'violet' : 'gray'}>{f.route ? 'Preview' : 'Planned'}</Pill>, href: '#/features?tab=social' }))],
     ['VibeMoji', 'emoji', VIBEMOJI.filter(e => has(e.name, e.category, '#' + e.id)).slice(0, 12).map(e => ({ k: 'e' + e.id, title: <span className="row"><Moji id={e.id} size={24} uid="sr" />{e.name}</span>, sub: `#${e.id} · ${e.category}`, href: '#/emoji?open=' + e.id }))],
   ];
   const extra = useCfgSearch(t);
@@ -2818,9 +2792,9 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
 
 function LearnPage() {
   const { sub, q } = useContext(RouteCtx); const [qq, setQq] = useState(q);
-  const label = (k: string) => PAGES.find(p => p[0] === k)?.[1] ?? k;
-  const hits = (qq.trim() ? PAGES.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
-  if (sub && PAGES.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
+  const label = (k: string) => PAGES.find(p => p[0] === k)?.[1] ?? k; const shown = PAGES.filter(p => !HIDDEN_PAGES.includes(p[0]));
+  const hits = (qq.trim() ? shown.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
+  if (sub && shown.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
     <p>{HELP[sub] ?? 'No guide written for this page yet.'}</p>
     <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
     <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
@@ -2828,7 +2802,7 @@ function LearnPage() {
     <AcademyLessons />
     <Card title="Search the guides"><form onSubmit={e => { e.preventDefault(); location.hash = '#/learn?q=' + encodeURIComponent(qq.trim()); }}><input aria-label="Search guides" value={qq} onChange={e => setQq(e.target.value)} placeholder="e.g. refunds, zones, push" /></form>
       {qq.trim() ? hits.length ? <ul className="small mt">{hits.map(([k, t]) => <li key={k}><a href={'#/learn/' + k}><b>{label(k)}</b></a> · {groupOf(k)} — {t}</li>)}</ul> : <p className="muted mt">No guide matches.</p> : null}</Card>
-    <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = PAGES.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
+    <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = shown.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
     <Card className="learnhero"><span className="eyebrow">Staff guides</span><h2>How VibeLoop admin works</h2><p className="muted">Short how-tos for the jobs staff do most. Each one links to the page where you do it.</p></Card>
     <div className="grid g2">{GUIDES.map(g => <Card key={g.t} title={g.t} extra={<Icon name={g.icon} />}><ol className="steps">{g.steps.map((s, i) => <li key={i}>{s}</li>)}</ol><a className="btn sm ghost mt" href={g.href}>{g.link} →</a></Card>)}</div>
   </>;
@@ -3023,9 +2997,7 @@ export default function App() {
   return tok ? <><Console /><StepUpSheet /></> : <Login />;
 }
 function Console() {
-  const [s, dispatch] = useReducer(reducer, initialState);
   const route = useHash(); const { slug } = route;
-  const ctx = useMemo(() => ({ s, dispatch }), [s]);
   const [toastMsg, setToast] = useState<string | null>(null);
   useEffect(() => { if (!toastMsg) return; const t = setTimeout(() => setToast(null), 2600); return () => clearTimeout(t); }, [toastMsg]);
   const [tq, setTq] = useState('');
@@ -3038,12 +3010,12 @@ function Console() {
   const me = getUser();
   const mp = useApi<MyPerms>('/admin/me/permissions');
   const can = (k: string) => !PAGE_PERM[k] || !!mp.data?.perms.includes(PAGE_PERM[k]!);
-  const pages = PAGES.filter(([k]) => can(k));
+  const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
   const badge: Partial<Record<Slug, number>> = { moderation: ov.data?.openReports, payouts: ov.data?.pendingPayouts, privacy: ov.data?.pendingPrivacy };
-  return <Ctx.Provider value={ctx}><RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
+  return <RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
     <div className={'app' + (navOpen ? ' navopen' : '')}>
       <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
@@ -3066,7 +3038,7 @@ function Console() {
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>
-  </ToastCtx.Provider></RouteCtx.Provider></Ctx.Provider>;
+  </ToastCtx.Provider></RouteCtx.Provider>;
 }
 
 /* ===================== Content & trust (v5): CMS pages, blog/news, reviews, Speak Up ===================== */

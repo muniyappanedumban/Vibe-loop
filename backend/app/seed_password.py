@@ -32,5 +32,6 @@ def refusal(env, engine_url, reset: bool) -> str | None:
         if not why and u.port == 5432:      # this machine's own Postgres can hold other projects
             if not re.search(r"(?:^|[_-])(?:test|e2e|dev)", u.database.lower()): why = "port 5432 is this machine's own Postgres and the name isn't a test, e2e or dev database"
             elif reset and env.get("VIBELOOP_TEST_DB_OK") != "1" and env.get("VIBELOOP_RESET_OK") != u.database: why = "port 5432 is this machine's own Postgres: set VIBELOOP_RESET_OK to the exact database name"
+    if why and (env.get("ENV") or "").strip().lower() == "prod": return "production never gets made-up people"      # R151: also not with SEED_DEMO_ON_SERVER
     if not why or (not reset and env.get("SEED_DEMO_ON_SERVER") == "yes"): return None
     return why
