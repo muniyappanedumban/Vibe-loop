@@ -37,3 +37,5 @@ landing/.env.local
 mobile/GoogleService-Info*.plist
 # R123 encrypted ID files (never in git)
 /backend/trust_blobs/
+deploy/production/web-app*
+deploy/production/ads-portal*
