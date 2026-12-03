@@ -593,9 +593,11 @@ def run_pairing(db: Session, month: str) -> dict:
     uids = [uid for uid in db.scalars(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))
             if not gone_for(None, db.get(M.User, uid))]
     from ..v2common import pending_deletion_ids
-    gone = __import__("app.v2common", fromlist=["pending"]).pending(db).load(uids); uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
+    gone = __import__("app.v2common", fromlist=["pending"]).pending(db)
+    for i in range(0, len(uids), 5000): gone.load(uids[i:i + 5000])      # Postgres takes at most 65,535 ids in a list
+    uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
     random.SystemRandom().shuffle(uids)
-    blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id.in_(uids), M.Edge.target.in_(uids))))}
+    blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", M.Edge.user_id.in_(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month)), M.Edge.target.in_(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))))}
     young = {x for x in uids if is_minor(db.get(M.User, x))}; pool, pairs = list(uids), []      # under-18s only with each other
     while len(pool) >= 2:
         a = pool.pop(0)

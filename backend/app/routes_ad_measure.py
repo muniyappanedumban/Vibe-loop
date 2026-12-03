@@ -355,16 +355,19 @@ def audience(cid: str, u: M.User = Depends(current_user), db: Session = Depends(
     from .ads_auction import known_adult
     from .routes_money import country_of
     _, c = owned_campaign(db, u, cid)
-    ids = db.scalars(select(A.AdEvent.user_id).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "impression").distinct()).all()
-    people = [p for p in db.scalars(select(M.User).where(M.User.id.in_(ids))).all() if known_adult(p)] if ids else []
+    from collections import Counter
+    seen = select(A.AdEvent.user_id).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "impression"); by = {country_of: Counter(), age_band: Counter()}; n = 0
+    for p in db.scalars(select(M.User).where(M.User.id.in_(seen)).execution_options(yield_per=2000)):      # counted one by one, never everybody who saw it in memory
+        if known_adult(p):
+            n += 1
+            for key, c in by.items(): c[key(p)] += 1
     from . import ad_numbers as NUM, small_groups as SG
     few = NUM.on(db)
     def bucket(key):
-        counts: dict = {}
-        for p in people: counts[key(p)] = counts.get(key(p), 0) + 1
-        if few: return SG.folded(counts) if len(people) >= SG.FLOOR else {}
+        counts = dict(by[key])
+        if few: return SG.folded(counts) if n >= SG.FLOOR else {}
         return {k: (v if v >= K_MIN else f"<{K_MIN}") for k, v in sorted(counts.items())}
-    return {"reach": (NUM.reach(len(people)) or f"<{SG.FLOOR}") if few else len(people) if len(people) >= K_MIN else f"<{K_MIN}", "byCountry": bucket(country_of), "byAge": bucket(age_band),
+    return {"reach": (NUM.reach(n) or f"<{SG.FLOOR}") if few else n if n >= K_MIN else f"<{K_MIN}", "byCountry": bucket(country_of), "byAge": bucket(age_band),
             "note": f"Aggregate only; groups under {SG.FLOOR if few else K_MIN} people are hidden. No interests, messages or moods are reported."}
 
 

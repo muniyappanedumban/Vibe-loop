@@ -106,7 +106,7 @@ def card_json(db: Session, c: EmergencyCard, me: M.User) -> dict:
 def card_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.emergencyCard", "Emergency Card")
     c = db.get(EmergencyCard, u.id)
-    shared = db.scalars(select(EmergencyCard).where(EmergencyCard.user_id != u.id)).all()
+    shared = db.scalars(select(EmergencyCard).where(EmergencyCard.user_id != u.id, M.has_member(EmergencyCard.shared_with, u.id))).all()
     shared = [x for x in shared if u.id in (x.shared_with or []) and are_friends(db, u.id, x.user_id)]
     return {"card": card_json(db, c, u) if c else None, "sharedWithMe": [{"user": who(db, x.user_id), "updatedAt": x.updated_at} for x in shared]}
 
@@ -408,7 +408,7 @@ def away_for(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     """What the sender sees when messaging `uid` in a 1:1 — only people who share a 1:1 chat with them."""
     need(db, u, "addons.hush.quietReply", "Quiet Reply")
     if uid == u.id: raise HTTPException(400, "That's you")
-    one = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == False)).all() if set(c.members or []) == {u.id, uid}]  # noqa: E712
+    one = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, u.id), M.has_member(M.Conv.members, uid))).all() if set(c.members or []) == {u.id, uid}]  # noqa: E712
     if not one: raise HTTPException(404, "No 1:1 chat with this person")
     a = db.get(AwayNote, uid); target = db.get(M.User, uid)
     if not a or not on(db, target, "addons.hush.quietReply") or not is_quiet(a): return {"away": False, "text": None, "user": who(db, uid)}
