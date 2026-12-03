@@ -87,7 +87,7 @@ def mask(text: str) -> tuple[str, bool]:
 def intent(text: str) -> str:
     t = text.lower()
     for k, words in INTENTS.items():
-        if any(re.search(rf"(?<![a-z]){re.escape(w)}s?(?![a-z])", t) if w.isascii() else w in t for w in words): return k      # whole words: "personal" isn't "person"
+        if any(re.search(rf"(?<![a-z]){re.escape(w)}{'' if w.endswith('-') else 's?(?![a-z])'}", t) if w.isascii() else w in t for w in words): return k      # whole words: "personal" isn't "person"
     return "help"
 
 def _conv(db: Session, u: M.User, cid: str) -> tuple[M.KV, dict]:

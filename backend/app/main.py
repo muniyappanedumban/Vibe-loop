@@ -583,6 +583,7 @@ def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depen
     s = accept("settings", {k: v for k, v in s.items() if not server_owned(k)})   # dropped, not rejected: older app builds echo the whole settings object back
     if "minPayout" in s and (not isinstance(s["minPayout"], (int, float)) or s["minPayout"] < 500): raise HTTPException(400, "minPayout must be a number ≥ 500")
     from .private_account import fresh_settings; fresh_settings(db, u)
+    if s.get("aiEnabled") is False: from .ai_stop import forget; forget(db, u)
     u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

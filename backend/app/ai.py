@@ -70,10 +70,10 @@ def no_hush(rows: list[dict]) -> list[dict]:
 
 
 def agrees(u) -> bool:
-    """Nothing of somebody under 18, or of somebody who switched AI features off, is learned from or read by a model."""
+    """Nothing of somebody under 18, of somebody who switched AI features off, or of an erased account, is learned from or read by a model."""
     from .adult import is_minor
     from .ai_stop import own_off
-    return bool(u) and not is_minor(u) and not own_off(u)
+    return bool(u) and not (u.settings or {}).get("deletedAt") and not is_minor(u) and not own_off(u)
 
 
 def agreeing(db: Session, ids) -> set[str]:

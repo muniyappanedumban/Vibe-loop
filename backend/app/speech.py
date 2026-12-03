@@ -48,6 +48,7 @@ def transcribe(b: SpeechIn, u: M.User = Depends(write_limit("assistant")), db: S
     if why := WORDS if stopped(db) else None if FFMPEG and captions.capable() else "Voice typing isn't available on this server yet — please type instead.":
         _drop(db, m, None); raise HTTPException(503, why)      # what somebody said isn't kept because we couldn't read it
     src = path_of(b.url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
+    db.commit()      # nothing is held while whisper listens
     try:
         if not src: raise HTTPException(404, "Voice clip not found")
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", str(MAX_SEC), "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
@@ -82,13 +83,17 @@ def transcript(mid: str, u: M.User = Depends(write_limit("assistant")), db: Sess
     from .ai import agrees
     from .routes_chat import get_msg
     if not feature(db, u, "voiceTranscripts"): raise HTTPException(404, "Not available")
-    m, _c = get_msg(db, mid, u)      # in this chat, still there for this person, and the chat isn't locked
-    if m.deleted or m.kind != "voice" or not m.attachment or m.enc: raise HTTPException(404, "Voice message not found")
-    if not agrees(db.get(M.User, m.sender)): raise HTTPException(403, "This voice note can't be turned into text")
+    def ask() -> M.ChatMsg:
+        m, _c = get_msg(db, mid, u)      # in this chat, still there for this person, and the chat isn't locked
+        if m.deleted or m.kind != "voice" or not m.attachment or m.enc: raise HTTPException(404, "Voice message not found")
+        if not agrees(db.get(M.User, m.sender)): raise HTTPException(403, "This voice note can't be turned into text")
+        return m
+    m = ask()
     if kept := (m.meta or {}).get("said"): return kept
     from .ai_stop import refuse; refuse(db)      # one that is made already can still be read
     if not (FFMPEG and captions.capable()): raise HTTPException(503, "Transcripts aren't available on this server yet.")
     src = path_of(m.attachment.get("url", "")); base = os.path.join(media_dir(), f"vt-{secrets.token_hex(6)}"); wav = base + ".wav"
+    db.commit()      # nothing is held while whisper listens: the database ends a transaction that idles for a minute
     try:
         if not src: raise HTTPException(404, "Voice file is missing")
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", "300", "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
@@ -103,6 +108,5 @@ def transcript(mid: str, u: M.User = Depends(write_limit("assistant")), db: Sess
         release(src)
     text = " ".join(s["text"] for s in captions.parse_whisper_json(data)).strip()
     out = {"text": text or "", "confidence": confidence(data), "lang": (data.get("result") or {}).get("language"), "machine": True}
-    db.refresh(m, with_for_update=True)
-    if m.deleted: raise HTTPException(404, "Voice message not found")      # taken back while we listened
+    db.expire_all(); db.get(M.ChatMsg, mid, with_for_update=True); m = ask()      # all asked again: it may be gone, locked or no longer theirs
     m.meta = {**(m.meta or {}), "said": out}; db.commit(); return out
