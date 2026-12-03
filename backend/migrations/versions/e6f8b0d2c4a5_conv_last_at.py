@@ -16,7 +16,7 @@ branch_labels = None
 depends_on = None
 
 
-BATCH = 5000
+BATCH = 500      # marking these chats read waits until their batch is done
 # A planned message that waits or was never sent has a time in the future (chat_due.py): not delivered, so not the chat's newest
 FILL = ("UPDATE convs SET last_at = (SELECT max(m.at) FROM chat_messages m WHERE m.conv_id = convs.id AND m.at <= :now) "
         "WHERE id IN :ids AND last_at IS NULL")
