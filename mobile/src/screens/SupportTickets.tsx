@@ -33,7 +33,7 @@ export function ContactSupport({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.SupportTickets.contact_support", "Contact support")} sub={$t("app.screens.SupportTickets.a_person_on_our_team_replies_here", "A person on our team replies here")} />
       <AvailabilityBadge />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{(['glow', 'hush'] as const).map(m => <Chip key={m} label={m === 'glow' ? 'Glow' : 'Hush'} active={module === m} onPress={() => setModule(m)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{(['glow', 'hush'] as const).map(m => <Chip key={m} label={m === 'glow' ? 'Glow' : 'Hush'} active={module === m} onPress={() => setModule(m)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{TOPICS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => { setCat(k); setPicked(true); }} />)}</View>
       {guess && cat === guess ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SupportTickets.topic_suggested_from_what_you_wrote_tap_", "Topic suggested from what you wrote. Tap another to change it.")}</Text> : null}
       <Field label={$t("app.screens.SupportTickets.subject", "Subject")} value={subject} onChangeText={setSubject} maxLength={120} placeholder={$t("app.screens.SupportTickets.e_g_can_t_upload_a_video", "e.g. Can't upload a video")} />
@@ -72,7 +72,7 @@ export function SupportTicket({ navigation, route }: any) {
         {t.status !== 'escalated' ? <Btn small kind="ghost" title={$t("app.screens.SupportTickets.escalate_no_reply_after_48_h", "Escalate (no reply after 48 h)")} style={{ marginTop: 8 }} disabled={busy} onPress={() => act('escalate', undefined, 'Escalated')} /> : null}</> : null}
       {done ? <Card style={{ marginTop: 8 }}>
         {t.rating ? <Text style={T.small}>{$t("app.screens.SupportTickets.you_rated_this", "You rated this")} {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
-          : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={T.small}>{$t("app.screens.SupportTickets.how_did_we_do", "How did we do?")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} onPress={() => rate(n)} />)}</View>}
+          : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}><Text style={T.small}>{$t("app.screens.SupportTickets.how_did_we_do", "How did we do?")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} onPress={() => rate(n)} />)}</View>}
         <Btn small kind="ghost" title={$t("app.screens.SupportTickets.not_fixed_reopen", "Not fixed? Reopen")} style={{ marginTop: 8 }} disabled={busy} onPress={() => act('reopen', undefined, 'Reopened')} />
       </Card> : null}
     </Screen>{toast}</View>

@@ -113,7 +113,7 @@ export function RemindThem() {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="RemindThem" id="reminders-for-you" index={0} title={$t("app.screens.extras.B8.reminders_for_you", "Reminders for you")}><Card>
         {d.inbox.map(r => <View key={r.id}><Row icon="bell" title={r.note} sub={`From ${r.from?.name} · ${r.sentAt ? ago(r.sentAt) : ''}`} />
-          <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}><Btn small kind="ghost" title={$t("app.screens.extras.B8.snooze_15m", "Snooze 15m")} onPress={() => act(r, 'snooze', 15)} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}><Btn small kind="ghost" title={$t("app.screens.extras.B8.snooze_15m", "Snooze 15m")} onPress={() => act(r, 'snooze', 15)} />
             <Btn small kind="ghost" title={$t("app.screens.extras.B8.snooze_1h", "Snooze 1h")} onPress={() => act(r, 'snooze', 60)} /><Btn small title={$t("app.screens.extras.B8.done", "Done")} onPress={() => act(r, 'done')} /></View></View>)}
         {!d.inbox.length ? <Empty text="No reminders waiting for you." /> : null}
       </Card></CollapsibleSection>

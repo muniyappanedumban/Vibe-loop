@@ -269,7 +269,7 @@ export function NewPost({ navigation, route }: any) {
         <Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} />
         {draftLoad === 'failed' ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.Studio.couldn_t_open_your_draft_autosave_is_pau", "Couldn't open your draft. Autosave is paused so it isn't overwritten.")}</Text><Btn small kind="ghost" icon="redo" title={$t("app.screens.Studio.try_again", "Try again")} onPress={loadDraft} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip label={$t("app.screens.Studio.drop", "Drop")} icon="image" active={mode === 'post'} onPress={() => setMode('post')} />
           <Chip label={$t("app.screens.Studio.thought", "Thought")} icon="text" active={mode === 'thought'} onPress={() => setMode('thought')} />
           <Chip label={$t("app.screens.Studio.blink", "Blink")} icon="clock" active={mode === 'story'} onPress={() => setMode('story')} />
@@ -278,7 +278,7 @@ export function NewPost({ navigation, route }: any) {
         <View style={{ marginTop: S.lg }}>
           {mode === 'thought' ? (
             <View><Mo motionKey="glow.r72_create_make_aspect_ratio_morph" trigger={tAspect}><View style={[s.thought, { backgroundColor: bg }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}><Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View></Mo>
-              <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
           ) : (
             local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 380} />{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</View> :
             local && first && !isNoEdit(first.edit) ? <EditedMedia uri={local.uri} edit={toApiEdit(first.edit, first.file.width, first.file.height)} radius={26}>{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</EditedMedia> :
@@ -327,7 +327,7 @@ export function NewPost({ navigation, route }: any) {
               {(local.duration ?? 0) > 0 ? <TrimBar duration={local.duration!} start={vEdit.trimStart} end={vEdit.trimEnd || local.duration!} maxLen={vidMax}
                 onChange={(a, b) => setVEdit(v => ({ ...v, trimStart: a, trimEnd: b }))} /> : null}
               <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Studio.trim", "Trim")} {vEdit.trimStart.toFixed(1)}s → {(vEdit.trimEnd || local.duration || 0).toFixed(1)}{$t("app.screens.Studio.s_of", "s of")} {(local.duration ?? 0).toFixed(1)}s</Text>
-              <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                 <Chip label={$t("app.screens.Studio.start_1s", "Start −1s")} onPress={() => setVEdit(v => ({ ...v, trimStart: Math.max(0, v.trimStart - 1) }))} /><Chip label={$t("app.screens.Studio.start_1s_2", "Start +1s")} onPress={() => setVEdit(v => ({ ...v, trimStart: Math.min(v.trimEnd - 1, v.trimStart + 1) }))} />
                 <Chip label={$t("app.screens.Studio.end_1s", "End −1s")} onPress={() => setVEdit(v => ({ ...v, trimEnd: Math.max(v.trimStart + 1, v.trimEnd - 1) }))} /><Chip label={$t("app.screens.Studio.end_1s_2", "End +1s")} onPress={() => setVEdit(v => ({ ...v, trimEnd: Math.min(local.duration || v.trimEnd + 1, v.trimEnd + 1) }))} />
               </View>
@@ -365,7 +365,7 @@ export function NewPost({ navigation, route }: any) {
               </Pressable>))}
           </ScrollView>
           {looks && lens !== 'none' && local && !(first && local.kind !== 'video' && !isNoEdit(first.edit)) ? <View style={{ marginTop: 10 }}><Text style={T.small}>{$t("app.screens.Studio.how_strong", "How strong")}</Text>
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>{STRENGTHS.map(n => <Chip key={n} label={`${Math.round(n * 100)}%`} active={power === n} onPress={() => setPower(n)} />)}</View></View> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{STRENGTHS.map(n => <Chip key={n} label={`${Math.round(n * 100)}%`} active={power === n} onPress={() => setPower(n)} />)}</View></View> : null}
           <StyleLocks now={styleNow} onUse={takeStyle} say={(m, bad) => show(m, bad ? 'err' : 'ok')} />
           {textOk ? <MagicPick mode="glow" list={layers} onChange={setLayers} before={magic} max={mode === 'story' ? MAX_BLINK : MAX_DROP} teenPublic={so.privacy.teenSpace && audience === 'public'} place={place}
             onLens={k => { if (lenses.some(l => l.key === k) && offeredFor(k, local?.kind)) { setLens(k); setPower(1); } }} onError={m => show(m, 'err')} /> : null}
@@ -405,7 +405,7 @@ export function NewPost({ navigation, route }: any) {
           </>) : (<>
             <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.blink_timer", "BLINK TIMER")}</Text>
             {chainOf ? <Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Studio.adding_your_frame_to_a_blink_chain_it_la", "Adding your frame to a Blink Chain — it lasts as long as the chain.")}</Text>
-              : <View style={{ flexDirection: 'row', gap: 6 }}>{hourOpts.map(h => <Chip key={h} icon="clock" label={`${h}h`} active={hoursOk === h} onPress={() => setHours(h)} />)}</View>}
+              : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{hourOpts.map(h => <Chip key={h} icon="clock" label={`${h}h`} active={hoursOk === h} onPress={() => setHours(h)} />)}</View>}
             {chainsOn && !chainOf && isOnline ? <Row icon="link" title={$t("app.screens.Studio.open_as_a_blink_chain", "Open as a Blink Chain")} sub={$t("app.screens.Studio.friends_can_add_their_own_frame_it_plays", "Friends can add their own frame — it plays as one group story")} right={<Toggle value={chainOpen} onChange={setChainOpen} label={$t("app.screens.Studio.open_as_a_blink_chain", "Open as a Blink Chain")} />} /> : null}
           </>)}
         </Card>

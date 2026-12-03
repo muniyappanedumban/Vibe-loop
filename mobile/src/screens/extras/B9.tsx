@@ -165,7 +165,7 @@ function StudySprintScreen({ route }: any) {
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B9.in", "In:")} {cur.members.filter(m => !cur.quit.some(q => q?.id === m?.id)).map(m => m?.name).join(', ')}</Text>
         <Btn title={cur.joined ? 'Leave sprint' : 'Join sprint'} kind={cur.joined ? 'ghost' : 'prism'} disabled={busy} onPress={() => act(cur.joined ? 'leave' : 'join')} style={{ marginTop: 10 }} />
       </Card> : <Card>
-        <Text style={T.small}>{$t("app.screens.extras.B9.length", "Length")}</Text><View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[25, 50].map(m => <Chip key={m} label={`${m} min`} active={mins === m} onPress={() => setMins(m)} />)}</View>
+        <Text style={T.small}>{$t("app.screens.extras.B9.length", "Length")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{[25, 50].map(m => <Chip key={m} label={`${m} min`} active={mins === m} onPress={() => setMins(m)} />)}</View>
         <Field label={$t("app.screens.extras.B9.goal_optional", "Goal (optional)")} value={goal} onChangeText={setGoal} maxLength={120} placeholder={$t("app.screens.extras.B9.e_g_finish_chapter_4", "e.g. Finish chapter 4")} />
         <Btn title={$t("app.screens.extras.B9.start_sprint", "Start sprint")} icon="clock" disabled={busy} onPress={start} /></Card>}
       <CollapsibleSection screen="StudySprint" id="this-week-s-minutes" index={0} title={$t("app.screens.extras.B9.this_week_s_minutes", "This week's minutes")}>{!d.board.length ? <Empty text="Complete a sprint to get on the board." /> : <Card>{d.board.map((b, i) =>

@@ -71,7 +71,7 @@ function Reviews({ id, show }: { id: string; show: (m: string, k?: any) => void 
     </View>)}
     {d?.next ? <Btn small kind="ghost" title="More reviews" onPress={() => load(d.next!)} /> : null}
     <Text style={[T.h3, { marginTop: S.md }]}>Your review</Text>
-    <View style={{ flexDirection: 'row', gap: S.xs, marginVertical: S.xs }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} icon="star" active={rating === n} onPress={() => setRating(n)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.xs }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} icon="star" active={rating === n} onPress={() => setRating(n)} />)}</View>
     <Field placeholder="What was it like? (optional)" value={text} onChangeText={setText} maxLength={1000} multiline />
     <Btn title={busy ? 'Saving…' : 'Save review'} disabled={busy} onPress={post} />
     <Tag label="One review per person" />

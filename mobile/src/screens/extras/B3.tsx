@@ -151,7 +151,7 @@ function AskInbox() {
     <Card><Field label={$t("app.screens.extras.B3.visit_someone_s_ask_box", "Visit someone’s Ask Box")} value={who} onChangeText={setWho} placeholder="@handle" autoCapitalize="none" />
       <Btn small title={$t("app.screens.extras.B3.open", "Open")} disabled={!who.trim()} onPress={() => setNav(who.trim().replace(/^@/, ''))} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.md }}>
         {(['pending', 'answered', 'sent'] as const).map(k => <Chip key={k} label={`${k[0].toUpperCase()}${k.slice(1)} · ${d[k].length}`} active={tab === k} onPress={() => setTab(k)} />)}
       </View>
       <View style={{ marginTop: S.md }}>{!d[tab].length ? <Empty text={tab === 'sent' ? 'You haven’t asked anyone yet.' : 'Nothing here yet.'} /> : d[tab].map(q => <QCard key={q.id} q={q}>

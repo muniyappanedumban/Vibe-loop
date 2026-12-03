@@ -241,7 +241,7 @@ export function BookNook() {
       {!d ? <Wait err={err} retry={reload} /> : (['reading', 'want', 'done'] as const).map(s => <Section key={s} title={`${SHELF[s]} · ${d.counts[s] ?? 0}`}><Card>
         {d.books.filter(b => b.status === s).map(b => <View key={b.id}>
           <Row icon="book" title={b.title} sub={[b.author, stars(b.rating), b.review].filter(Boolean).join(' · ')}
-            right={<View style={{ flexDirection: 'row', gap: 6 }}>
+            right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {s === 'want' ? <Btn small title={$t("app.screens.extras.B4.start", "Start")} onPress={() => patch(b.id, { status: 'reading' })} /> : null}
               {s === 'reading' ? <Btn small title={$t("app.screens.extras.B4.finish", "Finish")} onPress={() => setEdit({ id: b.id, rating: 4, review: '' })} /> : null}
               {s === 'done' ? <Btn small kind="ghost" title={$t("app.screens.extras.B4.review", "Review")} onPress={() => setEdit({ id: b.id, rating: b.rating ?? 4, review: b.review })} /> : null}

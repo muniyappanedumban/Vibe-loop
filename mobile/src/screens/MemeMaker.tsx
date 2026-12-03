@@ -42,7 +42,7 @@ export function MemeMaker({ navigation }: any) {
       {photo ? <Btn small kind="ghost" title={$t("app.screens.MemeMaker.change_photo", "Change photo")} icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
       <Field label={`Top text (${top.length}/${MAX})`} value={top} onChangeText={v => setTop(v.slice(0, MAX))} placeholder={$t("app.screens.MemeMaker.when_the_chai_is_just_right", "WHEN THE CHAI IS JUST RIGHT")} />
       <Field label={`Bottom text (${bottom.length}/${MAX})`} value={bottom} onChangeText={v => setBottom(v.slice(0, MAX))} placeholder={$t("app.screens.MemeMaker.and_the_biscuit_doesn_t_break", "AND THE BISCUIT DOESN'T BREAK")} />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{COLORS.map(c => <Chip key={c} label={c === '#FFFFFF' ? 'White' : c === '#FFE14D' ? 'Yellow' : 'Mint'} active={color === c} onPress={() => setColor(c)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{COLORS.map(c => <Chip key={c} label={c === '#FFFFFF' ? 'White' : c === '#FFE14D' ? 'Yellow' : 'Mint'} active={color === c} onPress={() => setColor(c)} />)}</View>
       <Btn title={busy ? 'Posting…' : 'Post meme'} icon="send" disabled={busy || !photo || !online() || (!top.trim() && !bottom.trim())} onPress={post} />
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.MemeMaker.use_your_own_photos_memes_of_real_people", "Use your own photos. Memes of real people need their consent; film stills and other apps' content aren't allowed.")}</Text>
     </Screen>{toast}</View>
