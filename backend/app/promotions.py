@@ -249,11 +249,14 @@ def create(b: PromotionIn, a: M.User = Depends(MKT), db: Session = Depends(get_d
     if not can_manage(a, br): raise HTTPException(403, "Only this brand's assigned admins can create or change its promotions")
     p = Promotion(created_by=a.id, created_handle=a.handle); _apply(p, b, a); db.add(p); db.flush(); _log(db, p, "create", a); db.commit(); return pj(p, a)
 
+class PromotionEdit(PromotionIn): version: int | None = Field(default=None, ge=1)      # the version the editor opened
+
 @router.put("/admin/promotions/{pid}")
-def edit(pid: str, b: PromotionIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+def edit(pid: str, b: PromotionEdit, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     p = _get(db, pid)
     if p.status in ("archived", "on_hold"): raise HTTPException(409, "Release the hold before editing" if p.status == "on_hold" else "Archived promotions can't be edited")
     _manage(db, a, p.brand_id)
+    if b.version is not None and b.version != p.version: raise HTTPException(409, f"{p.edited_handle or p.created_handle} changed this promotion meanwhile. Open it again, so their change isn't lost")
     br = _validate(db, b)
     if not can_manage(a, br): raise HTTPException(403, "Only this brand's assigned admins can create or change its promotions")
     _apply(p, b, a); p.version += 1
