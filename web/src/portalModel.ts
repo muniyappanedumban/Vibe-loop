@@ -16,6 +16,8 @@ export const needsWork = <T extends { status: string }>(all: T[]) => all.filter(
 // ---------- wallet history (11): why money moved, also when it belongs to a campaign ----------
 const MOVED: Record<string, string> = { topup: 'Top-up', spend: 'Ad spend', refund: 'Refund' };
 export const movedText = (kind: string) => Object.hasOwn(MOVED, kind) ? MOVED[kind] : kind.replace(/_/g, ' ');
+/** The text after the campaign's link. A charge's own note is an internal ID; a refund's says why. */
+export const movedWhy = (e: { kind: string; campaignId?: string | null; note?: string | null }) => !e.campaignId ? e.note || '—' : e.kind === 'refund' && e.note ? `: ${e.note}` : '';
 
 // ---------- events the server refused (11): never counted, never charged ----------
 export type Invalid = { total: number | null; byReason: Record<string, number> };

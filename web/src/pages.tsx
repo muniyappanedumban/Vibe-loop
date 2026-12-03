@@ -11,7 +11,7 @@ import { StudioCreatives } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
 import { AppealBox, AudienceReport, NotCharged } from './portal';
-import { movedText } from './portalModel';
+import { movedText, movedWhy } from './portalModel';
 import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
@@ -866,7 +866,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       {adv.walletHistory?.length ? (
         <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Note</th></tr></thead>
           <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td>{when(e.at)}</td><td>{movedText(e.kind)}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
-            <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>Campaign</a> : null}{e.campaignId && e.note ? ': ' : null}{e.note || (e.campaignId ? null : '—')}</td></tr>)}</tbody></table></div>
+            <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>Campaign</a> : null}{movedWhy(e)}</td></tr>)}</tbody></table></div>
       ) : <Empty title="No wallet activity yet" />}
       <button className="btn btn--link" onClick={refresh}>Refresh balance</button>
       <Refunds adv={adv} />

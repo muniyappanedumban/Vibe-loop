@@ -29,6 +29,7 @@ export function PolicyCentre() {
     <li key={r.id}><a href={r.href}>{r.name}</a>: {r.status === 'rejected' ? 'Rejected' : 'Needs changes'}. {r.note || 'The reviewer left no reason.'}</li>)}</ul> : <p className="muted">{none}</p>;
   return <section className="page"><h1>Ad policy</h1>
     <div className="card"><h2>What isn’t allowed</h2><ul>
+      <li>Nudity and sexual content are never allowed.</li>
       <li>Betting, gambling and online money games are never allowed.</li>
       <li>Ads for alcohol, dating and high-risk finance are shown to adults only, and our team decides on each one.</li></ul></div>
     <h2>Campaigns to fix</h2><Gate q={cs}>{all => list(needsWork(all).map(c => ({ id: c.id, name: c.name, status: c.status, note: c.reviewNote, href: `#/campaigns/${c.id}` })), 'No campaign needs a change.')}</Gate>
