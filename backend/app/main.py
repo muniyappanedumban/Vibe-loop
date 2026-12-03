@@ -1124,6 +1124,7 @@ from . import gif_library; app.include_router(gif_library.router)  # GIFs from u
 from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import ads_delivery; app.include_router(ads_delivery.router)   # R114 port: why an ad did or did not show
+from . import what_next; app.include_router(what_next.router)  # audit A/L2 viewer picks the next video (OFF)
 from . import profile_theme; app.include_router(profile_theme.router)  # audit A/P2 profile looks (OFF)
 from . import app_switches  # noqa: F401  switches of app-only parts (OFF)
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo

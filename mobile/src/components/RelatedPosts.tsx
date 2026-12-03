@@ -9,8 +9,11 @@ import { pictureLabel } from '../lib/pictureLabel';
 import { creator, useSocial, type Post } from '../store/useSocial';
 import { mediaUri } from '../screens/Studio';
 import { Media } from './Lens';
+import { WhatNext } from './WhatNext';
+/** Under an opened post: the choices of a video (L2), then related posts. */
+export const RelatedPosts = (p: { id: string; navigation: any }) => <><WhatNext {...p} /><Related {...p} /></>;
 /** G17 "More like this" under an opened post (features.relatedPosts, strict OFF; vibeloop2 52a03070c). What it is about, never who watched what. */
-export function RelatedPosts({ id, navigation }: { id: string; navigation: any }) {
+function Related({ id, navigation }: { id: string; navigation: any }) {
   const on = useConfig(s => (s.cfg.features as any).relatedPosts === true); const blocked = useSocial(s => s.blocked); const [items, setItems] = useState<Post[]>([]);
   useEffect(() => {
     setItems([]); if (!on || !online()) return; let live = true; const who = scope();
