@@ -93,7 +93,9 @@ def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
         if r and db.execute(update(M.RecoveryCode).where(M.RecoveryCode.id == r.id, M.RecoveryCode.used_at == None).values(used_at=M.now_ms())).rowcount == 1: return "recovery"  # noqa: E711
     return None
 
-def mfa_on(db: Session, u: M.User) -> bool: return bool(u.totp_secret) and bool(ua(db, "security.twoFactor"))
+def mfa_on(db: Session, u: M.User) -> bool:
+    from .perms import STAFF_ROLES
+    return bool(u.totp_secret) and (u.role in STAFF_ROLES or bool(ua(db, "security.twoFactor")))      # no setting turns off the second step of staff and the owner
 
 # ---------- sessions & events ----------
 def event(db: Session, u: M.User, kind: str, detail: str = "", ip: str = ""):

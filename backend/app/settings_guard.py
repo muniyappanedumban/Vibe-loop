@@ -19,6 +19,8 @@ PROTECT = {**{f"safety.{k}": ("roles.manage", "off") for k in ("ageGate", "paren
            **{p: ("moderation.write", "off") for p in ("safety.appeals", "features.speakUp", "features.safeSearch", "features.hoodWatch", "features.safetyRules", "features.safetyWords")},
            "safety.appealWindowDays": ("moderation.write", "lower"),
            **{f"features.{k}": ("security.write", "off") for k in ("e2ee", "sealed", "piiEncrypted")}, "features.sealedOnly": ("security.write", "both"),
+           "security.twoFactor": ("roles.manage", "off"), "features.staff_scopes": ("roles.manage", "off"),      # sign-in without the second step, for the owner too; what limits staff
+           **{f"security.{k}": ("security.write", "off") for k in ("atoDetection", "newDeviceAlerts", "signupBotCheck")},
            **{f"privacy.{k}": ("privacy.write", "off") for k in ("selfDelete", "selfExport", "nominee")}, "privacy.deletionGraceDays": ("privacy.write", "both")}
 
 def money_switches() -> set:
