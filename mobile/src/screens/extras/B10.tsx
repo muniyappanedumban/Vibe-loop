@@ -9,6 +9,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
+import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -273,17 +274,16 @@ export function ComplimentShelf({ route }: any) {
 // ---------------- Event Countdowns ----------------
 type Cd = { id: string; title: string; eventAt: number; owner: U; mine: boolean; subscribers: number; subscribed: boolean; past: boolean; reminded: boolean };
 const left = (t: number) => { const ms = t - Date.now(); if (ms <= 0) return 'Happening now'; const d = Math.floor(ms / 86_400_000), h = Math.floor(ms % 86_400_000 / 3_600_000), m = Math.floor(ms % 3_600_000 / 60_000); return d ? `${d}d ${h}h to go` : h ? `${h}h ${m}m to go` : `${m}m to go`; };
-const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] ?? 0)).getTime() : NaN; };
 export function EventCountdowns() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: Cd[]; subscribed: Cd[]; discover: Cd[]; max: number }>('/addons/b10/countdowns'); const { busy, run } = useAct(show, reload);
   const [title, setTitle] = useState(''); const [date, setDate] = useState('');
-  const at = parseWhen(date);
+  const at = parseWhen(date, 18);
   const sub = (c: Cd) => <SmallTag on={c.subscribed} label={c.subscribed ? 'Subscribed' : 'Remind me'} onPress={() => !busy && run(() => call('POST', `/addons/b10/countdowns/${c.id}/subscribe`), c.subscribed ? 'Unsubscribed' : 'We\'ll remind you the day before')} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B10.event_countdowns", "Event Countdowns")} sub={$t("app.screens.extras.B10.count_down_to_your_events_subscribers_ge", "Count down to your events — subscribers get a push the day before")} />
     <Card>
       <Field label={$t("app.screens.extras.B10.event", "Event")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B10.album_drop", "Album drop")} />
-      <Field label={$t("app.screens.extras.B10.date_time_yyyy_mm_dd_hh_mm", "Date & time (YYYY-MM-DD HH:MM)")} value={date} onChangeText={setDate} maxLength={16} autoCapitalize="none" placeholder="2026-12-24 19:00" />
+      <Field label={$t("app.screens.extras.B10.date_time_dd_mm_yyyy_hh_mm", "Date & time (DD-MM-YYYY HH:MM)")} value={date} onChangeText={setDate} maxLength={16} autoCapitalize="none" placeholder="24-12-2026 19:00" />
       <Btn title={busy ? 'Creating…' : 'Start countdown'} disabled={busy || title.trim().length < 2 || isNaN(at)}
         onPress={() => run(() => call('POST', '/addons/b10/countdowns', { title: title.trim(), eventAt: at }).then(() => { setTitle(''); setDate(''); }), 'Countdown started')} />
     </Card>

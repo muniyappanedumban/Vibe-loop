@@ -9,6 +9,7 @@ import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../.
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
+import { parseWhen } from '../../lib/whenField';
 import { Fx, useMotion } from '../../lib/motion';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
@@ -27,7 +28,6 @@ const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const cur = (minor: number, c: string) => `${c === 'INR' ? '₹' : c + ' '}${(minor / 100).toFixed(minor % 100 ? 2 : 0)}`;
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
-const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] ?? 0)).getTime() : NaN; };
 const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) =>
   (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(() => { reload(); if (ok) show(ok); }).catch(e => show(e.message, 'err'));
 
@@ -70,14 +70,14 @@ type Plan = { id: string; title: string; place: string; startsAt: number; create
 function PlanBoardScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Plan[]>(cid ? `/addons/b6/convs/${cid}/plans` : null);
   const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [at, setAt] = useState(''); const act = useAct(reload, show); const moEvent = useMotion('hush.community_event');
-  const add = () => { const t = parseWhen(at); if (isNaN(t)) return show('Use the format 2026-12-24 19:00', 'err');
+  const add = () => { const t = parseWhen(at, 18); if (isNaN(t)) return show('Use the format 24-12-2026 19:00', 'err');
     act('POST', `/addons/b6/convs/${cid}/plans`, { title: title.trim(), place: place.trim(), startsAt: t }, 'Plan added').then(() => { setTitle(''); setPlace(''); setAt(''); }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B6.plan_board", "Plan Board")} sub={$t("app.screens.extras.B6.what_s_coming_up_in_this_chat", "What’s coming up in this chat")} />
     <Card>
       <Field label={$t("app.screens.extras.B6.what", "What")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B6.sunday_brunch", "Sunday brunch")} />
       <Field label={$t("app.screens.extras.B6.where", "Where")} value={place} onChangeText={setPlace} maxLength={120} placeholder={$t("app.screens.extras.B6.koramangala", "Koramangala")} />
-      <Field label={$t("app.screens.extras.B6.when_yyyy_mm_dd_hh_mm", "When (YYYY-MM-DD HH:MM)")} value={at} onChangeText={setAt} placeholder="2026-12-24 19:00" autoCapitalize="none" />
+      <Field label={$t("app.screens.extras.B6.when_dd_mm_yyyy_hh_mm", "When (DD-MM-YYYY HH:MM)")} value={at} onChangeText={setAt} placeholder="24-12-2026 19:00" autoCapitalize="none" />
       <Btn title={$t("app.screens.extras.B6.add_plan", "Add plan")} icon="calendar" disabled={!title.trim() || !at.trim()} onPress={add} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
@@ -132,14 +132,14 @@ type Ride = { id: string; dest: string; leavesAt: number; seats: number; left: n
 function RideRotaScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Ride[]>(cid ? `/addons/b6/convs/${cid}/rides` : null);
   const [dest, setDest] = useState(''); const [at, setAt] = useState(''); const [seats, setSeats] = useState('3'); const act = useAct(reload, show);
-  const add = () => { const t = parseWhen(at); if (isNaN(t)) return show('Use the format 2026-12-24 08:30', 'err');
+  const add = () => { const t = parseWhen(at, 18); if (isNaN(t)) return show('Use the format 24-12-2026 08:30', 'err');
     act('POST', `/addons/b6/convs/${cid}/rides`, { dest: dest.trim(), leavesAt: t, seats: +seats || 0 }, 'Trip posted').then(() => { setDest(''); setAt(''); }); };
   const ride = (r: Ride, action: string, ok: string) => act('POST', `/addons/b6/rides/${r.id}`, { action }, ok);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B6.ride_rota", "Ride Rota")} sub={$t("app.screens.extras.B6.who_s_driving_and_who_s_in_the_car", "Who’s driving, and who’s in the car")} />
     <Card>
       <Field label={$t("app.screens.extras.B6.going_to", "Going to")} value={dest} onChangeText={setDest} maxLength={120} placeholder={$t("app.screens.extras.B6.office_airport_nandi_hills", "Office / Airport / Nandi Hills")} />
-      <Field label={$t("app.screens.extras.B6.leaving_yyyy_mm_dd_hh_mm", "Leaving (YYYY-MM-DD HH:MM)")} value={at} onChangeText={setAt} placeholder="2026-12-24 08:30" autoCapitalize="none" />
+      <Field label={$t("app.screens.extras.B6.leaving_dd_mm_yyyy_hh_mm", "Leaving (DD-MM-YYYY HH:MM)")} value={at} onChangeText={setAt} placeholder="24-12-2026 08:30" autoCapitalize="none" />
       <Field label={$t("app.screens.extras.B6.free_seats", "Free seats")} value={seats} onChangeText={t => setSeats(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
       <Btn title={$t("app.screens.extras.B6.i_m_driving", "I’m driving")} icon="compass" disabled={!dest.trim() || !at.trim() || !+seats} onPress={add} />
     </Card>
