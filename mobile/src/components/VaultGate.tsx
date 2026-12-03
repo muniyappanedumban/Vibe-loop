@@ -6,7 +6,10 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, 
 import { BackHandler, Keyboard, Platform, View, StyleSheet } from 'react-native';
 import { CC } from '../chat/theme';
 import { chat as chatApi, useChat } from '../chat/useChat';
-import { VaultPad, VaultWait, useVaultView } from '../chat/vault';
+import { VaultPad, VaultWait, useVault, useVaultView } from '../chat/vault';
+import { useConfig } from '../lib/config';
+import { inCall } from '../lib/guard';
+import { tripleTap } from '../lib/tripleTap';
 import { gateFor, texts, vaultChatIn } from '../lib/vaultRules';
 import { callIsReal } from '../lib/vaultState';
 import { MissingParam } from './RouteGuard';
@@ -34,10 +37,17 @@ export function VaultGate({ screen, params, navigation, children }: { screen: st
   useEffect(() => { if (was.current && !covered && chat && screen === 'ChatRoom') chatApi.resync(chat).then(() => chatApi.openConv(chat)).then(() => chatApi.markRead(chat)).catch(() => {}); was.current = covered; }, [covered, chat, screen]);
   // An RN Modal would sit above the cover and Android's back key belongs to the pad while it is up.
   useEffect(() => { if (!covered) return; const s = BackHandler.addEventListener('hardwareBackPress', () => { if (navigation?.isFocused?.() === false) return false; navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'); return true; }); return () => s.remove(); }, [covered, navigation]);
+  // H13: three quick taps on an empty spot hide the vault at once. Asked only when nothing inside took the touch, so buttons and typing never count.
+  const tapOn = useConfig(s => (s.cfg.features as any).vaultTap === true); const taps = useRef(tripleTap()).current;
+  const hides = tapOn && !inside && !covered && !!v.open && (!!chat || screen === 'HushVault');
+  const onTap = (e: any) => {
+    if (hides && taps(e.nativeEvent.pageX, e.nativeEvent.pageY) && !inCall()) { useVault.getState().lock(); let n = navigation; while (n?.getParent?.()) n = n.getParent(); n?.reset?.({ index: 0, routes: [{ name: 'ChatMain' }] }); }
+    return false;
+  };
   const outerCovered = useContext(Covered); const around = useMemo(() => ({ screen, key }), [screen, key]);
   // One structure, covered or not: a different one would make React unmount the screen.
   return (
-    <View style={[st.fill, { backgroundColor: CC.bg }]}>
+    <View onStartShouldSetResponder={onTap} style={[st.fill, { backgroundColor: CC.bg }]}>
       <View ref={box} style={[st.fill, covered && { opacity: 0 }]} pointerEvents={covered ? 'none' : 'auto'} accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} aria-hidden={covered}>
         <Around.Provider value={around}><Covered.Provider value={covered || outerCovered}>{mounted ? <React.Fragment key={keyed.current}>{children}</React.Fragment> : null}</Covered.Provider></Around.Provider>
       </View>
