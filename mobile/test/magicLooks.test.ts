@@ -26,6 +26,7 @@ test('a Zap: words, the look\'s words and the town stay clear of the camera\'s b
   const look = [{ kind: 'text' as const, value: 'Window seat', x: 0.5, y: 0.82 }];
   for (const l of [...K.snapLayers([], 'Vanakkam', 'Salem'), ...K.snapLayers(look, '', 'Salem'), ...K.snapLayers(look, 'Vanakkam', '')]) assert.ok(l.y >= 0.27 && l.y <= 0.32, `${l.value} ${l.y}`);
   const [w, t] = K.snapLayers([], 'x'.repeat(40), 'Salem'); assert.ok(t.y < w.y, 'the town is above: the words grow downwards, up to two lines');
+  assert.equal(w.scale, 0.85, 'long words are smaller'); assert.equal(K.snapLayers([], 'Vanakkam', '')[0].scale, 1.2);
   assert.equal(look[0].y, 0.82, 'the look itself is not changed');
   assert.match(readFileSync(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8'), /field: \{ minWidth: 0,/);
 });

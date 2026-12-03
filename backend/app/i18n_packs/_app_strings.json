@@ -548,7 +548,7 @@
  "app.chat.screens.Me.close": "Close",
  "app.chat.screens.Me.codes": "Codes",
  "app.chat.screens.Me.controls_labels_features_and_availabilit": "Controls labels, features and availability",
- "app.chat.screens.Me.country_india_vibeloop_is_for_india_only": "Country: India. VibeLoop is for India only (owner R90), so there is nothing to choose here.",
+ "app.chat.screens.Me.country_india_vibeloop_is_for_india_only": "Country: India. VibeLoop is for India only, so there is nothing to choose here.",
  "app.chat.screens.Me.each_account_signs_in_with_its_own_id_an": "Each account signs in with its own @ID and one-time code. Up to 5 accounts can share one email.",
  "app.chat.screens.Me.edit_profile": "Edit profile",
  "app.chat.screens.Me.english_only_for_now": "English only for now. More languages arrive once a native speaker has checked each one.",
