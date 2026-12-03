@@ -5,7 +5,7 @@ from typing import Any
 import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
@@ -44,11 +44,11 @@ def sniff_video(head: bytes):
     return None
 
 @router.post("/media")
-async def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from .user_app import setting
     pmax = max(1, min(int(setting(db, "limits.photoUploadMaxMB", u) or 5), 50)) * 1024 * 1024        # R96: admin keys, clamped both ends (read into memory)
     vmax = max(1, min(int(setting(db, "limits.videoUploadMaxMB", u) or 50), 200)) * 1024 * 1024
-    data = await file.read(max(pmax, vmax) + 1)
+    data = file.file.read(max(pmax, vmax) + 1)      # not async: ffprobe, the scan and the bucket would stop the whole process meanwhile
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"
     else: raise HTTPException(415, "Only JPEG, PNG, WebP or GIF images, or MP4, MOV or WebM videos are allowed")
@@ -182,8 +182,9 @@ def is_paid(db: Session, mid: str) -> bool:
     global _PAID_READY
     if not _PAID_READY:
         try:
-            with db.begin_nested(): backfill_paid(db)
-            db.commit(); _PAID_READY = True
+            if not db.get(M.KV, ("paidMedia", "_backfilled")) or db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended("paidMedia", 0)))):
+                with db.begin_nested(): backfill_paid(db)
+                db.commit(); _PAID_READY = True      # else another request is at it: the marks stay as they are, so nothing opens too early
         except Exception as e:
             __import__("logging").getLogger("vibeloop").warning("paid media backfill not done (%s)", type(e).__name__)
     return db.get(M.KV, ("paidMedia", mid)) is not None

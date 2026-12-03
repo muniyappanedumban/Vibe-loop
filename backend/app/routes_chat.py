@@ -1,5 +1,5 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
-import hmac, re, secrets
+import hmac, json, re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Header, Response
 from pydantic import BaseModel, Field, model_validator
@@ -387,17 +387,20 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
     from .realtime import publish, hub
     if m.send_at and m.send_at > M.now_ms(): return
     if kind == "message.new":
-        online = [i for i in c.members if i != m.sender and hub.online(i)]
+        online = hub.online_many(i for i in c.members if i != m.sender)
         sender = db.get(M.User, m.sender)
         from .realtime import feature
         if online and sender and feature(db, sender, "readReceipts"):
             now = M.now_ms()
+            have = set(db.scalars(select(M.MessageReceipt.user_id).where(M.MessageReceipt.message_id == m.id)))
             for i in online:
-                if not db.get(M.MessageReceipt, (m.id, i)): db.add(M.MessageReceipt(message_id=m.id, user_id=i, delivered_at=now))
+                if i not in have: db.add(M.MessageReceipt(message_id=m.id, user_id=i, delivered_at=now))
             db.commit()
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(c.members or [""])))}; same: dict[str, tuple[dict, list]] = {}
     for i in c.members:
-        viewer = db.get(M.User, i)
-        if viewer: publish([i], {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)})
+        if viewer := users.get(i):
+            evt = {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)}; same.setdefault(json.dumps(evt, sort_keys=True, default=str), (evt, []))[1].append(i)
+    for evt, who in same.values(): publish(who, evt)      # most members see the same: one event for all of them, not one each
 
 def one_to_one_ok(db: Session, u: M.User, other: str):
     """The ONE rule for writing to one person (Hush and the legacy chats): not blocked either way, not gone or leaving
