@@ -34,10 +34,10 @@ export function SpacesHub({ navigation }: any) {
 }
 
 const WORK: (E & { icon: ChatIconName })[] = [
-  { route: 'ProHub', title: 'Professional', sub: 'Your work profile and services', icon: 'board' },
+  { route: 'ProHome', title: 'Professional', sub: 'Your work profile and services', icon: 'board' },
   { route: 'Jobs', title: 'Jobs', sub: 'Openings and your applications', icon: 'folder' },
   { route: 'Business', title: 'Business', sub: 'Your business account and promotions', icon: 'crown' },
-  { route: 'ServiceOrders', title: 'Service orders', sub: 'Payments, receipts and refunds', icon: 'key' },
+  { route: 'MyReceipts', title: 'My receipts', sub: 'Every payment that went through', icon: 'key' },
 ];
 export function WorkHub({ navigation }: any) {
   const xs = useAvailable(navigation, WORK) as typeof WORK;

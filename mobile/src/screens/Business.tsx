@@ -214,7 +214,7 @@ function AdPreview({ c }: { c: any }) {
       <View style={{ padding: 12, gap: 4 }}>
         {cr.title ? <Text style={T.h3}>{cr.title}</Text> : <Text style={T.small}>{c?.type === 'sponsored_post' ? 'Your Drop is shown as it is, with the Sponsored label.' : 'Your profile card, with the Sponsored label.'}</Text>}
         {cr.body ? <Text style={T.small}>{cr.body}</Text> : null}
-        {cr.url ? <Btn small kind="ink" title={cr.cta || 'Learn more'} icon="link" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => {}} /> : null}
+        {cr.url ? <View style={{ alignSelf: 'flex-start', marginTop: 6 }}><Tag label={cr.cta || 'Learn more'} /></View> : null}
         <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.shown_in", "Shown in:")} {(c?.placements ?? []).join(', ') || '—'}</Text>
       </View>
     </Card>

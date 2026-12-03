@@ -28,3 +28,8 @@ test('the session store keeps its persist middleware, so a tap is never stuck wa
 test('server route "Notices" (the Glow digest) opens the Notifications screen; other routes pass through', async () => {
   const m = await import('../src/lib/pushOpen'); assert.equal(m.routeFor('Notices'), 'Notifications'); assert.equal(m.routeFor('ChatRoom'), 'ChatRoom');
 });
+test('a notice without a screen isn’t a button', async () => {
+  const m = await import('../src/lib/pushOpen'); const names = ['Main', 'Notifications', 'MyMeetings'];
+  assert.ok(m.canOpen('MyMeetings', names) && m.canOpen('Towns', names) && m.canOpen('Anything', [])); for (const r of ['Admin', 'Notices', 'NoSuchScreen']) assert.equal(m.canOpen(r, names), false, r);
+  assert.match(__RFS(new URL('../src/screens/System.tsx', import.meta.url), 'utf8'), /n\.read && !opens\(n\) \? undefined/);
+});

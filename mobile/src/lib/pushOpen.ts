@@ -18,8 +18,12 @@ export const SAYS: Record<'elsewhere' | 'unknown' | 'failed', string> = {
   unknown: 'You have several accounts on this phone and this notification doesn’t say which one it is for. Open it from that account’s notifications.',
   failed: 'This notification is for another account on this phone, and it couldn’t be opened now. Switch to it and try again.' };
 /** The one table, for push taps and for the notices lists. Server route names that differ from the app's screen names (notif_rules.digest_due sends "Notices"; the Glow screen is "Notifications"). */
-export const ROUTE_ALIAS: Record<string, string> = { ChatThread: 'ChatRoom', Notices: 'Notifications', Notes: 'MyPlans', Planner: 'MyPlans' };
+export const ROUTE_ALIAS: Record<string, string> = { ChatThread: 'ChatRoom', Notices: 'Notifications', Notes: 'MyPlans', Planner: 'MyPlans',
+  Admin: 'Notifications' };   // staff work in the web admin: here the notice says it all
 export const routeFor = (r: unknown) => { const s = String(r); return ROUTE_ALIAS[s] ?? s; };
+const TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe'];
+/** Does a notice in the list lead anywhere? `names`: the screens this app has (empty: not known, so yes). */
+export const canOpen = (route: unknown, names: readonly string[]): boolean => { const r = routeFor(route); return r !== 'Notifications' && (!names.length || TABS.includes(r) || names.includes(r)); };
 type Phone = { /** this phone's push token, if it is known */ token: () => Promise<string | null>; ready: () => boolean; active: () => string | null; here: () => string[]; switchTo: (id: string) => Promise<unknown>; go: (route: string, params: any) => void; nav: () => boolean; after: (fn: () => void) => void; say: (m: string) => void; wait: (ms: number) => Promise<unknown> };
 /** One at a time, each tap once (the system hands the last one over again at the start). */
 export function tapped(p: Phone) {
