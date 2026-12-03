@@ -21,14 +21,16 @@ test('the tab bar and the screen read the design', () => {
 });
 
 test('Hush bubbles: Saffron, Clean light and Midnight shape them; today and the other designs are unchanged', () => {
-  for (const d of [null, undefined, 'stage', 'tiles', 'aura'] as any[]) for (const me of [true, false]) assert.equal(bubbleLook(d, me, false), null);
+  for (const d of [null, undefined, 'current'] as any[]) for (const me of [true, false]) assert.equal(bubbleLook(d, me, false), null);
+  for (const d of ['stage', 'tiles', 'aura'] as const) for (const me of [true, false]) { const b = bubbleLook(d, me, true)!; assert.ok(b.borderRadius); assert.equal(b.backgroundColor, undefined); }   // readable over a chat wallpaper
   assert.equal(bubbleLook('saffron', true, false)!.borderBottomRightRadius, 2); assert.equal(bubbleLook('saffron', false, false)!.borderBottomLeftRadius, 2);
   assert.equal(bubbleLook('midnight', false, true)!.borderWidth, 1); assert.equal(bubbleLook('clean', true, true)!.borderRadius, 14);
   const c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(c, /bubbleLook\(design\(\), true, isDark\(\)\)/); assert.match(c, /bubbleLook\(design\(\), false, isDark\(\)\)/);
 });
 
 test('screen titles: Saffron (left, heavy, saffron rule), Clean (left, light), Midnight (centred); today and others unchanged', () => {
-  for (const d of [null, undefined, 'stage', 'tiles', 'aura'] as any[]) assert.equal(headerLook(d, false), null);
+  for (const d of [null, undefined, 'current'] as any[]) assert.equal(headerLook(d, false), null);
+  assert.deepEqual((['stage', 'tiles', 'aura'] as const).map(d => headerLook(d, false)!.align), ['left', 'left', 'center']);
   assert.deepEqual([headerLook('saffron', false)!.align, headerLook('saffron', false)!.bar], ['left', '#C2410C']);
   assert.equal(headerLook('clean', true)!.bar, null); assert.equal(headerLook('midnight', true)!.align, 'center');
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
@@ -46,7 +48,8 @@ test('Hush tab bar follows the same design key (vibeloop1 R110); no design = tod
 });
 
 test('avatars: Saffron rounded squares with a saffron ring, Midnight circles with a cyan ring; today and the others unchanged', () => {
-  for (const d of [null, undefined, 'stage', 'tiles', 'aura', 'clean'] as any[]) assert.equal(avatarLook(d, 40), null);
+  for (const d of [null, undefined, 'stage', 'aura', 'clean'] as any[]) assert.equal(avatarLook(d, 40), null);
+  assert.deepEqual(avatarLook('tiles', 40), { radius: 14, ring: null });
   assert.deepEqual(avatarLook('saffron', 40), { radius: 11, ring: '#C2410C' }); assert.deepEqual(avatarLook('midnight', 40), { radius: 20, ring: '#22D3EE' });
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
   assert.match(ui, /const rad = al \? al\.radius : size \/ 2;/); assert.equal((ui.match(/borderRadius: al \? rad : size/g) ?? []).length, 2);
