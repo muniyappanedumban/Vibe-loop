@@ -45,3 +45,12 @@ def test_a_paying_member_opens_an_old_members_only_file(client, admin, riya, mon
     assert client.get(url).status_code == 404                                                        # the first opening runs the step; it is closed to everybody else
     seen = client.get(f"/posts/{p['id']}", headers=fan).json(); assert client.get(seen["view"][url]).status_code == 200
     assert client.get(url, headers=login(client, "u5@demo.vibeloop.app")).status_code == 404
+
+
+def test_the_fresh_feed_counts_what_it_shows(client, riya):
+    from app.fsi_analytics import _day
+    def n():
+        with SessionLocal() as db: r = db.get(M.KV, ("feedImpressions", f"{_day(M.now_ms())}:glow:fresh")); return r.value["n"] if r else 0
+    client.post("/posts", json={"kind": "thought", "text": "counted"}, headers=riya); was = n()
+    r = client.get("/feed/v2?mode=fresh", headers=riya); assert r.status_code == 200, r.text
+    assert r.json()["items"] and n() == was + len(r.json()["items"])
