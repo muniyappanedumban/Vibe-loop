@@ -59,7 +59,8 @@ export function LiveRoom({ navigation, route }: any) {
         setMedia('connecting'); box.current?.replaceChildren?.();
         const room = new L.Room(); roomRef.current = room;
         room.on(L.RoomEvent.TrackSubscribed, (track: any) => { if (box.current && track.kind !== 'data') box.current.appendChild(track.attach()); });
-        room.on(L.RoomEvent.Disconnected, () => { if (alive && !over.current && roomRef.current === room) { setMedia('connecting'); clearTimeout(again); again = setTimeout(() => go(false), 3000); } });   // the live goes on: back in, or told that it ended
+        room.on(L.RoomEvent.Disconnected, (why: any) => { if (why === 2 && alive && roomRef.current === room) { over.current = true; setErr($t("app.screens.LiveRoom.open_elsewhere", "This live is open on another device or tab. It goes on there.")); return; }   // 2 = the same account joined again: coming back would throw the other one out
+          if (alive && !over.current && roomRef.current === room) { setMedia('connecting'); clearTimeout(again); again = setTimeout(() => go(false), 3000); } });   // the live goes on: back in, or told that it ended
         await room.connect(j.url, j.token); if (!alive) { room.disconnect(); return; }
         const pub = host.current || (j as any).guest;
         if (pub && j.mode === 'audio') await room.localParticipant.setMicrophoneEnabled(true);

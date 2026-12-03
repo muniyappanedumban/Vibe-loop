@@ -63,6 +63,7 @@ def test_a_live_without_its_host_ends_and_a_stop_stays_a_stop(client, admin, riy
     on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True)
     lid = client.post("/live", json={"title": "Lost host"}, headers=riya).json()["id"]
     with SessionLocal() as db: db.get(M.LiveEvent, lid).started_at -= L.HOST_GONE_MS * 2; db.commit()
+    with SessionLocal() as db: assert L.sweep(db) == 0                    # an older app that never says it is there: not after 3 minutes
     assert client.post(f"/live/{lid}/viewers", json={}, headers=riya).json()["status"] == "live"
     with SessionLocal() as db: assert L.sweep(db) == 0                    # the host is there
     with SessionLocal() as db: db.get(M.KV, ("live_beat", lid)).value = {"at": 1}; db.commit()
