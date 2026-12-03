@@ -18,7 +18,7 @@ from .. import models as M
 from ..adult import is_known_adult, may_meet, need_adult
 from ..security import current_user, require, audit
 from ..v2common import user_json
-from ..leaving import blocked_between
+from ..leaving import Away, blocked_between
 from ..follow_only import Personal, personal_hidden
 
 router = APIRouter()
@@ -269,8 +269,11 @@ def mentor_list(topic: str | None = Query(None, max_length=40), u: M.User = Depe
     ships = db.scalars(select(B4Mentorship).where((B4Mentorship.mentor_id == u.id) | (B4Mentorship.mentee_id == u.id), B4Mentorship.status.in_(["pending", "active"]))
                        .order_by(B4Mentorship.at.desc())).all()
     topics = [t for t, in db.execute(select(B4MentorProfile.topic).where(B4MentorProfile.role == "mentor").group_by(B4MentorProfile.topic).order_by(func.count().desc()).limit(20))]
+    from ..v2common import people
+    ids = {p.user_id for p in mentors}; _people = people(db, ids)
+    busy = dict(db.execute(select(B4Mentorship.mentor_id, func.count()).where(B4Mentorship.mentor_id.in_(ids), B4Mentorship.status == "active").group_by(B4Mentorship.mentor_id)).all()) if ids else {}
     return {"capacity": cap, "topics": topics,
-            "mentors": [{"id": p.id, "topic": p.topic, "bio": p.bio, "user": who(db, p.user_id), "openSlots": max(0, cap - active_count(db, p.user_id))} for p in mentors],
+            "mentors": [{"id": p.id, "topic": p.topic, "bio": p.bio, "user": who(db, p.user_id), "openSlots": max(0, cap - busy.get(p.user_id, 0))} for p in mentors],
             "profiles": [{"id": p.id, "role": p.role, "topic": p.topic, "bio": p.bio} for p in mine],
             "mentorships": [ms_json(db, m, u) for m in ships]}
 
@@ -553,7 +556,9 @@ def meetup_json(db: Session, m: B4Meetup, me: M.User, full: bool = False) -> dic
     out = {"id": m.id, "title": m.title, "place": m.place, "startsAt": m.starts_at, "capacity": m.capacity, "note": m.note, "status": m.status,
            "host": who(db, m.host_id), "isHost": m.host_id == me.id, "going": len(going), "waitlist": len(wait),
            "my": mine.status if mine else None, "myWaitPos": next((i + 1 for i, r in enumerate(wait) if r.user_id == me.id), None)}
-    if full: out |= {"attendees": [who(db, r.user_id) for r in going], "waiting": [who(db, r.user_id) for r in wait] if m.host_id == me.id else []}
+    if full:
+        away = Away(db, me).among([r.user_id for r in going])      # where somebody will be, and when: never for whom they blocked
+        out |= {"attendees": [who(db, r.user_id) for r in going if r.user_id not in away], "waiting": [who(db, r.user_id) for r in wait] if m.host_id == me.id else []}
     return out
 
 def open_meetup(db: Session, mid: str, u: M.User) -> B4Meetup:

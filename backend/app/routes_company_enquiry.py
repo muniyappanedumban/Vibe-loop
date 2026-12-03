@@ -47,7 +47,7 @@ def send(oid: str, b: EnquiryIn, req: Request, u: M.User = Depends(current_user)
     from .routes_feed import blocked_ids
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
-    enforce("appeal", "enquiry:" + u.id, client_ip(req))
+    enforce("appeal", "enquiry:" + u.id, ip=client_ip(req))
     adv = db.get(A.Advertiser, oid); org = _org(db, oid) if adv else None
     if not adv or org["verification"].get("status") != "verified" or adv.status == "suspended": raise HTTPException(404, "Company not found")
     if u.suspended: raise HTTPException(403, "Not available while the account is restricted")

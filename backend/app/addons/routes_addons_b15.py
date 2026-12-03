@@ -9,8 +9,6 @@
                      entries stay sealed until everyone has taken part or the week ends.
 """
 import logging
-import os
-import sys
 import threading
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -342,7 +340,7 @@ def fire_due(db: Session, conv_ids: list[str] | None = None) -> int:
     q = select(B15Countdown).where(B15Countdown.fired == False, B15Countdown.target_at <= now_ms())  # noqa: E712
     if conv_ids is not None: q = q.where(B15Countdown.conv_id.in_(conv_ids or ["-"]))
     from ..v2common import blocked_pair
-    rows = db.scalars(q.limit(500)).all()
+    rows = db.scalars(q.limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()      # two at once (a reader and the job): one push
     for d in rows:
         d.fired = True
         c = db.get(M.Conv, d.conv_id)
@@ -426,7 +424,7 @@ def ring_due(db: Session) -> int:
     """Pending wake-ups that are due ring their sleeper; rung ones nobody confirmed within 12 hours become missed."""
     from ..v2common import blocked_between
     t = now_ms(); n = 0
-    for w in db.scalars(select(B15WakeCall).where(B15WakeCall.status == "pending", B15WakeCall.due_at <= t).limit(500)).all():
+    for w in db.scalars(select(B15WakeCall).where(B15WakeCall.status == "pending", B15WakeCall.due_at <= t).limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all():
         n += 1
         if blocked_between(db, w.from_id, w.to_id): w.status = "cancelled"; continue   # blocked since it was set
         w.status, w.rung_at = "rung", t
@@ -504,9 +502,7 @@ def b15_loop(stop: threading.Event, every_sec: int = 30):
         except Exception: log.exception("b15 tick failed"); db.rollback()
         finally: db.close()
 
-_STOP = threading.Event()
-if "pytest" not in sys.modules and not os.environ.get("VIBELOOP_NO_LOOPS"):
-    threading.Thread(target=b15_loop, args=(_STOP,), daemon=True, name="addons-b15").start()
+# started by main.start_loops, under the leader lock
 
 # =====================================================================
 # Staff

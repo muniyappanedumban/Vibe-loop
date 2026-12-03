@@ -2,7 +2,9 @@
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
+import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { rtcConfig } from '../../lib/callIce';
+import { canShareScreen } from '../../lib/canShareScreen';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
@@ -22,8 +24,8 @@ import { joinSfu, SfuHandle, SfuPeer } from '../sfuCall';
 const RTC: any = Platform.OS === 'web'
   ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices }
   : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
-const RTCView: any = Platform.OS === 'web' ? null : RTC?.RTCView;
 type P = { id: string; name: string; hue?: number; avatar?: string | null };
+const shareWorks = canShareScreen(Platform.OS, Platform.Version);
 type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?: boolean; hand?: boolean; conn: string };
 
 /** App-wide: a ring in one of my groups opens the join sheet. */
@@ -69,7 +71,7 @@ function GroupRoom({ navigation, route }: any) {
 
   const getMedia = async () => {
     if (local.current) return local.current;
-    if (!RTC?.RTCPeerConnection) throw new Error('Group calls need the VibeLoop app build with WebRTC');
+    if (!RTC?.RTCPeerConnection) throw new Error("This version of VibeLoop can't make calls. Please update it.");
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
     if (gone.current || phaseRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); throw new Error('Call ended'); }
     local.current = s; redraw(); return s;
@@ -203,17 +205,16 @@ function GroupRoom({ navigation, route }: any) {
               : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
             <Text style={gs.name} numberOfLines={1}>{x.name}{sp?.muted ? ' · muted' : ''}{sp?.screen ? ' · screen' : ''}</Text>
             {!sp ? <Text style={gs.conn}>{$t("app.chat.screens.GroupCall.connecting", "connecting…")}</Text> : null}
-          </View>; }) : others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && RTCView && !p.camOff;
+          </View>; }) : others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && callVideoWorks && !p.camOff;
           return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
-            {video ? <RTCView streamURL={p!.stream.toURL()} style={StyleSheet.absoluteFill} objectFit="cover" /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
+            <CallSound stream={p?.stream} />{video ? <CallVideo stream={p!.stream} style={StyleSheet.absoluteFill} /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
             <Text style={gs.name} numberOfLines={1}>{x.name}{p?.hand ? ' · hand raised' : ''}{p?.muted ? ' · muted' : ''}</Text>
             {p && p.conn !== 'connected' ? <Text style={gs.conn}>{p.conn === 'failed' ? "can't connect (network)" : 'connecting…'}</Text> : null}
           </View>; })}
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>{$t("app.chat.screens.GroupCall.waiting_for_others_to_join", "Waiting for others to join…")}</Text> : null}
       </ScrollView>
-      {media === 'video' && local.current && RTCView && !camOff ? <RTCView streamURL={local.current.toURL()} style={gs.self} objectFit="cover" mirror /> : null}
+      {media === 'video' && local.current && callVideoWorks && !camOff ? <CallVideo stream={local.current} style={gs.self} mirror /> : null}
       {onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.big_call", "Big call")}</Text> : null}
-      {Platform.OS === 'web' && media === 'video' && !onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.video_tiles_show_in_the_mobile_app", "Video tiles show in the mobile app")}</Text> : null}
       {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, borderRadius: 14, padding: 10, maxHeight: 220 }}>
         <ScrollView>{lines.length ? lines.map((l, i) => <Text key={i} style={{ color: '#fff', marginBottom: 4 }}><Text style={{ fontWeight: '700', color: '#fff' }}>{l.who}: </Text>{l.text}</Text>) : <Text style={gs.sub}>{$t("app.chat.screens.GroupCall.messages_here_are_only_for_people_in_thi", "Messages here are only for people in this call and aren't saved.")}</Text>}</ScrollView>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><TextInput value={say} onChangeText={setSay} onSubmitEditing={chatSend} placeholder={$t("app.chat.screens.GroupCall.say_something", "Say something")} placeholderTextColor="rgba(255,255,255,.5)" maxLength={300} style={{ flex: 1, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', borderRadius: 10, paddingHorizontal: 10, height: 40 }} />
@@ -242,7 +243,7 @@ function GroupRoom({ navigation, route }: any) {
           <Ev motionKey="hush.raise_hand" kind="wobble" when={hand} trigger={hand}><Btn on={hand} icon="wave" label={hand ? 'Lower hand' : 'Raise hand'} onPress={raise} /></Ev>
           <Btn on={chatOpen} icon="chats" label={$t("app.chat.screens.GroupCall.call_chat", "Call chat")} onPress={() => setChatOpen(!chatOpen)} />
           {media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
-          {rooms && (onSfu || (media === 'video' && RTC?.mediaDevices?.getDisplayMedia)) && (may.screen || sharing) ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
+          {rooms && shareWorks && (onSfu || (media === 'video' && RTC?.mediaDevices?.getDisplayMedia)) && (may.screen || sharing) ? <Ev motionKey="hush.screen_share" kind="pop" trigger={sharing}><Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /></Ev> : null}
           {room?.host ? <Btn on={hostOpen} icon="gear" label={`Host controls${room.waiting?.length ? `, ${room.waiting.length} waiting` : ''}`} onPress={() => setHostOpen(!hostOpen)} /> : null}
           <Btn icon="close" label={$t("app.chat.screens.GroupCall.leave_call", "Leave call")} onPress={() => leave()} bg="#E5484D" />
         </>}
@@ -259,7 +260,7 @@ const gs = StyleSheet.create({
   name: { position: 'absolute', bottom: 10, left: 10, right: 10, color: '#fff', fontWeight: '700', textAlign: 'center' },
   conn: { position: 'absolute', top: 10, color: '#FFD580', fontSize: 12, fontWeight: '700' },
   self: { position: 'absolute', right: 16, bottom: 140, width: 96, height: 136, borderRadius: 14, overflow: 'hidden' },
-  bar: { position: 'absolute', bottom: 48, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 22 },
+  bar: { position: 'absolute', bottom: 48, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14, paddingHorizontal: 16 },
   panel: { position: 'absolute', left: 12, right: 12, bottom: 130, maxHeight: 320, backgroundColor: 'rgba(0,0,0,.8)', borderRadius: 14, padding: 10 },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingVertical: 8 },
   rowT: { color: '#fff', fontWeight: '700', flex: 1, minWidth: 100 }, rowV: { color: '#1DB954', fontWeight: '700' },

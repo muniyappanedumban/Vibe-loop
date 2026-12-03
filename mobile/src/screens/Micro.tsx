@@ -45,13 +45,14 @@ function ReportComment({ id, refused }: { id: string; refused: (words: string) =
   const words = reportWords(st, sure ? $t("app.screens.Micro.tap_again_to_report", "Tap again to report") : $t("app.screens.Micro.report", "Report"), $t("app.screens.Micro.reported", "Reported"));
   return <Pressable disabled={st !== 'idle'} onPress={() => { if (!sure) return setSure(true); sendReport(call, `comment:${id}`, 'Reported comment', setSt, refused); }} accessibilityRole="button" accessibilityLabel={words} hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }}><Text style={[T.small, sure && st === 'idle' && { color: C.danger, fontWeight: '700' }]}>{words}</Text></Pressable>;
 }
-export function Comments({ route }: any) {
+export function Comments({ route, navigation }: any) {
+  const [waiting, setWaiting] = useState(0);   // comments only the author of the Drop can let through (comment_review.py)
   const pid = route?.params?.id; const [all, setItems] = useState<Cm[]>([]); const blocked = useSocial(x => x.blocked); const items = shown(blocked, all); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
   const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
   const heartOn = useConfig(c => (c.cfg.features as any).creatorHeart === true); const postBy = useSocial(s => s.posts.find(p => p.id === pid)?.by);   // R72 creator heart (vibeloop8 1df194dd3, OFF)
   const commentsOff = useSocial(s => { const q = s.posts.find(p => p.id === pid); return q ? !canComment(q) : false; });
-  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
+  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); setWaiting(r.waiting ?? 0); };
   // First-page state: spinner while loading, error card + retry on failure, offline note — the empty text only after a successful load.
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [loadErr, setLoadErr] = useState('');
   const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
@@ -124,6 +125,7 @@ export function Comments({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
       {roots.map(c => tree(c, 0))}
       {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}
+      {waiting ? <Row icon="chat" title={$t("app.screens.Micro.to_review", "Comments to review")} sub={String(waiting)} onPress={() => navigation.navigate('HeldComments')} /> : null}
       {!items.length || phase !== 'ok' ? <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !items.length} err={phase === 'err' ? loadErr : null} onRetry={() => reload()} empty={!items.length ? 'No comments yet — start it.' : null} /> : null}
       {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: 10, marginTop: S.sm }}>
         <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />

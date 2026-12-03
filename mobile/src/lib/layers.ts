@@ -1,6 +1,6 @@
 // Text and drawings over a photo or Blink (filters part 2, features.lookRecipes): what Create may send and what is drawn. Pure.
 // Stored in the same list as the plain stickers (Drops: canvas.stickers; Blinks: layers), checked by backend/app/layers.py.
-export const ARTS = ['marigold', 'diya', 'kolam', 'lotus', 'kite', 'chai', 'rain', 'star'] as const;
+export const ARTS = ['marigold', 'diya', 'kolam', 'lotus', 'kite', 'chai', 'rain', 'star', 'sun', 'hills', 'palm', 'tent', 'train', 'boat', 'auto', 'elephant', 'parrot', 'cat'] as const;
 export type ArtKey = (typeof ARTS)[number];
 export const THEMES = ['petals', 'rain', 'diyas', 'confetti', 'stars', 'grain'] as const;
 export type ThemeKey = (typeof THEMES)[number];

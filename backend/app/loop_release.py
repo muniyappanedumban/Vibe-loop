@@ -125,5 +125,5 @@ def expiry_loop(stop: threading.Event, every_sec: int = 60):
     while not stop.wait(every_sec):
         db = SessionLocal()
         try: expire_due(db)
-        except Exception: db.rollback()
+        except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("Drop expiry failed")
         finally: db.close()

@@ -1,6 +1,9 @@
 // Sticker studio (owner doc V2), as plain rules. A sticker is words on a coloured shape and travels as text, [[s:shape.colour.words]], so it is
 // sealed like any other message and nothing is uploaded. The words stay readable (only % and ] are escaped), so word filters, reports and search see them.
-export const SHAPES = ['round', 'pill', 'square', 'bubble'] as const;
+import type { ArtKey } from './layers';
+export const SHAPES = ['round', 'pill', 'square', 'bubble', 'road', 'beach', 'hills', 'party', 'lamps'] as const;
+/** Shapes 4 and up are scenes: a drawing above the words (R150). Offered with features.magicLooks, drawn for everyone. */
+export const SCENES: Partial<Record<(typeof SHAPES)[number], ArtKey>> = { road: 'auto', beach: 'palm', hills: 'hills', party: 'elephant', lamps: 'diya' };
 export const PAINTS = [['#2E1A87', '#FFFFFF'], ['#B3123F', '#FFFFFF'], ['#0B6B57', '#FFFFFF'], ['#FFD54A', '#201A00'], ['#FFFFFF', '#15151C'], ['#15151C', '#FFFFFF']] as const;   // [shape, words]: readable pairs only
 export const MAX_WORDS = 24, MAX_MINE = 40;
 export type Sticker = { shape: number; paint: number; words: string };

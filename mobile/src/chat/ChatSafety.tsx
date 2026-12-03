@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { call, useSession } from '../lib/api';
 import { block } from '../lib/blocked';
 import { blockAndReport } from '../lib/blockReport';
+import { Ev } from '../lib/motionEvent';
 import { sendReport, type ReportState } from '../lib/report';
 import { same, scope } from '../lib/accountScope';
 import { CBtn, CChip, CRow, ct } from './ui';
@@ -33,7 +34,7 @@ export function ChatSafety({ c, show }: { c: Conv; show: (m: string, e?: boolean
     {c.group ? <><CRow icon="friends" title={$t("app.chat.ChatSafety.group", "Group info")} sub={$t("app.chat.ChatSafety.group_sub", "Members, rules and admins")} onPress={() => nav.navigate('GroupInfo', { id: c.id })} />
       <CRow icon="close" title={$t("app.chat.ChatSafety.leave", "Leave group")} onPress={() => setAsk('leave')} /></>
       : peer ? <><CRow icon="close" title={$t("app.chat.ChatSafety.block", "Block")} sub={$t("app.chat.ChatSafety.block_sub", "They can’t message or call you. They aren’t told.")} onPress={() => setAsk('block')} />
-        <CRow icon="shield" title={sent === 'sent' ? $t("app.chat.ChatSafety.reported", "Reported") : $t("app.chat.ChatSafety.report", "Report")} onPress={sent === 'idle' ? () => setAsk('report') : undefined} />
+        <Ev motionKey="both.r132_safety_report_sent" kind="pop" when={sent === 'sent'} trigger={sent}><CRow icon="shield" title={sent === 'sent' ? $t("app.chat.ChatSafety.reported", "Reported") : $t("app.chat.ChatSafety.report", "Report")} onPress={sent === 'idle' ? () => setAsk('report') : undefined} /></Ev>
         <CRow icon="shield" title={$t("app.chat.ChatSafety.both", "Block and report")} onPress={() => setAsk('both')} /></> : null}
     {ask ? <View accessibilityLiveRegion="polite" style={{ marginVertical: 8 }}>
       <Text style={ct.small}>{ask === 'leave' ? $t("app.chat.ChatSafety.leave_ask", "Leave this group? To come back you have to be added or invited again.") : reasons ? $t("app.chat.ChatSafety.why", "What is it about?") : $t("app.chat.ChatSafety.block_ask", "Block this person? You can undo it in Settings.")}</Text>

@@ -3,7 +3,7 @@ import { ownTotals } from '../lib/ownTotals';
 import { stateName } from '../lib/india';
 import { SponsoredCard } from '../components/Sponsored';
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
-import { MyPlansRow } from './MyPlans';
+import { MyPlansRow } from './MyPlans'; import { CommentReviewRows } from './HeldComments';
 import { Ev } from '../lib/motionEvent';
 import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
@@ -28,6 +28,7 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, useToast, Field, Bar, Segmented, LoadState } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { DesignPicker } from '../components/DesignPicker';
+import { TypingThemePick } from '../components/TypingThemePick';
 import { fontChoices, type FontId } from '../theme/fonts';
 import { fontPref, setFont, a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
@@ -156,7 +157,7 @@ export function Trust({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_lock_block_shield_comment_guard", "Privacy Lock · Block Shield · Comment Guard")} />
+        <Ev motionKey="both.r132_screen_privacy_enter" kind="rise"><Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_lock_block_shield_comment_guard", "Privacy Lock · Block Shield · Comment Guard")} /></Ev>
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.Extras.private_account", "Private account")} sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
@@ -169,6 +170,7 @@ export function Trust({ navigation }: any) {
             <Row icon="shield" title={$t("app.screens.Extras.filter_comments", "Filter comments")} sub={$t("app.screens.Extras.comments_with_these_words_are_hidden", "Comments with these words are hidden")} right={<Toggle value={p.commentGuard} onChange={v => st.setPrivacy('commentGuard', v)} label={$t("app.screens.Extras.comment_guard_2", "Comment guard")} />} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{p.guardWords.map(x => <Chip key={x} label={x} icon="close" onPress={() => st.setPrivacy('guardWords', p.guardWords.filter(y => y !== x))} />)}</View>
             <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Extras.add_a_word", "Add a word")} value={w} onChangeText={setW} /></View><Btn small kind="ink" title={$t("app.screens.Extras.add", "Add")} style={{ marginTop: 6 }} onPress={() => { if (w.trim()) { st.setPrivacy('guardWords', [...p.guardWords, w.trim()]); setW(''); } }} /></View>
+            <CommentReviewRows navigation={navigation} show={show} />
           </Card>
         </CollapsibleSection>
         <CollapsibleSection screen="Trust" id="accounts" index={1} title={$t("app.screens.Extras.accounts", "Accounts")}>
@@ -278,6 +280,7 @@ function AppearanceCard() {
         <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Extras.keyboard", "Keyboard")}</Text>
         <Ev motionKey="both.keyboard_look" kind="pop" trigger={kb}><Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} /></Ev>
       </> : null}
+      <TypingThemePick />
       {a?.wallpapers?.enabled === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
       <ThemeStudio />
       {splitOn || a?.keyboard?.enabled === true || a?.wallpapers?.enabled === true || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}

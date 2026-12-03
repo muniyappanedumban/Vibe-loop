@@ -149,7 +149,9 @@ def q_list(tag: str | None = Query(None, max_length=24), q: str | None = Query(N
     elif filter == "solved": s = s.where(B13Question.best_answer_id.is_not(None))
     t = tag.strip().lstrip("#").lower() if tag else None
     from ..leaving import pre
-    rows = [x for x in pre(hide, db.scalars(s)) if x.user_id not in hide and (not t or t in (x.tags or [])) and visible_user(db, x.user_id)]
+    from ..v2common import people
+    rows = pre(hide, db.scalars(s)); _people = people(db, (x.user_id for x in rows))
+    rows = [x for x in rows if x.user_id not in hide and (not t or t in (x.tags or [])) and visible_user(db, x.user_id)]
     tags: dict[str, int] = {}
     for x in db.scalars(select(B13Question).order_by(B13Question.at.desc()).limit(300)):
         if x.user_id in hide: continue
@@ -316,7 +318,9 @@ def guide_list(city: str | None = Query(None, max_length=60), view: str = Query(
     if view == "mine": s = s.where(B13Guide.user_id == u.id)
     hide = blocked_ids(db, u.id)
     from ..leaving import pre
-    rows = [g for g in pre(hide, db.scalars(s)) if g.user_id not in hide and visible_user(db, g.user_id) and (view != "following" or u.id in (g.followers or []))]
+    from ..v2common import people
+    rows = pre(hide, db.scalars(s)); _people = people(db, (g.user_id for g in rows))
+    rows = [g for g in rows if g.user_id not in hide and visible_user(db, g.user_id) and (view != "following" or u.id in (g.followers or []))]
     cities = [c for c, in db.execute(select(B13Guide.city).group_by(B13Guide.city).order_by(func.count().desc()).limit(20))]
     return {"cities": cities, "guides": [guide_json(db, g, u) for g in rows[:60]]}
 
@@ -448,7 +452,10 @@ def lang_matches(lang: str | None = Query(None, max_length=5), u: M.User = Depen
     pending = {r.to_id: r.status for r in db.scalars(select(B13LangRequest).where(B13LangRequest.from_id == u.id))}
     pending.update({r.from_id: ("incoming" if r.status == "pending" else r.status) for r in db.scalars(select(B13LangRequest).where(B13LangRequest.to_id == u.id))})
     out = []
-    for p in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(select(B13LangProfile).where(B13LangProfile.open == True, B13LangProfile.user_id != u.id).limit(1000))):  # noqa: E712
+    from ..v2common import people
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(select(B13LangProfile).where(B13LangProfile.open == True, B13LangProfile.user_id != u.id).limit(1000)))  # noqa: E712
+    _people = people(db, (p.user_id for p in rows))
+    for p in rows:
         if p.user_id in hide or not visible_user(db, p.user_id): continue
         teach_me, teach_them = complement(me, p)
         if not teach_me or not teach_them or (lang and lang not in teach_me) or not may_meet(db, u, db.get(M.User, p.user_id)): continue
@@ -539,7 +546,9 @@ def need_list(cause: str | None = Query(None, pattern=CAUSE_RE), view: str = Que
     else: s = s.where(B13Need.id.in_(select(B13Signup.need_id).where(B13Signup.user_id == u.id))).order_by(B13Need.starts_at.desc())
     if cause: s = s.where(B13Need.cause == cause)
     hide = blocked_ids(db, u.id)
-    return {"causes": CAUSES, "needs": [need_json(db, n, u) for n in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(s.limit(200))) if n.user_id not in hide and visible_user(db, n.user_id) and (view != "upcoming" or n.user_id == u.id or (is_known_adult(u) and is_known_adult(db.get(M.User, n.user_id))))][:60]}
+    from ..v2common import people
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(s.limit(200))); _people = people(db, (n.user_id for n in rows))
+    return {"causes": CAUSES, "needs": [need_json(db, n, u) for n in [n for n in rows if n.user_id not in hide and visible_user(db, n.user_id) and (view != "upcoming" or n.user_id == u.id or (is_known_adult(u) and is_known_adult(db.get(M.User, n.user_id))))][:60]]}
 
 class NeedIn(BaseModel):
     cause: str = Field(pattern=CAUSE_RE); title: str = Field(min_length=5, max_length=80); place: str = Field(min_length=2, max_length=120)

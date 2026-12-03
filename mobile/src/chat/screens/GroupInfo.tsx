@@ -13,6 +13,7 @@ import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggle, CAvatar, u
 import { useConfig } from '../../lib/config';
 import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
 import { call, online } from '../../lib/api';
+import { Ev } from '../../lib/motionEvent';
 import { chat } from '../useChat';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 import { GroupQrPanel } from './QrJoin';
@@ -53,8 +54,8 @@ function GroupInfoScreen({ navigation, route }: any) {
         {teamOn && g.onlyAdminsMedia !== undefined ? <CToggle label={$t("app.chat.screens.GroupInfo.only_captains_share_media", "Only admins (captains) can share photos and videos")} value={g.onlyAdminsMedia} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsMedia: v }))} /> : null}
         <CToggle label={$t("app.chat.screens.GroupInfo.only_admins_can_add_people", "Only admins can add people")} value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
         {g.slowModeSec !== undefined ? <><Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.GroupInfo.slow_mode_members_wait_between_messages_", "Slow mode — members wait between messages (admins never wait)")}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{([[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']] as const).map(([sec, l]) =>
-            <CChip key={sec} label={l} active={g.slowModeSec === sec} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { slowModeSec: sec }), sec ? `Slow mode ${l}` : 'Slow mode off')} />)}</View></> : null}
+          <Ev motionKey="hush.group_slow_mode" kind="pop" trigger={g.slowModeSec}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{([[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']] as const).map(([sec, l]) =>
+            <CChip key={sec} label={l} active={g.slowModeSec === sec} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { slowModeSec: sec }), sec ? `Slow mode ${l}` : 'Slow mode off')} />)}</View></Ev></> : null}
         <CBtn small title={$t("app.chat.screens.GroupInfo.save", "Save")} disabled={busy || !title.trim()} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { title: title.trim(), purpose, rules }), 'Saved')} />
         {pubOn || g.visibility === 'public' ? <View style={{ marginTop: 8 }}>
           <Text style={ct.tiny}>{$t("app.chat.screens.GroupInfo.who_can_find_this_group", "WHO CAN FIND THIS GROUP")}</Text>

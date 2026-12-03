@@ -2,7 +2,6 @@
  "chat/BlinkReplyBar.tsx": 6,
  "chat/screens/Channels.tsx": 6,
  "components/BlinkStickers.tsx": 6,
- "components/CanvasText.tsx": 1,
  "lib/games5/content.ts": 25,
  "lib/motion.tsx": 1,
  "screens/LiveRoom.tsx": 5,

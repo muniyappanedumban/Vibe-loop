@@ -86,6 +86,7 @@ def _drops(db: Session, u: M.User) -> list[dict]:
 def forget_post(db: Session, pid: str) -> None:
     """A deleted Drop takes its battles and their votes along (the votes go with the battle)."""
     db.execute(delete(LoopBattle).where(or_(LoopBattle.a_post == pid, LoopBattle.b_post == pid)))
+    from .report_desk import stay_down; stay_down(db, pid)
 
 
 class AskIn(BaseModel): postId: str = Field(max_length=40); theirPostId: str = Field(max_length=40)

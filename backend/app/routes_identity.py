@@ -103,7 +103,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     from .routes_trust import check_age, apply_age
     age = check_age(db, b.birthDate)
     ip = client_ip(req)
-    try: enforce("register", email, ip)
+    try: enforce("register", email, ip=ip)
     except HTTPException: log_limited(db, email, ip); raise
     SP.begun_again(db, req, b.handle, phone, take=True)
     if phone and not free_phone_from_pending(db, phone, why="freed at a new sign-up, not yet proved"): raise HTTPException(409, "This number is already used by another account")
@@ -138,7 +138,8 @@ def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
         except HTTPException as e:
             if e.status_code == 429: log_limited(db, norm, ip)
             raise
-    try: enforce("otp_request", ident.lower(), ip)
+    from .auth_otp import one_name
+    try: enforce("otp_request", one_name(ident), ip=ip)
     except HTTPException: log_limited(db, ident, ip); raise
     from .user_app import setting as ua_setting
     if (cd := ua_setting(db, "limits.otpResendSec")) > 0:
@@ -156,7 +157,8 @@ class OtpVerifyIn(BaseModel):
 @router.post("/auth/otp/verify")
 def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
-    enforce("otp_verify", ident.lower(), ip)
+    from .auth_otp import one_name
+    enforce("otp_verify", one_name(ident), ip=ip)
     bad = HTTPException(400, "Invalid or expired code")
     from . import signup_proof as SP
     from .auth_otp import detect
@@ -419,7 +421,7 @@ def admin_towns(limit: int = 100, offset: int = 0, a: M.User = Depends(STAFF), d
     towns = db.scalars(select(M.Town).order_by(M.Town.at, M.Town.id).offset(max(0, offset)).limit(max(1, min(limit, 100)))).all()
     ids = [t.id for t in towns]
     counts = dict(db.execute(select(M.TownMember.town_id, func.count()).where(M.TownMember.town_id.in_(ids)).group_by(M.TownMember.town_id)).all()) if ids else {}
-    if towns: db.scalars(select(M.User).where(M.User.id.in_({t.owner_id for t in towns}))).all()
+    _people = db.scalars(select(M.User).where(M.User.id.in_({t.owner_id for t in towns}))).all() if towns else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     for t in towns:
         n = counts.get(t.id, 0)
         owner = db.get(M.User, t.owner_id)

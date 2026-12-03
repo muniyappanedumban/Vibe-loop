@@ -25,7 +25,7 @@ test('Hush bubbles: Saffron, Clean light and Midnight shape them; today and the 
   for (const d of ['stage', 'tiles', 'aura'] as const) for (const me of [true, false]) { const b = bubbleLook(d, me, true)!; assert.ok(b.borderRadius); assert.equal(b.backgroundColor, undefined); }   // readable over a chat wallpaper
   assert.equal(bubbleLook('saffron', true, false)!.borderBottomRightRadius, 2); assert.equal(bubbleLook('saffron', false, false)!.borderBottomLeftRadius, 2);
   assert.equal(bubbleLook('midnight', false, true)!.borderWidth, 1); assert.equal(bubbleLook('clean', true, true)!.borderRadius, 14);
-  const c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(c, /bubbleLook\(design\(\), true, isDark\(\)\)/); assert.match(c, /bubbleLook\(design\(\), false, isDark\(\)\)/);
+  const c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(c, /bubbleLook\(design\(\), true, isDark\('chat'\)\)/); assert.match(c, /bubbleLook\(design\(\), false, isDark\('chat'\)\)/);
 });
 
 test('screen titles: Saffron (left, heavy, saffron rule), Clean (left, light), Midnight (centred); today and others unchanged', () => {

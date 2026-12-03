@@ -10,7 +10,13 @@ export const takePair = (): Pair | null => { const p = waiting; waiting = null; 
 export const stillPair = (pair: Pair | null, items: { file: { uri: string } }[]): boolean => !!pair && items.length === 2 && items[0].file.uri === pair[0] && items[1].file.uri === pair[1];
 
 /** A viewer shows it as one picture only when it is two photos. */
-export const isDual = (canvas: any, media?: { kind: string }[] | null): boolean => canvas?.dual === true && media?.length === 2 && media.every(m => m.kind === 'image');
+export const isDual = (canvas: any, media?: { kind: string }[] | null): boolean => dualLayout(canvas, media) !== null;
+/** How: one in the other's corner, next to each other, or one above the other. Anything unknown is an ordinary Drop of two photos. */
+export type DualLayout = 'corner' | 'side' | 'stack';
+export const dualLayout = (canvas: any, media?: { kind: string }[] | null): DualLayout | null => {
+  if (media?.length !== 2 || !media.every(m => m.kind === 'image')) return null;
+  const d = canvas?.dual; return d === true ? 'corner' : d === 'side' || d === 'stack' ? d : null;
+};
 
 /** Resolves when the turned camera says it is ready, or after `max` ms: not every phone says so. */
 export class CameraReady {

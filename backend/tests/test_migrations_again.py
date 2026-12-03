@@ -30,3 +30,31 @@ def test_a_stopped_upgrade_is_run_again():
             assert see.execute("select count(*) from pg_index where not indisvalid").fetchone()[0] == 0
     finally:
         with psycopg.connect(to("postgres"), autocommit=True) as c: c.execute(f'drop database if exists "{name}" with (force)')
+
+
+RELEASED = "b7d9f1a3c5e8"      # where the app that people have (android-prod-2026120202) leaves the database
+
+def test_the_released_database_is_upgraded_and_nothing_is_lost():
+    """Every table filled as the released version has it (thousands of people, posts, chats and messages), then upgraded to the newest. Upgrading again changes nothing."""
+    from sqlalchemy import create_engine
+    from tests.fill_db import everything, fill
+    base = make_url(os.environ["DATABASE_URL"]); name = f"{base.database}_rel"
+    admin = base.set(drivername="postgresql", database="postgres").render_as_string(hide_password=False); url = base.set(database=name).render_as_string(hide_password=False)
+    with psycopg.connect(admin, autocommit=True) as c: c.execute(f'drop database if exists "{name}" with (force)'); c.execute(f'create database "{name}"')
+    eng = create_engine(url)
+    def up(to): r = _alembic(url, "upgrade", to); assert r.returncode == 0, r.stderr[-3000:]
+    try:
+        up(RELEASED); made = fill(eng); cols, before = everything(eng)
+        assert made["users"] > 5000 and made["chat_messages"] > 10000 and all(made.values()), [t for t, n in made.items() if not n]
+        up("head"); _, after = everything(eng, cols)
+        # tags of posts and the newest message of a chat are copied into new places; nothing that was there changes
+        lost = {k: (v, after[k]) for k, v in before.items() if after[k] != v}; assert not lost, dict(list(lost.items())[:20])
+        with eng.connect() as c:
+            one = lambda q: c.exec_driver_sql(q).scalar()      # noqa: E731
+            assert one("select count(*) from post_tags") == 2 * made["posts"]      # '#Salem' and 'food'; '@friend' is a person
+            assert one("select count(*) from convs where last_at is null") == 0
+            assert one("select count(*) from pg_index where not indisvalid") == 0
+        eng.dispose(); cols, first = everything(eng); up("head"); assert everything(eng) == (cols, first)
+    finally:
+        eng.dispose()
+        with psycopg.connect(admin, autocommit=True) as c: c.execute(f'drop database if exists "{name}" with (force)')

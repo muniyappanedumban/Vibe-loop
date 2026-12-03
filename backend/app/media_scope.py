@@ -138,6 +138,14 @@ def _sig(name: str, viewer: str, exp: int) -> str:
     return hmac.new(_mk(), f"view:{name}:{viewer}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
+def held(db: Session, urls) -> list:
+    """Before a list asks viewer_links() for each of its files: the files and their owners in two queries. Keep the answer in a name until the list
+    is made, because SQLAlchemy forgets rows nobody holds."""
+    ids = {m for m in map(_mid, urls) if m}
+    fs = list(db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_(ids)))) if ids else []
+    return [*fs, *db.scalars(select(M.User).where(M.User.id.in_({f.owner_id for f in fs})))] if fs else []
+
+
 def viewer_links(db: Session, url, viewer_id: str | None):
     """For an answer that has just shown the content to this viewer. `everyone` and unpublished files come back as they are."""
     mid = _mid(url)

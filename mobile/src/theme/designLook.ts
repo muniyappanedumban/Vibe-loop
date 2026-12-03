@@ -65,19 +65,20 @@ export function avatarLook(d: DesignName | null | undefined, size: number): { ra
 }
 /** R110 layouts (plan: .coord/R110_LAYOUT_PLAN_vibeloop7.md): which variant each key screen draws. No design = 'today' everywhere,
  *  and every screen must draw exactly today's layout for 'today'. Pure; screens read only this. */
-export type ScreenLayout = { feed: 'today' | 'stage' | 'tile' | 'glass' | 'flat' | 'eleven'; profile: 'today' | 'cover' | 'tiles' | 'glass' | 'eleven'; chatList: 'today' | 'large' | 'tiles' | 'glass' | 'eleven' };
+export type ScreenLayout = { feed: 'today' | 'stage' | 'tile' | 'glass' | 'flat' | 'eleven'; profile: 'today' | 'cover' | 'tiles' | 'glass' | 'saffron' | 'clean' | 'midnight' | 'eleven'; chatList: 'today' | 'large' | 'tiles' | 'glass' | 'saffron' | 'clean' | 'midnight' | 'eleven' };
 const TODAY_LAYOUT: ScreenLayout = { feed: 'today', profile: 'today', chatList: 'today' };
 export function layoutFor(d: DesignName | null | undefined): ScreenLayout {
   if (isEleven(d)) return { feed: 'eleven', profile: 'eleven', chatList: 'eleven' };
   if (d === 'stage') return { feed: 'stage', profile: 'cover', chatList: 'large' };
   if (d === 'tiles') return { feed: 'tile', profile: 'tiles', chatList: 'tiles' };
   if (d === 'aura') return { feed: 'glass', profile: 'glass', chatList: 'glass' };
-  if (d === 'saffron' || d === 'clean' || d === 'midnight') return { feed: 'flat', profile: 'today', chatList: 'today' };   // vibeloop4's lane may refine
+  if (d === 'saffron' || d === 'clean' || d === 'midnight') return { feed: 'flat', profile: d, chatList: d };
   return TODAY_LAYOUT;
 }
 
 /** R110: the profile header per design (layoutFor(d).profile). null = today's header exactly.
- *  Stage: a tall cover with the name on it, beside the avatar; Tiles: each number is its own tile; Aura: a centred glass sheet. */
+ *  Stage: a tall cover with the name on it, beside the avatar; Tiles: each number is its own tile; Aura: a centred glass sheet;
+ *  Saffron: a short square banner on a saffron rule; Clean light: a slim banner with a hairline; Midnight: a deep cover with a cyan edge, centred. */
 export type ProfileLook = { cover: ViewStyle; nameOnCover: boolean; statTiles: boolean; sheet: ViewStyle | null; center: boolean };
 export function profileLook(d: DesignName | null | undefined, dark: boolean): ProfileLook | null {
   if (isEleven(d)) return ELEVEN[d].profile(dark);
@@ -85,6 +86,10 @@ export function profileLook(d: DesignName | null | undefined, dark: boolean): Pr
   if (p === 'cover') return { cover: { height: 300, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }, nameOnCover: true, statTiles: false, sheet: null, center: false };
   if (p === 'tiles') return { cover: { height: 170, marginHorizontal: 12, borderRadius: 22 }, nameOnCover: false, statTiles: true, sheet: null, center: false };
   if (p === 'glass') return { cover: { height: 210, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 }, nameOnCover: false, statTiles: false, sheet: { marginHorizontal: 12, paddingHorizontal: 16, paddingBottom: 16, ...cardLook(d, dark) }, center: true };
+  const flat = { nameOnCover: false, statTiles: false, sheet: null, center: false };
+  if (p === 'saffron') return { ...flat, cover: { height: 164, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderBottomWidth: 4, borderBottomColor: dark ? '#FB923C' : '#C2410C' } };
+  if (p === 'clean') return { ...flat, cover: { height: 148, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderBottomWidth: 1, borderBottomColor: dark ? '#2A303A' : '#E5E7EB' } };
+  if (p === 'midnight') return { ...flat, cover: { height: 220, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, borderBottomWidth: 2, borderBottomColor: '#22D3EE' }, center: true };
   return null;
 }
 /** R110: the settings sections as a two-column grid (Tiles); every other design and today: the list. */
@@ -92,7 +97,8 @@ export const settingsTiles = (d: DesignName | null | undefined): boolean => d ==
 
 /** R110: a Hush chat row per design (layoutFor(d).chatList). null = today's row exactly. Only how a row is drawn: which chats are
  *  listed (vault, blocked, archived, folders) is decided by the screen before this.
- *  Stage: large rows; Tiles: two columns, the time and unread count in the tile's corner; Aura: glass rows. */
+ *  Stage: large rows; Tiles: two columns, the time and unread count in the tile's corner; Aura: glass rows;
+ *  Saffron: a saffron edge down each row; Clean light: one plain list with hairlines; Midnight: roomy rows with two lines. */
 export type ChatRowLook = { list: ViewStyle | undefined; cell: ViewStyle | undefined; card: ViewStyle; side: ViewStyle | undefined; avatar: number; lines: number };
 export function chatRowLook(d: DesignName | null | undefined, dark: boolean): ChatRowLook | null {
   if (isEleven(d)) return ELEVEN[d].chatRow(dark);
@@ -100,6 +106,9 @@ export function chatRowLook(d: DesignName | null | undefined, dark: boolean): Ch
   if (l === 'large') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 16 }, side: undefined, avatar: 66, lines: 2 };
   if (l === 'tiles') return { list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }, cell: { width: '48.5%' }, card: { ...cardLook(d, dark), flexDirection: 'column', alignItems: 'stretch', padding: 14, minHeight: 148 }, side: { position: 'absolute', top: 14, right: 14 }, avatar: 56, lines: 2 };
   if (l === 'glass') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 13 }, side: undefined, avatar: 54, lines: 1 };
+  if (l === 'saffron') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 12, borderLeftWidth: 4, borderLeftColor: dark ? '#FB923C' : '#C2410C' }, side: undefined, avatar: 50, lines: 1 };
+  if (l === 'clean') return { list: undefined, cell: undefined, card: { borderWidth: 0, borderRadius: 0, borderBottomWidth: 1, borderColor: dark ? '#2A303A' : '#E5E7EB', backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, marginBottom: 0, paddingVertical: 12, paddingHorizontal: 4 }, side: undefined, avatar: 46, lines: 1 };
+  if (l === 'midnight') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 14 }, side: undefined, avatar: 58, lines: 2 };
   return null;
 }
 

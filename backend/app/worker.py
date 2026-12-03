@@ -6,6 +6,7 @@ from . import jobs
 def main():
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set()); signal.signal(signal.SIGINT, lambda *_: stop.set())
+    from . import logsafe; logsafe.install()      # the API does this when it starts; the worker writes logs too
     from .main import start_loops
     jobs.MODE = "all"; start_loops(stop)
     stop.wait()

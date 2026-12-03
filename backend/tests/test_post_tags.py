@@ -42,3 +42,12 @@ def test_odd_tag_values_never_break_the_sync(client):
     with SessionLocal() as db:
         p = M.Post(author_id="usr_riya", kind="thought", text="t", tags=None); db.add(p); db.commit(); assert tags_of(db, p.id) == []
         p.tags = ["ok", 5, None, {"x": 1}]; db.commit(); assert tags_of(db, p.id) == ["ok"]
+
+
+def test_a_zero_character_in_a_tag_stops_neither_saving_nor_the_upgrade(client):
+    """posts.tags (JSON) takes it, the text column post_tags.tag refuses it (vibeloop8 found it)."""
+    import importlib.util
+    with SessionLocal() as db:
+        p = M.Post(author_id="usr_riya", kind="thought", text="t", tags=["\x00", "#\x00Kolam"]); db.add(p); db.commit(); assert tags_of(db, p.id) == ["kolam"]
+    f = next(pathlib.Path("migrations/versions").glob("f7a9c1e3d5b6_*.py")); s = importlib.util.spec_from_file_location("m_post_tags", f); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+    assert m._norm("\x00") is None and m._norm("#\x00Kolam") == "kolam"

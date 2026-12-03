@@ -33,7 +33,7 @@ def start(req: Request, u: M.User = Depends(current_user), sid: str | None = Dep
     from .auth_otp import deliver, mask_phone
     from .config import DEMO_OTP
     from .v2common import mask_email
-    enforce("otp_request", u.id, client_ip(req))
+    enforce("otp_request", u.id, ip=client_ip(req))
     row = _held(db, u); now = M.now_ms(); st = dict(row.value) if row and isinstance(row.value, dict) else {}
     if not SP.by_phone_only(u) or not u.phone or not u.email: raise HTTPException(409, NOT_OPEN)
     if not sid: raise HTTPException(401, "Sign in again first")
@@ -55,7 +55,7 @@ class ConfirmIn(BaseModel):
 
 @router.post("/me/email/own/confirm")
 def confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    ip = client_ip(req); enforce("otp_verify", u.id, ip)
+    ip = client_ip(req); enforce("otp_verify", u.id, ip=ip)
     row = _held(db, u); st = dict(row.value) if row and isinstance(row.value, dict) else {}
     if not SP.by_phone_only(u): raise HTTPException(409, NOT_OPEN)
     # another session (a copied sign-in has the same one, and needs both codes as well), another address or phone than the codes went to: as if there were none. It costs the asker no try

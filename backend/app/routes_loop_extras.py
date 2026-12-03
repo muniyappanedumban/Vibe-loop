@@ -25,7 +25,7 @@ Switch features.loopExtras (OFF by default). No migration: everything lives in K
 import csv, io, time
 from fastapi import APIRouter, Depends, HTTPException, Body, Query
 from fastapi.responses import PlainTextResponse
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
@@ -276,15 +276,14 @@ def set_join(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 def open_loops(theme: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .leaving import gone_for
     _gate(db, u); out = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("join:%"))):
-        v = r.value or {}
-        if not v.get("open") or (theme and theme.lower() not in v.get("theme", "").lower()): continue
-        l = db.get(M.Loop, r.key[5:])
-        if not l or l.status != "testing" or len(live_members(l)) >= l.size_limit: continue
-        o = db.get(M.User, l.owner_id)
-        if gone_for(u, o): continue
+    rows = db.execute(select(M.KV.value, M.Loop, M.User).join(M.Loop, M.Loop.id == func.substr(M.KV.key, 6)).outerjoin(M.User, M.User.id == M.Loop.owner_id)
+                      .where(M.KV.ns == "loopx", M.KV.key.like("join:%"), M.KV.value["open"].as_string().in_(("true", "1")), M.Loop.status == "testing"))      # "1": SQLite's true
+    for v, l, o in rows:
+        if len(out) == 100: break
+        if theme and theme.lower() not in (v.get("theme") or "").lower(): continue
+        if len(live_members(l)) >= l.size_limit or gone_for(u, o): continue
         out.append({"id": l.id, "title": l.title, "theme": v.get("theme"), "owner": o.handle if o else None, "room": l.size_limit - len(live_members(l))})
-    return {"items": out[:100]}
+    return {"items": out}
 
 
 @router.post("/loops/{lid}/join-requests")

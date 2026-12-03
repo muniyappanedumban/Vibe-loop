@@ -7,7 +7,7 @@
   Kindness Streak  one kind note a day to a friend; streak per pair counts consecutive days with a note either way.
   Quiet Reply      away note with active hours; a 1:1 partner can fetch it while you're quiet.
 """
-import os, sys, threading, logging
+import threading, logging
 from datetime import datetime, timezone, timedelta
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -183,7 +183,7 @@ def rem_act(rid: str, b: RemAct, u: M.User = Depends(current_user), db: Session 
 
 @by_itself
 def deliver_due(db: Session) -> int:
-    rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500)).all()
+    rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()      # two processes at once: each reminder goes out once
     from ..v2common import blocked_between
     for r in rows:
         if blocked_between(db, r.from_id, r.to_id): r.status = "cancelled"; continue   # blocked since it was written
@@ -200,9 +200,7 @@ def b8_loop(stop: threading.Event, every_sec: int = 30):
         except Exception: log.exception("remind-them delivery failed"); db.rollback()
         finally: db.close()
 
-_STOP = threading.Event()
-if "pytest" not in sys.modules and not os.environ.get("VIBELOOP_NO_LOOPS"):
-    threading.Thread(target=b8_loop, args=(_STOP,), daemon=True, name="addons-b8").start()
+# started by main.start_loops, under the leader lock
 
 # =====================================================================
 # Meeting Notes
@@ -313,7 +311,9 @@ def jar_remove(jid: str, u: M.User = Depends(current_user), db: Session = Depend
 # Kindness Streak
 # =====================================================================
 def pair_streak(db: Session, a: str, b: str) -> int:
-    days = set(db.scalars(select(KindNote.day).where(or_(and_(KindNote.from_id == a, KindNote.to_id == b), and_(KindNote.from_id == b, KindNote.to_id == a)))))
+    return streak_of(set(db.scalars(select(KindNote.day).where(or_(and_(KindNote.from_id == a, KindNote.to_id == b), and_(KindNote.from_id == b, KindNote.to_id == a))))))
+
+def streak_of(days: set) -> int:
     d = _today_date()
     if d.isoformat() not in days: d -= timedelta(days=1)  # streak still alive until today ends
     n = 0
@@ -338,12 +338,13 @@ def kind_send(b: KindIn, u: M.User = Depends(current_user), db: Session = Depend
 @router.get("/addons/b8/kindness")
 def kind_overview(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.kindnessStreak", "Kindness Flame")
-    rows = db.execute(select(KindNote.from_id, KindNote.to_id).where(or_(KindNote.from_id == u.id, KindNote.to_id == u.id)).distinct()).all()
-    others = {b if a == u.id else a for a, b in rows}; d = today()
-    pairs = []
-    for o in others:
-        sent = db.scalar(select(KindNote.id).where(KindNote.from_id == u.id, KindNote.to_id == o, KindNote.day == d)) is not None
-        pairs.append({"user": who(db, o), "streak": pair_streak(db, u.id, o), "sentToday": sent})
+    days: dict = {}; sent = set(); d = today(); pairs = []
+    for a, b, day in db.execute(select(KindNote.from_id, KindNote.to_id, KindNote.day).where(or_(KindNote.from_id == u.id, KindNote.to_id == u.id))):
+        days.setdefault(b if a == u.id else a, set()).add(day)
+        if a == u.id and day == d: sent.add(b)
+    from ..v2common import people
+    _people = people(db, days)
+    for o in days: pairs.append({"user": who(db, o), "streak": streak_of(days[o]), "sentToday": o in sent})
     pairs.sort(key=lambda p: -p["streak"])
     return {"pairs": pairs, "today": d}
 

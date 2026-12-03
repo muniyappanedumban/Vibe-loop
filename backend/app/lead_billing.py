@@ -160,8 +160,7 @@ def leads_loop(stop):
     from . import jobs
     while not stop.is_set():
         db = SessionLocal()
-        try: purge_expired(db)
-        except Exception: db.rollback()
+        try: jobs.each(db, purge_expired)
         finally: db.close()
         jobs.beat("leadforms", 3600)
         stop.wait(3600)

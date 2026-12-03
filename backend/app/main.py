@@ -70,7 +70,7 @@ def start_loops(stop):
         jobs.start(name, fn, stop)
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
-    from .ads_delivery import flush_loop as _addeliv; jobs.start("addeliv", _addeliv, stop, leader=False)   # each process writes its own counts
+    from .ads_delivery import flush_loop as _addeliv; jobs.start("addeliv", _addeliv, stop, leader=False, everywhere=True)   # each process writes its own counts, so the API processes too
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
@@ -91,6 +91,8 @@ def start_loops(stop):
                 with SessionLocal() as db: sweep(db)
             except Exception: import logging; logging.getLogger("vibeloop").exception("ad location sweep")
     jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
+    from .addons.routes_addons_b8 import b8_loop; jobs.start("addons-b8", b8_loop, stop)       # "remind them": once, not once in every process
+    from .addons.routes_addons_b15 import b15_loop; jobs.start("addons-b15", b15_loop, stop)   # wake-up calls, countdowns, old place notes
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
@@ -202,6 +204,7 @@ from . import pii as _pii; app.include_router(_pii.router)  # R113 email/phone e
 from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
+from . import comment_review; app.include_router(comment_review.router)  # comments that wait for the author (features.commentFilters)
 from . import planner; app.include_router(planner.router)  # CAT10K M035 calendar, M036 tasks, M038 timers
 from . import notes as _notes; app.include_router(_notes.router)  # CAT10K M037 notes
 from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K M023 storage tools
@@ -280,7 +283,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     if err := password_ok(b.password): raise HTTPException(400, err)
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
     from . import signup_proof as SP
-    enforce("register", b.email.strip().lower()[:200], client_ip(req))   # the answer below says whether a password fits an unfinished account: no faster than anybody may sign up
+    enforce("register", b.email.strip().lower()[:200], ip=client_ip(req))   # the answer below says whether a password fits an unfinished account: no faster than anybody may sign up
     if len(SP.accounts(db, b.email)) >= 20 or db.scalar(select(M.User.id).where(M.User.handle == h).limit(1)) or SP.theirs(db, b.email) or any(verify_password(b.password, a.password_hash) for a in SP.accounts(db, b.email)): raise HTTPException(409, "Email or handle already taken")  # an unfinished one of somebody else doesn't stand in the way
     from .new_accounts import apply_defaults, may_sign_up
     from .routes_trust import apply_age
@@ -299,7 +302,8 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
     from . import ato
     from .ratelimit import client_ip
-    ip = client_ip(req); enforce("login", ident, ip)
+    if ident.startswith("@"): ident = "@" + bare_handle(ident)      # "@@riya" is the same account: one count for all spellings, here and in ato
+    ip = client_ip(req); enforce("login", ident, ip=ip)
     if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
     from .security import RETIRED_SIGN_IN, retired
@@ -390,6 +394,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
     _sa = authors_for(db, {s.author_id for s in sparks}, u)
+    _files = __import__("app.media_scope", fromlist=["held"]).held(db, [s.media_url for s in sparks])      # kept in a name until the answer is made
     _cm = {}
     if chats:
         rn = func.row_number().over(partition_by=M.Message.chat_id, order_by=M.Message.at.desc()).label("rn")
@@ -891,9 +896,10 @@ def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = De
     r = M.Report(reporter_id=u.id, target=target, reason=str(b.get("reason", ""))[:120]); db.add(r)
     audit(db, u.handle, "report.create", f"{r.target} · {r.reason}"); db.flush()
     from .user_app import setting as ua_setting
-    if (n := ua_setting(db, "limits.autoHideReports")) > 0 and (p := db.get(M.Post, r.target)) and not p.hidden:
-        if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target)) >= n:
-            p.hidden = True; audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
+    from .report_desk import hidden_by_reports, kept_at, kept_lately
+    if (n := ua_setting(db, "limits.autoHideReports")) > 0 and (p := db.get(M.Post, r.target)) and not p.hidden and not kept_lately(db, p.id):
+        if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target, M.Report.at > kept_at(db, p.id))) >= n:
+            hidden_by_reports(db, p); audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
     db.commit(); return {"id": r.id, "status": r.status, **({"ticket": ticket.code} if ticket else {})}
 def _legacy_can_contact(db: Session, c: M.Chat, u: M.User):
     """The old 1:1 chats follow the same rule as Hush (routes_chat.one_to_one_ok: block, gone or leaving, "nobody"). Groups are unchanged."""
@@ -999,7 +1005,7 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     from .report_target import states
     from .staff_security import report_in_zones, staff_zones
-    s = select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit))
+    s = select(M.Report).order_by(*__import__("app.report_desk", fromlist=["x"]).report_order()).offset(offset).limit(page(limit))
     if (z := staff_zones(db, a)): s = s.where(report_in_zones(z))
     if a.role != "owner":
         from .report_target import of_person
@@ -1014,11 +1020,16 @@ def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db:
     if (z := staff_zones(db, a)) and not db.scalar(select(M.Report.id).where(M.Report.id == rid, report_in_zones(z))): raise HTTPException(403, "Your admin access doesn't cover this report")
     if b.get("status") not in ("approved", "removed", "escalated"): raise HTTPException(400, "Status must be approved/removed/escalated")
     if not b.get("reasonCode") or not isinstance(b["reasonCode"], str) or len(b["reasonCode"]) > 20: raise HTTPException(400, "Reason code required (≤20 chars)")
-    r.status, r.reason_code = b["status"], b["reasonCode"]
-    if r.status == "removed" and (p := db.get(M.Post, r.target)): p.hidden = True
-    from .moods import decided; decided(db, r, a.handle)
-    if r.status == "removed" and (cm := db.get(M.Comment, r.target.removeprefix("comment:"))): cm.held = True      # only its writer still sees it
-    audit(db, a.handle, f"moderation.{r.status}", f"{r.id} {r.reason_code}"); db.commit(); return {"ok": True}
+    from .report_desk import decide; note = decide(db, a, r, b["status"], b["reasonCode"])
+    db.commit(); return {"ok": True, "note": note}
+@app.get("/admin/reports/{rid}")
+def admin_report_content(rid: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    from .staff_security import report_in_zones, staff_zones
+    q = select(M.Report).where(M.Report.id == rid)
+    if (z := staff_zones(db, a)): q = q.where(report_in_zones(z))
+    if not (r := db.scalar(q)): raise HTTPException(404, "Not found")
+    from .report_desk import content
+    d = content(db, r.target); audit(db, a.handle, "moderation.view", f"{r.id}"); db.commit(); return d
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()

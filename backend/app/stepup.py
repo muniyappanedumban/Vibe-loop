@@ -84,7 +84,8 @@ def require_step_up(scope: str, always: bool = False) -> Callable:
         if not always and not _on(db): return u
         if fresh(authorization): return u
         if x_step_up and _token_ok(x_step_up, u, scope): return u
-        raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": methods(db, u), "message": "Confirm it's you to continue"})
+        ways = methods(db, u)
+        raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": ways, "message": "Confirm it's you to continue" if ways else "Sign out and sign in again, then try once more"})
     return dep
 
 
@@ -112,7 +113,7 @@ class StepIn(BaseModel):
 @router.post("/me/step-up")
 def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     _suspended_only_export(u, b.scope)
-    enforce("mfa_verify", "stepup:" + u.id, client_ip(req))
+    enforce("mfa_verify", "stepup:" + u.id, ip=client_ip(req))
     ok, how = False, ""
     from .security import retired
     if b.password and retired(b.password): raise HTTPException(403, "This password was published, so it confirms nothing. Use a code instead, and choose a new password.")

@@ -148,3 +148,30 @@ def test_a_shared_collection_stops_at_a_block(client, riya):
     try: assert there() == (False, 404)
     finally: edge("usr_riya", "block", "u3", False)
     assert there() == (True, 200) and client.delete(f"/collections/{cid}/members/u3", headers=u3).json() == {"left": True} and there() == (False, 404)
+
+
+def test_a_meetup_doesnt_name_who_blocked_me(client, riya):
+    """Who comes, where and when: not for somebody they blocked."""
+    u2, u3 = u(client, "u2"), u(client, "u3")
+    m = client.post("/addons/b4/meetups", headers=u(client, "u4"), json={"title": "Nymine walk", "place": "Park gate", "startsAt": M.now_ms() + 2 * 3_600_000, "capacity": 5}); assert m.status_code == 200, m.text
+    url = f"/addons/b4/meetups/{m.json()['id']}"; assert client.post(url + "/rsvp", headers=u2).status_code == 200
+    sees = lambda: "u2" in [p["id"] for p in client.get(url, headers=u3).json()["attendees"]]   # noqa: E731
+    assert sees(); edge("u2", "block", "u3", True)
+    try: assert not sees()
+    finally: edge("u2", "block", "u3", False); client.post(url + "/cancel", headers=u(client, "u4"))
+
+
+def test_nobody_is_looked_for_by_trying_areas(client, riya):
+    put = lambda i: client.put("/addons/b10/nod/area", headers=u(client, "u4"), json={"area": f"Nymine {i}"}).status_code   # noqa: E731
+    got = [put(i) for i in range(4)]; assert got == [200, 200, 200, 429]
+    client.delete("/addons/b10/nod/area", headers=u(client, "u4")); assert put("again") == 429, "leaving first doesn't help"
+
+
+def test_a_local_pulse_update_doesnt_list_me_for_nods(client, riya):
+    """Only who joined Neighbour Nod with that area is on its list."""
+    u2, u3 = u(client, "u2"), u(client, "u3"); area = "Nymine pulse"
+    r = client.post("/addons/b3/pulse", headers=u2, json={"area": area, "text": "Power is back"}); assert r.status_code == 200, r.text
+    near = lambda: [n["user"]["id"] for n in client.put("/addons/b10/nod/area", headers=u3, json={"area": area}).json()["neighbours"]]   # noqa: E731
+    assert near() == []
+    client.put("/addons/b10/nod/area", headers=u2, json={"area": area}); assert near() == ["u2"]
+    for h in (u2, u3): client.delete("/addons/b10/nod/area", headers=h)

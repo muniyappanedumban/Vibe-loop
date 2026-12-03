@@ -60,9 +60,10 @@ def orders_csv(status: str | None = Filters["status"], provider: str | None = Fi
                frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"],
                a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     buf = io.StringIO(); w = csv.writer(buf); cols = ["id", "userId", "creatorId", "kind", "amount", "currency", "provider", "providerRef", "status", "fee", "testMode", "at", "paidAt"]
+    from .csv_safe import row as safe
     w.writerow(cols)
     for o in db.scalars(_q(status, provider, kind, q, frm, to, testMode).order_by(M.Order.at.desc()).limit(50_000)):
-        r = row(o); w.writerow([("'" + v) if isinstance(v, str) and v[:1] in "=+-@" else v for v in (r[c] for c in cols)])
+        r = row(o); w.writerow(safe(r[c] for c in cols))
     audit(db, a.handle, "money.orders.export", f"status={status} provider={provider} q={q}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="orders.csv"'})
 

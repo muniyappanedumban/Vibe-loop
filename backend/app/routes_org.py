@@ -20,7 +20,7 @@ State: kv ns "org" (key = advertiser id), "org_seat" (key = user id), "org_invit
 import copy, re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, String, literal_column
 from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .db import get_db
@@ -258,7 +258,7 @@ def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.get("/org/invites")
 def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"items": [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.endswith(f":{u.id}", autoescape=True)))]}
+    return {"items": [r.value for r in db.scalars(select(M.KV).where(literal_column("kv.ns = 'org_invite'"), literal_column("(kv.value ->> 'userId')", String) == u.id))]}
 
 @router.post("/org/invites/{oid}/{action}")
 def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
