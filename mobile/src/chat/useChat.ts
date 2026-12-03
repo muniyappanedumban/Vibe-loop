@@ -1,5 +1,6 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
+import { atMost } from '../lib/nearScreen';
 import { CANT_OPEN } from '../lib/encryptionWords';
 import { sendHelp } from '../lib/sendError';
 import { sendOnce, shown, TAP_MS } from '../lib/sendOnce';
@@ -256,11 +257,12 @@ outGate.no = it => {
 onSent(it => { if (it.path === '/status') chat.loadStatuses().catch(() => {}); if (it.kind === 'msg') { const conv = it.path.split('/')[2]; chat.openConv(conv).catch(() => {}); chat.refreshConvs().catch(() => {}); } });
 
 // Live updates from the WebSocket gateway: refetch only what changed.
+const listSoon = atMost(() => { chat.refreshConvs().catch(() => {}); }, 1000);   // a busy group: the list once a second, not once a message
 const live = new Set<string>(); export const watchConv = (id: string | null, on: boolean) => { if (id) on ? live.add(id) : live.delete(id); };
-onEvent('message.new', ev => { if (live.has(ev.convId) && chatMayLoad(ev.convId)) chat.openConv(ev.convId).then(() => chat.markRead(ev.convId)).catch(() => {}); else rtSend({ type: 'delivered', convId: ev.convId, upTo: ev.message?.id }); chat.refreshConvs().catch(() => {}); });
+onEvent('message.new', ev => { if (live.has(ev.convId) && chatMayLoad(ev.convId)) chat.openConv(ev.convId).then(() => chat.markRead(ev.convId)).catch(() => {}); else rtSend({ type: 'delivered', convId: ev.convId, upTo: ev.message?.id }); listSoon(); });
 onEvent('message.updated', ev => { if (ev.message?.id) sync.put(ev.convId, ev.message); if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('receipt', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
-onEvent('conv.updated', () => { chat.refreshConvs().catch(() => {}); });
+onEvent('conv.updated', listSoon);
 // STUDIO-031: the inbox could keep "Offline — showing saved chats" after the connection came back (or after the app was
 // recreated mid-load) until something else reloaded it. Reload once when we're online again or the app returns to the
 // foreground while that offline banner is showing.
