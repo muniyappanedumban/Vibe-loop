@@ -5,7 +5,8 @@ the connection is read only, and there is no --apply. A clean-up is the owner's 
 import collections, sys
 from sqlalchemy import func, or_, select, text
 from app import models as M, models_ads as A
-from app.db import Base, SessionLocal
+from app import db
+from app.db import Base
 
 KEEP = "money or a record of it: never rewritten"
 
@@ -32,7 +33,7 @@ def found(c) -> list[tuple[str, str, int, str]]:
 
 
 def main() -> int:
-    with SessionLocal() as c:
+    with db.SessionLocal() as c:
         if c.get_bind().dialect.name == "postgresql": c.execute(text("set transaction read only")); c.execute(text("set local statement_timeout = '60s'"))
         rows = found(c); c.rollback()
     for where, what, n, then in rows: print(f"{where}  {what}: {n}  →  {then}")
