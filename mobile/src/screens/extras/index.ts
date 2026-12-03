@@ -216,3 +216,8 @@ import { Trails, TrailView, TrailNew } from '../Trails';
 import { Premieres, PremiereView } from '../Premieres';
 import { TimeBox, DiscoveryReset, LoopPulse, DailyDigest } from '../GlowDiscovery';
 Object.assign(ADDON_SCREENS, { Asks, Trails, TrailView, TrailNew, Premieres, PremiereView, TimeBox, DiscoveryReset, LoopPulse, DailyDigest });
+
+// Loop extras (ONE LIST 841-844, features.loopExtras OFF)
+import { LoopTools } from '../LoopTools';
+import { OpenLoops } from '../OpenLoops';
+Object.assign(ADDON_SCREENS, { LoopTools, OpenLoops });

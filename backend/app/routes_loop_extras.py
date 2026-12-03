@@ -136,7 +136,7 @@ def _notice(db, uid, title, body, lid):
 # ---- PRD-019 private Q&A ----
 @router.post("/loops/{lid}/questions")
 def ask(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _member(db, u, lid); qs = _kv(db, "qa", lid, {"items": []})["items"]
+    l = _member(db, u, lid); lock_loop(db, l, u.id, l.owner_id); qs = _locked_kv(db, "qa", lid, {"items": []})["items"]
     v = str(b.get("version") or "A")
     if v not in [d.get("version") for d in l.drafts]: raise HTTPException(400, "Unknown version")
     if sum(1 for q in qs if q["by"] == u.id and not q.get("answer")) >= 20: raise HTTPException(429, "You have 20 open questions on this Loop")
@@ -156,7 +156,8 @@ def questions(lid: str, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.post("/loops/{lid}/questions/{qid}/answer")
 def answer(lid: str, qid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); data = _kv(db, "qa", lid, {"items": []}); qs = [dict(q) for q in data["items"]]
+    l = _owner(db, u, lid); lock_loop(db, l, u.id, *(q["by"] for q in _kv(db, "qa", lid, {"items": []})["items"] if q["id"] == qid))
+    qs = [dict(q) for q in _locked_kv(db, "qa", lid, {"items": []})["items"]]
     q = next((q for q in qs if q["id"] == qid), None)
     if not q: raise HTTPException(404, "Question not found")
     q["answer"] = _clean(b.get("text"), 1, 1000, "Answer"); q["answeredAt"] = M.now_ms()
@@ -186,7 +187,7 @@ def leave(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user
     if reason is not None and reason not in EXIT_REASONS: raise HTTPException(400, "Unknown reason")
     l.members = [m for m in l.members if m["id"] != u.id]
     if reason:
-        ex = _kv(db, "exits", lid, {"items": []})["items"]
+        ex = _locked_kv(db, "exits", lid, {"items": []})["items"]
         _put(db, "exits", lid, {"items": [*ex, {"reason": reason, "note": (b.get("note") or "").strip()[:300], "at": M.now_ms()}][-500:]})
     audit(db, u.handle, "loop.leave", lid); db.commit(); return {"ok": True}
 
@@ -290,7 +291,7 @@ def join_requests(lid: str, u: M.User = Depends(current_user), db: Session = Dep
         x = db.get(M.User, r["uid"])
         if hidden_from(u, x): continue
         out.append({**r, "handle": x.handle if x else None, "name": x.name if x else None})
-    return {"items": out}
+    return {"items": out, "open": bool(cur.get("open")), "theme": cur.get("theme") or ""}
 
 
 @router.post("/loops/{lid}/join-requests/{uid}")
@@ -343,11 +344,11 @@ def kudos(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: 
     r = db.get(M.Reaction, rid)
     if not r or r.loop_id != lid or (r.member_id not in _members(l) and not r.anonymous): raise HTTPException(404, "Reaction not found")
     gone = r.member_id not in _members(l)   # an anonymous one is answered the same: a 404 after somebody left would tell whose it was
-    given = _kv(db, "kudos", lid, {"reactions": []})
+    lock_loop(db, l, u.id, r.member_id); given = _locked_kv(db, "kudos", lid, {"reactions": []})
     if rid in given["reactions"]: raise HTTPException(409, "Already given")
     _put(db, "kudos", lid, {"reactions": [*given["reactions"], rid][-1000:]})
     if gone: db.commit(); return {"ok": True}
-    tot = _kv(db, "kudosu", r.member_id, {"points": 0}); _put(db, "kudosu", r.member_id, {"points": tot["points"] + 1})
+    tot = _locked_kv(db, "kudosu", r.member_id, {"points": 0}); _put(db, "kudosu", r.member_id, {"points": tot["points"] + 1})
     _notice(db, r.member_id, "Your feedback helped", f"{u.name or u.handle} gave you kudos for your note on “{l.title}”", lid)
     db.commit(); return {"points": tot["points"] + 1} if not r.anonymous else {"ok": True}   # a person's total would tell who it is
 
@@ -400,6 +401,7 @@ def languages(lid: str, lang: str = Query("", max_length=8), u: M.User = Depends
 
 # ================= part 3 (PRD-025 gift access, PRD-053 thumbnail test) =================
 #   POST /loops/{id}/gift {handle, hours: 24|72|168}   owner; OFFERS temporary access (7 days to answer). Nobody is put into a Loop:
+#   GET  /me/loop-offers                          the offers waiting for me
 #   POST /loops/{id}/gift/accept · /gift/decline       the person offered it; from accepting on the hours count, and they end by themselves
 #   POST /loops/{id}/thumbnails {urls: [2–3 own /media images]}   owner; replaces the current test
 #   POST /loops/{id}/thumbnails/vote {index}           a member, once per test
@@ -410,6 +412,18 @@ def _offers(db, lid, lock: bool = False) -> list: return [o for o in (_locked_kv
 def my_offers(db, uid: str) -> list[dict]:
     """For one's own export."""
     return [{"loop": k.key[6:], "hours": o.get("hours"), "at": o.get("at"), "declined": bool(o.get("no"))} for k in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("gifts:%"))) for o in ((k.value or {}).get("items") or []) if isinstance(o, dict) and o.get("uid") == uid] + [{"loop": k.key[8:], "supporter": True, "until": k.value[uid]} for k in db.scalars(select(M.KV).where(M.KV.ns == "creator", M.KV.key.like("loopinv:%"))) if isinstance(k.value, dict) and uid in k.value]
+
+@router.get("/me/loop-offers")
+def offers_for_me(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Offers waiting for my answer: the person offered one isn't in the Loop yet, so they can't open it to answer."""
+    from sqlalchemy import String, cast
+    _gate(db, u); out = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("gifts:%"), cast(M.KV.value, String).contains(u.id, autoescape=True))):
+        o = next((o for o in (r.value or {}).get("items") or [] if isinstance(o, dict) and o.get("uid") == u.id and not o.get("no") and o.get("at", 0) > M.now_ms() - OFFER_MS), None)
+        l = db.get(M.Loop, r.key[6:]) if o else None
+        if not l or why_not_join(db, l, u) not in (None, "full"): continue
+        x = db.get(M.User, l.owner_id); out.append({"id": l.id, "title": l.title, "hours": o["hours"], "from": {"handle": x.handle, "name": x.name}})
+    return {"items": out}
 
 @router.post("/loops/{lid}/gift")
 def gift(lid: str, b: dict = Body(...), u: M.User = Depends(write_limit("friend_request")), db: Session = Depends(get_db)):
@@ -453,7 +467,7 @@ def thumb_test(lid: str, b: dict = Body(...), u: M.User = Depends(current_user),
 
 @router.post("/loops/{lid}/thumbnails/vote")
 def thumb_vote(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _member(db, u, lid); t = _kv(db, "thumb", lid, None)
+    lock_loop(db, _member(db, u, lid)); t = _locked_kv(db, "thumb", lid, None)
     if not t: raise HTTPException(404, "No thumbnail test")
     i = b.get("index")
     if not isinstance(i, int) or not 0 <= i < len(t["urls"]): raise HTTPException(400, "Pick one of the options")
