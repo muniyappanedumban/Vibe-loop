@@ -14,7 +14,9 @@ import { loopScore } from '../lib/score';
 import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
-import { online, call } from '../lib/api';
+import { online, call, useSession } from '../lib/api';
+import { mayCashOut } from '../lib/askPerson';
+import { thisPhone } from '../lib/thisPhone';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
 import { RELEASE_AS, RELEASE_SAYS, releasedAs } from '../lib/release';
@@ -100,7 +102,7 @@ export function Earnings({ navigation }: any) {
       <KycStatusCard navigation={navigation} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bal}>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>{$t("app.screens.Payouts.available_balance", "Available balance")}</Text>
-        {st.txns[0]?.kind === 'tip' && Date.now() - st.txns[0].at < 120000 ? <Drop motionKey="glow.tip_received"><Text style={{ color: '#fff', fontWeight: '800' }}>🪙 Props just arrived</Text></Drop> : null}
+        {st.txns[0]?.kind === 'tip' && Date.now() - st.txns[0].at < 120000 ? <Drop motionKey="glow.tip_received"><Text style={{ color: '#fff', fontWeight: '800' }}>Props just arrived</Text></Drop> : null}
         <FlipIn motionKey="glow.earnings"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text></FlipIn>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{$t("app.screens.Payouts.gross", "Gross")} {money(gross)} · platform fee {money(fees)} ({Math.round(PLATFORM_FEE * 100)}%)</Text>
         <Svg width="100%" height={70} viewBox="0 0 280 70" style={{ marginTop: 12 }}>
@@ -156,12 +158,14 @@ export function Payout({ navigation }: any) {
         </Card>
         <View style={{ marginTop: S.xl }}>
           <SignButton title={$t("app.screens.Payouts.hold_to_sign_request", "Hold to sign request")} disabled={n <= 0 || (live && (!srv || !srv.canRequestPayout || n > bal || n < minPayout))} onSigned={async () => {
+            const who = useSession.getState().activeId; const may = await mayCashOut(thisPhone, st.settings.biometric !== false); if (!may.ok) return show(may.say!, 'err');
+            if (useSession.getState().activeId !== who) return show('The account was changed. Nothing was sent.', 'err');
             if (online()) { try { await payoutOnline(n); show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } catch (e: any) { show(e.message, 'err'); } return; }
             const tok = st.issueToken('payout', `payout:${n}`); const r = st.requestPayout(n, tok.id);
             if (r.ok) { show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } else show(r.reason!, 'err');
           }} />
         </View>
-        <NotReady feature="Bank transfer" why="The payment rail isn't connected, so approved payouts won't move money yet." />
+        <NotReady feature="Bank transfer" why="The payment rail isn't connected, so approved payouts won't move money yet." featureKey="payouts" />
       </Screen>
       {toast}
     </View>

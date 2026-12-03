@@ -27,7 +27,7 @@ export function LinkCard({ p }: { p: any }) {
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 14 }}>
         <Icon name="link" size={22} color={C.violet} />
         <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.domain}</Text><Text style={T.small} numberOfLines={1}>{l.url}</Text></View>
-        <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.PostKinds.opens_outside", "Opens outside ↗")}</Text>
+        <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.PostKinds.opens_outside", "Opens outside")}</Text>
       </Pressable>
     </View>
   );

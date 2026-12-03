@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { block, restrict } from '../lib/blocked';   // R114 port (hood-revoke): the wanted state is sent; shown only after the server's yes
 import { chatbotOn } from '../lib/saathi';
 import { date } from '../lib/locale';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -126,7 +127,7 @@ export function SpeakUp({ route, navigation }: any) {
   const loadMine = () => { if (!online()) return; setMineSt(x => ({ ...x, loading: true, err: null })); call<any[]>('GET', '/speakup/mine').then(r => { setMine(r); setMineSt({ loading: false, err: null, done: true }); }).catch((e: any) => setMineSt({ loading: false, err: e?.message || 'Could not load your tickets', done: false })); };
   useEffect(() => { if (tab === 'mine') loadMine(); }, [tab]);
   return (
-    <View style={{ flex: 1 }}><Screen>{sent ? <Fx on={moSent} kind="rise" trigger={sent} style={{ position: 'absolute', right: 24, top: 90, zIndex: 9 }}><Text style={{ fontSize: 30 }} accessibilityElementsHidden importantForAccessibility="no">✉️</Text></Fx> : null}
+    <View style={{ flex: 1 }}><Screen>{sent ? <Fx on={moSent} kind="rise" trigger={sent} style={{ position: 'absolute', right: 24, top: 90, zIndex: 9 }}><View accessibilityElementsHidden importantForAccessibility="no"><Icon name="send" size={30} color={C.violet} /></View></Fx> : null}
       <Header title={$t("app.screens.Hub.speak_up", "Speak Up")} sub={$t("app.screens.Hub.reports_are_private_a_person_on_our_team", "Reports are private. A person on our team reviews them.")} />
       <AvailabilityBadge />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label={$t("app.screens.Hub.new_report", "New report")} active={tab === 'new'} onPress={() => setTab('new')} /><Chip label={$t("app.screens.Hub.my_tickets", "My tickets")} active={tab === 'mine'} onPress={() => setTab('mine')} /></View>
@@ -153,7 +154,11 @@ export function SpeakUp({ route, navigation }: any) {
 }
 
 /** Public creator profile — the missing "other people's profile" screen. Vouches, Props, Stash, follow, message. */
-export function CreatorProfile({ navigation, route }: any) {
+export function CreatorProfile(props: any) {
+  const gone = useSocial(s => s.blocked.includes(props.route?.params?.id));
+  return gone ? <Screen><Header title="Profile" /><Card><Text style={T.small}>You blocked this account. You can undo it in Muted &amp; blocked.</Text></Card></Screen> : <CreatorProfileShown {...props} />;
+}
+function CreatorProfileShown({ navigation, route }: any) {
   const id = route?.params?.id; const so = useSocial(); const c0 = creator(id); const f = useConfig(s => s.cfg.features);
   const [v, setV] = useState<any>({ avg: null, count: 0, items: [] }); const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const load = () => call<any>('GET', `/users/${id}/vouches`).then(setV).catch((e: any) => show(e?.message || 'Could not load vouches', 'err'));
@@ -186,13 +191,13 @@ export function CreatorProfile({ navigation, route }: any) {
         top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label={$t("app.screens.Hub.back", "Back")} onPress={() => navigation.goBack()} /><IconBtn dark name="more" label={$t("app.screens.Hub.more_options", "More options")} onPress={() => setMore(m => !m)} /></View>} />
       <View style={{ paddingHorizontal: 20 }}>
       {more ? <Card style={{ marginTop: S.md }}>
-        <Row icon="eye" title={restricted ? 'Unrestrict' : 'Restrict'} sub={restricted ? 'Their comments show to everyone again' : "Their comments only show to them; they aren't told"} onPress={() => call<any>('POST', `/edges/restrict/${id}`).then(r => { setRestricted(!!r.on); setMore(false); show(r.on ? 'Restricted' : 'Unrestricted'); }).catch(e => show(e.message, 'err'))} />
-        <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); call<any>('POST', `/edges/block/${id}`).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
+        <Row icon="eye" title={restricted ? 'Unrestrict' : 'Restrict'} sub={restricted ? 'Their comments show to everyone again' : "Their comments only show to them; they aren't told"} onPress={() => { const want = !restricted; restrict(id, want).then(() => { setRestricted(want); setMore(false); show(want ? 'Restricted' : 'Unrestricted'); }).catch(e => show(e.message, 'err')); }} />
+        <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); block(id, true).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry (EM-13-112)")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md }}>{shown.bio}</Text> : null}
-      {(srv?.user?.links ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{(srv!.user.links as string[]).filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: C.violet, fontWeight: '700' }} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>🔗 {l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
+      {(srv?.user?.links ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{(srv!.user.links as string[]).filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: C.violet, fontWeight: '700' }} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>{l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.vouched", "Vouched")} {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Pop motionKey="glow.follow_button" trigger={fl} style={{ flex: 1 }}><Btn small title={following ? `✓ ${fl}` : fl} kind={following ? 'ghost' : 'prism'} onPress={() => so.follow(id)} /></Pop>
@@ -216,7 +221,7 @@ export function CreatorProfile({ navigation, route }: any) {
       </ScrollView> : null}
       <CollapsibleSection screen="CreatorProfile" id="drops" index={0} title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>{$t("app.screens.Hub.this_profile_is_private_follow_to_see_th", "This profile is private — follow to see their Drops.")}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><Text accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}>📌</Text></Drop> : null}<Pressable style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </CollapsibleSection>
       <ShopShelf creatorId={id} navigation={navigation} />
       {online() && !srv?.locked ? <MembersJoinCard creatorId={id} show={show} /> : null}
@@ -255,8 +260,8 @@ export function ProductView({ navigation, route }: any) {
       {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title={$t("app.screens.Hub.open_your_file", "Open your file")} icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
         : <>{p.price.amount > 0 ? <RefundRule creatorId={p.creatorId} /> : null}<Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', { productId: p.id }, show); }} /></Pop></>}
       {p.kind === 'physical' && typeof p.stock === 'number' && p.stock > 0 && p.stock <= 5 ? <Mo motionKey="glow.r72_kiosk_shop_paid_files_stock_low_pulse" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Hub.only_n_left", "Only {n} left").replace('{n}', String(p.stock))}</Text></Mo> : null}
-      {p.locked ? <Text style={[T.small, { marginTop: 6 }]}>🔒 The file unlocks after your payment is confirmed.</Text> : null}
-      {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel={$t("app.screens.Hub.unlocked", "Unlocked")}>🔓 Unlocked — it's yours</Text></Stamp> : null}
+      {p.locked ? <Text style={[T.small, { marginTop: 6 }]}>The file unlocks after your payment is confirmed.</Text> : null}
+      {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel={$t("app.screens.Hub.unlocked", "Unlocked")}>Unlocked — it's yours</Text></Stamp> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}★` : ''}`}>
         {revErr ? <LoadState err={revErr} onRetry={load} /> : null}
         {r.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text></Card>)}
@@ -283,7 +288,7 @@ export function AvailabilityBadge({ department }: { department?: string }) {
   const on = a.status === 'available';
   return (
     <Card style={{ marginBottom: 12, borderColor: on ? C.mint : C.line }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moHours} kind="sway"><Text accessibilityElementsHidden importantForAccessibility="no">🕒</Text></Fx><Text style={[T.h3, { color: C.ink }]}>{on ? '● ' : '○ '}{AVAIL_TEXT[a.status] ?? a.status}</Text></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moHours} kind="sway"><View accessibilityElementsHidden importantForAccessibility="no"><Icon name="clock" size={18} color={C.ink} /></View></Fx><Text style={[T.h3, { color: C.ink }]}>{on ? '● ' : '○ '}{AVAIL_TEXT[a.status] ?? a.status}</Text></View>
       <Text style={T.small}>{[a.opens && a.closes ? `Hours ${a.opens}–${a.closes} IST` : '', a.nextOpen && !on ? `Opens ${typeof a.nextOpen === 'number' ? new Date(a.nextOpen).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : a.nextOpen}` : '', a.estimatedResponseHours ? `Usual reply within ${a.estimatedResponseHours} h` : '', a.message ?? ''].filter(Boolean).join(' · ') || 'You can leave a ticket any time — we reply in order.'}</Text>
     </Card>
   );
@@ -349,7 +354,7 @@ export function HelpArticle({ navigation, route }: any) {
           {(a.steps ?? []).map((st: any, i: number) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{i + 1}. {typeof st === 'string' ? st : st.text}</Text>)}</Card>
         {(a.actions ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{a.actions.map((x: any) => <Btn key={x.route} small title={x.label} onPress={() => { try { navigation.navigate(x.route); } catch {} }} />)}</View> : null}
         <Card style={{ marginBottom: 12 }}><Text style={T.h3}>{$t("app.screens.Hub.was_this_helpful", "Was this helpful?")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="👍 Yes" active={voted === true} onPress={() => vote(true)} /><Chip label="👎 No" active={voted === false} onPress={() => vote(false)} /></View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="Yes" icon="check" active={voted === true} onPress={() => vote(true)} /><Chip label="No" icon="close" active={voted === false} onPress={() => vote(false)} /></View>
           {voted === false ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.Hub.contact_support", "Contact support")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('ContactSupport')} /> : null}</Card>
         {nextG ? <Card style={{ marginBottom: 12 }} onPress={() => navigation.replace('HelpArticle', { slug: nextG.slug, module: guideMod })}><Text style={T.tiny}>{$t("app.screens.Hub.read_next", "READ NEXT")}</Text><Text style={T.h3}>{nextG.title}</Text>{nextG.minutes ? <Text style={T.small}>{nextG.minutes} {$t("app.screens.Hub.min", "min")}</Text> : null}</Card> : null}
         {(a.related ?? []).length ? <CollapsibleSection screen="HelpArticle" id="related" index={0} title={$t("app.screens.Hub.related", "Related")}><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></CollapsibleSection> : null}

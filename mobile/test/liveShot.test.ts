@@ -33,7 +33,7 @@ test('the screen hears every change', () => { const seen: any[] = []; const l = 
 // Static checks: the screens use it (not render tests).
 const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 test('Live Lens sends only what startSend returned and sets no photo by itself', () => {
-  const src = read('../src/chat/screens/Parity.tsx'); const body = src.slice(src.indexOf('export function LiveCamera')).split(/\nexport /)[0];
+  const src = read('../src/chat/screens/Parity.tsx'); const body = src.slice(src.indexOf('function LiveCameraScreen')).split(/\nexport /)[0];
   assert.equal(/setShot|setMagicUrl|setBusy/.test(body), false);
   const send = body.slice(body.indexOf('const send ='), body.indexOf('return (\n'));
   assert.match(send, /const on = live\.startSend\(cam\.shot\); if \(!on\) return;/);

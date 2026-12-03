@@ -2,7 +2,8 @@
 // Interests (GET/PUT /me/interests), Stream dial (GET/PUT /me/feed-dial), hidden posts / people / topics with undo
 // (GET /me/not-interested, DELETE /me/not-interested/{reason}/{target}) and search history (GET/DELETE /me/search-history).
 import { t as $t } from '../lib/config';
-import React, { useEffect, useState } from 'react';
+import { saver } from '../lib/saver';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, Toggle, Field, LoadError, useToast } from '../components/UI';
@@ -28,15 +29,18 @@ export function FeedPrefs({ navigation }: any) {
       .catch(e => setErr(e.message));
   };
   useEffect(load, [mod]);
-  const saveDial = (n: Dial) => { setDial(n); call('PUT', '/me/feed-dial', n).catch(e => show(e.message, 'err')); };
+  const no = (e: any) => show(e.message, 'err');
+  const keepDial = useRef(saver<Dial>({ set: setDial, load: () => call('GET', '/me/feed-dial'), fail: no })).current; const keepMine = useRef(saver<string[]>({ set: setMine, load: () => call<any>('GET', '/me/interests').then(i => i.interests ?? i ?? []), fail: no })).current;
+  const keepPz = useRef(saver<{ activity: boolean; crossModule: boolean }>({ set: setPz, load: () => call('GET', '/me/personalization'), fail: no })).current;
+  const saveDial = (n: Dial) => keepDial(() => call<Dial>('PUT', '/me/feed-dial', n));
   const toggleInterest = (x: string) => {
     const n = mine.includes(x) ? mine.filter(y => y !== x) : mine.length >= 10 ? mine : [...mine, x];
-    setMine(n); call('PUT', '/me/interests', { interests: n }).catch(e => show(e.message, 'err'));
+    keepMine(() => call<any>('PUT', '/me/interests', { interests: n }).then(r => r.interests));
   };
   const undo = (p: Pref) => call('DELETE', `/me/content-prefs/${p.id}`).then(() => { setPrefs(x => x && { ...x, items: x.items.filter(y => y.id !== p.id) }); show('Undone'); }).catch(e => show(e.message, 'err'));
   const reset = (kind: Pref['kind']) => call('DELETE', `/me/content-prefs?module=${mod}&kind=${kind}`).then(() => { setPrefs(x => x && { ...x, items: x.items.filter(y => y.kind !== kind) }); show('Reset'); }).catch(e => show(e.message, 'err'));
   const muteWord = () => { const t = kw.trim(); if (!t) return; call<Pref>('POST', '/me/content-prefs', { module: mod, kind: 'mute', targetType: 'keyword', target: t, duration: dur }).then(r => { setKw(''); setPrefs(x => x && { ...x, items: [r, ...x.items] }); show('Muted'); }).catch(e => show(e.message, 'err')); };
-  const savePz = (n: { activity: boolean; crossModule: boolean }) => { setPz(n); call('PUT', '/me/personalization', n).catch(e => show(e.message, 'err')); };
+  const savePz = (n: { activity: boolean; crossModule: boolean }) => keepPz(() => call('PUT', '/me/personalization', n));
   const clearHist = () => call('DELETE', `/me/search-history?module=${mod}`).then(() => { setHist([]); show('Search history cleared'); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>

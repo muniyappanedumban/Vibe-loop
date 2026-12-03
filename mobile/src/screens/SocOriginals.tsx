@@ -23,7 +23,7 @@ export function Cheers({ route }: any) {
       <Btn title={$t("app.screens.SocOriginals.send_cheer", "Send cheer")} disabled={t.trim().length < 3} onPress={send} style={{ marginTop: 8 }} />
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.SocOriginals.cheers_are_anonymous_to_the_person_but_v", "Cheers are anonymous to the person, but VibeLoop can see who sent one if it's reported.")}</Text></Card>
     : err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <>
-      <Card style={{ marginBottom: 10 }}><Row icon="heart" title={$t("app.screens.SocOriginals.receive_cheers", "Receive cheers")} right={<Toggle value={d.on} onChange={v => call('PUT', '/me/cheers', { on: v }).then(load)} label={$t("app.screens.SocOriginals.receive_cheers", "Receive cheers")} />} /></Card>
+      <Card style={{ marginBottom: 10 }}><Row icon="heart" title={$t("app.screens.SocOriginals.receive_cheers", "Receive cheers")} right={<Toggle value={d.on} onChange={v => call('PUT', '/me/cheers', { on: v }).catch(e => show(off(e), 'err')).then(load)} label={$t("app.screens.SocOriginals.receive_cheers", "Receive cheers")} />} /></Card>
       {d.items.length ? d.items.map(c => <Card key={c.id} style={{ marginBottom: 8 }}><Text style={T.body}>{c.text}</Text>
         <Btn small kind="ghost" title={$t("app.screens.SocOriginals.report", "Report")} onPress={() => report(c.id)} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></Card>) : <Text style={T.small}>{$t("app.screens.SocOriginals.no_cheers_yet", "No cheers yet.")}</Text>}
     </> : null}
@@ -36,7 +36,7 @@ export function First100({ route }: any) {
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.SocOriginals.first_100_club", "First 100 Club")} sub={$t("app.screens.SocOriginals.the_earliest_supporters_in_the_order_the", "The earliest supporters, in the order they followed")} />
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <Card>
-      {d.youreIn ? <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.SocOriginals.you_re_in_this_club", "You're in this club 🏆")}</Text> : null}
+      {d.youreIn ? <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.SocOriginals.you_re_in_this_club", "You're in this club")}</Text> : null}
       {d.members.length ? d.members.map((m: any, i: number) => <Row key={m.handle} icon="trophy" title={`${i + 1}. ${m.name}`} sub={m.handle} />) : <Text style={T.small}>{$t("app.screens.SocOriginals.no_followers_yet", "No followers yet.")}</Text>}
     </Card> : null}
   </Screen></View>);

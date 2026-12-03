@@ -1,3 +1,4 @@
+import { shown } from '../lib/gone';
 import { t as $t } from '../lib/config';
 import { useConfig } from '../lib/config';
 import { normSearch, isSaved } from '../lib/savedSearches';
@@ -64,12 +65,12 @@ export function Search({ navigation, route }: any) {
   const saveQ = () => { if (online() && k) call('GET', `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };
   const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(loadHist).catch(() => {});
   const r = useMemo(() => k ? {
-    creators: srv ? (srv.people.length ? srv.people : (v2?.people ?? []).map((p: any) => ({ ...p, city: '', followers: 0, bio: '' }))) : st.creators.filter(c => (c.name + c.handle + c.city + c.bio).toLowerCase().includes(k)),
-    posts: srv ? srv.posts : st.posts.filter(p => (p.text + p.mood + p.interest + (p.place ?? '')).toLowerCase().includes(k)),
+    creators: srv ? (srv.people.length ? srv.people : (v2?.people ?? []).map((p: any) => ({ ...p, city: '', followers: 0, bio: '' }))).filter((p: any) => !st.blocked.includes(p.id)) : st.creators.filter(c => (c.name + c.handle + c.city + c.bio).toLowerCase().includes(k)),
+    posts: srv ? shown(st.blocked, srv.posts) : st.posts.filter(p => (p.text + p.mood + p.interest + (p.place ?? '')).toLowerCase().includes(k)),
     tribes: st.tribes.filter(t => (t.name + t.kind + t.desc).toLowerCase().includes(k)),
     msgs: st.chats.flatMap(c => c.msgs.filter(m => m.text.toLowerCase().includes(k)).map(m => ({ c, m }))),
     moji: VIBEMOJI.filter(m => (m.name + m.category).toLowerCase().includes(k)).slice(0, 12),
-  } : null, [k, st.posts, st.chats, srv, v2]);
+  } : null, [k, st.posts, st.chats, st.blocked, srv, v2]);
   const count = (r ? Object.values(r).reduce((a, x) => a + x.length, 0) : 0) + (v2?.tags?.length ?? 0) + (v2?.hoods?.length ?? 0) + (v2?.loops?.length ?? 0);
   return (
     <Screen>
@@ -87,10 +88,10 @@ export function Search({ navigation, route }: any) {
       </Section> : null}
       {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={k}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
       {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Mo key={t} motionKey="glow.r72_discover_search_search_tabs_underline" trigger={tabHits[t] ?? 0}><Chip label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => { setTy(t); setTabHits(h => ({ ...h, [t]: (h[t] ?? 0) + 1 })); }} /></Mo>)}</View> : null}
-      {k && v3?.restricted ? <Shake motionKey="glow.no_results" trigger={k}><Card style={{ marginTop: 10 }}><Text style={T.small}>🔍 No results for this search.</Text></Card></Shake> : null}
-      {k && v3?.results?.length ? <Section title={$t("app.screens.Connect.best_matches", "Best matches")}>{v3.results.map((x: any, ri: number) => <Rise motionKey="glow.search_results" index={ri} key={x.type + x.id}><Row icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => { if (v3.clickToken) call('POST', '/search/click', { token: v3.clickToken, pos: ri }).catch(() => {}); openV3(x); }} /></Rise>)}</Section> : null}
+      {k && v3?.restricted ? <Shake motionKey="glow.no_results" trigger={k}><Card style={{ marginTop: 10 }}><Text style={T.small}>No results for this search.</Text></Card></Shake> : null}
+      {k && v3?.results?.length ? <Section title={$t("app.screens.Connect.best_matches", "Best matches")}>{shown(st.blocked, v3.results).map((x: any, ri: number) => <Rise motionKey="glow.search_results" index={ri} key={x.type + x.id}><Row icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => { if (v3.clickToken) call('POST', '/search/click', { token: v3.clickToken, pos: ri }).catch(() => {}); openV3(x); }} /></Rise>)}</Section> : null}
       {k && v3?.expandedWith?.length ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Connect.also_searched", "Also searched:")} {v3.expandedWith.join(', ')}</Text> : null}
-      {k && v3?.related?.length ? <Section title={$t("app.screens.Connect.related", "Related")}>{v3.related.map((x: any) => <Row key={'r' + x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
+      {k && v3?.related?.length ? <Section title={$t("app.screens.Connect.related", "Related")}>{shown(st.blocked, v3.related).map((x: any) => <Row key={'r' + x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
       {!v3 && v2?.tags?.length ? <Section title={$t("app.screens.Connect.hashtags", "Hashtags")}>{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(); }} />)}</Section> : null}
       {!v3 && v2?.hoods?.length ? <Section title={$t("app.screens.Connect.hoods", "Hoods")}>{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open Hood' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
       {!v3 && v2?.loops?.length ? <Section title={$t("app.screens.Connect.loops", "Loops")}>{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}

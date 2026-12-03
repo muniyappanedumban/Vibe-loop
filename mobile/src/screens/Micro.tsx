@@ -1,3 +1,4 @@
+import { shown } from '../lib/gone';
 import { mentionQuery, applyMention } from '../lib/mentions';
 import { threadFolded, countReplies } from '../lib/commentThreads';
 import { t as $t } from '../lib/config';
@@ -32,7 +33,7 @@ type Cm = { creatorHeart?: boolean; id: string; by: any; user?: any; text: strin
 type Sort = 'old' | 'new' | 'top';
 // Comments v2 — threads (one level), reply, edit, author pin, sort Top / Newest / Oldest.
 export function Comments({ route }: any) {
-  const pid = route?.params?.id; const [items, setItems] = useState<Cm[]>([]); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
+  const pid = route?.params?.id; const [all, setItems] = useState<Cm[]>([]); const blocked = useSocial(x => x.blocked); const items = shown(blocked, all); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
   const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
   const heartOn = useConfig(c => (c.cfg.features as any).creatorHeart === true); const postBy = useSocial(s => s.posts.find(p => p.id === pid)?.by);   // R72 creator heart (vibeloop8 1df194dd3, OFF)

@@ -2,7 +2,9 @@
 // Every screen talks to /addons/b17/* — the server enforces each switch (addons.hush.*), membership, friendship and every rule.
 import { t as $t } from '../../lib/config';
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
+import { Icon } from '../../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, Section, Row, useToast } from '../../components/UI';
 import { call, ApiError } from '../../lib/api';
@@ -100,7 +102,7 @@ export function SilentCheck() {
 
 // ---------------- Shared Notes Pad ----------------
 type Pad = { convId: string; text: string; version: number; editedBy: U; editedAt: number | null; maxChars: number };
-export function SharedNotesPad({ route }: any) {
+function SharedNotesPadScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [pad, setPad] = useState<Pad | null>(null); const [err, setErr] = useState<string | null>(null);
   const [draft, setDraft] = useState(''); const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const [conflict, setConflict] = useState(false);
@@ -134,18 +136,19 @@ export function SharedNotesPad({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const SharedNotesPad = withVault('SharedNotesPad', SharedNotesPadScreen);
 
 // ---------------- Group Anniversary ----------------
 type Anniv = { convId: string; title: string; muted: boolean; createdAt: number; createdOn: string; years: number; days: number; isToday: boolean; next: string; nextYears: number; inDays: number;
   stats: { messages: number; messagesLastYear: number; members: number; topSenders: { user: U; messages: number }[] } };
-export function GroupAnniversary({ route }: any) {
+function GroupAnniversaryScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Anniv>(cid ? `/addons/b17/convs/${cid}/anniversary` : null, true); const { busy, act } = useAct(reload, show);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B17.group_anniversary", "Group Anniversary")} sub={$t("app.screens.extras.B17.how_long_this_group_has_been_together", "How long this group has been together")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
-        <Text style={{ fontSize: 56 }}>{d.isToday ? '🎉' : '🗓️'}</Text>
+        <Icon name={d.isToday ? 'gift' : 'calendar'} size={56} color={C.violet} />
         <Text style={T.h2}>{d.isToday ? `${d.title} turns ${d.years} today!` : d.years ? `${d.years} year${d.years === 1 ? '' : 's'} together` : `${d.days} day${d.days === 1 ? '' : 's'} together`}</Text>
         <Text style={T.small}>{$t("app.screens.extras.B17.started", "Started")} {new Date(d.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         {!d.isToday ? <View style={{ marginTop: 8 }}><Tag label={d.inDays === 1 ? 'TOMORROW' : `${d.nextYears}${d.nextYears === 1 ? 'ST' : d.nextYears === 2 ? 'ND' : d.nextYears === 3 ? 'RD' : 'TH'} IN ${d.inDays} DAYS`} /></View> : null}
@@ -169,11 +172,12 @@ export function GroupAnniversary({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const GroupAnniversary = withVault('GroupAnniversary', GroupAnniversaryScreen);
 
 // ---------------- Poll of Plans ----------------
 type Slot = { i: number; startsAt: number; count: number; who: U[] };
 type Poll = { id: string; title: string; place: string; createdBy: U; mine: boolean; closed: boolean; finalSlot: number | null; best: number | null; responded: number; at: number; myTicks: number[]; slots: Slot[] };
-export function PollOfPlans({ route }: any) {
+function PollOfPlansScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Poll[]>(cid ? `/addons/b17/convs/${cid}/plan-polls` : null, true); const { busy, act } = useAct(reload, show);
   const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [slots, setSlots] = useState(['', '']);
@@ -201,7 +205,7 @@ export function PollOfPlans({ route }: any) {
         return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }} aria-checked={mine}
           style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: final || best ? 2 : 1, borderColor: final ? C.money : best ? C.violet : C.line, opacity: p.closed && !final ? 0.5 : 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? '☑ ' : '☐ '}{when(s.startsAt)}</Text>
+            <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? '✓ ' : '☐ '}{when(s.startsAt)}</Text>
             {best ? <Tag label={$t("app.screens.extras.B17.best", "BEST")} /> : null}{final ? <Tag label={$t("app.screens.extras.B17.chosen", "CHOSEN")} color="#0D795C" /> : null}
             <Text style={[T.small, { marginLeft: 8 }]}>{s.count}</Text>
           </View>
@@ -215,6 +219,7 @@ export function PollOfPlans({ route }: any) {
     {d && !d.length ? <Empty text="No polls yet. Suggest a few times above." /> : null}
   </Screen>{toast}</View>;
 }
+export const PollOfPlans = withVault('PollOfPlans', PollOfPlansScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { SilentCheck, SharedNotesPad, GroupAnniversary, PollOfPlans };
 export const ENTRIES: AddonEntry[] = [

@@ -2,6 +2,7 @@
 import { t as $t } from '../../lib/config';
 import { openLinkSafely } from '../../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
 import { useFeature } from '../../lib/config';
@@ -15,7 +16,7 @@ import { absUrl, useMediaViewer } from '../media';
 type Kind = 'media' | 'files' | 'links';
 const size = (b?: number) => (!b ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-export function ChatMedia({ route, navigation }: any) {
+function ChatMediaScreen({ route, navigation }: any) {
   const repostOn = useFeature('hushToGlow');  // #368 owner's own Hush media → Glow (explicit, never automatic)
   const id: string = route?.params?.id; const title: string = route?.params?.title ?? 'Chat';
   const [kind, setKind] = useState<Kind>('media'); const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
@@ -49,6 +50,7 @@ export function ChatMedia({ route, navigation }: any) {
     </CScreen>{viewer}</View>
   );
 }
+export const ChatMedia = withVault('ChatMedia', ChatMediaScreen);
 
 /** #368: your OWN photo/video from Hush becomes a public Glow Drop only when you confirm. Others' media can't be picked here
  *  (and the server refuses to make anyone else's chat file public). Snaps are never offered. */

@@ -8,14 +8,16 @@ import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../chat/bubblemoji';
 import { VibeMoji } from './VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { C } from '../theme/tokens';
+import { useCovered } from './VaultGate';
 
 export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 'bubble'; open: boolean; onClose: () => void; onPick: (id: number) => void }) {
+  const covered = useCovered();
   const [q, setQ] = useState(''); const [cat, setCat] = useState('All');
   const sectionsOn = useConfig(x => (x.cfg.features as any).emojiSections === true);   // R90 emoji library sections (OFF by default)
   const cats = kind === 'vibe' ? VIBEMOJI_CATEGORIES : BUBBLE_CATEGORIES;
   const list = useMemo(() => inSection<{ id: number; name: string; category: string }>(kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI, sectionsOn ? cat : 'All', q), [kind, q, cat, sectionsOn]);
   return (
-    <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <MoModal visible={open && !covered} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.ReactionSheet.close_reactions", "Close reactions")} />
       <View style={s.sheet}>
         <View style={s.grab} />

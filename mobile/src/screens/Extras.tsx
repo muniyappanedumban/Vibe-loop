@@ -1,6 +1,7 @@
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
 import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
+import { block, restrict } from '../lib/blocked';   // R114 port: wanted state, after the server's yes
 import { TabEditor } from '../components/TabEditor';
 import { visibleSections } from '../lib/creatorGrowth';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -14,6 +15,7 @@ import { MadeBy } from '../components/MadeBy';
 import { SettingsFinder, SettingsSearchToggle } from './SettingsFinder';
 import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
+import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -116,6 +118,15 @@ export function Trust({ navigation }: any) {
   const live = online(); const account = useSession(x => x.activeId); const [priv, setPrivState] = useState<boolean | null | undefined>(); const asked = useRef(0);
   const load = () => { const n = ++asked.current; if (online()) readPrivate(privateDeps).then(v => { if (n === asked.current) setPrivState(v); }); };
   useEffect(() => { setPrivState(undefined); load(); }, [account, live]);
+  /** Moves only after the server's answer; a block asks twice (it takes them off every page). */
+  const going = useRef<string | null>(null); const [edging, setEdging] = useState<string | null>(null); const [sure, setSure] = useState<string | null>(null);
+  const edge = async (kind: 'block' | 'restrict', c: { id: string; name: string }) => {
+    const k = `${kind} ${c.id}`; if (going.current) return; const want = !(kind === 'block' ? st.blocked : st.restricted).includes(c.id);
+    if (kind === 'block' && want && sure !== c.id) return setSure(c.id);
+    going.current = k; setEdging(k); setSure(null);
+    try { await (kind === 'block' ? block : restrict)(c.id, want); show(kind === 'block' ? (want ? `${c.name} is blocked. Undo in Muted & blocked` : `${c.name} is unblocked`) : want ? `${c.name} is restricted` : `${c.name} isn’t restricted any more`); }
+    catch (e: any) { show(e?.message || 'That did not work. Nothing was changed as far as we know.', 'err'); } finally { going.current = null; setEdging(null); }
+  };
   const setPriv = (v: boolean) => {
     if (!online()) return st.setPrivacy('privateAccount', v);
     const n = ++asked.current; savePrivate(privateDeps, v).then(r => { if (n === asked.current && r !== null) setPrivState(r); }).catch(e => show(e.message));
@@ -142,8 +153,8 @@ export function Trust({ navigation }: any) {
           {st.creators.slice(0, 4).map(c => (
             <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
               <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', gap: 6 }}>
-                <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => st.restrict(c.id)} />
-                <Chip label={st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id)} onPress={() => st.block(c.id)} />
+                <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => edge('restrict', c)} />
+                <Chip label={edging === `block ${c.id}` ? 'Blocking…' : sure === c.id ? 'Tap again to block' : st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id) || sure === c.id} onPress={() => edge('block', c)} />
               </View>} />
             </Card>))}
         </CollapsibleSection>
@@ -349,7 +360,7 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? `Signed in · ${ss.email || ss.accounts.find(a => a.id === ss.activeId)?.handle || 'your account'}` : 'Offline demo mode'} sub={on ? `${ss.apiUrl} · ${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Offline demo mode'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
         <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />

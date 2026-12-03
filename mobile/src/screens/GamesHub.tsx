@@ -10,21 +10,22 @@ import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { gamesOn } from '../lib/games';
 import { tabAlias } from '../lib/tabs';
+import { mineNow, tookOne, tookRegistry } from '../lib/myGames';
 import { regModes, regRules } from '../lib/gameRegShape';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 
-type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean };
+type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?: boolean };
 /** Which screen plays a game on this phone today (only the built ones). */
 export const LOCAL_ROUTE: Record<string, string> = { badminton: 'GameBadminton', volleyball: 'GameVolleyball', tictactoe: 'GameGrid', memory: 'GameMemory', schoolquiz: 'GameQuiz', dotsboxes: 'GameDots', snakeladder: 'GameSnakes', reaction: 'GameReaction', colorsequence: 'GameColours', maze: 'GameMaze', pallanguzhi: 'GamePallanguzhi', thisorthat: 'GameThisOrThat', emojimystery: 'GameEmoji', riddles: 'GameRiddles', quizduel: 'GameDuel', gillidanda: 'GameGilli', lattu: 'GameLattu', paperplane: 'GamePlane', fivestones: 'GameFiveStones', nondi: 'GameNondi', kancha: 'GameKancha', carromtarget: 'GameCarromTarget', pocketcarrom: 'GamePocketCarrom', paperboat: 'GameBoat', ashtachamma: 'GameAshta', chowkabara: 'GameChowka', kabaddi: 'GameKabaddi', khokho: 'GameKhoKho', lagori: 'GameLagori', antakshari: 'GameAntakshari', drawguess: 'GameDraw', wordchain: 'GameWordChain', ludo: 'GameLudo', mokshapatam: 'GameSnakes', carrom: 'GameCarrom', chess: 'GameChess', cricket: 'GameCricket', football: 'GameFootball' };   // R79: Gilli-Danda (gillidanda2) and Kabaddi hidden: screens kept, no entry
 export function GamesHub({ navigation }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const [reg, setReg] = useState<Reg[] | null>(null); const [group, setGroup] = useState<Group | 'all'>('all');
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { setReg((Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden)); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
+  const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { const rows = (Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden); tookRegistry(rows); setReg(rows.map((g: Reg) => mineNow(g, useConfig.getState().cfg.features as any))); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.GamesHub.games", "Games")} /><Text style={T.small}>{$t("app.screens.GamesHub.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></Screen>;
-  const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine: r?.mine ?? v, open: r?.open } : x)))).catch(e => setErr(e?.message ?? 'Not changed'));
+  const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => { const mine = r?.mine ?? v; tookOne(g.id, mine); setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine, open: r?.open === true && mine } : x))); setErr(null); }).catch(e => setErr(e?.message ?? 'Not changed'));
   // Only what the admin allows is listed (the server's `open` already includes the person's own switch; their switch stays visible to turn back on).
-  const list = (reg ?? []).filter(g => g.open || g.mine === false).filter(g => group === 'all' || g.group === group);
+  const list = (reg ?? []).filter(g => g.open || (g.mine === false && g.admin)).filter(g => group === 'all' || g.group === group);
   return <Screen><View testID="games-hub">
     <Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} />
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}

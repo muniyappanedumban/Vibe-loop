@@ -1,9 +1,11 @@
 import { t as $t } from '../../lib/config';
+import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo } from '../../lib/motionKit';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
-import React, { useCallback, useEffect, useState } from 'react';
+import { inTurn, saver } from '../../lib/saver';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform, Share } from 'react-native';
@@ -24,27 +26,27 @@ import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
 import { SignInNeeded } from './Chats';
 
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
+import { useShown } from '../vault';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
 type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number; weekend?: { on: boolean; from: number; to: number } };
 type HushState = { settings: HushPrefs; quietHours: Quiet; storage: { uploads: number; bytes: number }; archived: number; blocked: number };
 
-/** Loads /me/hush-settings on focus; `patch` is optimistic and rolls back on error. */
+/** Loads /me/hush-settings on focus; `patch` moves when the server has said yes (lib/saver). */
 function useHush() {
   const [st, setSt] = useState<HushState | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { if (online()) call<HushState>('GET', '/me/hush-settings').then(r => { setSt(r); setErr(null); useHushPrefs.getState().set(r.settings); }).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
-  const patch = async (body: any, ok = 'Saved') => {
-    const prev = st;
-    if (st) setSt({ ...st, settings: { ...st.settings, ...Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'quietHours').map(([k, v]) => [k, typeof v === 'object' && v && !Array.isArray(v) ? { ...(st.settings as any)[k], ...v } : v])) } as HushPrefs, quietHours: body.quietHours ? { ...st.quietHours, ...body.quietHours } : st.quietHours });
-    try { const r = await call<HushState>('PATCH', '/me/hush-settings', body); setSt(r); useHushPrefs.getState().set(r.settings); show(ok); } catch (e: any) { setSt(prev); show(e.message, true); }
-  };
+  const keep = (r: HushState) => { setSt(r); useHushPrefs.getState().set(r.settings); };
+  const save = useRef(inTurn(saver<HushState>({ set: keep, load: () => call<HushState>('GET', '/me/hush-settings'), fail: () => {} }))).current;
+  const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => call<HushState>('PATCH', '/me/hush-settings', body).catch(e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
   return { st, err, patch, toast, show, reload: load };
 }
 function useProfileSave() {
   const p = useChat(s => s.profile); const { toast, show } = useCToast();
   useEffect(() => { if (!p && online()) chat.loadAll().catch(() => {}); }, [p]);
-  const save = (b: any, ok = 'Saved') => chat.saveProfile(b).then(() => show(ok)).catch(e => show(e.message, true));
+  const run = useRef(inTurn(saver<void>({ set: () => {}, load: () => chat.loadAll(), fail: () => {} }))).current;
+  const save = async (b: any, ok = 'Saved') => { let no: any = null; if (await run(() => chat.saveProfile(b).then(() => {}, e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
   return { p, save, toast, show };
 }
 const Sec = ({ t }: { t: string }) => <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>{t}</Text>;
@@ -137,7 +139,8 @@ export function HushPrivacy({ navigation }: any) {
   const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
   const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
   useEffect(() => { if (moodCircleOn && online()) call<any[]>('GET', '/me/mood-mutes').then(setMuted).catch(() => {}); }, [moodCircleOn]); const vaultOn = useFeature('hiddenVault');
-  if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} onRetry={reload} />;
+  const perr = useChat(c => c.error);
+  if (!st || !p) return <Loading err={err ?? (p ? null : perr)} title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} onRetry={() => { reload(); chat.loadAll().catch(() => {}); }} />;   // never a default in the place of what is set
   const s = st.settings;
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -175,7 +178,7 @@ export function HushBlocked() {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
-  const unblock = (x: any) => call<any>('POST', `/edges/block/${x.id}`).then(r => { if (r.on) return call('POST', `/edges/block/${x.id}`); }).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
+  const unblock = (x: any) => block(x.id, false).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={$t("app.chat.screens.HushSettings.they_can_t_message_call_or_find_you", "They can't message, call or find you")} />
@@ -292,6 +295,7 @@ export function HushChats({ navigation }: any) {
 }
 
 export function HushArchive({ navigation }: any) {
+  const shown = useShown();
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
@@ -300,7 +304,7 @@ export function HushArchive({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={$t("app.chat.screens.HushSettings.out_of_sight_not_deleted", "Out of sight, not deleted")} />
       {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nothing_archived_yet", "Nothing archived yet.")}</Text></CCard> : (
-        <CCard>{list.map(c => <CRow key={c.id} icon="chats" title={c.title} sub={c.last?.text || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unarchive", "Unarchive")} onPress={() => unarchive(c)} />} />)}</CCard>
+        <CCard>{list.filter(c => shown(c.id)).map(c => <CRow key={c.id} icon="chats" title={c.title} sub={c.last?.text || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unarchive", "Unarchive")} onPress={() => unarchive(c)} />} />)}</CCard>
       )}
     </CScreen>{toast}</View>
   );
@@ -381,6 +385,7 @@ export function HushStorage({ navigation }: any) {
 
 /** Curated #078: where your sent files are, biggest first. Remove from inside the chat (delete for me / unsend). */
 function StorageBreakdown({ navigation }: any) {
+  const shown = useShown();   // vault: hidden chats' files are never listed here
   const [d, setD] = useState<{ byChat: { convId: string; title: string; files: number; bytes: number }[]; largest: { messageId: string; convId: string; name: string; bytes: number; at: number }[] } | null>(null);
   const [err, setErr] = useState<string | null>(null); const convs = useChat(x => x.convs);
   const load = () => call<any>('GET', '/me/storage').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message));
@@ -396,7 +401,7 @@ function StorageBreakdown({ navigation }: any) {
     </CCard>
     {d.largest.length ? <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.HushSettings.biggest_files", "Biggest files")}</Text>
-      {d.largest.slice(0, 10).map(f => <CRow key={f.messageId} icon="clip" title={f.name} sub={`${mb(f.bytes)} · ${name(f.convId, 'Chat')}`} onPress={() => navigation.navigate('ChatRoom', { id: f.convId })} />)}
+      {d.largest.filter(f => shown(f.convId)).slice(0, 10).map(f => <CRow key={f.messageId} icon="clip" title={f.name} sub={`${mb(f.bytes)} · ${name(f.convId, 'Chat')}`} onPress={() => navigation.navigate('ChatRoom', { id: f.convId })} />)}
       <Text style={[ct.small, { marginTop: 6 }]}>{$t("app.chat.screens.HushSettings.open_the_chat_and_long_press_a_file_to_d", "Open the chat and long-press a file to delete it for you, or unsend it within the time limit.")}</Text>
     </CCard> : null}
   </>);

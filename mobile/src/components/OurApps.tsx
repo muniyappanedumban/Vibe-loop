@@ -12,6 +12,7 @@ import { call, useSession } from '../lib/api';
 import { Icon, IconName } from './Icon';
 import { useNavigation } from '@react-navigation/native';
 import { useConfig } from '../lib/config';
+import { onLeave, same, scope } from '../lib/accountScope';
 
 const PLATFORM = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 const CTA: Record<string, string> = { play_store: 'Get it on Google Play', app_store: 'Download on the App Store', link: 'Open link' };
@@ -21,11 +22,12 @@ type Family = { enabled: boolean; title?: string; subtitle?: string; placement?:
 
 const abs = (u: string | null | undefined) => (u ? (u.startsWith('/media/') ? useSession.getState().apiUrl + u : u) : null);
 let cache: { at: number; data: Family | null } | null = null;
+onLeave(() => { cache = null; });   // the list depends on who is signed in (R114 state sweep)
 function useFamily() {
   const [data, setData] = useState<Family | null>(cache?.data ?? null);
   useEffect(() => {
     if (cache && Date.now() - cache.at < 60_000) return;
-    call<Family>('GET', `/apps/family?platform=${PLATFORM}`).then(d => { cache = { at: Date.now(), data: d }; setData(d); }).catch(() => setData(null));
+    const who = scope(); call<Family>('GET', `/apps/family?platform=${PLATFORM}`).then(d => { if (!same(who)) return; cache = { at: Date.now(), data: d }; setData(d); }).catch(() => setData(null));
   }, []);
   return data?.enabled && data.items.length ? data : null;
 }

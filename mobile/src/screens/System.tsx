@@ -3,7 +3,8 @@ import { Fx, useMotion } from '../lib/motion';
 import { Mo } from '../lib/motionKit';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { useLiveSync } from '../lib/sync';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { inTurn, saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -15,6 +16,8 @@ import { KycStatusCard } from './PayoutDetails';
 import { confirmsHandle } from '../lib/confirmHandle';
 import { useUploadQuality, UPLOAD_QUALITY, qualitySub, qualityNote } from '../lib/uploadQuality';
 import { useConfig } from '../lib/config';
+import { mayChange } from '../lib/askPerson';
+import { thisPhone } from '../lib/thisPhone';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
@@ -88,13 +91,15 @@ export function PushPrefsCard() {
   const moBell = useMotion('both.notifications_toggle'); const [ring, setRing] = useState<string | null>(null);
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
-  const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); setP({ ...p, categories: { ...p.categories, [k]: v } }); call<any>('PUT', '/me/push-prefs', { [k]: v }).then(setP).catch(() => setP(p)); };
+  const [no, setNo] = useState(''); const keep = useRef(inTurn(saver<any>({ set: r => { setP(r); setNo(''); }, load: () => call('GET', '/me/push-prefs'), fail: e => setNo(e.message) }))).current;
+  const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); keep(() => call<any>('PUT', '/me/push-prefs', { [k]: v })); };
   if (!online()) return <Card><Text style={T.small}>{$t("app.screens.System.sign_in_to_choose_which_push_notificatio", "Sign in to choose which push notifications you get.")}</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
   if (!p) return <Card><Text style={T.small}>{$t("app.screens.System.loading", "Loading…")}</Text></Card>;
   return (
     <Card>
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
+      {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : null}
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
@@ -104,12 +109,14 @@ function SeoCard() {
   const [d, setD] = useState<{ indexProfile: boolean; canIndex: boolean; why: string | null } | null>(null); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle ?? '');
   const base = useSession(x => x.apiUrl);
   useEffect(() => { if (online()) call<any>('GET', '/me/seo').then(setD).catch(() => setD(null)); }, []);
+  const [no, setNo] = useState(''); const keep = useRef(saver<any>({ set: r => { setD(r); setNo(''); }, load: () => call('GET', '/me/seo'), fail: e => setNo(e.message) })).current;
   if (!d) return null;
-  const toggle = (v: boolean) => { setD({ ...d, indexProfile: v }); call<any>('PUT', '/me/seo', { indexProfile: v }).then(setD).catch(() => setD(d)); };
+  const toggle = (v: boolean) => keep(() => call<any>('PUT', '/me/seo', { indexProfile: v }));
   return (
     <Card style={{ marginBottom: 12 }}>
       <Row icon="globe" title={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
         right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} />} />
+      {no ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{no}</Text> : null}
       {handle ? <Row icon="link" title={$t("app.screens.System.view_my_public_page", "View my public page")} sub={$t("app.screens.System.what_people_see_on_the_web", "What people see on the web")} onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
   );
@@ -124,6 +131,12 @@ export function Settings({ route, navigation }: any) {
   const { toast, show } = useToast();
   const demo = useSession(x => x.mode === 'demo'); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
   const [ask, setAsk] = useState(false); const [typed, setTyped] = useState(''); const [sending, setSending] = useState(false);
+  const asks = s.biometric !== false; const [busyAsk, setBusyAsk] = useState(false);   // R114 port (owner's question 56)
+  const setAsks = async (v: boolean) => {
+    if (busyAsk) return; setBusyAsk(true); const who = useSession.getState().activeId;
+    try { const r = await mayChange(thisPhone, v); if (!r.ok) return show(r.say!, 'err'); if (useSession.getState().activeId !== who) return; if (online()) await call('PUT', '/settings', { biometric: v }); if (useSession.getState().activeId === who) useStore.setState(x => ({ settings: { ...x.settings, biometric: v } })); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusyAsk(false); }
+  };
   const requestDeletion = () => {
     if (sending || !confirmsHandle(typed, handle)) return; st.log('privacy.deletion_request', st.user.handle);
     if (!online()) return show('Offline demo: request logged on this device only');
@@ -138,6 +151,7 @@ export function Settings({ route, navigation }: any) {
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
+            <Row icon="fingerprint" title="Ask before cash-out" sub="This phone’s fingerprint, face or screen lock, each time. Not asked in a browser." right={<Toggle value={asks} onChange={setAsks} label="Ask before cash-out" />} />
             <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
             <Row icon="layers" title={$t("app.screens.System.your_devices", "Your devices")} sub={$t("app.screens.System.where_you_re_signed_in", "Where you're signed in")} onPress={() => navigation.navigate('Devices')} />
             <Row icon="clock" title={$t("app.screens.System.account_activity", "Account activity")} sub={$t("app.screens.System.sign_ins_and_security_changes", "Sign-ins and security changes")} onPress={() => navigation.navigate('AccountActivity')} />

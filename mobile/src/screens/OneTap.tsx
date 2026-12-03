@@ -5,7 +5,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, LoadState, Remark } from '../components/UI';
 import { call } from '../lib/api';
 import { addPage, mayAsk, mayForget, nameOf as nameOfRule, namesFrom, OneTapOrder, orderLine, stateWord, total } from '../lib/onetapRules';
 
@@ -14,15 +14,15 @@ type App = { app: string; name: string; connected: boolean };
 
 export function OneTap() {
   const [apps, setApps] = useState<App[] | null>(null); const [d, setD] = useState<Mine | null>(null);
-  const [err, setErr] = useState<string | null>(null); const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null); const [refused, setRefused] = useState(false); /* R114: the switch note only on the server 403 */ const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null); const [sure, setSure] = useState<string | null>(null);
   const turn = useRef(0); const working = useRef(false);
   const load = useCallback(async () => {
-    const t = ++turn.current; setErr(null);
+    const t = ++turn.current; setErr(null); setRefused(false);
     try {
       const [s, m] = await Promise.all([call<{ apps: App[] }>('GET', '/onetap/status'), call<Mine>('GET', '/onetap/orders')]);
       if (t === turn.current) { setApps(s.apps); setD(m); }
-    } catch (e: any) { if (t === turn.current) setErr(e?.message ?? 'This could not be loaded'); }
+    } catch (e: any) { if (t === turn.current) { setErr(e?.message ?? 'This could not be loaded'); setRefused(e?.status === 403); } }
   }, []);
   useFocusEffect(useCallback(() => { load(); return () => { turn.current++; }; }, [load]));
   const run = async (id: string, f: () => Promise<void>) => {
@@ -44,7 +44,7 @@ export function OneTap() {
   return (
     <Screen>
       <Header title="OneTap" sub={$t("app.screens.OneTap.sub", "Orders from our partner apps")} />
-      {!d || !apps ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
+      {!d || !apps ? <><LoadState loading={!err} err={err} onRetry={load} />{err && refused ? <Remark feature="oneTapOrders" /> : null}</> : <>
         {err ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: 10 }]}>{`${err} What you see may be old.`}</Text> : null}
         {apps.map(a => (
           <Card key={a.app} style={{ marginBottom: 10 }}>

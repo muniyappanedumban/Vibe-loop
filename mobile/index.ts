@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { registerRootComponent } from 'expo';
+import './src/lib/installRandom';   // first: encryption, vault and backup need it
 import './src/lib/crash';   // ENT-2: report uncaught errors to /client-errors
 import { loadAppliedTheme, applyTheme } from './src/theme/applyTheme';
 import { dressed, loadDesign } from './src/theme/designs';

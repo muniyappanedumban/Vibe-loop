@@ -3,6 +3,7 @@ import { design } from '../theme/designs';
 import { t as $t } from '../lib/config';
 import { profileLink } from '../lib/links';
 import { birthProblem, toIsoBirth, maskBirth } from '../lib/birthDate';
+import { signupRefusal } from '../lib/ageRefusal';
 import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
@@ -40,7 +41,7 @@ export default function SignIn({ navigation, route }: any) {
   // device sign-in: code from a signed-in device, or approve there (no SMS/email)
   const [dMode, setDMode] = useState<'code' | 'approve'>('code'); const [dHandle, setDHandle] = useState(''); const [dCode, setDCode] = useState(''); const [approve, setApprove] = useState<{ requestId: string; secret: string; until: number; state: string } | null>(null);
   const [two, setTwo] = useState<{ email: any; phone: any } | null>(null); const [eCode, setECode] = useState(''); const [pCode, setPCode] = useState(''); const [done2, setDone2] = useState({ email: false, phone: false }); const [eWait, setEWait] = useState(0); const [pWait, setPWait] = useState(0);
-  const [ticket, setTicket] = useState<OtpTicket | null>(null); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0);
+  const [ticket, setTicket] = useState<OtpTicket | null>(null); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const [refused, setRefused] = useState<string | null>(null);
   const [url, setUrl] = useState(sess.apiUrl); const [showUrl, setShowUrl] = useState(false); const [ping, setPing] = useState<string | null>(null);
   const codeRef = useRef<any>(null); const { toast, show } = useToast();
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
@@ -55,7 +56,7 @@ export default function SignIn({ navigation, route }: any) {
     if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show('Add your display name', 'err'); { const bp = birthProblem(dob); if (bp) return show(bp, 'err'); } if (!/^\S+@\S+\.\S+$/.test(email)) return show('Add an email for codes & recovery', 'err'); }
     if (tab === 'up' && !validPhone(phone)) return show('Add your 10-digit mobile number', 'err');
     else if (tab === 'in' && ident.trim().length < 3) return show('Enter your phone number, email or @ID', 'err');
-    setBusy(true);
+    setBusy(true); setRefused(null);
     try {
       if (tab === 'up') {
         const t = await register(handle, name, email, (dob && toIsoBirth(dob)) || undefined, '+91' + digitsOf(phone));
@@ -63,7 +64,7 @@ export default function SignIn({ navigation, route }: any) {
         setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); return;
       }
       const t = await requestOtp(ident); setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); }
-    catch (e: any) { show(e.message, 'err'); if (e instanceof ApiError && e.status === 429) setWait(Math.max(e.retryAfter ?? 60, resendSec, 1)); } finally { setBusy(false); }
+    catch (e: any) { if (tab === 'up') { const no = signupRefusal(e); if (no) { setRefused(no); return; } } show(e.message, 'err'); if (e instanceof ApiError && e.status === 429) setWait(Math.max(e.retryAfter ?? 60, resendSec, 1)); } finally { setBusy(false); }
   };
   const verify = async (c = code) => {
     if (c.length !== 6) return;
@@ -169,6 +170,7 @@ export default function SignIn({ navigation, route }: any) {
             <Field label={$t("app.screens.SignIn.email_for_codes_recovery_never_shown", "Email (for codes & recovery — never shown)")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder={$t("app.screens.SignIn.you_example_com", "you@example.com")} />
             <PhoneField value={phone} onChange={setPhone} label={$t("app.screens.SignIn.mobile_number_verified_by_sms_never_show", "Mobile number (verified by SMS — never shown)")} />
           </>)}
+          {refused ? <Text style={[T.body, { color: C.danger, marginBottom: S.sm }]} accessibilityLiveRegion="assertive">{refused}</Text> : null}
           <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : tab === 'up' ? 'Send codes' : 'Send login code'} icon="send" disabled={busy || wait > 0} onPress={send} />
           {tab === 'in' ? <Pressable onPress={() => { setDHandle(ident.trim().startsWith('@') ? ident.trim() : ''); setStep('device'); }} accessibilityRole="button" style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.no_sms_or_email_use_my_other_device", "No SMS or email? Use my other device")}</Text></Pressable> : null}
           <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} {$t("app.screens.SignIn.up_to", "Up to")} {maxAcc} {$t("app.screens.SignIn.accounts_per_email", "accounts per email.")}</Text>
@@ -230,7 +232,7 @@ export default function SignIn({ navigation, route }: any) {
             {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, code.length === i && s.boxOn]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
           </Pressable>
           <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")} autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
-          {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><Text style={{ fontSize: 34 }} accessibilityLabel={$t("app.screens.SignIn.verified_2", "Verified")}>🔓</Text></Fx> : null}
+          {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><View accessible accessibilityLabel={$t("app.screens.SignIn.verified_2", "Verified")}><Icon name="check" size={34} color={C.violet} /></View></Fx> : null}
           <Btn title={busy ? 'Checking…' : 'Verify & continue'} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
             <Pressable onPress={() => setStep('id')} style={s.link} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.change", "Change")}</Text></Pressable>

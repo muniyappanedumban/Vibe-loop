@@ -12,6 +12,8 @@ import { ChatIcon } from '../ChatIcon';
 import { call, useSession } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { feature } from '../../lib/config';
+import { useSocial } from '../../store/useSocial';
+import { callIsReal, callRang, callShown } from '../../lib/vaultState';
 import { joinSfu, SfuHandle, SfuPeer } from '../sfuCall';
 
 const RTC: any = Platform.OS === 'web'
@@ -23,7 +25,7 @@ type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?:
 
 /** App-wide: a ring in one of my groups opens the join sheet. */
 export function startGroupCalls(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady()) nav.navigate('GroupCall', { ...ev, ring: true }); });
+  onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady()) { callRang(ev.convId); nav.navigate('GroupCall', { ...ev, ring: true }); } });
 }
 
 export function GroupCall({ navigation, route }: any) {
@@ -135,6 +137,9 @@ export function GroupCall({ navigation, route }: any) {
     if (!prm.ring) go();
     return () => { offs.forEach(f => f()); sfu.current?.leave().catch(() => {}); sfu.current = null; if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
   }, []);
+  const blocked = useSocial(s => s.blocked);
+  const real = useRef(callIsReal(prm.convId)); if (phase === 'in') real.current = true; const counts = real.current;   // it rang, or it was joined: never covered by the vault pad
+  useEffect(() => { if (!counts) return; callShown(prm.convId, true); return () => callShown(prm.convId, false); }, [counts, prm.convId]);
   useEffect(() => { if (phase === 'in') loadRoom(); }, [phase, people.length]);
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);
 
@@ -161,7 +166,7 @@ export function GroupCall({ navigation, route }: any) {
     if (sfu.current) { sfu.current.setMic(muted).then(() => { tell({ muted: !muted }); setMuted(!muted); }).catch((e: any) => setErr(e.message)); return; } local.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); tell({ muted: !muted }); setMuted(!muted); };
   const toggleCam = () => { if (camOff && !may.cam) { setErr('The host turned your camera off'); return; }
     if (sfu.current) { sfu.current.setCam(camOff).then(() => { tell({ camOff: !camOff }); setCamOff(!camOff); }).catch((e: any) => setErr(e.message)); return; } local.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); tell({ camOff: !camOff }); setCamOff(!camOff); };
-  const others = people.filter(p => p.id !== me);
+  const others = people.filter(p => p.id !== me); const blockedHere = others.filter(p => blocked.includes(p.id));
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const Btn = ({ on, icon, label, onPress, bg }: { on?: boolean; icon: any; label: string; onPress: () => void; bg?: string }) => (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }}
@@ -174,6 +179,7 @@ export function GroupCall({ navigation, route }: any) {
         {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? 'Someone'} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}
       </Text>
       {err ? <Text style={gs.err}>{err}</Text> : null}
+      {phase === 'in' && blockedHere.length ? <Text style={gs.err} accessibilityLiveRegion="polite">You blocked {blockedHere.map(p => p.name).join(', ')}. They can still see and hear you in this group call.</Text> : null}
       <ScrollView contentContainerStyle={gs.grid}>
         {onSfu ? others.map(x => { const sp = sfuPeers.find(p => p.id === x.id); const ms = sp?.screen ?? sp?.video;
           return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${sp?.muted ? ', muted' : ''}${sp?.screen ? ', sharing screen' : ''}`}>
@@ -184,7 +190,7 @@ export function GroupCall({ navigation, route }: any) {
           </View>; }) : others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && RTCView && !p.camOff;
           return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
             {video ? <RTCView streamURL={p!.stream.toURL()} style={StyleSheet.absoluteFill} objectFit="cover" /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
-            <Text style={gs.name} numberOfLines={1}>{p?.hand ? '✋ ' : ''}{x.name}{p?.muted ? ' · muted' : ''}</Text>
+            <Text style={gs.name} numberOfLines={1}>{x.name}{p?.hand ? ' · hand raised' : ''}{p?.muted ? ' · muted' : ''}</Text>
             {p && p.conn !== 'connected' ? <Text style={gs.conn}>{p.conn === 'failed' ? "can't connect (network)" : 'connecting…'}</Text> : null}
           </View>; })}
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>{$t("app.chat.screens.GroupCall.waiting_for_others_to_join", "Waiting for others to join…")}</Text> : null}
