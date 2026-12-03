@@ -279,7 +279,7 @@ export const HELP: Record<string, string> = {  // one page per line
   speakup: 'Speak Up feedback tickets.',
   grievance: 'Grievance Officer desk (IT Rules).',
   appeals: 'User appeals against moderation decisions.',
-  plugs: 'Third-party integrations (scanner, SMS, payments): sandbox until owner sets live keys.',
+  plugs: 'Third-party integrations (scanner, SMS, payments): sandbox until owner sets live keys. Payment keys also need the finance permission; sign-in, code-sender, scanner and call-server keys also need the security permission.',
   allkeys: 'Inventory of every key and where it is configured.',
   uploads: 'Uploaded files overview.',
   roles: 'Staff roles and permissions.',
