@@ -104,7 +104,7 @@ def parse_since(raw: str, ep: str) -> int | None:
     if e: return v if e == ep else -1
     return v if REDIS_URL else -1
 def ephemeral(evt: dict) -> bool:
-    t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync") or t.startswith(("call.", "party."))
+    t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party."))
 
 class Hub:
     def __init__(self):
@@ -162,6 +162,9 @@ class Hub:
             s = self.conns.get(uid, ()); new = any(x.ghost != ghost for x in s)
             for x in s: x.ghost = ghost; x.slot = _slot()
         if new: self.note(uid)
+    def hidden(self, uid: str, ghost: bool):
+        """They changed it themselves: every process that holds one of their sockets hears it."""
+        self.publish([uid], {"type": "hours", "hidden": ghost})
     def remove(self, c: Conn) -> bool:
         with self.lock:
             s = self.conns.get(c.user_id, set())
@@ -220,6 +223,9 @@ class Hub:
 
     def deliver_local(self, uids, evt: dict, seqs: dict | None = None):
         """Asks no database, waits for nothing slow and never raises: it runs inside commits and in the Redis subscriber."""
+        if evt.get("type") == "hours":      # between the server's processes only: no socket gets it
+            for x in uids: self.turn(x, evt.get("hidden") is True)
+            return
         to = []
         try:
             self.events.append((time.time(), evt.get("type", "?")))

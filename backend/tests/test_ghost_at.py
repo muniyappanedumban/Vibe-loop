@@ -51,3 +51,15 @@ def test_hours_that_begin_and_end_while_connected(client, riya, monkeypatch):
                 ws.send_json({"type": "ping"})
                 assert until(lambda: RT.hub.said.get("u1") is hidden)
             assert seen(rws) == [True, False, True]
+
+def test_changing_it_while_connected_shows_at_once(client, riya):
+    a = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws:
+        assert recv(rws)["type"] == "hello"
+        with client.websocket_connect(f"/ws?token={tok(a)}") as ws:
+            assert recv(ws)["type"] == "hello" and until(lambda: RT.hub.said.get("u1") is False)
+            for hidden in (True, False):
+                assert client.patch("/me/profile", json={"ghost_hours": hidden}, headers=a).status_code == 200
+                assert until(lambda: RT.hub.said.get("u1") is hidden)
+            assert seen(rws) == [True, False, True]
+            ws.send_json({"type": "ping"}); assert recv(ws)["type"] == "pong"          # "hours" is not for sockets

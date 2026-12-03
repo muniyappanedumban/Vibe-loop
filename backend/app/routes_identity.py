@@ -273,9 +273,8 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
         set_private(u, private)
     db.commit(); out, uid, now = profile_json(u), u.id, ghost_now(u)
     if now != hid or "ghost_at" in d:      # friends see it at once, not at the next connection
-        from .realtime import _presence, hub
-        db.close(); hub.turn(uid, now)
-        if now != hid and hub.online(uid) and not hub.online_local(uid): _presence(uid, not now)
+        from .realtime import hub
+        hub.hidden(uid, now)
     return out
 
 class HandleIn(BaseModel): handle: str = Field(min_length=1, max_length=21)
