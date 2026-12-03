@@ -1,5 +1,5 @@
 """R155 shared sessions: publish or invite → ask → accept → live → done → feedback. One flow for the modules in SESSION_MODULES; each has its own switch
-with a Hush and a Glow side (features.<module>, OFF) and its own settings (addons.glow.<module>Session*).
+with a Hush and a Glow side (features.<module>, OFF); who may use it and its functions come from feature_center, two numbers from addons.glow.<module>Session*.
 
   Hush: only who is invited. Glow: listed for everybody who may use the module, people ask to join, staff may approve first.
   When it starts, the accepted people get one ordinary Hush group chat: calls, files, polls and the canvas are the ones that are there already.
@@ -23,10 +23,13 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["loop-sessions"])
+from .feature_center import PLATFORM_OK  # noqa: E402
+PLATFORM_OK.update(SESSION_MODULES)
 STAFF = perm("moderation")
 MIN, DAY = 60_000, 86_400_000
 ACTIVE = ("review", "open", "live")
-HOSTED_MAX = 5
+HOSTED_MAX = 5      # sessions at a time, unless the admin set a limit for the person's plan
+HOW = {"video": "video", "audio": "audio", "in_person": "inPerson"}
 START_EARLY = 15 * MIN
 
 
@@ -61,6 +64,10 @@ def allowed(db: Session, u: M.User, module: str, side: str) -> bool:
 
 def need(db: Session, u: M.User, module: str, side: str):
     if not allowed(db, u, module, side): raise HTTPException(404, "Not available")
+
+def fn(db: Session, u: M.User, module: str, side: str, name: str) -> bool:
+    from .feature_center import may
+    return may(db, u, module, side, name)
 
 def opt(db: Session, u, module: str, name: str):
     from .user_app import setting
@@ -161,20 +168,22 @@ def create(b: SessionIn, u: M.User = Depends(write_limit("post")), db: Session =
     from .v2common import can_message, find_by_handle
     need(db, u, b.module, b.side); adult(u)
     o = lambda n: opt(db, u, b.module, n)      # noqa: E731
-    if not o({"video": "Video", "audio": "Audio", "in_person": "InPerson"}[b.how]): raise HTTPException(403, "This kind of session is turned off")
+    if not fn(db, u, b.module, b.side, HOW[b.how]): raise HTTPException(403, "This kind of session is turned off")
     if b.minutes > o("Minutes"): raise HTTPException(400, f"Sessions can last up to {o('Minutes')} minutes")
     from .user_app import setting
     if b.seats > (mx := min(o("People"), setting(db, "limits.maxGroupSize", u) - 1)): raise HTTPException(400, f"Up to {mx} people can join a session")
-    if b.side == "glow" and o("Verified") and not u.verified: raise HTTPException(403, "Only verified people can publish sessions")
+    if b.side == "glow" and not u.verified and not fn(db, u, b.module, b.side, "anyHost"): raise HTTPException(403, "Only verified people can publish sessions")
     now = M.now_ms()
     if not now + 5 * MIN <= b.startsAt <= now + 90 * DAY: raise HTTPException(400, "Pick a time between 5 minutes and 90 days from now")
     if b.how == "in_person" and (len(b.area.strip()) < 2 or len(b.place.strip()) < 5): raise HTTPException(400, "Add the area and the meeting place")
     title, about, area, place = (" ".join(b.title.split()), b.about.strip(), " ".join(b.area.split()), b.place.strip()) if b.how == "in_person" else (" ".join(b.title.split()), b.about.strip(), "", "")
     if len(title) < 3: raise HTTPException(400, "Add a title")
     check_words(title, about, area, place)
+    from .feature_center import limit
+    most = HOSTED_MAX if (n := limit(db, u, b.module)) is None else n
     db.get(M.User, u.id, with_for_update=True)      # two at once: the second one counts the first
-    if (db.scalar(select(func.count()).select_from(LoopSession).where(LoopSession.host_id == u.id, LoopSession.status.in_(ACTIVE))) or 0) >= HOSTED_MAX:
-        raise HTTPException(429, f"You can host up to {HOSTED_MAX} sessions at a time")
+    if (db.scalar(select(func.count()).select_from(LoopSession).where(LoopSession.host_id == u.id, LoopSession.status.in_(ACTIVE))) or 0) >= most:
+        raise HTTPException(429, f"Your plan allows {most} sessions at a time")
     guests = {}
     for h in dict.fromkeys(x.strip() for x in b.invite if x.strip()):
         t = find_by_handle(db, h)
@@ -187,7 +196,7 @@ def create(b: SessionIn, u: M.User = Depends(write_limit("post")), db: Session =
     if len(guests) > b.seats: raise HTTPException(400, "There are more invitations than places")
     if b.side == "hush" and not guests: raise HTTPException(400, "Invite at least one person")
     s = LoopSession(module=b.module, side=b.side, host_id=u.id, title=title, about=about, how=b.how, area=area, place=place, starts_at=b.startsAt, minutes=b.minutes, seats=b.seats,
-                    status="review" if b.side == "glow" and o("Review") else "open")
+                    status="review" if b.side == "glow" and not fn(db, u, b.module, b.side, "noReview") else "open")
     db.add(s); db.flush()
     for i in guests:
         db.add(LoopSessionPerson(session_id=s.id, user_id=i, status="invited"))
@@ -214,13 +223,13 @@ def listing(module: str = Query(max_length=20), side: str = Query(pattern="^(hus
     return {"items": [show(db, s, u, ps.get(s.id, [])) for s in rows if s.host_id not in gone], "next": nxt}
 
 @router.get("/loop-sessions/options")
-def options(module: str = Query(max_length=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def options(module: str = Query(max_length=20), side: str | None = Query(None, pattern="^(hush|glow)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     sides = [x for x in ("hush", "glow") if allowed(db, u, module, x)]
     if not sides: raise HTTPException(404, "Not available")
     from .adult import is_known_adult
-    how = [k for k, n in (("video", "Video"), ("audio", "Audio"), ("in_person", "InPerson")) if opt(db, u, module, n)]
+    at = side if side in sides else sides[-1]; how = [k for k, n in HOW.items() if fn(db, u, module, at, n)]
     return {"name": MODULES[module][0], "sides": sides, "how": how, "maxMinutes": opt(db, u, module, "Minutes"), "maxPeople": opt(db, u, module, "People"),
-            "adult": is_known_adult(u), "reviewed": bool(opt(db, u, module, "Review")), "mayPublish": bool(u.verified or not opt(db, u, module, "Verified"))}
+            "adult": is_known_adult(u), "reviewed": not fn(db, u, module, "glow", "noReview"), "mayPublish": bool(u.verified or fn(db, u, module, "glow", "anyHost"))}
 
 @router.get("/loop-sessions/{sid}")
 def one(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -7,7 +7,9 @@ pytestmark = pytest.mark.usefixtures("dated")
 MIN = 60_000
 
 def base(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text
-def on(client, admin, **more): base(client, admin, {"features": {"skillSwap": True}, **({"addons": {"glow": {f"skillSwapSession{k}": v for k, v in more.items()}}} if more else {})})
+def on(client, admin, *functions, rule=None, **more):
+    base(client, admin, {"features": {"skillSwap": True}, **({"addons": {"glow": {f"skillSwapSession{k}": v for k, v in more.items()}}} if more else {})})
+    r = client.put("/admin/features/center/skillSwap", headers=admin, json={"rule": {"functions": {k: True for k in ("video", *functions)}, **(rule or {})}, "reason": "test rule"}); assert r.status_code == 200, r.text
 def handle(c, h): return c.get("/me", headers=h).json()["handle"]
 def body(**kw): return {"module": "skillSwap", "side": "glow", "title": "Guitar for beginners", "how": "video", "startsAt": M.now_ms() + 10 * MIN, "minutes": 60, "seats": 1, **kw}
 @pytest.fixture()
@@ -18,7 +20,7 @@ def u3(client): return login(client, "u3@demo.vibeloop.app")
 def test_off_by_default_and_each_side_has_its_own_switch(client, riya, admin, u1):
     assert client.post("/loop-sessions", headers=riya, json=body()).status_code == 404
     assert client.get("/loop-sessions/options?module=skillSwap", headers=riya).status_code == 404
-    on(client, admin, Review=False); base(client, admin, {"features": {"hush.skillSwap": False}})
+    on(client, admin, "anyHost", "noReview"); base(client, admin, {"features": {"hush.skillSwap": False}})
     assert client.get("/loop-sessions/options?module=skillSwap", headers=riya).json()["sides"] == ["glow"]
     assert client.post("/loop-sessions", headers=riya, json=body(side="hush", invite=[handle(client, u1)])).status_code == 404
     s = client.post("/loop-sessions", headers=riya, json=body()).json(); assert s["status"] == "open"
@@ -33,7 +35,7 @@ def test_a_module_without_screens_stays_closed(client, riya, admin):
     assert client.post("/loop-sessions", headers=riya, json=body(module="learnLive")).status_code == 404
 
 def test_public_session_from_asking_to_feedback(client, riya, admin, u1, u3):
-    on(client, admin)
+    on(client, admin, "anyHost")
     s = client.post("/loop-sessions", headers=riya, json=body()).json(); sid = s["id"]
     get = lambda h: client.get(f"/loop-sessions/{sid}", headers=h)      # noqa: E731
     listed = lambda h: [x["id"] for x in client.get("/loop-sessions?module=skillSwap&side=glow", headers=h).json()["items"]]      # noqa: E731
@@ -76,9 +78,9 @@ def test_private_session_is_only_for_who_is_invited(client, riya, admin, u1, u3)
     assert client.get(f"/loop-sessions/{sid}", headers=u1).status_code == 404
 
 def test_in_person_is_off_until_allowed_and_the_place_is_for_accepted_people(client, riya, admin, u1):
-    on(client, admin, Review=False); b = body(how="in_person", area="Indiranagar", place="Library, second floor")
+    on(client, admin, "anyHost", "noReview"); b = body(how="in_person", area="Indiranagar", place="Library, second floor")
     assert client.post("/loop-sessions", headers=riya, json=b).status_code == 403
-    on(client, admin, Review=False, InPerson=True)
+    on(client, admin, "anyHost", "noReview", "inPerson")
     sid = client.post("/loop-sessions", headers=riya, json=b).json()["id"]
     client.post(f"/loop-sessions/{sid}/ask", headers=u1, json={})
     v = client.get(f"/loop-sessions/{sid}", headers=u1).json(); assert v["area"] == "Indiranagar" and "place" not in v
@@ -86,12 +88,12 @@ def test_in_person_is_off_until_allowed_and_the_place_is_for_accepted_people(cli
     assert client.get(f"/loop-sessions/{sid}", headers=u1).json()["place"] == "Library, second floor"
 
 def test_adults_only_blocks_and_admin_limits(client, riya, admin, u1):
-    on(client, admin, Review=False, Minutes=30, People=2, Verified=True)
+    on(client, admin, "noReview", Minutes=30, People=2)
     with SessionLocal() as db: db.get(M.User, "usr_riya").verified = False; db.commit()
     assert client.post("/loop-sessions", headers=riya, json=body()).status_code == 400
     assert client.post("/loop-sessions", headers=riya, json=body(minutes=30, seats=3)).status_code == 400
     assert client.post("/loop-sessions", headers=riya, json=body(minutes=30)).status_code == 403
-    on(client, admin, Verified=False)
+    on(client, admin, "anyHost", "noReview")
     assert client.post("/loop-sessions", headers=riya, json=body(minutes=30, about="Pay me on www.example.com")).status_code == 422
     sid = client.post("/loop-sessions", headers=riya, json=body(minutes=30)).json()["id"]
     with SessionLocal() as db:
@@ -102,7 +104,7 @@ def test_adults_only_blocks_and_admin_limits(client, riya, admin, u1):
     assert client.get("/loop-sessions?module=skillSwap&side=glow", headers=u1).json()["items"] == []
 
 def test_the_clock_reminds_once_and_closes_old_ones(client, riya, admin):
-    on(client, admin, Review=False); sid = client.post("/loop-sessions", headers=riya, json=body()).json()["id"]
+    on(client, admin, "anyHost", "noReview"); sid = client.post("/loop-sessions", headers=riya, json=body()).json()["id"]
     with SessionLocal() as db:
         assert L.tidy(db) == 1 and L.tidy(db) == 0
         db.get(L.LoopSession, sid).starts_at = M.now_ms() - 2 * L.DAY; db.commit()
@@ -110,6 +112,18 @@ def test_the_clock_reminds_once_and_closes_old_ones(client, riya, admin):
 
 def test_it_can_be_reported_and_staff_remove_it(client, riya, admin, u1):
     from app.routes_speakup import REPORT_TARGETS
-    on(client, admin, Review=False); sid = client.post("/loop-sessions", headers=riya, json=body()).json()["id"]
+    on(client, admin, "anyHost", "noReview"); sid = client.post("/loop-sessions", headers=riya, json=body()).json()["id"]
     r = client.post("/speakup", headers=u1, json={"category": "scam", "text": "Asks for money first", "targetType": "session", "targetId": sid}); assert r.status_code == 200, r.text
     with SessionLocal() as db: assert REPORT_TARGETS["session"]["remove"](db, sid) and db.get(L.LoopSession, sid).status == "cancelled"
+
+def test_location_account_plan_and_user_switches_are_enforced_by_the_server(client, riya, admin, u1):
+    """What the owner asked for: ON and OFF by place, account, plan and by the person."""
+    get = lambda: client.get("/loop-sessions/options?module=skillSwap", headers=riya).status_code      # noqa: E731
+    with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.city, x.verified = "Salem", False; db.commit()
+    for rule, code in (({}, 200), ({"cities": ["chennai"]}, 404), ({"notCities": ["salem"]}, 404), ({"cities": ["salem"]}, 200), ({"audience": {"verifiedOnly": True}}, 404),
+                       ({"audience": {"general": False, "creators": False, "businesses": False}}, 404), ({"plans": {"free": False}}, 404), ({"minAge": 40}, 404), ({"enabled": False}, 404)):
+        on(client, admin, rule=rule); assert get() == code, rule
+    on(client, admin, "anyHost", "noReview", rule={"limits": {"free": 1}})
+    assert client.post("/loop-sessions", headers=riya, json=body()).status_code == 200 and client.post("/loop-sessions", headers=riya, json=body()).status_code == 429
+    item = next(i for i in client.get("/admin/features/center", headers=admin).json()["items"] if i["id"] == "skillSwap")
+    assert item["name"] == "SkillSwap" and item["built"] and "video" in item["functions"]

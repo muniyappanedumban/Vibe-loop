@@ -41,9 +41,9 @@ export function LoopSessions({ navigation, route }: any) {
   const [items, setItems] = useState<Session[] | null>(null); const [next, setNext] = useState<string | null>(null); const [form, setForm] = useState(false);
   const at: Side | null = side ?? o?.sides[o.sides.length - 1] ?? null; const shown = at === 'hush' ? 'mine' : view;
   const load = useCallback(() => {
-    setErr(''); call<Options>('GET', `/loop-sessions/options?module=${module}`).then(setO).catch(e => setErr(e.message));
+    setErr(''); call<Options>('GET', `/loop-sessions/options?module=${module}${side ? `&side=${side}` : ''}`).then(setO).catch(e => setErr(e.message));
     if (at) call<{ items: Session[]; next: string | null }>('GET', `/loop-sessions?module=${module}&side=${at}&view=${shown}`).then(r => { setItems(r.items); setNext(r.next); }).catch(e => setErr(e.message));
-  }, [module, at, shown]);
+  }, [module, side, at, shown]);
   useFocusEffect(load);
   useEffect(() => { const off = onEvent('loop.session', load); return () => { off(); }; }, [load]);
   const { toast, busy, run, show } = useRun(load);

@@ -11,3 +11,8 @@ MODULES = {   # key: (name, built on the add-on that is already there)
     "shiftConnect": ("ShiftConnect", "Hiring"), "reuseLoop": ("ReuseLoop", None), "learnLive": ("LearnLive", "Creator Office Hours"),
     "volunteerNow": ("VolunteerNow", "Lend-a-Hand"),
 }
+
+# The parts of a module an admin switches one by one (feature_center functions: what nobody switched on is off). A module is here once it is built.
+_SESSION = {"video": "Video sessions", "audio": "Audio sessions", "inPerson": "Sessions in person (strangers can meet; adults only)",
+            "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval"}
+FUNCTIONS: dict[str, dict] = {"skillSwap": _SESSION}

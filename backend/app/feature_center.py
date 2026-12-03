@@ -15,6 +15,7 @@ from . import models as M
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import ALIASES, CLIENT, META, NEVER_LIFTED, NEW_OFF, NO_CLIENT_LIMIT, PAIR_KEYS, PAIRED, PLATFORMS, SIDES, STAFF, V2_KEYS
+from .loop_modules import FUNCTIONS, MODULES
 from .security import audit, current_user
 
 router = APIRouter(tags=["feature-center"])
@@ -59,8 +60,10 @@ def about(key: str, rule: dict | None = None) -> dict:
     if s := addons().get(key):
         m = re.match(r"(?:Add-on: )?([^(]+?) *(?:\((.*)\))?$", s["label"]); name, purpose = (m[1], m[2] or "") if m else (s["label"], "")
     cat = (rule or {}).get("category") or inv.get("category")
+    if mod := MODULES.get(key): name = mod[0]      # R155
     return {"id": key, "name": inv.get("name") or name, "purpose": inv.get("purpose") or purpose, "place": inv.get("place"),
-            "category": cat if cat in CATEGORIES else "utility" if key in addons() else "core"}
+            "category": cat if cat in CATEGORIES else "utility" if key in addons() else "core",
+            **({"module21": True, "builtOn": mod[1], "built": key in FUNCTIONS, "functions": FUNCTIONS.get(key, {})} if mod else {})}
 
 
 # ---------------------------------------------------------------- the check
