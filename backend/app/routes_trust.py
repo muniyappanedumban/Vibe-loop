@@ -308,9 +308,9 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             if (o := routes_orbit.sweep(db)): log.info("ended %d location shares", o)
         def uploads(db):
             from .routes_uploads import cleanup_abandoned; cleanup_abandoned()
-        from . import jobs, ai_feed, ai_search, ai_suggest, chat_games, chat_privacy, game_play, local_ai, push, trust
+        from . import jobs, ai_feed, ai_search, ai_suggest, assistant, chat_games, chat_privacy, game_play, local_ai, push, trust
         try:      # each on its own: an erasure that fails never keeps a location shared, an ID picture or a message past its time
-            jobs.each(db, erase, chat_privacy.sweep, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, moods, places, trust.sweep_all, uploads, push.sweep_caps)
+            jobs.each(db, erase, chat_privacy.sweep, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, assistant.purge, moods, places, trust.sweep_all, uploads, push.sweep_caps)
         finally: db.close()
 
 @router.get("/admin/privacy/purge-left")

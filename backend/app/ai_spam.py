@@ -38,9 +38,10 @@ def build(db: Session) -> tuple[list, list]:
                           .group_by(tgt).having(func.count(func.distinct(M.Report.reporter_id)) >= 2)).all())
     bad_ids = list(upheld | many)[:5000]
     anyrep = select(tgt).where(M.Report.target.like("comment:%"))
-    pub = (select(M.Comment.text, M.User.social).join(M.Post, M.Post.id == M.Comment.post_id).join(M.User, M.User.id == M.Post.author_id)
+    pub = (select(M.Comment.text, M.User.social, M.Comment.by).join(M.Post, M.Post.id == M.Comment.post_id).join(M.User, M.User.id == M.Post.author_id)
            .where(M.Post.audience == "public"))                            # PUBLIC posts only: never a circle / "only me" / private account's
-    def public(rs): return [t for t, soc in rs if not (((soc or {}).get("privacy") or {}).get("privateAccount"))]
+    def public(rs):      # and only comments whose writer is an adult with AI features on
+        ok = ai.agreeing(db, [by for _, _, by in rs]); return [t for t, soc, by in rs if by in ok and not (((soc or {}).get("privacy") or {}).get("privateAccount"))]
     bad = public(db.execute(pub.where(M.Comment.id.in_(bad_ids))).all()) if bad_ids else []
     good = public(db.execute(pub.where(M.Comment.at < M.now_ms() - 7 * DAY, M.Comment.held == False,   # noqa: E712
                                        M.Comment.id.not_in(anyrep)).limit(20000)).all())

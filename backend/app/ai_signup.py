@@ -46,9 +46,10 @@ def rule(x: dict) -> dict:
 
 def build(db: Session) -> tuple[list, list]:
     cut = M.now_ms() - 30 * DAY
-    bad = db.execute(select(M.User.handle, M.User.name).where(M.User.suspended == True).limit(5000)).all()   # noqa: E712
-    good = db.execute(select(M.User.handle, M.User.name).where(M.User.suspended == False, M.User.created_at < cut).limit(20000)).all()   # noqa: E712
-    rows = [{"source": "decision", "x": {"handle": h, "name": n}, "y": 1} for h, n in bad] + [{"source": "decision", "x": {"handle": h, "name": n}, "y": 0} for h, n in good]
+    bad = db.execute(select(M.User.id, M.User.handle, M.User.name).where(M.User.suspended == True).limit(5000)).all()   # noqa: E712
+    good = db.execute(select(M.User.id, M.User.handle, M.User.name).where(M.User.suspended == False, M.User.created_at < cut).limit(20000)).all()   # noqa: E712
+    ok = ai.agreeing(db, [i for i, _, _ in (*bad, *good)])
+    rows = [{"source": "decision", "x": {"handle": h, "name": n}, "y": y} for y, rs in ((1, bad), (0, good)) for i, h, n in rs if i in ok]
     ai.no_hush(rows)
     rows.sort(key=lambda r: zlib.crc32(text(r["x"]).encode()))   # a fixed split: the same account is always on the same side
     held = [r for i, r in enumerate(rows) if i % 5 == 0]; train_rows = [r for i, r in enumerate(rows) if i % 5]

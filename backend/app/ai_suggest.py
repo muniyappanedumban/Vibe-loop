@@ -53,6 +53,7 @@ def weights(db: Session, u: M.User) -> dict:
 
 def log(db: Session, u: M.User, shown: list[tuple[str, dict]]):
     """In a savepoint, then committed alone (the suggestions GET has nothing else pending); a failure only loses the log."""
+    if not ai.agrees(u): return
     now = M.now_ms()
     try:
         with db.begin_nested():
@@ -70,6 +71,7 @@ def sweep(db: Session) -> int:
 def build(db: Session) -> tuple[list, list]:
     rows = db.scalars(select(M.KV).where(M.KV.ns == NS, cast(M.KV.value["at"].as_string(), BigInteger) < M.now_ms() - 2 * DAY).limit(50000)).all()
     pairs = [(r.key.split(":", 1), r.value) for r in rows if ":" in r.key]
+    ok = ai.agreeing(db, [a for (a, _), _ in pairs]); pairs = [x for x in pairs if x[0][0] in ok]
     us = list({a for (a, _), _ in pairs}) or [""]
     fol = {(a, t): int(at or 0) for a, t, at in db.execute(select(M.Edge.user_id, M.Edge.target, M.Edge.at).where(M.Edge.kind == "follow", M.Edge.user_id.in_(us))).all()}
     out = [{"source": "glow_follow_graph", "module": "glow", "f": v["f"], "y": int(fol.get((a, t), -1) >= int(v.get("at", 0))), "h": int(__import__("hashlib").sha256(t.encode()).hexdigest(), 16) % 5} for (a, t), v in pairs]   # y: followed AFTER the suggestion
