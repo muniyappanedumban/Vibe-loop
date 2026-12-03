@@ -217,19 +217,24 @@ export function badEvent(a: Bad, b: Bad): number[] | null {
 }
 /** The other phone's event on my court: everything turned round, the flight starting now. Anything malformed changes nothing. */
 export function badApply(s: Bad, v: number[]): Bad {
-  if ((v.length !== 4 && v.length !== 12) || !v.every(Number.isFinite)) return s;
+  if ((v.length !== 4 && v.length !== 5 && v.length !== 12) || !v.every(Number.isFinite)) return s;
   const flip = (w: number) => (w === 0 || w === 1 ? ((1 - w) as Who) : null); const server = flip(v[2]); if (server == null) return s;
   const n: Bad = { ...s, score: [v[1], v[0]], server, winner: flip(v[3]), sh: null };
-  if (v.length === 4) return { ...n, me: { x: 0.5, y: 0.82 }, cpu: { x: 0.5, y: 0.18 }, rally: 0, idleFrom: s.t, msg: n.winner === 0 ? 'You win the match!' : 'Your point.' };
+  if (v.length < 12) return { ...n, me: { x: 0.5, y: 0.82 }, cpu: { x: 0.5, y: 0.18 }, rally: 0, idleFrom: s.t, msg: n.winner === 0 ? 'You win the match!' : n.winner === 1 ? 'They win the match.' : v.length === 5 ? 'You took too long. Their point.' : 'Your point.' };
   const [k, x0, y0, tx, ty, T, h, z0] = v.slice(4).map(x => x / 1000); const kind = KINDS[Math.round(k * 1000)]; if (!kind || T < 0.3 || T > 3) return s;
   const f: Flight = { x0: 1 - x0, y0: 1 - y0, tx: 1 - tx, ty: 1 - ty, t0: s.t, T, h, z0, by: 1, kind }; const q = (NET_Y - f.y0) / (f.ty - f.y0);
   return { ...n, sh: { ...f, dead: f.z0 * (1 - q) + 4 * f.h * q * (1 - q) < NET_H }, cpu: { x: f.x0, y: f.y0 }, last: kind, rally: s.rally + 1, msg: '' };
 }
 /** The referee of a competition refused my shot: I lose the rally. */
 export const badLose = (s0: Bad): Bad => { const s = copy(s0); if (s.winner == null) point(s, 1, 'That shot didn’t count.'); return s; };
+/** A competition: they went silent in the middle of the match, so I ask the referee for the rally. Null: they still have time. */
+export function badClaim(s0: Bad): { g: Bad; v: number[] } | null {
+  const f = s0.sh; if (s0.winner != null || !(f ? f.by === 0 && s0.t - f.t0 > f.T + 8 : s0.server === 1 && s0.t - (s0.idleFrom ?? 0) > 16)) return null;
+  const g = copy(s0); point(g, 0, 'They didn’t answer.'); return { g, v: [...g.score, g.server, g.winner ?? -1, 1] };
+}
 /** For useLiveGame. */
 export const BAD_LIVE = {
-  lose: badLose,
+  lose: badLose, claim: badClaim,
   start: (iServe: boolean): Bad => ({ ...badNew(), friend: true, server: iServe ? 0 : 1, msg: iServe ? 'Your serve: pick a shot.' : 'They serve.' }), event: badEvent, apply: badApply,
   stand: (s: Bad) => [th(s.me.x), th(s.me.y)], at: (s: Bad, p: number[]): Bad => (p.length === 2 ? { ...s, cpu: { x: 1 - p[0] / 1000, y: 1 - p[1] / 1000 } } : s),
 };

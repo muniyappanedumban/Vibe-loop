@@ -42,3 +42,15 @@ def test_what_cannot_happen_is_refused():
 def test_nobody_crosses_the_court_in_an_instant():
     st = R.start(P, 0); ev = RALLIES[0][2]; far = [*ev]; far[5], far[6] = 970, 970
     _no(st, 0, 1, far, 50); R.check(st, P[0], 1, far, 3000)
+
+
+def test_silence_loses_the_rally_but_only_in_a_match_both_have_begun():
+    st = R.start(P, 0); n, (t, seat, v) = 1, RALLIES[0]; st = R.check(st, P[seat], 1, v, t)
+    _no(st, 0, 2, [1, 0, 0, -1, 1], t + 60_000)                                                      # the other side never came: staff decide
+    st, n, t, seat, v = _until(lambda s, v: all(s["ref"]["begun"]) and s["ref"]["sh"] and len(v) == 12)
+    me = 1 - seat; sc = st["ref"]["score"]; claim = [sc[me] + 1, sc[seat], 0, -1, 1]; at = st["ref"]["sh"]["at"]
+    _no(st, me, n, claim, at + 3000); _no(st, seat, n, [sc[seat] + 1, sc[me], 0, -1, 1], at + 60_000)   # they still have time; not mine to claim
+    won = R.check(st, P[me], n, claim, at + 9000); assert won["ref"]["score"][me] == sc[me] + 1 and won["ref"]["srv"] == me
+    st, n, t, seat, v = _until(lambda s, v: all(s["ref"]["begun"]) and not s["ref"]["sh"])            # they have to serve
+    sc = st["ref"]["score"]; me = 1 - seat; claim = [sc[me] + 1, sc[seat], 0, -1, 1]; at = st["ref"]["at"][seat]
+    _no(st, me, n, claim, at + 10_000); assert R.check(st, P[me], n, claim, at + 16_000)["ref"]["srv"] == me

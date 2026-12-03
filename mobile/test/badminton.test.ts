@@ -131,3 +131,7 @@ test('a whole match between two phones is the one the referee is tested with', (
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), out); assert.notEqual(ph[0].s.winner, null); assert.notEqual(ph[0].s.winner, ph[1].s.winner); assert.ok(Math.min(...ph[0].s.score) > 2); console.log('referee match', ph[0].s.score, out.length, 'events');
 });
 test('a refused shot costs the rally', () => { const s = hit(BAD_LIVE.start(true), 'clear', 0.5), n = BAD_LIVE.lose(s); assert.deepEqual([n.score, n.sh, n.server], [[0, 1], null, 1]); assert.equal(BAD_LIVE.event(s, n)!.length, 4); });
+test('a silent opponent: the rally can be claimed after a while, and their phone hears it', () => {
+  const L = BAD_LIVE, s = hit(L.start(true), 'clear', 0.5); assert.equal(L.claim(s), null); assert.equal(L.claim({ ...s, t: 5 }), null); const c = L.claim({ ...s, t: 10 })!; assert.deepEqual([c.g.score, c.v], [[1, 0], [1, 0, 0, -1, 1]]);
+  const o = L.apply(L.start(false), c.v); assert.deepEqual([o.score, o.server], [[0, 1], 1]); assert.match(o.msg, /too long/); assert.equal(L.claim({ ...L.start(false), t: 10 }), null); assert.deepEqual(L.claim({ ...L.start(false), t: 17 })!.g.score, [1, 0]);
+});
