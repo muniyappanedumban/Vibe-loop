@@ -80,6 +80,7 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { Wallpaper, WallpaperPicker } from '../Wallpaper';
 import { keyboardLook } from '../../theme/appearance';
 import { useHushPrefs, FONT_SCALE } from '../hushPrefs';
+import { appTextScale } from '../../theme/appearance';
 
 export function SignInNeeded({ navigation }: any) {
   return (
@@ -209,7 +210,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const hp = useHushPrefs(s => s.prefs); const net = useNetInfo(); const [loadedMedia, setLoadedMedia] = useState<Record<string, boolean>>({});
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   const autoDl = net.type === 'cellular' ? hp.autoDownload.cellular : net.type === 'wifi' || net.type === 'ethernet' ? hp.autoDownload.wifi : hp.autoDownload.wifi && hp.autoDownload.cellular;
-  const fs = FONT_SCALE[hp.fontSize] ?? 1;
+  const fs = Math.max(FONT_SCALE[hp.fontSize] ?? 1, appTextScale());   // Curated 041: the larger of the chat's and the app's text size
   const typingNow = Object.entries(typers ?? {}).some(([, t]) => t && Date.now() - t < 6000); void typingIn;
   useComposerDraft(id, txt, setTxt, !!editing);  // curated #003: unsent text survives leaving the chat (device only)
   const typingT = useRef<any>(null); const onType = (v: string) => { setTxt(v); if (!id) return; if (!typingT.current) chat.typing(id, true); clearTimeout(typingT.current); typingT.current = setTimeout(() => { chat.typing(id, false); typingT.current = null; }, 2500); };

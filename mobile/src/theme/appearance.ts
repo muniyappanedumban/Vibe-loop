@@ -137,6 +137,7 @@ export async function loadA11y(): Promise<A11y> {
   return a11y;
 }
 export const a11yPrefs = () => a11y;
+export const appTextScale = () => SCALE[a11y.text] ?? 1;
 
 export function applyA11y(a: A11y = a11y) {
   const f = SCALE[a.text] ?? 1;
