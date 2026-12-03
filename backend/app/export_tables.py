@@ -10,7 +10,7 @@ OWN = {t: cols.split() for t, cols in {
     "loop_help_answers": "check_id user_id status at",
     "loop_queues": "id owner_id title area open most last at",
     "loop_tickets": "id queue_id user_id number status at",
-    "loop_records": "id module conv_id user_id title about status due_at at",
+    "loop_records": "id module conv_id user_id title about status due_at file_id at",
     "loop_record_people": "record_id user_id step status text at",
     "loop_post_replies": "post_id user_id status text amount confirmed at",
     "loop_post_comments": "id post_id user_id text at",

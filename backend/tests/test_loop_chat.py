@@ -44,3 +44,15 @@ def test_expense_reminder_once_a_day(client, riya, admin, u1, chat):
     assert go(riya).status_code == 404
     base(client, admin, {"features": {"splitNow": True}})
     assert go(u1).status_code == 403 and go(riya).json() == {"reminded": 2} and go(riya).status_code == 429
+
+def test_a_request_shows_a_file_of_the_chat_only_to_who_can_open_it_there(client, riya, admin, u1, chat):
+    base(client, admin, {"features": {"approveFlow": True}}); url = f"/loop-chat/{chat}/requests"; b = {"title": "The quote", "reviewers": ["u1"]}
+    with SessionLocal() as db:
+        me = db.get(M.Conv, chat).created_by; f = {"url": "/media/abc.pdf", "name": "quote.pdf", "mime": "application/pdf"}
+        ms = [M.ChatMsg(conv_id=chat, sender=me, kind="file", text="", attachment=f), M.ChatMsg(conv_id=chat, sender=me, kind="viewonce", text="", attachment=f)]; db.add_all(ms); db.commit(); ok, once = (m.id for m in ms)
+    assert client.post(url, headers=riya, json=b | {"fileId": once}).status_code == 400 and client.post(url, headers=riya, json=b | {"fileId": "nope"}).status_code == 400
+    assert client.post(url, headers=riya, json=b | {"fileId": ok}).json()["file"]["name"] == "quote.pdf"
+    got = lambda: client.get(url, headers=u1).json()["items"][0]      # noqa: E731
+    assert got()["file"]["url"].startswith("/media/abc.pdf?")
+    with SessionLocal() as db: db.get(M.ChatMsg, ok).deleted = True; db.commit()
+    assert got()["hasFile"] and got()["file"] is None

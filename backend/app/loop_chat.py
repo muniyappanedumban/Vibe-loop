@@ -1,10 +1,11 @@
 """R155: what three modules add inside an ordinary Hush chat. Members, blocks and leaving are the chat's own (conv_for).
   LifeSync     tasks: somebody does it, by a date, with a reminder. (Rotating chores: Chore Rotation. Lists: Pacts.)
   ApproveFlow  requests: up to 5 reviewers, one after the other; the first no ends it. Only the sender and the reviewers see it; every decision stays with its time.
+               A file is one that is in the chat already (fileId = its message): whoever can't open it there can't open it here.
   SplitNow     a reminder to whoever still owes on a Hush Tab; the expenses, shares and balances are the Tab's. No money moves here.
 
   GET · POST /loop-chat/{conv}/tasks {title, about, who, dueAt?} · POST /loop-chat/tasks/{id} {status: open|doing|done} · DELETE /loop-chat/tasks/{id}
-  GET · POST /loop-chat/{conv}/requests {title, about, reviewers} · POST /loop-chat/requests/{id} {approve, text} · DELETE /loop-chat/requests/{id} (take back, while it waits)
+  GET · POST /loop-chat/{conv}/requests {title, about, reviewers, fileId?} · POST /loop-chat/requests/{id} {approve, text} · DELETE /loop-chat/requests/{id} (take back, while it waits)
   POST /loop-chat/tabs/{id}/remind (who paid, once a day)"""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -30,7 +31,7 @@ class LoopRecord(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(120)); about: Mapped[str] = mapped_column(String(600), default="")
     status: Mapped[str] = mapped_column(String(8))      # task: open | doing | done; request: waiting | approved | rejected
-    due_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); reminded: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    due_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); reminded: Mapped[bool] = mapped_column(Boolean, default=False); file_id: Mapped[str | None] = mapped_column(String(40), nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
     __table_args__ = (Index("ix_loop_records_chat", "conv_id", "module", "at"), Index("ix_loop_records_due", "status", "due_at"))
 
 
@@ -49,6 +50,14 @@ def need(db: Session, u: M.User, module: str):
 def people(db: Session, rid: str) -> list[LoopRecordPerson]:
     return list(db.scalars(select(LoopRecordPerson).where(LoopRecordPerson.record_id == rid).order_by(LoopRecordPerson.step)))
 
+def file_of(db: Session, u: M.User, c: M.Conv, mid: str | None) -> dict | None:
+    """The file of a message, with the rules of the chat's own files page (routes_chat2.conv_media)."""
+    from .routes_chat import my_state, visible
+    from .routes_media import signed_attachment
+    m = db.get(M.ChatMsg, mid) if mid else None; a = (m.attachment or {}) if m else {}
+    if not m or m.conv_id != c.id or m.deleted or m.enc is not None or m.at > M.now_ms() or (m.send_at or 0) > M.now_ms() or not visible(m, u, M.now_ms()) or m.kind in ("snap", "viewonce") or a.get("viewOnce") or not a.get("url") or m.id in (my_state(c, u.id).get("hidden") or []): return None
+    return signed_attachment({k: a.get(k) for k in ("url", "name", "size", "mime", "kind")}, db=db, viewer=u.id, conv=c)
+
 def show(db: Session, r: LoopRecord, me: M.User, c: M.Conv) -> dict:
     """Names only of people who are still in the chat and whom this person may see."""
     from .loop_sessions import hidden
@@ -56,7 +65,7 @@ def show(db: Session, r: LoopRecord, me: M.User, c: M.Conv) -> dict:
     ps = people(db, r.id); gone = hidden(db, me, [r.user_id, *(p.user_id for p in ps)])
     name = lambda i: user_json(db.get(M.User, i)) if i in c.members and i not in gone else None      # noqa: E731
     now = next((p for p in ps if p.status == "waiting"), None)
-    return {"id": r.id, "title": r.title, "about": r.about, "status": r.status, "dueAt": r.due_at, "at": r.at, "mine": r.user_id == me.id, "by": name(r.user_id),
+    return {"id": r.id, "title": r.title, "about": r.about, "status": r.status, "dueAt": r.due_at, "at": r.at, "mine": r.user_id == me.id, "by": name(r.user_id), "hasFile": r.file_id is not None, "file": file_of(db, me, c, r.file_id),
             "myTurn": bool(now and now.user_id == me.id and r.status != "rejected"),
             "people": [{"user": name(p.user_id), "status": p.status, "text": p.text if p.user_id not in gone else "", "at": p.at} for p in ps]}
 
@@ -85,18 +94,19 @@ def listed(db: Session, u: M.User, cid: str, module: str) -> dict:
     return {"items": [show(db, r, u, c) for r in db.scalars(q.order_by(LoopRecord.at.desc()).limit(100))],
             "members": [user_json(x) for i in c.members if i not in gone and (x := db.get(M.User, i)) and (i != u.id or module == "lifeSync")]}
 
-def create(db: Session, u: M.User, cid: str, module: str, b, who: list[str], status: str, due: int | None = None) -> tuple[LoopRecord, M.Conv]:
+def create(db: Session, u: M.User, cid: str, module: str, b, who: list[str], status: str, due: int | None = None, file: str | None = None) -> tuple[LoopRecord, M.Conv]:
     from .loop_sessions import hidden
     from .routes_trust import assert_not_restricted
     need(db, u, module); assert_not_restricted(u); c = conv_for(db, cid, u); who = list(dict.fromkeys(who)); title = " ".join(b.title.split())
     if not title: raise HTTPException(400, "Add a title")
     gone = hidden(db, u, [i for i in who if i != u.id])
     if any(i not in c.members or i in gone or not (t := db.get(M.User, i)) or not may(db, t, module, "hush") for i in who): raise HTTPException(400, "Choose people who are in this chat and can use this")
+    if file and not file_of(db, u, c, file): raise HTTPException(400, "This file isn't in the chat any more")
     most = OPEN_MAX if (n := limit(db, u, module)) is None else n
     db.get(M.User, u.id, with_for_update=True)      # two at once: the second one counts the first
     if (db.scalar(select(func.count()).select_from(LoopRecord).where(LoopRecord.user_id == u.id, LoopRecord.module == module, LoopRecord.status.in_(("open", "doing", "waiting")))) or 0) >= most:
         raise HTTPException(429, f"Your plan allows {most} open at a time")
-    r = LoopRecord(module=module, conv_id=c.id, user_id=u.id, title=title, about=b.about.strip(), status=status, due_at=due); db.add(r); db.flush()
+    r = LoopRecord(module=module, conv_id=c.id, user_id=u.id, title=title, about=b.about.strip(), status=status, due_at=due, file_id=file); db.add(r); db.flush()
     for i, x in enumerate(who): db.add(LoopRecordPerson(record_id=r.id, user_id=x, step=i))
     db.commit(); return r, c
 
@@ -136,7 +146,7 @@ def _delete(db: Session, u: M.User, rid: str, module: str) -> dict:
 
 # ---------------------------------------------------------------- ApproveFlow
 class RequestIn(BaseModel):
-    title: str = Field(min_length=1, max_length=120); about: str = Field(default="", max_length=600); reviewers: list[str] = Field(min_length=1, max_length=STEPS)
+    title: str = Field(min_length=1, max_length=120); about: str = Field(default="", max_length=600); reviewers: list[str] = Field(min_length=1, max_length=STEPS); fileId: str | None = Field(default=None, max_length=40)
 class DecideIn(BaseModel): approve: bool; text: str = Field(default="", max_length=300)
 
 @router.get("/loop-chat/{cid}/requests")
@@ -145,7 +155,7 @@ def requests(cid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.post("/loop-chat/{cid}/requests")
 def request_add(cid: str, b: RequestIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     if u.id in b.reviewers: raise HTTPException(400, "Somebody else has to review it")
-    r, c = create(db, u, cid, "approveFlow", b, b.reviewers, "waiting"); tell(db, r, b.reviewers[0], f"{u.name} asks for your approval", u.id); return show(db, r, u, c)
+    r, c = create(db, u, cid, "approveFlow", b, b.reviewers, "waiting", file=b.fileId); tell(db, r, b.reviewers[0], f"{u.name} asks for your approval", u.id); return show(db, r, u, c)
 
 @router.post("/loop-chat/requests/{rid}")
 def request_decide(rid: str, b: DecideIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -53,7 +53,7 @@ def upgrade() -> None:
     op.create_table('loop_records',
         sa.Column('id', s(40), primary_key=True), sa.Column('module', s(20), nullable=False), sa.Column('conv_id', s(40), nullable=False),
         sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), nullable=False), sa.Column('title', s(120), nullable=False), sa.Column('about', s(600), nullable=False),
-        sa.Column('status', s(8), nullable=False), sa.Column('due_at', sa.BigInteger(), nullable=True), sa.Column('reminded', sa.Boolean(), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
+        sa.Column('status', s(8), nullable=False), sa.Column('due_at', sa.BigInteger(), nullable=True), sa.Column('reminded', sa.Boolean(), nullable=False), sa.Column('file_id', s(40), nullable=True), sa.Column('at', sa.BigInteger(), nullable=False))
     op.create_index('ix_loop_records_user_id', 'loop_records', ['user_id'])
     op.create_index('ix_loop_records_chat', 'loop_records', ['conv_id', 'module', 'at']); op.create_index('ix_loop_records_due', 'loop_records', ['status', 'due_at'])
     op.create_table('loop_record_people',
