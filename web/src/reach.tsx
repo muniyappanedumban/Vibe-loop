@@ -8,6 +8,7 @@ import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
 import { formState } from './formState';
+import { FormCounts, LeadStep, LeadTools } from './leadTools';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
@@ -44,7 +45,7 @@ export function Audiences() {
 
 // ---------------- OneForm lead forms (#269) ----------------
 type Form = { id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null; targetCount?: number | null; refused?: string | null };
-type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
+type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; note?: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
 const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest', 'feedback', 'hiring', 'client_vendor', 'business_meeting', 'app_promotion'];
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
 
@@ -97,9 +98,10 @@ function FormInbox({ id }: { id: string }) {
         <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Close this form? People can no longer answer.')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
       {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
       <FormError err={a.err} />
+      <FormCounts id={id} seen={q.data?.length ?? 0} />
       <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th><th scope="col">Charged</th></tr></thead>
         <tbody>{rs.map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
-          <td><select value={r.status} onChange={e => triage(r.id, e.target.value)} aria-label="Status">{['new', 'contacted', 'qualified', 'converted', 'invalid'].map(s => <option key={s} value={s}>{s}</option>)}</select></td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
+          <td><LeadStep r={r} busy={a.busy} set={s => triage(r.id, s)} /><LeadTools form={id} r={r} done={q.reload} /></td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
         : <Empty title="No responses yet" />}</Gate>
     </div>
   );
