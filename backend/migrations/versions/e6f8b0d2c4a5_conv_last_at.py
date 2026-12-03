@@ -15,11 +15,12 @@ branch_labels = None
 depends_on = None
 
 
-BATCH = 5000
+BATCH = 500      # marking these chats read waits until their batch is done
 
 
 def upgrade() -> None:
-    op.add_column("convs", sa.Column("last_at", sa.BigInteger(), nullable=True))
+    if "last_at" not in {c["name"] for c in sa.inspect(op.get_bind()).get_columns("convs")}:      # cut off while filling: run again, it goes on
+        op.add_column("convs", sa.Column("last_at", sa.BigInteger(), nullable=True))
     # Backfill: last_at = the newest message of each chat, in id-ordered batches of BATCH chats, each its own transaction (short locks,
     # no long rewrite); chats with no message keep NULL (they sort by their creation time, which is right for them).
     bind = op.get_bind()

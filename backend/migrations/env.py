@@ -1,6 +1,6 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
+from sqlalchemy import engine_from_config, event
 from sqlalchemy import pool
 
 from alembic import context
@@ -75,8 +75,15 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, target_metadata=target_metadata,
+            transaction_per_migration=True,     # no migration keeps the locks of the one before it; a failed upgrade goes on from the last finished one
         )
+        if connection.dialect.name == "postgresql":
+            # Waiting for a table would hold up everybody behind us: the migration gives up instead and is run again. LOCAL: every transaction
+            # anew, and not for indexes built CONCURRENTLY (autocommit), which have to wait for long transactions. A migration may set its own.
+            @event.listens_for(connection, "begin")
+            def _lock_timeout(c):
+                if c.get_isolation_level() != "AUTOCOMMIT": c.exec_driver_sql("SET LOCAL lock_timeout = '5s'")
 
         with context.begin_transaction():
             context.run_migrations()
