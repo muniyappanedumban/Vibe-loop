@@ -14,7 +14,7 @@ branch_labels = None
 depends_on = None
 
 BY = [("assistantConv", "user"), ("enq", "from"), ("enq", "to"), ("collab", "partner"), ("duet", "of"), ("scoped_code", "issuer"), ("gifs", "owner"), ("gifs", "media"),
-      ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha")]
+      ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha"), ("leadinv", "form"), ("org_invite", "userId")]
 MS = [("assistantConv", "at"), ("enq", "at"), ("premiere", "startAt")]
 INDEXES = [(f"ix_kv_{n.lower()}_{f.lower()}", f"kv ((value ->> '{f}')) WHERE ns = '{n}'") for n, f in BY] + \
           [(f"ix_kv_{n.lower()}_{f.lower()}", f"kv ((CAST(value ->> '{f}' AS BIGINT))) WHERE ns = '{n}'") for n, f in MS] + \

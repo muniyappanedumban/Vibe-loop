@@ -650,7 +650,7 @@ for _f in ("owner", "status"):   # Studio jobs (migration d6f8b0c2e4a5)
 
 # Rows of kv that belong to a person or a thing named inside the value: one partial index each, so one person's page never reads everybody's (kvutil.kv_by / kv_before).
 KV_BY = (("assistantConv", "user"), ("enq", "from"), ("enq", "to"), ("collab", "partner"), ("duet", "of"), ("scoped_code", "issuer"), ("gifs", "owner"), ("gifs", "media"),
-         ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha"))
+         ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha"), ("leadinv", "form"), ("org_invite", "userId"))
 KV_MS = (("assistantConv", "at"), ("enq", "at"), ("premiere", "startAt"))
 event.listen(KV.__table__, "after_create", DDL("CREATE INDEX IF NOT EXISTS ix_kv_ns_key_prefix ON kv (ns, key varchar_pattern_ops)").execute_if(dialect="postgresql"))   # "everything of this person": key starts with their id
 event.listen(KV.__table__, "after_create", DDL("CREATE INDEX IF NOT EXISTS ix_kv_plans_seats ON kv USING gin ((CAST(value AS JSONB))) WHERE ns = 'plans'").execute_if(dialect="postgresql"))   # who has a seat on a plan
