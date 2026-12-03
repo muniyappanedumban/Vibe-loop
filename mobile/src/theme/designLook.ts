@@ -73,3 +73,15 @@ export function profileLook(d: DesignName | null | undefined, dark: boolean): Pr
 }
 /** R110: the settings sections as a two-column grid (Tiles); every other design and today: the list. */
 export const settingsTiles = (d: DesignName | null | undefined): boolean => d === 'tiles';
+
+/** R110: a Hush chat row per design (layoutFor(d).chatList). null = today's row exactly. Only how a row is drawn: which chats are
+ *  listed (vault, blocked, archived, folders) is decided by the screen before this.
+ *  Stage: large rows; Tiles: two columns, the time and unread count in the tile's corner; Aura: glass rows. */
+export type ChatRowLook = { list: ViewStyle | undefined; cell: ViewStyle | undefined; card: ViewStyle; side: ViewStyle | undefined; avatar: number; lines: number };
+export function chatRowLook(d: DesignName | null | undefined, dark: boolean): ChatRowLook | null {
+  const l = layoutFor(d).chatList;
+  if (l === 'large') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 16 }, side: undefined, avatar: 66, lines: 2 };
+  if (l === 'tiles') return { list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }, cell: { width: '48.5%' }, card: { ...cardLook(d, dark), flexDirection: 'column', alignItems: 'stretch', padding: 14, minHeight: 148 }, side: { position: 'absolute', top: 14, right: 14 }, avatar: 56, lines: 2 };
+  if (l === 'glass') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 13 }, side: undefined, avatar: 54, lines: 1 };
+  return null;
+}
