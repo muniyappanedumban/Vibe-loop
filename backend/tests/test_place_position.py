@@ -48,7 +48,7 @@ def test_old_row_everywhere(client, riya, mk, nearby_on):
 
 def test_collab_is_the_same_row(client, riya, mk):
     """A collab has no copy of the Drop: the partner reads the same row, so the place taken away is gone for them too."""
-    with SessionLocal() as s: c = s.query(M.User).filter(M.User.role == "creator", M.User.handle != "@riya", M.User.suspended == False).first(); h = c.handle  # noqa: E712
+    with SessionLocal() as s: c = s.query(M.User).filter(M.User.role == "creator", M.User.id != "usr_riya", M.User.suspended == False).order_by(M.User.id).first(); h = c.handle  # noqa: E712
     i = mk(collab=h)
     with SessionLocal() as s: assert s.query(M.Post).filter(M.Post.text == "at a place", M.Post.id == i).count() == 1
     client.patch(f"/posts/{i}", headers=riya, json={"place": None})
