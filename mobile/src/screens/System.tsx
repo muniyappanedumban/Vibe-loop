@@ -133,9 +133,10 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
   const trustOn = useConfig(c => { const f = c.cfg.features as any; return f.trust === true && (f.trustVault === true || f.realmark === true); });   // R123
-  const numberFindOn = useConfig(c => (c.cfg.features as any).contactMatch === true);
   const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
   useEffect(() => { setEmergencyKept(false); if (emergencyOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/emergency-info').then(r => { if (live && Array.isArray(r?.contacts)) setEmergencyKept(true); }).catch(() => {}); return () => { live = false; }; }, [emergencyOn, meNow]);
+  const numberFindOn = useConfig(c => (c.cfg.features as any).contactMatch === true); const [numberKept, setNumberKept] = useState(false);   // O3: off, but "let people find me" must stay possible to turn off
+  useEffect(() => { setNumberKept(false); if (numberFindOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/contacts/findable').then(r => { if (live && r?.on === true) setNumberKept(true); }).catch(() => {}); return () => { live = false; }; }, [numberFindOn, meNow]);
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality(); const cfgLimits = useConfig(c => c.cfg.limits);
   const { toast, show } = useToast();
   const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
@@ -179,7 +180,7 @@ export function Settings({ route, navigation }: any) {
           <Card style={{ marginBottom: 12 }}>
             <Row icon="shield" title={$t("app.screens.System.guardian_consent", "Guardian consent")} sub={$t("app.screens.System.for_accounts_under_18", "For accounts under 18")} onPress={() => navigation.navigate('GuardianConsent')} />
             <Row icon="user" title={$t("app.screens.System.nominee", "Nominee")} sub={$t("app.screens.System.someone_who_can_act_on_your_data_if_you_", "Someone who can act on your data if you can't")} onPress={() => navigation.navigate('Nominee')} />
-            {numberFindOn ? <Row icon="user" title={$t("app.screens.System.find_by_number", "Find people by number")} sub={$t("app.screens.System.find_by_number_sub", "Find people you know, and let them find you")} onPress={() => navigation.navigate('FindByNumber')} /> : null}
+            {numberFindOn || numberKept ? <Row icon="user" title={$t("app.screens.System.find_by_number", "Find people by number")} sub={$t("app.screens.System.find_by_number_sub", "Find people you know, and let them find you")} onPress={() => navigation.navigate('FindByNumber')} /> : null}
             {emergencyOn || emergencyKept ? <Row icon="heart" title="Emergency info" sub="Optional contacts and medical notes for a real emergency" onPress={() => navigation.navigate('EmergencyInfo')} /> : null}
           </Card>
           <Card>
