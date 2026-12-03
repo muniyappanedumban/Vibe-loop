@@ -105,6 +105,7 @@ async def lifespan(_app):
     from .routes_uploads import cleanup_abandoned
     n = cleanup_abandoned()  # abandoned resumable uploads (> 24 h)
     if n: import logging; logging.getLogger("vibeloop").warning("removed %d abandoned upload sessions", n)
+    from .routes_app_feedback import blur_at_start; blur_at_start()
     import threading as _thr
     _stop = _thr.Event(); start_loops(_stop)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
     yield
@@ -620,7 +621,7 @@ class VideoEdit(BaseModel):
         return self
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
-class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$'); alt: str | None = Field(default=None, max_length=200)
+class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$'); alt: str | None = Field(default=None, max_length=420)
 class PostIn(BaseModel): minTier: str | None = Field(default=None, max_length=40); id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=2200); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):

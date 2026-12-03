@@ -34,6 +34,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
+CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting", "social"}  # no category of their own, but a pause holds them back; any other unlisted kind (security, account, safety) arrives
 ALWAYS = {"security"}  # sent whatever the person or a retry says: quiet hours, focus, category switch, digest
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
 RECEIPT_DELAY_SEC = 20
@@ -356,7 +357,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         if camp and _retrying:      # a campaign is one push per device: only the device that failed, and only while the person still agrees
             from .consents import marketing_ok
             toks = [t for t in toks if only and _cap(t.token) == only] if uid in marketing_ok(db, {uid}) else []
-        if not toks: return no("no_device")
+        if not toks: return no("account_unavailable" if u.suspended or (u.settings or {}).get("deletedAt") else "no_device")
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
@@ -368,12 +369,12 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
             if not vip and not urgent and in_quiet_hours(u.settings or {}):
                 NR.hold_for_quiet(db, u, kind, title); return no("quiet_hours")        # R72: delivered after the window (features.quietHoldDeliver), else as before
-            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent: return no("paused")  # curated #038: one-tap pause
-            budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
+            if paused_until(u.settings, M.now_ms()) and not urgent and (kind in CAN_WAIT or CATEGORY.get(kind, "account") != "account"): return no("paused")  # curated #038: one-tap pause; account and security notices still arrive
+            budget = push_budget(u.settings)  # proposal P10: you set the ceiling; calls + account alerts are exempt
             if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
                 sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
-                if sent >= int(budget) * ntok: return no("hourly_limit")  # still in the in-app notifications list
+                if sent >= budget * ntok: return no("hourly_limit")  # still in the in-app notifications list
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
             if not vip and not FM.gate(db, u, module, data): db.commit(); return no("focus")
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return no("category_off")   # per-category switch

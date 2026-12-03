@@ -18,7 +18,7 @@ from .routes_schedule import alt_words, check_media_list, with_alts
 
 router = APIRouter()
 
-class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); alt: str | None = Field(default=None, max_length=200)
+class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); alt: str | None = Field(default=None, max_length=420)      # as for a new post
 class PostPatch(BaseModel):
     text: str | None = Field(default=None, max_length=2200)      # "" takes the caption away; only a post with media may be left without words
     place: str | None = Field(default=None, max_length=120)
