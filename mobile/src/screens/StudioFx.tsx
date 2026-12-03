@@ -10,19 +10,22 @@ import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/
 import { call, online } from '../lib/api';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
+import { useConfig } from '../lib/config';
+import { MotionLibrary } from '../components/MotionLibrary';
 
-type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter' | 'boomerang' | 'frame';
+type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter' | 'boomerang' | 'frame' | 'preset';
 const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video from a voice note or song'], ['motion', 'Image to motion', 'Slow zoom, pan or parallax on a photo'],
-  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly'], ['frame', 'Frame magic', 'Polaroid, film strip, border or side-by-side photo frames']];
+  ['freeze', 'Freeze frame', 'Hold a moment, with an optional reaction zoom'], ['lowerthird', 'Lower third', 'Name and title card over your video'], ['counter', 'Counter', 'A number that counts up on screen'], ['boomerang', 'Loop magic', 'A clip that plays forward then back, seamlessly'], ['frame', 'Frame magic', 'Polaroid, film strip, border or side-by-side photo frames'], ['preset', 'Movements', '220 ready movements for a photo or a video']];
 
 export function StudioFx({ navigation }: any) {
   const { toast, show } = useToast(); const [op, setOp] = useState<Op>('motion');
+  const lib = useConfig(c => (c.cfg.features as any).motionLibrary === true); const [preset, setPreset] = useState(''); const [photo, setPhoto] = useState(false);   // R132 screen 23
   const [src, setSrc] = useState<{ url: string; name: string } | null>(null); const [img, setImg] = useState<{ url: string } | null>(null);
   const [effect, setEffect] = useState<'zoom' | 'pan' | 'parallax'>('zoom'); const [secs, setSecs] = useState('6'); const [at, setAt] = useState('1'); const [zoom, setZoom] = useState(true);
   const [title, setTitle] = useState(''); const [sub, setSub] = useState(''); const [from, setFrom] = useState('0'); const [to, setTo] = useState('1000'); const [label, setLabel] = useState('');
   const [heights, setHeights] = useState<number[]>([720]); const [height, setHeight] = useState(720);
   const [busy, setBusy] = useState(''); const [out, setOut] = useState<string | null>(null); const [caption, setCaption] = useState('');
-  const kind = op === 'audiogram' ? 'audio' : op === 'motion' || op === 'frame' ? 'images' : 'videos'; const [style, setStyle] = useState<'polaroid' | 'film' | 'border' | 'split2'>('polaroid');
+  const kind = op === 'audiogram' ? 'audio' : op === 'motion' || op === 'frame' || (op === 'preset' && photo) ? 'images' : 'videos'; const [style, setStyle] = useState<'polaroid' | 'film' | 'border' | 'split2'>('polaroid');
   const pick = async () => {
     try {
       let m: { uri: string; mime: string; name: string } | null;
@@ -40,6 +43,7 @@ export function StudioFx({ navigation }: any) {
     const h = { height };
     if (op === 'audiogram') return { op, audioUrl: src!.url, ...(img ? { imageUrl: img.url } : {}), ...h };
     if (op === 'motion') return { op, imageUrl: src!.url, effect, seconds: Math.round(Number(secs) || 6), ...h };
+    if (op === 'preset') return { op, preset, ...(photo ? { imageUrl: src!.url, seconds: Math.round(Number(secs) || 6) } : { videoUrl: src!.url }), ...h };
     if (op === 'freeze') return { op, videoUrl: src!.url, at: Number(at) || 0, hold: 2, zoom, ...h };
     if (op === 'lowerthird') return { op, videoUrl: src!.url, title: title.trim(), subtitle: sub.trim(), seconds: 4, ...h };
     if (op === 'frame') return { op, imageUrl: src!.url, style, ...(style === 'split2' && img ? { imageUrl2: img.url } : {}) };
@@ -67,7 +71,7 @@ export function StudioFx({ navigation }: any) {
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.StudioFx.studio_effects", "Studio effects")} />
     <Card style={{ marginBottom: 10 }}>
-      {OPS.map(([k, t, d]) => <Chip key={k} label={t} active={op === k} onPress={() => { setOp(k); setSrc(null); setOut(null); }} />)}
+      {OPS.filter(o => lib || o[0] !== 'preset').map(([k, t, d]) => <Chip key={k} label={t} active={op === k} onPress={() => { setOp(k); setSrc(null); setOut(null); }} />)}
       <Text style={[T.small, { marginTop: 6 }]}>{OPS.find(o => o[0] === op)![2]}</Text>
     </Card>
     <Card style={{ marginBottom: 10 }}>
@@ -76,6 +80,9 @@ export function StudioFx({ navigation }: any) {
       {op === 'audiogram' ? <Btn small kind="ghost" title={img ? 'Change cover photo' : 'Add a cover photo (optional)'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}
       {op === 'motion' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
         <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /></> : null}
+      {op === 'preset' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label={$t("app.screens.StudioFx.on_a_video", "On a video")} active={!photo} onPress={() => { setPhoto(false); setSrc(null); }} /><Chip label={$t("app.screens.StudioFx.on_a_photo", "On a photo")} active={photo} onPress={() => { setPhoto(true); setSrc(null); }} /></View>
+        {photo ? <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /> : null}
+        <MotionLibrary value={preset} onPick={setPreset} /></> : null}
       {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
         {style === 'split2' ? <Btn small kind="ghost" title={img ? 'Change second photo' : 'Pick the second photo'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}</> : null}
       {op === 'boomerang' ? <><Field value={at} onChangeText={setAt} placeholder={$t("app.screens.StudioFx.start_at_second", "Start at second")} keyboardType="decimal-pad" maxLength={5} /><Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.length_1_6_s", "Length (1–6 s)")} keyboardType="number-pad" maxLength={1} /></> : null}
@@ -85,7 +92,7 @@ export function StudioFx({ navigation }: any) {
       {op === 'counter' ? <><Field value={from} onChangeText={setFrom} placeholder={$t("app.screens.StudioFx.from", "From")} keyboardType="number-pad" /><Field value={to} onChangeText={setTo} placeholder={$t("app.screens.StudioFx.to", "To")} keyboardType="number-pad" /><Field value={label} onChangeText={setLabel} placeholder={$t("app.screens.StudioFx.label_e_g_fans", "Label, e.g. fans")} maxLength={20} /></> : null}
       {heights.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{heights.map(h => <Chip key={h} label={`${h}p`} active={height === h} onPress={() => setHeight(h)} />)}</View> : null}
       {waits && jobId && !busy ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title="Check again" onPress={again} /><Btn small kind="ghost" title="Start over" onPress={() => { setJobId(null); setWaits(''); }} /></View></> : null}
-      <Btn title={busy || 'Render'} disabled={!src || !!busy || !!jobId || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
+      <Btn title={busy || 'Render'} disabled={!src || !!busy || !!jobId || (op === 'preset' && !preset) || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
     </Card>
     <BeatFinder show={show} />
     {out ? <Card><Text style={T.h3}>{$t("app.screens.StudioFx.ready", "Ready")}</Text><Field value={caption} onChangeText={setCaption} placeholder={$t("app.screens.StudioFx.caption", "Caption")} maxLength={300} /><Btn title={$t("app.screens.StudioFx.post_as_a_flick", "Post as a Flick")} onPress={post} style={{ marginTop: 8 }} /></Card> : null}

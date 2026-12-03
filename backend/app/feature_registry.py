@@ -129,6 +129,7 @@ META.update({"commentFilters": ("glow", "vibeloop2", "normal", [])})
 META.update({"roomTemplates": ("hush", "vibeloop2", "normal", [])})
 META.update({"boostSeen": ("glow", "vibeloop2", "normal", [])})
 META.update({"soundClips": ("glow", "vibeloop2", "normal", [])})   # Soundlab (ONE LIST 639)
+META.update({"motionLibrary": ("glow", "vibeloop3", "normal", ["studioFx"])})   # R132 screen 23
 META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
 META.update({"safetyWords": ("core", "vibeloop3", "normal", [])})   # R127
 META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules
