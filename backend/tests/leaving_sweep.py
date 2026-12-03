@@ -254,6 +254,8 @@ def run(S, n: int) -> dict:
         put(settings={"deleteAt": 2**45}); leaving, bad, _ = shown(c, rs, ids, viewer, ordinary)
         with S() as db: routes_trust.purge_user(db, db.get(M.User, WHO), "system"); db.commit()
         erased, bad2, _ = shown(c, rs, ids, viewer, ordinary)
+    from tests.sweep_numbers import write
+    write("leaving", n, rows={t: len(v) for t, v in ids.items()}, routes=len(rs), ordinary=sorted(ordinary))
     crash = lambda b: {p: u for p, u in b.items()}
     return {"routes": len(rs), "ordinary": sorted(ordinary), "uncovered": sorted({r.path for r in rs} - set(ordinary)), "leaving": {p: sorted(v) for p, v in leaving.items()}, "erased": {p: sorted(v) for p, v in erased.items()},
             "crashed": {**crash(bad), **crash(bad2)}}

@@ -191,7 +191,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood()] + plant_emergency(monkeypatch) + ["settings", "00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     ids = list(dict.fromkeys(ids))      # the rows of fill_empty_tables are among real_ids already
     paths = part_of(every, part); takes = takes_reason()
-    client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
+    client = type(client)(app, raise_server_exceptions=False); leaks, opened, sent = [], set(), 0
     with one_loop(client):
         for p in paths:
             names = re.findall(r"\{[^}]+\}", p)
@@ -200,9 +200,10 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
                 for n, v in zip(names, combo): u = u.replace(n, v, 1)
                 for q in ("", "?reason=Access request 12"):
                     if q and r.status_code == 404 and p not in takes: continue
-                    r = client.get(u + q, headers=admin)
+                    sent += 1; r = client.get(u + q, headers=admin)
                     if r.status_code == 200: opened.add(p)
                     if SECRET in r.text and p not in DESIGNED: leaks.append(u)
+    from tests.sweep_numbers import write; write("staff", part, opened=sorted(opened), requests=sent, ids=len(set(ids)))
     never = set(paths) - opened; print("never opened with any id:", sorted(never))
     assert not leaks, leaks[:20]
     assert never <= NOT_OPENED, f"no id opens these, so nothing is proven about them: {sorted(never - NOT_OPENED)}"
