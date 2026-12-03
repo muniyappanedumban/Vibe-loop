@@ -89,6 +89,7 @@ BASE["features"].setdefault("imageAlt", False)  # M23: people's own descriptions
 BASE["features"].setdefault("editHistory", False)  # P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
 BASE["features"].setdefault("forwardLabel", False)  # P02: "Forwarded" on a passed-on Hush message (a count, never from whom)
 BASE["features"].setdefault("quietKeyboard", False)  # H14: no keyboard suggestions in vault chats
+BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the search page
 BASE["features"].setdefault("vaultTap", False)  # H13: three taps on an empty spot hide the open vault
 BASE["features"].setdefault("moodPick", False)  # M16: a look picked from the mood, the hour and the tapped weather
 BASE["features"].setdefault("silentMessages", False)  # audit-A H8: silent send (no notice, no push), per section

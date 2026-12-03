@@ -1,0 +1,52 @@
+import { t as $t, useConfig } from '../lib/config';
+import React, { useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { call, online, useSession } from '../lib/api';
+import { same, scope } from '../lib/accountScope';
+import type { Post } from '../store/useSocial';
+import { Btn, Chip, Section } from './UI';
+import { PostTiles } from './RelatedPosts';
+/** The moods a person can give a post in Make. */
+export const MOODS = ['Happy', 'Funny', 'Inspiring', 'Relaxing', 'Emotional'];
+/** The main colours the server works out for photos (vibeloop2, colour_search.py). */
+export const COLOURS = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink', 'Brown', 'Black', 'White'];
+type Page = { items: Post[]; next: string | null };
+/** A page can be empty while more follow (safe search took its posts out): go on, a few pages at most per tap. */
+export async function nextPosts(get: (cursor: string | null) => Promise<Page>, cursor: string | null, wanted: () => boolean, most = 5): Promise<Page> {
+  let r = await get(cursor);
+  for (let n = 1; n < most && !r.items.length && r.next && wanted(); n++) r = await get(r.next);
+  return { items: r.items, next: r.next ?? null };
+}
+function Finder({ title, options, path, navigation }: { title: string; options: string[]; path: (k: string) => string; navigation: any }) {
+  const acct = useSession(s => s.activeId); const turn = useRef(0);
+  const [picked, setPicked] = useState<string | null>(null); const [items, setItems] = useState<Post[]>([]); const [next, setNext] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(false);
+  const clear = () => { turn.current++; setPicked(null); setItems([]); setNext(null); setBusy(false); setErr(false); };
+  const load = (k: string, cursor: string | null) => {
+    const mine = ++turn.current, who = scope(), wanted = () => mine === turn.current && same(who); setBusy(true); setErr(false); if (!cursor) { setItems([]); setNext(null); }
+    nextPosts(c => call<Page>('GET', path(k) + (c ? `&cursor=${encodeURIComponent(c)}` : '')), cursor, wanted)
+      .then(r => { if (!wanted()) return; setItems(x => [...(cursor ? x : []), ...r.items.filter(p => !cursor || !x.some(y => y.id === p.id))]); setNext(r.next); setBusy(false); })
+      .catch(() => { if (wanted()) { setErr(true); setBusy(false); } });
+  };
+  useEffect(() => { clear(); return () => { turn.current++; }; }, [acct]);
+  const pick = (k: string) => { if (k === picked) clear(); else { setPicked(k); load(k, null); } };
+  return <Section title={title}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{options.map(k => <Chip key={k} label={k} active={k === picked} onPress={() => pick(k)} />)}</View>
+    {picked && items.length ? <PostTiles items={items} navigation={navigation} /> : null}
+    {busy ? <Text style={T.small}>{$t("app.components.MoodSearch.loading", "Loading…")}</Text>
+      : err && picked ? <><Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{$t("app.components.MoodSearch.failed", "Couldn't load these posts.")}</Text><Btn small kind="ghost" title={$t("app.components.MoodSearch.again", "Try again")} onPress={() => load(picked, items.length ? next : null)} /></>
+      : picked && next ? <Btn small kind="ghost" title={$t("app.components.MoodSearch.more", "Show more")} onPress={() => load(picked, next)} style={{ marginTop: S.sm }} />
+      : picked && !items.length ? <Text style={T.small}>{$t("app.components.MoodSearch.none", "No posts found.")}</Text> : null}
+  </Section>;
+}
+/** G16: find posts by the mood their author gave them (features.moodSearch, strict OFF). The existing mood feed: newest first, never boosted. */
+export function MoodSearch({ navigation }: { navigation: any }) {
+  const on = useConfig(s => (s.cfg.features as any).moodSearch === true);
+  return on && online() ? <Finder title={$t("app.components.MoodSearch.title", "By mood")} options={MOODS} path={k => `/feed/v2?mode=mood&tag=${encodeURIComponent(k)}`} navigation={navigation} /> : null;
+}
+/** G16: find photos by their main colour (features.colourSearch, the server's switch, strict OFF). */
+export function ColourSearch({ navigation }: { navigation: any }) {
+  const on = useConfig(s => (s.cfg.features as any).colourSearch === true);
+  return on && online() ? <Finder title={$t("app.components.MoodSearch.colour", "By colour")} options={COLOURS} path={k => `/search/colour?c=${k.toLowerCase()}`} navigation={navigation} /> : null;
+}
