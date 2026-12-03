@@ -109,7 +109,7 @@ def check(mid: str) -> bool:
             from .routes_trust import incident
             from .security import audit
             sha, label = hit; m.scan_status, m.scan_note = "pending", NOTE; kv_put(db, HELD, m.id, {"label": label, "sha256": sha})
-            db.execute(delete(M.KV).where(M.KV.ns == HELD, M.KV.key.not_in(select(M.MediaFile.id))), execution_options={"synchronize_session": False})      # of files deleted since
+            db.execute(delete(M.KV).where(M.KV.ns == HELD, ~select(M.MediaFile.id).where(M.MediaFile.id == M.KV.key).exists()), execution_options={"synchronize_session": False})      # of files deleted since
             if any(k in label.lower() for k in ("csam", "child")): incident(db, "An upload looks like a file removed for child safety", "critical", "near_copy", f"media={m.id} like={sha}", m.owner_id)
             audit(db, "system", "media.near_copy", f"{m.id} {sha[:16]}"); db.commit(); return True
         except Exception: log.exception("an upload could not be compared"); return False

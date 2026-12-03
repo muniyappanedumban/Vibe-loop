@@ -108,6 +108,19 @@ def recent(n: int = 50) -> list[dict]:
     with _lock: return list(_ring)[:n]
 
 
+_VARIES = re.compile(r"0x[0-9a-f]+|'[^']*'|\"[^\"]*\"|\b(?=\w*\d)[\w-]+\b", re.I)      # ids, numbers and quoted values: the same fault names another one each time
+
+def grouped(items: list[dict]) -> list[dict]:
+    """R71: the same fault once, the one that comes most first. items: newest first (recent())."""
+    out: dict[tuple, dict] = {}
+    for e in items:
+        last = next((ln.strip() for ln in reversed((e.get("stack") or "").splitlines()) if "File " in ln or ln.strip().startswith("at ")), "")
+        k = (e["source"], _VARIES.sub("#", e["message"].splitlines()[0] if e["message"] else ""), re.sub(r"[:,]? ?(line )?\d+(:\d+)?", "", last))
+        g = out.setdefault(k, {"count": 0, "source": e["source"], "message": e["message"], "where": e.get("path") or e.get("route"), "last": e["at"]})
+        g["count"] += 1; g["first"] = e["at"]
+    return sorted(out.values(), key=lambda g: (-g["count"], -g["last"]))
+
+
 class MetricsMiddleware:
     def __init__(self, app): self.app = app
 
@@ -259,7 +272,7 @@ def admin_observability(staff: M.User = Depends(perm("ops.read"))):
     return {"sentry": SENTRY, "release": os.environ.get("GIT_SHA") or None,
             "lastHour": {"requests": tot, "e5": sum(r.get("e5", 0) for r in rows), "e4": sum(r.get("e4", 0) for r in rows), "p95ms": p95(rows)},
             "series": [{"minute": r["minute"], "n": r.get("n", 0), "e5": r.get("e5", 0)} for r in rows],
-            "alerts": alerts(rows, vit), "errors": recent(50)}
+            "alerts": alerts(rows, vit), "errors": (errs := recent(RING_MAX))[:50], "groups": grouped(errs)[:30]}
 
 
 from . import alert_sink as _AS  # noqa: E402  ENT-09 /metrics + alert webhook

@@ -1,6 +1,6 @@
 """R71: the daily bundle comes at the hour this person usually reads, only when they chose it."""
 import time
-from app import models as M, notif_rules as NR
+from app import adult, models as M, notif_rules as NR
 from app.config_resolver import BASE
 from app.db import SessionLocal
 H = NR.HOUR
@@ -19,7 +19,8 @@ def test_counted_only_by_choice_and_deleted_after(client, riya, monkeypatch):
     def kept():
         with SessionLocal() as db: r = db.get(M.KV, (NR.HOURS, uid)); return r and sum(r.value["h"])
     assert read() and not kept() and put(True).status_code == 403
-    monkeypatch.setitem(BASE["features"], "digestHour", True); assert read() and not kept()
+    monkeypatch.setitem(BASE["features"], "digestHour", True); monkeypatch.setattr(adult, "is_known_adult", lambda u: False); assert put(True).status_code == 403      # never for children
+    monkeypatch.setattr(adult, "is_known_adult", lambda u: True); assert read() and not kept()
     assert put(True).json()["digest"]["usual"] is True and read() and read() and kept() == 2
     with SessionLocal() as db:
         u = db.get(M.User, uid); d = NR.digest_of(db, u); assert NR._hour_of(db, u, d) is None

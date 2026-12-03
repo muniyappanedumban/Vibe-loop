@@ -18,6 +18,7 @@ type V = {
 };
 type Obs = { sentry: boolean; release: string | null; lastHour: { requests: number; e5: number; e4: number; p95ms: number | null };
   series: { minute: number; n: number; e5: number }[]; alerts: { key: string; firing: boolean; severity: string; title: string; detail: string; runbook: string }[];
+  groups?: { count: number; source: string; message: string; where?: string | null; first: number; last: number }[];
   errors: { at: number; source: string; message: string; stack: string; route?: string; path?: string; platform?: string; version?: string; fatal?: string }[] };
 const OPEN = new Set(['open', 'pending', 'investigating', 'requested', 'review', 'queued', 'held']);
 const bytes = (b?: number) => b == null ? '—' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
@@ -58,6 +59,8 @@ export function VitalsPage() {
       <p className="note">Last hour: {o.data.lastHour.requests.toLocaleString('en-IN')} requests · {o.data.lastHour.e5} server errors · {o.data.lastHour.e4} client errors · p95 ≈ {o.data.lastHour.p95ms ?? '—'} ms.
         Error tracking: {o.data.sentry ? <Pill tone="mint">Sentry on</Pill> : <Pill tone="gray">built-in only (set SENTRY_DSN to forward)</Pill>}{o.data.release ? ` · release ${o.data.release.slice(0, 7)}` : ''}</p>
     </Card>}
+    {o.data?.groups?.length ? <Card title="Most frequent errors"><table><thead><tr><th>Times</th><th>Where</th><th>Message</th><th>Last</th></tr></thead><tbody>
+      {o.data.groups.map((g, i) => <tr key={i}><td>{g.count}</td><td className="small">{[g.source, g.where].filter(Boolean).join(' ')}</td><td className="small">{g.message}</td><td className="small">{new Date(g.last).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table></Card> : null}
     {o.data && <Card title={`Recent errors (${o.data.errors.length})`}>
       {!o.data.errors.length ? <p className="muted">No errors recorded.</p> : <table><thead><tr><th>When</th><th>Where</th><th>Message</th></tr></thead><tbody>
         {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>

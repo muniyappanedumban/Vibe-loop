@@ -34,3 +34,11 @@ def test_server_exception_is_captured(client, admin, monkeypatch):
 
 def test_staff_only(client, riya):
     assert client.get("/admin/observability", headers=riya).status_code == 403
+
+
+def test_the_same_fault_is_one_line():
+    e = lambda m, at, **k: {"source": "api", "message": m, "at": at, "stack": "", **k}      # noqa: E731
+    g = O.grouped([e("KeyError: 'usr_1a'", 3, path="/a"), e("ValueError: no", 2), e("KeyError: 'usr_2b'", 1)])
+    assert [(x["count"], x["message"], x["first"], x["last"]) for x in g] == [(2, "KeyError: 'usr_1a'", 1, 3), (1, "ValueError: no", 2, 2)]
+    a, b = ('File "/app/x.py", line 5, in f', 'File "/app/y.py", line 5, in f'); assert len(O.grouped([e("Boom", 1, stack=a), e("Boom", 2, stack=b)])) == 2
+    assert len(O.grouped([e("Boom", 1, stack=a), e("Boom", 2, stack=a.replace("5", "9"))])) == 1
