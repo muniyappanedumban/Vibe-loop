@@ -1,6 +1,6 @@
 """Creator Passport (owner spec 28 Nov §15; port of 084765c5f + 2950aebc8): a card to share one's profile: Glow, Hush or both.
-  GET /me/passport?variant=glow|hush|combined      the card's data
-  GET /me/passport.pdf?variant=                    the same card to print, with a QR code to the public profile
+  GET /me/profile-card?variant=glow|hush|combined      the card's data
+  GET /me/profile-card.pdf?variant=                    the same card to print, with a QR code to the public profile
 features.creatorPassport is OFF. It must never look like an ID or an official verification: no number, no seal on paper, and the card says so.
 In the app the trust seals are shown as everywhere else. Never phone, email, place or chats. Link and QR only when others can open the profile."""
 import io
@@ -68,10 +68,10 @@ def pdf(d: dict) -> bytes:
     c.save(); return buf.getvalue()
 
 
-@router.get("/me/passport")
+@router.get("/me/profile-card")
 def get_card(variant: Variant = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)): return card(db, u, variant)
 
 
-@router.get("/me/passport.pdf")
+@router.get("/me/profile-card.pdf")
 def get_pdf(variant: Variant = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return Response(pdf(card(db, u, variant)), media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="vibeloop-card.pdf"', "Cache-Control": "private, no-store"})

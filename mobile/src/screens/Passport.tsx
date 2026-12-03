@@ -20,10 +20,10 @@ export function Passport() {
   const on = usePassportOn(); const account = useSession(s => s.activeId); const { toast, show } = useToast();
   const [v, setV] = useState<Variant>('glow'); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
   useEffect(() => { setD(null); setErr(null); if (!on || !online()) return; let live = true;
-    call<any>('GET', `/me/passport?variant=${v}`).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(e.message); }); return () => { live = false; }; }, [v, on, account, n]);
+    call<any>('GET', `/me/profile-card?variant=${v}`).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(e.message); }); return () => { live = false; }; }, [v, on, account, n]);
   const kinds: Record<Variant, string> = { glow: $t("app.screens.Passport.glow", "Glow creator card"), hush: $t("app.screens.Passport.hush", "Hush card"), combined: $t("app.screens.Passport.both_card", "Hush + Glow card") };
   const words: Record<string, string> = { followers: $t("app.screens.Passport.followers", "followers"), following: $t("app.screens.Passport.following", "following"), posts: $t("app.screens.Passport.drops", "Drops") };
-  const save = async () => { if (busy) return; setBusy(true); try { show(await downloadPdf(`/me/passport.pdf?variant=${v}`, 'vibeloop-card')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const save = async () => { if (busy) return; setBusy(true); try { show(await downloadPdf(`/me/profile-card.pdf?variant=${v}`, 'vibeloop-card')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const [image, setImage] = useState(false); useEffect(() => setImage(false), [d]);
   const stats = d?.glow ? (['followers', 'following', 'posts'] as const).map(k => `${Number(d.glow[k]).toLocaleString('en-IN')} ${words[k]}`).join('  ·  ') : '';
   const note = $t("app.screens.Passport.note", "Profile card. Not an identity document or official verification.");

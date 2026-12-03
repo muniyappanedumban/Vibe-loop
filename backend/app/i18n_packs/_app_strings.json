@@ -687,6 +687,7 @@
  "app.chat.screens.Me.one_time_code": "One-time code",
  "app.chat.screens.Me.only_approved_followers_see_your_posts": "Only approved followers see your posts",
  "app.chat.screens.Me.only_exact_id_search_by_friends_finds_yo": "Only exact-@ID search by friends finds you",
+ "app.chat.screens.Me.passkeys": "Passkeys",
  "app.chat.screens.Me.pin_code_fills_the_state_for_you": "PIN code (fills the state for you)",
  "app.chat.screens.Me.privacy_split": "Privacy split",
  "app.chat.screens.Me.private_social_profile": "Private social profile",
