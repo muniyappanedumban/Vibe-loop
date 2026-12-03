@@ -16,3 +16,6 @@ test('one person’s warning is gone before the next account is active', () => {
 test('suspended: their session is over and Speak Up refuses them, so the way to appeal is signing in again', () => {
   const s = readFileSync('src/components/BlockedPost.tsx', 'utf8'); assert.match(s, /b\.suspended \? <Btn [^\n]*navigate\('SignIn'\)[^\n]*\n\s*: <Btn [^\n]*navigate\('SpeakUp'/);
 });
+test('a suspended person without a sign-in gets the way in that works, and the gate is opened first so the next refusal brings them back', () => {
+  const s = readFileSync('src/screens/Privacy.tsx', 'utf8'); assert.match(s, /useGate\.setState\(\{ kind: null, message: '' \}\); navigation\.reset\(\{ index: 0, routes: \[\{ name: 'SignIn' \}\] \}\); \}\} \/>\}<\/Card>/);
+});
