@@ -73,6 +73,12 @@ def test_an_ad_shows_its_own_words_and_page(client, admin, riya):
     assert client.post(f"/admin/ads/creatives/{cr['id']}/review", json={"action": "approve"}, headers=admin).status_code == 200
     ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
     assert [ad[k] for k in ("title", "body", "cta", "url")] == ["Masala dosa", "Hot till 11", "Order now", "https://dosa.example.in"]
+    with SessionLocal() as db:      # only a title: the campaign's older text isn't put under it
+        from app.routes_advertisers import A
+        c = db.get(A.Campaign, cp["id"]); c.creative = {**(c.creative or {}), "title": "Old", "body": "Old text"}
+        from app.routes_ad_creatives import AdCreative
+        db.get(AdCreative, cr["id"]).body = ""; db.commit()
+    ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]; assert ad["title"] == "Masala dosa" and not ad["body"]
 
 
 def test_only_approved_creative_serves_and_edit_resets(client, admin, riya):
