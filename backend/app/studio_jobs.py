@@ -250,7 +250,7 @@ def creatives(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "adworks.studioCreatives"): raise HTTPException(404, "Not found")
     rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id)).order_by(kv_ms("at").desc()).limit(500))]
-    return {"items": [{"id": j["id"], "title": (j.get("params") or {}).get("title") or "Studio file", "madeWith": "Studio", "mediaId": j["out"][7:].split(".")[0], "kind": "video" if j["type"] in ("export", "cut_video") else "image" if j["type"] == "photos" else "audio", "size": j.get("size"), "status": j["status"], "ai": bool(j.get("ai"))}
+    return {"items": [{"id": j["id"], "title": (j.get("params") or {}).get("title") or "Studio file", "madeWith": "Studio", "mediaId": j["out"][7:].split(".")[0], "kind": "video" if j["type"] in ("export", "cut_video", "import") else "image" if j["type"] == "photos" else "audio", "size": j.get("size"), "status": j["status"], "ai": bool(j.get("ai"))}
                       for j in rows if j.get("forAds") and j.get("status") == "done" and j.get("out")]}
 
 
