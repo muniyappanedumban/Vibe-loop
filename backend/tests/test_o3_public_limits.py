@@ -21,6 +21,8 @@ CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),  
 @pytest.mark.parametrize("bucket,method,url,body", CALLS, ids=[c[2].split("?")[0] for c in CALLS])
 def test_a_public_route_refuses_past_its_limit(client, monkeypatch, bucket, method, url, body):
     monkeypatch.setitem(RL.IP_LIMITS, bucket, (2, 60))
+    from app.config_resolver import BASE
+    for k in ("adsManager", "adworks.measure"): monkeypatch.setitem(BASE["features"], k, True)      # OFF, the measuring routes answer 403 before any limit
     call = lambda: getattr(client, method)(url, **({"json": body} if body is not None else {}))   # noqa: E731
     first = [call().status_code for _ in range(2)]
     assert 429 not in first, first                      # within the limit: whatever the route itself answers

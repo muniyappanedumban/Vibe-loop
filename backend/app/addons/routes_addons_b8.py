@@ -12,7 +12,7 @@ from datetime import datetime, timezone, timedelta
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import delete, select, func, or_, and_, tuple_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, SessionLocal, Base
 from ..v2common import by_itself
@@ -183,13 +183,23 @@ def rem_act(rid: str, b: RemAct, u: M.User = Depends(current_user), db: Session 
 
 @by_itself
 def deliver_due(db: Session) -> int:
-    rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()      # two processes at once: each reminder goes out once
+    """Asked for each receiver: while it's off for them it stays pending. What is more than a day late is listed without a push, so never more than a day of closed ones waits here."""
     from ..v2common import blocked_between
+    rows = []; opens: dict[str, bool] = {}; last = None; t = now_ms()
+    while len(rows) < 500:
+        q = select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= t)
+        if last: q = q.where(tuple_(Reminder.due_at, Reminder.id) > last)
+        page = db.scalars(q.order_by(Reminder.due_at, Reminder.id).limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()      # two processes at once: each reminder goes out once
+        for r in page:
+            if r.to_id not in opens: opens[r.to_id] = bool(on(db, db.get(M.User, r.to_id), "addons.hush.remindThem"))
+            if opens[r.to_id] or r.due_at <= t - DAY: rows.append(r)
+        if len(page) < 500: break
+        last = (page[-1].due_at, page[-1].id)
     for r in rows:
         if blocked_between(db, r.from_id, r.to_id): r.status = "cancelled"; continue   # blocked since it was written
         f = db.get(M.User, r.from_id)
         r.status, r.sent_at = "sent", now_ms()
-        push(r.to_id, f"Reminder from {f.name if f else 'a friend'}" + (" (snoozed)" if r.snoozes else ""), r.note, "RemindThem", {"id": r.id})
+        if r.due_at > now_ms() - DAY: push(r.to_id, f"Reminder from {f.name if f else 'a friend'}" + (" (snoozed)" if r.snoozes else ""), r.note, "RemindThem", {"id": r.id})
     if rows: db.commit()
     return len(rows)
 

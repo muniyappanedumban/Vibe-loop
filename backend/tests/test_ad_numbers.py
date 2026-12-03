@@ -13,6 +13,7 @@ def camp(client, monkeypatch):
         db.add(A.Campaign(id="nf_c", advertiser_id="nf_a", name="c", placements=["feed"], targeting={}, creative={}, budget=10_000, spent=600, start_at=0, end_at=M.now_ms() + 9_999_999,
                           status="active", pricing="cpm", impressions=7, clicks=5)); db.commit()
     monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0)
+    monkeypatch.setitem(R.BASE["features"], "adworks.audienceReport", True)      # open only together with the floor
     def switch(on=True): monkeypatch.setitem(R.BASE["features"], "adNumbersFloor", on); cache.clear()
     yield switch
     cache.clear()
