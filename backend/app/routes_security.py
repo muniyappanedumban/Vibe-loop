@@ -22,6 +22,7 @@ from .v2common import mask_ip
 
 router = APIRouter()
 from .perms import perm
+from .stepup import require_step_up
 STAFF = perm("security")
 MFA_TICKET_SEC = 300
 RECOVERY_COUNT = 10
@@ -296,7 +297,7 @@ def _may_touch(a: M.User, u: M.User) -> None:
     if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
 
 @router.post("/admin/users/{uid}/2fa-reset")
-def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change"))):
     """Support path for a user who lost both their authenticator and recovery codes (after identity checks offline)."""
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
@@ -310,7 +311,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
     return {"ok": True}
 
 @router.post("/admin/users/{uid}/sessions/revoke")
-def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change"))):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
     _may_touch(a, u)
