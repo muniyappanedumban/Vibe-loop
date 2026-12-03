@@ -6,6 +6,7 @@ from app.main import app
 
 PUBLIC = {
     "GET /certificates/{no}",      # R78 internship certificate check: programme, partner, date only, never the person (internships.verify; per-IP limit)
+    "GET /l/{code}",
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
