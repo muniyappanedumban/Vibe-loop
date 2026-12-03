@@ -1,10 +1,12 @@
 """What staff approved is what runs (R114 port of bce0d2042, made smaller). A campaign's own fields change only as a draft; the post it shows and the name it runs under change elsewhere, in a dozen ways.
-So nobody's way is asked: at the approval a fingerprint is kept (KV ad_seen/<campaign>: {hash}), and it is compared whenever the ad could be shown. Another one: not shown, nothing charged, back to the reviewers.
+So nobody's way is asked: at the approval a fingerprint is kept (KV ad_seen/<campaign>: {hash}), and it is compared with each ad about to be shown. Another one: not shown, nothing charged, back to the reviewers.
 Approved before this was kept: what stands there at its next showing counts as seen."""
 import hashlib, json
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from . import models_ads as A
+from .kvutil import kv_put
 
 NS, WHY = "ad_seen", "Its post or brand name changed after the review, so it is being reviewed again"
 
@@ -17,9 +19,11 @@ def mark(db: Session, c: A.Campaign) -> str:
     return hashlib.sha256(json.dumps([post, sponsor_name(db, db.get(A.Advertiser, c.advertiser_id), c.creative)], sort_keys=True, default=str).encode()).hexdigest()
 
 def keep(db: Session, c: A.Campaign) -> None:
-    r = db.get(M.KV, (NS, c.id)); v = {"hash": mark(db, c)}
-    if r: r.value = v
-    else: db.merge(M.KV(ns=NS, key=c.id, value=v))
+    kv_put(db, NS, c.id, {"hash": mark(db, c)})      # two people shown the same one at once: no clash
+
+def of_post(db: Session, pid: str) -> list[A.Campaign]:
+    """Before our own work changes a post (its video is ready): the campaigns whose post is still what was approved. keep() them afterwards."""
+    return [c for c in db.scalars(select(A.Campaign).where(A.Campaign.post_id == pid, A.Campaign.status.in_(("approved", "active", "paused")))) if db.get(M.KV, (NS, c.id)) and same(db, c)]
 
 def same(db: Session, c: A.Campaign) -> bool:
     """Writes nothing: the admin's preview asks too."""

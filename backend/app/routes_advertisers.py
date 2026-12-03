@@ -577,12 +577,13 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     cands = []
     for c in running(db):
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
-        if c.status != "active" or not eligible(db, u, c, place, now, at): continue
-        if SEEN.same(db, c): cands.append(c)
-        else: SEEN.back(db, c); db.commit()      # its post changed after the review
+        if c.status == "active" and eligible(db, u, c, place, now, at): cands.append(c)
     db.commit()
     from . import ads_delivery as AD
-    what: dict = {}; w = AU.run(db, u, cands, cfg, now, what)
+    what: dict = {}; changed = []
+    while (w := AU.run(db, u, cands, cfg, now, what)) and not SEEN.same(db, w["campaign"]):      # its post changed after the review: again without it
+        x = w["campaign"]; SEEN.back(db, x); db.commit(); changed.append(x.id); cands = [c for c in cands if c.id != x.id]
+    for i in changed: what.pop(i, None)
     if what and AD.on(db): AD.record(what, now)      # a real slot only; the admin's preview passes nothing
     if not w: return None
     c = w["campaign"]

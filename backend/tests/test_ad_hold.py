@@ -92,3 +92,14 @@ def test_approved_before_it_was_kept(client, run):
     assert slot(client) == c
     with SessionLocal() as db: assert db.get(M.KV, (S.NS, c)); db.get(M.Post, db.get(A.Campaign, c).post_id).text = "Other"; db.commit()
     assert slot(client) is None and st(c) == "pending"
+
+def test_a_prepared_video_is_no_change_and_the_next_ad_takes_the_place(client, admin, riya, run):
+    from app import ad_seen as S
+    c, d = run()["id"], run()["id"]
+    with SessionLocal() as db:      # as render.py does when a video is ready
+        x = db.get(A.Campaign, c); p = db.get(M.Post, x.post_id); seen = S.of_post(db, p.id); assert {y.id for y in seen} == {c, d}
+        p.edit = {"rendered": True, "poster": "/media/x.jpg"}; [S.keep(db, y) for y in seen]; db.commit()
+    assert slot(client) in (c, d) and (st(c), st(d)) == ("active", "active")
+    with SessionLocal() as db: first = db.get(M.KV, (S.NS, c)); first.value = {"hash": "another"}; db.commit()
+    for _ in range(3): assert slot(client) == d
+    assert st(d) == "active" and st(c) in ("pending", "active")
