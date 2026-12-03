@@ -171,9 +171,9 @@ def case_of(db: Session, path: str, p) -> set:
 
 def reported(db: Session, path: str, p) -> tuple:
     """(the Speak Up ticket a staff request names, who was reported in it or in the report it names)."""
-    if path.startswith("/admin/reports/") and p.get("rid"):
+    if rid := p.get("rid") if path.startswith("/admin/reports/") else p.get("cid") if path.startswith("/admin/case-files/report/") else None:
         from .report_target import owner
-        return None, owner(db, db.scalar(select(M.Report.target).where(M.Report.id == str(p["rid"]))) or "")
+        return None, owner(db, db.scalar(select(M.Report.target).where(M.Report.id == str(rid))) or "")
     tid = p.get("tid") if path.startswith(("/admin/speakup/", "/admin/support/tickets/")) else p.get("cid") if path.startswith("/admin/case-files/ticket/") else None
     t = db.get(M.Ticket, str(tid)) if tid else None
     if not t: return None, None
@@ -256,7 +256,7 @@ PRIVATE_READS = [(re.compile("/admin/(?:" + p + ")/?"), need) for p, need in (
     (r"cheers/reports|stickers/[^/]+/responses|addons/b15/cards|addons/b9/confessions|addons/b3/(?:ask|pulse/reports)", ("moderation.write",)),      # anonymous people's names, UPI IDs
     (r"case-files/person/.+", ("moderation.write", "users.write")), (r"child-safety/cases", ("moderation.write", "security.write")),
     (r"users/[^/]+/nominee|guardian-consent", ("privacy.write",)),
-    (r"reports/[^/]+", ("moderation.write",)),      # the reported words and who wrote them
+    (r"reports/[^/]+|case-files/report/.+", ("moderation.write",)),      # the reported words and pictures, and whose they are
     (r"calls", ("ops.write", "moderation.write")), (r"case-files/ticket/.+", ("support.write", "moderation.write")),
     (r"speakup(?:/(?!queue/?$|report/?$|canned/?$)[^/]+)?|support/tickets/[^/]+/view", ("support.write", "moderation.write")))]
 
