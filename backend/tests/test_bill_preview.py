@@ -26,6 +26,11 @@ def test_bill_preview(client, admin, riya, monkeypatch):
         db.commit()
     r = see().json(); assert r["lines"] == [{"code": "ads.cpi", "label": "Price per verified install", "amount": 2500, "unit": "verified install"}] and r["paymentNeeded"] == 9_000_000 - 500_000
     assert r["counts"] == {"clicks": 7, "downloads": 2, "verifiedInstalls": 1, "billedOn": "verifiedInstalls"}
+    from app import ad_numbers; from app.ad_outcomes import AdBillingEvent
+    monkeypatch.setattr(ad_numbers, "on", lambda db: True)          # the attributed install was never charged: 0, and the rest is hidden
+    assert see().json()["counts"] == {"clicks": None, "downloads": None, "verifiedInstalls": 0, "billedOn": "verifiedInstalls"}
+    with SessionLocal() as db: db.add(AdBillingEvent(advertiser_id=a["id"], campaign_id=c["id"], kind="install", ref="x", dedup_key="install:x", amount=2500)); db.commit()
+    assert see().json()["counts"]["verifiedInstalls"] == 1
 
 def test_a_daily_cap_counts_the_dates_in_india():
     import datetime as dt
