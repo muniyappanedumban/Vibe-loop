@@ -102,7 +102,7 @@ function Workspace() {
     else body = <Dashboard adv={adv} />;
   }
   const site = useSiteLook();   // C/79
-  body = <><SiteBanner look={site} />{body}<SiteFooter look={site} /></>;
+  body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} />{body}<SiteFooter look={site} /></Keeping.Provider>;
   const active = '/' + (seg[0] ?? '');
   return (
     <div className="shell">
@@ -121,7 +121,7 @@ function Workspace() {
         {MORE.filter(([p]) => (forms || p !== '/forms') && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <SiteMenu look={site} />
       </nav>
-      <main id="main" tabIndex={-1}><Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}>{body}</Keeping.Provider><Grievance /></main>
+      <main id="main" tabIndex={-1}>{body}<Grievance /></main>
     </div>
   );
 }
