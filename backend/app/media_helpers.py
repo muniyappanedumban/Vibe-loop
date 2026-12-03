@@ -86,6 +86,13 @@ def _run(db: Session, u: M.User, mf: M.MediaFile, key: str, R, deadline: float) 
             finally:
                 if os.path.exists(tmp): os.remove(tmp)
     finally: R.release(src)
+    now = db.get(M.MediaFile, mf.id, populate_existing=True)
+    if now is None or now.scan_status == "blocked" or not now.size:      # blocked or erased while FFmpeg worked: no public picture of it stays
+        db.expunge_all()
+        for c in out:
+            try: os.remove(os.path.join(R.media_dir(), c["url"].split("/")[-1]))
+            except FileNotFoundError: pass
+        raise HTTPException(404, "Video not found")
     res = {"candidates": sorted(out, key=lambda c: -c["score"])}
     db.merge(M.KV(ns=NS, key=key, value=res)); audit(db, u.handle, "media.thumbnails", f"{mf.id} {len(out)}"); db.commit()
     return res
