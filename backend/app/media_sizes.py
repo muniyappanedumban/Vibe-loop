@@ -10,6 +10,7 @@ log = logging.getLogger("vibeloop")
 SIZES = (160, 720, 1280)      # pixels of the shorter side (the app's lib/sized.ts asks for these)
 KINDS = {"image/jpeg": ("jpeg_pipe", ["-q:v", "3"]), "image/png": ("png_pipe", []), "image/webp": ("webp_pipe", ["-quality", "82"])}
 NAME = re.compile(r"([A-Za-z0-9]{1,40})\.(jpe?g|png|webp)")
+EXT = {"image/jpeg": ("jpg", "jpeg"), "image/png": ("png",), "image/webp": ("webp",)}
 TIMEOUT, MAX_PIXELS = 8, 60_000_000
 _room = threading.BoundedSemaphore(2)      # per process: pictures never take every core
 _known: dict[str, bool] = {}               # bucket only: copy → has a picture in it; saves asking the bucket every time
@@ -59,7 +60,7 @@ def _make(src: str, out: str, mime: str, w: int) -> None:
 def get(db: Session, m: M.MediaFile, name: str, w: int) -> str | None:
     """The stored copy to send instead of `name`, or None: the full picture. Never raises: a picture is always sent."""
     side = next((s for s in SIZES if s >= w), None); mt = NAME.fullmatch(name)
-    if not side or not mt or m.mime not in KINDS: return None
+    if not side or not mt or m.mime not in KINDS or mt[2] not in EXT[m.mime]: return None      # in the bucket a PNG also opens as <id>.jpg
     copy = f"{mt[1]}_{side}.{mt[2]}"
     try:
         have = _stored(copy)
@@ -78,7 +79,11 @@ def get(db: Session, m: M.MediaFile, name: str, w: int) -> str | None:
             try: storage.client().upload_file(out, storage._bucket(), storage._key(copy), ExtraArgs=storage._upload_args(copy, mime))
             finally: storage._quiet_remove(out)
             _known[copy] = good
-        if db.get(M.MediaFile, mid) is None: storage.erase([name], db); db.commit(); return None      # deleted meanwhile
+        now = db.get(M.MediaFile, mid)
+        if now is None or now.scan_status != "clean" or not now.size:      # erased or blocked meanwhile (an erased account's rows stay): only our copies go, the original may be kept as evidence
+            forget(name)
+            if storage.is_s3(): storage._delete_remote([copy])
+            return None
         return copy if good else None
     except Exception as e:
         log.warning("smaller picture: %s", type(e).__name__); return None

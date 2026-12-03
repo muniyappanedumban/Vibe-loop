@@ -54,3 +54,19 @@ def test_in_the_bucket(client, riya, admin, s3, mdir, tmp_path):
     assert os.listdir(mdir / ".sizes") == []
     with SessionLocal() as db: storage.erase([name], db); db.commit()
     assert keys(s3) == []
+
+def test_erased_while_it_was_made_leaves_no_copy(client, riya, admin, mdir, tmp_path, monkeypatch):
+    on(client, admin); name, j = photo(client, riya, made(tmp_path)); make = MS._make
+    monkeypatch.setattr(MS, "_make", lambda *x: (make(*x), set_media(j["id"], scan_status="blocked")))
+    client.get(f"/media/{name}?w=160"); assert os.listdir(mdir / ".sizes") == [] and os.path.exists(mdir / name)      # the original isn't ours to delete
+
+def test_in_the_bucket_a_png_asked_for_as_jpg_is_not_made(client, riya, admin, s3, mdir, tmp_path):
+    on(client, admin); r = client.post("/media", headers=riya, files={"file": ("p.png", made(tmp_path, ext="png"), "image/png")}).json(); set_media(r["id"], public=True)
+    client.get(f"/media/{r['id']}.jpg?w=160", follow_redirects=False); assert keys(s3) == [f"media/{r['id']}"]
+
+def test_a_turned_photo_comes_out_upright(tmp_path):
+    import struct
+    d = made(tmp_path, "1600x1200"); e = b"Exif\0\0MM\x00*\x00\x00\x00\x08" + struct.pack(">HHHIHH", 1, 0x112, 3, 1, 6, 0) + b"\0\0\0\0"
+    (tmp_path / "r.jpg").write_bytes(d[:2] + b"\xff\xe1" + struct.pack(">H", len(e) + 2) + e + d[2:]); out = str(tmp_path / "o.jpg")
+    MS._make(str(tmp_path / "r.jpg"), out, "image/jpeg", 160)
+    wh = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip(); assert wh.startswith("160,21")
