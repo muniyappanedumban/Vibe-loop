@@ -3,7 +3,7 @@ search feedback, and the search log behind admin quality numbers.
 
 User (per module):
   GET/PUT /me/search-prefs            {historyPaused, personalized}  — pause history; turn search-based personalization off
-  GET /search/trending?module=        most-searched queries (last 24 h, by ≥3 different people, restricted words never)
+  GET /search/trending?module=        most-searched queries (last 24 h, by 50 or more different people; restricted words and private names never)
   POST /search/feedback               {q, module, kind: wrong|missing|offensive|other, note}
 Admin (analytics perm): GET /admin/search/stats?module=&days=  volume, zero-result rate, exact-match rate, p50/p95
   latency, top and zero-result queries; GET /admin/search/feedback.
@@ -69,11 +69,12 @@ def put_prefs(b: PrefsIn, u: M.User = Depends(current_user), db: Session = Depen
 
 @router.get("/search/trending")
 def trending(module: Literal["glow", "hush"] = "glow", limit: int = Query(10, ge=1, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What many people look for today. Everybody sees it, so it has the rule of the staff list (search_pause): PEOPLE or more different people, and no private person's name."""
+    from . import search_pause as P
     from .search_v3 import restricted
-    bad = restricted(db, module); since = M.now_ms() - 86_400_000
-    rows = db.execute(select(SearchLog.q, func.count(func.distinct(SearchLog.who)).label("n")).where(SearchLog.module == module, SearchLog.at >= since, SearchLog.results > 0)
-                      .group_by(SearchLog.q).having(func.count(func.distinct(SearchLog.who)) >= 3).order_by(func.count(func.distinct(SearchLog.who)).desc()).limit(limit * 2)).all()
-    return [{"q": q, "people": n} for q, n in rows if not any(w in q for w in bad)][:limit]
+    bad = restricted(db, module); since = M.now_ms() - 86_400_000; n = func.count(func.distinct(SearchLog.who))
+    rows = db.execute(select(SearchLog.q, n).where(SearchLog.module == module, SearchLog.at >= since, SearchLog.results > 0).group_by(SearchLog.q).having(n >= P.PEOPLE).order_by(n.desc(), SearchLog.q).limit(limit * 4)).all()
+    return [{"q": q, "people": c} for q, c in P.no_names(db, rows) if not any(w in q for w in bad)][:limit]
 
 class FeedbackIn(BaseModel):
     module: Literal["glow", "hush"] = "glow"; q: str = Field(min_length=1, max_length=60)

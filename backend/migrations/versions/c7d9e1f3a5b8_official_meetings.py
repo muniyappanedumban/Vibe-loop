@@ -20,8 +20,9 @@ def upgrade() -> None:
     def put(ns, key, v): q("INSERT INTO kv (ns, key, value) VALUES (:n, :k, CAST(:v AS json)) ON CONFLICT (ns, key) DO UPDATE SET value = EXCLUDED.value", n=ns, k=key, v=json.dumps(v))
     def kept(ns):
         return {k: v for k, v in q("SELECT key, value FROM kv WHERE ns = :n", n=ns) if isinstance(v, dict)}
-    notes, holds = kept("adreview"), kept("ad_hold")
+    notes, holds, own = kept("adreview"), kept("ad_hold"), kept("adarch")
     for cid, status in q("SELECT id, status FROM ad_campaigns WHERE status IN ('on_hold', 'archived')").all():
+        if status == "archived" and cid in own and not notes.get(cid, {}).get("archived"): continue      # the business put it in its own archive (ads_goals.py), and takes it out again
         n = notes.setdefault(cid, {})
         if status == "on_hold":      # paused by staff; afterwards it goes on from where it was
             was = (n.get("hold") or {}).get("prev"); n["hold"] = {"code": "other", **(n.get("hold") or {})}
