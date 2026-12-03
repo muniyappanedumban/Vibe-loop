@@ -25,7 +25,10 @@ import { EmergencyDesk } from './pages/EmergencyDesk';
 import { SafetyDesk } from './pages/SafetyDesk';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
+import { Zones } from './pages/Zones';
 import { AiModels } from './pages/AiModels';
+import { SettingsHealth } from './pages/SettingsHealth';
+import { ModuleStats } from './pages/ModuleStats';
 import { CallsDesk } from './pages/CallsDesk';
 import { SafetyRules } from './pages/SafetyRules';
 import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
@@ -152,6 +155,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['festivals', 'Festival themes'],
   ['noticewords', 'Notice wording'],
   ['aimodels', 'AI models'],
+  ['settingshealth', 'Settings health'],
   ['studioadmin', 'Studio Tools'],
   ['onetap', 'OneTap Orders'],
   ['themesmod', 'Shared Themes'],
@@ -289,6 +293,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   festivals: 'config.read',
   noticewords: 'config.read',
   aimodels: 'config.read',
+  settingshealth: 'config.read',
   studioadmin: 'config.read',
   emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
   onetap: 'support.read',
@@ -1335,7 +1340,6 @@ const contrastRatio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const LIMIT_DESC: Record<string, string> = { maxAccounts: 'Accounts per email', maxGroupSize: 'Members per group chat', statusHours: 'Vibe lifetime (hours)', editWindowMin: 'Message edit window (min)', undoWindowMin: 'Unsend window (min)', nearbyMaxKm: 'Nearby max radius (km, ≤25)', orbitTtl1Min: 'Orbit timer option 1 (min, 0 = off)', orbitTtl2Min: 'Orbit timer option 2 (min, 0 = off)', orbitTtl3Min: 'Orbit timer option 3 (min, ≤1440)', orbitMaxViewers: 'Orbit friends per share', platformFee: 'Platform fee (fraction, 0.08 = 8%)' };
 const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', ur: 'Urdu', es: 'Spanish', fr: 'French' };
-const SAMPLE_COUNTRIES = ['IN', 'US', 'GB', 'AE', 'SG', 'CA', 'AU', 'DE', 'BR', 'NG', 'JP', 'LK'];
 
 const isObj = (x: unknown): x is Record<string, J> => !!x && typeof x === 'object' && !Array.isArray(x);
 const clone = <T,>(x: T): T => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
@@ -1357,7 +1361,6 @@ type Zone = { name: string; countries: string[]; states?: string[] };
 type Slab = { key: string; name: string; minFollowers: number; maxFollowers?: number };
 type Langs = { available: string[]; default: string };
 type LayersRes = { version: number; layers: Record<string, J> };
-const zoneFor = (c: string, zs: Record<string, Zone>) => Object.keys(zs).find(k => zs[k].countries?.includes(c)) ?? Object.keys(zs).find(k => zs[k].countries?.includes('*')) ?? 'GLOBAL';
 
 /** Read / write one query parameter of the hash route (e.g. #/navigation?layer=country:US). */
 const hp = (k: string) => new URLSearchParams(location.hash.split('?')[1] ?? '').get(k);
@@ -1650,45 +1653,6 @@ function LimitsPage() {
       </div>
     </div>
   </>}</Gate>;
-}
-
-function ZonesPage() {
-  const z = useApi<Record<string, Zone>>('/admin/zones');
-  const lr = useApi<LayersRes>('/admin/config/layers');
-  const { run, busy } = useAct();
-  const [draft, setDraft] = useState<[string, Zone][] | null>(null);
-  const [nk, setNk] = useState('');
-  const [probe, setProbe] = useState('');
-  useEffect(() => { if (z.data) setDraft(Object.entries(z.data)); }, [z.data]);
-  return <Gate rs={[z, lr]}>{() => {
-    if (!draft) return null;
-    const obj = Object.fromEntries(draft) as Record<string, Zone>;
-    const dirty = JSON.stringify(obj) !== JSON.stringify(z.data);
-    const setZ = (i: number, p: Partial<Zone>) => setDraft(d => d!.map((x, j) => j === i ? [x[0], { ...x[1], ...p }] : x));
-    const countries = [...new Set([...SAMPLE_COUNTRIES, ...draft.flatMap(([, v]) => v.countries.filter(c => c !== '*')), ...(probe.length === 2 ? [probe] : [])])];
-    return <div className="grid g2-1">
-      <Card title="Zones" extra={<div className="row"><LivePill />{dirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
-        <p className="note">A country belongs to the first zone that lists it; <code>*</code> is the catch-all. States are stored but not used (the server doesn’t know a user’s state).</p>
-        {draft.map(([k, v], i) => <div key={k} className="zrow">
-          <div className="row"><code className="zk">{k}</code><input aria-label={k + ' name'} value={v.name} onChange={ev => setZ(i, { name: ev.target.value })} />
-            <a className="link small" href={'#/navigation?layer=zone:' + k}>Layer zone:{k} {lr.data!.layers['zone:' + k] ? '(exists)' : ''} →</a>
-            <button className="btn sm danger" style={{ marginLeft: 'auto' }} onClick={() => setDraft(d => d!.filter((_, j) => j !== i))}>Remove</button></div>
-          <span className="lbl">Countries (ISO2, or *)</span><Chips mono items={v.countries} set={c => setZ(i, { countries: c.map(x => x.toUpperCase()) })} ph="Add country…" />
-          {v.states && <><span className="lbl">States (stored only)</span><Chips mono items={v.states} set={s => setZ(i, { states: s })} ph="Add state…" /></>}
-        </div>)}
-        <form className="row mt" onSubmit={ev => { ev.preventDefault(); const k = nk.trim().toUpperCase(); if (k && !obj[k]) setDraft(d => [...d!, [k, { name: k, countries: [] }]]); setNk(''); }}>
-          <input placeholder="NEW-ZONE-KEY" value={nk} onChange={ev => setNk(ev.target.value)} maxLength={30} /><button className="btn sm ghost" disabled={!nk.trim()}>Add zone</button></form>
-        <div className={'savebar' + (dirty ? ' dirty' : '')}><span>{dirty ? 'Unsaved zone changes.' : 'Saving bumps the config version and is audited.'}</span>
-          <div className="row"><button className="btn sm ghost" disabled={!dirty || busy} onClick={() => setDraft(Object.entries(z.data!))}>Discard</button>
-            <button className="btn sm prism" disabled={!dirty || busy} onClick={() => run(() => api('/admin/zones', { method: 'PUT', body: obj }), 'Zones saved', z.reload)}>Save zones</button></div></div>
-      </Card>
-      <Card title="Country → zone" extra={<Pill tone="violet">{dirty ? 'from draft' : 'live'}</Pill>}>
-        <label className="search mb"><Icon name="search" size={16} /><input aria-label="Check a country" placeholder="Check a country, e.g. LK" maxLength={2} value={probe} onChange={ev => setProbe(ev.target.value.toUpperCase())} /></label>
-        <table><thead><tr><th>Country</th><th>Zone</th><th></th></tr></thead><tbody>{countries.map(c => { const zk = zoneFor(c, obj); return <tr key={c} className={c === probe ? 'hl' : ''}><td className="mono">{c}</td><td><b>{zk}</b> <span className="muted small">{obj[zk]?.name}</span></td>
-          <td className="r"><a className="link small" href={'#/preview?country=' + c}>Preview →</a></td></tr>; })}</tbody></table>
-      </Card>
-    </div>;
-  }}</Gate>;
 }
 
 function SlabsPage() {
@@ -2553,6 +2517,7 @@ function AnalyticsPage() {
       <Gate rs={[fun]}>{() => { const st = fun.data!.steps; const top = Math.max(1, st[0]?.users ?? 1); const label: Record<string, string> = { new: 'New accounts', returned: 'Came back another day', posted: 'Posted a Drop', messaged: 'Sent a Hush message' };
         return <Card title={`Activation funnel · ${fun.data!.days} days`}>{st.map(x => <div key={x.step} className="frow"><span className="grow">{label[x.step] ?? x.step}</span><div style={{ width: 160 }}><Bar v={x.users} max={top} /></div><b>{n0(x.users)}</b><small className="muted"> {x.pct}%</small></div>)}</Card>; }}</Gate>
     </div>
+    <ModuleStats days={days} />
   </>;
 }
 
@@ -3019,6 +2984,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   festivals: FestivalThemes,
   noticewords: NoticeWords,
   aimodels: AiModels,
+  settingshealth: SettingsHealth,
   studioadmin: StudioAdmin,
   onetap: OneTapDesk,
   themesmod: ThemeModeration,
@@ -3051,7 +3017,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   uploads: UploadsPage,
   userapp: UserAppSettingsPage,
   users: Users,
-  zones: ZonesPage,
+  zones: Zones,
   websites: WebPropertiesPage,
   compare: PriceComparePage,
   mktplans: MarketingPlansPage,

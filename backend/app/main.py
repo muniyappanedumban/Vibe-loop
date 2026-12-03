@@ -90,6 +90,7 @@ def start_loops(stop):
             except Exception: import logging; logging.getLogger("vibeloop").exception("ad location sweep")
     jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
+    from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -1080,6 +1081,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
             "uploads": [{"id": m.id, "name": m.name, "kind": m.kind, "mime": m.mime, "size": m.size} for m in db.scalars(select(M.MediaFile).where(or_(M.MediaFile.name.ilike(like), M.MediaFile.id.ilike(like))).limit(0 if z else 20))]}
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
+from . import module_stats as _mst; app.include_router(_mst.router)  # item 34: use of each part of the app
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)

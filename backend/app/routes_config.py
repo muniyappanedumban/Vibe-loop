@@ -212,7 +212,15 @@ def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         cur, seen = k, set()
         while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
         if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
-    db.merge(M.KV(ns="appcfg", key="zones", value=z)); bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
+    from sqlalchemy.orm.attributes import flag_modified
+    old = R.zones(db); past = (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []
+    if list(old.items()) != list(z.items()): db.merge(M.KV(ns="appcfg", key="zonesPast", value={"items": [{"at": M.now_ms(), "by": a.handle, "zones": old}, *past][:10]}))
+    flag_modified(db.merge(M.KV(ns="appcfg", key="zones", value=z)), "value")      # the order counts: the same zones in another order are a change
+    bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
+@router.get("/admin/zones/history")
+def zones_history(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The last 10 lists that were replaced, newest first. Put one back by saving it."""
+    return (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []
 
 @router.get("/admin/slabs")
 def get_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.slabs(db)
