@@ -16,7 +16,7 @@
 import ipaddress
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -125,6 +125,30 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
     if orders := {o for o in orders if isinstance(o, str)}: out |= set(db.scalars(select(M.Order.user_id).where(M.Order.id.in_(orders))))
     return out - {None, ""}
 
+# The lists staff read: whose each row is. While somebody with a state limit reads (GET), every query on these tables leaves the others out.
+LISTS = {"Payout": "creator_id", "PayoutHold": "creator_id", "CreatorKyc": "creator_id", "CreatorMonetization": "creator_id", "LedgerEntry": "creator_id", "Order": "user_id", "Subscription": "user_id",
+         "OneTapOrder": "user_id", "StoreClaim": "user_id", "CreditEntry": "user_id", "Ticket": "reporter_id", "Appeal": "user_id", "PrivacyRequest": "user_id", "ConsentRecord": "user_id",
+         "SpamFlag": "user_id", "Incident": "user_id", "RightsStrike": "user_id", "OtpRequest": "user_id", "HandleChange": "user_id", "SecurityEvent": "user_id", "LeadResponse": "user_id",
+         "TrustDoc": "user_id", "TrustCheck": "user_id", "Advertiser": "owner_id"}
+# Lists that can't be narrowed this way (stored as settings rows, or written about anybody): not for staff with a state limit.
+EVERYWHERE = ("/admin/approvals/requests", "/admin/audit", "/admin/audit.csv", "/admin/guardian-consent", "/admin/money/disputes", "/admin/money/exceptions", "/admin/pro-verifications",
+              "/admin/badges/requests", "/admin/conv/holds", "/admin/signup/reviews", "/admin/audience/reviews", "/admin/academy/progress", "/admin/safety/alerts", "/admin/journal",
+              "/admin/finance/income", "/admin/uploads", "/admin/scan-queue", "/admin/calls", "/admin/e2ee")
+NOT_HERE = "Your admin access covers some states only, and these records are about people everywhere"
+
+def narrow(db: Session, zones: list[str]) -> None:
+    from sqlalchemy.orm import with_loader_criteria
+    from .db import Base
+    near = select(M.User.id).where(M.User.state.in_(zones)); out = []
+    for m in Base.registry.mappers:
+        if col := LISTS.get(m.class_.__name__): out.append(with_loader_criteria(m.class_, getattr(m.class_, col).in_(near), include_aliases=True))
+        elif m.class_.__name__ == "Refund": out.append(with_loader_criteria(m.class_, m.class_.order_id.in_(select(M.Order.id).where(M.Order.user_id.in_(near))), include_aliases=True))
+    db.info["staff_near"] = out
+
+@event.listens_for(Session, "do_orm_execute")
+def _only_near(st):
+    if (near := st.session.info.get("staff_near")) and st.is_select and not st.is_column_load and not st.is_relationship_load: st.statement = st.statement.options(*near)
+
 def report_in_zones(zones: list[str]):
     """Reports about a person, or a post by a person, in these zones. Any other target has no known place and is left to staff without a limit."""
     near = select(M.User.id).where(M.User.state.in_(zones))
@@ -162,10 +186,12 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     z = request.query_params.get("zone") or request.query_params.get("state")
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")
     if sc["zones"] and route_path(request.scope).startswith("/admin/kv/") and request.path_params.get("ns") not in SETTINGS_KV:
-        raise HTTPException(403, "Your admin access covers some states only, and these records are about people everywhere")
+        raise HTTPException(403, NOT_HERE)
+    if sc["zones"] and route_path(request.scope).rstrip("/") in EVERYWHERE: raise HTTPException(403, NOT_HERE)
     if sc["zones"]:
         for who in people_named(db, request, route_path(request.scope)) - {u.id}:
             if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")
+        if request.method in ("GET", "HEAD"): narrow(db, sc["zones"])      # after the questions above: they must see the other people's records
 
 
 def break_glass_active(db: Session, u: M.User) -> bool:

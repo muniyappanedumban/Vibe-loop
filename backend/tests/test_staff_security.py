@@ -160,3 +160,25 @@ def test_every_admin_route_with_an_id_is_decided():
             and not any(p.startswith(a) and "{%s}" % n in p for a, n, _ in RECORDS)}
     frozen = set(pathlib.Path(__file__).with_name("staff_routes_without_a_person.txt").read_text().split())
     assert seen - frozen == set() and frozen - seen == set(), (sorted(seen - frozen), sorted(frozen - seen))
+
+
+def test_a_zone_limit_covers_the_lists_too(client, admin):
+    """Opening a far person's record was refused, but the lists still showed them."""
+    from app.staff_security import EVERYWHERE, LISTS
+    from app.db import Base
+    h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
+    with SessionLocal() as db:
+        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).limit(2).all(); a.state, b.state = "TN", "KA"; a.name, b.name = "Zonetest Near", "Zonetest Far"; near, far = a.id, b.id
+        for w in (near, far):
+            db.add_all([M.Order(id=f"or_z{w}", user_id=w, kind="tip", ref_id="z", amount=100, currency="INR", provider="razorpay"), M.Ticket(id=f"ti_z{w}", code=f"Y{w[-8:]}"[:12], reporter_id=w, category="other"),
+                        M.Appeal(id=f"ap_z{w}", user_id=w, kind="ban"), M.PrivacyRequest(id=f"pr_z{w}", user_id=w, kind="access"), M.Payout(id=f"po_z{w}", creator_id=w, amount=1, token_id="z")])
+        db.commit()
+    paths = {"/admin/payouts": "po_z", "/admin/appeals": "ap_z", "/admin/privacy": "pr_z", "/admin/speakup": "ti_z", "/admin/money/orders": "or_z", "/admin/search?q=Zonetest": ""}
+    for p, k in paths.items(): t = client.get(p, headers=h).text; assert k + near in t and k + far in t, p      # no limit: everybody
+    with SessionLocal() as db: db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
+    for p, k in paths.items():
+        r = client.get(p, headers=h); assert r.status_code == 200 and k + near in r.text and far not in r.text, (p, r.text[:300])
+    got = {p: client.get(p, headers=h).status_code for p in EVERYWHERE}; assert set(got.values()) <= {403, 404}, got
+    assert client.get("/admin/payouts", headers=admin).text.count("po_z") >= 2      # nobody else is narrowed
+    known = {m.class_.__name__: m.class_ for m in Base.registry.mappers}; missing = [f"{n}.{c}" for n, c in LISTS.items() if n in known and not hasattr(known[n], c)]; assert not missing
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()
