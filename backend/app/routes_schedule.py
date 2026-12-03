@@ -104,8 +104,12 @@ def publish_files(db: Session, p: M.Post):
         db.add(M.Notice(user_id=p.author_id, kind="post", title="A photo or video of your scheduled post stayed private",
                         body="It was shared privately before the post went live, so it won't show to others in this post. Edit the post to add a fresh upload.", route="PostDetail", params={"id": p.id}))
 
+def _words(db: Session, p: M.Post):
+    from . import safety_words; safety_words.post(db, db.get(M.User, p.author_id), p)      # R127: public from now on
+
+
 def _go_live(db: Session, p: M.Post):
-    p.at = M.now_ms(); p.publish_at = None; publish_files(db, p); _notify(db, p)
+    p.at = M.now_ms(); p.publish_at = None; publish_files(db, p); _notify(db, p); _words(db, p)
 
 
 def publish_due(db: Session) -> int:
@@ -117,7 +121,7 @@ def publish_due(db: Session) -> int:
                      .values(publish_at=None).returning(M.Post.id)).all()
     if not ids: return 0
     for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids))):
-        publish_files(db, p); _notify(db, p)
+        publish_files(db, p); _notify(db, p); _words(db, p)
     db.commit(); return len(ids)
 
 

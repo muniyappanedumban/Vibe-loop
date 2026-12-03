@@ -657,13 +657,17 @@ def cost_per_relationship(month: str, u: M.User = Depends(current_user), db: Ses
 # PRD-177 soft launch: a public Drop goes to your close circle first and opens to everyone after 1, 6 or 24 hours.
 #   POST /posts/{pid}/soft-launch {hours}   (public Drops only) · DELETE /posts/{pid}/soft-launch → open to everyone now
 #   GET  /me/soft-launches · the softlaunch job (every 60 s) opens the due ones; promote_due(db) is the same step.
+def _words(db: Session, p: M.Post):
+    from . import safety_words; safety_words.post(db, db.get(M.User, p.author_id), p)      # R127: public from now on
+
+
 def promote_due(db: Session) -> int:
     now = M.now_ms(); n = 0
     for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("soft:%"))):
         v = r.value or {}
         if v.get("state") == "circle" and v.get("publicAt", 0) <= now:
             p = db.get(M.Post, r.key[5:])
-            if p and p.audience == "circle": p.audience = "public"
+            if p and p.audience == "circle": p.audience = "public"; _words(db, p)
             r.value = {**v, "state": "public", "openedAt": now}; n += 1
     if n: db.commit()
     return n
@@ -693,7 +697,7 @@ def soft_launch(pid: str, b: dict = Body(...), u: M.User = Depends(current_user)
 def open_now(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = _own_post(db, u, pid); v = _kv(db, f"soft:{pid}", None)
     if not v or v.get("state") != "circle": raise HTTPException(404, "Not soft-launched")
-    if p.audience == "circle": p.audience = "public"
+    if p.audience == "circle": p.audience = "public"; _words(db, p)
     _put(db, f"soft:{pid}", {**v, "state": "public", "openedAt": M.now_ms()}); db.commit(); return {"audience": "public"}
 
 
