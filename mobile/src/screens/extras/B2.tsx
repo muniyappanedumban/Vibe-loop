@@ -125,7 +125,7 @@ export function SpotlightWall() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B2.spotlight_wall", "Spotlight Wall")} sub={$t("app.screens.extras.B2.creators_the_vibeloop_team_wants_you_to_", "Creators the VibeLoop team wants you to meet")} />
     {!d ? <Wait err={err} retry={reload} /> : <Card>
-      {d.map(s => <Row key={s.id} icon="star" title={`${s.user?.name ?? 'Creator'} @${s.user?.handle ?? ''}`} sub={s.reason}
+      {d.map(s => <Row key={s.id} icon="star" title={`${s.user?.name ?? 'Creator'} ${s.user?.handle ?? ''}`} sub={s.reason}
         right={s.me ? <Tag label={$t("app.screens.extras.B2.you", "YOU")} /> : <Btn small kind={s.following ? 'ghost' : 'prism'} title={s.following ? 'Following' : 'Follow'} disabled={busy}
           onPress={() => s.user && run(() => setEdge((p, b) => call('POST', p, b), 'follow', s.user!.id, !s.following), s.following ? 'Unfollowed' : 'Following')} />} />)}
       {!d.length ? <Empty text="The wall is empty right now — new creators are added often." /> : null}

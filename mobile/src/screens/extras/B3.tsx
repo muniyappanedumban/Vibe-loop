@@ -25,7 +25,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B3.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { paddingVertical: 8 }]}>{text}</Text>;
-const name = (u: U) => u ? `@${u.handle}` : 'Someone';
+const name = (u: U) => u ? u.handle : 'Someone';
 function useAct() {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string, after?: () => void) => {

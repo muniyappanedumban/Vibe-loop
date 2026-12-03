@@ -139,11 +139,11 @@ export function NeighbourNod() {
       </Card>
       {d.waiting ? <Card style={{ marginTop: S.md, backgroundColor: C.violetSoft }}><Text style={T.body}>{d.waiting} {$t("app.screens.extras.B10.neighbour", "neighbour")}{d.waiting === 1 ? ' has' : 's have'} {$t("app.screens.extras.B10.nodded_at_you_nod_back_if_it_s_them_you_", "nodded at you. Nod back — if it's them, you'll both see it.")}</Text></Card> : null}
       <CollapsibleSection screen="NeighbourNod" id="mutual-nods" index={0} title={$t("app.screens.extras.B10.mutual_nods", "Mutual nods")}><Card>
-        {d.matches.map(m => <Row key={m.user?.id ?? m.at} icon="smile" title={nm(m.user)} sub={`@${m.user?.handle ?? ''} · nodded ${ago(m.at)}`} />)}
+        {d.matches.map(m => <Row key={m.user?.id ?? m.at} icon="smile" title={nm(m.user)} sub={`${m.user?.handle ?? ''} · nodded ${ago(m.at)}`} />)}
         {!d.matches.length ? <Empty text="No mutual nods yet." /> : null}
       </Card></CollapsibleSection>
       <CollapsibleSection screen="NeighbourNod" id="neighbours" index={1} title={`Neighbours · ${d.nodsLeft} nod${d.nodsLeft === 1 ? '' : 's'} left today`}><Card>
-        {d.neighbours.map(n => <Row key={n.user?.id} icon="users" title={nm(n.user)} sub={n.nodded ? 'You nodded — they don\'t know it\'s you' : `@${n.user?.handle ?? ''}`}
+        {d.neighbours.map(n => <Row key={n.user?.id} icon="users" title={nm(n.user)} sub={n.nodded ? 'You nodded — they don\'t know it\'s you' : (n.user?.handle ?? '')}
           right={n.nodded ? <SmallTag label={$t("app.screens.extras.B10.take_back", "Take back")} onPress={() => !busy && n.user && run(() => call('DELETE', `/addons/b10/nod/${n.user!.id}`), 'Nod taken back')} />
             : <SmallTag on label={$t("app.screens.extras.B10.nod", "Nod")} onPress={() => !busy && n.user && run(() => call('POST', `/addons/b10/nod/${n.user!.id}`), 'Nod sent')} />} />)}
         {!d.neighbours.length ? <Empty text={d.area ? 'No one else has set this area yet.' : 'Set your area to see neighbours.'} /> : null}

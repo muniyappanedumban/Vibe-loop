@@ -269,7 +269,7 @@ export function TongueSwap({ navigation }: any) {
       </View>)}
     </Card></CollapsibleSection> : null}
     {d.buddies.length ? <CollapsibleSection screen="TongueSwap" id="your-buddies" index={1} title={$t("app.screens.extras.B13.your_buddies", "Your buddies")}><Card>
-      {d.buddies.map(r => <Row key={r.id} icon="chat" title={r.user?.name ?? 'Buddy'} sub={`@${r.user?.handle ?? ''} · say hi in chat`}
+      {d.buddies.map(r => <Row key={r.id} icon="chat" title={r.user?.name ?? 'Buddy'} sub={`${r.user?.handle ?? ''} · say hi in chat`}
         onPress={() => r.user && navigation.navigate('CreatorProfile', { id: r.user.id })}
         right={<Pill label={$t("app.screens.extras.B13.end", "End")} a11y={`End buddy pair with ${r.user?.name ?? 'buddy'}`} onPress={() => !busy && run(() => call('DELETE', `/addons/b13/lang/requests/${r.id}`), 'Buddy pair ended')} />} />)}
     </Card></CollapsibleSection> : null}

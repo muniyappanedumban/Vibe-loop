@@ -17,7 +17,7 @@ from ..db import get_db
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..v2common import user_json, are_friends
+from ..v2common import user_json, are_friends, find_by_handle
 from ..leaving import blocked_between
 
 router = APIRouter()
@@ -117,7 +117,7 @@ def not_restricted(u: M.User):
     assert_not_restricted(u)
 
 def find_user(db: Session, ref: str) -> M.User:
-    u = db.get(M.User, ref) or db.scalar(select(M.User).where(M.User.handle == ref.lstrip("@")))
+    u = db.get(M.User, ref) or find_by_handle(db, ref)
     if not u: raise HTTPException(404, "User not found")
     return u
 
