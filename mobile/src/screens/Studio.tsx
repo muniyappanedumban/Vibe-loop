@@ -104,7 +104,9 @@ export function NewPost({ navigation, route }: any) {
   const draftBody = { mode, text, lens, ...(looks && power < 1 ? { power } : {}), hue, bg, place, collab, sound, audience, hours, pollQ, pollO, schedAt, ...(heldChoice ? { held: true } : {}) };
   // Opening a saved draft: don't autosave over it until it has loaded (a failed load shows a retry instead of an empty composer).
   const [draftLoad, setDraftLoad] = useState<'idle' | 'loading' | 'failed'>(route?.params?.draftId ? 'loading' : 'idle');
+  const savedOnce = React.useRef(false);   // the draft saves itself after every pause: the motion plays for the first time only
   const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, draftLoad === 'idle' && !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show('This draft was edited on another device — showing the newer copy', 'err'); });
+  if (draft.state === 'saved') savedOnce.current = true;
   const loadDraft = () => { const id = route?.params?.draftId; if (!id) return; if (!online()) { setDraftLoad('failed'); return; } setDraftLoad('loading');
     listDrafts().then(r => { const d = r.items.find(x => x.id === id); if (d) { restore(d.body); draft.setVersion(d.version); } setDraftLoad('idle'); })
       .catch((e: any) => { setDraftLoad('failed'); show(`Couldn't open your draft: ${e?.message ?? 'try again'}`, 'err'); }); };
@@ -246,7 +248,7 @@ export function NewPost({ navigation, route }: any) {
   return (
     <FooterHost>
       <Screen>
-        <Ev motionKey="glow.draft_saved" kind="shimmer" when={draft.state === 'saved'} trigger={draft.state}><Header title={$t("app.screens.Studio.make", "Make")} sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={draftsOn && isOnline ? <Btn small kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : undefined} /></Ev>
+        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={$t("app.screens.Studio.make", "Make")} sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={draftsOn && isOnline ? <Btn small kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : undefined} /></Ev>
         <Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} />
         {draftLoad === 'failed' ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.Studio.couldn_t_open_your_draft_autosave_is_pau", "Couldn't open your draft. Autosave is paused so it isn't overwritten.")}</Text><Btn small kind="ghost" icon="redo" title={$t("app.screens.Studio.try_again", "Try again")} onPress={loadDraft} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
