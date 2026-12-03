@@ -19,28 +19,24 @@ import { ReactionSheet } from '../components/ReactionSheet';
 import { mediaUri } from './Studio';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat';
-import { online } from '../lib/api';
+import { call, online } from '../lib/api';
+import { same, scope } from '../lib/accountScope';
+import { DropGrid } from '../components/DropGrid';
 import { switchModule } from '../components/ModuleSwitch';
 
 export function Vault({ navigation, topSlot }: any) {
-  const st = useSocial(); const saved = st.posts.filter(p => st.saved.includes(p.id));
+  const st = useSocial(); const [srv, setSrv] = useState<Post[] | null>(null); const [gone, setGone] = useState<string[]>([]); const [err, setErr] = useState('');
+  // The server's list: the Drops on this phone are only the ones its feed has loaded. Offline or with the library off, those are shown.
+  const load = () => { const mine = scope(); return call<{ items: Post[] }>('GET', '/me/library/saved').then(r => { if (same(mine)) { setSrv(r.items); setGone([]); setErr(''); } }).catch(e => { if (same(mine) && e?.status !== 403) setErr(e?.message ?? $t("app.components.DropGrid.failed", "That didn't load. Try again.")); }); };
+  useEffect(() => { if (online()) load(); }, []);
+  const saved = srv ? srv.filter(p => !gone.includes(p.id)) : st.posts.filter(p => st.saved.includes(p.id));
   return (
-    <Screen>
+    <Screen onRefresh={online() ? load : undefined}>
       <Header title={$t("app.screens.Keepers.keepers", "Keepers")} sub={`${saved.length} saved`} />
       {topSlot}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {saved.map(p => (
-          <Pressable accessibilityRole="button" key={p.id} style={{ width: '48%' }} onPress={() => st.save(p.id)} accessibilityLabel={$t("app.screens.Keepers.remove_from_vault", "Remove from vault")}>
-            {p.kind === 'thought' ? <View style={[s.thought, { backgroundColor: p.bg, minHeight: 200, borderRadius: 20, padding: 16 }]}><Text style={[s.thoughtT, { fontSize: 15 }]} numberOfLines={6}>{p.text}</Text></View> : <Thumb hue={p.hue} w="100%" h={200} label={p.text} />}
-          </Pressable>
-        ))}
-      </View>
-      {!saved.length ? <Text style={T.small}>{$t("app.screens.Keepers.tap_the_bookmark_on_any_post_to_save_it_", "Tap the bookmark on any post to save it here.")}</Text> : <Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Keepers.tap_an_item_to_remove_it", "Tap an item to remove it.")}</Text>}
+      <DropGrid posts={saved} navigation={navigation} onRemove={p => { setGone(x => [...x, p.id]); st.save(p.id); }} />
+      {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: 12 }]}>{err}</Text> : null}
+      {!saved.length && !err ? <Text style={T.small}>{$t("app.screens.Keepers.tap_the_bookmark_on_any_post_to_save_it_", "Tap the bookmark on any post to save it here.")}</Text> : null}
     </Screen>
   );
 }
-
-
-const s = StyleSheet.create({
-  thought: { minHeight: 220, padding: 24, justifyContent: 'center' }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
-});
