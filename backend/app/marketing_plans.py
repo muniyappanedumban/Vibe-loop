@@ -100,7 +100,7 @@ def move(pid: str, action: Literal["submit", "approve", "return", "schedule", "p
     p = _get(db, pid); frm, to = MOVES[action]
     if action == "approve":
         _top(a)
-        if a.id in (p.by, p.edited_by) and a.role != "owner": raise HTTPException(403, "Somebody else has to approve a plan you wrote or changed")
+        if a.id in (p.by, p.edited_by): raise HTTPException(403, "Somebody else has to approve a plan you wrote or changed")
     if p.status not in frm: raise HTTPException(409, f"The plan is {p.status}")
     p.status = to
     if action == "approve": p.approved_by = a.id

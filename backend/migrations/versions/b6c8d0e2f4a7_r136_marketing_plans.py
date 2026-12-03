@@ -1,13 +1,13 @@
 """R136 item 5: marketing_plans, marketing_spends. New tables only.
 
-Revision ID: c7d9e1f3a5b8
-Revises: f4a6b8c0d2e5 (vibeloop8; vibeloop1 to approve)
+Revision ID: b6c8d0e2f4a7
+Revises: f4a6b8c0d2e5 (vibeloop8; approved by vibeloop1)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-revision: str = 'c7d9e1f3a5b8'
+revision: str = 'b6c8d0e2f4a7'
 down_revision: Union[str, Sequence[str], None] = 'f4a6b8c0d2e5'
 branch_labels = None
 depends_on = None

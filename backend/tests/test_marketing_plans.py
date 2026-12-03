@@ -30,3 +30,16 @@ def _changed_by_the_approver(client, mk):
     boss = login(client, "u6@demo.vibeloop.app"); p = client.post(U, headers=mk, json=PLAN).json(); i = f"{U}/{p['id']}"
     assert client.put(i, headers=boss, json={**PLAN, "budgetCap": 900000}).status_code == 200 and client.post(i + "/submit", headers=mk, json=WHY).status_code == 200
     r = client.post(i + "/approve", headers=boss, json=WHY); assert r.status_code == 403 and "changed" in r.json()["detail"], r.text
+
+def test_two_spends_at_the_same_moment_stay_under_the_limit(client, admin, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "marketingPlans", True); cache.clear()
+    with SessionLocal() as db: db.get(M.User, "u5").role = "marketing_admin"; db.commit()
+    mk = login(client, "u5@demo.vibeloop.app"); i = f"{U}/{client.post(U, headers=mk, json=PLAN).json()['id']}"
+    mine = f"{U}/{client.post(U, headers=admin, json=PLAN).json()['id']}"; client.post(mine + "/submit", headers=admin, json=WHY)
+    assert client.post(mine + "/approve", headers=admin, json=WHY).status_code == 403      # not even the owner approves their own
+    client.post(i + "/submit", headers=mk, json=WHY); assert client.post(i + "/approve", headers=admin, json=WHY).status_code == 200
+    client.put("/admin/marketing/caps", headers=admin, json={"daily": 10**8, "monthly": 10**8, "reason": "room enough"})
+    with ThreadPoolExecutor(4) as ex: codes = sorted(ex.map(lambda n: client.post(i + "/spend", headers=mk, json={"amount": 30000, "note": "printing", "key": f"together-{n}"}).status_code, range(4)))
+    assert codes == [200, 409, 409, 409] and next(p for p in client.get(U, headers=mk).json() if i.endswith(p["id"]))["spent"] == 30000      # the budget is 50000

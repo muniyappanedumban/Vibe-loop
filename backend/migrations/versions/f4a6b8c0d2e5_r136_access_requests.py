@@ -1,7 +1,7 @@
 """R136 item 3: access_requests (a person asks staff for a feature). New table only.
 
 Revision ID: f4a6b8c0d2e5
-Revises: e3f5a7b9c2d4 (vibeloop8; vibeloop1 to approve)
+Revises: e3f5a7b9c2d4 (vibeloop8; approved by vibeloop1)
 """
 from typing import Sequence, Union
 from alembic import op
