@@ -123,9 +123,9 @@ def _on(db, u):
 
 @router.put("/me/duress-pin")
 def set_pin(b: PinIn, authorization: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u)
+    off = b.pin is None and not b.signOutOthers       # taking the choice back needs no fresh sign-in and works while the feature is OFF
+    if not off: _on(db, u)
     if decoy(db): return {"ok": True}                 # from a decoy session: answered as if done, nothing changes
-    off = b.pin is None and not b.signOutOthers       # removing the choice needs no fresh sign-in
     if not off and not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to set this PIN")
     if b.pin is None:
         row = kv_lock(db, NS, u.id); row.value = {**row.value, "signOutOthers": b.signOutOthers}
