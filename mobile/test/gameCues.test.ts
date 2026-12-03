@@ -6,5 +6,5 @@ test('a sound plays when its number goes up, never when the screen opens or a ne
 });
 test('every sound file exists, and every kept game has sounds', () => {
   for (const c of ['move', 'hit', 'dice', 'point', 'out', 'win']) assert.ok(existsSync(new URL(`../assets/sounds/${c}.wav`, import.meta.url)), c);
-  for (const f of ['MokshaPatam', ...['Ludo', 'Carrom', 'Chess', 'Football', 'Cricket', 'Badminton', 'Volleyball'].map(x => `games16/${x}`)]) assert.match(readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8'), /<GameSound cues=/, f);
+  for (const f of ['MokshaPatam', ...['Ludo', 'Carrom', 'Chess', 'Football', 'Cricket', 'Badminton', 'Volleyball'].map(x => `games16/${x}`)]) assert.match(readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8'), /<GameSound (key=\{[^}]*\} )?cues=/, f);
 });

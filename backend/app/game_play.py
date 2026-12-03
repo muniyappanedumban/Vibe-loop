@@ -139,6 +139,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     except OperationalError:
         db.rollback(); raise HTTPException(409, "Still matching your last request")
     if not me: raise HTTPException(409, "Still matching your last request")
+    db.query(M.KV).filter(M.KV.ns == FOUND, M.KV.key == f"{u.id}:{b.game}").delete(synchronize_session=False)   # a new search: the old game is no longer the one to go back to (my waiting row is locked, so nobody pairs me meanwhile)
     if (me.value or {}).get("game") != b.game: me.value = {"game": b.game, "at": now}                 # one wait per person: the newest game
     rows = db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.key != u.id, M.KV.value["game"].as_string() == b.game)
                       .order_by(_at()).with_for_update(skip_locked=True).limit(50)).all()

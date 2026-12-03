@@ -84,6 +84,18 @@ def test_play_again_needs_both(client, riya, monkeypatch):
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([g["id"], n["id"]])).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
 
 
+def test_an_unanswered_rematch_never_blocks_a_new_search(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "football"); _adults(monkeypatch); two, third = login(client, "u2@demo.vibeloop.app"), login(client, "u3@demo.vibeloop.app")
+    find = lambda h: client.post("/games/match", headers=h, json={"game": "football"}).json(); ask = lambda h: client.get("/games/match/football", headers=h).json()
+    find(riya); g = find(two)["game"]
+    with SessionLocal() as db: db.get(M.GameSession, g["id"]).status = "done"; db.commit()
+    n = client.post(f"/games/{g['id']}/again", headers=riya).json(); assert ask(riya)["game"]["id"] == n["id"]                         # asked, no answer
+    assert find(riya)["status"] == "waiting" and ask(riya) == {"status": "waiting"}                                                # not sent back to the empty game
+    new = find(third)["game"]; assert ask(riya)["game"]["id"] == new["id"] not in (g["id"], n["id"])
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([g["id"], n["id"], new["id"]])).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
+
+
 def test_turn_game_in_a_match_and_no_match_across_a_block_or_bands(client, riya, monkeypatch):
     from tests.conftest import login
     _on(monkeypatch, "chess"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
