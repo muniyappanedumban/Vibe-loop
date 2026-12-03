@@ -1,6 +1,8 @@
 // R106: Stage and Aura dress the first screens too (splash, onboarding, sign-in / sign-up). Only while that design is on
 // (theme/designs `design()`); with no design on, these are exactly today's colours. Colours come from backend/app/designs.py LOOKS.
+import type { ViewStyle } from 'react-native';
 import type { DesignName } from './designs';
+import { cardLook } from './designLook';
 export type AuthLook = { night: [string, string]; hero: string[]; heroRadius: number; blobs: [string, string] | null; align: 'left' | 'center'; moji: boolean; kicker: boolean };
 const TODAY: AuthLook = { night: ['#24242E', '#0E1838'], hero: ['#1B2F86', '#0B1F24'], heroRadius: 30, blobs: null, align: 'left', moji: true, kicker: false };
 const LOOKS: Record<DesignName, AuthLook> = {
@@ -19,3 +21,23 @@ const LOOKS: Record<DesignName, AuthLook> = {
 };
 /** The look for the first screens. Pure, tested. */
 export const authLook = (d: DesignName | null | undefined): AuthLook => (d && LOOKS[d]) || TODAY;
+
+/** R106b: how each design lays the first screens out (the colours are authLook's). null/false everywhere = today's layout exactly.
+ *  panel: the form's own surface; lift: how far it slides up over the top card; seg: tab shape; copyFirst: welcome slides say it before they show it. */
+export type AuthLayout = { panel: 'card' | 'edge' | null; lift: number; seg: ViewStyle | null; copyFirst: boolean; center: boolean; points: ViewStyle | null };
+const PLAIN: AuthLayout = { panel: null, lift: 0, seg: null, copyFirst: false, center: false, points: null };
+const LAYOUTS: Record<DesignName, AuthLayout> = {
+  stage: { panel: 'card', lift: 26, seg: { height: 50, borderRadius: 25 }, copyFirst: false, center: false, points: null },                                                        // the form floats over the stage
+  tiles: { panel: null, lift: 0, seg: { height: 64, borderRadius: 20 }, copyFirst: true, center: false, points: { backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 20, padding: 14 } },   // big tile buttons
+  aura: { panel: 'card', lift: 0, seg: { height: 48, borderRadius: 24 }, copyFirst: false, center: true, points: { backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 26, padding: 12 } },    // a glass sheet, centred words
+  saffron: { panel: 'edge', lift: 0, seg: { height: 48, borderRadius: 8 }, copyFirst: true, center: false, points: null },                                                         // a saffron edge down the form
+  clean: { panel: 'card', lift: 0, seg: { height: 46, borderRadius: 12 }, copyFirst: true, center: false, points: null },
+  midnight: { panel: 'card', lift: 18, seg: { height: 48, borderRadius: 16 }, copyFirst: false, center: true, points: { borderWidth: 1, borderColor: 'rgba(103,232,249,0.35)', borderRadius: 18, padding: 12 } },
+};
+export const authLayout = (d: DesignName | null | undefined): AuthLayout => (d && LAYOUTS[d]) || PLAIN;
+/** The form's surface, from the design's own card shape. undefined = no surface (today). */
+export function authPanel(d: DesignName | null | undefined, dark: boolean, surface: string): ViewStyle | undefined {
+  const l = authLayout(d); if (!l.panel) return undefined;
+  if (l.panel === 'edge') return { borderLeftWidth: 4, borderLeftColor: dark ? '#FB923C' : '#C2410C', paddingLeft: 14, marginTop: 14 };
+  return { backgroundColor: surface, paddingHorizontal: 14, paddingBottom: 16, marginTop: l.lift ? -l.lift : 14, ...cardLook(d, dark) };
+}
