@@ -30,12 +30,12 @@ TTL_MS = 7 * 86_400_000
 
 def _key(uid: str, fid: str) -> str: return f"{uid}:{fid}"
 
-def _form(db: Session, fid: str, u: M.User):
+def _form(db: Session, fid: str, u: M.User, need: bool = True):
     from .routes_leadforms import LeadForm
     f = db.get(LeadForm, fid)
     if not f or f.owner_id != u.id: raise HTTPException(404, "Form not found")
     j = (f.spec or {}).get("join")
-    if not j: raise HTTPException(409, "This form has no group or Town to invite people to")
+    if need and not j: raise HTTPException(409, "This form has no group or Town to invite people to")
     return f, j
 
 def _target_ok(db: Session, j: dict, uid: str) -> str | None:
@@ -135,14 +135,14 @@ def _status(v: dict) -> str:
 
 @router.get("/lead-forms/{fid}/invites")
 def counts(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _form(db, fid, u)
+    _form(db, fid, u, need=False)
     out = {k: 0 for k in ("pending", "accepted", "declined", "expired", "revoked", "failed")}
     for r in _form_rows(db, fid): out[_status(r.value)] = out.get(_status(r.value), 0) + 1
     return out
 
 @router.delete("/lead-forms/{fid}/invites")
 def revoke(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _form(db, fid, u); n = 0
+    _form(db, fid, u, need=False); n = 0      # open invitations can be taken back after the form's group was removed
     for r in _form_rows(db, fid):
         if _status(r.value) == "pending": r.value = {**r.value, "status": "revoked"}; n += 1
     audit(db, u.handle, "leadform.invites_revoke", f"{fid} {n}"); db.commit(); return {"revoked": n}
@@ -173,7 +173,7 @@ def answer(fid: str, action: Literal["accept", "decline"], u: M.User = Depends(c
     if _room_left(db, j) <= 0: r.value = {**v, "status": "failed", "result": "full"}; db.commit(); raise HTTPException(409, "This group is full")
     from .routes_leadforms import LeadForm
     from .lead_billing import do_join
-    res = do_join(db, db.get(LeadForm, fid), u, True)   # the same join path (cap, blocks, bans) as a consented join on the form
+    res = do_join(db, db.get(LeadForm, fid), u, True, j)   # the group they were invited to; the same join path (cap, blocks, bans) as a consented join on the form
     r.value = {**v, "status": "accepted" if res in ("joined", "already") else "failed", "result": res, "answeredAt": M.now_ms()}
     audit(db, u.handle, "leadform.invite_accept", f"{fid} {res}"); db.commit()
     if res not in ("joined", "already"): raise HTTPException(409, "You can't join this group")

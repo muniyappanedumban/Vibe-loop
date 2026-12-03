@@ -72,7 +72,7 @@ const SKIPPED: Record<string, string> = { already_member: 'already members', blo
 /** The group or Hood a form leads to, and invitations to people who answered. Nobody is added without accepting. */
 function FormGroup({ id, join, changed }: { id: string; join: Join | null; changed: () => void }) {
   const t = useLoad(() => api<Join[]>('/lead-forms/join-targets'), []); const [done, setDone] = useState<string | null>(null); const a = useAction();
-  const n = useLoad<Record<string, number> | null>(() => join ? api(`/lead-forms/${id}/invites`) : Promise.resolve(null), [id, join?.refId]);
+  const n = useLoad(() => api<Record<string, number>>(`/lead-forms/${id}/invites`), [id]);
   const val = (j: Join | null) => j ? `${j.kind}:${j.refId}` : '';
   const set = (v: string) => a.run(async () => { const i = v.indexOf(':'); await api(`/lead-forms/${id}/join`, { method: 'PUT', body: { join: v ? { kind: v.slice(0, i), refId: v.slice(i + 1) } : null } }); setDone(null); changed(); });
   const invite = () => a.run(async () => { const r = await api<{ queued: number; skipped: Record<string, number> }>(`/lead-forms/${id}/invites`, { method: 'POST', body: { all: true } });
@@ -81,7 +81,7 @@ function FormGroup({ id, join, changed }: { id: string; join: Join | null; chang
     <div data-mscreen="FormGroup" className="card"><h2>Group</h2>
       <Gate q={t}>{ts => <Field label="People who answer can join" hint={ts.length ? 'Each person chooses. Nobody is added without agreeing.' : 'You don’t run a group or Hood yet.'}><select value={val(join)} disabled={a.busy} onChange={e => set(e.target.value)}><option value="">No group</option>
         {join && !ts.some(x => val(x) === val(join)) ? <option value={val(join)}>A group you no longer run</option> : null}{ts.map(x => <option key={val(x)} value={val(x)}>{x.title}</option>)}</select></Field>}</Gate>
-      {join ? <div className="row"><button className="btn" disabled={a.busy} onClick={() => { if (window.confirm('Invite everybody who answered this form and agreed to be contacted?')) invite(); }}>Invite people who answered</button>
+      {join || n.data?.pending ? <div className="row">{join ? <button className="btn" disabled={a.busy} onClick={() => { if (window.confirm('Invite everybody who answered this form and agreed to be contacted?')) invite(); }}>Invite people who answered</button> : null}
         {n.data?.pending ? <button className="btn btn--link" disabled={a.busy} onClick={() => a.run(async () => { await api(`/lead-forms/${id}/invites`, { method: 'DELETE' }); setDone(null); n.reload(); })}>Take back open invitations</button> : null}
         {n.data ? <span className="muted small">{`${n.data.pending ?? 0} waiting · ${n.data.accepted ?? 0} accepted · ${n.data.declined ?? 0} declined`}</span> : null}</div> : null}
       {done ? <p className="small" role="status">{done}</p> : null}<FormError err={a.err} />

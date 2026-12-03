@@ -1258,6 +1258,7 @@
  "app.screens.Assessments.label": "Scored by an automatic test, not a verification",
  "app.screens.Assessments.language": "Language",
  "app.screens.Assessments.later": "Go back. The time keeps running.",
+ "app.screens.Assessments.leave_unsaved": "Some answers aren’t saved. If you go back now, they are lost.",
  "app.screens.Assessments.left": "{t} left",
  "app.screens.Assessments.level": "Level {n}",
  "app.screens.Assessments.logic": "Logic",

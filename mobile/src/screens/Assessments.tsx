@@ -51,11 +51,17 @@ function Take({ test, done }: { test: Test; done: () => void }) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());      // answers go one after the other: the last choice is the one that stays
   const unsaved = useRef(new Map<string, number>()); const ends = test.ends ?? 0;
   const send = useCallback((id: string, n: number) => call('POST', `/assessments/${test.id}/answer`, { itemId: id, pick: n }).then(() => { if (unsaved.current.get(id) === n) unsaved.current.delete(id); }), [test.id]);
+  const flush = useCallback(async () => { await queue.current; for (const [id, n] of [...unsaved.current]) try { await send(id, n); } catch { /* the caller counts what is left */ } }, [send]);
+  const warned = useRef(false);
+  const leave = async () => {
+    setBusy(true); try { await flush(); } finally { setBusy(false); }
+    if (unsaved.current.size && Date.now() < ends && !warned.current) { warned.current = true; show($t("app.screens.Assessments.leave_unsaved", "Some answers aren’t saved. If you go back now, they are lost."), 'err'); return; }
+    done();
+  };
   const finish = useCallback(async () => { setBusy(true); try {
-    await queue.current;
-    for (const [id, n] of [...unsaved.current]) try { await send(id, n); } catch { /* counted below */ }
+    await flush();
     if (unsaved.current.size && Date.now() < ends) { show($t("app.screens.Assessments.unsaved", "Some answers aren’t saved yet. Check your connection and try again."), 'err'); return; }
-    setRes(await call<Result>('POST', `/assessments/${test.id}/finish`)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } }, [test.id, show, send, ends]);
+    setRes(await call<Result>('POST', `/assessments/${test.id}/finish`)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } }, [test.id, show, flush, ends]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (!res && now >= ends && !ended.current) { ended.current = true; finish(); } }, [now, res, ends, finish]);
   const choose = (id: string, n: number) => {
@@ -72,7 +78,7 @@ function Take({ test, done }: { test: Test; done: () => void }) {
     </Card>)}
     {sure && n < test.items.length ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Assessments.sure", "{n} questions have no answer. Finish anyway?").replace('{n}', String(test.items.length - n))}</Text> : null}
     <Btn title={sure && n < test.items.length ? $t("app.screens.Assessments.yes", "Yes, finish") : $t("app.screens.Assessments.finish", "Finish")} disabled={busy} onPress={() => { if (n < test.items.length && !sure && !over) setSure(true); else finish(); }} />
-    <Btn kind="ghost" title={$t("app.screens.Assessments.later", "Go back. The time keeps running.")} disabled={busy} onPress={done} style={{ marginTop: 8 }} />
+    <Btn kind="ghost" title={$t("app.screens.Assessments.later", "Go back. The time keeps running.")} disabled={busy} onPress={leave} style={{ marginTop: 8 }} />
   </Screen>{toast}</View>;
 }
 
