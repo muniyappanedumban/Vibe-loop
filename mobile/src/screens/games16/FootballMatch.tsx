@@ -6,7 +6,7 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Rect, Stop, Text as SText } from 'react-native-svg';
-import { Btn, Chip, Screen } from '../../components/UI';
+import { Btn, Chip, Header, Screen } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
@@ -36,7 +36,7 @@ function Figure({ s, i, w, name }: { s: FM; i: number; w: number; name?: string 
       <Line x1={-k * 0.8} y1={-k * 0.7} x2={-k * 1.25} y2={k * 0.1 - leg * 0.5} stroke={SKIN[i % 5]} strokeWidth={k * 0.34} strokeLinecap="round" />
       <Line x1={k * 0.8} y1={-k * 0.7} x2={k * 1.25} y2={k * 0.1 + leg * 0.5} stroke={SKIN[i % 5]} strokeWidth={k * 0.34} strokeLinecap="round" />
       <Path d={`M${-k * 0.9},${-k} h${k * 1.8} l${-k * 0.2},${k * 1.75} h${-k * 1.4} z`} fill={kit} stroke="#0003" strokeWidth={0.6} />
-      <SText x={0} y={k * 0.25} fill="#FFFFFF" fontSize={k * 1.05} fontWeight="800" fontFamily="sans-serif" textAnchor="middle">{i % 5 || 1}</SText>
+      <SText x={0} y={k * 0.25} fill="#FFFFFF" fontSize={k * 1.05} fontWeight="800" fontFamily="sans-serif" textAnchor="middle">{(i % 5) + 1}</SText>
       <Circle cx={0} cy={-k * 1.55} r={k * 0.62} fill={SKIN[(i * 3) % 5]} /><Path d={`M${-k * 0.63},${-k * 1.6} a${k * 0.63},${k * 0.63} 0 0 1 ${k * 1.26},0 q${-k * 0.63},${-k * 0.35} ${-k * 1.26},0`} fill={HAIR[i % 3]} />
     </G>
     {name ? <SText x={0} y={-k * 2.6} fill="#FFFFFF" fontSize={9} fontWeight="700" fontFamily="sans-serif" textAnchor="middle">{name}</SText> : null}
@@ -62,11 +62,13 @@ function Pitch({ w }: { w: number }) {
 
 /** A thumb stick. Screen readers get four actions that steer for a moment. */
 function Stick({ dir }: { dir: React.MutableRefObject<{ x: number; y: number }> }) {
-  const [at, setAt] = useState({ x: 0, y: 0 }); const R = 46; const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [at, setAt] = useState({ x: 0, y: 0 }); const R = 46; const from = useRef({ id: 0 as string | number, x: 0, y: 0 }); const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const set = (x: number, y: number) => { const d = Math.hypot(x, y), k = d > R ? R / d : 1; setAt({ x: x * k, y: y * k }); dir.current = d < 8 ? { x: 0, y: 0 } : { x: (x * k) / R, y: (y * k) / R }; };
   const put = useRef(set); put.current = set;
   const pan = useMemo(() => PanResponder.create({ onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false,
-    onPanResponderMove: (_, g) => put.current(g.dx, g.dy), onPanResponderRelease: () => put.current(0, 0), onPanResponderTerminate: () => put.current(0, 0) }), []);
+    onPanResponderGrant: e => { const n = e.nativeEvent; from.current = { id: n.identifier, x: n.pageX, y: n.pageY }; },
+    onPanResponderMove: e => { const n = e.nativeEvent, f = from.current, p = n.touches?.length > 1 ? n.touches.find(x => x.identifier === f.id) : n; if (p) put.current(p.pageX - f.x, p.pageY - f.y); },   // only the thumb that started here
+    onPanResponderRelease: () => put.current(0, 0), onPanResponderTerminate: () => put.current(0, 0) }), []);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const way: Record<string, [number, number]> = { up: [0, -R], down: [0, R], left: [-R, 0], right: [R, 0] };
   const label: Record<string, string> = { up: $t("app.screens.games16.FootballMatch.up", "Run forward"), down: $t("app.screens.games16.FootballMatch.down", "Run back"), left: $t("app.screens.games16.FootballMatch.left", "Run left"), right: $t("app.screens.games16.FootballMatch.right", "Run right") };
@@ -77,12 +79,18 @@ function Stick({ dir }: { dir: React.MutableRefObject<{ x: number; y: number }> 
   </View>;
 }
 
+/** Works while the other thumb holds the stick: React Native gives the press itself to one control at a time, but every touch start arrives. */
+function Kick({ title, kind, onPress }: { title: string; kind: 'prism' | 'ghost'; onPress: () => void }) {
+  const touched = useRef(0);
+  return <View onTouchStart={() => { touched.current = Date.now(); onPress(); }} style={{ userSelect: 'none' } as any}><Btn title={title} kind={kind} onPress={() => { if (Date.now() - touched.current > 1200) onPress(); }} /></View>;
+}
+
 /** route.params.gameId = a live match with somebody on another phone. */
 export function GameFootballMatch({ route, navigation }: any = {}) {
   const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent';
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_footballmatch === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
-  const { width, height } = useWindowDimensions(); const W = Math.min(width - 56, (height * 0.54) / L, 380), H = W * L;
+  const { width, height } = useWindowDimensions(); const W = Math.min(width - 56, (height * 0.5) / L, 380), H = W * L;
   const [s, setS] = useState<FM>(() => fresh('solo', '1-2-1', 'balanced')); const [party, setParty] = useState(false);
   const cur = useRef(s); const dir = useRef({ x: 0, y: 0 }); const drawn = useRef(0);
   const show = (n: FM, now = false) => { const t = Date.now(); if (now || n.winner != null || t - drawn.current > 30) { drawn.current = t; setS(n); } };   // 30 pictures a second are enough for ten players
@@ -95,16 +103,17 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
   }, [on, playing]);
   const moGoal = useMotion('glow.game_football_goal'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.FootballMatch.off", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  const title = <Header title={$t("app.screens.games16.FootballMatch.title", "Football match")} />;
+  if (!on) return <Screen>{title}<Text style={T.small}>{$t("app.screens.games16.FootballMatch.off", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const notice = live.notice(other);
-  if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
+  if (notice) return <Screen>{title}<Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
   const friend = $t("app.screens.games16.FootballMatch.friend", "Friend"); const pair = matchId ? [myName, other] : s.mode === 'pass' ? [myName, friend] : [myName, $t("app.screens.games16.FootballMatch.computer", "Computer")]; const names = s.swapped ? [pair[1], pair[0]] : pair;
   const change = (n: FM) => { cur.current = n; show(n, true); }; const press = (a: Act) => { const n = act(cur.current, a, dir.current.x, dir.current.y); if (n !== cur.current) put.current(n); };
   const again = (mode: 'solo' | 'pass') => { setParty(false); change(fresh(mode, cur.current.form[cur.current.swapped ? 1 : 0], cur.current.plan[cur.current.swapped ? 1 : 0])); };
   const mine = s.has != null && s.has < 5, left = Math.max(0, Math.ceil(HALF - s.clock)), over = s.winner != null;
   const word = over && s.mode === 'pass' && s.winner !== 2 ? `${names[s.winner!]} ${$t("app.screens.games16.FootballMatch.wins", "wins the match!")}` : s.msg;
   const order = Array.from({ length: 10 }, (_, i) => i).sort((a, b) => s.pl[a].y - s.pl[b].y); const fast = Math.hypot(s.v.x, s.v.y), lift = s.has == null ? (s.t < s.air ? 12 : fast > 0.9 ? 5 : 0) : 0, spin = (s.ball.x + s.ball.y) * 900;
-  return <Screen><View testID="game-footballmatch">
+  return <Screen><View testID="game-footballmatch">{title}
     {!matchId && navigation ? <FindPlayer game="footballmatch" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}
@@ -123,14 +132,14 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
         {s.msg === 'GOAL!' && s.t < s.freeze ? <SText x={W / 2} y={H * 0.42} fill="#FFFFFF" stroke="#0009" strokeWidth={1} fontSize={W * 0.17} fontWeight="900" fontFamily="sans-serif" textAnchor="middle">{$t("app.screens.games16.FootballMatch.goal", "GOAL!")}</SText> : null}
       </Svg>
     </View>
-    <Fx on={moWin && over} kind="rise" changesOnly trigger={s.winner}><Text accessibilityLiveRegion="polite" style={[T.small, { textAlign: 'center', marginTop: 6, minHeight: 20 }]}>{word || (s.wait ? $t("app.screens.games16.FootballMatch.how", "Win more goals than the other team in two halves.") : mine ? $t("app.screens.games16.FootballMatch.ours", "Your ball.") : $t("app.screens.games16.FootballMatch.theirs", "Win the ball back."))}</Text></Fx>
+    <Fx on={moWin && over} kind="rise" changesOnly trigger={s.winner}><Text accessibilityLiveRegion="polite" style={[T.small, { textAlign: 'center', marginTop: 6, minHeight: 20 }]}>{word || (s.wait ? $t("app.screens.games16.FootballMatch.how", "Score more goals than the other team in two halves.") : mine ? $t("app.screens.games16.FootballMatch.ours", "Your ball.") : $t("app.screens.games16.FootballMatch.theirs", "Win the ball back."))}</Text></Fx>
     {over && !matchId ? <Btn title={$t("app.screens.games16.FootballMatch.again", "Play again")} onPress={() => again(s.mode === 'pass' ? 'pass' : 'solo')} style={{ marginTop: S.sm }} /> : s.wait ? <View>
       {s.half === 1 ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Chip label={$t("app.screens.games16.FootballMatch.vs", "Play the computer")} active={s.mode === 'solo'} onPress={() => again('solo')} /><Chip label={$t("app.screens.games16.FootballMatch.pass_phone", "Pass the phone")} active={s.mode === 'pass'} onPress={() => again('pass')} /></View>
         {s.mode === 'pass' ? <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{$t("app.screens.games16.FootballMatch.halves", "You each play one half. The computer plays the other team.")}</Text> : null}</> : null}
       <Btn title={s.half === 1 ? $t("app.screens.games16.FootballMatch.kick_off", "Kick off") : `${names[0]}: ${$t("app.screens.games16.FootballMatch.start_half", "start the second half")}`} onPress={() => change(ready(cur.current))} style={{ marginTop: S.sm }} /></View>
       : over ? null : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginTop: S.sm }}><Stick dir={dir} />
-        <View style={{ gap: 10, width: 150 }}>{((mine ? ['shoot', 'pass'] : ['tackle', 'switch']) as Act[]).map((a, n) => <Btn key={n} kind={n ? 'ghost' : 'prism'} onPress={() => press(a)}
+        <View style={{ gap: 10, width: 150 }}>{((mine ? ['shoot', 'pass'] : ['tackle', 'switch']) as Act[]).map((a, n) => <Kick key={n} kind={n ? 'ghost' : 'prism'} onPress={() => press(a)}
           title={a === 'shoot' ? $t("app.screens.games16.FootballMatch.shoot", "Shoot") : a === 'pass' ? $t("app.screens.games16.FootballMatch.pass", "Pass") : a === 'tackle' ? $t("app.screens.games16.FootballMatch.tackle", "Tackle") : $t("app.screens.games16.FootballMatch.switch", "Switch player")} />)}</View></View>}
     {over ? null : <><Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.games16.FootballMatch.formation", "Formation, from the back")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{(Object.keys(FORMS) as Form[]).map(f => <Chip key={f} label={f} active={s.form[0] === f} onPress={() => change({ ...cur.current, form: [f, cur.current.form[1]] })} />)}</View>

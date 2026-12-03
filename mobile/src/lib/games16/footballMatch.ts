@@ -13,7 +13,7 @@ export type FM = {
   first: Team; seed: number; msg: string; mode: 'solo' | 'pass' | 'live'; swapped: boolean; wait: boolean; auth: boolean; lunges: number; heard: number; ask: number | null; net: P[] | null;
 };
 export const L = 1.5, GOAL: [number, number] = [0.37, 0.63], HALF = 90, EXTRA = 45, TOUCH = 0.036, SAVE = 0.05;
-export const RUN = 0.3, DRIBBLE = 0.25, KEEPER = 0.36, PASS = 0.95, SHOT = 1.25, BOX = 0.3, REACT = 0.22, SAFE = 0.5, FAST = 1.2;   // SAFE: nobody takes the ball straight back; FAST: the computer's team
+export const RUN = 0.3, DRIBBLE = 0.25, KEEPER = 0.42, PASS = 0.95, SHOT = 1.25, BOX = 0.3, REACT = 0.18, SAFE = 0.5, FAST = 1.08;   // SAFE: nobody takes the ball straight back; FAST: the computer's team
 /** Where the four outfield players stand: across the pitch, and how far from their own goal (0-1). */
 export const FORMS: Record<Form, [number, number][]> = {
   '1-2-1': [[0.5, 0.26], [0.2, 0.5], [0.8, 0.5], [0.5, 0.74]], '2-2': [[0.3, 0.28], [0.7, 0.28], [0.3, 0.68], [0.7, 0.68]],
