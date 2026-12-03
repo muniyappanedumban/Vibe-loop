@@ -77,7 +77,8 @@ def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: s
     r.rating, r.text, r.updated_at = rating, text.strip(), M.now_ms()
     for k, v in kw.items(): setattr(r, k, v)
     db.flush()
-    if r.status == "visible" and not (type_ == "vouch" and is_private(db.get(M.User, target))):      # public text: staff are told about a match, nothing is blocked (features.safetyWords OFF)
+    owner = target if type_ == "vouch" else db.get(M.Post, target).author_id if type_ == "posted" else None
+    if r.status == "visible" and not (owner and is_private(db.get(M.User, owner))):      # public text: staff are told about a match, nothing is blocked (features.safetyWords OFF)
         from . import safety_words; safety_words.look(db, u, "glow", r.text, f"review:{r.id}")
     return r, new
 
@@ -159,7 +160,7 @@ def admin_reviews(type: Literal["vouch", "product", "partner"] | None = None, st
     return out
 
 def _told(db: Session, r: M.Review) -> None:
-    db.add(M.Notice(user_id=r.author_id, kind="system", title="Your review was taken down", body="Our team took it down, so others can't see it any more. If you think this is wrong, tell us in Speak Up.", route="SpeakUp"))
+    db.add(M.Notice(user_id=r.author_id, kind="system", title="Your review was taken down", body="Our team took it down, so others can't see it any more. If you think this is wrong, tell us.", route="SpeakUp"))
 
 class ReviewPatch(BaseModel): status: Literal["visible", "hidden"]
 @router.patch("/admin/reviews/{rid}")
