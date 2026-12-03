@@ -148,6 +148,7 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
 
 # Records that name a person but aren't limited by state (RECORDS): whose a case is, so nobody decides their own.
 CASES = (("/admin/spam/", "fid", lambda: (M.SpamFlag, "user_id")), ("/admin/incidents/", "iid", lambda: (M.Incident, "user_id")), ("/admin/media/", "mid", lambda: (M.MediaFile, "owner_id")),
+         ("/admin/reviews/", "rid", lambda: (M.Review, "author_id")), ("/admin/jobs/", "jid", lambda: (M.JobPost, "owner_id")),
          ("/admin/lead-forms/", "fid", lambda: (__import__("app.routes_leadforms", fromlist=["LeadForm"]).LeadForm, "owner_id")),
          ("/admin/copyright/", "nid", lambda: (__import__("app.routes_copyright", fromlist=["CopyrightNotice"]).CopyrightNotice, "author_id")))
 OWN_OK = ("/admin/location/testers", "/admin/push/test")      # staff's own accounts are what these are for
@@ -168,6 +169,12 @@ def case_of(db: Session, path: str, p) -> set:
         from .models_ads import Advertiser
         from .routes_ad_creatives import AdCreative
         who.add(db.scalar(select(Advertiser.owner_id).join(AdCreative, AdCreative.advertiser_id == Advertiser.id).where(AdCreative.id == str(p["crid"]))))
+    if path.startswith("/admin/stickers/") and p.get("stid"):
+        from .routes_blink_stickers import BlinkSticker
+        who.add(db.scalar(select(M.Spark.author_id).join(BlinkSticker, BlinkSticker.spark_id == M.Spark.id).where(BlinkSticker.id == str(p["stid"]))))
+    from .gif_library import NS as GIFS
+    for start, ns, key in (("/admin/gifs/", GIFS, p.get("gid")), ("/admin/themes/", "themes", str(p.get("code") or "").upper()[:16])):
+        if path.startswith(start) and key and (r := db.get(M.KV, (ns, str(key)[:80]))): who.add((r.value or {}).get("owner"))
     return who - {None, ""}
 
 def reported(db: Session, path: str, p) -> tuple:
