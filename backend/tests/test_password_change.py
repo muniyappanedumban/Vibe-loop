@@ -42,7 +42,7 @@ def test_change_works_signs_out_everywhere_and_leaks_nothing(client, riya):
     assert signin(client, "riya@vibeloop.app", seed.DEMO_PASSWORD) == 401 and signin(client, "riya@vibeloop.app", NEW) == 200
     assert leaked(NEW, seed.DEMO_PASSWORD) == []
 
-@pytest.mark.parametrize("cur,new,code", [("wrong-password", NEW, 403), ("", NEW, 403), (None, "short", 400), (None, "a" * 20, 400)])
+@pytest.mark.parametrize("cur,new,code", [("wrong-password", NEW, 403), ("", NEW, 403), (None, "short", 400), (None, "a" * 20, 400)], ids=["wrong", "empty", "short", "too_simple"])
 def test_refusals_change_nothing(client, riya, cur, new, code):
     before = user("usr_riya").password_hash
     assert change(client, riya, cur, new).status_code == code and user("usr_riya").password_hash == before and client.get("/me", headers=riya).status_code == 200
