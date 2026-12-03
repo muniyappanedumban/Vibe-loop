@@ -38,6 +38,8 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     U("/admin/rights/settings", {"strikeLimit": 20}); U("/admin/promotions/settings", {"nonSkippable": True}); P("/admin/promotions/kill"); P("/admin/promotions/unkill"); U("/admin/gst/settings", {"enabled": False})
     with SessionLocal() as db: x = A.Advertiser(owner_id="u3", business_name="B", email="a@b.co", category="food", status="verified"); db.add(x); db.commit(); aid = x.id
     U(f"/admin/advertisers/{aid}/credit", {"creditLimit": 1000, "reason": "test"})
+    with SessionLocal() as db: x = A.Campaign(advertiser_id=aid, name="Gate", budget=1000, start_at=1, end_at=2, spent=500); db.add(x); db.commit(); cmp = x.id
+    P(f"/admin/campaigns/{cmp}/refund", {"amount": 100, "reason": "test", "idempotencyKey": "gate-calls-ad"})
     from app import disputes as D
     od = _order(amount=10000); _pay(od)
     with SessionLocal() as db: i = D.open_dispute(db, "razorpay", "gate_1", od, 100, "", "t")["id"]; cid = D._creator(db, D._get(db, i).value); db.commit()

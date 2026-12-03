@@ -16,7 +16,8 @@ def made(code, **k):
 def shop(client, admin, monkeypatch):
     from app import sandbox
     from tests.test_ledger import money_on
-    money_on(client, admin); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(R.BASE["features"], "coupons", True); cache.clear()
+    from tests.conftest import plans_on
+    money_on(client, admin); plans_on(client, admin); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(R.BASE["features"], "coupons", True); cache.clear()
     with SessionLocal() as db: p = next(p for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True))) if (p.prices or {}).get("IN", 0) >= 1000); return p.id, p.prices["IN"]
 
 def test_off(client, riya):
