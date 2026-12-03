@@ -22,6 +22,9 @@ Object.assign(ADDON_SCREENS, { AddPhone });
 // device sign-in (Security → Sign in another device; notices route to DeviceApprovals)
 import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
 Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
+// Business workspace invitations (the server's notice leads to OrgInvites)
+import { OrgInvites } from '../OrgInvites';
+Object.assign(ADDON_SCREENS, { OrgInvites });
 
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
