@@ -11,7 +11,7 @@ def _people(*rows):
 
 
 def test_the_friend_comes_first_among_many_of_the_same_name(client, riya):
-    _people(*((f"prakash{i}", "Prakash", {}) for i in range(150)), ("zz_friend", "Prakash Raman", {}))
+    _people(*((f"pk{i}", "Prakash", {}) for i in range(150)), ("zz_friend", "Prakash Raman", {}))
     with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", kind="follow", target="zz_friend")); db.commit()
     for path, k in (("/search/v2?q=prakash&type=people&limit=5", "people"), ("/search?q=prakash", "people")):
         assert "zz_friend" in [p["id"] for p in client.get(path, headers=riya).json()[k]], path
