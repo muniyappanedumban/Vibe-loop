@@ -1,4 +1,5 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
+import { confirm } from '../../lib/dialog';
 import { t as $t } from '../../lib/config';
 import { openLinkSafely } from '../../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
@@ -6,7 +7,6 @@ import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
 import { useFeature } from '../../lib/config';
-import { Alert, Platform } from 'react-native';
 import { CScreen, CHeader, CCard, CRow, CSegmented, ct, when } from '../ui';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
@@ -57,6 +57,5 @@ export const ChatMedia = withVault('ChatMedia', ChatMediaScreen);
 function repostToGlow(navigation: any, url: string, kind: 'image' | 'video') {
   const go = () => navigation.navigate('NewPost', { fromHush: { url, kind } });
   const msg = 'This makes a public copy in Glow (and on the VibeLoop website if public). The chat itself stays private.';
-  if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(msg)) go(); return; }
-  Alert.alert('Post to Glow?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Continue', onPress: go }]);
+  confirm({ title: 'Post to Glow?', message: msg, ok: 'Continue' }).then(yes => { if (yes) go(); });
 }

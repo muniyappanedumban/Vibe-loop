@@ -1,3 +1,4 @@
+import { DialogHost } from './src/components/Dialog';
 import { LeaveDialog } from './src/components/LeaveDialog';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
@@ -262,6 +263,7 @@ export default function App() {
       <InAppHost />
       <FlashHost />
       <LeaveDialog />
+      <DialogHost hush={chatRoot} />
       <PromoInterstitial />
       <StepUpHost />
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />

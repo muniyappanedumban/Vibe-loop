@@ -1,3 +1,4 @@
+import { confirm } from '../lib/dialog';
 import { layoutFor, avatarLook } from '../theme/designLook';
 import { Seals } from '../components/Seals';
 import { design } from '../theme/designs';
@@ -83,7 +84,7 @@ import { WatchFeed } from '../components/WatchFeed';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
 import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
-import { Linking, Platform, Alert } from 'react-native';
+import { Linking } from 'react-native';
 import { chat } from '../chat/useChat'; import { hopChat } from '../chat/starRules'; import { vaultNow } from '../chat/vault'; import { shownChat } from '../lib/vaultRules'; import { hushIsOpen } from '../components/HushLock';
 import { online, useSession } from '../lib/api';
 import { switchModule, DSwitch } from '../components/ModuleSwitch';
@@ -150,9 +151,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const removed = useRemoved(x => x.map[p.id]);
   const askDelete = () => {
     const go = () => { postActions.remove(p); };
-    // The system's own question: complete as it is. The app's Dialog takes its place when that branch is in (listed in #377).
-    if (Platform.OS === 'web') { if ((globalThis as any).confirm?.('Delete this Drop for good? This can’t be undone.')) go(); return; }
-    Alert.alert('Delete this Drop?', 'It’s removed for good. This can’t be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]);
+    confirm({ title: 'Delete this Drop?', message: 'It’s removed for good. This can’t be undone.', ok: 'Delete', destructive: true }).then(yes => { if (yes) go(); });
   };
   const openBoost = () => apiCall<any>('GET', '/boosts/quote?budget=10000').then(q => q?.enabled ? navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text })
     : flash("Boost isn't available yet", 'err')).catch(e => flash(e?.message || "Boost isn't available yet", 'err'));

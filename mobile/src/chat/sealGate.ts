@@ -1,5 +1,5 @@
 // The one check before anything leaves for a chat: lib/sealRule.ts decides, this reads the loaded chat and asks the person (test/real/seal.mjs, test/sealedButtons.test.ts).
-import { Alert, Platform } from 'react-native';
+import { confirm } from '../lib/dialog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
@@ -55,8 +55,7 @@ export function outKind(b: { kind?: string; viewOnce?: boolean; poll?: unknown; 
   if (b.kind === 'contact') return 'share'; return file || b.attachment ? 'file' : 'text';
 }
 /** Replaced in tests. */
-export const asker = { ask: (words: string, title = 'Not encrypted'): Promise<boolean> => Platform.OS === 'web' ? Promise.resolve(!!(globalThis as any).confirm?.(words))
-  : new Promise(r => Alert.alert(title, words, [{ text: 'Cancel', style: 'cancel', onPress: () => r(false) }, { text: 'Send', onPress: () => r(true) }], { cancelable: true, onDismiss: () => r(false) })) };
+export const asker = { ask: (words: string, title = 'Not encrypted'): Promise<boolean> => confirm({ title, message: words, ok: 'Send' }) };
 /** Returns when it may go as it is; otherwise throws words for the person, and nothing was sent. `told`: they already said yes to this very message. */
 export async function mayGoPlain(c: C, kind: Out, told = false): Promise<void> {
   const mine = scope(), me = useSession.getState().activeId, chat = chatOf(c), open = chat.sealed === false;
