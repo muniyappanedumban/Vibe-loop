@@ -255,7 +255,7 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     if not nq: return {"q": q, "people": [], "posts": []}
     users = people(db, u, nq, 20)
     from .leaving import leaving
-    if len(users) < 20:      # city and bio have no index: a fixed number of accounts is read
+    if len(users) < 20:      # city and bio have no index: only the first SCAN accounts are read, always the same ones; others are found by name only
         some = select(M.User.id).order_by(M.User.id).limit(SCAN)
         more = db.scalars(select(M.User).where(M.User.id.in_(some), M.User.suspended == False, M.User.id != u.id, M.User.id.not_in([x.id for x in users]),  # noqa: E712
             func.lower(func.coalesce(M.User.city, "")).like(like, escape="\\") | func.lower(func.coalesce(M.User.bio, "")).like(like, escape="\\")).limit(20 - len(users))).all()

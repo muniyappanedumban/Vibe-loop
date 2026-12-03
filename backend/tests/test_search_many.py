@@ -1,6 +1,7 @@
 """Search among very many people: who one knows, close spellings and Indian names are found, and people hidden in Hush are not."""
+import pytest
+from app import indic_search as I, models as M
 from app.db import SessionLocal
-from app import models as M
 from tests.conftest import login
 
 
@@ -41,3 +42,40 @@ def test_the_website_finds_the_exact_name_among_many_who_did_not_choose_it(clien
     _people(*((f"wb{i}", f"Kaveri {i}", {}) for i in range(80)), ("wb_yes", "Kaveri", yes))
     h = client.get("/_site/search?q=kaveri").text
     assert "/@wb_yes" in h and "/@wb1" not in h
+
+
+def test_letters_stored_as_one_sign_are_found(client, riya):
+    from urllib.parse import quote
+    _people(("nk1", "\u0915\u095c\u0915", {}), ("nk2", "\u0915\u0921\u093c\u0915", {}))      # the same name: as one sign, and as letter + dot
+    for q in ("\u0915\u095c\u0915", "\u0915\u0921\u093c\u0915"):
+        got = [p["id"] for p in client.get(f"/search/v2?type=people&q={quote(q)}", headers=riya).json()["people"]]
+        assert {"nk1", "nk2"} <= set(got), got
+
+
+@pytest.mark.parametrize("name,typed", [("प्रिया", "priya"), ("पूजा", "pooja"), ("பிரகாஷ்", "prakash"), ("செந்தில்", "senthil"), ("కృష్ణ", "krishna"), ("ಲಕ್ಷ್ಮಿ", "lakshmi"), ("ലക്ഷ്മി", "laxmi"), ("অমিত", "amit")])
+def test_how_a_name_sounds(name, typed):
+    assert I.heard(typed, name) and I.heard(typed[:3], name) and not I.heard("zubin", name) and not I.heard(typed, typed)
+
+
+def test_latin_letters_find_a_name_in_an_indian_script(client, riya, monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    _people(("sc1", "செந்தில்", {}), ("sc2", "செந்தில்", {"suspended": True}))
+    got = lambda q="senthil": [x["id"] for x in client.get(f"/search/v3?q={q}&type=people", headers=riya).json()["results"]]   # noqa: E731
+    assert "sc1" not in got()      # OFF
+    monkeypatch.setitem(I.BASE["features"], "indicSearch", True); cache.clear()
+    assert "sc1" in got() and "sc2" not in got()
+    with SessionLocal() as db: db.get(M.User, "sc1").name = "ரவி"; db.commit()      # a new name: the old one is forgotten
+    assert "sc1" not in got() and "sc1" in got("ravi")
+    with SessionLocal() as db: db.query(I.SearchName).delete(); db.commit()
+    assert "sc1" not in got("ravi")
+    I.fill(); n = I.fill(1); assert n and "sc1" in got("ravi")
+    cache.clear()
+
+
+def test_loops_and_hoods_by_a_nearly_right_title(client, riya):
+    with SessionLocal() as db:
+        db.add(M.Town(id="tw_s", name="Kaveri Walkers", about="Evening rounds by the lake", owner_id="usr_riya")); db.commit()
+    got = lambda q: [x["id"] for x in client.get(f"/search/v2?q={q}&type=hoods", headers=riya).json()["hoods"]]   # noqa: E731
+    assert all("tw_s" in got(q) for q in ("kaveri", "kaveri%20walkrs", "lake", "wa"))

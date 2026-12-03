@@ -6,7 +6,7 @@ Visibility rules match /search: suspended and blocked accounts never appear; pos
 import unicodedata
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import String, Text, BigInteger, select, func, or_, text, literal, literal_column, cast
+from sqlalchemy import String, Text, BigInteger, select, func, or_, union_all, text, literal, literal_column, cast
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .leaving import away_ids
@@ -49,6 +49,15 @@ def lk(s: str) -> str: return f"%{esc(s)}%"
 
 
 def norm(q: str) -> str: return " ".join(unicodedata.normalize("NFC", q).strip().lower().split())[:60]      # NFC: é and Indian vowel signs typed on any keyboard
+_ONE = {unicodedata.normalize("NFD", c): c for c in map(chr, (*range(0x958, 0x960), 0x9DC, 0x9DD, 0x9DF, 0xA33, 0xA36, 0xA59, 0xA5A, 0xA5B, 0xA5E, 0xB5C, 0xB5D))}
+def typed(q: str) -> list[str]:
+    """q, and q with letters such as ड़ as ONE sign: NFC always takes them apart, but names are stored the way the keyboard wrote them."""
+    one = q
+    for two, c in _ONE.items(): one = one.replace(two, c)
+    return list(dict.fromkeys((q, one)))
+def has(col, q: str):
+    """col (lower case) contains q. One or two letters have no trigram: only at the start of a word, so an index can still be read."""
+    return or_(*(col.like(x, escape="\\") for t in typed(q) for x in ((lk(t),) if len(t) > 2 else (esc(t) + "%", f"% {esc(t)}%"))))
 def tag_norm(t: str) -> str: return t.strip().lstrip("#").lower()
 
 
@@ -72,17 +81,22 @@ def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     """In steps that each read an index and stop: the exact name, people one knows, verified and other names that start so; only when these are
     too few also names that contain it, then close spellings. (Comparing the spelling of every account took longer with every new account.)"""
     from .leaving import leaving, away_sql
-    handle, name = func.lower(M.User.handle), func.lower(M.User.name); e, h = esc(q), esc(q.lstrip("@")); rows: dict[str, M.User] = {}
+    handle, name = func.lower(M.User.handle), func.lower(M.User.name); es, hs = [esc(x) for x in typed(q)], esc(q.lstrip("@")); rows: dict[str, M.User] = {}
     like = lambda c, x: c.like(x, escape="\\")   # noqa: E731
     ok = (M.User.suspended == False, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id))  # noqa: E712
     def add(*where, order=()):
         for x in db.scalars(select(M.User).where(*ok, *where).order_by(*order).limit(CAND)):
             if not leaving(x): rows.setdefault(x.id, x)
-    starts = or_(like(handle, h + "%"), like(handle, "@" + h + "%"), like(name, e + "%"), like(name, "% " + e + "%"))
-    inside = or_(like(handle, lk(q)), like(name, lk(q)))
-    mine = or_(M.User.id.in_(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")), M.User.id.in_(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
-    add(or_(like(handle, h), like(handle, "@" + h), like(name, e))); add(mine, inside); add(starts, M.User.verified == True); add(starts)  # noqa: E712
-    if len(rows) < limit and (len(q) > 2 or not rows): add(inside)
+    short = len(hs) < 3      # one or two letters: many people, so each index (migration c4e6f8a0b2d5) is read in its own query and stops at CAND
+    starts = [like(handle, hs + "%"), like(handle, "@" + hs + "%"), *(like(name, e + "%") for e in es)]; words = [like(name, "% " + e + "%") for e in es]
+    inside = or_(has(handle, q), has(name, q))
+    # one list, so the database starts from the people u knows and not from everybody with such a name
+    mine = M.User.id.in_(union_all(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"), select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+    add(or_(like(handle, hs), like(handle, "@" + hs), *(like(name, e) for e in es))); add(mine, inside); add(or_(*starts, *words), M.User.verified == True)      # noqa: E712  (IS TRUE wouldn't read the index of verified people)
+    for s in (starts if short else [or_(*starts, *words)]): add(s)
+    if len(rows) < limit and len(q) > 2: add(inside)
+    from .indic_search import sounds
+    if len(rows) < limit and (s := sounds(db, u, q)): add(*s)      # the same name in another script (OFF)
     if len(rows) < limit and len(q) > 2 and has_trgm(db):
         close = select(M.User.id).where(*ok, or_(handle.bool_op("%")(q), name.bool_op("%")(q))).limit(POOL)
         add(M.User.id.in_(close), order=(func.greatest(func.similarity(handle, q), func.similarity(name, q)).desc(), M.User.handle))
@@ -136,7 +150,7 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     if not names: return []
     # every visibility rule, through the join to posts; counted up to MANY, so a tag with a million posts costs no more than that
     seen = lambda x: select(func.count()).select_from(select(M.Post.id).join(PostTag, PostTag.post_id == M.Post.id).where(  # noqa: E731
-        T == x, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id)).limit(MANY).subquery()).scalar_subquery()  # noqa: E712
+        T == x, PostTag.post_id.in_(select(PostTag.post_id).where(T == x).order_by(PostTag.at.desc()).limit(20 * MANY)), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id)).limit(MANY).subquery()).scalar_subquery()  # noqa: E712
     close = (lambda x: func.similarity(x, t)) if has_trgm(db) else (lambda x: literal(0.0))
     rows = [(x, *db.execute(select(seen(x), close(x))).one()) for x in names[:limit * 4]]
     # exact prefix first, then substring, then closest typo match; ties by popularity
@@ -195,17 +209,15 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
 
 def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:
     """A released Loop: its title, template and owner. Nothing of the drafts."""
-    like = lk(q); title = func.lower(M.Loop.title)
-    match = title.like(like, escape="\\")
-    if has_trgm(db): match = or_(match, func.similarity(title, q) > SIM)
+    title = func.lower(M.Loop.title); match = has(title, q)
+    if has_trgm(db) and len(q) > 2: match = or_(match, title.bool_op("%")(q))      # % reads the index; similarity() > 0.3 compared every row
     return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
 
 
 def hoods(db: Session, q: str, limit: int, uid: str) -> list[M.Town]:
     """A closed Hood is found by its members only; with the invite code one joins it without searching."""
-    like = lk(q); name = func.lower(M.Town.name)
-    match = or_(name.like(like, escape="\\"), func.lower(M.Town.about).like(like, escape="\\"))
-    if has_trgm(db): match = or_(match, func.similarity(name, q) > SIM)
+    name = func.lower(M.Town.name); match = or_(has(name, q), has(func.lower(M.Town.about), q))
+    if has_trgm(db) and len(q) > 2: match = or_(match, name.bool_op("%")(q))
     return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), match).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
 
 

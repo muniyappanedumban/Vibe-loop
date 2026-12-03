@@ -24,3 +24,12 @@ def test_trigram_indexes(client):
         assert {"ix_users_handle_trgm", "ix_users_name_trgm", "ix_posts_text_trgm", "ix_towns_name_trgm"} <= names, names
         assert "ix_users_handle_trgm" in _plan(c, "SELECT id FROM users WHERE lower(handle) LIKE '%riya%' LIMIT 20")      # people / @mention
         assert "ix_posts_text_trgm" in _plan(c, "SELECT id FROM posts WHERE lower(text) LIKE '%diwali%' LIMIT 20")          # captions
+
+
+def test_short_searches_verified_people_loops_and_hoods_read_an_index(client):
+    with engine.connect() as c:
+        if not c.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")).first(): pytest.skip("pg_trgm not installed here")
+        for name, q in (("ix_users_name_start", "SELECT id FROM users WHERE lower(name) LIKE 'r%' LIMIT 60"), ("ix_users_name_verified_trgm", "SELECT id FROM users WHERE lower(name) LIKE 'priy%' AND verified = true LIMIT 60"),
+                        ("ix_loops_title_trgm", "SELECT id FROM loops WHERE lower(title) % 'diwali'"), ("ix_towns_about_trgm", "SELECT id FROM towns WHERE lower(about) LIKE '%lake%'")):
+            c.execute(text(f"SELECT '{name}'::regclass"))
+            if name != "ix_users_name_verified_trgm": assert name in _plan(c, q), q

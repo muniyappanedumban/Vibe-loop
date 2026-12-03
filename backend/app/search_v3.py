@@ -68,7 +68,8 @@ def level(q: str, fields: list[str], via_synonym: bool = False) -> str | None:
 
 def _people(db, u, q, limit):
     from .routes_search2 import people
-    return [(x.id, x.handle, x.name, [x.handle, x.name], {"verified": bool(x.verified), "state": x.state or None}) for x in people(db, u, q, limit * 2)]
+    from .indic_search import heard
+    return [(x.id, x.handle, x.name, [x.handle, x.name, *heard(q, x.name)], {"verified": bool(x.verified), "state": x.state or None}) for x in people(db, u, q, limit * 2)]
 
 def _posts(db, u, q, limit):
     from .routes_search2 import tag_posts, text_posts
