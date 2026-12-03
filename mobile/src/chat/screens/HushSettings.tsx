@@ -270,6 +270,9 @@ export function HushChats({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fFade = useFeature('fadeChat'); const fExport = useFeature('chatExport');
   const smartAdmin = useConfig(x => (x.cfg.features as any).smartFolders === true); const smartUser = useChatPrefs(x => x.smartFolders);   // audit-A H11
   const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest);   // curated 089
+  // how much this phone keeps for offline reading, before you clear it
+  const [cacheKB, setCacheKB] = useState<number | null>(null);
+  useEffect(() => { AsyncStorage.getItem(`vibeloop-chat-cache-${useSession.getState().activeId}`).then(v => setCacheKB(v ? Math.max(1, Math.round(v.length / 1024)) : 0)).catch(() => setCacheKB(null)); }, []);
   if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.chats", "Chats")} onRetry={reload} />;
   const s = st.settings;
   const exportAll = async () => {
@@ -280,9 +283,6 @@ export function HushChats({ navigation }: any) {
       show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
-  // how much this phone keeps for offline reading, before you clear it
-  const [cacheKB, setCacheKB] = useState<number | null>(null);
-  useEffect(() => { AsyncStorage.getItem(`vibeloop-chat-cache-${useSession.getState().activeId}`).then(v => setCacheKB(v ? Math.max(1, Math.round(v.length / 1024)) : 0)).catch(() => setCacheKB(null)); }, []);
   const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); setCleared(n => n + 1); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
   return (
     <View style={{ flex: 1 }}><CScreen>
