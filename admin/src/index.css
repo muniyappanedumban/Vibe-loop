@@ -234,7 +234,7 @@ table.strings input { min-width: 220px; } tr.missing td:last-child input { backg
 .phone-scr small { color: #a49fc2; } .phone-scr b { font-size: 22px; }
 .phone-off { position: absolute; inset: 0; border-radius: 22px; display: grid; place-items: center; background: rgba(11,9,24,.85); font-weight: 700; color: #ff9aa6; }
 .pbanner { margin-top: auto; font-size: 11px; background: rgba(255,255,255,.1); padding: 8px 10px; border-radius: 10px; }
-.phone .tabbar { margin-top: 8px; background: #1a1630; }
+.phone .tabbar { margin-top: 8px; background: #1a1630; padding: 10px 2px 12px; gap: 3px; } .phone .tabbar > div { font-size: 9px; letter-spacing: -.1px; }   /* five names side by side on a small phone */
 .chip.offc { background: #FFE6E9; color: #c21f33; padding: 5px 12px; }
 .banner.info { background: #EEE8FF; color: #4b2fc9; }
 .kpis.k5 { grid-template-columns: repeat(5, 1fr); }
