@@ -1105,7 +1105,9 @@ def channel_messages(tid: str, cid: str, limit: int = Query(100, ge=1), before: 
     if before is not None: q = q.where(M.TownMessage.at < before)
     rows = list(reversed(db.scalars(q.order_by(M.TownMessage.at.desc(), M.TownMessage.id.desc()).limit(min(limit, 100))).all()))
     if rows: db.scalars(select(M.User).where(M.User.id.in_({m.sender for m in rows}))).all()
-    return [tmsg_json(m, u, db) for m in rows]
+    from .v2common import blocked_with
+    away = set() if mem.role in ("owner", "admin", "moderator") else blocked_with(db, u.id, {m.sender for m in rows})      # who keeps order sees everything
+    return [tmsg_json(m, u, db) for m in rows if m.sender not in away]
 
 class TownMsgIn(BaseModel): text: str = Field(min_length=1, max_length=2000)
 @router.post("/towns/{tid}/channels/{cid}/messages")
