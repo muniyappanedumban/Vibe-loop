@@ -12,6 +12,7 @@ test('only an expired-token 401 on a signed-in, not-yet-retried, non-auth call r
   assert.equal(shouldRefresh(401, false, false, undefined, '/feed'), false);            // signed out
   assert.equal(shouldRefresh(401, true, false, 'step_up_required', '/feed'), false);    // step-up has its own flow
   for (const p of ['/auth/refresh', '/login', '/otp/verify']) assert.equal(shouldRefresh(401, true, false, undefined, p), false);
+  for (const p of ['/auth/logout', '/auth/logout-all']) { assert.equal(shouldRefresh(401, true, false, undefined, p), true); assert.equal(shouldRefresh(401, true, true, undefined, p), false); }   // or the other devices stay signed in
   assert.equal(shouldRefresh(403, true, false, undefined, '/feed'), false);
 });
 
