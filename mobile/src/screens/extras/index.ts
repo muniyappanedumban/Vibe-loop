@@ -246,3 +246,6 @@ Object.assign(ADDON_SCREENS, { FeatureTour });
 // How long we keep things (CAT10K M044.A08)
 import { RetentionView } from '../RetentionView';
 Object.assign(ADDON_SCREENS, { RetentionView });
+// R155 shared sessions (SkillSwap first; OFF)
+import { LoopSessions, LoopSession } from '../LoopSessions';
+Object.assign(ADDON_SCREENS, { LoopSessions, LoopSession });
