@@ -280,13 +280,14 @@ def _issue(kind: str, severity: str, order_id: str | None, detail: str) -> dict:
 
 def ledger_check(db: Session) -> tuple[dict, list]:
     now = M.now_ms(); issues: list[dict] = []
-    orders = db.scalars(select(M.Order).where(~M.Order.note.startswith("demo"))).all()
     processed: dict[str, int] = dict(db.execute(select(R.Refund.order_id, func.sum(R.Refund.amount)).where(R.Refund.status == "processed").group_by(R.Refund.order_id)).all())
     from .models_ads import AdWalletEntry as W
     taken = set(db.scalars(select(W.order_id).where(W.kind == "topup_back")))
     subs = set(db.scalars(select(M.Subscription.order_id).where(M.Subscription.order_id.is_not(None))))
-    for o in orders:
-        ref = processed.get(o.id, 0)
+    O = M.Order; total = paid = gross = refunds = fees = 0
+    for o in db.execute(select(O.id, O.status, O.at, O.paid_at, O.fee, O.amount, O.kind, O.test_mode).where(~O.note.startswith("demo")).execution_options(yield_per=5000)):      # never every order in memory
+        ref = processed.get(o.id, 0); total += 1
+        if o.status in ("paid", "refunded") and not o.test_mode: paid += 1; gross += o.amount; refunds += ref; fees += o.fee
         if o.status in ("creating", "unknown") and o.at < now - 3_600_000:
             issues.append(_issue("payment_unknown", "error", o.id, "The gateway never gave a clear answer: check it and use Recheck. The customer may have paid"))
         if o.status == "created" and o.at < now - STALE_MS:
@@ -305,9 +306,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     from . import journal
     issues += journal.integrity_issues(db)  # double-entry book: unbalanced entries, creator_payable vs sub-ledger
     tb = journal.trial_balance(db, include_test=True)
-    real = [o for o in orders if o.status in ("paid", "refunded") and not o.test_mode]
-    gross = sum(o.amount for o in real); refunds = sum(processed.get(o.id, 0) for o in real)
-    summary = {"orders": len(orders), "paidOrders": len(real), "gross": gross, "fees": sum(o.fee for o in real), "refunded": refunds,
+    summary = {"orders": total, "paidOrders": paid, "gross": gross, "fees": fees, "refunded": refunds,
                "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.status == "requested")) or 0,
                "issues": len(issues), "errors": sum(1 for i in issues if i["severity"] == "error"), "currency": "INR",
                "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded."}

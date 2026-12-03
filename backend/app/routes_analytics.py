@@ -2,7 +2,7 @@
 Read-only; requires the analytics.read permission (owner always)."""
 from typing import Literal
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -28,22 +28,13 @@ def active(days: int = Query(30, ge=1, le=365), a: M.User = Depends(READ), db: S
 def retention(unit: Literal["day", "week"] = "week", cohorts: int = Query(8, ge=1, le=26), a: M.User = Depends(READ), db: Session = Depends(get_db)):
     """Cohort = the period of a user's first active day. Cell N = % of the cohort active again in period N (period 0 = 100%)."""
     step = 7 if unit == "week" else 1
-    t = A.today(); first = A.first_days(db)
-    days_by_user: dict[str, set[str]] = {}
-    start = A.day_add(t, -(cohorts * step - 1))
-    for uid, d in db.execute(select(A.ActiveDay.user_id, A.ActiveDay.day).where(A.ActiveDay.day >= start)).all():
-        days_by_user.setdefault(uid, set()).add(d)
-    out = []
-    for c in range(cohorts):
-        c_start = A.day_add(start, c * step); c_end = A.day_add(c_start, step - 1)
-        members = [u for u, d in first.items() if c_start <= d <= c_end]
-        row = {"cohort": c_start, "size": len(members), "periods": []}
-        for p in range(cohorts - c):
-            p_start = A.day_add(c_start, p * step); p_end = A.day_add(p_start, step - 1)
-            if p_start > t: break
-            back = sum(1 for u in members if any(p_start <= d <= p_end for d in days_by_user.get(u, ())))
-            row["periods"].append(round(100 * back / len(members), 1) if members else None)
-        out.append(row)
+    t = A.today(); start = A.day_add(t, -(cohorts * step - 1))
+    first = "SELECT user_id, (min(day)::date - CAST(CAST(:start AS text) AS date)) / :step AS c FROM active_days GROUP BY user_id HAVING min(day) >= CAST(:start AS text)"      # counted in the database: never every person in memory
+    sizes = dict(db.execute(text(f"SELECT c, count(*) FROM ({first}) f GROUP BY c"), {"start": start, "step": step}).all())
+    back = {(c, w): n for c, w, n in db.execute(text(f"""SELECT f.c, (a.day::date - CAST(CAST(:start AS text) AS date)) / :step AS w, count(DISTINCT a.user_id) FROM ({first}) f
+        JOIN active_days a ON a.user_id = f.user_id AND a.day <= :today GROUP BY 1, 2"""), {"start": start, "step": step, "today": t})}
+    out = [{"cohort": A.day_add(start, c * step), "size": sizes.get(c, 0),
+            "periods": [round(100 * back.get((c, c + p), 0) / sizes[c], 1) if sizes.get(c) else None for p in range(cohorts - c)]} for c in range(cohorts)]
     return {"unit": unit, "cohorts": out}
 
 
@@ -51,10 +42,8 @@ def retention(unit: Literal["day", "week"] = "week", cohorts: int = Query(8, ge=
 def funnel(days: int = Query(30, ge=1, le=180), a: M.User = Depends(READ), db: Session = Depends(get_db)):
     """New accounts (first active in the window) → came back on another day → posted → sent a chat message."""
     t = A.today(); start = A.day_add(t, -(days - 1))
-    new = {u for u, d in A.first_days(db).items() if d >= start}
-    if not new: return {"days": days, "steps": [{"step": s, "users": 0, "pct": 0.0} for s in ("new", "returned", "posted", "messaged")]}
-    returned = set(db.scalars(select(A.ActiveDay.user_id).where(A.ActiveDay.user_id.in_(new)).group_by(A.ActiveDay.user_id).having(func.count() > 1)))
-    posted = set(db.scalars(select(M.Post.author_id).where(M.Post.author_id.in_(new)).distinct()))
-    messaged = set(db.scalars(select(M.Message.sender).where(M.Message.sender.in_(new)).distinct()))
-    steps = [("new", new), ("returned", returned), ("posted", posted), ("messaged", messaged)]
-    return {"days": days, "steps": [{"step": s, "users": len(x), "pct": round(100 * len(x) / len(new), 1)} for s, x in steps]}
+    new = select(A.ActiveDay.user_id, func.count().label("n")).group_by(A.ActiveDay.user_id).having(func.min(A.ActiveDay.day) >= start).subquery()      # stays in the database: Postgres takes at most 65,535 ids in a list
+    ids = select(new.c.user_id); count = lambda col: db.scalar(select(func.count(func.distinct(col))).where(col.in_(ids))) or 0      # noqa: E731
+    total, returned = db.execute(select(func.count(), func.count().filter(new.c.n > 1)).select_from(new)).one()
+    steps = [("new", total), ("returned", returned), ("posted", count(M.Post.author_id) if total else 0), ("messaged", count(M.Message.sender) if total else 0)]
+    return {"days": days, "steps": [{"step": s, "users": x, "pct": round(100 * x / total, 1) if total else 0.0} for s, x in steps]}

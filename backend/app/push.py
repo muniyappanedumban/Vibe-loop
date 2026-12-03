@@ -116,10 +116,12 @@ def with_safety(db: Session, tokens) -> set[str]:
     return {by[k.key] for k in db.scalars(select(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(by))) if isinstance(k.value, dict) and isinstance(k.value.get("channels"), list) and SAFETY_CHANNEL in k.value["channels"]}
 def sweep_caps(db: Session) -> int:
     """Hourly: what is left of phones that were signed out, replaced or erased (those ways delete tokens in bulk)."""
-    caps = list(db.scalars(select(M.KV.key).where(M.KV.ns == CAPS))); db.commit()      # these first, in a look of their own: a phone that registers in between is among the tokens
-    live = {_cap(t) for t in db.scalars(select(M.PushToken.token))}; old = [k for k in caps if k not in live]
-    for i in range(0, len(old), 500): db.execute(delete(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(old[i:i + 500])), execution_options={"synchronize_session": False})
-    db.commit(); return len(old)
+    from sqlalchemy import exists, literal_column
+    gone = ~exists().where(literal_column("encode(sha256(convert_to(push_tokens.token, 'UTF8')), 'hex')") == M.KV.key).select_from(M.PushToken)      # compared in the database: never every phone in memory
+    old = list(db.scalars(select(M.KV.key).where(M.KV.ns == CAPS, gone).limit(50_000))); db.commit(); n = 0
+    for i in range(0, len(old), 500):      # asked again: a phone may have registered in between
+        n += db.execute(delete(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(old[i:i + 500]), gone), execution_options={"synchronize_session": False}).rowcount; db.commit()
+    return n
 
 def _about(db: Session, data: dict | None) -> str | None:
     """Whose Safe Arrival a push tells of: their name stands in its words, so a stored letter goes when they are erased."""
