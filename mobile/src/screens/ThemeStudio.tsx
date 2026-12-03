@@ -7,6 +7,7 @@ import { Btn, Segmented, Toggle, useToast } from '../components/UI';
 import { useConfig, t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { myColors, restartToApply } from '../theme/appearance';
+import { checks } from '../lib/contrast';
 import { useMyThemeFavs, useThemeFavs } from '../lib/themeFavs';
 import { isFav, MAX_FAVS } from '../lib/themeFavRules';
 
@@ -22,6 +23,20 @@ const hex = (v: string) => /^#[0-9A-Fa-f]{6}$/.test(v);
 function Swatches({ p }: { p: Pal }) {
   return <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }} accessibilityLabel="Theme colours">
     {KEYS.map(k => <View key={k} style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: p[k], borderWidth: 1, borderColor: C.line }} />)}
+  </View>;
+}
+
+/** Curated 047: how these colours look together, and which pairs are hard to read, before saving. */
+function ContrastPreview({ p }: { p: Pal }) {
+  return <View style={{ marginTop: 12, padding: 14, borderRadius: 14, backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }}>
+    <View style={{ padding: 12, borderRadius: 10, backgroundColor: p.surface }}>
+      <Text style={{ color: p.ink, fontSize: 16 }}>{$t("app.screens.ThemeStudio.preview_text", "This is how your text looks.")}</Text>
+      <Text style={{ color: '#FFFFFF', backgroundColor: p.primary, alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, overflow: 'hidden', fontWeight: '700' }}>{$t("app.screens.ThemeStudio.preview_button", "Button")}</Text>
+    </View>
+    <View style={{ height: 4, width: 60, borderRadius: 2, marginTop: 10, backgroundColor: p.accent }} />
+    <View style={{ marginTop: 10, padding: 10, borderRadius: 10, backgroundColor: C.surface }}>
+      {checks(p).map(c => <Text key={c.what} style={[T.small, { color: c.ok ? C.ink : C.danger }]}>{c.what}: {c.ok ? 'easy to read' : `hard to read (${c.ratio}:1, needs ${c.need}:1)`}</Text>)}
+    </View>
   </View>;
 }
 
@@ -62,6 +77,7 @@ export function ThemeStudio() {
             <Text style={[T.small, { flex: 1 }]}>{LABEL[k]}</Text>
             <TextInput value={pal[k]} onChangeText={v => setPal({ ...pal, [k]: v.trim() })} autoCapitalize="characters" maxLength={7} style={field} accessibilityLabel={`${LABEL[k]} colour hex`} />
           </View>))}
+        {KEYS.every(k => hex(pal[k])) ? <ContrastPreview p={pal} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
           <Text style={[T.small, { flex: 1 }]}>Fix unreadable colours for me</Text><Toggle value={adjust} onChange={setAdjust} label="Fix unreadable colours" />
         </View>
