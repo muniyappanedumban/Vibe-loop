@@ -87,7 +87,7 @@ def _app(db: Session, aid: str) -> tuple[Application, Brief]:
 def _set(x: Application, status: str, note: str = ""): x.status, x.note, x.updated_at = status, note.strip()[:300], M.now_ms()
 
 def _notice(db: Session, uid: str, title: str, body: str = ""):
-    db.add(M.Notice(user_id=uid, kind="business", title=title, body=body[:300], route="Marketplace"))
+    db.add(M.Notice(user_id=uid, kind="business", title=title, body=body[:300]))      # no route: the app has no screen for these yet
 
 
 class BriefIn(BaseModel):

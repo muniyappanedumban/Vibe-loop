@@ -4358,5 +4358,15 @@
  "app.screens.games16.Volleyball.teammate": "teammate",
  "app.screens.games16.Volleyball.the_computer_can_mis_aim_slightly_like_a": "The computer can mis-aim slightly, like a person.",
  "app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop": "This game is turned off by VibeLoop.",
- "app.screens.games16.Volleyball.you": "you"
+ "app.screens.games16.Volleyball.you": "you",
+ "app.screens.Money2.upload_failed": "The file could not be uploaded",
+ "app.screens.Money2.need_name": "Add a product name",
+ "app.screens.Money2.need_file": "Choose the file buyers get",
+ "app.screens.Money2.need_rights": "Confirm that you own this file or may sell it",
+ "app.screens.Money2.listed": "Listed in your Kiosk",
+ "app.screens.Money2.file_buyers_get": "The file buyers get",
+ "app.screens.Money2.change_file": "Change",
+ "app.screens.Money2.uploading": "Uploading…",
+ "app.screens.Money2.choose_file": "Choose the file buyers get",
+ "app.screens.Money2.rights": "I own this file or may sell it"
 }

@@ -7,8 +7,10 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, NotReady, useToast, Section, Remark } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, NotReady, useToast, Section, Remark, Toggle } from '../components/UI';
 import { Icon } from '../components/Icon';
+import * as DocumentPicker from 'expo-document-picker';
+import { uploadMedia } from '../lib/uploads';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
@@ -70,6 +72,22 @@ export function Purchases({ navigation }: any) {
 export function Stash({ navigation }: any) {
   const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState(''); const [adding, setAdding] = useState(false);
+  const [file, setFile] = useState<{ url: string; name: string } | null>(null); const [rights, setRights] = useState(false); const [busy, setBusy] = useState(false);
+  const pick = async () => {
+    const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true }); const a = r.assets?.[0]; if (r.canceled || !a) return;
+    setBusy(true);
+    try { const up = await uploadMedia(a.uri, a.mimeType ?? 'application/octet-stream', a.name); setFile({ url: up.url, name: a.name }); setRights(false); }
+    catch (e: any) { show(e?.message ?? $t("app.screens.Money2.upload_failed", "The file could not be uploaded"), 'err'); } finally { setBusy(false); }
+  };
+  const list = async () => {
+    const no = !title.trim() ? $t("app.screens.Money2.need_name", "Add a product name") : !file ? $t("app.screens.Money2.need_file", "Choose the file buyers get") : !rights ? $t("app.screens.Money2.need_rights", "Confirm that you own this file or may sell it") : null;
+    if (no) return show(no, 'err');
+    setBusy(true);
+    try {
+      await call('POST', '/store/products', { title: title.trim(), desc, price: Number(price || 0) * 100, kind: 'digital', mediaUrl: file!.url, rightsDeclared: true });
+      show($t("app.screens.Money2.listed", "Listed in your Kiosk")); setAdding(false); setTitle(''); setPrice(''); setDesc(''); setFile(null); setRights(false); load();
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
   const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.store', 'Kiosk')} />;
@@ -81,7 +99,10 @@ export function Stash({ navigation }: any) {
           <Field label={$t("app.screens.Money2.product_name", "Product name")} value={title} onChangeText={setTitle} placeholder={$t("app.screens.Money2.chai_core_preset_pack", "Chai-core preset pack")} />
           <Field label={$t("app.screens.Money2.price_in", "Price in ₹")} value={price} onChangeText={t => setPrice(t.replace(/[^\d]/g, ''))} keyboardType="numeric" placeholder="149" />
           <Field label={$t("app.screens.Money2.what_s_inside", "What's inside")} value={desc} onChangeText={setDesc} multiline />
-          <Btn title={$t("app.screens.Money2.list_it", "List it")} icon="shop" onPress={() => call('POST', '/store/products', { title, desc, price: Number(price) * 100, currency: 'INR', kind: 'digital' }).then(() => { show('Listed in your Kiosk'); setAdding(false); setTitle(''); setPrice(''); setDesc(''); load(); }).catch(e => show(e.message, 'err'))} />
+          {file ? <Row icon="check" title={file.name} sub={$t("app.screens.Money2.file_buyers_get", "The file buyers get")} right={<Btn small kind="ghost" title={$t("app.screens.Money2.change_file", "Change")} disabled={busy} onPress={pick} />} />
+            : <Btn kind="ghost" title={busy ? $t("app.screens.Money2.uploading", "Uploading…") : $t("app.screens.Money2.choose_file", "Choose the file buyers get")} icon="plus" disabled={busy} onPress={pick} />}
+          <Row title={$t("app.screens.Money2.rights", "I own this file or may sell it")} right={<Toggle label={$t("app.screens.Money2.rights", "I own this file or may sell it")} value={rights} onChange={setRights} />} />
+          <Btn title={$t("app.screens.Money2.list_it", "List it")} icon="shop" disabled={busy} onPress={list} />
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Money2.platform_fee_is_shown_to_buyers_before_t", "Platform fee is shown to buyers before they pay.")}</Text>
         </Card>) : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
