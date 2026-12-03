@@ -72,3 +72,22 @@ def test_a_pause_made_meanwhile_is_not_overwritten(run):
         with SessionLocal() as other: H.pause(other, H.locked(other, c), "staff"); other.commit()
         RA.start_if_due(mine, had, M.now_ms()); mine.commit()
     assert st(c) == "paused"
+
+def test_a_post_changed_after_the_review_is_reviewed_again(client, admin, riya, run):
+    """The ad is approved with one text; the author writes another one: not shown, told once, and shown again after a new approval."""
+    from app import ad_seen as S
+    c = run()["id"]; assert slot(client) == c
+    with SessionLocal() as db: pid = db.get(A.Campaign, c).post_id; p = db.get(M.Post, pid); p.views += 5; p.shares += 1; db.commit()
+    assert slot(client) == c                                                     # counters aren't the post
+    with SessionLocal() as db: db.get(M.Post, pid).text = "Something else entirely"; db.commit()
+    assert slot(client) is None and st(c) == "pending" and slot(client) is None
+    with SessionLocal() as db: assert db.query(M.Notice).filter(M.Notice.body == S.WHY).count() == 1
+    assert staff(client, admin, c, "approve").status_code == 200 and slot(client) == c
+
+def test_approved_before_it_was_kept(client, run):
+    from app import ad_seen as S
+    c = run()["id"]
+    with SessionLocal() as db: db.delete(db.get(M.KV, (S.NS, c))); db.commit()
+    assert slot(client) == c
+    with SessionLocal() as db: assert db.get(M.KV, (S.NS, c)); db.get(M.Post, db.get(A.Campaign, c).post_id).text = "Other"; db.commit()
+    assert slot(client) is None and st(c) == "pending"

@@ -19,6 +19,7 @@ from .db import get_db
 from . import models as M
 from . import models_ads as A
 from . import ad_hold as HOLD  # who paused a campaign
+from . import ad_seen as SEEN  # what staff approved
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
 from . import routes_ad_creatives as CRV  # ADS-2 formats + creative review (router mounted below)
 from . import routes_ad_measure as MEAS  # ADS-3 conversions, attribution, A/B tests, Ad Library (router mounted below)
@@ -571,13 +572,16 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
-        if c.status == "active" and eligible(db, u, c, place, now, at): cands.append(c)
+        if c.status != "active" or not eligible(db, u, c, place, now, at): continue
+        if SEEN.same(db, c): cands.append(c)
+        else: SEEN.back(db, c); db.commit()      # its post changed after the review
     db.commit()
     from . import ads_delivery as AD
     what: dict = {}; w = AU.run(db, u, cands, cfg, now, what)
     if what and AD.on(db): AD.record(what, now)      # a real slot only; the admin's preview passes nothing
     if not w: return None
     c = w["campaign"]
+    if not db.get(M.KV, (SEEN.NS, c.id)): SEEN.keep(db, c); db.commit()      # approved before this was kept
     post = None
     if c.post_id and sponsorable(p := db.get(M.Post, c.post_id), p.author_id if p else None):      # made narrower since: shown without it
         from .serial import post_json
@@ -791,6 +795,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     elif b.action == "resume": HOLD.resume(db, c, staff=True)
     else: c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "cancel": "cancelled"}[b.action]; HOLD.forget(db, c)
     if b.action == "resume": _AN.resumed(db, c)
+    if b.action == "approve": SEEN.keep(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
         from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting)["cpm"]
     c.review_note, c.reviewed_by = b.note, a.handle
@@ -843,7 +848,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     now = M.now_ms(); cfg = auction_cfg(db)
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
-        if would_run(db, c, now) and eligible(db, u, c, place, now): cands.append(c)
+        if would_run(db, c, now) and eligible(db, u, c, place, now) and SEEN.same(db, c): cands.append(c)
     w = AU.run(db, u, cands, cfg, now)
     rows = []
     for c in cands:
