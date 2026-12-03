@@ -183,7 +183,7 @@ export function Signup() {
         {role && <p className="eyebrow" style={{ marginBottom: 'var(--s-4)' }}><Icon name="creator" size={16} /> Creator sign-up</p>}
         {!connected ? <NotConnected mode="signup" /> : state.kind === 'done' ? (
           <div role="status" className="stack">
-            <Notice tone="success" title={`Account created: ${state.handle}`}>Log in with the VibeLoop app using your email and password.</Notice>
+            <Notice tone="success" title={`Account created: ${state.handle}`}>Now log in with the VibeLoop app.</Notice>
             <Link to="/features" className="btn">Explore features</Link>
           </div>
         ) : (

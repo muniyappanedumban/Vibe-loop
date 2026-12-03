@@ -86,10 +86,22 @@ export function ContentHub({ navigation, route }: any) {
   );
 }
 
+/** The help lines are part of the app: they show offline, and when the page itself was never written. */
+function SosLines() {
+  const lines = [['112', $t("app.screens.Hub.call_emergency", "Call 112 for emergencies")], ['1930', $t("app.screens.Hub.call_cyber", "Call 1930 for cyber crime")], ['181', $t("app.screens.Hub.call_women", "Call 181, the women helpline")]];
+  return <View style={{ gap: 8, marginTop: 12 }}>{lines.map(([n, title]) => <Btn key={n} kind="danger" icon="shield" title={title} onPress={() => { Linking.openURL(`tel:${n}`).catch(() => {}); }} />)}</View>;
+}
+
 export function PageView({ navigation, route }: any) {
   const moFaq = useMotion('both.faq_expand');
   const slug = route?.params?.slug; const [p, setP] = useState<Page | null>(null); const [open, setOpen] = useState<number | null>(0); const [err, setErr] = useState<string | null>(null);
   const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
+  if (slug === 'sos-lane' && !p) return (
+    <Screen>
+      <Header title={$t("app.screens.Hub.sos_lane", "SOS Lane")} />
+      <SosLines />
+      <Btn icon="flag" title={$t("app.screens.Hub.open_a_speak_up_ticket", "Open a Speak Up ticket")} style={{ marginTop: 12 }} onPress={() => navigation.navigate('SpeakUp')} />
+    </Screen>);
   if (err) return <Screen><Header title={$t("app.screens.Hub.page", "Page")} />{missing ? <NotReady always feature="This page" why={err} /> : <LoadState err={err} onRetry={load} />}</Screen>;
   if (!p) return <Screen><Header title={$t("app.screens.Hub.loading", "Loading…")} /></Screen>;
   return (
@@ -104,7 +116,7 @@ export function PageView({ navigation, route }: any) {
       {p.body ? <Prose body={p.body} /> : null}
       {p.kind === 'links' && p.items ? p.items.map((l: any, i: number) => <Btn key={i} kind="ink" icon="download" title={l.label} style={{ marginTop: 8 }} onPress={() => Linking.openURL(l.url)} />) : null}
       {p.items && p.slug === 'hit-us-up' ? p.items.map((c: any, i: number) => <Row key={i} icon={c.type === 'email' ? 'send' : c.type === 'phone' ? 'chat' : 'link'} title={c.label} sub={c.value} onPress={() => Linking.openURL(c.type === 'email' ? `mailto:${c.value}` : c.type === 'phone' ? `tel:${c.value}` : c.value)} />) : null}
-      {p.slug === 'sos-lane' ? <View style={{ gap: 8, marginTop: 12 }}>{[['Emergency', '112'], ['Cyber crime', '1930'], ['Women helpline', '181']].map(([l, n]) => <Btn key={n} kind="danger" icon="shield" title={`Call ${l} · ${n}`} onPress={() => Linking.openURL(`tel:${n}`)} />)}</View> : null}
+      {p.slug === 'sos-lane' ? <SosLines /> : null}
       {p.slug === 'hit-us-up' || p.slug === 'sos-lane' ? <Btn icon="flag" title={$t("app.screens.Hub.open_a_speak_up_ticket", "Open a Speak Up ticket")} style={{ marginTop: 12 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}
       {p.slug === 'help-hub' ? <GrievanceOfficerCard /> : null}
       {p.slug === 'help-hub' ? <MadeBy style={{ marginTop: 16 }} /> : null}
