@@ -67,8 +67,8 @@ function Questions({ l, run, busy, owner }: P & { owner?: boolean }) {
 }
 
 function Notes({ l, run, busy }: P) {
-  const [lang, setLang] = useState<string | null>(null); const [given, setGiven] = useState<string[]>([]); const best = useGet<{ items: { version: string; kind: string; text: string; by: string | null }[] }>(`${at(l)}/highlights`);
-  const langs = useGet<{ counts: Record<string, number>; items: { version: string; kind: string; text: string; lang: string }[] }>(`${at(l)}/languages`); const all = l.reactions.filter(r => r.text.trim());
+  const [lang, setLang] = useState<string | null>(null); const [now, setGiven] = useState<string[]>([]); const best = useGet<{ kudos?: string[]; items: { version: string; kind: string; text: string; by: string | null }[] }>(`${at(l)}/highlights`);
+  const given = [...now, ...(best.d?.kudos ?? [])]; const langs = useGet<{ counts: Record<string, number>; items: { version: string; kind: string; text: string; lang: string }[] }>(`${at(l)}/languages`); const all = l.reactions.filter(r => r.text.trim());
   const inLang = lang ? langs.d?.items.filter(x => x.lang === lang).map(x => `${x.version}|${x.kind}|${x.text}`) : null; const list = inLang ? all.filter(r => inLang.includes(`${r.version}|${r.kind}|${r.text}`)) : all;
   return <Section title={$t("app.screens.LoopTools.notes", "What members wrote")}><Card>
     {best.d?.items.length ? <View style={{ marginBottom: S.md }}><Text style={T.h3}>{$t("app.screens.LoopTools.best", "Best notes")}</Text>{best.d.items.slice(0, 5).map((x, i) => <Text key={i} style={[T.body, { marginTop: 4 }]}>{`“${x.text}” ${x.by ?? 'Anonymous'}`}</Text>)}</View> : null}

@@ -129,6 +129,18 @@ def _clean(t, lo, hi, what):
     return t
 
 
+def _said(db, u, *texts):
+    """What another person will read: the same safety rules as a post. Before any lock, because a refusal ends the transaction."""
+    from .safety_rules import check
+    check(db, u, "glow", " ".join(str(t) for t in texts if t))
+
+
+def _held_member(db, u, l: M.Loop, *people: str) -> None:
+    """Takes the Loop and asks again: one may have left, or been erased, while this waited."""
+    lock_loop(db, l, *people)
+    if u.id not in _members(l): raise HTTPException(403, "Only Loop members can do this")
+
+
 def _notice(db, uid, title, body, lid):
     db.add(M.Notice(user_id=uid, kind="loop", title=title, body=body, route="LoopDetail", params={"id": lid}))
 
@@ -136,7 +148,7 @@ def _notice(db, uid, title, body, lid):
 # ---- PRD-019 private Q&A ----
 @router.post("/loops/{lid}/questions")
 def ask(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _member(db, u, lid); lock_loop(db, l, u.id, l.owner_id); qs = _locked_kv(db, "qa", lid, {"items": []})["items"]
+    l = _member(db, u, lid); _said(db, u, b.get("text")); _held_member(db, u, l, u.id, l.owner_id); qs = _locked_kv(db, "qa", lid, {"items": []})["items"]
     v = str(b.get("version") or "A")
     if v not in [d.get("version") for d in l.drafts]: raise HTTPException(400, "Unknown version")
     if sum(1 for q in qs if q["by"] == u.id and not q.get("answer")) >= 20: raise HTTPException(429, "You have 20 open questions on this Loop")
@@ -156,7 +168,7 @@ def questions(lid: str, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.post("/loops/{lid}/questions/{qid}/answer")
 def answer(lid: str, qid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); lock_loop(db, l, u.id, *(q["by"] for q in _kv(db, "qa", lid, {"items": []})["items"] if q["id"] == qid))
+    l = _owner(db, u, lid); _said(db, u, b.get("text")); lock_loop(db, l, u.id, *(q["by"] for q in _kv(db, "qa", lid, {"items": []})["items"] if q["id"] == qid))
     qs = [dict(q) for q in _locked_kv(db, "qa", lid, {"items": []})["items"]]
     q = next((q for q in qs if q["id"] == qid), None)
     if not q: raise HTTPException(404, "Question not found")
@@ -183,7 +195,7 @@ def put_note(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 def leave(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _member(db, u, lid)
     if l.owner_id == u.id: raise HTTPException(400, "The creator can't leave their own Loop")
-    reason = b.get("reason"); lock_loop(db, l)
+    reason = b.get("reason"); _said(db, u, b.get("note")); lock_loop(db, l)
     if reason is not None and reason not in EXIT_REASONS: raise HTTPException(400, "Unknown reason")
     l.members = [m for m in l.members if m["id"] != u.id]
     if reason:
@@ -201,10 +213,11 @@ def exits(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 # ---- PRD-032 thank fans ----
 @router.post("/loops/{lid}/thanks")
 def thanks(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); msg = _clean(b.get("message"), 2, 300, "Message")
+    l = _owner(db, u, lid); msg = _clean(b.get("message"), 2, 300, "Message"); _said(db, u, msg)
     ids = [i for i in dict.fromkeys(b.get("memberIds") or []) if i in _members(l) and i != u.id]
+    lock_loop(db, l, u.id, *ids); ids = [i for i in ids if i in _members(l)]
     if not ids: raise HTTPException(400, "Pick at least one current member")
-    day = time.strftime("%Y%m%d", time.gmtime(time.time() + IST)); cnt = _kv(db, "thanks", f"{u.id}:{day}", {"n": 0})
+    day = time.strftime("%Y%m%d", time.gmtime(time.time() + IST)); cnt = _locked_kv(db, "thanks", f"{u.id}:{day}", {"n": 0})
     if cnt["n"] + len(ids) > 50: raise HTTPException(429, "You can thank up to 50 people a day")
     for i in ids: _notice(db, i, f"{u.name or u.handle} thanked you", msg, lid)
     _put(db, "thanks", f"{u.id}:{day}", {"n": cnt["n"] + len(ids)}); audit(db, u.handle, "loop.thanks", f"{lid} {len(ids)}"); db.commit()
@@ -269,7 +282,7 @@ def open_loops(theme: str = Query("", max_length=40), u: M.User = Depends(curren
 
 @router.post("/loops/{lid}/join-requests")
 def request_join(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); l = _loop(db, lid); people_first(db, u.id, l.owner_id); cur = _locked_kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    _gate(db, u); l = _loop(db, lid); _said(db, u, b.get("note")); people_first(db, u.id, l.owner_id); cur = _locked_kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
     if u.suspended or (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")
     if not cur.get("open") or l.status != "testing": raise HTTPException(409, "This Loop isn't taking requests")
     if u.id == l.owner_id or u.id in _members(l): raise HTTPException(409, "You're already in this Loop")
@@ -342,9 +355,11 @@ def personas(lid: str, u: M.User = Depends(current_user), db: Session = Depends(
 def kudos(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _owner(db, u, lid); rid = str(b.get("reactionId") or "")
     r = db.get(M.Reaction, rid)
-    if not r or r.loop_id != lid or (r.member_id not in _members(l) and not r.anonymous): raise HTTPException(404, "Reaction not found")
+    if not r or r.loop_id != lid: raise HTTPException(404, "Reaction not found")
+    lock_loop(db, l, u.id, r.member_id); r = db.get(M.Reaction, rid, populate_existing=True)   # asked after the wait: the member may have left or been erased
+    if not r or (r.member_id not in _members(l) and not r.anonymous): raise HTTPException(404, "Reaction not found")
     gone = r.member_id not in _members(l)   # an anonymous one is answered the same: a 404 after somebody left would tell whose it was
-    lock_loop(db, l, u.id, r.member_id); given = _locked_kv(db, "kudos", lid, {"reactions": []})
+    given = _locked_kv(db, "kudos", lid, {"reactions": []})
     if rid in given["reactions"]: raise HTTPException(409, "Already given")
     _put(db, "kudos", lid, {"reactions": [*given["reactions"], rid][-1000:]})
     if gone: db.commit(); return {"ok": True}
@@ -366,9 +381,12 @@ def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
     if v not in [d.get("version") for d in l.drafts]: raise HTTPException(400, "Unknown version")
     draft = b.get("draft") or {}
     if not isinstance(draft, dict) or len(str(draft)) > 4000: raise HTTPException(400, "Draft too large")
+    _said(db, u, *(draft.get(k) for k in ("title", "hook", "caption")), b.get("note"))
+    lock_loop(db, l, u.id, *(r.member_id for r in _reactions(db, lid) if r.version == v))
+    if l.status != "testing": raise HTTPException(409, "Reopen the Loop for testing first")
     from .serial import reactor, said_at
     old = [r for r in _reactions(db, lid) if r.version == v]
-    hist = _kv(db, "resends", lid, {"items": []})["items"]
+    hist = _locked_kv(db, "resends", lid, {"items": []})["items"]
     hist = [*hist, {"version": v, "at": M.now_ms(), "note": (b.get("note") or "").strip()[:300],
                     "previous": next((d for d in l.drafts if d.get("version") == v), {}),
                     "reactions": [{"memberId": reactor(r), "kind": r.kind, "text": r.text, "at": said_at(l, r)} for r in old]}][-50:]
@@ -386,7 +404,7 @@ def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
 def highlights(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _owner(db, u, lid); names = _names(db, l); rank = {"forme": 3, "share": 2, "work": 1, "skip": 0}
     rs = sorted([r for r in _reactions(db, lid) if (r.text or "").strip()], key=lambda r: (rank.get(r.kind, 0), len(r.text), r.text), reverse=True)[:12]
-    return {"items": [{"version": r.version, "kind": r.kind, "text": r.text, "by": None if r.anonymous else names.get(r.member_id), "at": None if r.anonymous else r.at} for r in rs]}
+    return {"items": [{"version": r.version, "kind": r.kind, "text": r.text, "by": None if r.anonymous else names.get(r.member_id), "at": None if r.anonymous else r.at} for r in rs], "kudos": _kv(db, "kudos", lid, {"reactions": []})["reactions"]}
 
 
 # PRD-034 reactions in many languages inside one Loop: counts per script + filter
@@ -467,7 +485,7 @@ def thumb_test(lid: str, b: dict = Body(...), u: M.User = Depends(current_user),
 
 @router.post("/loops/{lid}/thumbnails/vote")
 def thumb_vote(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    lock_loop(db, _member(db, u, lid)); t = _locked_kv(db, "thumb", lid, None)
+    _held_member(db, u, _member(db, u, lid), u.id); t = _locked_kv(db, "thumb", lid, None)
     if not t: raise HTTPException(404, "No thumbnail test")
     i = b.get("index")
     if not isinstance(i, int) or not 0 <= i < len(t["urls"]): raise HTTPException(400, "Pick one of the options")
