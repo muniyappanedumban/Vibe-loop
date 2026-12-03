@@ -140,6 +140,11 @@ def photo_friends(db: Session, users: list) -> set:
     if not v or not ids: return set()
     return set(db.scalars(select(M.Friend.user_id).where(M.Friend.user_id.in_(ids), M.Friend.friend_id == v["id"])))
 
+def people(db: Session, ids) -> list:
+    """Before a list asks db.get(M.User, …) for each row: all of them in one query. Keep the answer in a name until the list is made, because SQLAlchemy forgets rows nobody holds."""
+    ids = {i for i in ids if i}
+    return db.scalars(select(M.User).where(M.User.id.in_(ids))).all() if ids else []
+
 def user_json(u: M.User) -> dict:
     p = prof(u)
     if u.avatar_chat and not photo_visible(u):

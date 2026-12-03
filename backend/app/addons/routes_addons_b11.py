@@ -143,9 +143,16 @@ def clean_song_url(raw: str) -> str:
     if not any(host == h or host.endswith("." + h) for h in MUSIC_HOSTS): raise HTTPException(400, "Pin a link from a music service")   # R81: no other brands in what people read; the host list stays in code
     return raw.strip()
 
-def pin_json(db: Session, p: B11Pin, me: M.User, saves: int | None = None) -> dict:
+def pins_json(db: Session, rows: list, me: M.User) -> list[dict]:
+    """pin_json for a list: the counts in two queries. The caller holds the people."""
+    ids = [p.id for p in rows] or [""]
+    n = dict(db.execute(select(B11PinSave.pin_id, func.count()).where(B11PinSave.pin_id.in_(ids)).group_by(B11PinSave.pin_id)).all())
+    mine = set(db.scalars(select(B11PinSave.pin_id).where(B11PinSave.pin_id.in_(ids), B11PinSave.user_id == me.id)))
+    return [pin_json(db, p, me, n.get(p.id, 0), p.id in mine) for p in rows]
+
+def pin_json(db: Session, p: B11Pin, me: M.User, saves: int | None = None, saved: bool | None = None) -> dict:
     n = saves if saves is not None else (db.scalar(select(func.count()).select_from(B11PinSave).where(B11PinSave.pin_id == p.id)) or 0)
-    saved = db.scalar(select(B11PinSave.id).where(B11PinSave.pin_id == p.id, B11PinSave.user_id == me.id)) is not None
+    if saved is None: saved = db.scalar(select(B11PinSave.id).where(B11PinSave.pin_id == p.id, B11PinSave.user_id == me.id)) is not None
     return {"id": p.id, "url": p.url, "title": p.title, "artist": p.artist, "mood": p.mood, "note": p.note, "at": p.at,
             "user": who(db, p.user_id), "mine": p.user_id == me.id, "saves": n, "saved": saved}
 
@@ -175,8 +182,10 @@ def pin_feed(mood: str | None = Query(None, max_length=20), u: M.User = Depends(
     q = select(B11Pin).order_by(B11Pin.at.desc()).limit(120)
     if mood: q = q.where(B11Pin.mood == mood)
     bl = blocked_set(db, u)
-    rows = [p for p in __import__("app.leaving", fromlist=["pre"]).pre(bl, db.scalars(q)) if not hidden_from(db, u, p.user_id, bl)][:50]
-    return {"moods": MOODS, "pins": [pin_json(db, p, u) for p in rows]}
+    from ..v2common import people
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, db.scalars(q)); _people = people(db, (p.user_id for p in rows))
+    rows = [p for p in rows if not hidden_from(db, u, p.user_id, bl)][:50]
+    return {"moods": MOODS, "pins": pins_json(db, rows, u)}
 
 @router.get("/addons/b11/pins/top")
 def pin_top(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -195,7 +204,9 @@ def pin_saved(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.playlistPins", "Playlist Pins")
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11Pin).join(B11PinSave, B11PinSave.pin_id == B11Pin.id).where(B11PinSave.user_id == u.id).order_by(B11PinSave.at.desc()).limit(200)).all()
-    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows); return [pin_json(db, p, u) for p in rows if not hidden_from(db, u, p.user_id, bl)]
+    from ..v2common import people
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows); _people = people(db, (p.user_id for p in rows))
+    return pins_json(db, [p for p in rows if not hidden_from(db, u, p.user_id, bl)], u)
 
 @router.post("/addons/b11/pins/{pid}/save")
 def pin_save(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
