@@ -42,6 +42,7 @@ def _ads_manager_on(request, monkeypatch):
     if _ADS_MODULES[f]:
         from app.config_resolver import BASE
         monkeypatch.setitem(BASE["features"], "adsManager", True)
+        for k in ("adworks.audienceReport", "adworks.abTests", "adworks.teamRoles"): monkeypatch.setitem(BASE["features"], k, True)   # E/091: these routes ask their own switch too (test_ads_part_switches.py)
 
 @pytest.fixture(autouse=True)
 def _no_expo(monkeypatch):

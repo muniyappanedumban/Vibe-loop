@@ -60,6 +60,10 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"GET"}, r"^/posts/[^/]+/insights$", "insights"),                                    # Creator insights
     ({"GET"}, r"^/me/(growth|audience/quality|audience-languages)$", "insights"),
     ({"POST"}, r"^/me/audience/review-request$", "insights"),
+    # E/091: parts of the Ads Manager only its website obeyed. Reading and ending a test, and taking somebody out of the team, stay open.
+    ({"GET"}, r"^/business/campaigns/[^/]+/audience$", "adworks.audienceReport"),
+    ({"POST"}, r"^/business/experiments$", "adworks.abTests"),
+    ({"PUT"}, r"^/org/members/[^/]+$", "adworks.teamRoles"),
     ({"GET"}, r"^/catalog10k/public$", "catalog"),                                         # the Features catalogue section
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",
