@@ -198,6 +198,7 @@ from . import pii as _pii; app.include_router(_pii.router)  # R113 email/phone e
 from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
+from . import comment_review; app.include_router(comment_review.router)  # comments that wait for the author (features.commentFilters)
 from . import planner; app.include_router(planner.router)  # CAT10K M035 calendar, M036 tasks, M038 timers
 from . import notes as _notes; app.include_router(_notes.router)  # CAT10K M037 notes
 from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K M023 storage tools

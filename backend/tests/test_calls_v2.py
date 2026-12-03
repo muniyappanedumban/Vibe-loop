@@ -28,7 +28,7 @@ def test_reoffer_reanswer_and_state(client, riya, admin):
         _answered(rws, ws, "call_v2b")
         ws.send_json({"type": "call.answer", "callId": "call_v2b", "sdp": "ans"}); recv_until(rws, "call.answer")
         rws.send_json({"type": "call.reoffer", "callId": "call_v2b", "sdp": "x"}); assert recv_until(rws, "error")["code"] == "disabled"
-        rws.send_json({"type": "call.state", "callId": "call_v2b", "state": {"reconnecting": True}}); assert recv_until(ws, "call.state")["state"] == {"reconnecting": True}
+        rws.send_json({"type": "call.state", "callId": "call_v2b", "state": {"reconnecting": True, "sharing": 1}}); assert recv_until(ws, "call.state")["state"] == {"reconnecting": True, "sharing": True}
 
 
 def test_admin_switches_calls_per_app_account_type_and_plan(client, riya, admin, monkeypatch):

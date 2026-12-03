@@ -12,6 +12,7 @@ import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import { Fx, useMotion } from '../../lib/motion';
+import { Ev } from '../../lib/motionEvent';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -89,7 +90,7 @@ function PlanBoardScreen({ route }: any) {
         {(['yes', 'maybe', 'no'] as const).map(a => <Chip key={a} label={`${a === 'yes' ? 'Going' : a === 'maybe' ? 'Maybe' : 'Can’t'} · ${p.counts[a]}`} active={p.me === a}
           onPress={() => act('POST', `/addons/b6/plans/${p.id}/rsvp`, { answer: a })} />)}
       </View></Fx>
-      {p.rsvps.length ? <Text style={[T.small, { marginTop: 8 }]}>{p.rsvps.filter(r => r.answer === 'yes').map(r => r.user?.name).join(', ') || 'No one confirmed yet'}</Text> : null}
+      {p.rsvps.length ? <Ev motionKey="hush.rsvp" kind="pop" trigger={p.counts.yes}><Text style={[T.small, { marginTop: 8 }]}>{p.rsvps.filter(r => r.answer === 'yes').map(r => r.user?.name).join(', ') || 'No one confirmed yet'}</Text></Ev> : null}
       {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B6.remove", "Remove")} onPress={() => act('DELETE', `/addons/b6/plans/${p.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} /> : null}
     </Card>)}
     {d && !d.length ? <Empty text="No upcoming plans. Add the first one." /> : null}

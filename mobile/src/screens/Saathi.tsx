@@ -7,6 +7,7 @@ import * as Speech from 'expo-speech';
 import { Screen, Header, Card, Btn, Field, Row } from '../components/UI';
 import { C, T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { Ev } from '../lib/motionEvent';
 import { useConfig } from '../lib/config';
 import { chatbotOn, followable, type Line, type SaathiReply } from '../lib/saathi';
 
@@ -31,7 +32,7 @@ export function Saathi({ navigation, route }: any) {
     <Header title={$t("app.screens.Saathi.saathi", "Saathi")} sub={$t("app.screens.Saathi.automated_helper_answers_from_vibeloop_h", "Automated helper · answers from VibeLoop Help. Never share passwords, OTPs or card numbers.")} />
     {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
     {lines.map((l, i) => <Card key={i} style={{ marginBottom: 8, alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: l.from === 'user' ? C.surface : undefined }}>
-      <Text style={{ color: C.ink }}>{l.text}</Text>
+      <Ev motionKey="both.answer_reveal" kind="rise" when={l.from === 'saathi' && i > 0}><Text style={{ color: C.ink }}>{l.text}</Text></Ev>
       {l.from === 'saathi' ? <Btn small kind="ghost" icon="mic" title={says === i ? $t("app.screens.Saathi.stop_reading", "Stop reading") : $t("app.chat.screens.Chats.read_aloud", "Read aloud")} onPress={() => speak(i, l.text)} style={{ marginTop: 6, alignSelf: 'flex-start' }} /> : null}
       {l.notSent ? <Text style={[T.tiny, { color: C.danger }]}>{$t("app.screens.Saathi.not_sent", "Not sent")}</Text> : null}
       {(l.articles ?? []).map(a => <Row key={a.slug} icon="book" title={a.title} onPress={() => navigation.navigate('HelpArticle', { slug: a.slug })} />)}
@@ -40,7 +41,7 @@ export function Saathi({ navigation, route }: any) {
     </Card>)}
     {ticket ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Saathi.passed_to_our_team_as", "Passed to our team as")} {ticket}. A person will reply in Speak Up.</Text> : null}
     <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Saathi.ask_about_your_account_privacy_payments", "Ask about your account, privacy, payments…")} maxLength={1000} />
-    <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || !txt.trim()} onPress={send} />
+    <Ev motionKey="both.thinking" kind="pop" when={busy} trigger={busy}><Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || !txt.trim()} onPress={send} /></Ev>
     {sure && !ticket ? <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Saathi.share_this_chat_with_our_team_a_person_w", "Share this chat with our team? A person will read it and reply in Speak Up.")}</Text> : null}
     {cid ? <Btn small kind="ghost" title={$t("app.screens.Saathi.delete_this_conversation", "Delete this conversation")} onPress={forget} style={{ marginTop: 10 }} /> : null}
   </View></Screen>;

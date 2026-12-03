@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canNote, coming, dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../src/lib/plans';
+import { canNote, coming, dateText, findPeople, inOrder, isMine, notesText, tabOf, tagsOf, timeText, whenOf } from '../src/lib/plans';
 
 test('a date and time are read in the phone\'s own time, and back', () => {
   const at = whenOf('10/12/2026', '18:30')!; assert.equal(at, new Date(2026, 11, 10, 18, 30).getTime()); assert.equal(dateText(new Date(at)), '10/12/2026'); assert.equal(timeText(new Date(at)), '18:30'); assert.equal(whenOf('1-2-2027', '9.05'), new Date(2027, 1, 1, 9, 5).getTime());
@@ -30,3 +30,13 @@ test('only a plain message from an open chat can be saved to the notes', () => {
 });
 test('cards and stickers are codes, not words: they are not offered', () => assert.match(readFileSync('src/chat/screens/Chats.tsx', 'utf8'), /canNote\(sel, c, vaultNow\(\)\) && !parseToken\(sel\.text\) && !parseSticker\(sel\.text\) && !parseCustom\(sel\.text\)/));
 test('dates to share: the next ones first, never past or yearly ones', () => assert.deepEqual(coming([{ at: 9 }, { at: 3 }, { at: 7, yearly: true }, { at: 5 }], 4).map(e => e.at), [5, 9]));
+test('a copy of my notes leaves the private ones out unless asked', () => {
+  const all = [{ title: 'A', body: 'x', tags: ['home'] }, { body: 'secret', private: true }, { url: 'https://a.b' }, {}];
+  assert.equal(notesText(all, false), 'A\nx\n#home\n\n----\n\nhttps://a.b'); assert.match(notesText(all, true), /secret/); assert.equal(notesText([], true), ''); assert.equal(notesText({} as any, true), '');
+});
+test('finding a friend never hides somebody who is picked', () => {
+  const f = [{ id: '1', name: 'Asha', handle: 'asha' }, { id: '2', name: 'Ravi', handle: 'rv' }]; assert.deepEqual(findPeople(f, '@RV', []).map(x => x.id), ['2']); assert.deepEqual(findPeople(f, 'ravi', ['1']).map(x => x.id), ['1', '2']); assert.equal(findPeople(f, ' ', []).length, 2);
+});
+test('a note shared with me: only its words can be changed', () => {
+  const s = readFileSync('src/screens/MyPlans.tsx', 'utf8'); assert.match(s, /\{theirs \? null : <><Field[^]*<Remind at=\{at\} setAt=\{setAt\} \/><\/>\}/); assert.match(s, /n\.private \? null : <ShareWith/);
+});

@@ -151,7 +151,7 @@ export const chat = {
   /** R23 Sealed (v3, Megolm) send: members read from the server (sealToConv). Throws NewDeviceError when someone has a new device. */
   async sendSealed(convId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
     const enc = await S.sealToConv(convId, me, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 3 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', sealed: enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); },
-  async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
+  async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number; look?: { lens?: string | null; layers?: any[] } | null }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean; silent?: boolean }, file?: UploadFile, told = false) {
     const by = scope(); await mayGoPlain(get().convs.find(c => c.id === convId), outKind(body, file), told); if (!same(by)) throw new Error('Not sent');   // encrypted chats: words never leave from here

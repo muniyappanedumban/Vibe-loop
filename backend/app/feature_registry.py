@@ -63,7 +63,7 @@ META = {
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
-           "hinglishTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [],   # R71 (vibeloop4 app items)
+           "hinglishTyping": [], "tanglishTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
@@ -73,6 +73,8 @@ META["quietKeyboard"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
 META["moodSearch"] = ("glow", "vibeloop4", "normal", ["safeSearch"])
 META["vaultTap"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
 META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses"])
+META["resumeScreen"] = ("core", "vibeloop4", "normal", [])
+META["callScreenShare"] = ("hush", "vibeloop4", "normal", ["callsV2"])
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
@@ -110,6 +112,7 @@ META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans,
 META.update({"viewOnceMark": ("hush", "vibeloop4", "normal", ["snaps"])})   # the viewer's name across view-once media, OFF
 META.update({"callRelay": ("hush", "vibeloop4", "normal", ["calls"])})   # hide the network address in calls, OFF
 META.update({"dualCamera": ("glow", "vibeloop4", "normal", [])})   # M15, OFF
+META.update({"dualFrame": ("glow", "vibeloop7", "normal", [])})   # ONE LIST 1072, OFF
 META.update({"gameMatch": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameSounds": ("glow", "vibeloop7", "normal", ["chatGames"])})   # a game with somebody you don't know, OFF
 META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the post author's like on a comment shows as a heart to all
 META.update({"quietHoldDeliver": ("core", "vibeloop8", "normal", ["push"])})   # R72: quiet-hours pushes delivered after the window as one summary   # audit A: Hood rules re-accept, events, reputation

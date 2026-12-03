@@ -27,7 +27,7 @@ test('every place that draws a Drop or Blink with its lens uses lensOf', () => {
 test('one place draws it, as opacity over the same lens', () => { const s = read('../src/components/Lens.tsx'); assert.match(s, /strength < 1 \? <View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, \{ opacity: strength \}\]\}>/); assert.equal((s.match(/parseLens\(/g) ?? []).length, 1); });
 test('Create: the plain lens key is always what is sent; a new lens starts at full strength; the preview shows what will be drawn', () => {
   const s = read('../src/screens/Studio.tsx'); assert.equal((s.match(/lens: lens === 'none' \? (null|undefined) : lens, \.\.\.\(local[^)]*\? recipeOf\(lens, power, looks\) : \{\}\)/g) ?? []).length, 5);
-  assert.doesNotMatch(s, /lens: drawn|recipeOf\(drawn/); assert.equal((s.match(/lens=\{drawn\}/g) ?? []).length, 2);
+  assert.doesNotMatch(s, /lens: drawn|recipeOf\(drawn/); assert.equal((s.match(/lens=\{drawn\}/g) ?? []).length, 3);
   for (const m of s.match(/setLens\((l\.key|p\.lens|lk\.lens)\);[^\n]{0,14}/g)!) assert.match(m, /setPower\(1\)/);
   assert.match(s, /\{looks && lens !== 'none' && local/);
 });

@@ -97,6 +97,8 @@ BASE["features"].setdefault("quietKeyboard", False)  # H14: no keyboard suggesti
 BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the search page
 BASE["features"].setdefault("vaultTap", False)  # H13: three taps on an empty spot hide the open vault
 BASE["features"].update({"moodGlow": False, "moodCity": False})  # Moods in Glow; the profile city on Moods (moods.py). Each person must also turn it on
+BASE["features"].setdefault("resumeScreen", False)  # audit 005: after the phone closed the app, it opens the creating or settings screen again
+BASE["features"].setdefault("callScreenShare", False)  # H19: share the screen in a 1:1 video call (browser)
 BASE["features"].setdefault("moodPick", False)  # M16: a look picked from the mood, the hour and the tapped weather
 BASE["features"].setdefault("silentMessages", False)  # audit-A H8: silent send (no notice, no push), per section
 BASE["features"].setdefault("languagePacks", False)  # R100: other languages only after a native-speaker review (admin turns it on)
@@ -130,6 +132,9 @@ BASE["features"]["hushToGlow"] = False  # #368: long-press your OWN photo/video 
 BASE["features"]["trendcheck"] = False  # vlq #374: the "What's In" / Trendcheck feature-status page is for staff/testing; OFF hides it from Me
 BASE["features"]["blinkRichReplies"] = False  # vlq #372: reply to a Blink with photo/video/file/GIF, voice or a template (same checks as chat)
 BASE["features"]["loopBattles"] = False  # A/L3 Loop Battles (loop_battles.py)
+BASE["features"]["magicLooks"] = False  # R150: one-tap looks (travel, outing, mood, season) on photos, Blinks and Hush stickers; needs lookRecipes for photos
+BASE["features"]["snapLooks"] = False  # R150: a Zap carries its lens, words and town to the other person (needs lookRecipes for drawings)
+BASE["features"]["typingThemes"] = False  # R150: colours for the Hush typing area
 BASE["features"]["stickerStudio"] = False  # V2: people make their own Hush stickers
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
@@ -151,6 +156,7 @@ BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
 BASE["features"].setdefault("viewOnceMark", False)  # the viewer's own name, faint across view-once photos and videos
 BASE["features"].setdefault("callRelay", False)  # people may hide their network address in calls (needs a TURN relay)
 BASE["features"].setdefault("dualCamera", False)  # M15 front and back camera in one picture
+BASE["features"].setdefault("dualFrame", False)  # ONE LIST 1072: two picked photos shown as one picture
 BASE["features"]["groupCallRooms"] = False  # #298 group-call lobby / host controls / screen share / SFU above 6 — off by default
 BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
 BASE["features"]["blueprint"] = False  # EM-03 server-driven screens (routes_blueprint.py) — off until the app renderer ships
@@ -162,7 +168,7 @@ for _k in ("noticeGrouping", "chatCopy", "chatExport", "emojiSuggest", "hopBack"
 # new sections (owner, 30 Nov): OFF. feature_registry.NEW_OFF
 for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "priceCompare", "partnerReviews", "oneTap", "oneTapFood", "oneTapRide", "oneTapParcel", "oneTapGrocery", "oneTapFlights",
            "oneTapHotels", "oneTapGifts", "oneTapDeals", "oneTapOrders", "location",
-           "hinglishTyping", "ticketAutoCategory", "learnReadNext", "mediaHelpers"): BASE["features"].setdefault(_k, False)
+           "hinglishTyping", "tanglishTyping", "ticketAutoCategory", "learnReadNext", "mediaHelpers"): BASE["features"].setdefault(_k, False)
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on

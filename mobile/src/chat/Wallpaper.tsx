@@ -10,6 +10,7 @@ import { chat, Conv } from './useChat';
 import { absUrl } from './media';
 import { CC } from './theme';
 import { ct } from './ui';
+import { Ev } from '../lib/motionEvent';
 
 const presetOf = (value?: string | null): WP | undefined => {
   if (!value?.startsWith('preset:')) return undefined;
@@ -36,11 +37,11 @@ export function Wallpaper({ value, url }: { value?: string | null; url?: string 
 
 function Swatch({ value, active, label, onPress }: { value: string; active: boolean; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Wallpaper ${label}`} accessibilityState={{ selected: active }}
+    <Ev motionKey="both.wallpaper_pick" kind="pop" when={active} trigger={active}><Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Wallpaper ${label}`} accessibilityState={{ selected: active }}
       style={{ width: 48, height: 64, borderRadius: 12, overflow: 'hidden', borderWidth: active ? 3 : 1, borderColor: active ? CC.sun : CC.line, backgroundColor: CC.surface }}>
       <Wallpaper value={value} />
       {value === 'none' || presetOf(value)?.kind === 'plain' ? <Text style={[ct.tiny, { textAlign: 'center', marginTop: 24 }]}>Plain</Text> : null}
-    </Pressable>);
+    </Pressable></Ev>);
 }
 
 const COLORS = ['#EAF4F4', '#FFF4E0', '#F3E8FF', '#E3F2FD', '#1B2C33'];

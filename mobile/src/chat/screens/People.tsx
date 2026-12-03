@@ -4,6 +4,7 @@ import { useConfig } from '../../lib/config';
 import { publicGroupsOn, LABEL_HOOD } from '../../lib/publicGroups';
 import { R, S } from '../../theme/tokens';
 import { Fx, useMotion } from '../../lib/motion';
+import { Ev } from '../../lib/motionEvent';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import React, { useEffect, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
@@ -84,7 +85,7 @@ export function MyCode() {
         <CAvatar name={me?.name ?? 'You'} h={me?.hue ?? 180} size={64} />
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
         <Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>{handle}</Text>
-        <View style={s.qr}><QRCode value={link} size={180} color={CC.ink} backgroundColor="#fff" /></View>
+        <Ev motionKey="hush.id_card" kind="pop"><View style={s.qr}><QRCode value={link} size={180} color={CC.ink} backgroundColor="#fff" /></View></Ev>
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
       <CBtn title={$t("app.chat.screens.People.share_my_id_link", "Share my ID link")} icon="share" style={{ marginTop: S.lg }} onPress={() => Share.share({ message: `Find me on VibeLoop: ${link}` }).catch(() => {})} />

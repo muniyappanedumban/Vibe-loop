@@ -18,4 +18,9 @@ def test_dual(client, riya, admin):
     assert r.json()["canvas"] == {"aspect": "4:5", "dual": True}
     kept = client.put("/posts/dual_ok/canvas", headers=riya, json={"photos": [{"rotate": 90}]}).json()["canvas"]
     assert kept["dual"] is True                                                # a photo edit keeps it
-    set_features(client, admin, dualCamera=False)
+    side = lambda lay: client.put("/posts/dual_ok/dual", headers=riya, json={"layout": lay})
+    assert side("side").status_code == 403                                     # its own switch
+    set_features(client, admin, dualCamera=False, dualFrame=True)
+    for lay, kept in (("side", "side"), ("stack", "stack"), ("corner", True)): assert side(lay).json()["canvas"]["dual"] == kept
+    for lay in ("x", None, ["side"], 1): assert side(lay).status_code == 400, lay
+    set_features(client, admin, dualFrame=False)

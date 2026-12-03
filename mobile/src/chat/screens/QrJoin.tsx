@@ -3,6 +3,7 @@
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
+import { Ev } from '../../lib/motionEvent';
 import { View, Text, Platform } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CToggle, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
@@ -38,7 +39,7 @@ export function QrJoin({ navigation, route }: any) {
       </> : err ? <CCard><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.scan_another", "Scan another")} onPress={() => { setTok(null); setErr(null); }} /></CCard>
         : !pv ? <Text style={ct.small}>{$t("app.chat.screens.QrJoin.checking_the_code", "Checking the code…")}</Text> : (
         <CCard>
-          <Text style={ct.h3}>{pv.target.name}</Text>
+          <Ev motionKey="hush.scanner" kind="pop"><Text style={ct.h3}>{pv.target.name}</Text></Ev>
           <Text style={[ct.small, { marginTop: 4 }]}>{pv.target.kind === 'group' ? `Hush group · ${pv.target.members} members` : 'Hood'}{pv.target.purpose ? ` · ${pv.target.purpose}` : ''}</Text>
           <Text style={[ct.small, { marginTop: 8 }]}>{pv.alreadyMember ? "You're already in." : pv.kind === 'join' ? 'This code adds you straight away.' : 'This code asks an admin to let you in.'}</Text>
           {pv.target.rules && pv.kind === 'join' ? <CToggle label={$t("app.chat.screens.QrJoin.i_accept_the_hood_rules", "I accept the Hood rules")} value={rules} onChange={setRules} /> : null}
@@ -62,7 +63,7 @@ export function GroupQrPanel({ cid }: { cid: string }) {
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.QrJoin.qr_invites", "QR invites")}</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}><CBtn small title={$t("app.chat.screens.QrJoin.join_code", "Join code")} icon="qr" onPress={() => make('join')} /><CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.request_code", "Request code")} icon="qr" onPress={() => make('request')} /></View>
-      {fresh ? <View style={{ alignItems: 'center', marginTop: 10, gap: 6 }}><View style={{ backgroundColor: '#fff', padding: 10, borderRadius: 12 }}><QRCode value={fresh.link} size={170} /></View>
+      {fresh ? <View style={{ alignItems: 'center', marginTop: 10, gap: 6 }}><Ev key={fresh.link} motionKey="hush.invite_qr" kind="pop"><View style={{ backgroundColor: '#fff', padding: 10, borderRadius: 12 }}><QRCode value={fresh.link} size={170} /></View></Ev>
         <Text style={ct.small} selectable>{fresh.link}</Text><Text style={ct.tiny}>{$t("app.chat.screens.QrJoin.shown_once_valid_7_days", "Shown once — valid 7 days.")} {fresh.kind === 'join' ? 'Scanning adds people.' : 'Scanning sends you a request.'}</Text></View> : null}
       {codes.filter(c => c.state === 'active').map(c => <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
         <Text style={[ct.small, { flex: 1 }]}>{c.kind === 'join' ? 'Join' : 'Request'} {$t("app.chat.screens.QrJoin.code_used", "code · used")} {c.uses}{c.maxUses ? `/${c.maxUses}` : ''}</Text>

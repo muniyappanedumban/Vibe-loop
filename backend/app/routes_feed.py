@@ -160,6 +160,7 @@ def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "
     q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
     from .leaving import away_sql
     from .serial import comments_visible
+    from .comment_review import waiting
     vis = comments_visible([pid], u) & away_sql(M.Comment.by, u.id)
     q = q.where(vis)
     likes = func.coalesce(func.json_array_length(M.Comment.liked_by), 0)
@@ -171,7 +172,7 @@ def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "
     page = rows[:PAGE]; parents = {c.reply_to for c in page if c.reply_to}
     shown = set(db.scalars(select(M.Comment.id).where(M.Comment.id.in_(parents), vis))) if parents else set()
     return {"items": [{**comment_json(db, c, u), **({"replyTo": None} if c.reply_to and c.reply_to not in shown else {})} for c in page],  # your own reply to a hidden comment stands alone
-             "nextCursor": cursor + PAGE if len(rows) > PAGE else None, "total": total}
+             "nextCursor": cursor + PAGE if len(rows) > PAGE else None, "total": total, "waiting": waiting(db, u, pid)}
 
 @router.delete("/comments/{cid}")
 def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
