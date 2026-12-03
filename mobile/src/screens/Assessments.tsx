@@ -1,5 +1,5 @@
 // The Assessment Centre (R78, features.assessments, OFF): choose a test, answer it within its time, see the results. The server scores; answers are never sent here.
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, shownLang, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -23,7 +23,7 @@ export function Assessments({ navigation }: any) {
   const jobs = useConfig(s => s.cfg.features.jobs === true);   // only with the job board is there an employer to show a result to
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [test, setTest] = useState<Test | null>(null);
   const reload = useCallback(() => { load(); mine.load(); }, [load, mine.load]);
-  const start = async (area: string, level: number) => { if (busy) return; setBusy(true); const who = scope(); try { const r = await call<Test>('POST', '/assessments/start', { area, level, lang: useConfig.getState().cfg.resolvedFor.lang }); if (same(who)) setTest(timed(r)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const start = async (area: string, level: number) => { if (busy) return; setBusy(true); const who = scope(); try { const r = await call<Test>('POST', '/assessments/start', { area, level, lang: shownLang(useConfig.getState().cfg) }); if (same(who)) setTest(timed(r)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const shown = async (r: Result, v: boolean) => { if (busy) return; setBusy(true); try { await call('PUT', `/me/assessments/${r.id}/shown`, { shown: v }); await mine.load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const open = useMemo(() => d?.current ? timed(d.current) : null, [d]);
   const account = scope().account; useEffect(() => setTest(null), [account]);
