@@ -67,7 +67,7 @@ def again():
 def failed_once(client, admin, sent):
     out, bad = sent; bad.add(TOK[1]); cid = run(client, admin, True); out.clear(); bad.clear(); return out, cid
 
-def test_consent_taken_back_stops_the_retry(client, admin, sent):
+def test_consent_removed_content_stops_the_retry(client, admin, sent):
     out, _ = failed_once(client, admin, sent); h = login(client, "u4@demo.vibeloop.app")
     from app.consents import versions
     with SessionLocal() as db: v = versions(db)["marketing"]

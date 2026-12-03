@@ -30,7 +30,7 @@ def may_decide(db: Session, a: M.User, t: M.Ticket, about: str | None):
 DECISIONS = ("moderation.removed", "speakup.update", "admin.user_update", "spam.suspend", "spam.restrict", "risk.suspend", "childsafety.report", "media.blocked", "copyright.takedown")
 def decided_by(db: Session, a: M.User, ap: M.Appeal) -> bool:
     """Did this staff member take the decision that is appealed? In the last half year; a name is compared whole ("@ann" isn't "@anna")."""
-    if ap.kind == "item": from .taken_back import item; return ((item(db, ap.user_id, ap.target) or {}).get("by")) == a.id
+    if ap.kind == "item": from .removed_content import item; return ((item(db, ap.user_id, ap.target) or {}).get("by")) == a.id
     names = {ap.target, ap.user_id}
     if ap.kind in ("ban", "restrict") and (u := db.get(M.User, ap.user_id)): names.add(u.handle)
     elif ap.kind not in ("ban", "restrict"): names = {ap.target}
@@ -137,7 +137,7 @@ def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = Fals
     again = True
     if kind == "post": take_post(db, x)
     else:
-        from . import taken_back as B
+        from . import removed_content as B
         label = NAMES.get(kind, "Something you shared") + ": " + content(db, target)["text"]
         with B.recording(db) as seen:
             if kind == "comment": x.held = True      # only its writer still sees it
@@ -189,7 +189,7 @@ def tell_staff(db: Session, alerts: list[dict]):
     from .perms import user_perms, STAFF_ROLES
     row = db.get(M.KV, ("ops", "reports_told")); told = dict((row.value if row else None) or {}); now = M.now_ms()
     if (told.get("swept") or 0) < now - 24 * HOUR:
-        from .taken_back import sweep; sweep(db); told["swept"] = now; db.merge(M.KV(ns="ops", key="reports_told", value=dict(told)))
+        from .removed_content import sweep; sweep(db); told["swept"] = now; db.merge(M.KV(ns="ops", key="reports_told", value=dict(told)))
     due = [a for a in alerts if a["key"].startswith("reports_") and a["firing"] and (told.get(a["key"]) or 0) < now - 24 * HOUR]
     if not due: return
     staff = db.scalars(select(M.User).where(M.User.role.in_({"owner", *STAFF_ROLES}), M.User.suspended == False).order_by(M.User.id).limit(500)).all()      # noqa: E712

@@ -315,7 +315,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
         elif ty == "product": db.get(M.Product, tid).active = False
         elif ty == "hood": db.get(M.Town, tid).suspended = True
         elif ty in REPORT_TARGETS and REPORT_TARGETS[ty]["remove"]:
-            from . import taken_back as B
+            from . import removed_content as B
             with B.recording(db) as seen: r = REPORT_TARGETS[ty]["remove"](db, tid)
             if r is None: raise HTTPException(404, f"{ty} not found")
             # a nameless note can't be appealed: staff of that group would learn who wrote it

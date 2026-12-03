@@ -403,7 +403,7 @@ def my_standing(u: M.User = Depends(current_user_any), db: Session = Depends(get
     return {"suspended": bool(u.suspended), "restrictedUntil": s.get("restrictedUntil") if (s.get("restrictedUntil") or 0) > now else None,
             "appealsOn": bool(ua(db, "safety.appeals")),
             "removedPosts": [{"id": p.id, "text": (p.text or "")[:140], "at": p.at} for p in removed if not db.get(M.KV, ("post_deleted", p.id))],
-            "removedItems": [{"id": x["id"], "text": x["label"][:140], "at": x["at"]} for x in reversed(__import__("app.taken_back", fromlist=["x"]).items(db, u.id))],
+            "removedItems": [{"id": x["id"], "text": x["label"][:140], "at": x["at"]} for x in reversed(__import__("app.removed_content", fromlist=["x"]).items(db, u.id))],
             "heldMedia": [{"id": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note, "at": m.at} for m in blocked if m.scan_note != "owner deleted"],
             "appeals": [appeal_json(a) for a in apps]}
 
@@ -431,7 +431,7 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
         p = db.get(M.Post, target)
         if not p or p.author_id != u.id or not p.hidden: raise HTTPException(404, "No removed post with that id")
     elif b.kind == "item":      # a comment, Mood, Blink, sticker, review, service or add-on text that staff took down
-        from .taken_back import item
+        from .removed_content import item
         if not item(db, u.id, target): raise HTTPException(404, "Nothing of yours with that id was taken down")
     elif b.kind in ("campaign", "creative"):  # R114 port (#176): a rejected ad (owner of the business only)
         from .campaign_wizard import appeal_target_ok
@@ -454,7 +454,7 @@ def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session 
         d = appeal_json(ap, usr)
         if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
         if ap.kind == "item":
-            from .taken_back import item
+            from .removed_content import item
             if (x := item(db, usr.id, ap.target)): d["content"] = {"text": x["label"]}
         if ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): d["content"] = {"mediaId": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note}
         out.append(d)
@@ -479,7 +479,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
         elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): give_back(db, p)
         elif ap.kind == "item":
-            from .taken_back import undo
+            from .removed_content import undo
             if not undo(db, u.id, ap.target): raise HTTPException(409, "Nothing is left to bring back.")
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
         elif ap.kind in ("campaign", "creative"):
