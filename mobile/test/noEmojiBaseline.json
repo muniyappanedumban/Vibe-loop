@@ -16,10 +16,10 @@
  "screens/VideoTimeline.tsx": 3,
  "screens/extras/B6.tsx": 5,
  "screens/games16/Badminton.tsx": 5,
- "screens/games16/Carrom.tsx": 6,
+ "screens/games16/Carrom.tsx": 5,
  "screens/games16/Chess.tsx": 2,
- "screens/games16/Cricket.tsx": 4,
- "screens/games16/Football.tsx": 4,
+ "screens/games16/Cricket.tsx": 3,
+ "screens/games16/Football.tsx": 3,
  "screens/games16/GilliDanda.tsx": 3,
  "screens/games16/Ludo.tsx": 4,
  "screens/games16/Volleyball.tsx": 5

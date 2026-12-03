@@ -1,6 +1,7 @@
 // R77/R79 first playable: Football penalty shoot-out, behind-the-shooter 2.5D view drawn in code (floodlit stadium, goal with net, the keeper,
 // the ball on the spot). Tap where to shoot, then stop the power meter. The keeper is the computer at the hardest setting; no difficulty UI.
 // Two players take turns against the keeper (5 each, then sudden death). Reduce Motion: the result shows at once. Switch: chatGames AND game_football (OFF).
+import { Icon } from '../../components/Icon';
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
@@ -45,7 +46,7 @@ export function GameFootball() {
   const shooter = s.turn; const dots = (i: 0 | 1) => [...s.kicks[i], ...Array(Math.max(0, 5 - s.kicks[i].length)).fill(null)];
   return <Screen><View testID="game-football">
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{([0, 1] as const).map(i => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: shooter === i && s.winner == null ? 2 : 1, borderColor: shooter === i && s.winner == null ? '#30A46C' : C.line, backgroundColor: shooter === i && s.winner == null ? '#E6F6EC' : C.surface }}>
-      <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{names[i]}{shooter === i && s.winner == null ? ' ⚽' : ''}</Text>
+      <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{names[i]}{shooter === i && s.winner == null ? <> <Icon name="play" size={13} color="#30A46C" /></> : null}</Text>
       <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{dots(i).map((k, j) => <View key={j} style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: !k ? C.line : k.result === 'goal' ? '#30A46C' : '#E5484D' }} />)}</View>
       <Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{goals(s.kicks[i])}</Text></View>)}</View>
     <View testID="game-football-pitch" style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden' }}>
