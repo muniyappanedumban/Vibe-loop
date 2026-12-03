@@ -53,7 +53,7 @@ function CallWaking({ navigation, route }: any) {
   useEffect(() => { connectRealtime(); const t = setTimeout(() => setGone(true), 20_000); return () => clearTimeout(t); }, []);
   useEffect(() => { if (gone || rt !== 'live') return; const ask = () => rtSend({ type: 'call.wake', callId: id }); ask(); const t = setInterval(ask, 4000); return () => clearInterval(t); }, [rt, gone]);
   useEffect(() => { const offs = [onEvent('error', ev => { if (ev.ref === 'call.wake') setGone(true); }), onEvent('call.end', ev => { if (ev.callId === id) setGone(true); })]; return () => offs.forEach(f => f()); }, []);
-  return <CScreen><CHeader title={$t("app.chat.screens.Parity.call", "Call")} /><Text style={ct.small} accessibilityLiveRegion="polite">{gone ? $t("app.chat.screens.Parity.call_over", "This call has ended.") : $t("app.chat.screens.Parity.call_waking", "Connecting the call…")}</Text>
+  return <CScreen><CHeader title={$t("app.chat.screens.Parity.call", "Call")} /><Text style={ct.small} accessibilityLiveRegion="polite">{gone ? $t("app.chat.screens.Parity.call_over", "Couldn’t connect the call.") : $t("app.chat.screens.Parity.call_waking", "Connecting the call…")}</Text>
     {gone ? <CBtn small kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))} /> : null}</CScreen>;
 }
 export function CallScreen(p: any) { const r = p.route?.params ?? {}; return r.incoming || r.peer ? <CallRoom {...p} /> : <CallWaking {...p} />; }
@@ -135,7 +135,7 @@ function CallRoom({ navigation, route }: any) {
       onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.reconnecting && isCaller) restart(); }),
       onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); end(false); } }),
       onEvent('call.end', ev => { if (mine(ev)) end(false); }),
-      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
+      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state' && ev.ref !== 'call.again') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
     if (!incoming) start();
     return () => { offs.forEach(f => f()); cleanup(); if (v2Ref.current) routeAudio(true); };

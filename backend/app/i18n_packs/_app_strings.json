@@ -618,7 +618,7 @@
  "app.chat.screens.Parity.allow_camera": "Allow camera",
  "app.chat.screens.Parity.no_answer": "No answer",
  "app.chat.screens.Parity.call": "Call",
- "app.chat.screens.Parity.call_over": "This call has ended.",
+ "app.chat.screens.Parity.call_over": "Couldn’t connect the call.",
  "app.chat.screens.Parity.call_waking": "Connecting the call…",
  "app.chat.screens.Parity.allow_the_camera": "Allow the camera",
  "app.chat.screens.Parity.answer": "Answer",

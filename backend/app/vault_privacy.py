@@ -22,6 +22,12 @@ def in_vault(db: Session, uid: str, params) -> bool:
     return bool(c is not None and ((c.state or {}).get(uid) or {}).get("vault"))
 
 
+def hides(db: Session, uid: str, other: str) -> bool:
+    """Is this person's 1:1 chat with `other` in their Hidden Vault, or locked? A call names nobody then: it has no chat in its params."""
+    q = select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, uid), M.has_member(M.Conv.members, other))      # noqa: E712
+    return any(s.get("vault") or s.get("locked") for c in db.scalars(q) if len(c.members or []) == 2 for s in [(c.state or {}).get(uid) or {}])
+
+
 def blank(n: M.Notice):
     """No name, no text, and no link that would open the hidden chat."""
     n.title, n.body, n.route, n.params = TITLE, BODY, None, None
@@ -34,9 +40,11 @@ def _notices(session, ctx, instances):
 
 
 def moved_in(db: Session, uid: str, cid: str):
-    """Notices from before the move still name the chat."""
+    """Notices from before the move still name the chat, or who called."""
+    c = db.get(M.Conv, cid); others = [m for m in (c.members or []) if m != uid] if c is not None and not c.group else []
+    calls = set(db.scalars(select(M.Call.id).where(M.Call.callee_id == uid, M.Call.caller_id.in_(others)).order_by(M.Call.started_at.desc()).limit(5000))) if others else set()
     for n in db.scalars(select(M.Notice).where(M.Notice.user_id == uid, M.Notice.module == "chat").order_by(M.Notice.at.desc()).limit(5000)):   # bounded (scale)
-        if chat_of(n.params) == cid: blank(n)
+        if chat_of(n.params) == cid or (n.kind == "call" and isinstance(n.params, dict) and n.params.get("callId") in calls): blank(n)
 
 
 def push_text(db: Session, uid: str, title: str, body: str, data: dict) -> tuple[str, str, dict]:
