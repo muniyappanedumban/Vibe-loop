@@ -10,7 +10,7 @@ Settings (env):
   SITE_INDEX   "1" lets search engines index; anything else is noindex (robots Disallow + X-Robots-Tag). Staging = off
   AI_TRAINING  "allow" lets AI *training* crawlers (GPTBot, Google-Extended, CCBot…) in. Default "block". AI *search*
                crawlers (OAI-SearchBot, ChatGPT-User, PerplexityBot, Bingbot, Googlebot) are always allowed when indexable
-  PLAY_URL     Play Store link (default: none, shows "coming soon")
+  PLAY_URL     Play Store link (default: none, no button)
   ANDROID_SHA256  release-key fingerprint(s) for /.well-known/assetlinks.json (comma-separated)
 
 Privacy (v7 §2.2 "SEO-safe public pages without leaking private or unlisted content"):
@@ -107,7 +107,6 @@ FEATURES = [  # only what exists in the app today
     ("Flicks", "glow", "Short vertical videos with sounds from the VibeLoop Sound Library."),
     ("Moods", "hush", "Share how you feel with the friends you choose, with an emoji, a line of text, a photo or a short video."),
     ("Orbit Map", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
-    ("Nearby", "glow", "See public Drops tagged near you within 1 to 25 km. Your own location is rounded to about 1 km and never stored."),
     ("LifeReel", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as an animated reel or a PDF you can share."),
     ("Feed Dial", "glow", "Choose how your feed is ordered (friends first, fresh, trending or calm) instead of a hidden algorithm."),
     ("Wellbeing", "glow", "Daily time limits, break reminders, bedtime quiet hours and a calm mode."),
@@ -119,8 +118,8 @@ FAQ = [
     ("What is the difference between Glow and Hush?", "Glow is for sharing with followers and discovering creators. Hush is for private conversations with friends: chats, groups and calls. One account, one tap to switch."),
     ("Does VibeLoop need my phone number?", "No. You sign in with a VibeLoop @ID and a one-time code sent to your email."),
     ("Are Hush messages encrypted?", "All messages are protected on the way (HTTPS). Don't count on end-to-end encryption unless the message itself shows a lock: it covers only 1:1 text, and only when both people's devices have keys. Group chats, media and calls are not end-to-end encrypted, and no independent security review has been done yet."),
-    ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, Nearby uses an approximate area, and Orbit Map sharing is with friends you pick, for a limited time."),
-    ("Where can I get VibeLoop?", "VibeLoop is available for Android. An iOS app is planned."),
+    ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, and Orbit Map sharing is with friends you pick, for a limited time."),
+    ("Where can I get VibeLoop?", "VibeLoop is available for Android."),
 ]
 
 
@@ -229,7 +228,7 @@ def home(req: Request):
     c = cfg(req)
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
-    get = f'<a class="cta" href="{E(c["play"])}" rel="noopener">Get it on Google Play</a>' if c["play"] else '<span class="cta">Android app: coming soon</span>'
+    get = f'<a class="cta" href="{E(c["play"])}" rel="noopener">Get it on Google Play</a>' if c["play"] else ""
     body = f"""<section class="hero"><h1>Share your world. Talk in private.</h1><p>{E(DESC)}</p>{get}</section>
 <h2>Everything in one app</h2><div class="grid">{cards}</div><h2 id="faq">Questions</h2>{faq}
 <p class="muted">Last updated {datetime.now(timezone.utc).strftime('%d %B %Y')}.</p>"""
@@ -271,11 +270,11 @@ def features(req: Request):
 @router.get("/safety", response_class=HTMLResponse)
 def safety(req: Request):
     if (r := marketing("/safety")): return r
-    pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "Teen accounts get private defaults and never see personalised ads.",
+    pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "VibeLoop is for adults: you must be 18 or older to have an account.",
            "No ads in Hush, calls or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
            "Grievance officer and Speak Up help desk with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
     body = "<h1>Safety and privacy</h1><div class='grid'>" + "".join(f"<article class='card'><p>{E(p)}</p></article>" for p in pts) + "</div>"
-    return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, teen protections, no ads in private chats, optional approximate location.", body, "/safety")
+    return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, adults only, no ads in private chats, optional approximate location.", body, "/safety")
 
 
 @router.get("/delete-account", response_class=HTMLResponse)
