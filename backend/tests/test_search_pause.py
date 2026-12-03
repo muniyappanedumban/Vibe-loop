@@ -21,10 +21,18 @@ def test_paused_writes_nothing_and_keeps_what_is_there(client, riya, on):
     h = look(client, riya, "secret"); assert "kaapiv2" in h and not {"secretv2", "secretv3"} & h
     assert pause(client, riya, False) == 200 and "againv3" in look(client, riya, "again")
 
-def test_staff_see_only_what_many_people_look_for(client, riya, admin):
-    def add(q, n, mod="glow"):
-        with SessionLocal() as db: db.add_all([SearchHistory(user_id=f"sp_{q}_{i}", module=mod, q=q, at=M.now_ms()) for i in range(n)]); db.commit()
-    add("pongal", P.PEOPLE); add("a name", P.PEOPLE - 1); add("hushword", P.PEOPLE, "hush")
-    assert client.get("/admin/search/top", headers=riya).status_code == 403
-    got = {x["q"] for x in client.get("/admin/search/top", headers=admin).json()["items"]}; assert "pongal" in got and not {"a name", "hushword"} & got
-    with SessionLocal() as db: db.query(SearchHistory).filter(SearchHistory.user_id.startswith("sp_")).delete(synchronize_session=False); db.commit()
+def test_staff_see_only_what_many_people_look_for_and_never_a_private_person(client, riya, admin, monkeypatch):
+    with SessionLocal() as db:
+        db.add_all([M.User(id="sp_priv", email="sp1@x.example", handle="sp.private", name="Anjali Sptest", password_hash="x"), M.User(id="sp_star", email="sp2@x.example", handle="spstar", name="Star Sptest", password_hash="x", verified=True)])
+        add = lambda q, n, mod="glow": db.add_all([SearchHistory(user_id=f"sp_{q}_{i}"[:40], module=mod, q=q, at=M.now_ms()) for i in range(n)])   # noqa: E731
+        for q in ("pongal", "star sptest", "anjali sptest", "anjali sptest class 10", "sp.private", "@someone", "call 98765"): add(q, P.PEOPLE)
+        add("few", P.PEOPLE - 1); add("hushword", P.PEOPLE, "hush"); db.commit()
+    try:
+        assert client.get("/admin/search/top", headers=admin).status_code == 404
+        monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(R.BASE["features"], "searchTop", True); cache.clear()
+        assert client.get("/admin/search/top", headers=riya).status_code == 403
+        got = {x["q"] for x in client.get("/admin/search/top", headers=admin).json()["items"]}
+        assert {"pongal", "star sptest"} <= got and not {"anjali sptest", "anjali sptest class 10", "sp.private", "@someone", "call 98765", "few", "hushword"} & got
+    finally:
+        cache.clear()
+        with SessionLocal() as db: db.query(SearchHistory).filter(SearchHistory.user_id.startswith("sp_")).delete(synchronize_session=False); db.query(M.User).filter(M.User.id.in_(["sp_priv", "sp_star"])).delete(synchronize_session=False); db.commit()
