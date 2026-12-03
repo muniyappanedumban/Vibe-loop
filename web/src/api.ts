@@ -113,8 +113,8 @@ export interface Advertiser { id: string; advertiserType?: 'normal' | 'professio
   policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number } } }
 export interface Campaign { id: string; name: string; type: string; objective: string; postId: string | null; creative: Record<string, unknown>; pricing: string;
   budget: number; dailyCap: number | null; startAt: number; endAt: number; targeting: Record<string, unknown>; placements: string[]; status: string;
-  reviewNote: string | null; spent: number; remaining: number; impressions: number; clicks: number; ctr: number | null; cpmRate: number | null; at: number }
-export interface Report extends Campaign { reach: number; reachNote: string; refunded: number; metricsNote: string; byDay: { day: string; impressions: number; clicks: number; spend: number }[] }
+  reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number }
+export interface Report extends Campaign { reach: number | null; reachNote: string; refunded: number; metricsNote: string; byDay: { day: string; impressions: number; clicks: number; spend: number }[] }
 export interface Creative { id: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string }[]; leadForm?: unknown }
 export interface Invoice { id: string; number: string; kind: string; month: string; fy: string; gross: number; taxable: number; cgst: number; sgst: number; igst: number; tax: number;
   taxInvoice: boolean; buyerGstin: string; placeOfSupply: string; dueAt: number | null; at: number;

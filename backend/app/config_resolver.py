@@ -155,6 +155,7 @@ BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (route
 BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
 BASE["features"]["piiEncrypted"] = False  # R113 lookups by the email/phone blind index (pii.py); ON only after the backfill is verified (owner)
 # R132 + R114 Ads Manager web (Glow side only; the web reads features[k] === true): all OFF until the owner turns them on
+BASE["features"].update({"adworks.appeals": False, "adworks.audienceReport": False, "adworks.abTests": False, "adworks.teamRoles": False})     # last of the owner's 18 advertiser portal screens (web/src/portal.tsx)
 for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks"):
     BASE["features"].setdefault(_k, False)
 BASE["features"].update(dict.fromkeys(("groupInvites", "collabRequests", "discover", "recall", "postArchive"), True))  # owner 30 Nov: a switch for every section; ON = as today (SECTIONS_WITHOUT_SWITCH_vibeloop2)

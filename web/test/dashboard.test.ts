@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accepts, budgetProblem, bulkAllowed, canEditBudget, inRange, istDay, linePath, pacing, sumByDay, totals, withBudget } from '../src/dashboard.ts';
+import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, istDay, linePath, pacing, sumByDay, totals, withBudget } from '../src/dashboard.ts';
 const arch = (s: string) => ['completed', 'cancelled', 'rejected'].includes(s);
 test('pacing: spend and schedule as clamped percentages, ahead/behind beyond 10 points', () => {
   const c = { budget: 1000, spent: 500, startAt: 0, endAt: 100, dailyCap: null };
@@ -44,4 +44,13 @@ test('dropped files are filtered like the picker', () => {
   const acc = 'image/jpeg,image/png,video/*';
   assert.ok(accepts(acc, { type: 'image/png' }) && accepts(acc, { type: 'video/webm' }));
   assert.ok(!accepts(acc, { type: 'application/pdf' }) && !accepts(acc, { type: '' }));
+});
+
+test('numbers the server hides (too few people) are left out and said so, never counted as 0', () => {
+  const c = (impressions: number | null, clicks: number | null, status = 'active') => ({ impressions, clicks, spent: 0, status }), none = c(null, null), draft = c(null, null, 'draft');
+  assert.deepEqual(delivered([c(200, 3), none]), { impressions: 200, clicks: 3, ctr: '1.50%', hidden: 1 });
+  assert.deepEqual(delivered([none]), { impressions: null, clicks: null, ctr: null, hidden: 1 });
+  assert.deepEqual(delivered([draft]), { impressions: 0, clicks: 0, ctr: null, hidden: 0 });
+  assert.deepEqual(delivered([]), { impressions: 0, clicks: 0, ctr: null, hidden: 0 });
+  assert.equal(hiddenNote(0), ''); assert.match(hiddenNote(1), /1 campaign .* isn’t/); assert.match(hiddenNote(2), /2 campaigns .* aren’t/);
 });
