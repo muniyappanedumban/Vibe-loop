@@ -29,8 +29,8 @@ export function MsgTranslate({ text, e2ee }: { text: string; e2ee?: boolean }) {
     if (out) return setShow(!show);
     const run = () => { setBusy(true); setErr(null); call<any>('POST', '/translate', { text, target: /^(en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$/.test(lang) ? lang : 'en' })
       .then(r => { setOut(r.text); setShow(true); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
-    if (e2ee && Platform.OS === 'web') { if ((globalThis as any).confirm?.('This message is end-to-end encrypted. Translating sends its text to VibeLoop\'s own server. Continue?')) run(); return; }
-    if (e2ee) Alert.alert('Translate this message?', 'This message is end-to-end encrypted. To translate it, its text is sent to VibeLoop\'s own server (not stored with your name). Only this message is sent.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Translate', onPress: run }]);
+    if (e2ee && Platform.OS === 'web') { if ((globalThis as any).confirm?.('This message is end-to-end encrypted. Translating sends its text to VibeLoop\'s own server, which doesn\'t keep it. Continue?')) run(); return; }
+    if (e2ee) Alert.alert('Translate this message?', 'This message is end-to-end encrypted. To translate it, its text is sent to VibeLoop\'s own server, which doesn\'t keep it. Only this message is sent.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Translate', onPress: run }]);
     else run();
   };
   return <View>
