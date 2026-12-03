@@ -61,9 +61,9 @@ export function MyTrustDoc({ navigation }: any) {
     {k ? <Card>
       {d.kind === 'aadhaar' ? <><Text style={T.small}>{note || 'Use only the masked Aadhaar, with just the last 4 digits showing. Never type the full number.'}</Text>
         <Field label="Last 4 digits" value={d.last4} onChangeText={v => setD(x => ({ ...x, last4: v.replace(/\D/g, '').slice(0, 4) }))} keyboardType="number-pad" maxLength={4} /></>
-        : <Field label={k.num} placeholder={k.eg} value={d.number} onChangeText={v => setD(x => ({ ...x, number: v }))} autoCapitalize="characters" autoCorrect={false} maxLength={30} />}
+        : !k.num ? null : <Field label={k.num} placeholder={k.eg} value={d.number} onChangeText={v => setD(x => ({ ...x, number: v }))} autoCapitalize="characters" autoCorrect={false} maxLength={30} />}
       {k.fields.map(([f, label]) => <Field key={f} label={label} value={d.fields[f] ?? ''} onChangeText={v => setD(x => ({ ...x, fields: { ...x.fields, [f]: v } }))} maxLength={120} autoCorrect={false} />)}
-      <Text style={T.small}>{d.files.length ? `${d.files.length} of 2 files added` : 'Add a photo or PDF (up to 2 files, 10 MB each)'}</Text>
+      <Text style={T.small}>{k.both ? (d.files.length === 2 ? 'Both added' : `Now add ${k.both[d.files.length]}`) : d.files.length ? `${d.files.length} of 2 files added` : 'Add a photo or PDF (up to 2 files, 10 MB each)'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.sm }}><Chip icon="camera" label="Take a photo" onPress={() => add('camera')} /><Chip icon="image" label="Photos" onPress={() => add('gallery')} /><Chip icon="book" label="PDF" onPress={() => add('pdf')} /></View>
       <Btn title={busy || 'Save document'} disabled={!!busy} onPress={save} /></Card> : null}{toast}</Screen>;
 }
@@ -84,7 +84,7 @@ export function MyTrustAsk({ navigation }: any) {
   return <Screen><Header title="Ask for a seal" sub="A person on our team checks it" />
     {!c ? <LoadState loading={!err} err={err} onRetry={load} /> : !offered.length ? <Text style={T.body}>No seals are open right now.</Text> : <>
       {offered.map(x => <Row key={x.kind} icon={kind === x.kind ? 'check' : 'shield'} title={x.label} onPress={() => { setKind(x.kind); setOk(false); }} right={<Seal kind={x.kind} size={28} />} />)}
-      {kind === BUSINESS ? <Card style={{ marginTop: S.sm }}><Text style={T.small}>One PAN, of the business or its owner, is enough. GSTIN, Udyam and company papers are never needed. Small and home businesses are welcome.</Text>
+      {kind === BUSINESS ? <Card style={{ marginTop: S.sm }}><Text style={T.small}>One PAN, of the business or its owner, is enough. A small shop can use a shop photo and a bill instead. GSTIN, Udyam and company papers are never needed. Small and home businesses are welcome.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{SLABS.map(([k, l]) => <Chip key={k} label={l} active={slab === k} onPress={() => { setSlab(k); setOk(false); }} />)}</View></Card> : null}
       <Text style={[T.h3, { marginTop: S.md }]}>Show it in</Text><View style={{ flexDirection: 'row', gap: S.xs, marginVertical: S.sm }}>{([['glow', 'Glow'], ['hush', 'Hush'], ['both', 'Both']] as const).map(([k, l]) => <Chip key={k} label={l} active={scope === k} onPress={() => setScope(k)} />)}</View>
       {needs.length ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>What it takes</Text>{needs.map(n => <Text key={n.item} style={T.small}>{DOCS[n.item]?.label ?? n.item.replace(/_/g, ' ')}: {n.have ? 'you have it' : n.level}</Text>)}</Card> : null}

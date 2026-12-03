@@ -5,7 +5,8 @@ export type Check = { id: string; kind: string; scope: string; docs: string[]; s
 export type MySeal = { type: string; plan?: string | null; until?: number | null; showGlow: boolean; showHush: boolean; status: string };
 export type Catalogue = { seals: { type: string; glow: boolean; hush: boolean }[]; notice: string; noticeText: string | null; aadhaarNote?: string };
 export type Draft = { kind: string; number: string; last4: string; fields: Record<string, string>; files: string[] };
-type Def = { label: string; num?: string; re?: RegExp; eg?: string; fields: [string, string][] };
+/** both: exactly two files, in this order (trust.py shop_proof); its fields are optional */
+type Def = { label: string; both?: [string, string]; num?: string; re?: RegExp; eg?: string; fields: [string, string][] };
 export const DOCS: Record<string, Def> = {
   pan: { label: 'PAN', num: 'PAN number', re: /^[A-Z]{5}\d{4}[A-Z]$/, eg: 'ABCDE1234F', fields: [['name', 'Name on the PAN']] },
   aadhaar: { label: 'Aadhaar (masked)', fields: [['name', 'Name on the Aadhaar'], ['yob', 'Year of birth']] },
@@ -15,6 +16,7 @@ export const DOCS: Record<string, Def> = {
   professional_licence: { label: 'Professional licence', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TNMC/12345', fields: [['name', 'Name on the licence'], ['council', 'Council or body']] },
   charity_reg: { label: 'Charity registration', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TN/2020/0001', fields: [['legalName', 'Registered name']] },
   business_reg: { label: 'Company papers', num: 'Registration number', re: /^[A-Z0-9-]{5,30}$/, eg: 'U12345TN2020PTC1', fields: [['legalName', 'Registered name']] },
+  shop_proof: { label: 'Small shop: photo and bill', both: ['a photo of your shop', 'a bill or bank statement'], fields: [['legalName', 'Shop name (optional)']] },
   gstin: { label: 'GSTIN (optional)', num: 'GSTIN', re: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, eg: '33ABCDE1234F1Z5', fields: [['legalName', 'Name on the GST certificate']] },
   udyam: { label: 'Udyam (optional)', num: 'Udyam number', re: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, eg: 'UDYAM-TN-01-0000001', fields: [['legalName', 'Name on the Udyam certificate']] },
 };
@@ -29,13 +31,15 @@ const clean = (s: string) => s.replace(/\s/g, '').toUpperCase(); const long = (s
 export function docProblem(d: Draft): string | null {
   const k = DOCS[d.kind]; if (!k) return 'Choose a document.';
   if (d.kind === 'aadhaar') { if (!/^\d{4}$/.test(d.last4)) return 'Only the last 4 digits of the Aadhaar number.'; } else if (k.re && !k.re.test(clean(d.number))) return `That ${k.num} doesn’t look right${k.eg ? ` (for example ${k.eg})` : ''}.`;
-  for (const [f, label] of k.fields) { const v = (d.fields[f] ?? '').trim(); if (!v) return `Fill in: ${label}.`; if (long(v)) return 'Never type an Aadhaar number here.'; }
+  for (const [f, label] of k.fields) { const v = (d.fields[f] ?? '').trim(); if (!v && !k.both) return `Fill in: ${label}.`; if (long(v)) return 'Never type an Aadhaar number here.'; }
   if (k.num && /^\d{12}$/.test(clean(d.number))) return 'That looks like an Aadhaar number. It is never kept, so please don’t send it.';
+  if (k.both) return d.files.length === 2 ? null : `Add ${k.both[0]} first, then ${k.both[1]}.`;
   return d.files.length ? null : 'Add a photo or PDF of the document.';
 }
 /** Exactly what is sent. Built field by field, so nothing else typed on the page can go along. */
 export function docBody(d: Draft) {
-  const fields = Object.fromEntries(DOCS[d.kind].fields.map(([f]) => [f, (d.fields[f] ?? '').trim()]));
+  const fields = Object.fromEntries(DOCS[d.kind].fields.map(([f]) => [f, (d.fields[f] ?? '').trim()]).filter(([, v]) => v));
+  if (!DOCS[d.kind].num && d.kind !== 'aadhaar') return { kind: d.kind, fields, files: d.files };
   return d.kind === 'aadhaar' ? { kind: d.kind, last4: d.last4, fields, files: d.files } : { kind: d.kind, number: clean(d.number), fields, files: d.files };
 }
 const DOC_WORDS: Record<string, string> = { added: 'Saved. Not used for anything yet', in_review: 'Being checked', accepted: 'Accepted', refused: 'Not accepted', reupload: 'Please upload it again', expired: 'Out of date', withdrawn: 'Withdrawn' };
