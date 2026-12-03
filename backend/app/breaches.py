@@ -103,7 +103,6 @@ def notify(iid: str, b: NotifyIn, a: M.User = Depends(PRIV), db: Session = Depen
         db.add_all([M.Notice(user_id=uid, kind="system", title="Important: a security incident affected your data", body=b.message, route="SecurityCenter") for uid in ids])
         if ids: m["usersNotifiedAt"] = M.now_ms()
         m["usersNotified"] = (m.get("usersNotified") or 0) + len(ids); m["sentTo"] = at + len(new); row.value = m; sent += len(ids)
-        audit(db, a.handle, "breach.notify_users", f"{iid} {len(ids)}"); db.commit()
+        db.refresh(i); _tl(i, a.handle, f"notified {len(ids)} users"); audit(db, a.handle, "breach.notify_users", f"{iid} {len(ids)}"); db.commit()
     if not began: raise HTTPException(409, "Everybody on the list has had this notice")      # a second press never sends it twice
-    db.refresh(i); _tl(i, a.handle, f"notified {sent} users"); db.commit()      # the row is still locked by the last look
     return {**bj(db, i), "sentNow": sent}      # 0: none of them has an account here (any more)

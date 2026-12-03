@@ -61,6 +61,7 @@ def test_a_breach_notice_that_stops_half_way_goes_on_from_there(client, admin, m
         with SessionLocal() as db: return [db.query(M.Notice).filter_by(user_id=x, body=say["message"]).count() for x in who]
     assert told() == [1, 0, 0]
     r = client.post(url, json=say, headers=admin).json(); assert r["sentNow"] == 2 and r["usersNotified"] == 3 and not r["usersPending"] and told() == [1, 1, 1]
+    assert [x["note"] for x in r["timeline"]].count("notified 1 users") == 3      # the stopped press is in the timeline too
     assert client.post(url, json=say, headers=admin).status_code == 409
 
 def test_rbac(client, riya):
