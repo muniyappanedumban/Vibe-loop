@@ -99,7 +99,8 @@ def test_resolved_looks_never_share_dicts_with_LOOKS():   # vibeloop2 read
 
 
 def test_four_designs_tiles_and_current():   # owner 2 Dec: today's look + Stage, Tiles, Aura, each on/off
-    assert D.NAMES == ("stage", "tiles", "aura", "saffron", "clean", "midnight") and D.DEFAULT["tiles"] is False and D.DEFAULT["saffron"] is False
+    assert D.NAMES[:6] == D.SIX == ("stage", "tiles", "aura", "saffron", "clean", "midnight") and D.DEFAULT["tiles"] is False and D.DEFAULT["saffron"] is False
+    assert len(D.NAMES) == 17 and not any(D.DEFAULT[n] for n in D.NAMES[6:])   # the eleven of 3 Dec start off
     d = _theme({"designs": {"tiles": True, "default": "current"}})["theme"]["designs"]
     assert list(d["looks"]) == ["tiles"] and d["default"] == "current" and d["userChoice"] is True
     assert D.validate({"default": "current"}) is None and D.validate({"default": "nope"})
