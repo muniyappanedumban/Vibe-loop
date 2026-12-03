@@ -49,3 +49,8 @@ export function cellOf(colour: number, rel: number, piece: number): [number, num
 }
 export const ringCells = () => RING;
 export const laneCells = (c: number) => LANE[c];
+/** What a move did, for the status line's motions: a piece left the yard, sent another home to its yard, or reached the centre. */
+export function ludoEvents(a: Ludo, b: Ludo, i: number) {
+  const c = a.players[a.turn]; const was = a.pos[c][i], now = b.pos[c][i];
+  return { out: was === -1 && now >= 0 ? 1 : 0, cap: a.players.some(o => o !== c && a.pos[o].some((p, k) => p >= 0 && b.pos[o][k] === -1)) ? 1 : 0, home: was !== HOME && now === HOME ? 1 : 0 };
+}

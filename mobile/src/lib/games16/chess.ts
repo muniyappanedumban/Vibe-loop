@@ -77,3 +77,8 @@ export function fromServer(st: any): Chess {
   const log = Array.isArray(st?.log) ? st.log : []; const history = log.map((e: any) => e?.uci).filter((u: unknown): u is string => typeof u === 'string');
   return { b, white: st?.side !== 'b', castle, ep, half: Number(st?.half) || 0, full: Number(st?.full) || 1, history };
 }
+/** Was the last move a castling (the king went two files) or a promotion? For the status line's motions. */
+export function lastSpecial(s: Chess): 'castle' | 'promote' | null {
+  const m = s.history[s.history.length - 1]; if (!m) return null; if (m.length === 5) return 'promote';
+  return (s.b[sq(m.slice(2, 4))] || '').toUpperCase() === 'K' && Math.abs(m.charCodeAt(0) - m.charCodeAt(2)) === 2 ? 'castle' : null;
+}

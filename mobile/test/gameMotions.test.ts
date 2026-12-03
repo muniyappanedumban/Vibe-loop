@@ -65,3 +65,27 @@ test('Cricket: 6 keys on the status line (games area, OFF), hooks before the ear
   for (const k of CRICKET) assert.ok(s.includes(`useMotion('${k}')`), k);
   assert.ok(s.indexOf("useMotion('glow.game_cricket_bowl')") < s.indexOf('if (!on) return <Screen>'));
 });
+
+// 3 Dec: every game motion the app asks for must be drawn, follow a real event, and stop.
+import { ludoNew, ludoMove, ludoEvents } from '../src/lib/games16/ludo'; import { chessNew, play, lastSpecial } from '../src/lib/games16/chess';
+const FILES = ['games16/Ludo', 'games16/Chess', 'games16/Carrom', 'games16/Football', 'games16/Volleyball', 'games16/Badminton', 'games16/Cricket', 'MokshaPatam'];
+const NEW: Record<string, string[]> = { 'games16/Ludo': ['ludo_token_out', 'ludo_capture', 'ludo_home_run'], 'games16/Chess': ['chess_castle', 'chess_promote'], 'games16/Badminton': ['badminton_serve'], MokshaPatam: ['snakes_ladders_token_step', 'snakes_ladders_turn_change'] };
+test('each game motion has a renderer, and none of them loops for ever', () => {
+  for (const f of FILES) { const s = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8');
+    const hooks = [...s.matchAll(/const (\w+) = useMotion\('(glow\.game_\w+)'\)/g)]; assert.ok(hooks.length, f);
+    for (const [, v, k] of hooks) { assert.ok(s.includes(`<Fx on={${v}`), `${k} is asked for but nothing plays it`); assert.equal(ROWS[k].default, false, k); }
+    for (const k of NEW[f] || []) assert.ok(hooks.some(h => h[2] === `glow.game_${k}`), k);
+    assert.ok(!/<Fx [^>]*kind="(nudge|sway|float)" changesOnly/.test(s), `${f}: a one-time event must not start a loop`); }
+});
+test('Ludo says when a piece comes out, sends another back and reaches home', () => {
+  const s = ludoNew([0, 2]); const a = { ...s, roll: 6 }; assert.deepEqual(ludoEvents(a, ludoMove(a, 0), 0), { out: 1, cap: 0, home: 0 });
+  const h = { ...s, roll: 1, pos: s.pos.map((r, c) => (c === 0 ? [55, ...r.slice(1)] : r)) }; assert.deepEqual(ludoEvents(h, ludoMove(h, 0), 0), { out: 0, cap: 0, home: 1 });
+  const c = { ...s, roll: 1, pos: s.pos.map((r, i) => (i === 0 ? [26, ...r.slice(1)] : i === 2 ? [1, ...r.slice(1)] : r)) }; assert.deepEqual(ludoEvents(c, ludoMove(c, 0), 0), { out: 0, cap: 1, home: 0 });
+  assert.deepEqual(ludoEvents(s, s, 0), { out: 0, cap: 0, home: 0 });
+});
+test('Chess knows a castling and a promotion from any other move', () => {
+  let s = chessNew(); assert.equal(lastSpecial(s), null);
+  for (const m of ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5']) s = play(s, m); assert.equal(lastSpecial(s), null);
+  assert.equal(lastSpecial(play(s, 'e1g1')), 'castle');
+  let p = chessNew(); for (const m of ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'g8f6', 'b7a8']) p = play(p, m); assert.equal(lastSpecial(p), 'promote');
+});
