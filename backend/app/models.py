@@ -1,5 +1,5 @@
 import time, uuid
-from sqlalchemy import event, LargeBinary, Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
+from sqlalchemy import event, text as sql_text, LargeBinary, Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 from .user_json import Clean
@@ -348,7 +348,7 @@ class ChatMsg(Base):
     enc: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v6 E2EE {v,nonce,box,senderKey} — opaque, never logged
     # P02/P18: {"fwd": how often it was passed on (a count, never by whom), "hist": the last 5 earlier texts [{t, at}]}; goes with the text (_no_meta)
     meta: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
-    __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"), Index("ix_chat_messages_meta_sender", "sender", postgresql_where=text("meta IS NOT NULL")))
+    __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"), Index("ix_chat_messages_meta_sender", "sender", postgresql_where=sql_text("meta IS NOT NULL")))
 
 @event.listens_for(ChatMsg.deleted, "set")
 def _no_meta(m, value, old, initiator):
