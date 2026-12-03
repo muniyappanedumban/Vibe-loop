@@ -41,6 +41,23 @@ def test_chunks_of_unfinished_uploads_are_removed(client, riya, s3, host):  # no
     assert [k for k in keys(s3) if "/up-" in k] == [] and rows() == []
 
 
+def test_files_of_a_transfer_that_still_runs_stay(client, riya, s3, host):  # noqa: F811
+    host(1); waiting, running = begin(client, riya), begin(client, riya); day = 25 * 3600_000
+    with SessionLocal() as db:
+        for sid in (waiting, running): db.get(M.UploadSession, sid).at = M.now_ms() - day
+        db.commit()
+    assert put(client, riya, running, 0, 50_000).status_code == 200
+    U.cleanup_abandoned(); assert all(client.get(f"/uploads/{x}", headers=riya).status_code == 200 for x in (waiting, running))
+    with SessionLocal() as db: db.get(M.KV, (U.LAST, db.get(M.UploadSession, running).owner_id)).value = {"at": M.now_ms() - day}; db.commit()
+    U.cleanup_abandoned(); assert all(client.get(f"/uploads/{x}", headers=riya).status_code == 404 for x in (waiting, running)) and not [k for k in keys(s3) if "/up-" in k]
+
+
+def test_s3_switched_off_during_an_upload(client, riya, s3, host, monkeypatch):  # noqa: F811
+    host(1); begun, new = begin(client, riya), begin(client, riya); assert put(client, riya, begun, 0, 50_000).status_code == 200
+    monkeypatch.setenv("MEDIA_BACKEND", "local")
+    assert put(client, riya, begun, 50_000, len(DATA)).status_code == 404 and put(client, riya, new, 0, 50_000).status_code == 200
+
+
 def test_a_bucket_that_fails_loses_nothing(client, riya, s3, host, monkeypatch):  # noqa: F811
     host(1); sid = begin(client, riya); real = storage.put_part
     monkeypatch.setattr(storage, "put_part", lambda *a: 1 / 0); assert put(client, riya, sid, 0, 50_000).status_code == 429

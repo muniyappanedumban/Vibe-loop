@@ -5,7 +5,7 @@ from typing import Any
 import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
@@ -182,8 +182,9 @@ def is_paid(db: Session, mid: str) -> bool:
     global _PAID_READY
     if not _PAID_READY:
         try:
-            with db.begin_nested(): backfill_paid(db)
-            db.commit(); _PAID_READY = True
+            if not db.get(M.KV, ("paidMedia", "_backfilled")) or db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended("paidMedia", 0)))):
+                with db.begin_nested(): backfill_paid(db)
+                db.commit(); _PAID_READY = True      # else another request is at it: the marks stay as they are, so nothing opens too early
         except Exception as e:
             __import__("logging").getLogger("vibeloop").warning("paid media backfill not done (%s)", type(e).__name__)
     return db.get(M.KV, ("paidMedia", mid)) is not None

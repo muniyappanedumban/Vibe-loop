@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from typing import Literal
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import delete, select, func
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
@@ -75,7 +75,7 @@ def part_path(sid: str) -> str: return os.path.join(PART_DIR, f"{sid}.part")
 
 # With MEDIA_BACKEND=s3 the chunks of an unfinished upload lie in the bucket, so any host can take the next one and finish.
 # kv ns "upload_parts", key = the session: {"names": every object ever tried (written down before it is sent), "parts": those that count, in order}.
-PARTS = "upload_parts"
+PARTS, LAST = "upload_parts", "upload_last"      # LAST: per person, when a chunk last came
 
 def new_part(sid: str):
     from . import storage
@@ -88,7 +88,7 @@ def _shared(db: Session, s: M.UploadSession) -> bool:
 
 def _store_shared(db: Session, s: M.UploadSession, offset: int, data: bytes):
     from . import storage
-    from .kvutil import kv_lock
+    from .kvutil import kv_lock, kv_put
     sid, name = s.id, f"up-{s.id}-{offset}-{hashlib.sha256(data).hexdigest()[:12]}"
     k = kv_lock(db, PARTS, sid, {"names": [], "parts": []})
     if name not in k.value["names"]: k.value = {**k.value, "names": [*k.value["names"], name]}
@@ -97,16 +97,17 @@ def _store_shared(db: Session, s: M.UploadSession, offset: int, data: bytes):
     except Exception: raise HTTPException(429, "Couldn't store this part, try again in a moment", headers={"Retry-After": "5"})      # 429: apps read 503 as maintenance
     s = db.scalar(select(M.UploadSession).where(M.UploadSession.id == sid).with_for_update().execution_options(populate_existing=True))
     if not s: storage.erase([name], db); db.commit(); raise HTTPException(404, "Upload not found")      # cancelled meanwhile
+    if s.done: storage.erase([name], db); db.commit()      # it came after complete() had removed the chunks
     if s.done or s.received != offset: return JSONResponse({"detail": "Out-of-order chunk — resume from `received`", "received": s.received}, status_code=409)
     k = kv_lock(db, PARTS, sid); k.value = {**k.value, "parts": [*k.value["parts"], name]}
-    s.received += len(data); db.commit()
+    s.received += len(data); kv_put(db, LAST, s.owner_id, {"at": M.now_ms()}); db.commit()
     return {"received": s.received}
 
 def _erase_shared(db: Session, sid: str):
     """The caller commits. What S3 refuses to delete is queued there and tried again (storage.erase)."""
     k = db.get(M.KV, (PARTS, sid))
-    if not k: return
     from . import storage
+    if not k or not storage.is_s3(): return      # S3 switched off: the list stays, and the clean-up finds the chunks once it is on again
     storage.erase(k.value.get("names") or [], db); db.delete(k)
 
 def get_session(db: Session, sid: str, u: M.User) -> M.UploadSession:
@@ -171,8 +172,12 @@ def chunk(sid: str, offset: int, req: Request, data: bytes = Depends(_chunk_body
             audit(db, u.handle, "upload.rejected", f"{s.id} {s.filename} magic={fam}"); drop(db, s)
             raise HTTPException(415, "File contents don't match an allowed type")
     if _shared(db, s): return _store_shared(db, s, offset, data)
+    if not os.path.exists(part_path(s.id)):      # S3 was switched off meanwhile
+        if s.received: raise HTTPException(404, "Upload not found")      # the app starts again
+        open(part_path(s.id), "wb").close()
     with open(part_path(s.id), "r+b") as f: f.seek(offset); f.write(data); f.truncate()
-    s.received += len(data); db.commit()
+    from .kvutil import kv_put
+    s.received += len(data); kv_put(db, LAST, s.owner_id, {"at": M.now_ms()}); db.commit()
     return {"received": s.received}
 
 @router.get("/uploads/{sid}")
@@ -272,11 +277,14 @@ def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
     """At startup and every hour: drop unfinished upload sessions older than 24 h and their partial files; and chunks in the bucket whose session is done or gone (an erased account)."""
     db = SessionLocal(); n = 0
     try:
-        for s in db.scalars(select(M.UploadSession).where(M.UploadSession.done == False, M.UploadSession.at < M.now_ms() - max_age_ms)).all():  # noqa: E712
-            try: os.remove(part_path(s.id))
-            except FileNotFoundError: pass
-            _erase_shared(db, s.id); db.delete(s); n += 1
-        db.commit()
+        now = M.now_ms(); busy = {k for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == LAST)) if (v or {}).get("at", 0) > now - max_age_ms}
+        for sid, owner, at in db.execute(select(M.UploadSession.id, M.UploadSession.owner_id, M.UploadSession.at).where(M.UploadSession.done == False, M.UploadSession.at < now - max_age_ms)).all():  # noqa: E712
+            if owner in busy and at > now - 7 * 24 * 3600_000: continue      # a big transfer begins all its files at once: while chunks still come, the waiting ones stay (a week at most)
+            s = db.get(M.UploadSession, sid, populate_existing=True) if db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended(f"upload:{sid}", 0)))) else None
+            if s and not s.done: drop(db, s); n += 1      # not while complete() is joining it
+            else: db.commit()
+        from .kvutil import kv_ms
+        db.execute(delete(M.KV).where(M.KV.ns == LAST, kv_ms("at") < now - max_age_ms).execution_options(synchronize_session=False)); db.commit()
         for key in db.scalars(select(M.KV.key).outerjoin(M.UploadSession, M.UploadSession.id == M.KV.key).where(M.KV.ns == PARTS, (M.UploadSession.id == None) | (M.UploadSession.done == True))).all():  # noqa: E711, E712
             _erase_shared(db, key); db.commit()
     except Exception: db.rollback(); logging.getLogger("vibeloop").exception("unfinished uploads weren't cleaned up")
