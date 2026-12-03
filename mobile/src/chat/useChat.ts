@@ -12,6 +12,7 @@ import { UploadFile } from '../lib/uploads';
 import { feature } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
+import { mayGoPlain, outKind } from './sealGate';
 import { lexText } from '../lib/lexicon';
 import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
@@ -128,7 +129,8 @@ export const chat = {
     const enc = await S.sealToConv(convId, me, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 3 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', sealed: enc, ...meta }), () => afterSend(convId))); },
   async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
-  async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean; silent?: boolean }, file?: UploadFile) {
+  async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean; silent?: boolean }, file?: UploadFile, told = false) {
+    const by = scope(); await mayGoPlain(get().convs.find(c => c.id === convId), outKind(body, file), told); if (!same(by)) throw new Error('Not sent');   // encrypted chats: words never leave from here
     let id = newMsgId(); const mine = scope();   // the author is whoever was active when it was sent
     if (!file) {
       const { sendAt: _at, ...words } = body;
@@ -143,7 +145,8 @@ export const chat = {
     return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
   },
   async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(action === 'react' ? call<any>('POST', `/messages/${id}/react`, body) : action === 'star' ? call<any>('POST', `/messages/${id}/star`, body) : action === 'pin' ? call<any>('POST', `/messages/${id}/pin`, body) : action === 'vote' ? call<any>('POST', `/messages/${id}/vote`, body) : call<any>('POST', `/messages/${id}/open`, body)); await shown(chat.refreshMsg(convId, id)); return r; },
-  async edit(convId: string, id: string, text: string) { await wrap(call('PATCH', `/messages/${id}`, { text })); await shown(chat.refreshMsg(convId, id)); },
+  async edit(convId: string, id: string, text: string) { if (get().msgs[convId]?.find(m => m.id === id)?.enc) throw new Error('An encrypted message can’t be edited'); await mayGoPlain(get().convs.find(c => c.id === convId), 'share');
+    await wrap(call('PATCH', `/messages/${id}`, { text })); await shown(chat.refreshMsg(convId, id)); },
   async undo(convId: string, id: string) { await wrap(call('DELETE', `/messages/${id}`)); await shown(chat.refreshMsg(convId, id)); },
   /** V7: Delete for me — hidden on this account only; everyone else keeps it. */
   async hideForMe(convId: string, id: string) { await wrap(call('POST', `/messages/${id}/hide`)); set({ msgs: { ...get().msgs, [convId]: (get().msgs[convId] ?? []).filter(m => m.id !== id) } }); },

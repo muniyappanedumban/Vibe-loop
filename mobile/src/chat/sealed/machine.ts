@@ -19,7 +19,7 @@ export function deviceIdFromToken(token: string): string | null {
   } catch { return null; }
 }
 
-export const sealedSupported = () => Platform.OS === 'web' && typeof WebAssembly !== 'undefined';
+import { sealedSupported } from './supported'; export { sealedSupported };
 
 export async function startSealed(userId: string, token: string): Promise<boolean> {
   if (!sealedSupported()) return false;

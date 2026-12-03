@@ -1,0 +1,33 @@
+// Every composer button that sends words, run with its real code from Chats.tsx: encrypted in both kinds of encrypted chat, unchanged in a normal one.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { stripTypeScriptTypes } from 'node:module';
+const src = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
+/** From the first `{` at or after `at` to its partner. */
+const block = (at: number) => { let d = 0; for (let i = src.indexOf('{', at); i < src.length; i++) { if (src[i] === '{') d++; else if (src[i] === '}' && --d === 0) return [src.indexOf('{', at), i + 1] as const; } throw new Error('no end'); };
+const js = (code: string) => stripTypeScriptTypes(`const x = ${code};`).replace(/^const x = /, '').replace(/;\s*$/, '');
+const fn = (name: string) => { const a = src.indexOf(`const ${name} = `); if (a < 0) return null; const body = src.indexOf('=> ', a); const end = src[body + 3] === '{' ? block(body)[1] : src.indexOf(';\n', body); return js(src.slice(a + `const ${name} = `.length, end)); };
+const handler = (anchor: string, prop: string) => { const a = src.indexOf(anchor); assert.ok(a > 0, anchor); const [s, e] = block(src.indexOf(prop + '={', a)); return js(src.slice(s + 1, e - 1)); };
+const BUTTONS: [string, string, string, string][] = [
+  ['quick reply', 'prefs.quick.map(q => <CChip', 'onPress', 'on my way'], ['suggested reply', 'map(r => <CChip key={r}', 'onPress', 'Yes!'], ['BubbleMoji', '<SuggestBar text={txt} kind="bubble"', 'onPick', '[[b:7]]'],
+  ['Place Drop', 'Chats.place_drop"', 'onPress', '[[place]]'], ['ID Card', 'Chats.id_card"', 'onPress', '[[id]]'], ['Mystery Drop', 'Chats.mystery_drop"', 'onPress', '[[mystery:secret]]'], ['Together Timer', 'Chats.together_timer_1h"', 'onPress', '[[timer]]']];
+async function press(anchor: string, prop: string, mode: 'box' | 'v3' | 'normal') {
+  const log: any[] = []; const no = () => {}; const p = async (f: any) => f();
+  const env: any = { id: 'c1', q: 'on my way', r: 'Yes!', txt: 'secret', sealed: mode !== 'normal', v3: mode === 'v3', v3Ready: true, c: { members: [{ id: 'u2', name: 'A' }] }, urgentNext: false, silentOn: false, silentNext: false, expSec: 0,
+    chat: { send: async (...a: any[]) => { log.push(['plain', ...a]); }, sendSealed: async (_: string, t: string) => { log.push(['v3', t]); }, sendEncrypted: async (_: string, __: string, t: string) => { log.push(['box', t]); return {}; } },
+    run: p, show: no, setTxt: no, onType: no, setAttach: no, setNewDevs: no, setUrgentNext: no, setSilentNext: no, setKeyTurn: no, keyChangedWarning: no, NewDeviceError: class {}, stickerToken: () => '[[b:7]]',
+    tok: { place: () => '[[place]]', id: () => '[[id]]', mystery: (t: string) => `[[mystery:${t}]]`, timer: () => '[[timer]]' }, useSession: { getState: () => ({ activeId: 'u1', accounts: [{ id: 'u1', handle: '@a', name: 'A' }] }) },
+    Location: { requestForegroundPermissionsAsync: async () => ({ granted: true }), getCurrentPositionAsync: async () => ({ coords: {} }), reverseGeocodeAsync: async () => [] } };
+  const ev = (code: string) => new Function('env', `with (env) { return (${code}); }`)(env);
+  for (const n of ['sendText', 'sendCard']) { const f = fn(n); if (f) env[n] = ev(f); }
+  await ev(handler(anchor, prop))(7); await new Promise(r => setTimeout(r, 5)); return log;
+}
+for (const [name, anchor, prop, text] of BUTTONS) {
+  for (const mode of ['box', 'v3'] as const) test(`${name}: encrypted (${mode})`, async () => assert.deepEqual(await press(anchor, prop, mode), [[mode, text]]));
+  test(`${name}: a normal chat is unchanged`, async () => assert.deepEqual(await press(anchor, prop, 'normal'), [['plain', 'c1', { text }]]));
+}
+test('no other button sends bare words', () => {
+  const bare = [...src.matchAll(/chat\.send\(id, \{/g)].map(m => { const [a, e] = block(m.index!); return src.slice(a, e); }).filter(b => !/kind:|viewOnce:/.test(b));
+  assert.deepEqual(bare.map(b => b.slice(0, 18)), ['{ text, ...meta, .', '{ text }']);   // sendText and sendCard, both only when the chat isn't encrypted
+});
+test('Edit is not offered on an encrypted message; cards are drawn from the opened text', () => {
+  assert.match(src, /sel\.kind === 'text' && !sel\.enc && !sel\.deleted \? <CChip icon="edit"/); assert.match(src, /const said = \(msg\.enc \? msg\.plain : msg\.text\) \?\? '';/); assert.match(src, /\|\| !!parseToken\(said\);/);
+});
