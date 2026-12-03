@@ -51,6 +51,12 @@ def test_config_staff_still_save_the_rest(client, admin):
     money(client, admin, True); h = as_role(client, "ops_admin"); r = put(client, h, feats(base(client, h), blog=False)); assert r.status_code == 200, r.text
     assert base(client, admin)["features"]["money"] is True and base(client, admin)["features"]["blog"] is False
 
+def test_config_staff_cannot_make_paid_things_free_but_can_stop_them(client, admin):
+    h = as_role(client, "ops_admin"); b = base(client, admin)
+    assert refused(put(client, h, {**b, "entitlements": {"free": ["hd_export"]}})) == ["entitlements.free"]
+    assert put(client, h, {**b, "entitlements": {"off": ["hd_export"]}}).status_code == 200
+    assert put(client, admin, {**b, "entitlements": {"free": ["hd_export"]}}).status_code == 200
+
 FINANCE_KEYS = ["money", "subscriptions", "store", "tips", "ads", "platformFees", "payouts", "paidLoops", "earn", "wallet", "creatorFees", "personBilling"]
 @pytest.mark.parametrize("key", FINANCE_KEYS)
 def test_each_money_switch_is_locked(client, admin, key):
