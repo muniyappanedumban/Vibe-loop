@@ -1,15 +1,13 @@
 // Vibe Reach owner spec (28 Nov) §05/§12 screens that reuse existing APIs — no new backend:
 //   Create hub (ad campaign / promote a post / app-install / lead form), Audiences (#313 saved audiences),
 //   OneForm lead forms + inbox (#269 /lead-forms: builder, web link placement, responses triage, CSV export).
-// Optional endpoints answer 404/405 on servers without them → the screen says so instead of failing.
 import { formName } from './optional';
 import { useState } from 'react';
-import { api, ApiError, download, rupees, when, type Advertiser } from './api';
+import { api, download, rupees, when, type Advertiser } from './api';
 import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
 import { formState } from './formState';
-const missing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405);
 
 export function CreateHub({ adv }: { adv: Advertiser }) {
   const tiles: [string, string, string][] = [
@@ -30,17 +28,16 @@ export function CreateHub({ adv }: { adv: Advertiser }) {
 
 type Aud = { id: string; name: string; targeting: Record<string, unknown> };
 export function Audiences() {
-  const q = useLoad(() => api<Aud[]>('/business/audiences').catch(e => { if (missing(e)) return null as unknown as Aud[]; throw e; }), []);
+  const q = useLoad(() => api<Aud[]>('/business/audiences'), []);
   const a = useAction();
   return (
     <section data-mscreen="Audiences" className="page">
       <div className="page__head"><h1>Audiences</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>Build one in a campaign</button></div>
       <p className="muted">Saved targeting you can reuse. Based only on what people chose (interests, region, language) — never messages, health or other sensitive data, and never people under 18 for restricted categories.</p>
-      {q.data === null && !q.loading ? <Empty title="Not available yet">Saved audiences arrive with the next server update.</Empty> :
-        <Gate q={q}>{rows => rows.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">Targeting</th><th scope="col" /></tr></thead>
+      <Gate q={q}>{rows => rows.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">Targeting</th><th scope="col" /></tr></thead>
           <tbody>{rows.map(r => <tr key={r.id}><td>{r.name}</td><td className="small"><code>{JSON.stringify(r.targeting)}</code></td>
             <td><button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(`Delete audience “${r.name}”?`)) a.run(async () => { await api(`/business/audiences/${r.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button></td></tr>)}</tbody></table></div>
-          : <Empty title="No saved audiences">In the campaign wizard, set targeting and choose “Save as audience”.</Empty>}</Gate>}
+          : <Empty title="No saved audiences">In the campaign wizard, set targeting and choose “Save as audience”.</Empty>}</Gate>
       <FormError err={a.err} />
     </section>
   );
@@ -53,7 +50,7 @@ const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest'
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
 
 export function LeadForms() {
-  const q = useLoad(() => api<Form[]>('/lead-forms').catch(e => { if (missing(e)) return null as unknown as Form[]; throw e; }), []);
+  const q = useLoad(() => api<Form[]>('/lead-forms'), []);
   const [open, setOpen] = useState<string | null>(null); const [creating, setCreating] = useState(false);
   if (q.error?.status === 403) return <section data-mscreen="LeadForms" className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">VibeLoop hasn't turned lead forms on for your account yet.</Empty></section>;
   return (
@@ -61,11 +58,10 @@ export function LeadForms() {
       <div className="page__head"><h1>Lead forms</h1><button className="btn btn--primary" onClick={() => setCreating(!creating)}>{creating ? 'Close' : 'New form'}</button></div>
       <p className="muted">One form, placed anywhere — each person answers once, sees who gets their details and why, and gets a receipt. You only receive what they chose to share. No data is ever sold.</p>
       {creating && <FormBuilder done={() => { setCreating(false); q.reload(); }} />}
-      {q.data === null && !q.loading ? <Empty title="Not available yet">Lead forms arrive with the next server update. Ad lead-form creatives still work (see Leads).</Empty> :
-        <Gate q={q}>{forms => forms.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Form</th><th scope="col">Status</th><th scope="col">Responses</th><th scope="col" /></tr></thead>
+      <Gate q={q}>{forms => forms.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Form</th><th scope="col">Status</th><th scope="col">Responses</th><th scope="col" /></tr></thead>
           <tbody>{forms.map(f => <tr key={f.id}><td><b>{f.name}</b><div className="muted small">{f.purpose} · v{f.version}</div></td><td>{(() => { const st = formState(f, Date.now()); return <><span className={`pill pill--${st.tone}`}>{st.label}</span>{st.why ? <div className="muted small">{st.why}</div> : null}</>; })()}</td><td>{f.responses ?? 0}</td>
             <td><button className="btn btn--link" onClick={() => setOpen(open === f.id ? null : f.id)}>{open === f.id ? 'Hide' : 'Open'}</button></td></tr>)}</tbody></table></div>
-          : <Empty title="No forms yet">Create one to collect consented enquiries.</Empty>}</Gate>}
+          : <Empty title="No forms yet">Create one to collect consented enquiries.</Empty>}</Gate>
       {open && <FormInbox id={open} />}
     </section>
   );
