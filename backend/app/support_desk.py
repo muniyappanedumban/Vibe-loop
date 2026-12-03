@@ -22,13 +22,14 @@ flagged `possibleDuplicateOf` (the person sees it, staff can merge). Canned repl
 texts, so templates are multilingual. Privacy: a ticket holds only what the person sent; staff get no access to their
 chats or Hush messages through it."""
 import re
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from . import support_rules as SR
 from .security import audit, current_user
 from .perms import perm
 
@@ -75,6 +76,7 @@ def _settings(db: Session, key: str, default):
 def route(db: Session, category: str, module: str, text: str) -> str | None:
     t = text.lower()
     for r in _settings(db, "routing", {"rules": []})["rules"]:
+        if not r.get("department") or r.get("on") is False: continue
         if r.get("category") and r["category"] != category: continue
         if r.get("module") and r["module"] != module: continue
         if r.get("keyword") and r["keyword"].lower() not in t: continue
@@ -99,6 +101,7 @@ def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
     if staff:
         from .routes_speakup import sla
         from .grievance_desk import assignee
+        out["tags"] = m.get("tags", []); out["personFirst"] = m.get("personFirst") is True
         out["sla"] = sla(t); out["assignee"] = assignee(t)        # the Speak Up SLA and assignment, reused (one ticket system)
     return out
 
@@ -135,7 +138,14 @@ def create(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Sessio
                  priority="high" if b.category in ("payment", "ads_billing", "login") else "normal", status="open", at=now, updated_at=now,
                  history=[{"at": now, "status": "open", "public": "We got it. Your ticket is in the queue."}])
     db.add(t); db.flush()
-    m = {"module": b.module, "subject": b.subject.strip(), "department": route(db, b.category, b.module, f"{b.subject} {b.details}")}
+    text = f"{b.subject} {b.details}"
+    from .realtime import feature
+    if feature(db, None, "supportRules"):      # R67: staff-made rules; what sounds like danger goes to a person first
+        x = SR.apply(_settings(db, "routing", {"rules": []})["rules"], b.category, b.module, text)
+        m = {"module": b.module, "subject": b.subject.strip(), "department": x["department"], **({"tags": x["tags"]} if x["tags"] else {}), **({"personFirst": True} if x["personFirst"] else {})}
+        if x["personFirst"]: t.priority = "urgent"
+        elif x["high"] and t.priority == "normal": t.priority = "high"
+    else: m = {"module": b.module, "subject": b.subject.strip(), "department": route(db, b.category, b.module, text)}
     if dup: m["possibleDuplicateOf"] = dup.code
     _save_meta(db, t.id, m)
     audit(db, u.handle, "support.create", f"{t.code} {b.module}/{b.category}" + (f" dup?{dup.code}" if dup else "")); db.commit()
@@ -187,8 +197,9 @@ def escalate(tid: str, u: M.User = Depends(current_user), db: Session = Depends(
 # ---------------- staff ----------------
 class Dept(BaseModel): id: str = Field(pattern=r"^[a-z0-9_-]{2,30}$"); name: str = Field(min_length=2, max_length=60)
 class Rule(BaseModel):
-    department: str = Field(max_length=30); category: str | None = Field(default=None, max_length=16)
+    department: str | None = Field(default=None, max_length=30); category: str | None = Field(default=None, max_length=16)
     module: Literal["hush", "glow"] | None = None; keyword: str | None = Field(default=None, min_length=2, max_length=40)
+    tags: list[Annotated[str, Field(pattern=r"^[a-z0-9-]{2,24}$")]] = Field(default_factory=list, max_length=5); priority: Literal["high"] | None = None; on: bool = True   # support_rules.py
 
 @router.get("/admin/support/departments")
 def get_depts(a: M.User = Depends(SUP), db: Session = Depends(get_db)): return _settings(db, "departments", {"items": []})["items"]
@@ -205,8 +216,11 @@ def get_routing(a: M.User = Depends(SUP), db: Session = Depends(get_db)): return
 @router.put("/admin/support/routing")
 def put_routing(rules: list[Rule], a: M.User = Depends(SUP), db: Session = Depends(get_db)):
     known = {d["id"] for d in _settings(db, "departments", {"items": []})["items"]}
-    if len(rules) > 100 or any(r.department not in known for r in rules): raise HTTPException(400, "Rules must point at existing departments (max 100)")
-    db.merge(M.KV(ns="supportDesk", key="routing", value={"rules": [r.model_dump() for r in rules]}))
+    if len(rules) > 100 or any(r.department and r.department not in known for r in rules): raise HTTPException(400, "Rules must point at existing departments (max 100)")
+    if any(not (r.department or r.tags or r.priority) for r in rules): raise HTTPException(400, "Each rule needs a department, a tag or a priority")
+    old, new = get_routing(a, db), [r.model_dump() for r in rules]
+    db.merge(M.KV(ns="supportDesk", key="routing", value={"rules": new}))
+    for what, rule in SR.changes(old, new): audit(db, a.handle, f"support.rule.{what}", rule)      # every changed rule, in words
     audit(db, a.handle, "support.routing", f"{len(rules)} rules"); db.commit(); return get_routing(a, db)
 
 @router.get("/admin/support/queue")
@@ -214,10 +228,12 @@ def queue(department: str | None = None, status: str | None = None, limit: int =
     from .grievance_desk import assignee
     q = select(M.Ticket).where(M.Ticket.category.in_(SUPPORT_CATS)).order_by(M.Ticket.updated_at.desc()).limit(2000)
     q = q.where(M.Ticket.status == status) if status else q.where(M.Ticket.status.in_(OPEN_STATES))
-    rows = list(db.scalars(q)); ms = metas(db, [t.id for t in rows])
-    if department: rows = [t for t in rows if ms.get(t.id, {}).get("department") == department]
+    # urgent tickets are read on their own: one that has waited long can't drop out behind 2,000 newer ones
+    rows = list({t.id: t for t in [*db.scalars(q.where(M.Ticket.priority == "urgent")), *db.scalars(q)]}.values()); ms = metas(db, [t.id for t in rows])
+    if department: rows = [t for t in rows if ms.get(t.id, {}).get("department") == department or ms.get(t.id, {}).get("personFirst")]   # shown to every department
     from .routes_speakup import sla
-    return [{"id": t.id, "ticket": t.code, "status": t.status, "statusLabel": LABEL.get(t.status, t.status), "sla": sla(t), "priority": t.priority, "category": t.category, "module": ms.get(t.id, {}).get("module"),
+    rows.sort(key=lambda t: not ms.get(t.id, {}).get("personFirst"))        # a person looks at these first
+    return [{"id": t.id, "tags": ms.get(t.id, {}).get("tags", []), "personFirst": ms.get(t.id, {}).get("personFirst") is True, "ticket": t.code, "status": t.status, "statusLabel": LABEL.get(t.status, t.status), "sla": sla(t), "priority": t.priority, "category": t.category, "module": ms.get(t.id, {}).get("module"),
              "subject": ms.get(t.id, {}).get("subject"), "department": ms.get(t.id, {}).get("department"), "assignee": assignee(t),
              "possibleDuplicateOf": ms.get(t.id, {}).get("possibleDuplicateOf"), "updatedAt": t.updated_at} for t in rows[:limit]]
 
