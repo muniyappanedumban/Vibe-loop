@@ -1,5 +1,6 @@
 import { t as $t } from '../../lib/config';
 import { linkKey } from '../../lib/linkKey';
+import { canNote } from '../../lib/plans';
 import { Seals } from '../../components/Seals';
 import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
 import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
@@ -210,7 +211,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const [attach, setAttach] = useState(false); const stickersOn = useStickersOn(), mojiFavsOn = useMojiFavsOn(); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const hinglishOn = useConfig(x => x.cfg.features.hinglishTyping === true);   // R71 #71 (OFF): Roman → हिंदी suggestion, on the phone only
-  const copyOn = useFlag('chatCopy'); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
+  const copyOn = useFlag('chatCopy'); const notesOn = useConfig(x => (x.cfg.features as any).myPlans === true); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null); const [hist, setHist] = useState<string | null>(null); const histOf = hist ? msgs.find(x => x.id === hist) : undefined;
   const { toast, show } = useCToast(); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const groupCallsOn = useFlag('groupCalls'); const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
@@ -358,6 +359,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             <CChip icon="pin" label={sel.pinned ? 'Unpin' : 'Pin'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'pin')); setSel(null); }} />
             <CChip icon="forward" label={$t("app.chat.screens.Chats.forward", "Forward")} onPress={() => { setFwd(sel); setSel(null); }} />
             {copyOn && !sel.deleted ? <CChip icon="share" label={$t("app.chat.screens.Chats.copy", "Copy")} onPress={() => { Clipboard.setStringAsync(sel.text).then(() => show('Copied')); setSel(null); }} /> : null}
+            {copyOn && notesOn && canNote(sel, c, vaultNow()) ? <CChip icon="edit" label={$t("app.chat.screens.Chats.save_to_notes", "Save to my notes")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', '/me/notes', { title: c.title.slice(0, 120) || null, body: m.text.slice(0, 10000) }), $t("app.chat.screens.Chats.saved_to_notes", "Saved to your notes")); }} /> : null}
             {phraseOn && sel.kind === 'text' ? <CChip icon="globe" label={$t("app.chat.screens.Chats.phrasebook", "Phrasebook")} onPress={() => { const hi = phrasebook(sel.text, 'hi'), ta = phrasebook(sel.text, 'ta'), en = phrasebook(sel.text, 'en'); setTr({ text: sel.text, out: [hi && `हिन्दी: ${hi}`, ta && `தமிழ்: ${ta}`, en && `English: ${en}`].filter(Boolean).join('\n') || null }); setSel(null); }} /> : null}
             {sel.from !== 'me' && !sel.deleted ? <CChip icon="close" label={$t("app.chat.screens.Chats.report", "Report")} onPress={() => { setReporting(sel); setSel(null); }} /> : null}
             {c.group && sel.from !== 'me' && !sel.deleted ? <CChip icon="friends" label={$t("app.chat.screens.Chats.tell_group_admins", "Tell group admins")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', `/conv/${id}/group/reports`, { messageId: m.id, reason: 'spam' }), 'Group admins will review it — they won\'t see that it was you'); }} /> : null}

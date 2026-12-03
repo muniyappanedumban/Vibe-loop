@@ -242,6 +242,8 @@
  "app.chat.screens.Chats.retry": "Retry",
  "app.chat.screens.Chats.safety_tip": "Safety tip",
  "app.chat.screens.Chats.save": "Save",
+ "app.chat.screens.Chats.save_to_notes": "Save to my notes",
+ "app.chat.screens.Chats.saved_to_notes": "Saved to your notes",
  "app.chat.screens.Chats.scan_to_join": "Scan to join",
  "app.chat.screens.Chats.search_this_chat": "Search this chat",
  "app.chat.screens.Chats.send_as": "Send as",

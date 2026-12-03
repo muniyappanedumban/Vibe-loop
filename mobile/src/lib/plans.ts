@@ -18,3 +18,6 @@ export function inOrder<E extends { at: number; yearly?: boolean }>(all: E[], no
 }
 /** A reminder notification says which thing it is about; that decides the list it opens. */
 export const tabOf = (p: any): 'notes' | 'plans' | 'tasks' | null => p?.taskId ? 'tasks' : p?.eventId ? 'plans' : p?.noteId ? 'notes' : null;
+/** "Save to my notes" (audit E/030). Notes are kept on the server, so never what is end-to-end encrypted or meant to disappear, and nothing from a locked or hidden chat. */
+export const canNote = (m: { kind: string; text?: string; enc?: unknown; plain?: string; deleted?: boolean; expiresAt?: number | null; pending?: boolean }, c: { id: string; locked?: boolean; fadeSec?: number | null; e2ee?: boolean; privacy?: { inForce?: boolean } | null }, v: { on: boolean; ready: boolean; ids: readonly string[] }) =>
+  m.kind === 'text' && !!m.text?.trim() && !m.enc && m.plain === undefined && !m.deleted && !m.pending && !m.expiresAt && !c.locked && !c.fadeSec && !c.e2ee && !c.privacy?.inForce && (!v.on || (v.ready && !v.ids.includes(c.id)));

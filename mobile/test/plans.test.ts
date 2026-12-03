@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../src/lib/plans';
+import { canNote, dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../src/lib/plans';
 
 test('a date and time are read in the phone\'s own time, and back', () => {
   const at = whenOf('10/12/2026', '18:30')!; assert.equal(at, new Date(2026, 11, 10, 18, 30).getTime()); assert.equal(dateText(new Date(at)), '10/12/2026'); assert.equal(timeText(new Date(at)), '18:30'); assert.equal(whenOf('1-2-2027', '9.05'), new Date(2027, 1, 1, 9, 5).getTime());
@@ -22,3 +22,9 @@ test('a tapped reminder opens its own list', async () => {
   const { routeFor } = await import('../src/lib/pushOpen'); assert.deepEqual(['Notes', 'Planner', 'Chat'].map(routeFor), ['MyPlans', 'MyPlans', 'Chat']);
 });
 test('the notices list and push taps read the same table', () => assert.match(readFileSync('src/components/ModuleSwitch.tsx', 'utf8'), /import \{ ROUTE_ALIAS \} from '\.\.\/lib\/pushOpen'/));
+test('only a plain message from an open chat can be saved to the notes', () => {
+  const m = { kind: 'text', text: 'hi' }, c = { id: 'c1' }, v = { on: false, ready: false, ids: [] as string[] }; assert.ok(canNote(m, c, v)); assert.ok(canNote(m, c, { on: true, ready: true, ids: ['c2'] }));
+  for (const x of [{ enc: {} }, { plain: 'hi' }, { deleted: true }, { pending: true }, { expiresAt: 5 }, { kind: 'file' }, { text: ' ' }]) assert.ok(!canNote({ ...m, ...x }, c, v), JSON.stringify(x));
+  for (const x of [{ locked: true }, { fadeSec: 60 }, { e2ee: true }, { privacy: { inForce: true } }]) assert.ok(!canNote(m, { ...c, ...x }, v), JSON.stringify(x));
+  assert.ok(!canNote(m, c, { on: true, ready: true, ids: ['c1'] })); assert.ok(!canNote(m, c, { on: true, ready: false, ids: [] }));
+});
