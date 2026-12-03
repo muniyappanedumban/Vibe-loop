@@ -12,7 +12,7 @@ def seen_on(monkeypatch):
     from app import config
     from app.cache import cache
     from app.config_resolver import BASE
-    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "boostSeen", True); cache.clear()
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "boostSeen", True); monkeypatch.setitem(BASE["features"], "adsManager", True); cache.clear()
 
 @pytest.fixture()
 def b(client, admin, riya, dated):

@@ -94,7 +94,7 @@ def live(db: Session, kind: str, ids: list[str], now: int | None = None) -> dict
     if not ids: return {}
     from .leaving import no_sale, wallet_owner
     now = now or M.now_ms(); s = settings(db); out = {}
-    for b in db.scalars(select(SparkBoost).where(SparkBoost.target_kind == kind, SparkBoost.target_id.in_(ids), SparkBoost.status == "active")):
+    for b in db.scalars(select(SparkBoost).where(SparkBoost.target_kind == kind, SparkBoost.target_id.in_(ids), SparkBoost.status == "active").order_by(SparkBoost.id)):      # two on one target: always the same one
         if not b.starts_at <= now < b.ends_at: continue
         if no_sale(db, b.author_id): continue
         if b.kind == "paid" and no_sale(db, wallet_owner(db, b.advertiser_id)): continue      # a member boosts from the business's wallet: its owner is asked too

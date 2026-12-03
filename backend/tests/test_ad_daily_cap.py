@@ -6,6 +6,7 @@ from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_adworks import business, campaign, fake_provider, fund, on, post  # noqa: F401  (fake_provider is autouse: no real Razorpay call)
 PRICE = 40
+pytestmark = pytest.mark.usefixtures("dated")      # who advertises and who sees ads here is a known adult; the seed has no birth dates
 
 @pytest.fixture()
 def camp(client, admin, riya):
@@ -53,8 +54,8 @@ def test_the_budget_still_ends_it(client, camp):
 def test_a_token_dearer_than_what_is_left(client, camp, price, limit, cost): cap(camp, limit); assert show(client, camp, v(client)[0], price)["cost"] == cost and books(camp) == (cost,) * 3
 @pytest.mark.parametrize("when,costs", [("before", [40, None]), ("after", [40, 40])])
 def test_midnight_between_the_slot_and_the_charge(client, camp, monkeypatch, when, costs):
-    """The day of the CHARGE counts: yesterday's full cap doesn't stop a token given out just before midnight."""
-    cap(camp, 40); real, night = M.now_ms, (M.now_ms() // 86_400_000 + 1) * 86_400_000; clock = [night - 2000]
+    """Midnight in India. The day of the CHARGE counts: yesterday's full cap doesn't stop a token given out just before midnight."""
+    cap(camp, 40); real, night = M.now_ms, ((M.now_ms() + 19_800_000) // 86_400_000 + 1) * 86_400_000 - 19_800_000; clock = [night - 2000]
     monkeypatch.setattr(M, "now_ms", lambda: clock[0]); vs = v(client)
     with SessionLocal() as db: db.get(A.Campaign, camp).end_at = night + 86_400_000; db.commit()
     tok = lambda x: AU.seal(camp, x[0], "cpm", PRICE, night - 2000)  # noqa: E731

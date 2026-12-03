@@ -97,7 +97,7 @@ def test_the_report_counts_a_retried_device_once(client, admin, sent, ok):
     out, cid = failed_once(client, admin, sent)
     if not ok: sent[1].add(TOK[1])
     again(); d = client.get(f"/admin/campaigns/{cid}/delivery", headers=admin).json()["push"]
-    assert (d["accepted"], d["failed"], d["skipped"]) == ((2, 0, 0) if ok else (1, 1, 0))
+    assert (d["accepted"], d["failed"], set(d["skipReasons"])) == ((2, 0, {"no_device"}) if ok else (1, 1, {"no_device"}))      # everybody else has no phone
 
 def test_another_push_at_the_same_time_doesnt_make_a_failed_retry_look_sent(client, admin, sent, monkeypatch):
     out, _ = failed_once(client, admin, sent); sent[1].add(TOK[1]); real = push.httpx.post
@@ -112,7 +112,7 @@ def letters():
 def put(did, **ch):
     with SessionLocal() as db: d = db.get(DL.DeadLetter, did); d.payload = {k: v for k, v in {**d.payload, **ch}.items() if v is not None}; db.commit()
 def rows():
-    with SessionLocal() as db: return [(r.id, r.status, r.error) for r in db.query(M.PushSend).filter(M.PushSend.kind.like("c:%")).order_by(M.PushSend.id)]
+    with SessionLocal() as db: return [(r.id, r.status, r.error) for r in db.query(M.PushSend).filter(M.PushSend.kind.like("c:%"), M.PushSend.provider != "-").order_by(M.PushSend.id)]
 
 def test_an_old_campaign_letter_without_a_device_goes_to_nobody(client, admin, sent):
     out, _ = failed_once(client, admin, sent); put(letters()[0][0], tokenKey=None); again(); assert out == []

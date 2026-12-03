@@ -34,9 +34,9 @@ def test_the_choice_is_saved_and_a_comment_is_held(client, riya, monkeypatch):
     assert client.put("/social-prefs", headers=riya, json={"privacy": {"guardStrangers": True}}).json()["privacy"]["guardStrangers"] is True
     with SessionLocal() as db:
         db.merge(M.Post(id="cf_p", author_id="usr_riya", kind="thought", text="hello", audience="public"))
-        for i in ("u9",):
+        for i in ("u4",):
             if (e := db.get(M.Edge, (i, "follow", "usr_riya"))): db.delete(e)
-        for x, y in (("u9", "usr_riya"), ("usr_riya", "u9")):
+        for x, y in (("u4", "usr_riya"), ("usr_riya", "u4")):
             if (f := db.get(M.Friend, (x, y))): db.delete(f)
         db.commit()
-    r = client.post("/posts/cf_p/comments", headers=hdr(client, "u9"), json={"text": "nice"}); assert r.status_code == 200 and r.json()["held"] is True, r.text
+    r = client.post("/posts/cf_p/comments", headers=hdr(client, "u4"), json={"text": "nice"}); assert r.status_code == 200 and r.json()["held"] is True, r.text
