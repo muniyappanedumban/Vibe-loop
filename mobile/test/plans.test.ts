@@ -28,3 +28,4 @@ test('only a plain message from an open chat can be saved to the notes', () => {
   for (const x of [{ locked: true }, { fadeSec: 60 }, { e2ee: true }, { privacy: { inForce: true } }]) assert.ok(!canNote(m, { ...c, ...x }, v), JSON.stringify(x));
   assert.ok(!canNote(m, c, { on: true, ready: true, ids: ['c1'] })); assert.ok(!canNote(m, c, { on: true, ready: false, ids: [] }));
 });
+test('cards and stickers are codes, not words: they are not offered', () => assert.match(readFileSync('src/chat/screens/Chats.tsx', 'utf8'), /canNote\(sel, c, vaultNow\(\)\) && !parseToken\(sel\.text\) && !parseSticker\(sel\.text\) && !parseCustom\(sel\.text\)/));
