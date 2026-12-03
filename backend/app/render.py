@@ -199,7 +199,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     def go(cmd): db.commit(); return run(cmd)      # nothing is held while ffmpeg works: the database ends a transaction that idles for a minute
     try:
         if duet:
-            other_path = path_of(duet.get("other") or "")
+            db.commit(); other_path = path_of(duet.get("other") or "")
             if not other_path: raise RuntimeError("The original video of this duet is missing")
             go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else:

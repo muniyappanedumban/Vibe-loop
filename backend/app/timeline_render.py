@@ -182,7 +182,7 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         """Only a file this author may publish goes into a public video (never another person's chat or Hush media); its temp copy is released."""
         mf = db.get(M.MediaFile, (url or "").split("/")[-1].split(".")[0])
         if not mf or may_publish(db, mf, p.author_id): return None
-        x = path_of(url)
+        db.commit(); x = path_of(url)      # with S3 the file is fetched first: nothing is held meanwhile
         if x: held.append(x)
         return x
     cuts = cuts_of(doc)
