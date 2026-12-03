@@ -1,0 +1,47 @@
+# Deploy check: would a deploy build? Checks the server setup files and builds every image. Nothing is pushed, started or deployed, and no secret is used.
+name: Deploy check
+
+on:
+  push:
+    branches: [main, develop, Krishna35250]
+    paths: ["deploy/**", "landing/**", "admin/package*.json", "backend/requirements*", "backend/alembic.ini", ".github/workflows/deploy-check.yml"]
+  pull_request:
+    paths: ["deploy/**", "landing/**", "admin/package*.json", "backend/requirements*", "backend/alembic.ini", ".github/workflows/deploy-check.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Server setup files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Staging and production setup are valid
+        run: |
+          for s in staging production; do
+            f="deploy/$s/docker-compose.yml"
+            grep -ohE '\$\{[A-Z0-9_]+' "$f" | sort -u | sed 's/^..//; s/$/=placeholder/' > "$RUNNER_TEMP/$s.env"   # every setting gets a dummy value
+            docker compose -f "$f" --env-file "$RUNNER_TEMP/$s.env" config --quiet && echo "$s: valid"
+          done
+
+  images:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: api, file: deploy/Dockerfile, context: . }
+          - { name: admin, file: deploy/staging/Dockerfile.admin, context: . }
+          - { name: website, file: landing/Dockerfile, context: landing }
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f "${{ matrix.file }}" -t "check-${{ matrix.name }}" "${{ matrix.context }}"
