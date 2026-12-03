@@ -238,12 +238,17 @@ def test_a_refused_check_is_refunded_once(client, admin, riya, staff):
     on(client, admin); _, d = _add_doc(client, riya)
     k = client.post("/me/trust/checks", headers=riya, json={"kind": "maker", "docs": [d], "consent": True, "noticeVersion": notice(client)}).json()["id"]
     with SessionLocal() as db:
-        db.add(M.Order(id="tr_o", user_id="usr_riya", kind="service", ref_id="x", provider="razorpay", amount=4900, status="paid")); db.flush()
-        db.add(OrderLine(order_id="tr_o", code="trust.seal_check.maker", name="c", unit_price=4900, qty=1, amount=4900, status="paid")); db.get(TrustCheck, k).order_id = "tr_o"; db.commit()
+        db.add(M.Order(id="tr_o", user_id="usr_riya", kind="service", ref_id="x", provider="razorpay", amount=14800, status="paid")); db.flush()
+        db.add(OrderLine(order_id="tr_o", code="trust.seal_check.maker", name="c", unit_price=4900, qty=1, amount=4900, status="paid"))
+        db.add(OrderLine(order_id="tr_o", code="trust.realmark.spark.1m.both", name="plan", unit_price=9900, qty=1, amount=9900, status="paid")); db.get(TrustCheck, k).order_id = "tr_o"; db.commit()
     assert client.post(f"/admin/trust/checks/{k}/decide", headers=staff, json={"action": "refuse", "reason": "The name differs", "seen": 1}).status_code == 200
     with SessionLocal() as db:
         T._refund_check(db, db.get(TrustCheck, k), "again"); db.commit()
         assert [(r.amount, r.status) for r in db.scalars(select(Refund).where(Refund.order_id == "tr_o"))] == [(4900, "requested")]
+        db.get(TrustCheck, k).order_id = "tr_o2"; db.add(M.Order(id="tr_o2", user_id="usr_riya", kind="service", ref_id="x", provider="razorpay", amount=4900, status="paid")); db.flush()
+        db.add(OrderLine(order_id="tr_o2", code="trust.seal_check.maker", name="c", unit_price=4900, qty=1, amount=4900, status="paid")); db.add(Refund(order_id="tr_o2", amount=4000, reason="finance", requested_by="f")); db.flush()
+        T._refund_check(db, db.get(TrustCheck, k), "refused"); db.commit()
+        assert sorted(r.amount for r in db.scalars(select(Refund).where(Refund.order_id == "tr_o2"))) == [900, 4000]      # only what is left
 
 def test_an_approved_retention_change_keeps_rules_changed_meanwhile(client, admin, staff):
     on(client, admin)
