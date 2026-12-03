@@ -5,6 +5,7 @@ from app.routes_company_enquiry import prune, KEEP_MS, NS
 from tests.conftest import login
 from tests.test_hiring import verified_employer
 import pytest
+from tests.test_v5 import set_features
 pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 E = {"subject": "Bulk order", "message": "We'd like 200 units next month.", "topic": "sales"}
@@ -46,3 +47,5 @@ def test_who_may_ask_and_who_is_shown(client, admin, riya):
     assert client.get("/companies", headers=u1).json()["total"] == 1 and len(client.get("/org/enquiries", headers=riya).json()["items"]) == 1
     with SessionLocal() as db: db.get(M.User, "u1").suspended = True; db.commit()
     assert client.get("/org/enquiries", headers=riya).json()["items"] == []
+    set_features(client, admin, businessPages=False); h = login(client, "u4@demo.vibeloop.app")      # staff can close it
+    assert [client.get(p, headers=h).status_code for p in ("/companies", f"/companies/{oid}")] == [404, 404] and ask(h) == 404

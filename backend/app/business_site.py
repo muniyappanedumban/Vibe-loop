@@ -19,6 +19,7 @@ from .routes_trust import assert_not_restricted
 from .security import audit, current_user
 
 BASE["features"].setdefault("publicSite.business", False); META["publicSite.business"] = ("business", "vibeloop2", "normal", [])
+BASE["features"].setdefault("businessPages", True); META["businessPages"] = ("business", "vibeloop2", "normal", [])      # ON: the released app has it. Companies, their pages and enquiries
 router = APIRouter(tags=["business"])
 GST = {code: gst for code, _, _, gst in STATES}; STATE = {gst: code for code, gst in GST.items()}
 UPD, ENQ, KEEP = "biz_update", "org_enquiry", 90 * 86_400_000      # routes_business_buzz, routes_company_enquiry
@@ -32,9 +33,13 @@ def businesses(uid: str):
     return (select(A.Advertiser, GSTIN).join(ORG, and_(ORG.ns == "org", ORG.key == A.Advertiser.id)).join(M.User, M.User.id == A.Advertiser.owner_id)
             .where(ORG.value[("verification", "status")].as_string() == "verified", A.Advertiser.status.not_in(("suspended", "rejected")), M.User.suspended == False, away_sql(A.Advertiser.owner_id, uid)))  # noqa: E712
 
+def need_pages(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    if not feature(db, u, "businessPages"): raise HTTPException(404, "Not available")
+
 def one(db: Session, u: M.User, oid: str) -> A.Advertiser:
     """This business, if this person may see it: 404 otherwise, also across a block and while its owner is leaving."""
-    r = db.execute(businesses(u.id).where(A.Advertiser.id == oid)).first()
+    need_pages(db, u); r = db.execute(businesses(u.id).where(A.Advertiser.id == oid)).first()
     if not r: raise HTTPException(404, "Company not found")
     return r[0]
 

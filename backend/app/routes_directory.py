@@ -23,9 +23,9 @@ def org_state(legal: dict) -> str | None:
 def directory(state: str | None = None, category: str | None = None, q: str = Query("", max_length=80),
               limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import models_ads as A, models_hiring as H
-    from .business_site import GST, GSTIN, businesses
+    from .business_site import GST, GSTIN, businesses, need_pages
     from .routes_hiring import state_code
-    st = state_code(state) if state else None
+    need_pages(db, u); st = state_code(state) if state else None
     s = businesses(u.id)      # verified, not stopped, the owner is there and no block between us
     if category: s = s.where(A.Advertiser.category == category)
     if q.strip(): s = s.where(func.lower(A.Advertiser.business_name).contains(q.strip().lower(), autoescape=True))

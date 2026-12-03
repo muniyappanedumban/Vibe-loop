@@ -14,6 +14,7 @@ import { SkeletonCard } from '../../lib/motion';
 import { call } from '../../lib/api';
 import { uploadMedia } from '../../lib/uploads';
 import { CompanyUpdates } from '../BusinessBuzz';
+import { useFeature } from '../../lib/config';
 
 const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -32,7 +33,7 @@ async function pickEvidence(): Promise<string | null> {
 
 /** EM-17-098 professional dashboard */
 export function ProHome({ navigation }: any) {
-  const { data: h, err, load } = useLoad<any>('/pro/home');
+  const { data: h, err, load } = useLoad<any>('/pro/home'); const companies = useFeature('businessPages');
   if (err || !h) return <Screen><Header title="Vibe Work" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const s = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   return <Screen>
@@ -45,7 +46,7 @@ export function ProHome({ navigation }: any) {
       <Row icon="user" title="Meetings" sub={`${h.meetings.upcoming} upcoming · ${h.meetings.awaitingMyAnswer} need your answer`} onPress={() => navigation.navigate('MyMeetings')} />
       <Row icon="user" title="Find jobs" sub="All jobs, or near you" onPress={() => navigation.navigate('Jobs')} />
       <Row icon="user" title="Jobs near me" onPress={() => navigation.navigate('LocalJobs')} />
-      <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} />
+      {companies ? <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} /> : null}
       {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={s(h.hiring.employer.jobs, 'job')} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
       <Row icon="user" title="Business account" sub={h.organisation.orgId ? (h.organisation.verified ? 'Verified organisation' : 'Organisation workspace') : 'Register your business'} onPress={() => navigation.navigate(h.organisation.orgId ? 'OrgEnquiries' : 'BusinessRegister')} />
