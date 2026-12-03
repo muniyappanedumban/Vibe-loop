@@ -186,8 +186,8 @@ def challenge_json(db: Session, c: Challenge, me: M.User, entries: bool = False)
     out = {"id": c.id, "title": c.title, "rules": c.rules, "endsAt": c.ends_at, "at": c.at, "ended": ended, "entries": n}
     if entries:
         rows = db.scalars(select(ChallengeEntry).where(ChallengeEntry.challenge_id == c.id).order_by(ChallengeEntry.at.desc())).all()
-        from ..leaving import Away as blocked_ids   # asked about the people in hand
-        blocked = blocked_ids(db, me)
+        from ..follow_only import Personal      # as the Photo Prompt's entries
+        blocked = Personal(db, me)
         ej = [entry_json(db, e, me) for e in rows if e.user_id not in blocked]
         out["list"] = ej; out["mine"] = next((e for e in ej if e["mine"]), None)
         out["winners"] = sorted(ej, key=lambda e: (-e["votes"], e["at"]))[:3] if ended else []
@@ -231,7 +231,8 @@ def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db:
 def challenge_vote(eid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges")
     e = db.get(ChallengeEntry, eid)
-    if not e or gone_for(u, db.get(M.User, e.user_id)): raise HTTPException(404, "Entry not found")
+    from ..follow_only import personal_hidden
+    if not e or gone_for(u, db.get(M.User, e.user_id)) or personal_hidden(db, u.id, e.user_id): raise HTTPException(404, "Entry not found")
     if e.user_id == u.id: raise HTTPException(400, "You can't upvote your own entry")
     if get_challenge(db, e.challenge_id).ends_at <= now_ms(): raise HTTPException(409, "Voting has closed")
     v = list(e.votes or [])

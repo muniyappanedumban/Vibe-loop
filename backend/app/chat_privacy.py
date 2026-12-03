@@ -87,8 +87,15 @@ def sweep(db: Session, now: int | None = None, batch: int = 2000) -> int:
     """Removes messages past their time, skipping chats under a hold. Called hourly (purge loop)."""
     now = now or M.now_ms()
     held = select(M.KV.key).where(M.KV.ns == HOLD_NS)
-    ids = db.scalars(select(M.ChatMsg.id).where(M.ChatMsg.expires_at.is_not(None), M.ChatMsg.expires_at < now, M.ChatMsg.conv_id.not_in(held)).limit(batch)).all()
-    if ids: db.execute(delete(M.ChatMsg).where(M.ChatMsg.id.in_(ids)))
+    rows = db.execute(select(M.ChatMsg.id, M.ChatMsg.conv_id, M.ChatMsg.attachment).where(M.ChatMsg.expires_at.is_not(None), M.ChatMsg.expires_at < now, M.ChatMsg.conv_id.not_in(held)).limit(batch)).all()
+    ids = [i for i, _, _ in rows]
+    if ids:
+        db.execute(delete(M.ChatMsg).where(M.ChatMsg.id.in_(ids)))
+        from .taken_back import take_back
+        files: dict = {}
+        for _, c, a in rows:
+            if a: files.setdefault(c, []).append(a)
+        for c, atts in files.items(): take_back(db, c, atts)      # what was sent in them fades too
     db.commit()
     return len(ids)
 
