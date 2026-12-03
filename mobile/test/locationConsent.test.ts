@@ -19,7 +19,7 @@ test('nothing is sent without a yes; approximate is about 1 km; precise needs bo
   assert.deepEqual(pointFor('precise', 12.12345, 78.16789, 8, false), { lat: 12.12, lng: 78.17, accuracyM: 1000 });
   assert.equal(pointFor('approx', NaN, 1, 1, true), null); assert.equal(pointFor('approx', 91, 1, 1, true), null);
 });
-test('the notice says it is for ads, how exact, how to turn it off, and never in Hush; Precise only where it is open', () => { for (const w of [/ads and offers near you/, /about 1 km/, /turn it off any time in Settings/, /never use it in Hush/]) for (const p of [true, false]) assert.match(locationNotice(p), w); assert.match(locationNotice(true), /exact spot/); assert.doesNotMatch(locationNotice(false), /[Pp]recise|exact/); });
+test('the notice says it is for ads, how exact, how to turn it off, and never in Hush; Precise only where it is open', () => { for (const w of [/ads and offers near you/, /about 1 km/, /turn it off any time in Settings/, /never use it in Hush/]) for (const p of [true, false]) assert.match(locationNotice(p), w); assert.match(locationNotice(true), /exact spot/); assert.doesNotMatch(locationNotice(true), /places/); /* the server uses it for ads only (vibeloop5) */ assert.doesNotMatch(locationNotice(false), /[Pp]recise|exact/); });
 test('the host is strictly gated, asks with our words before the phone, and sends only after a yes', () => {
   const s = readFileSync(new URL('../src/components/LocationConsentHost.tsx', import.meta.url), 'utf8');
   assert.match(s, /location_consent === true/); assert.match(s, /locationNotice\(precise\)/);
