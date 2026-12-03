@@ -34,7 +34,7 @@ from .ratelimit import ip_limit as _ip_limit   # security O3
 router = APIRouter()
 DAY = 86_400_000
 CLICK_WINDOW, VIEW_WINDOW = 7 * DAY, 1 * DAY
-EVENTS = ("purchase", "signup", "lead", "add_to_cart", "app_install", "first_open", "subscribe", "custom")   # first_open: R114 port (#178)
+EVENTS = ("purchase", "signup", "lead", "add_to_cart", "app_install", "first_open", "download", "subscribe", "custom")   # first_open: R114 port (#178)
 K_MIN = 20
 GIF = bytes.fromhex("47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b")
 
@@ -146,6 +146,8 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
         with db.begin_nested(): db.add(cv); db.flush()
     except IntegrityError:
         return {"eventId": eid, "status": "duplicate"}
+    if cid and ev["event"] in ("app_install", "download"):
+        from .ad_outcomes import bill, EVENT_KIND; bill(db, db.get(A.Campaign, cid), EVENT_KIND[ev["event"]], cv.id)   # R135 §8
     return {"eventId": eid, "status": "accepted", "attribution": how, "campaignId": cid}
 
 

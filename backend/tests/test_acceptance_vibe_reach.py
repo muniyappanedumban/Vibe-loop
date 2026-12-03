@@ -133,18 +133,20 @@ def test_a10_lead_form_without_install(client, admin, riya, dated):
 
 
 # ---------- A11 a store click is not an install ----------
-def test_a11_store_click_is_not_install(client, admin, riya):
+def test_a11_store_click_is_not_install(client, admin, riya, monkeypatch):
+    from app import ads_auction; monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)   # trackable() needs all three: admin on, known adult, opted in
     RM = need("routes_ad_measure"); need("app_installs")
     PLAY = "https://play.google.com/store/apps/details?id=com.chai.app"
     c = live(client, admin, riya, objective="app_installs", creative={"androidUrl": PLAY, "iosUrl": "https://apps.apple.com/in/app/chai/id1"})
-    v = login(client, "u4@demo.vibeloop.app"); ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+    v = login(client, "u4@demo.vibeloop.app"); assert client.put("/me/ad-preferences", json={"personalized": True}, headers=v).status_code == 200   # only who opted in gets a click id
+    ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
     client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": ad["token"]}, headers=v)
     s = client.get(f"/ads/campaigns/{c['id']}/store?platform=android", headers=v).json()
     assert "not guaranteed" in s["label"]
     rep = client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()["appInstalls"]
     assert rep["storeVisits"] == 1 and rep["installs"] == 0 and rep["firstOpens"] == 0                   # visit counted, no install claimed
     k = client.post("/business/measure/keys", headers=riya).json()["apiKey"]
-    clid = unquote(s["url"].split("referrer=")[1]).split("vlclid=")[1]; _, _, at = RM.parse_click(clid)
+    clid = unquote(s["url"].split("referrer=")[1]).split("vlclid=")[1]; _, _, at = RM.parse_click(clid, c["advertiserId"])
     r = client.post("/measure/conversions", headers={"X-VL-Key": k}, json={"events": [{"event": "app_install", "eventId": "a11", "vlclid": clid, "at": at + 60_000}]}).json()
     assert r["results"][0]["status"] == "accepted"                                                      # only a reported install counts
     assert client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()["appInstalls"]["installs"] == 1

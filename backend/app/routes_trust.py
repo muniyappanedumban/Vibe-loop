@@ -126,6 +126,7 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
 # "Deleted account"). Every other table with a foreign key to users is purged automatically — a new table is erased
 # by default unless it is added here with a reason. (R-ENT-10, vlq #126)
 PURGE_KEEP = {
+    "trust_consents": "R123: pseudonymised by trust.erase (user_id/doc_id NULL; random subject_ref, check id, notice version, times) and kept until keep_until as proof of consent",
     "posts": "hidden + detached above (others' comments/reactions point at them)",
     "media_files": "files deleted from disk above; row kept as 'blocked' so links 404",
     "orders": "money record (tax/accounting law)", "txns": "money record", "payouts": "money record",
@@ -180,6 +181,7 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     from . import erase_extra
     from .safe_arrival import forget_first
     left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
+    if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
     for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
@@ -270,6 +272,8 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             m = purge_moods(db)
             if m: log.info("purged %d expired Moods", m)
         except Exception: log.exception("purge loop failed"); db.rollback()
+        try: from .trust import sweep_all; sweep_all(db)      # R123: ID pictures, unused uploads, old consents, ended seals. On its own: never skipped because something above failed
+        except Exception: log.exception("the Trust & Seals clean-up failed"); db.rollback()
         try: from .push import sweep_caps; sweep_caps(db)
         except Exception: log.exception("the sweep of phones' channels failed"); db.rollback()
         finally: db.close()

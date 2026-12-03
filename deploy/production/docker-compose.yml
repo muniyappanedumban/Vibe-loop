@@ -16,6 +16,7 @@ x-api-env: &api-env
   OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
   MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
   AI_HASH_KEY: ${AI_HASH_KEY:?set AI_HASH_KEY}   # >=32 chars, distinct from every other secret; prod refuses to start otherwise
+  TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
   PII_INDEX_KEY: ${PII_INDEX_KEY:?set PII_INDEX_KEY}   # R113 email/phone blind index: >=32 chars, distinct, set once, never rotated
   CORS_ORIGINS: https://${ADMIN_HOST}
   PUBLIC_API_URL: https://${API_HOST}
@@ -71,7 +72,7 @@ services:
       WORKER_MODE: "off"                # background jobs run only in the worker service
       WEB_CONCURRENCY: "2"              # t3.small (2 GB) also runs the worker
     command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]
-    volumes: ["media:/var/lib/vibeloop/media"]
+    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media"]
     depends_on: { redis: { condition: service_healthy } }
     restart: unless-stopped
 
@@ -80,7 +81,7 @@ services:
     build: { context: ../.., dockerfile: deploy/Dockerfile }
     environment: { <<: *api-env }
     command: ["python", "-m", "app.worker"]
-    volumes: ["media:/var/lib/vibeloop/media"]
+    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media"]
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped
 
@@ -114,4 +115,4 @@ services:
     healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
-volumes: { caddy-data: {}, media: {}, web-data: {} }   # media: the volume the live version uses already
+volumes: { caddy-data: {}, media: {}, web-data: {}, trust-data: {} }   # media: the volume the live version uses already

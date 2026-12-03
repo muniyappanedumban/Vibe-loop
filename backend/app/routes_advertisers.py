@@ -34,6 +34,8 @@ router.include_router(ZN.router)
 router.include_router(CRV.router)
 router.include_router(BILL.router)
 router.include_router(MEAS.router)
+from . import ad_outcomes as _AO  # noqa: E402  R135 §8 pay per lead / install / download
+router.include_router(_AO.router)
 from . import app_installs as _AI  # noqa: E402  R114 port (#178): app-install campaigns, store links, install funnel
 router.include_router(_AI.router)
 from . import campaign_wizard as WZ  # noqa: E402  R114 port (560fa98e2): templates, audiences, creative library, versions, appeals
@@ -68,7 +70,7 @@ def _stored_policy(db: Session) -> dict:
 # ads policy value is then only a fallback. Lines are seeded OFF, so nothing changes until finance publishes them with a
 # second person (price_book publish). Placeholders stay admin-editable in the price book; the owner sets the real figures.
 PRICE_BOOK_KEYS = {"cpmRate": "ads.cpm_per_1000_valid_impressions", "minBudget": "ads.minimum_campaign_budget"}
-BID_MIN_CODES = {"cpc": "ads.cpc_per_valid_click", "cpv": "ads.cpv_per_qualified_view"}
+BID_MIN_CODES = {"cpc": "ads.cpc_per_valid_click", "cpv": "ads.cpv_per_qualified_view", "cpl": "ads.bid_min.cpl", "cpi": "ads.bid_min.cpi", "cpd": "ads.bid_min.cpd"}
 
 def _live_price(db: Session, code: str) -> int | None:
     from . import price_book as PB
@@ -132,7 +134,29 @@ def advertiser_type(db: Session, a: A.Advertiser) -> str:
 def adv_json(a: A.Advertiser, db: Session) -> dict:
     return {"id": a.id, "advertiserType": advertiser_type(db, a), "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
             "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
-            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at}
+            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at, **_trust_fields(db, a)}
+
+ADV_KINDS = ("individual", "business", "agency", "org", "political", "regulated")   # R132 (vibeloop3 web); advertiserType stays R26's derived normal/professional
+
+def _trust_fields(db: Session, a: A.Advertiser) -> dict:
+    """R132: trustedBusiness = an approved Trustcheck (trusted_business) on the owner while trust is ON; advertiserKind as the business chose."""
+    from .realtime import feature
+    k = db.get(M.KV, ("adv_kind", a.id)); kind = (k.value or {}).get("kind") if k else None
+    slab = None
+    if feature(db, None, "trust"):
+        from .trust_models import TrustCheck
+        slab = db.scalar(select(TrustCheck.slab).where(TrustCheck.user_id == a.owner_id, TrustCheck.kind == "trusted_business", TrustCheck.status == "approved").order_by(TrustCheck.decided_at.desc()).limit(1))
+    return {"trustedBusiness": slab is not None, "trustcheckSlab": slab, "advertiserKind": kind}
+
+class KindIn(BaseModel): kind: Literal[ADV_KINDS]  # type: ignore[valid-type]
+
+@router.put("/business/account/kind")
+def set_kind(b: KindIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u)
+    if b.kind in ("political", "regulated"):
+        from .trust import require; require(db, u, "ads_manager", "regulated_ad")   # a no-op until the admin makes it Needed
+    db.merge(M.KV(ns="adv_kind", key=a.id, value={"kind": b.kind})); audit(db, u.handle, "advertiser.kind", f"{a.id} {b.kind}"); db.commit()
+    return adv_json(a, db)
 
 def cmp_json(c: A.Campaign) -> dict:
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
@@ -377,6 +401,8 @@ def report(db: Session, c: A.Campaign) -> dict:
         x["spend"] += int(cost)
     refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
     extra = {"appInstalls": _AI.funnel(db, c)} if c.objective == "app_installs" else {}
+    from . import ad_outcomes as AO
+    if AO.on(db): extra["outcomes"] = AO.outcomes(db, c.id)
     return {**cmp_json(c), **CR.extended(db, c), **extra, "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
             "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
@@ -521,7 +547,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     bid = AU.bid_of(db, c)
     billing = tok["t"]
     cost = 0
-    if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}[billing]:
+    if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}.get(billing):   # cpl/cpi/cpd: billed per outcome only
         cost = tok["p"]
         if c.daily_cap:   # ONE LIST 1479: the daily cap is checked again when the event is charged, not only when the slot was served
             spent_today = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == day(now))) or 0
@@ -548,7 +574,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     return {"counted": True, "cost": cost, "billing": billing}
 
 class BidIn(BaseModel):
-    bidType: Literal["cpm", "cpc", "cpv"]
+    bidType: Literal["cpm", "cpc", "cpv", "cpl", "cpi", "cpd"]
     maxBid: int = Field(ge=1, le=10_000_000)  # paise: per 1000 impressions (cpm), per click (cpc), per view (cpv)
     freqCapPerDay: int | None = Field(default=None, ge=1, le=50)
     pacing: Literal["even", "asap"] = "even"
@@ -559,6 +585,9 @@ def set_bid(cid: str, b: BidIn, u: M.User = Depends(current_user), db: Session =
     _, c = owned_campaign(db, u, cid)
     if c.status in ("completed", "cancelled", "rejected"): raise HTTPException(409, f"Campaign is {c.status}")
     if c.pricing != "cpm": raise HTTPException(409, "Fixed-price campaigns don't bid")
+    if b.bidType in ("cpl", "cpi", "cpd"):
+        from . import ad_outcomes as AO
+        if not AO.on(db): raise HTTPException(400, "Pay per lead / install / download isn't available")
     floor = AU.settings(policy(db))["floorCpm"]
     if b.bidType == "cpm" and b.maxBid < floor: raise HTTPException(400, f"CPM bid must be at least the floor ₹{floor / 100:g} per 1,000")
     m = bid_minimums(db).get(b.bidType)
@@ -573,7 +602,7 @@ def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     _, c = owned_campaign(db, u, cid); bd = AU.bid_of(db, c); cfg = AU.settings(policy(db)); p_ctr, p_view = AU.rates(db, c.id, cfg)
     return {"campaignId": c.id, "bidType": bd.bid_type, "maxBid": bd.max_bid, "freqCapPerDay": bd.freq_cap_per_day or cfg["defaultFreqCapPerDay"],
             "pacing": bd.pacing, "estimatedCtr": round(p_ctr, 4), "estimatedViewRate": round(p_view, 4), "floorCpm": cfg["floorCpm"],
-            "effectiveCpm": round(AU.ecpm(bd, p_ctr, p_view))}
+            "effectiveCpm": round(AU.ecpm(bd, p_ctr, p_view)), "bidMin": {t: v for t, v in bid_minimums(db).items()}}
 
 
 # ================= staff =================

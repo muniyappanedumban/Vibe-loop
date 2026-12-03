@@ -38,6 +38,10 @@ def current_alerts(db: Session) -> list[dict]:
     out.append({"key": "jobs_stale", "firing": bool(stale), "severity": "high", "title": "Background job stopped",
                 "detail": ", ".join(stale) or "all loops healthy", "runbook": "RELIABILITY_AND_DISASTER_RECOVERY §jobs"})
     out.append(_ledger_alert(db))
+    from .trust import over_view_limit
+    many = over_view_limit(db)
+    out.append({"key": "trust_id_views", "firing": bool(many), "severity": "high", "title": "Many ID documents opened by one staff member",
+                "detail": ", ".join(many) or "none", "runbook": "INCIDENT_RESPONSE §personal-data breach"})
     return out
 
 _LEDGER = {"at": 0.0, "alert": None}

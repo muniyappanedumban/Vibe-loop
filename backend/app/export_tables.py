@@ -137,6 +137,11 @@ OWN = {t: cols.split() for t, cols in {
     "notices": "id user_id kind route read at module",
     "orbit_positions": "owner_id lat lng at",
     "onetap_orders": "id user_id app remote_ref state total_minor currency at updated_at",
+    "trust_docs": "id user_id kind last4 status reason reupload_due valid_until decided_at at",   # R123: masked only, never numbers or files
+    "trust_checks": "id user_id kind slab scope status reason at decided_at",
+    "trust_seals": "user_id type plan months scope from_at until show_glow show_hush status revoked_reason",
+    "trust_seal_orders": "order_id user_id type months refunded at",
+    "trust_consents": "id user_id check_id purpose notice_version granted_at withdrawn_at",
     "orders": "id user_id kind ref_id creator_id amount currency provider provider_ref test_mode status fee note at paid_at",
     "pacts": "id conv_id created_by title due_at at",
     "payouts": "id creator_id amount status at",
@@ -176,7 +181,11 @@ DROP = {t: cols.split() for t, cols in {
     "competition_entries": "members",   # R78: the other team members' ids
     "job_applications": "contact_enc call_link_id",   # encrypted at rest; a call link is a join secret
     "orders": "pay_url",      # a payment page: never given out again in an export (#389)
-    "onetap_orders": "client_key asked_hash text_enc purge_at",   # keys of the connection; the text is shown and can be read in the app (GET /onetap/orders)
+    "onetap_orders": "client_key asked_hash text_enc purge_at",
+    "trust_docs": "number_enc number_bidx fields_enc files_enc files_purge_at version",   # R123: encrypted values, the duplicate index and blob names never leave
+    "trust_checks": "docs order_id provider provider_ref decided_by version",   # decided_by: staff names never go to the person
+    "trust_seals": "check_id",
+    "trust_consents": "subject_ref doc_id keep_until",   # the person→subject_ref link is never exported (vibeloop5)   # keys of the connection; the text is shown and can be read in the app (GET /onetap/orders)
     "b16_recipe_cards": "title ingredients steps minutes servings source_id",   # a shared card can be a copy of someone else's recipe
     "advertisers": "review_note reviewed_by",
     "b10_countdowns": "subscribers",

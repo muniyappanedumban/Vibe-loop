@@ -13,7 +13,7 @@ ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
 # ffmpeg: the render worker (trim/speed, faststart H.264, poster frames) shells out to it
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r -g 10001 app && useradd -r -u 10001 -g app -d /app -s /usr/sbin/nologin app \
- && mkdir -p /var/lib/vibeloop/media && chown -R app:app /var/lib/vibeloop
+ && mkdir -p /var/lib/vibeloop/media /var/lib/vibeloop/trust && chown -R app:app /var/lib/vibeloop
 COPY --from=build /opt/venv /opt/venv
 WORKDIR /app
 COPY --chown=app:app backend/app ./app
