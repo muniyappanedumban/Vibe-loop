@@ -931,7 +931,7 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
-    if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, f"%{q}%"))   # R113: email exact once encrypted
+    if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, a, q, f"%{q}%"))   # R113: email exact once encrypted
     from .staff_security import staff_zones
     if (z := staff_zones(db, a)): s = s.where(M.User.state.in_(z))
     from .staff_security import hide_email
@@ -1129,7 +1129,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
     z = staff_zones(db, a); near = M.User.state.in_(z) if z else M.User.id.is_not(None)      # staff with a state limit: people of those states and what they made, and no audit rows or uploads
     theirs = lambda col: col.in_(select(M.User.id).where(near)) if z else col.is_not(None)      # noqa: E731
     from .staff_security import hide_email, may_see
-    return {"users": hide_email(db, a, [user_admin_json(u) for u in db.scalars(select(M.User).where(near, __import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, like)).limit(20))]),
+    return {"users": hide_email(db, a, [user_admin_json(u) for u in db.scalars(select(M.User).where(near, __import__("app.pii", fromlist=["admin_match"]).admin_match(db, a, q, like)).limit(20))]),
             "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like), theirs(M.Post.author_id)).limit(20))],
             "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like), theirs(M.Loop.owner_id)).limit(20))],
             "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(0 if z or not may_see(db, a, "audit.read") else 20))],

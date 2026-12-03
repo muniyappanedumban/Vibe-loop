@@ -201,6 +201,7 @@ def test_contacts_and_one_persons_money_are_masked_for_who_only_reads(client, ad
     h = login(client, _set("u5", role="analyst"))
     mail = client.get("/admin/users/usr_riya", headers=admin).json()["email"]
     for p in ("/admin/users?q=riya", "/admin/search?q=riya", "/admin/users/usr_riya"): r = client.get(p, headers=h); assert r.status_code == 200 and mail not in r.text, p
+    assert client.get(f"/admin/users?q={mail[:9]}", headers=admin).json() and not [x for x in client.get(f"/admin/users?q={mail[4:9]}", headers=h).json() if mail[4:9] not in (x["handle"] + x["name"]).lower()]      # not letter by letter
     assert mail in client.get("/admin/users?q=riya", headers=admin).text and client.get("/admin/search?q=a", headers=h).json()["audit"] == []
     for p in ("/admin/money/orders", "/admin/payouts", "/admin/advertisers", "/admin/ledger", "/admin/subscriptions"): assert client.get(p, headers=h).status_code == 403, p
     with SessionLocal() as db: db.add(M.Report(reporter_id="u1", target="usr_riya", reason="spam")); db.commit()

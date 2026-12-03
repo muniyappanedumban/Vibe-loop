@@ -281,7 +281,7 @@ def hide_email(db: Session, a: M.User, rows: list[dict]) -> list[dict]:
     return rows if may_see(db, a, *CONTACT) else [{**r, "email": mask_email(r["email"])} for r in rows]
 
 def private_read(db: Session, u: M.User, path: str) -> None:
-    if u.role == "analyst" and PEOPLES_MONEY.fullmatch(path): raise HTTPException(403, "Analysts see totals, not one person's money")
+    if u.role == "analyst" and PEOPLES_MONEY.fullmatch(path) and not break_glass_active(db, u): raise HTTPException(403, "Analysts see totals, not one person's money")
     need = next((n for rx, n in PRIVATE_READS if rx.fullmatch(path)), None)
     if not need: return
     from .perms import user_perms
