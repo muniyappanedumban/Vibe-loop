@@ -1,5 +1,6 @@
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
@@ -326,14 +327,14 @@ export function SparkExtras({ id, to, mine, bottom, onSent, onTyping }: { id: st
   if (mine) return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
       <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers?.length ?? 0}</Text></Pressable>
-      {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Text key={v.user?.id} style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
+      {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
     </View>);
   return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
       {rich ? <BlinkReplyBar id={id} to={to} text={txt} onBusy={b => onTyping?.(b)} onSent={m => { setTxt(''); onSent?.(m); }} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <TextInput onFocus={() => onTyping?.(true)} onBlur={() => onTyping?.(false)} value={txt} onChangeText={setTxt} placeholder={$t("app.chat.screens.Parity.reply_privately", "Reply privately…")} placeholderTextColor="rgba(255,255,255,.7)" style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.7)', color: '#fff', paddingHorizontal: 16, fontWeight: '700' }} accessibilityLabel={$t("app.chat.screens.Parity.reply_to_story", "Reply to story")} />
-      {txt.trim() ? <Pressable accessibilityRole="button" onPress={() => mayGoPlain(dmWith(useChat.getState().convs, to), 'share').then(() => call('POST', `/sparks/${id}/reply`, { text: txt.trim() })).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel={$t("app.chat.screens.Parity.send_reply", "Send reply")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable> : null}
+      {txt.trim() ? <Ev motionKey="glow.reply_bar" kind="pop"><Pressable accessibilityRole="button" onPress={() => mayGoPlain(dmWith(useChat.getState().convs, to), 'share').then(() => call('POST', `/sparks/${id}/reply`, { text: txt.trim() })).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel={$t("app.chat.screens.Parity.send_reply", "Send reply")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable></Ev> : null}
       </View>
     </View>);
 }

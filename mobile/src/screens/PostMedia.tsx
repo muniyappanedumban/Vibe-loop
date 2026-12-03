@@ -1,4 +1,5 @@
 import { isGone } from '../lib/gone';
+import { Ev } from '../lib/motionEvent';
 import { useAi } from '../lib/aiSwitch';
 import { lostAnswer, tookCaptions, type Row as CapRow } from '../lib/captionPoll';
 import { useRemoved } from '../lib/flash';
@@ -55,7 +56,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
       </ScrollView>
       {items.length > 1 ? (<>
         <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
-        <View style={st.dots} pointerEvents="none">{items.map((_, i) => <View key={i} style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} />)}</View>
+        <View style={st.dots} pointerEvents="none">{items.map((_, i) => <Ev key={i} motionKey="glow.carousel_dots" kind="pop" when={i === idx} trigger={idx}><View style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} /></Ev>)}</View>
       </>) : null}
     </View>
   );
