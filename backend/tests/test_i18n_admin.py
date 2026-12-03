@@ -26,6 +26,7 @@ def test_keys_export_import(client, admin):
     assert rows["feed.empty"]["missing"] and rows["feed.empty"]["english"] == "Nothing here yet"
     csv = client.get("/admin/i18n/hi/export.csv", headers=admin)
     assert csv.status_code == 200 and csv.text.startswith("key,english,text") and "feed.empty" in csv.text
+    assert client.post("/admin/i18n/hi/import", json={"csv": csv.text}, headers=admin).json()["changed"] == 0      # the file as it came changes nothing
     bad = client.post("/admin/i18n/hi/import", json={"csv": "key,english,text\nfeed.empty,x,अभी कुछ नहीं\nbad key,x,y\n"}, headers=admin)
     assert bad.status_code == 400 and bad.json()["detail"]["errors"][0]["row"] == 2
     assert {x["key"]: x for x in client.get("/admin/i18n/hi", headers=admin).json()["rows"]}["feed.empty"]["missing"]  # all-or-nothing

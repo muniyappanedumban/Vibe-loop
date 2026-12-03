@@ -64,7 +64,7 @@ def orders_csv(status: str | None = Filters["status"], provider: str | None = Fi
     buf = io.StringIO(); w = csv.writer(buf); cols = ["id", "userId", "creatorId", "kind", "amount", "currency", "provider", "providerRef", "status", "fee", "testMode", "at", "paidAt"]
     w.writerow(cols)
     for o in db.scalars(_q(status, provider, kind, q, frm, to, testMode).order_by(M.Order.at.desc()).limit(50_000)):
-        r = row(o); w.writerow([("'" + v) if isinstance(v, str) and v[:1] in "=+-@" else v for v in (r[c] for c in cols)])
+        r = row(o); w.writerow([("'" + v) if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v for v in (r[c] for c in cols)])
     audit(db, a.handle, "money.orders.export", f"status={status} provider={provider} q={q}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="orders.csv"'})
 
@@ -104,7 +104,7 @@ def plans_csv(by: Literal["plan", "region", "renewal", "cancellation"], frm: int
         rows = [[when(t), u, names.get(p, p), GONE[k], d] for t, u, p, k, d in _events(db, frm, to, tuple(GONE), testMode, SubEvent.at, S.user_id, S.plan_id, SubEvent.kind, SubEvent.detail)]
     if len(rows) > ROWS: raise HTTPException(400, "Too many rows. Choose a shorter time")      # never a file with some missing
     buf = io.StringIO(); w = csv.writer(buf); w.writerow(head)
-    for r in rows: w.writerow([("'" + v) if isinstance(v, str) and v[:1] in "=+-@" and not re.fullmatch(r"-\d+\.\d\d", v) else v for v in r])
+    for r in rows: w.writerow([("'" + v) if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") and not re.fullmatch(r"-\d+\.\d\d", v) else v for v in r])
     audit(db, a.handle, "money.plans.export", f"{by} {when(frm)} to {when(to)}{' test' if testMode else ''}: {len(rows)} rows"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="subscriptions-{by}.csv"'})
 

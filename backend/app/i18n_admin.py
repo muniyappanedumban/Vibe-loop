@@ -170,7 +170,7 @@ def put(lang: str, b: PutIn, a: M.User = Depends(CFG), db: Session = Depends(get
 def export(lang: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     _lang(db, lang); cat = catalogue(db); s = strings_of(db, lang)
     b = io.StringIO(); w = csv.writer(b); w.writerow(["key", "english", "text"])
-    g = lambda x: ("'" + x) if isinstance(x, str) and x[:1] in "=+-@" else x  # noqa: E731
+    g = lambda x: ("'" + x) if isinstance(x, str) and x[:1] in ("=", "+", "-", "@") else x  # noqa: E731
     for k in sorted(set(cat) | set(s)): w.writerow([k, g(cat.get(k, "")), g(s.get(k, ""))])
     audit(db, a.handle, "i18n.export", lang); db.commit()
     return Response(b.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="strings-{lang}.csv"'})
