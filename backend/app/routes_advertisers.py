@@ -336,6 +336,8 @@ def validate_targeting(t: dict, db: Session | None = None) -> dict:
     if prohibited(t.get("category")): raise HTTPException(400, NO_GAMBLING)
     if t.get("category") and norm_cat(t["category"]) not in (*CATEGORIES, "jobs", *RESTRICTED): raise HTTPException(400, "Pick one of the listed ad categories")   # a known one only: a misspelt name can't slip past the rules
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
+    from .routes_onboarding import INTERESTS   # audit A3: the topics people pick from, so never health, religion, caste, politics or anything else that is sensitive
+    if any(str(x).lower() not in {i.lower() for i in INTERESTS} for x in t.get("interests", [])): raise HTTPException(400, f"Pick interests from this list: {', '.join(INTERESTS)}")
     if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
     if db is not None:
         if "radius" in t: t["radius"] = check_radius(db, t["radius"])

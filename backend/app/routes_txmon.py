@@ -32,6 +32,16 @@ def row(o: M.Order) -> dict:
             "providerRef": o.provider_ref, "status": o.status, "fee": o.fee, "testMode": o.test_mode, "sandbox": (o.provider_ref or "").startswith("sbx_"),
             "at": o.at, "paidAt": o.paid_at}
 
+def stages(db: Session, rows: list[M.Order]) -> dict[str, str]:
+    """Audit C-66: the order's status, or what the refunds and disputes say about it. Whether the provider settled it isn't kept per order."""
+    from .models_recon import Refund
+    ids = [o.id for o in rows]
+    if not ids: return {}
+    back = set(db.scalars(select(Refund.order_id).where(Refund.order_id.in_(ids), Refund.status == "processed")))
+    oid = M.KV.value["orderId"].as_string()
+    disputed = set(db.scalars(select(oid).where(M.KV.ns == "disputes", M.KV.value["status"].as_string() == "open", oid.in_(ids))))
+    return {o.id: "disputed" if o.id in disputed else "partly_refunded" if o.status == "paid" and o.id in back else o.status for o in rows}
+
 Filters = dict(status=Query(None, max_length=12), provider=Query(None, max_length=12), kind=Query(None, max_length=12), q=Query(None, max_length=80),
                frm=Query(None, alias="from", ge=0), to=Query(None, ge=0), testMode=Query(None))
 
@@ -42,7 +52,8 @@ def orders(status: str | None = Filters["status"], provider: str | None = Filter
     s = _q(status, provider, kind, q, frm, to, testMode)
     total = db.scalar(select(func.count()).select_from(s.subquery()))
     rows = db.scalars(s.order_by(M.Order.at.desc()).limit(limit).offset(offset)).all()
-    return {"total": total, "orders": [row(o) for o in rows]}
+    st = stages(db, rows)
+    return {"total": total, "orders": [{**row(o), "stage": st[o.id]} for o in rows]}
 
 @router.get("/admin/money/orders.csv")
 def orders_csv(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],
