@@ -27,6 +27,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'],
+  MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
 };
 export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => features?.[k] === true)) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
 /** Tab filter: a nav item shows when enabled; Explore (Drift) is the discover section and follows features.discover. */

@@ -6,6 +6,8 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { ist } from '../lib/locale';
 
 const MODES: Record<string, string> = { onsite: 'On-site', remote: 'Remote', hybrid: 'Hybrid' };
 const TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', internship: 'Internship', freelance: 'Freelance' };
@@ -13,6 +15,7 @@ const STATUS: Record<string, string> = { applied: 'Applied', reviewing: 'Being r
 const inr = (n?: number | null) => n == null ? '' : `₹${n.toLocaleString('en-IN')}`;
 const pay = (j: any) => j.salaryMin || j.salaryMax ? `${inr(j.salaryMin)}${j.salaryMax ? ` – ${inr(j.salaryMax)}` : '+'}` : 'Salary not listed';
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const WHEN = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' } as const;
 
 function JobRow({ j, onPress }: { j: any; onPress: () => void }) {
   return <Card style={{ marginBottom: 8 }} onPress={onPress}>
@@ -110,10 +113,11 @@ export function MyApplications({ navigation }: any) {
 }
 
 /** EM-17-106 interview schedule (and other official meetings) */
-export function MyMeetings() {
+export function MyMeetings({ navigation }: any) {
+  const pages = useConfig(x => (x.cfg.features as any).meetingPages === true); const [host, setHost] = useState(false);
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming'); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); setRows(null); call<any>('GET', `/meetings?when=${tab}`).then(r => setRows(Array.isArray(r) ? r : r.items)).catch(e => setErr(e.message)); };
-  useEffect(load, [tab]);
+  const load = () => { setErr(null); setRows(null); call<any>('GET', `/meetings?when=${tab}`).then(r => { setRows(Array.isArray(r) ? r : r.items); setHost(r.canHost === true); }).catch(e => setErr(e.message)); };
+  useEffect(load, [tab]); useEffect(() => navigation?.addListener?.('focus', () => { if (pages) load(); }), [navigation, pages, tab]);
   const upd = (m: any) => setRows(r => (r ?? []).map(x => x.id === m.id ? m : x));
   const respond = (id: string, response: 'accept' | 'decline') => call<any>('POST', `/meetings/${id}/respond`, { response }).then(upd).catch(e => show(e.message, 'err'));
   const join = (id: string) => call<any>('POST', `/meetings/${id}/join`).then(m => { upd(m); show('Joined — marked as attended'); }).catch(e => show(e.message, 'err'));
@@ -121,15 +125,16 @@ export function MyMeetings() {
     <View style={{ flex: 1 }}><Screen>
       <Header title="Interviews & meetings" />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}><Chip label="Upcoming" active={tab === 'upcoming'} onPress={() => setTab('upcoming')} /><Chip label="Past" active={tab === 'past'} onPress={() => setTab('past')} /></View>
+      {pages && host ? <Btn small title={$t("app.screens.Meetings.new", "New meeting")} icon="plus" onPress={() => navigation.navigate('MeetingNew')} style={{ marginBottom: 8 }} /> : null}
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>Nothing scheduled.</Text> :
-        rows.map(m => <Card key={m.id} style={{ marginBottom: 8 }}>
+        rows.map(m => <Card key={m.id} holds style={{ marginBottom: 8 }} onPress={pages ? () => navigation.navigate('MeetingView', { id: m.id }) : undefined}>
           <Text style={T.h3}>{m.title}</Text>
-          <Text style={T.small}>{when(m.startsAt)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status}</Text>
+          <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status}</Text>
           {m.agenda ? <Text style={[T.small, { marginTop: 4 }]} numberOfLines={3}>{m.agenda}</Text> : null}
           {tab === 'upcoming' && m.status !== 'cancelled' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
             {(m.myRole !== 'host' || m.myResponse === 'pending') && m.myResponse !== 'accepted' ? <Btn small title="Accept" onPress={() => respond(m.id, 'accept')} /> : null}
             {(m.myRole !== 'host' || m.myResponse === 'pending') && m.myResponse !== 'declined' ? <Btn small kind="ghost" title="Decline" onPress={() => respond(m.id, 'decline')} /> : null}
-            {m.myResponse !== 'declined' ? <Btn small kind="ghost" title="Join" onPress={() => join(m.id)} /> : null}
+            {!pages && m.myResponse !== 'declined' ? <Btn small kind="ghost" title="Join" onPress={() => join(m.id)} /> : null}
           </View> : null}
         </Card>)}
     </Screen>{toast}</View>
