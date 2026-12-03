@@ -8,7 +8,7 @@ from .v2common import LENS_KEYS
 
 FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
-REACTIONS = ["heart", "fire", "laugh", "wow", "sad", "clap", "hundred", "sparkle"]
+REACTIONS = ["heart", "fire", "laugh", "touch", "clap", "boom"]   # the app's own six (mobile lib/vibemoji.ts)
 LENSES = sorted(LENS_KEYS)
 # Owner 2 Dec (R52): new looks start OFF; the admin allows each one in "Allowed lenses". Saved admin lists keep what they had.
 NEW_LENSES = {"movie", "zoomin", "softblur", "portraitblur"}
@@ -77,7 +77,7 @@ SETTINGS = [
     _s("limits.storageQuotaProGB", "glow", "Storage per account, verified professionals (GB)", "int", 100, True, min=1, max=10000),
     _s("defaults.glow.lenses", "glow", "Allowed lenses", "multi", LENSES_ON, True, options=LENSES),
     _s("defaults.glow.feedTabs", "glow", "Feed tabs shown", "multi", FEED_TABS, options=FEED_TABS),
-    _s("defaults.glow.reactions", "glow", "Reaction set", "multi", REACTIONS, options=REACTIONS),
+    _s("defaults.glow.reactions", "glow", "Reaction set", "multi", REACTIONS, True, "Quick reactions on Drops and Flicks. The heart is the Like and always stays; likes have their own switch. VibeMoji reactions are not limited.", options=REACTIONS),
     _s("defaults.glow.hashtags", "glow", "Hashtags", "bool", True, True, "Off: tags are dropped from new posts."),
     _s("defaults.glow.mentions", "glow", "@mentions", "bool", True),
     _s("addons.glow.dailySpark", "glow", "Add-on: Daily Spark (one question a day, everyone answers)", "bool", True, True),

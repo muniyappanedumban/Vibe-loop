@@ -707,7 +707,7 @@ def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depen
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
     p.hidden = True; from .loop_battles import forget_post; forget_post(db, p.id); db.commit(); return {"ok": True}
-STD_REACTIONS = ("heart", "fire", "laugh", "touch", "clap", "boom")
+from .user_app import REACTIONS as STD_REACTIONS
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")
 def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):
@@ -717,6 +717,9 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     p = viewable_post(db, pid, u)
     from .interactions import need; need(db, u, "glowLikes", p)   # R44 items 6–7
     ex = db.get(M.PostReaction, (u.id, pid))
+    if key in STD_REACTIONS and key != "heart" and not (ex and ex.key == key):      # taking one back always works
+        from .user_app import setting as _ua
+        if key not in _ua(db, "defaults.glow.reactions", u): raise HTTPException(403, "This reaction is turned off")
     if ex and ex.key == key: db.delete(ex)
     elif ex: ex.key, ex.at = key, M.now_ms()
     else:
