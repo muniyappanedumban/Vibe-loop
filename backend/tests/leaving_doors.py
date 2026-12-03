@@ -189,7 +189,7 @@ KEPT = {
     ],
     "the person themselves: signing in, one's own profile, standing and settings": [
         "GET /me", "GET /me/pro-profile", "GET /me/profile", "GET /me/shield", "GET /me/standing", "PATCH /me/profile", "POST /appeals", "POST /auth/google", "POST /auth/passkey/finish", "POST /me/passkeys", "POST /auth/login",
-        "POST /auth/mfa/verify", "POST /auth/otp/request", "POST /auth/otp/verify", "POST /auth/register", "POST /auth/register/verify", "POST /auth/signup", "POST /collections",
+        "POST /auth/mfa/verify", "POST /auth/otp/verify", "POST /auth/register", "POST /auth/register/verify", "POST /auth/signup", "POST /collections",
         "POST /me/delete", "POST /me/guardian-consent", "POST /me/handle", "POST /me/pro-profile/verify", "POST /me/shield/dismiss", "PUT /me/personas", "PUT /me/pro-profile",
         "PUT /me/r78/details",   # R78: one's own winner details (encrypted; erased with the account: r78prof)
     ],
