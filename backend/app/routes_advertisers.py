@@ -216,7 +216,7 @@ def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     a = my_adv(db, u)
     hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50))
     return {**adv_json(a, db), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": e.note, "at": e.at} for e in hist],
-            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "radius": radius_policy(db)}}   # the web shows radius only when enabled
+            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "goalsOff": policy(db).get("goalsOff") or [], "radius": radius_policy(db)}}   # the web shows radius only when enabled
 
 class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] | None = None
 
@@ -298,6 +298,11 @@ def km_between(a: tuple[float, float], b: tuple[float, float]) -> float:
     h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
     return 6371 * 2 * math.asin(math.sqrt(h))
 
+def goal_on(db: Session, objective: str):
+    """Audit I2: the admin switches each goal off by itself (policy goalsOff). New campaigns only: one that was approved runs on."""
+    if objective in (policy(db).get("goalsOff") or []): raise HTTPException(400, "This goal isn't offered right now. Pick another one")
+
+
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if not b.name.strip():   # R61: the name is optional; named after its start day in IST
         import datetime as _dt; b.name = f"Campaign {_dt.datetime.fromtimestamp(b.startAt / 1000, _dt.timezone(_dt.timedelta(hours=5, minutes=30))):%d %b %Y}"
@@ -306,6 +311,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
+    goal_on(db, b.objective)
     if any(p not in pol["placements"] for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(pol['placements'])}")
     if b.type == "sponsored_post":
         p = db.get(M.Post, b.postId) if b.postId else None
@@ -387,7 +393,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
-        never_gambling(c); c.status = "pending"
+        goal_on(db, c.objective); never_gambling(c); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
         c.status = "paused"
@@ -685,6 +691,10 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
             v = {**radius_policy(db), **v}
             if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
+        elif k == "goalsOff":
+            from . import ads_goals as _AG
+            if not isinstance(v, list) or any(x not in _AG.OBJECTIVES for x in v): raise HTTPException(400, "goalsOff: a list of " + ", ".join(_AG.OBJECTIVES))
+            v = [o for o in _AG.OBJECTIVES if o in v]
         elif k == "packages":               # R90: admin-set packages (ads_goals)
             from . import ads_goals as _AG; v = _AG.check_packages(v)
         elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
