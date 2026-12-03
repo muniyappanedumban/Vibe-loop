@@ -152,7 +152,7 @@ def remove(pid: str, req: Request, u: M.User = Depends(current_user), db: Sessio
     db.merge(M.KV(ns=NS, key=u.id, value={**v, "keys": left}))
     from .routes_security import event
     event(db, u, "passkey_removed", "", client_ip(req)); audit(db, u.handle, "auth.passkey_removed")
-    db.add(M.Notice(user_id=u.id, kind="system", title="A passkey was removed from your account", body="Not you? Change your password and sign out everywhere.", route="Devices"))
+    db.add(M.Notice(user_id=u.id, kind="system", title="A passkey was removed from your account", body="Not you? Sign out everywhere.", route="Devices"))
     db.commit(); return {"ok": True}
 
 # ---------- signing in ----------

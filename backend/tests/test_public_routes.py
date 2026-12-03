@@ -76,7 +76,7 @@ PUBLIC = {
     "POST /auth/device-approve",
     "POST /auth/device-approve/poll",
     "POST /auth/device-code",
-    "POST /auth/google", "POST /auth/passkey/begin", "POST /auth/passkey/finish",
+    "POST /auth/google", "GET /auth/password-reset", "POST /auth/password-reset", "POST /auth/passkey/begin", "POST /auth/passkey/finish",
     "POST /auth/login",
     "POST /auth/mfa/verify",
     "POST /auth/otp/request",
