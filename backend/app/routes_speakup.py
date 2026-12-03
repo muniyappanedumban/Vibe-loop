@@ -187,7 +187,7 @@ def speak_up(b: SpeakUpIn, req: Request, u: M.User = Depends(current_user), db: 
                 if same_report(ex, b, u): return created_json(ex, b)
                 raise HTTPException(409, ID_USED)
             if not left: raise
-    audit(db, u.handle, "speakup.create", f"{t.code} {b.category} {pr} {b.targetType}:{b.targetId or '-'}"); db.commit()
+    audit(db, u.handle, "speakup.create", f"{t.code} {b.category} {pr} {b.targetType}"); db.commit()
     return created_json(t, b)
 
 @router.get("/speakup/grievance-officer")

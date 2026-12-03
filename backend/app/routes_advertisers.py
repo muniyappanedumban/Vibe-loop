@@ -754,7 +754,9 @@ def list_advertisers(status: str | None = None, type: str | None = Query(default
         from .routes_account_mode import NS as ACCT_NS
         pro = select(M.KV.key).where(M.KV.ns == ACCT_NS, M.KV.value["mode"].as_string().in_(("professional", "organisation")))
         q = q.where(A.Advertiser.owner_id.in_(pro) if type == "professional" else A.Advertiser.owner_id.not_in(pro))
-    return [adv_json(x, db) for x in db.scalars(q)]
+    from .staff_security import may_see
+    cut = {} if may_see(db, a, "finance.write", "adreview.write", "users.write") else dict.fromkeys(("email", "phone", "address", "taxId", "representative"))
+    return [{**adv_json(x, db), **cut} for x in db.scalars(q)]
 
 class VerifyIn(BaseModel):
     status: Literal["verified", "rejected", "suspended", "pending"]
