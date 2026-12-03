@@ -232,12 +232,12 @@ export function BusinessCampaignNew({ navigation, route }: any) {
 
 // ---------------- campaign detail / report ----------------
 /** A part of the ad that was refused: why, and the same part again with other words or another picture. */
-function FixPart({ p, onSent }: { p: Part; onSent: () => void }) {
+function FixPart({ p, onSent, onFail }: { p: Part; onSent: () => void; onFail: () => void }) {
   const [title, setTitle] = useState(p.title), [body, setBody] = useState(p.body), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null); const tray = useMediaTray(1);
   const send = async () => { if (busy || tray.isLocked()) return; setBusy(true); setErr(null); const release = tray.hold();
     try { const url = tray.items.length ? (await tray.uploadAll())[0] : undefined; await call('PUT', `/business/creatives/${p.id}`, partBody(p, title, body, url)); await call('POST', `/business/creatives/${p.id}/submit`); onSent(); }
-    catch (e: any) { setErr(e.message); } finally { release(); setBusy(false); } };
-  return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.Business.part_not_approved", "The ad’s button wasn’t approved")}</Text>{p.reviewNote ? <Text style={T.small}>{p.reviewNote}</Text> : null}
+    catch (e: any) { setErr(e.message); onFail(); } finally { release(); setBusy(false); } };
+  return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{p.status === 'draft' ? $t("app.screens.Business.part_not_sent", "The ad’s button hasn’t been sent yet") : $t("app.screens.Business.part_not_approved", "The ad’s button wasn’t approved")}</Text>{p.reviewNote ? <Text style={T.small}>{p.reviewNote}</Text> : null}
     <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} /><Field label={$t("app.screens.Business.text", "Text")} value={body} onChangeText={setBody} maxLength={200} multiline />
     {p.media.length === 1 ? <><Text style={T.small}>{$t("app.screens.Business.another_picture", "Another picture (optional)")}</Text><MediaTray tray={tray} onError={setErr} editable={false} /></> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
@@ -264,8 +264,10 @@ function AdPreview({ c }: { c: any }) {
 export function BusinessCampaign({ route }: any) {
   const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   // R153: a message button or a form is reviewed as its own part. One still a draft would never run, so it is sent with the campaign.
-  const parted = useConfig(x => (x.cfg.features as any).adEnquiries === true); const parts = useLoad<{ creatives: Part[] }>(parted && id ? `/business/campaigns/${id}/creatives` : null);
-  const sendAll = async () => { if (parted) { const now = await call<{ creatives: Part[] }>('GET', `/business/campaigns/${id}/creatives`); for (const p of now.creatives) if (p.status === 'draft') await call('POST', `/business/creatives/${p.id}/submit`); } await call('POST', `/business/campaigns/${id}/submit`); };
+  const parts = useLoad<{ creatives: Part[] }>(id ? `/business/campaigns/${id}/creatives` : null); const [refused, setRefused] = useState(false);
+  const sendAll = async () => { const now = await call<{ creatives: Part[] }>('GET', `/business/campaigns/${id}/creatives`);
+    try { for (const p of now.creatives) if (p.status === 'draft') await call('POST', `/business/creatives/${p.id}/submit`); } catch (e) { setRefused(true); parts.reload(); throw e; }
+    await call('POST', `/business/campaigns/${id}/submit`); };
   const act = async (a: 'submit' | 'pause' | 'resume' | 'cancel') => { setBusy(true); try { await (a === 'submit' ? sendAll() : a === 'pause' ? call('POST', `/business/campaigns/${id}/pause`) : a === 'resume' ? call('POST', `/business/campaigns/${id}/resume`) : call('POST', `/business/campaigns/${id}/cancel`)); show(a === 'submit' ? 'Submitted for review' : a === 'pause' ? 'Paused' : a === 'resume' ? 'Resumed' : 'Cancelled'); r.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const c = r.d; const toSend = ['draft', 'changes', 'rejected'].includes(c?.status); const bill = useBill(id, toSend); const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
   return (
@@ -276,7 +278,7 @@ export function BusinessCampaign({ route }: any) {
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         <AdPreview c={c} />
-        {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected').map(p => <FixPart key={p.id} p={p} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
+        {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>{$t("app.screens.Business.by_day", "By day")}</Text>
           {!c.byDay?.length && c.impressions === null ? <Text style={T.small}>{$t("app.screens.Business.days_hidden", "Days with fewer than 50 people aren’t shown.")}</Text> : c.byDay?.length ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 110, marginTop: 10 }}>{c.byDay.slice(-14).map((d: any) => (
