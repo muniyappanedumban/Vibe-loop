@@ -1,7 +1,7 @@
 """v4 resumable uploads (≤ 1 GB): images, video, audio, pdf, zip, office docs, txt.
 Type = extension allowlist AND magic bytes of the first chunk must agree; executables/scripts are rejected (415).
 Chunks must arrive in order (offset == received) — anything else is 409 with the current `received` so clients resume."""
-import hashlib, json, logging, os, secrets, shutil, subprocess
+import codecs, hashlib, json, logging, os, secrets, shutil, subprocess
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -56,10 +56,8 @@ def family(head: bytes) -> str | None:
     if head.startswith(b"%PDF-"): return "pdf"
     if head.startswith(b"PK\x03\x04"): return "zip"
     if b"\x00" not in head[:4096]:
-        try: head[:4096].decode("utf-8"); return "text"
-        except UnicodeDecodeError:
-            try: head[:4092].decode("utf-8"); return "text"  # chunk boundary may split a multibyte char
-            except UnicodeDecodeError: return None
+        try: codecs.getincrementaldecoder("utf-8")().decode(head[:4096]); return "text"      # a letter cut at the end (Hindi: three bytes) is still text
+        except UnicodeDecodeError: return None
     return None
 
 def ext_of(name: str) -> str: return name.rsplit(".", 1)[-1].lower() if "." in name else ""
@@ -157,6 +155,7 @@ def chunk(sid: str, offset: int, req: Request, data: bytes = Depends(_chunk_body
     get_session(db, sid, u)
     # row lock serialises concurrent PUTs (client retries) so two requests can't both pass the offset check and append
     s = db.scalar(select(M.UploadSession).where(M.UploadSession.id == sid).with_for_update().execution_options(populate_existing=True))
+    if not s: raise HTTPException(404, "Upload not found")      # cleaned up while this waited
     if s.done: raise HTTPException(409, "Upload already complete")
     if offset != s.received: return JSONResponse({"detail": "Out-of-order chunk — resume from `received`", "received": s.received}, status_code=409)
     if not data: raise HTTPException(400, "Empty chunk")
@@ -210,6 +209,10 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if not os.path.exists(path):   # an earlier finish moved the file and died before saving: the client starts again
         drop(db, s); raise HTTPException(404, "Upload not found")
     if os.path.getsize(path) != s.size: drop(db, s); raise HTTPException(400, "The stored file isn't the declared size — upload again")   # R96 final size check
+    with open(path, "rb") as f: fam = family(f.read(4096))      # again on the whole start: a first chunk of one byte says little
+    if fam != ALLOWED[s.ext][2]:
+        audit(db, u.handle, "upload.rejected", f"{s.id} {s.filename} magic={fam}"); drop(db, s)
+        raise HTTPException(415, "File contents don't match an allowed type")
     if s.sha256 and s.size <= BIG:   # above BIG every chunk was hashed on arrival: no minutes-long pass inside the request
         h = hashlib.sha256()
         with open(path, "rb") as f:
@@ -290,6 +293,9 @@ def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
     except Exception: db.rollback(); logging.getLogger("vibeloop").exception("unfinished uploads weren't cleaned up")
     finally: db.close()
     return n
+
+def abandoned_loop(stop):
+    while not stop.wait(3600): cleanup_abandoned()
 
 # ---------- admin ----------
 from .security import require
