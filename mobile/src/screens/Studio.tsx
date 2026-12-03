@@ -129,7 +129,12 @@ export function NewPost({ navigation, route }: any) {
   const styleNow: Lock = { lens, look: local?.kind === 'video' ? look ?? '' : '', font: capStyle ?? '', color: layers.find(l => l.kind === 'text')?.color ?? styleColor };
   const takeStyle = (l: Lock) => {
     const u = usable(l, { lenses: lenses.filter(x => offeredFor(x.key, local?.kind)).map(x => x.key), looks: local?.kind === 'video' ? looksNow.map(x => x.key) : [], fonts: ['pop', 'clean', 'neon'] });
-    const lk = looksNow.find(x => x.key === u.look); if (lk) takeLook(lk); else setLook(null); if (u.lens) { setLens(u.lens); setPower(1); }
+    const lk = looksNow.find(x => x.key === u.look);
+    // The person's own trim stays; a look with a longest length only shortens it. Without a look, the speed the last look set goes too.
+    const was = LOOKS.find(x => x.key === look); setLook(lk?.key ?? null);
+    if (lk) { setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, speed: lk.speed, trimEnd: lk.maxSec ? Math.min(v.trimEnd || local?.duration || lk.maxSec, v.trimStart + lk.maxSec) : v.trimEnd })); }
+    else if (was) setVEdit(v => (v.speed === was.speed ? { ...v, speed: 1 } : v));
+    if (u.lens) { setLens(u.lens); setPower(1); }
     if (u.font) { const style = u.font as Caption['style']; setCapStyle(style); setVEdit(v => ({ ...v, captions: v.captions.map(c => ({ ...c, style })) })); }
     if (u.color) { const color = u.color; setStyleColor(color); setCapColor(color); setLayers(a => a.map(x => (x.kind === 'text' ? { ...x, color } : x))); }
   };

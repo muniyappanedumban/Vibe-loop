@@ -10,9 +10,12 @@ import { lockProblem, MAX_LOCKS, type Lock, type Locks } from '../lib/styleLockR
 
 export function StyleLocks({ now, onUse, say }: { now: Lock; onUse: (l: Lock) => void; say: (m: string, bad?: boolean) => void }) {
   const on = useConfig(s => s.cfg.features.creatorTools === true); const me = useSession(s => s.activeId);
-  const [locks, setLocks] = useState<Locks | null>(null); const [picked, setPicked] = useState<string | null>(null); const [name, setName] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { setLocks(null); setPicked(null); if (!on || !me || !online()) return; const at = scope(); call<any>('GET', '/me/style-locks').then(r => { if (same(at)) setLocks(r.locks ?? {}); }).catch(() => {}); }, [on, me]);
-  if (!on || !locks) return null;
+  const [locks, setLocks] = useState<Locks | null>(null); const [picked, setPicked] = useState<string | null>(null); const [name, setName] = useState(''); const [busy, setBusy] = useState(false); const [failed, setFailed] = useState(false); const [turn, setTurn] = useState(0);
+  useEffect(() => { setLocks(null); setPicked(null); setFailed(false); if (!on || !me || !online()) return; const at = scope(); call<any>('GET', '/me/style-locks').then(r => { if (same(at)) setLocks(r.locks ?? {}); }).catch(() => { if (same(at)) setFailed(true); }); }, [on, me, turn]);
+  if (!on) return null;
+  if (failed) return <View style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.components.StyleLocks.not_loaded", "Your campaign styles couldn’t be loaded.")}</Text>
+    <Btn small kind="ghost" title={$t("app.components.StyleLocks.try_again", "Try again")} style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => setTurn(n => n + 1)} /></View>;
+  if (!locks) return null;
   // The newest list is read first: another phone may have saved one meanwhile.
   const change = async (f: (l: Locks) => Locks | null, done: string) => {
     if (busy) return false; setBusy(true); const at = scope();
