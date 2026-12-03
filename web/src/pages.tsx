@@ -14,6 +14,7 @@ import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
 import { AppealBox, AudienceReport, NotCharged } from './portal';
 import { movedText, movedWhy } from './portalModel';
+import { useKept } from './kept';
 import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
@@ -37,6 +38,7 @@ import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type So
 import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
+import { ask, askText } from './ask';
 
 const SUPPORT = 'support@dendo.store';
 
@@ -147,7 +149,7 @@ function Brands() {
           <button className="btn btn--link" onClick={() => setEdit(null)}>Cancel</button></span>
           : <><b>{b.name}</b> {b.verified ? <span className="pill pill--ok">verified by VibeLoop</span> : null} <Status s={b.status} />
             {b.status !== 'archived' && <> <button className="btn btn--link" onClick={() => setEdit({ id: b.id, name: b.name })}>Rename</button>
-              <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(`Archive brand “${b.name}”? Running campaigns keep their records.`)) a.run(async () => { await api(`/business/brands/${b.id}/archive`, { method: 'POST' }); q.reload(); }); }}>Archive</button></>}</>}
+              <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(`Archive brand “${b.name}”? Running campaigns keep their records.`, 'Archive')) a.run(async () => { await api(`/business/brands/${b.id}/archive`, { method: 'POST' }); q.reload(); }); }}>Archive</button></>}</>}
       </li>)}</ul> : <p className="small">No extra brands yet — ads show your business name.</p>}</>}</Gate>
       <form className="row" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/business/brands', { method: 'POST', body: { name: name.trim() } }); setName(''); q.reload(); }); }}>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="New brand name" aria-label="New brand name" minLength={2} maxLength={120} required />
@@ -286,7 +288,7 @@ function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget
   const all = rows.length > 0 && picked.length === rows.length;
   const bulk = async (action: Bulk, verb: string) => {
     const ok = picked.filter(c => bulkAllowed(action, c.status, canArchive)), skip = picked.length - ok.length;
-    if (!ok.length || !window.confirm(`${verb} ${ok.length} ${ok.length === 1 ? 'campaign' : 'campaigns'}?${skip ? ` ${skip} selected can’t be ${verb.toLowerCase()}d in their status and are left as they are.` : ''}`)) return;
+    if (!ok.length || !await ask(`${verb} ${ok.length} ${ok.length === 1 ? 'campaign' : 'campaigns'}?${skip ? ` ${skip} selected can’t be ${verb.toLowerCase()}d in their status and are left as they are.` : ''}`, verb)) return;
     setBusy(true); const out: RowResult[] = [];
     for (const c of ok) { try { await CAMPAIGN_ACTION[action](c.id); out.push({ name: c.name, ok: true, msg: `${verb}d` }); }
       catch (e) { out.push({ name: c.name, ok: false, msg: e instanceof Error ? e.message : String(e) }); } }
@@ -323,7 +325,7 @@ function BudgetCell({ c, minBudget, onSaved }: { c: Campaign; minBudget?: number
   const save = async () => {
     if (v === start) return;
     const p = budgetProblem(v, minBudget, c.dailyCap); if (p) { setErr(p); return; }
-    if (c.status !== 'draft' && !window.confirm(`Change the budget to ${rupees(Math.round(Number(v) * 100))}? The campaign goes back to draft and needs submitting again.`)) return;
+    if (c.status !== 'draft' && !await ask(`Change the budget to ${rupees(Math.round(Number(v) * 100))}? The campaign goes back to draft and needs submitting again.`, 'Change budget')) return;
     setBusy(true); setErr(null);
     try { await api(`/business/campaigns/${c.id}`, { method: 'PUT', body: withBudget(c, Math.round(Number(v) * 100)) }); onSaved(); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
@@ -462,7 +464,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
     // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
     if (existing && (budget !== existing.budget || (cap ?? null) !== (existing.dailyCap ?? null))) {
       const diff = budget - existing.budget;
-      if (!window.confirm(`Budget ${rupees(existing.budget)} → ${rupees(budget)} (${diff >= 0 ? '+' : '−'}${rupees(Math.abs(diff))})${(cap ?? null) !== (existing.dailyCap ?? null) ? `, daily cap ${rupees(existing.dailyCap)} → ${rupees(cap)}` : ''}.\n\nNothing is charged now. When you resubmit, the new budget must be available in your wallet, and you're only charged for real delivery. Continue?`)) return;
+      if (!await ask(`Budget ${rupees(existing.budget)} → ${rupees(budget)} (${diff >= 0 ? '+' : '−'}${rupees(Math.abs(diff))})${(cap ?? null) !== (existing.dailyCap ?? null) ? `, daily cap ${rupees(existing.dailyCap)} → ${rupees(cap)}` : ''}.\n\nNothing is charged now. When you resubmit, the new budget must be available in your wallet, and you're only charged for real delivery.`, 'Continue')) return;
     }
     const c = existing ? await api<Campaign>(`/business/campaigns/${existing.id}`, { method: 'PUT', body: body() }) : await api<Campaign>('/business/campaigns', { method: 'POST', body: body() });
     try { localStorage.removeItem(key); } catch { /* blocked */ }      // saved on the server now
@@ -474,7 +476,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}{dirty && <> <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" /></>}</h1>
       {found && <p className="notice" role="status">You have an unfinished {existing ? 'change to this campaign' : 'campaign'} from {when(found.at)}. <button type="button" className="btn btn--link" onClick={() => { setD(found.d); setFound(null); }}>Continue it</button> <button type="button" className="btn btn--link" onClick={() => { try { localStorage.removeItem(key); } catch { /* blocked */ } setFound(null); }}>Start fresh</button></p>}
       {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); }}>{m === 'quick' ? 'Quick setup' : 'Advanced'}</button>)}</div>}
-      <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
+      <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{order.indexOf(i) + 1}. {s}</button></li>)}</ol>
       <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.filter(t => !adv.policy?.goalsOff?.includes(t.objective)).map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
@@ -505,7 +507,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'No estimate right now.' }))}>Estimate audience</button>
-            <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
+            <button type="button" className="btn btn--link" onClick={async () => { const name = await askText('Name this audience', 'Save audience'); if (name && name.length >= 2) api('/business/audiences', { method: 'POST', body: { name, targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
           </div>
           {est ? <div role="status">
             {est.audience && bucketStep(est.audience) ? <div key={bucketStep(est.audience)} className="gauge" role="meter" aria-label="Audience size" aria-valuemin={1} aria-valuemax={BUCKETS.length} aria-valuenow={bucketStep(est.audience)!} aria-valuetext={est.audience.bucket}>
@@ -580,7 +582,7 @@ export function CampaignDetail({ id }: { id: string }) {
             {c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}
             {canArchive(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('archive')}>Archive</button>}
             {c.status === 'archived' && <button className="btn" disabled={a.busy} onClick={() => act('unarchive')}>Bring back</button>}
-            {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={() => { if (window.confirm('Stop this campaign for good? Unspent budget stays in your wallet.')) act('cancel'); }}>Stop</button>}
+            {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={async () => { if (await ask('Stop this campaign for good? Unspent budget stays in your wallet.', 'Stop campaign')) act('cancel'); }}>Stop</button>}
           </div>
         </div>
         <FormError err={a.err} />
@@ -605,7 +607,7 @@ export function CampaignDetail({ id }: { id: string }) {
         {c.byDay.length ? (<>
           <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
             <tbody>{c.byDay.map(r => <tr key={r.day}><td>{r.day}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div>
-          <button className="btn" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`).catch(() => undefined)}>Full report CSV</button>
+          <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`))}>Full report CSV</button>
           <button className="btn" onClick={() => saveBlob(new Blob([toCsv(dailyRows(c.byDay))], { type: 'text/csv' }), `campaign-${c.id}-daily.csv`)}>Export CSV</button>
           {/* R114 port (owner 28 Nov): the same daily rows as Excel, and as a printable page for "Save as PDF" */}
           <button className="btn" onClick={() => saveBlob(toXlsx(dailyRows(c.byDay).map(r => ({ ...r, spend_inr: Number(r.spend_inr) })), 'Daily'), `campaign-${c.id}-daily.xlsx`)}>Excel</button>
@@ -699,7 +701,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
           {cr.status === 'rejected' && <AppealBox kind="creative" id={cr.id} />}
           <div className="row">
             {['draft', 'rejected', 'changes'].includes(cr.status) && <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { await api(`/business/creatives/${cr.id}/submit`, { method: 'POST' }); q.reload(); })}>Submit for review</button>}
-            <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Delete this creative?')) a.run(async () => { await api(`/business/creatives/${cr.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button>
+            <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask('Delete this creative?', 'Delete')) a.run(async () => { await api(`/business/creatives/${cr.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button>
           </div>
         </article>))}</div>
     ) : <Empty title="No creatives">Without creatives the campaign shows your post or profile as-is.</Empty>}</Gate>
@@ -711,6 +713,8 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
   const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad';
   const ev = { name: f.evName, place: f.evPlace, startAt: f.evStart ? fromIstInput(f.evStart) : null };
+  const { media: _m, ...words } = f;      // pictures and videos are added again
+  const [kept, sent] = useKept(`ad.${cid}`, words, d => setF(cur => ({ ...cur, ...d })));
   const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : null;
   const a = useAction();
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
@@ -729,8 +733,8 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
         media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null,
         ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}) } });
-      done();
-    }); }}>
+      sent(); done();
+    }); }}>{kept}
       <div className="grid2">
         <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>
         <Field label="Button" hint={f.format === 'click_to_chat' ? 'Click-to-chat ads always use “Message us”.' : isGroup ? 'Group invites always use “Join group”.' : undefined}><select value={f.cta} disabled={f.format === 'click_to_chat' || isGroup} onChange={e => setF({ ...f, cta: e.target.value })}>{CTAS.filter(x => x === f.cta || (x !== 'Join group' && x !== 'Message us')).map(x => <option key={x}>{x}</option>)}</select></Field>
@@ -843,8 +847,8 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   });
   return (
     <section data-mscreen="BillingPage" className="page">
-      <h1>Billing &amp; wallet</h1>
-      <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}</div>
+      <h1>Billbook</h1>
+      <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}{b.data?.creditLimit ? <Stat label="Credit line" value={rupees(b.data.creditLimit)} note={b.data.creditTermsDays ? `Invoices are due in ${b.data.creditTermsDays} days` : undefined} /> : null}</div>
       <div className="card">
         <h2>Add funds</h2>
         <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until VibeLoop enables live payments.</p>
@@ -884,12 +888,13 @@ const REASONS: [string, string][] = [['duplicate_charge', 'Charged twice'], ['ac
 function Refunds({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { amount: number } | null; message?: string | null }[]).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), []);
   const [order, setOrder] = useState(''); const [reason, setReason] = useState('duplicate_charge'); const [note, setNote] = useState(''); const a = useAction();
+  const [kept, sent] = useKept('refund', { order, reason, note }, d => { setOrder(d.order); setReason(d.reason); setNote(d.note); });
   if (q.data === null && !q.loading && !q.error) return null;  // older server
   const topups = (adv.walletHistory ?? []).filter(e => e.kind === 'topup' && e.orderId);
   return (<div data-mscreen="Refunds">
     <h2>Refunds</h2>
-    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); setOrder(''); setNote(''); q.reload(); }); }}>
-      <p className="muted small">Ask for a refund of a wallet top-up. Finance reviews each request (usually within 3 working days); budget already spent on delivered ads can’t be refunded. Requests are accepted for a limited time after payment.</p>
+    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); sent(); setOrder(''); setReason('duplicate_charge'); setNote(''); q.reload(); }); }}>
+      {kept}<p className="muted small">Ask for a refund of a wallet top-up. Finance reviews each request (usually within 3 working days); budget already spent on delivered ads can’t be refunded. Requests are accepted for a limited time after payment.</p>
       <div className="grid2">
         <Field label="Top-up"><select value={order} onChange={e => setOrder(e.target.value)} required><option value="">Choose…</option>{topups.map(t => <option key={t.orderId!} value={t.orderId!}>{rupees(t.amount)} · {day(t.at)}</option>)}</select></Field>
         <Field label="Reason"><select value={reason} onChange={e => setReason(e.target.value)}>{REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
@@ -1006,7 +1011,7 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
       <div className="card"><h2>Security</h2>
         <p className="muted small">2-step verification, devices and password are managed in your VibeLoop account (shared with the app). This tab keeps you signed in only until you close it.</p>
         <div className="row"><a className="btn" href={`${WEB_APP_URL}?space=glow`}>Open account settings</a>
-          <button className="btn btn--danger" disabled={a.busy} onClick={() => a.run(async () => { await api('/auth/logout-all', { method: 'POST' }).catch(() => undefined); signOut(); })}>Sign out everywhere</button></div>
+          <button className="btn btn--danger" disabled={a.busy} onClick={() => a.run(async () => { await api('/auth/logout-all', { method: 'POST' }); signOut(); })}>Sign out everywhere</button></div>
         <FormError err={a.err} />
       </div>
       <Devices signOut={signOut} />
@@ -1034,7 +1039,7 @@ function Devices({ signOut }: { signOut: () => void }) {
   const q = useLoad(() => api<{ items: Ses[] }>('/me/sessions').then(r => sortSessions(r.items)).catch(e => { if (e instanceof ApiError && [403, 404, 405].includes(e.status)) return null; throw e; }), []);
   const a = useAction();
   if (q.data === null && !q.loading && !q.error) return null;
-  const end = (x: Ses) => { if (!window.confirm(x.current ? 'Sign out this browser?' : `Sign out ${deviceName(x)}?`)) return;
+  const end = async (x: Ses) => { if (!await ask(x.current ? 'Sign out this browser?' : `Sign out ${deviceName(x)}?`, 'Sign out')) return;
     a.run(async () => { const r = await api<{ signedOutSelf?: boolean }>(`/me/sessions/${encodeURIComponent(x.id)}`, { method: 'DELETE' }); if (endsHere(r, x)) signOut(); else q.reload(); }); };
   return (
     <div className="card" aria-labelledby="devices-title"><h2 id="devices-title">Signed-in devices</h2>
@@ -1043,7 +1048,7 @@ function Devices({ signOut }: { signOut: () => void }) {
         <ul className="list">{xs.map(x => <li key={x.id} className="row"><div className="grow"><b>{deviceName(x)}</b>{x.current ? <> <span className="pill pill--ok">This browser</span></> : null}
           <div className="muted small">Last used {when(x.lastSeen ?? x.createdAt)}{x.ip ? ` · ${x.ip}` : ''}</div></div>
           <button className="btn" disabled={a.busy} onClick={() => end(x)}>Sign out</button></li>)}</ul>
-        {xs.length > 1 && <button className="btn" disabled={a.busy} onClick={() => { if (window.confirm('Sign out every other device? This browser stays signed in.')) a.run(async () => { await api('/me/sessions/revoke-others', { method: 'POST' }); q.reload(); }); }}>Sign out all other devices</button>}
+        {xs.length > 1 && <button className="btn" disabled={a.busy} onClick={async () => { if (await ask('Sign out every other device? This browser stays signed in.', 'Sign out')) a.run(async () => { await api('/me/sessions/revoke-others', { method: 'POST' }); q.reload(); }); }}>Sign out all other devices</button>}
       </> : <Empty title="No other devices">Only this browser is signed in.</Empty>}</Gate>
       <FormError err={a.err} />
     </div>
@@ -1053,7 +1058,7 @@ function Devices({ signOut }: { signOut: () => void }) {
 export function Support() {
   return (
     <section data-mscreen="Support" className="page narrow">
-      <h1>Help &amp; support</h1>
+      <h1>Helpdesk</h1>
       <div className="card">
         <ul className="list">
           <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adforge%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>

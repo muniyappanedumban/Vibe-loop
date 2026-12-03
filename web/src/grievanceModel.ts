@@ -12,6 +12,6 @@ export function grievanceView(d: GrievanceAnswer | null | undefined): GrievanceV
     return { kind, label: (c.label || '').trim() || v, value: v, href: kind === 'email' ? `mailto:${v}` : kind === 'phone' ? `tel:${v.replace(/[^\d+]/g, '')}` : kind === 'link' ? v : undefined } as GrievanceView['contacts'][number];
   });
   if (!d || d.configured !== true || !contacts.length)
-    return { title: 'Complaints', body: 'Have a complaint? Send it through Help & support or by email.', contacts: [{ kind: 'email', label: 'Support', value: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` }], times, pending: true };
+    return { title: 'Complaints', body: 'Have a complaint? Send it through Helpdesk or by email.', contacts: [{ kind: 'email', label: 'Support', value: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` }], times, pending: true };
   return { title: (d.title || '').trim() || 'Grievance Officer', body: (d.body || '').trim(), contacts, times, pending: false };
 }

@@ -4,7 +4,7 @@
 // - singleFlight: concurrent 401s share ONE refresh (each refresh token works once; a replay ends the session server-side).
 // - after401: refresh once and retry, or sign out once. A refused refresh never loops.
 export function shouldRefresh(status: number, hasToken: boolean, retried: boolean, code: unknown, path: string): boolean {
-  return status === 401 && hasToken && !retried && code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path);
+  return status === 401 && hasToken && !retried && code !== 'step_up_required' && !/^\/(auth(?!\/logout)|login|otp)/.test(path);
 }
 export function singleFlight<T>(fn: () => Promise<T>): () => Promise<T> {
   let p: Promise<T> | null = null;
@@ -45,6 +45,15 @@ export function makeRefresher(d: RefreshDeps): Refresher {
     rotated.set(began, body.token); if (rotated.size > 20) rotated.delete(rotated.keys().next().value as string);
     return body.token;
   }), { rotated });
+}
+
+/** An upload or download: sent again once when the access token had expired. `stepUp`: the 401 asks for a confirmation, which isn't an expired token. */
+export async function sendFresh(d: RefreshDeps, refresh: Refresher, path: string, call: (tok: string) => Promise<Response>, stepUp: (data: unknown) => boolean = () => false): Promise<Response> {
+  const tok = d.getToken(); const r = await call(tok ?? '');
+  if (r.status !== 401 || stepUp(await r.clone().json().catch(() => null))) return r;
+  const next = await after401(d, refresh, tok, false, undefined, path);
+  if ('offline' in next) throw new TypeError('offline');
+  return 'retryWith' in next ? call(next.retryWith) : r;
 }
 
 /** What to do with a 401 for a call sent with `tok`: retry once with a fresh token, keep the session when the server can't be

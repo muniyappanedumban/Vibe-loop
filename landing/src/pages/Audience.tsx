@@ -136,7 +136,7 @@ export function Advertisers() {
       <section className="container page-hero">
         <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span>
         <h1>Advertising that respects the people you reach.</h1>
-        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the VibeLoop Ads Manager inside the app: set up a business account, get verified, top up an ad wallet and launch campaigns — with clear rules about where ads appear and who they reach.</p>
+        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the VibeLoop Ads Manager inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
           {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Adforge on the web</a> : null}
           <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
@@ -190,7 +190,7 @@ export function Advertisers() {
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
             <li><h3>Set up your business</h3><p>Create a business account in Adforge and start verification — you can draft campaigns while it's reviewed.</p></li>
-            <li><h3>Fund your ad wallet</h3><p>Add money once you're verified. Billing & invoices keeps your GST details, spend limit and tax invoices.</p></li>
+            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and VibeLoop has opened payments. Billbook keeps your spend limit and invoices.</p></li>
             <li><h3>Build a campaign</h3><p>Pick a Drop to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>

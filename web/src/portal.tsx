@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react';
 import { api, num, type Campaign, type Creative } from './api';
 import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { ageRows, appealReady, appealText, armText, canStart, latestAppeal, mayChange, needsWork, portalOn, refusedRows, rolesFor, verdict, type Appeal, type Invalid, type Months, type PORTAL, type Reach, type Test } from './portalModel';
+import { ask } from './ask';
+import { useKept } from './kept';
 
 export function usePortal(k: keyof typeof PORTAL): boolean {
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
@@ -12,11 +14,12 @@ export function usePortal(k: keyof typeof PORTAL): boolean {
 export function AppealBox({ kind, id }: { kind: 'campaign' | 'creative'; id: string }) { return usePortal('appeals') ? <AppealForm kind={kind} id={id} /> : null; }
 function AppealForm({ kind, id }: { kind: 'campaign' | 'creative'; id: string }) {
   const q = useLoad(() => api<{ appealsOn: boolean; appeals: Appeal[] }>('/me/standing'), [id]); const [reason, setReason] = useState(''); const a = useAction();
+  const [kept, sent] = useKept(`appeal.${kind}.${id}`, { reason }, d => setReason(d.reason));
   if (!q.data) return null;
   const last = latestAppeal(q.data.appeals, kind, id);
-  const send = (e: FormEvent) => { e.preventDefault(); a.run(async () => { await api('/appeals', { method: 'POST', body: { kind, target: id, reason: reason.trim() } }); setReason(''); q.reload(); }); };
+  const send = (e: FormEvent) => { e.preventDefault(); a.run(async () => { await api('/appeals', { method: 'POST', body: { kind, target: id, reason: reason.trim() } }); sent(); setReason(''); q.reload(); }); };
   return <div className="card"><h3>Think this was a mistake?</h3>{last ? <p role="status">{appealText(last)}</p> : null}
-    {last?.status === 'open' || !q.data.appealsOn ? null : <form onSubmit={send}>
+    {last?.status === 'open' || !q.data.appealsOn ? null : <form onSubmit={send}>{kept}
       <Field label="Tell us why it should be allowed" hint="At least 10 letters. A person reads it."><textarea rows={3} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} required minLength={10} /></Field>
       <FormError err={a.err} /><button className="btn" disabled={a.busy || !appealReady(reason)}>Send appeal</button></form>}</div>;
 }
@@ -77,5 +80,5 @@ export function MemberRole({ mine, m, done }: { mine: string; m: { userId: strin
   if (!on || !mayChange(mine, m.role)) return <>{m.role.replace(/_/g, ' ')}</>;
   return <><select aria-label={`Role of ${who}`} value={m.role} disabled={a.busy} onChange={e => { const role = e.target.value; a.run(async () => { await api(`/org/members/${m.userId}`, { method: 'PUT', body: { role } }); done(); }); }}>
     {rolesFor(mine).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-    <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm(`Remove ${who} from your team?`)) a.run(async () => { await api(`/org/members/${m.userId}`, { method: 'DELETE' }); done(); }); }}>Remove</button><FormError err={a.err} /></>;
+    <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(`Remove ${who} from your team?`, 'Remove')) a.run(async () => { await api(`/org/members/${m.userId}`, { method: 'DELETE' }); done(); }); }}>Remove</button><FormError err={a.err} /></>;
 }

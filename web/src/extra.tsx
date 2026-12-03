@@ -4,6 +4,8 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
+import { useKept } from './kept';
+import { Departments, MemberDepartment } from './departments';
 import { MemberRole } from './portal';
 import { delivered, hiddenNote } from './dashboard';
 import { Icon } from './icons';
@@ -47,7 +49,7 @@ export function AccountSwitcher({ current }: { current: string }) {
   );
 }
 
-type Org = { orgId: string; name: string; businessStatus: string; myRole: string; seats: number; seatsUsed: number;
+type Org = { orgId: string; name: string; businessStatus: string; myRole: string; seats: number; seatsUsed: number; departments?: string[];
   members: { userId: string; handle: string | null; name: string | null; role: string; department: string | null }[];
   invites: { handle?: string; role?: string }[]; verification: Record<string, unknown> };
 
@@ -65,9 +67,10 @@ export function OrgPage() {
       <div className="stats"><Stat label="Your role" value={o.myRole} /><Stat label="Seats" value={`${o.seatsUsed} / ${o.seats}`} /><Stat label="Business" value={<Status s={o.businessStatus} />} /></div>
       <div className="card"><h2>Members</h2>
         <table className="table"><thead><tr><th>Name</th><th>Role</th><th>Department</th></tr></thead>
-          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td>{m.department ?? '—'}</td></tr>)}</tbody></table>
+          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td><MemberDepartment mine={o.myRole} m={m} list={o.departments ?? []} done={q.reload} /></td></tr>)}</tbody></table>
         {o.invites.length ? <p className="muted small">{o.invites.length} invite(s) waiting for an answer.</p> : null}
       </div>
+      {canManage && <Departments list={o.departments ?? []} done={q.reload} />}
       {canManage && <form className="card" onSubmit={invite}><h2>Invite someone</h2>
         <div className="grid2"><Field label="Their @handle"><input value={handle} onChange={e => setHandle(e.target.value)} required minLength={2} /></Field>
           <Field label="Role"><select value={role} onChange={e => setRole(e.target.value)}><option value="admin">Admin</option><option value="member">Member</option><option value="viewer">Viewer</option></select></Field></div>
@@ -81,12 +84,13 @@ export function OrgPage() {
 // ---------- 2. organic composer: an ordinary Glow post from the business, which a campaign can then promote ----------
 export function Compose() {
   const [text, setText] = useState(''); const a = useAction(); const [done, setDone] = useState<{ id: string } | null>(null);
-  const post = (e: FormEvent) => { e.preventDefault(); a.run(async () => { setDone(await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'thought', text: text.trim(), audience: 'public' } })); setText(''); }); };
+  const [kept, sent] = useKept('post', { text }, d => setText(d.text));
+  const post = (e: FormEvent) => { e.preventDefault(); a.run(async () => { setDone(await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'thought', text: text.trim(), audience: 'public' } })); sent(); setText(''); }); };
   return (
     <section data-mscreen="Compose" className="page narrow">
       <h1>Post to Glow</h1>
       <p className="muted">An ordinary, free post on your business profile. It isn't an ad and isn't labelled Sponsored. You can promote it later as a sponsored post.</p>
-      <form className="card" onSubmit={post}>
+      <form className="card" onSubmit={post}>{kept}
         <Field label="Your post *" hint="Up to 2,200 characters. Photos and videos: post them from the Glow app."><textarea rows={6} value={text} onChange={e => setText(e.target.value)} required maxLength={2200} /></Field>
         <FormError err={a.err} />
         <button className="btn btn--primary" disabled={a.busy || !text.trim()}>{a.busy ? 'Posting…' : 'Post now'}</button>

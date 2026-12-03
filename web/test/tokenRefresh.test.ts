@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { after401, makeRefresher, shouldRefresh, type RefreshDeps } from '../src/tokenRefresh.ts';
+import { after401, makeRefresher, sendFresh, shouldRefresh, type RefreshDeps } from '../src/tokenRefresh.ts';
 
 function world(answer: () => Promise<{ status: number; data: unknown }>) {
   const s = { token: 'old' as string | null, rt: 'rt-1' as string | null, posts: 0, signOuts: 0, saved: [] as string[], elsewhere: [] as [string, string, string | null][] };
@@ -19,6 +19,8 @@ test('which 401s are an expired token', () => {
   assert.equal(shouldRefresh(401, true, true, undefined, '/business/campaigns'), false);         // retried once already
   assert.equal(shouldRefresh(401, true, false, 'step_up_required', '/business/billing'), false); // the step-up sheet answers it
   for (const p of ['/auth/login', '/auth/refresh', '/otp/verify', '/login']) assert.equal(shouldRefresh(401, true, false, undefined, p), false);
+  assert.equal(shouldRefresh(401, true, false, undefined, '/auth/logout-all'), true);            // "Sign out everywhere": else only this tab is signed out
+  assert.equal(shouldRefresh(401, true, false, undefined, '/auth/logout'), true);                // a normal sign-out ends the session on the server too
   assert.equal(shouldRefresh(401, false, false, undefined, '/me'), false);
   assert.equal(shouldRefresh(403, true, false, undefined, '/me'), false);
 });
@@ -72,4 +74,18 @@ test('an answer that arrives after switching to another account changes nothing'
   assert.deepEqual(await p, { signedOut: false });      // the refresh answer is dropped; 'other' is not touched
   assert.equal(s.token, 'other'); assert.deepEqual(s.saved, []); assert.equal(s.signOuts, 0);
   assert.deepEqual(s.elsewhere, [['old', 'new', 'rt-2']]);      // the old account's saved copy follows the rotation (vibeloop4 M1): no spent token offered later
+});
+
+test('an upload or download with an expired token is sent again once with the new one', async () => {
+  const { s, d, refresh } = world(async () => ({ status: 200, data: { token: 'new', refreshToken: 'rt-2' } }));
+  const sent: string[] = []; const call = async (t: string) => { sent.push(t); return new Response('{}', { status: t === 'new' ? 200 : 401 }); };
+  assert.equal((await sendFresh(d, refresh, '/media', call)).status, 200);
+  assert.deepEqual(sent, ['old', 'new']); assert.equal(s.signOuts, 0);
+});
+test('a question to confirm is not an expired token; no internet signs nobody out', async () => {
+  const { s, d, refresh } = world(async () => { throw new Error('no internet'); });
+  const no = async () => new Response('{"detail":{"code":"step_up_required"}}', { status: 401 });
+  const r = await sendFresh(d, refresh, '/business/x.csv', no, x => (x as { detail: { code: string } }).detail.code === 'step_up_required');
+  assert.equal(r.status, 401); assert.equal((await r.json()).detail.code, 'step_up_required'); assert.equal(s.posts, 0);
+  await assert.rejects(sendFresh(d, refresh, '/media', no)); assert.equal(s.signOuts, 0);
 });
