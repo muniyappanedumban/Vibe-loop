@@ -132,7 +132,7 @@ def action_of(request: Request) -> str | None:
     if request.method == "DELETE": return "delete"
     last = path.rsplit("/", 1)[-1]
     if request.method in ("POST", "PUT") and last in ("approve", "decide", "review", "verify"): return "approve"
-    if "export" in path or path.endswith(".csv"): return "export"
+    if "export" in path or path.endswith(".csv") or request.query_params.get("format", "").lower() == "csv": return "export"
     return None
 
 MONEY_AREAS = {"finance", "pricing", "refunds", "payouts"}
