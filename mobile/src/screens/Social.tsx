@@ -46,7 +46,7 @@ import { sendReport, reportWords, ReportState } from '../lib/report';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
-import { quickPicks, reactionMoji } from '../lib/vibemoji';
+import { quickPicks, reactionMoji, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, compact, Post, followLabel } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { useBoostOn } from '../lib/boostOn';
@@ -294,7 +294,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
             </Pressable>); })}
         </View>) : null}
       {pick ? (
-        <View style={s.picker}>{offered(quickPicks(useConfig.getState().cfg.defaults?.glow?.reactions), hiddenMojis, [reactionMoji('heart')]).map(r => (
+        <View style={s.picker}>{offered(REACTIONS, hiddenMojis, [REACTIONS[0].id]).filter(r => quickPicks(useConfig.getState().cfg.defaults?.glow?.reactions).includes(r)).map(r => (
           <Pressable accessibilityRole="button" key={r.key} onPress={() => { st.react(p.id, r.key); setPick(false); }} style={[s.pickItem, mine === r.key && { backgroundColor: C.violetSoft }]} accessibilityLabel={r.label}>
             <VibeMoji id={r.id} size={34} /><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>{bare ? '' : oneCount(p, r.key)}</Text>
           </Pressable>))}
