@@ -36,7 +36,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { pickProblem } from '../../lib/fileKind';
 import * as DocumentPicker from 'expo-document-picker';
-import { Linking, useWindowDimensions } from 'react-native';
+import { AppState, Linking, useWindowDimensions } from 'react-native';
 import { useOutbox } from '../../lib/outbox';
 import { currentUploadMax } from '../../lib/uploads';
 import { sizeLabel } from '../../lib/uploadLoop';
@@ -115,6 +115,7 @@ export function SignInNeeded({ navigation }: any) {
 const FOLDERS = [['all', 'All'], ['unread', 'Unread'], ['pinnedf', 'Pinned'], ['mutedf', 'Muted'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
 const NOTE_RING = 48 * 0.36 + 4.5;   // the note picture's own corner (CAvatar) plus the ring around it, so it fits in every design
 export function ChatList({ navigation }: any) {
+  const [drawn, setDrawn] = useState(30);   // a long list is drawn as you scroll
   const sideRoom = useSideRoom();
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
   const shown = useShown(); const vaultIds = useVaultForCounts() ?? []; const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const { toast: vToast, show: vShow } = useCToast();
@@ -129,7 +130,7 @@ export function ChatList({ navigation }: any) {
   const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(design(), isDark('chat'));   // R110: how rows are drawn; the list above decides which
   return (
     <View style={{ flex: 1 }}>
-      <CScreen onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
+      <CScreen onNearEnd={() => setDrawn(n => n < list.length ? n + 30 : n)} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         <CTop title={tr('nav.Chats', 'Hush')} sub={(() => { const u = hushUnreadChats(st.convs, vaultIds); const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : 'All caught up', on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: S.sm }}><CIconBtn name="search" label={$t("app.chat.screens.Chats.find_messages", "Find messages")} onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label={$t("app.chat.screens.Chats.starred", "Starred")} onPress={() => navigation.navigate('Starred')} /></View>} />
         <BackupNudge navigation={navigation} />
         <Tip id="hush-longpress" app="hush" dark text="Long-press a chat to archive it or move it to your Vault." />
@@ -167,7 +168,7 @@ export function ChatList({ navigation }: any) {
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}><Text style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text><CBtn small title={$t("app.chat.screens.Chats.retry", "Retry")} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: S.sm, padding: S.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Ev motionKey="hush.archive" kind="pop" trigger={archived.length} style={{ flex: 1 }}><Text style={ct.h3}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></Ev></CCard> : null}
         <CatchUpRow navigation={navigation} />
-        <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={look?.list}>{list.map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} marked={prefs.unread.includes(c.id)} onLong={() => setMenu(c)} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
+        <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={look?.list}>{list.slice(0, drawn).map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} marked={prefs.unread.includes(c.id)} onLong={() => setMenu(c)} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
         {look?.cell && list.length > 2 && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}
         {!st.ready && !st.error ? <ListSkeleton rows={5} label={$t("app.chat.screens.Chats.loading_chats", "Loading chats")} /> : null}
         {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? 'No message requests' : 'No chats here yet'}</Text><Text style={ct.small}>{$t("app.chat.screens.Chats.find_friends_by_their_exact_id", "Find friends by their exact @ID.")}</Text></CCard> : null}
@@ -241,7 +242,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const gifOn = useFlag('gifLibrary'); const [gifOpen, setGifOpen] = useState(false);
   const voiceOk = useRef(false); const voiceEnds = useRef<any>(null); const voiceTold = useRef(false);   // in an encrypted chat the question comes before recording, so a No never costs a recording
   const voice = useVoiceRecorder(f => run(() => chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec) }, { uri: f.uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0 }, voiceTold.current).then(() => show('Voice note sent'))), m => show(m, true));
-  useEffect(() => { chat.ensure(); watchConv(id, true); if (id) chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); const t = setInterval(() => { if (id && useRealtime.getState().status !== 'live') chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); }, 5000); return () => { clearInterval(t); watchConv(id, false); }; }, [id]);
+  useEffect(() => { chat.ensure(); watchConv(id, true); if (id) chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); const t = setInterval(() => { if (id && AppState.currentState !== 'background' && useRealtime.getState().status !== 'live') chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); }, 5000); return () => { clearInterval(t); watchConv(id, false); }; }, [id]);
   // Follow new messages only when the reader is at the bottom (or sent one); keep the place when older ones are added on top.
   const more = st.older[id] ?? false; const [olderBusy, setOlderBusy] = useState(false); const [olderErr, setOlderErr] = useState(false);
   const pos = useRef({ y: 0, h: 0, view: 0, atEnd: true, hold: null as null | number, drag: false }).current;

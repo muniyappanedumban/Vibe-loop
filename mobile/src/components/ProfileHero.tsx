@@ -5,7 +5,8 @@ import { t as $t } from '../lib/config';
 import { MotionArt } from './MotionArt';
 import { RipplePress, Shine, Settle, Drop, Mo } from '../lib/motionKit';
 import React from 'react';
-import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Image, Pressable, StyleSheet, AppState } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { C, S, T, VIVID } from '../theme/tokens';
@@ -21,6 +22,12 @@ const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `
 
 function CoverVideo({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; p.play(); });
+  const nav = React.useContext(NavigationContext);   // stops behind another screen or in the background
+  React.useEffect(() => {
+    const set = () => { try { if (AppState.currentState !== 'background' && (nav?.isFocused() ?? true)) player.play(); else player.pause(); } catch {} };
+    const subs = [nav?.addListener('focus', set), nav?.addListener('blur', () => { try { player.pause(); } catch {} })]; const app = AppState.addEventListener('change', set);
+    return () => { subs.forEach(f => f?.()); app.remove(); };
+  }, [player, nav]);
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
 }
 

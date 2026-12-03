@@ -32,7 +32,7 @@ import { Ev } from '../lib/motionEvent';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { usePlain } from '../lib/comfort';
-import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
+import { Dimensions, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
 import { QuestionCard, LinkCard } from '../components/PostKinds';
@@ -56,7 +56,7 @@ import { feature, useFeature, useT, useConfig } from '../lib/config';
 import { useFocus } from '../lib/focusView';
 import { ownEdit } from '../lib/trim';
 import { Media } from '../components/Lens';
-import { VideoClip } from '../components/VideoClip';
+import { VideoClip, ClipPlace } from '../components/VideoClip';
 import { isVideoUrl } from '../lib/uploads';
 import { oneCount, reactionsShown, reactionText } from '../lib/reactionCount';
 import { ReactionSheet } from '../components/ReactionSheet';
@@ -81,6 +81,7 @@ import { useMediaViewer } from '../chat/media';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { keyOf, postItems } from '../lib/viewerSet';
 import { WatchFeed } from '../components/WatchFeed';
+import { nearScreen } from '../lib/nearScreen';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
 import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
@@ -348,6 +349,9 @@ function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; 
   </View>;
 }
 
+function Placed({ near, id, children }: { near: ReturnType<typeof nearScreen>; id: string; children: React.ReactNode }) {
+  const at = React.useSyncExternalStore(near.sub, () => near.of(id), () => near.of(id)); return <ClipPlace.Provider value={at}>{children}</ClipPlace.Provider>;
+}
 export function Home({ navigation }: any) {
   const narrow = useWindowDimensions().width < 350;
   useLiveSync();
@@ -386,8 +390,10 @@ export function Home({ navigation }: any) {
       .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
   };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
-  const boxes = React.useRef<Record<string, { y: number; h: number }>>({}); const seen = React.useRef<Set<string>>(new Set());
+  const [near] = useState(() => nearScreen(Dimensions.get('window').height)); const boxes = React.useRef(near.boxes); const seen = React.useRef<Set<string>>(new Set());
+  useEffect(() => { const a = navigation?.addListener?.('focus', () => near.look(true)); const b = navigation?.addListener?.('blur', () => near.look(false)); return () => { a?.(); b?.(); }; }, [navigation]);
   const onScrollY = (y: number, vh: number) => {
+    near.scroll(y, vh);
     const now = new Set<string>();
     for (const [id, b] of Object.entries(boxes.current)) { const top = Math.max(b.y, y), bot = Math.min(b.y + b.h, y + vh); if (bot - top >= Math.min(b.h, vh) * 0.5) now.add(id); }
     for (const id of now) if (!seen.current.has(id)) viewStart(id, 'feed');
@@ -463,7 +469,7 @@ export function Home({ navigation }: any) {
       <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.glow_extras_time_capsules_kudos", "Glow Extras · Time Capsules, Kudos →")}</Text></Pressable>
       <OurApps />
       <View style={{ height: S.lg }} />
-      {tileFeed ? <TileGrid posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : list.map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => { boxes.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}><FadeInUp index={i}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}
+      {tileFeed ? <TileGrid posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : list.map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => near.box(p.id, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}><FadeInUp index={i}><Placed near={near} id={p.id}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></Placed></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
         : !list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No Drops in ${feed}${tag ? ` · ${tag}` : ''} yet.`}</Text> : null}
       {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} /> : null}
@@ -520,7 +526,7 @@ export function Motion({ navigation }: any) {
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} getItemLayout={(_, i) => ({ length: height, offset: height * i, index: i })} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></Ev></View>}

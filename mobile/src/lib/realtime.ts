@@ -1,12 +1,15 @@
 // Real-time gateway client (WebSocket). Replaces polling when the server's `realtime` feature is on.
 // Reconnects with backoff, re-subscribes after network changes, and falls back to polling if the socket can't connect.
 import { create } from 'zustand';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useSession, online } from './api';
 import { feature } from './config';
 import { onLeave } from './accountScope';
+import { inCall } from './guard';
 
 type Handler = (ev: any) => void;
+// In the background a phone holds no connection, except during a call: it costs battery, and the server rings a phone that is connected only through it, not with a notification.
+const away = () => Platform.OS !== 'web' && AppState.currentState === 'background' && !inCall();
 const handlers = new Map<string, Set<Handler>>();
 export const onEvent = (type: string, fn: Handler) => { if (!handlers.has(type)) handlers.set(type, new Set()); handlers.get(type)!.add(fn); return () => handlers.get(type)!.delete(fn); };
 type RT = { status: 'off' | 'connecting' | 'live' | 'retrying'; typing: Record<string, Record<string, number>>; presence: Record<string, { online: boolean; lastSeen: number | null }> };
@@ -15,14 +18,14 @@ export const useRealtime = create<RT>(() => ({ status: 'off', typing: {}, presen
 let ws: WebSocket | null = null; let tries = 0; let opened = 0; let timer: any = null; let pinger: any = null;
 export function rtSend(msg: any) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(msg)); return true; } return false; }
 export function connectRealtime() {
-  if (!online() || !feature('realtime')) return;
+  if (!online() || !feature('realtime') || away()) return;
   const { apiUrl, token } = useSession.getState(); if (!token) return;
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
   useRealtime.setState({ status: tries ? 'retrying' : 'connecting' });
   const url = apiUrl.replace(/^http/, 'ws') + `/ws?token=${encodeURIComponent(token)}`;
   try { ws = new WebSocket(url); } catch { return schedule(); }
   const mine = ws;   // a closed socket can still deliver what was on its way: it was another account's
-  ws.onopen = () => { if (ws !== mine) return; opened = Date.now(); useRealtime.setState({ status: 'live' }); clearInterval(pinger); pinger = setInterval(() => rtSend({ type: 'ping' }), 25_000); };
+  ws.onopen = () => { if (ws !== mine) return; opened = Date.now(); useRealtime.setState({ status: 'live' }); clearInterval(pinger); pinger = setInterval(() => { if (away()) disconnectRealtime(); else rtSend({ type: 'ping' }); }, 25_000); };
   ws.onmessage = e => {
     if (ws !== mine) return;
     let ev: any; try { ev = JSON.parse(String(e.data)); } catch { return; }
@@ -42,6 +45,7 @@ export function connectRealtime() {
 function schedule() { clearTimeout(timer); if (opened && Date.now() - opened > 10_000) tries = 0; opened = 0; tries++; useRealtime.setState({ status: 'retrying' }); timer = setTimeout(connectRealtime, Math.min(30_000, 1000 * 2 ** Math.min(tries, 5))); }
 export function disconnectRealtime() { clearTimeout(timer); clearInterval(pinger); tries = 0; const old = ws; ws = null; try { old?.close(); } catch {} useRealtime.setState({ status: 'off', typing: {}, presence: {} }); }
 export const typingIn = (convId: string) => Object.entries(useRealtime.getState().typing[convId] ?? {}).filter(([, t]) => t && Date.now() - t < 6000).map(([u]) => u);
-AppState.addEventListener('change', s => { if (s === 'active') connectRealtime(); });
+let leaving: any = null;
+AppState.addEventListener('change', s => { clearTimeout(leaving); if (s === 'active') connectRealtime(); else if (s === 'background') leaving = setTimeout(() => { if (away()) disconnectRealtime(); }, 5000); });   // not for a quick look at another app
 useSession.subscribe((s, p) => { if (s.token !== p.token) { disconnectRealtime(); if (s.token) setTimeout(connectRealtime, 300); } });
 onLeave(disconnectRealtime);

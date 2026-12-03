@@ -28,8 +28,8 @@ export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 
 /** R110 Tiles: room for its side bar, only on screens that have the bar. */
 export const useSideRoom = () => (React.useContext(BottomTabBarHeightContext) !== undefined && design() === 'tiles' ? 64 : 0);
-export function CScreen({ children, scroll = true, bottom = 120, onRefresh, ground = CC.bg }: { children: React.ReactNode; scroll?: boolean; bottom?: number; onRefresh?: () => Promise<any> | void; /** page colour; 'transparent' shows the screen's own */ ground?: string }) {
-  const ins = useSafeAreaInsets(); const sh = useScrollHost(); const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
+export function CScreen({ children, scroll = true, bottom = 120, onRefresh, onNearEnd, ground = CC.bg }: { children: React.ReactNode; scroll?: boolean; bottom?: number; onRefresh?: () => Promise<any> | void; onNearEnd?: () => void; /** page colour; 'transparent' shows the screen's own */ ground?: string }) {
+  const ins = useSafeAreaInsets(); const sh = useScrollHost(onNearEnd ? e => { const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent; if (o.y + l.height * 2.5 > c.height) onNearEnd(); } : undefined); const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
   const pull = onRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await onRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const side = useSideRoom();
   const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingLeft: 18, paddingRight: 18 + side, paddingBottom: bottom }}>{children}</View>;

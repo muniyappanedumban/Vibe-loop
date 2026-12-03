@@ -61,10 +61,13 @@ export function GroupCall({ navigation, route }: any) {
   const loadRoom = async () => { if (!rooms || !callId.current) return; try { const r = await call<Room & { mode?: string }>('GET', `/calls/group/${callId.current}/room`); setRoom(r); if (r.mode === 'sfu') goSfu(); } catch {} };
   const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
 
+  const gone = useRef(false);   // left while the camera was still opening: it must not stay on
   const getMedia = async () => {
     if (local.current) return local.current;
     if (!RTC?.RTCPeerConnection) throw new Error('Group calls need the VibeLoop app build with WebRTC');
+    if (gone.current) throw new Error('The call has ended');
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
+    if (gone.current) { s.getTracks().forEach((t: any) => t.stop()); throw new Error('The call has ended'); }
     local.current = s; redraw(); return s;
   };
   const peerFor = (id: string): Peer => {
@@ -79,7 +82,7 @@ export function GroupCall({ navigation, route }: any) {
   };
   const drop = (id: string) => { const p = peers.current.get(id); try { p?.pc.close(); } catch {} peers.current.delete(id); redraw(); };
   const flush = async (p: Peer) => { for (const c of p.ice.splice(0)) { try { await p.pc.addIceCandidate(new RTC.RTCIceCandidate(c)); } catch {} } };
-  const cleanup = () => { peers.current.forEach((_, id) => drop(id)); try { local.current?.getTracks().forEach((t: any) => t.stop()); } catch {} local.current = null; };
+  const cleanup = () => { gone.current = true; peers.current.forEach((_, id) => drop(id)); try { local.current?.getTracks().forEach((t: any) => t.stop()); } catch {} local.current = null; };
   const leave = (send = true) => {
     if (phaseRef.current === 'ended') return;
     if (send && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current });
