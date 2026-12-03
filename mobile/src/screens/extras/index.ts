@@ -30,6 +30,10 @@ Object.assign(ADDON_SCREENS, { OrgInvites });
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
 
+// Joining a Loop with its creator's one-time code
+import { JoinLoop } from '../LoopInvite';
+Object.assign(ADDON_SCREENS, { JoinLoop });
+
 // Account mode (server lane #254)
 import { AccountMode } from '../AccountMode';
 Object.assign(ADDON_SCREENS, { AccountMode });

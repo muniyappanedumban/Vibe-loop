@@ -169,6 +169,12 @@ META.update({k: ("core", "vibeloop6", "normal", []) for k in ("plainMode", "hapt
 META.update({"fontChoice": ("core", "vibeloop5", "normal", [])})   # owner: user font choice
 META.update({"videoControls": ("core", "vibeloop5", "normal", [])})   # owner media spec 3
 META.update({"ghostSchedule": ("hush", "vibeloop5", "normal", [])})   # owner row 643
+META.update({"callFilters": ("hush", "vibeloop5", "normal", ["calls"])})   # owner row 670
+META.update({"homeDistrict": ("core", "vibeloop5", "normal", [])})   # one's own district
+META.update({"watchHistory": ("core", "vibeloop5", "normal", ["library"])})   # the Drops one watched
+META.update({"notifTypes": ("core", "vibeloop5", "normal", [])})   # single notifications, one by one
+META.update({"adCards": ("glow", "vibeloop5", "normal", ["ads"])})   # carousel and event ads in the app
+META.update({"adLeadForm": ("glow", "vibeloop5", "normal", ["ads"])})   # lead-form ads: the form in the app
 META.update({"importantDigest": ("hush", "vibeloop6", "normal", [])})   # curated 034
 META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
 META.update({"focusRing": ("core", "vibeloop6", "normal", [])})   # curated 045

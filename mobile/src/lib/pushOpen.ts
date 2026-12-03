@@ -18,8 +18,8 @@ export const SAYS: Record<'elsewhere' | 'unknown' | 'failed', string> = {
   unknown: 'You have several accounts on this phone and this notification doesn’t say which one it is for. Open it from that account’s notifications.',
   failed: 'This notification is for another account on this phone, and it couldn’t be opened now. Switch to it and try again.' };
 /** The one table, for push taps and for the notices lists. Server route names that differ from the app's screen names (notif_rules.digest_due sends "Notices"; the Glow screen is "Notifications"). */
-export const ROUTE_ALIAS: Record<string, string> = { ChatThread: 'ChatRoom', Notices: 'Notifications', Notes: 'MyPlans', Planner: 'MyPlans', Meeting: 'MyMeetings', HiringApplication: 'MyApplications', Calls: 'CallLog', Town: 'Towns',
-  Admin: 'Notifications' };   // staff work in the web admin: here the notice says it all
+export const ROUTE_ALIAS: Record<string, string> = { ChatThread: 'ChatRoom', Notices: 'Notifications', Notes: 'MyPlans', Planner: 'MyPlans', Meeting: 'MyMeetings', HiringApplication: 'MyApplications', Calls: 'CallLog', Town: 'TownRoom',
+  Admin: 'Notifications', JobApplication: 'MyApplications' };   // staff work in the web admin: here the notice says it all
 export const routeFor = (r: unknown) => { const s = String(r); return ROUTE_ALIAS[s] ?? s; };
 const TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe'];
 /** Does a notice in the list lead anywhere? `names`: the screens this app has (empty: not known, so yes). */

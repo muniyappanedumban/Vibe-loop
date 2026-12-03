@@ -7,6 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Header, LoadError, Screen, Section, Tag, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { checkout, useMoney } from './Money2';
+import { PlanSeats } from '../components/PlanSeats';
 import { canCancel, canResume, cancelWords, changeWords, day, every, historyWords, isSub, isTrial, offer, others, says, type Plan, type Sub } from '../lib/myPlan';
 
 export function MyPlan({ navigation }: any) {
@@ -52,6 +53,7 @@ export function MyPlan({ navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn kind="danger" title={busy ? 'Cancelling…' : 'Yes, cancel'} disabled={busy} onPress={() => act('cancel', undefined, x => (x.cancelAtPeriodEnd ? `Cancelled. It goes on until ${day(x.renewsAt)}.` : 'Your plan has ended.'))} /><Btn kind="ghost" title={$t("app.screens.MyPlan.keep_it", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View></Card> : null}
           <Btn kind="ghost" title={$t("app.screens.MyPlan.my_purchases_and_refunds", "My purchases and refunds")} onPress={() => navigation.navigate('RefundRequests')} />
         </View>
+        <PlanSeats />
         {rest.length ? <Section title={$t("app.screens.MyPlan.change_my_plan", "Change my plan")}>{rest.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.name}</Text><Text style={T.small}>{p.price!.display} {every(p.period)}</Text>
           {ask !== null && ask !== 'cancel' && ask.id === p.id ? <><Text style={[T.body, { marginVertical: 8 }]}>{changeWords(p, s)}</Text><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={busy ? 'Saving…' : 'Choose it'} disabled={busy} onPress={() => act('change', { planId: p.id }, () => `${p.name} from your next payment.`)} /><Btn small kind="ghost" title={$t("app.screens.MyPlan.back", "Back")} disabled={busy} onPress={() => setAsk(null)} /></View></>
             : <Btn small kind="ghost" title={$t("app.screens.MyPlan.choose", "Choose")} disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(p)} />}</Card>)}</Section> : null}

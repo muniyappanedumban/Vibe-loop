@@ -30,6 +30,12 @@ def test_config_layer_per_zone_and_my_region(client, admin, riya):
     assert client.put("/me/region", headers=riya, json={"state": "XX"}).status_code == 400
     r = client.put("/me/region", headers=riya, json={"state": "TN"}).json()
     assert r["state"] == "TN" and r["manual"] and r["zones"][0]["key"] == "TN"
+    # another state chosen in the profile: the old state's district doesn't stay
+    d = client.get("/geo/states/TN/districts").json()[0]["id"]
+    assert client.put("/me/region", headers=riya, json={"state": "TN", "district": d}).json()["district"] == d
+    assert client.patch("/me/profile", headers=riya, json={"state": "TN"}).status_code == 200 and client.get("/me/region", headers=riya).json()["district"] == d
+    assert client.patch("/me/profile", headers=riya, json={"state": "KA"}).status_code == 200 and client.get("/me/region", headers=riya).json()["district"] is None
+    client.put("/me/region", headers=riya, json={"state": "TN"})
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")
         db.info["cfg_dirty"] = True  # bypass the cache in this check

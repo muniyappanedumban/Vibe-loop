@@ -1,3 +1,5 @@
+import { FeeLine } from '../components/FeeLine';
+import { PlanTrial } from '../components/PlanTrial';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
@@ -25,7 +27,7 @@ import { PlanBuy } from '../components/PlanBuy';
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
 type Product = { id: string; creatorId: string; title: string; desc: string; price: Price; mediaUrl?: string | null; locked?: boolean; owned?: boolean; kind: string; stock?: number | null; active: boolean };
-type Plan = { id: string; name: string; perks: string[]; period: string; price: Price };
+type Plan = { trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
 
 function Off({ what }: { what: string }) {   // R114 remark: the money switch's note
   return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "VibeLoop hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text><Remark feature="money" /></Card></Screen>;
@@ -181,6 +183,7 @@ export function BackstagePass({ navigation }: any) {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
+          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
       <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
@@ -197,7 +200,7 @@ export function Props({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[2000, 5000, 10000, 25000].map(a => <Chip key={a} label={`₹${a / 100}`} active={amt === a} onPress={() => setAmt(a)} />)}</View>
       <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Money2.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} /></View>
       <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
-      <RefundRule creatorId={to} />
+      <RefundRule creatorId={to} /><FeeLine kind="tip" amount={amt} creatorId={to} />
       <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
   );

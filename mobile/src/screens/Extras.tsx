@@ -1,3 +1,4 @@
+import { CommentRules } from '../components/PersonRules';
 import { useGet } from '../lib/useGet';
 import { ownTotals } from '../lib/ownTotals';
 import { stateName } from '../lib/india';
@@ -165,6 +166,7 @@ export function Trust({ navigation }: any) {
             right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label={$t("app.screens.Extras.private_account", "Private account")} />} />
           <Row icon="heart" title={$t("app.screens.Extras.hide_reaction_counts", "Hide reaction counts")} sub={$t("app.screens.Extras.others_don_t_see_how_many_reactions_your", "Others don’t see how many reactions your posts have; you still do")} right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label={$t("app.screens.Extras.hide_reaction_counts_from_others", "Hide reaction counts from others")} />} />
           <PostDefaults />
+          <CommentRules />
         </Card>
         <CollapsibleSection screen="Trust" id="comment-guard" index={0} title={$t("app.screens.Extras.comment_guard", "Comment Guard")}>
           <Card>

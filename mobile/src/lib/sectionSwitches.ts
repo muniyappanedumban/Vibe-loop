@@ -4,7 +4,7 @@
 export const SECTION_SWITCH: Record<string, string> = {
   CallLinks: 'callLinks', CallLinkOpen: 'callLinks', GroupInvites: 'groupInvites', QrJoin: 'groupInvites', CollabRequests: 'collabRequests',
   CreateHub: 'createHub', CreatorTools: 'creatorTools', Duet: 'duets', FeedPrefs: 'feedPrefs', IconKit: 'iconKit', IconKitScreen: 'iconKit',
-  LeadFormFill: 'leadForms', Library: 'library', LiveRoom: 'live', Live: 'live', Loops: 'loops', Nearby: 'nearby', Orbit: 'nearby',
+  LeadFormFill: 'leadForms', Library: 'library', JoinLoop: 'loops', LiveRoom: 'live', Live: 'live', Loops: 'loops', Nearby: 'nearby', Orbit: 'nearby',
   Assessments: 'assessments',
   PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
   GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiries', BrandEnquiries: 'brandEnquiries', Features: 'catalog',

@@ -232,7 +232,7 @@ KEPT = {
     ],
     "not a person: a Hood's name, or its members in a chat": [
         "GET /towns", "GET /towns/find", "GET /towns/regional", "GET /towns/{tid}/welcome", "GET /me/saved-hoods", "GET /towns/{tid}", "GET /towns/{tid}/channels/{cid}/messages", "PATCH /towns/{tid}/settings", "POST /towns", "POST /towns/{tid}/board",
-        "POST /towns/{tid}/channels", "POST /towns/{tid}/channels/{cid}/messages", "POST /towns/{tid}/join",
+        "POST /towns/{tid}/channels", "POST /towns/{tid}/channels/{cid}/messages", "POST /towns/{tid}/invited", "POST /towns/{tid}/join",
     ],
     'moderators of a Hood': [
         "GET /towns/{tid}/bans", "GET /towns/{tid}/requests",

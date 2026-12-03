@@ -26,3 +26,14 @@ export const refreshRefused = (status: number): boolean => status === 401 || sta
 /** How long no renewal is tried after such trouble. Too many tries (429): what the server asks, at most 5 minutes. Anything else: 5 s, because the server may
  *  have renewed although its answer was lost, and it takes the old code again for only 30 s (refresh_tokens.py GRACE_SEC), of which the request itself may use 20. */
 export const refreshPause = (status: number, retryAfter: string | null): number => status !== 429 ? 5_000 : Math.min(300, Math.max(5, parseInt(retryAfter ?? '', 10) || 60)) * 1000;
+/** These answers end the account's old session and carry its new one. */
+export const renewsSession = (method: string, path: string): boolean => method === 'POST' && /^\/me\/email\/(own|change)\/confirm$/.test(path);
+/** Keeps the new session for the account that ASKED, also when another one is on screen by now: never under that one, and without going back.
+ *  An account removed from this phone meanwhile gets nothing stored. */
+export async function keepRenewed(d: { has: (id: string) => boolean; active: () => string | null; set: (id: string, v: string) => Promise<void>; use: (t: string) => void }, caller: string | null, r: { token?: unknown; refreshToken?: unknown }): Promise<void> {
+  const t = r?.token; if (typeof t !== 'string' || !t) return;
+  if (caller === d.active()) d.use(t);
+  if (!caller || !d.has(caller)) return;
+  if (typeof r.refreshToken === 'string' && r.refreshToken) await d.set('rt.' + caller, r.refreshToken);
+  await d.set(caller, t);
+}

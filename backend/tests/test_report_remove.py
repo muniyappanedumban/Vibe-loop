@@ -53,8 +53,9 @@ def test_approved_or_a_person_removes_nothing(client, riya, admin):
     assert report(client, riya, admin, "user:u3").json()["note"]
 
 def test_not_about_your_own_words(client, riya, admin):
-    put(M.Comment(id="cm_own", post_id="p1", by="usr_admin", text="x"))
-    assert report(client, riya, admin, "comment:cm_own").status_code == 403
+    from tests.test_staff_security import staff
+    h, uid = staff(client, "u5@demo.vibeloop.app", "moderator"); put(M.Comment(id="cm_own", post_id="p1", by=uid, text="x"))
+    assert report(client, riya, h, "comment:cm_own").status_code == 403
     with SessionLocal() as db:
         assert db.get(M.Comment, "cm_own").held is False
         assert db.query(M.Report).filter(M.Report.target == "comment:cm_own").one().status == "open"

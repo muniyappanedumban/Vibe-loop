@@ -1,5 +1,6 @@
 import { inkOn } from '../../lib/contrast';
 import { colourName } from '../../lib/colourName';
+import { TownJoin } from '../TownJoin';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -239,14 +240,16 @@ export function CreateTown({ navigation }: any) {
 export function TownRoom({ route, navigation }: any) {
   const id = route?.params?.id; const st = useChat(); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
   const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch');
-  const [no, setNo] = useState<string | null>(null);
-  const open = () => { setNo(null); chat.ensure(); chat.town(id).then(tt => setCh(c => c ?? tt.channels[0]?.id ?? null)).catch(e => setNo(e?.message || 'Could not load')); }; useEffect(open, [id]);
+  const [no, setNo] = useState<string | null>(null); const [shut, setShut] = useState(false); const code: string | undefined = route?.params?.code || undefined;
+  const open = () => { setNo(null); setShut(false); chat.ensure(); chat.town(id).then(tt => setCh(c => c ?? tt.channels[0]?.id ?? null)).catch(e => { setShut(e?.status === 404); setNo(e?.message || 'Could not load'); }); }; useEffect(open, [id]);
   useEffect(() => { if (!ch) return; chat.townMsgs(id, ch).catch(() => {}); const i = setInterval(() => { if (AppState.currentState !== 'background') chat.townMsgs(id, ch).catch(() => {}); }, 5000); return () => clearInterval(i); }, [ch]);
+  if (!t && shut) return <View style={{ flex: 1 }}><TownJoin id={id} code={code} show={show} onIn={open} />{toast}</View>;
   if (!t) return <CScreen><CHeader title={$t("app.chat.screens.People.town", "Town")} />{no ? <><Text style={ct.small} accessibilityRole="alert">{no}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={open} /></> : <Text style={ct.small}>{$t("app.chat.screens.People.loading", "Loading…")}</Text>}</CScreen>;
   const admin = t.role === 'owner' || t.role === 'admin'; const isMod = admin || t.role === 'moderator'; const msgs = ch ? st.townMsgs[`${id}/${ch}`] ?? [] : [];
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} />
+      {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={enter} />}
       {t.board.length || admin ? (
         <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>{$t("app.chat.screens.People.hood_board", "Hood Board")}</Text></View>

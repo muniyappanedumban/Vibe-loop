@@ -26,3 +26,14 @@ test('optional rows are optional in their own file only', () => {
   const hub = __RFS(join(root, 'src/screens/NavV2Hubs.tsx'), 'utf8'); assert.match(hub, /names\.includes\(x\.route\)/);   // what makes them optional
   assert.deepEqual(run(undefined, undefined, d => { const f = join(d, 'src/screens/NavV2Hubs.tsx'); writeFileSync(f, __RFS(f, 'utf8').replace("route: 'Jobs'", "route: 'Jobz'")); }).bad, ['Jobz']);
 });
+test('a notification of the server that names no screen of the app is found', () => {
+  const s = readFileSync(join(root, 'scripts/check-nav.mjs'), 'utf8'); assert.match(s, /backend\/app/); assert.match(s, /alias\[m\[1\]\]/);
+  const up = mkdtempSync(join(tmpdir(), 'nav2-'));
+  try {
+    for (const x of ['src', 'App.tsx', 'scripts']) cpSync(join(root, x), join(up, 'mobile', x), { recursive: true });
+    cpSync(join(root, 'scripts'), join(up, 'backend/app'), { recursive: true });   // any folder: only its .py files are read
+    writeFileSync(join(up, 'backend/app/a.py'), 'M.Notice(kind="x", route="Nowhere")\nqueue(u, "jobs", "t", "b", {"route": "JobApplication"})\n');
+    const r = spawnSync(process.execPath, ['scripts/check-nav.mjs'], { cwd: join(up, 'mobile'), encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(r.stdout).unregisteredTargets, ['Nowhere']); assert.equal(r.status, 1);
+  } finally { rmSync(up, { recursive: true, force: true }); }
+});

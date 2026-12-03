@@ -42,7 +42,10 @@ def apply_v4_profile(db: Session, u: M.User, d: dict):
     """Pops the v4 column fields out of a PATCH /me/profile body and applies them."""
     for k in ("avatar_social", "avatar_chat", "cover"):
         if k in d: setattr(u, k, own_image(db, u, d.pop(k)))
-    if "state" in d: u.state = (d.pop("state") or "").upper()
+    if "state" in d:
+        st = (d.pop("state") or "").upper()
+        if st != (u.state or "") and {"district", "pin"} & set(u.profile or {}): u.profile = {k: v for k, v in u.profile.items() if k not in ("district", "pin")}   # they belong to the old state
+        u.state = st
     if "pronouns" in d: u.pronouns = (d.pop("pronouns") or "").strip()
     if "links" in d:
         links = [x.strip() for x in (d.pop("links") or []) if x and x.strip()]

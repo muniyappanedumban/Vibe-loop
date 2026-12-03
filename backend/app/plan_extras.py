@@ -142,6 +142,7 @@ def start_trial(b: TrialIn, u: M.User = Depends(current_user), db: Session = Dep
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     m = meta(db, p.id)
     if not m["trialDays"]: raise HTTPException(409, "This plan has no trial")
+    if not offered(db, u, p.id, m): raise HTTPException(409, "This plan isn't offered to you")   # as in the list of plans
     from .adult import need_adult; need_adult(u, "Trials aren't available on teen accounts")
     if current_sub(db, u.id): raise HTTPException(409, "You already have a subscription")
     key = ("plans", f"trialUsed:{u.id}:{p.id}")
