@@ -9,7 +9,7 @@ def test_what_next(client, admin, riya):
     with SessionLocal() as db:
         for i, kind in (("wn_a", "video"), ("wn_b", "video"), ("wn_c", "video"), ("wn_photo", "image")):
             db.add(M.Post(id=i, author_id="usr_riya", kind="motion", text=i, media_url=f"/media/{i}.mp4", media_kind=kind, audience="public", at=M.now_ms(), edit={"trimStart": 1}))
-        db.add(M.Post(id="wn_theirs", author_id="usr_u4", kind="motion", text="x", media_url="/media/x.mp4", media_kind="video", audience="public", at=M.now_ms())); db.commit()
+        db.add(M.Post(id="wn_theirs", author_id="u4", kind="motion", text="x", media_url="/media/x.mp4", media_kind="video", audience="public", at=M.now_ms())); db.commit()
     put = lambda items, h=riya, pid="wn_a": client.put(f"/posts/{pid}/next", headers=h, json={"items": [{"label": a, "post": b} for a, b in items]})  # noqa: E731
     get = lambda h: client.get("/posts/wn_a/next", headers=h)  # noqa: E731
     two = [("Open the door", "wn_b"), ("Run", "wn_c")]
