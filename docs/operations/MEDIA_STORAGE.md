@@ -80,4 +80,5 @@ Uploads lose the position of where they were made. Files uploaded before that ca
 
 1. Count, changes nothing: `docker compose exec api python -m app.media_positions`. With S3 this downloads every file once (traffic costs money): try `--limit 500` first.
 2. With the owner's word: `docker compose exec -e MEDIA_POSITIONS_APPLY=1 api python -m app.media_positions --apply`. It cleans 50 files and stops; run it again to go on. `--status` shows how far it is, `--again` retries what failed.
+   After the final batch, run `--apply` once more: a file whose owner deleted their account at the very moment it was cleaned is only removed by the next run.
 3. Each copy is checked before it takes the place of the original. After that the original is gone, except in a bucket with versioning: there the old version stays, position included, until a lifecycle rule deletes it.
