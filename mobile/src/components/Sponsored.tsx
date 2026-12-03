@@ -62,7 +62,7 @@ export const adStay = (ad: Ad | null) => { const v = adMedia(ad, 'video'); retur
 
 /** Reports an ad only while it is on the screen. `page`: a full-screen ad, which its list says is showing; otherwise `box` is measured. */
 function useAdEvents(ad: Ad | null, page?: boolean) {
-  const box = useRef<View>(null); const focused = useIsFocused(); const { height } = useWindowDimensions(); const [on, setOn] = useState(false);
+  const box = useRef<React.ComponentRef<typeof View>>(null); const focused = useIsFocused(); const { height } = useWindowDimensions(); const [on, setOn] = useState(false);
   const seen = useRef(new AdSeen()); const send = (e: AdEvent[]) => { if (ad) e.forEach(x => event(ad, x)); };
   const now = useRef(send); now.current = send;
   useEffect(() => { seen.current = new AdSeen(); setOn(false); }, [ad]);

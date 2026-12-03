@@ -1,4 +1,5 @@
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
+import { MyPlansRow } from './MyPlans';
 import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
 import { block, restrict } from '../lib/blocked';   // R114 port: wanted state, after the server's yes
@@ -298,6 +299,7 @@ export function SettingsHub({ navigation }: any) {
       {liteOn ? <LiteCard /> : null}
       <AppLockCard />
       <QuickTapEditor />
+      <MyPlansRow navigation={navigation} />
       <SectionsToolbar screen="SettingsHub" />
       <CollapsibleSection screen="SettingsHub" id="settings" index={0} title={$t("app.screens.Extras.settings", "Settings")} summary={SET_SECTIONS.length}>
       {settingsTiles(design()) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{SET_SECTIONS.map(x => <Card key={x.key} onPress={() => navigation.navigate('Settings', { section: x.key })} style={{ width: '47%', flexGrow: 1, minHeight: 118 }}><Icon name={x.icon as any} size={24} color={C.violet} /><Text style={[T.h3, { marginTop: 10 }]}>{x.t}</Text><Text style={T.small}>{x.d}</Text></Card>)}</View>

@@ -1,4 +1,8 @@
 import { t as $t } from '../../lib/config';
+import { linkKey } from '../../lib/linkKey';
+import { canNote } from '../../lib/plans';
+import { same, scope } from '../../lib/accountScope';
+import { AddToPlans, EventPick } from '../EventShare';
 import { Seals } from '../../components/Seals';
 import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
 import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
@@ -41,6 +45,7 @@ import { CC, AQUA, BUBBLE_THEMES } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { CHAT_REACTIONS } from '../bubblemoji';
+import { FavMojis, useMojiFavsOn } from '../FavMojis';
 import { ReactionSheet } from '../../components/ReactionSheet';
 import { SuggestBar, stickerToken, parseSticker } from '../../components/SuggestBar';
 import { ToneMoji } from '../ToneMoji';
@@ -206,10 +211,10 @@ function ChatRoomScreen({ navigation, route }: any) {
     tick(); const t = setInterval(tick, 15000); return () => { alive = false; clearInterval(t); }; }, [id]);
   const recentR = useRecentReactions(r => r.recent); const tipFor = msgs.find(m => m.from !== 'me' && !m.deleted && scamTip(m.plain ?? m.text))?.id; const [expSec, setExpSec] = useState(0); const [urgentNext, setUrgentNext] = useState(false); const [silentNext, setSilentNext] = useState(false); const silentOn = useConfig(x => { const f = x.cfg.features as any; const sec = ((st.convs.find(v => v.id === id) as any)?.module ?? 'hush') === 'hush' ? 'hush' : 'glow'; return f.silentMessages === true && f[`${sec}.silentMessages`] === true; });
   const myNewest = [...(st.msgs[id] ?? [])].reverse().find(m => m.from === 'me')?.id; useEffect(() => { setSilentNext(false); }, [myNewest]); /* a new message of mine (photo, voice, poll…) spends the silent choice; history loads don't */ /* audit-A H8 (OFF) */ const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
-  const [attach, setAttach] = useState(false); const stickersOn = useStickersOn(); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
+  const [attach, setAttach] = useState(false); const stickersOn = useStickersOn(), mojiFavsOn = useMojiFavsOn(); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const hinglishOn = useConfig(x => x.cfg.features.hinglishTyping === true);   // R71 #71 (OFF): Roman → हिंदी suggestion, on the phone only
-  const copyOn = useFlag('chatCopy'); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
+  const copyOn = useFlag('chatCopy'); const notesOn = useConfig(x => (x.cfg.features as any).myPlans === true); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
   useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null); const [hist, setHist] = useState<string | null>(null); const histOf = hist ? msgs.find(x => x.id === hist) : undefined;
   const { toast, show } = useCToast(); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const groupCallsOn = useFlag('groupCalls'); const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
@@ -247,8 +252,8 @@ function ChatRoomScreen({ navigation, route }: any) {
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
   const v3 = !!(sealedOn && c?.e2ee && (!c?.group || sealedGroupsOn) && sealedSupported());
   const [v3Ready, setV3Ready] = useState(false); const [newDevs, setNewDevs] = useState<PendingDevice[]>([]);
-  useEffect(() => { if (!v3) return; const me = useSession.getState().activeId ?? '', tok = useSession.getState().token ?? '';
-    (sealedReadyFor(me) ? Promise.resolve(true) : startSealed(me, tok)).then(ok => setV3Ready(!!ok)).catch(() => setV3Ready(false)); }, [v3]);
+  useEffect(() => { if (!v3) return; const at = scope(), me = useSession.getState().activeId ?? '', tok = useSession.getState().token ?? '';
+    (sealedReadyFor(me) ? Promise.resolve(true) : startSealed(me, tok)).then(ok => { setV3Ready(!!ok); if (ok && same(at)) chat.openSealed(id); }).catch(() => setV3Ready(false)); }, [v3]);
   // R23 step 4: in a sealed group, every member device change since this phone last looked becomes a visible line (never silent).
   const [devLines, setDevLines] = useState<string[]>([]);
   useEffect(() => { if (!v3 || !v3Ready || !c?.group) { setDevLines([]); return; } let live = true; const me = useSession.getState().activeId ?? ''; const key = `vl-sealed-devs-${me}-${id}`;
@@ -357,6 +362,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             <CChip icon="pin" label={sel.pinned ? 'Unpin' : 'Pin'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'pin')); setSel(null); }} />
             <CChip icon="forward" label={$t("app.chat.screens.Chats.forward", "Forward")} onPress={() => { setFwd(sel); setSel(null); }} />
             {copyOn && !sel.deleted ? <CChip icon="share" label={$t("app.chat.screens.Chats.copy", "Copy")} onPress={() => { Clipboard.setStringAsync(sel.text).then(() => show('Copied')); setSel(null); }} /> : null}
+            {copyOn && notesOn && canNote(sel, c, vaultNow()) && !parseToken(sel.text) && !parseSticker(sel.text) && !parseCustom(sel.text) ? <CChip icon="edit" label={$t("app.chat.screens.Chats.save_to_notes", "Save to my notes")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', '/me/notes', { title: c.title.slice(0, 120) || null, body: m.text.slice(0, 10000) }), $t("app.chat.screens.Chats.saved_to_notes", "Saved to your notes")); }} /> : null}
             {phraseOn && sel.kind === 'text' ? <CChip icon="globe" label={$t("app.chat.screens.Chats.phrasebook", "Phrasebook")} onPress={() => { const hi = phrasebook(sel.text, 'hi'), ta = phrasebook(sel.text, 'ta'), en = phrasebook(sel.text, 'en'); setTr({ text: sel.text, out: [hi && `हिन्दी: ${hi}`, ta && `தமிழ்: ${ta}`, en && `English: ${en}`].filter(Boolean).join('\n') || null }); setSel(null); }} /> : null}
             {sel.from !== 'me' && !sel.deleted ? <CChip icon="close" label={$t("app.chat.screens.Chats.report", "Report")} onPress={() => { setReporting(sel); setSel(null); }} /> : null}
             {c.group && sel.from !== 'me' && !sel.deleted ? <CChip icon="friends" label={$t("app.chat.screens.Chats.tell_group_admins", "Tell group admins")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', `/conv/${id}/group/reports`, { messageId: m.id, reason: 'spam' }), 'Group admins will review it — they won\'t see that it was you'); }} /> : null}
@@ -422,6 +428,10 @@ function ChatRoomScreen({ navigation, route }: any) {
             </View></CollapsibleSection>
             {stickersOn ? <CollapsibleSection hush screen="AttachSheet" id="stickers" index={5} title={$t("app.chat.screens.Chats.my_stickers", "My stickers")}>
               <StickerStudio onSend={x => { setAttach(false); run(() => sendCard(customToken(x))); }} /></CollapsibleSection> : null}
+            {mojiFavsOn ? <CollapsibleSection hush screen="AttachSheet" id="moji-favs" index={6} title={$t("app.chat.screens.Chats.favourite_mojis", "Favourite BubbleMojis")}>
+              <FavMojis onSend={m => { setAttach(false); run(() => sendCard(stickerToken('bubble', m))); }} onMore={() => { setAttach(false); navigation.navigate('BubbleMojiGallery'); }} /></CollapsibleSection> : null}
+            {notesOn ? <CollapsibleSection hush screen="AttachSheet" id="date" index={7} title={$t("app.chat.screens.Chats.share_a_date", "Share a date")}>
+              <EventPick onSend={(at, title) => { setAttach(false); run(() => sendCard(tok.timer(at, title.slice(0, 60)))); }} /></CollapsibleSection> : null}
             <CollapsibleSection hush screen="AttachSheet" id="share" index={1} title={$t("app.chat.screens.Chats.share", "Share")}><View style={s.attach}>
             <CChip icon="globe" label={$t("app.chat.screens.Chats.place_drop", "Place Drop")} onPress={async () => { setAttach(false); try { const p = await Location.requestForegroundPermissionsAsync(); if (!p.granted) return show('Location is off', true); const pos = await Location.getCurrentPositionAsync({}); let name = ''; try { const g = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); name = [g[0]?.district || g[0]?.name, g[0]?.city].filter(Boolean).join(', '); } catch {} await sendCard(tok.place(pos.coords.latitude, pos.coords.longitude, name)); } catch (e: any) { show(e.message, true); } }} />
             {snapsOn ? <CChip icon="eye" label={$t("app.chat.screens.Chats.zap", "Zap")} onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
@@ -480,6 +490,7 @@ function useKeyboardOpen() {
   }, []);
   return open;
 }
+const dateOf = (text: string) => { const k = parseToken(text); return k?.t === 'timer' ? { at: k.at, title: k.label } : null; };
 function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onBroken, fs = 1, hold, onLoadMedia }: any) {
   const msg: Msg = m;
   // catalogued motion places (owner-approved 28 Nov): each one switchable by admin and off under Reduce Motion
@@ -515,7 +526,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
           <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, fontSize: 12 }} numberOfLines={1}>@{String(msg.ref.handle).replace(/^@/, '')} · Message</Text></View>
       </Pressable>)
     : (msg.kind === 'post' || msg.kind === 'draft') && msg.ref ? (
-      <Pressable onPress={onRef} style={{ width: 220 }}>
+      <Pressable accessibilityRole="button" onPress={onRef} style={{ width: 220 }}>
         <LinearGradient colors={[hue(msg.ref.hue, 75, 60), hue(msg.ref.hue + 40, 75, 40)]} style={{ height: 110, borderRadius: 14, padding: 10, justifyContent: 'flex-end' }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{msg.kind === 'draft' ? 'DRAFT · feedback wanted' : 'From Glow'}</Text></LinearGradient>
         <Text style={{ fontWeight: '700', marginTop: 6, color: me ? '#fff' : CC.ink }} numberOfLines={2}>{msg.ref.title}</Text>
@@ -537,7 +548,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : parseSticker(msg.text) ? <ToneMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseCustom(said) ? <StickerView s={parseCustom(said)!} />
-    : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
+    : parseToken(msg.text) ? <><TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />{dateOf(msg.text) ? <AddToPlans msg={msg} {...dateOf(msg.text)!} /> : null}</>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
@@ -782,7 +793,7 @@ function LiveFooter() {
       <Text style={[ct.small, { textAlign: 'center' }]}>{st === 'live' ? 'Live · instant delivery' : st === 'off' ? 'Updates every 5 seconds' : 'Reconnecting… (updates every 5 seconds meanwhile)'}</Text>
       {e2ee ? <Fx on={moLock} kind="shimmer" loop={false}><ChatIcon name="lock" size={16} color={CC.teal} /></Fx> : null}
       <Text style={[ct.small, { textAlign: 'center' }]}>{w.body}{' '}
-        <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Chats.learn_more", "Learn more")}</Text></Text>
+        <Text style={{ color: CC.teal, fontWeight: '700' }} {...linkKey(() => nav.navigate('HushAbout', { section: 'e2ee' }))} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Chats.learn_more", "Learn more")}</Text></Text>
     </View>
   );
 }

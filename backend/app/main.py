@@ -1182,6 +1182,7 @@ from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / 
 from . import games_tuning as _gtune; app.include_router(_gtune.router)  # R79 admin-only difficulty tuning (never sent to the app)
 from . import game_play; app.include_router(game_play.router)  # R77 real-time ticks, host snapshot, matchmaking (on game_sessions)
 from . import video_edit; app.include_router(video_edit.router)  # R49 edit document (features.videoTimeline OFF) + SRT/VTT (features.captionExport OFF)
+from . import dual_camera; app.include_router(dual_camera.router)  # M15 (features.dualCamera OFF)
 from . import ai as _ai; app.include_router(_ai.router)  # R71 own small models: registry, gate, activate, rollback (all OFF)
 from . import ai_suggest  # noqa: F401  R71 people-you-may-know (features.ai_suggest, OFF)
 from . import ai_feed  # noqa: F401  R71 learned feed weights (features.ai_feed, OFF)

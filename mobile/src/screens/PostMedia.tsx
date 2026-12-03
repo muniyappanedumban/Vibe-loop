@@ -17,7 +17,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
 import { MediaTray } from '../components/MediaTray';
@@ -57,6 +57,20 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
         <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
         <View style={st.dots} pointerEvents="none">{items.map((_, i) => <View key={i} style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} />)}</View>
       </>) : null}
+    </View>
+  );
+}
+
+/** Dual camera: one picture with the other in its corner. A tap on the small one swaps them. */
+export function DualPhoto({ items, h, lens, place, hue, photos, onIndex }: { items: MediaItem[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
+  const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
+  const pic = (i: number, pw: number, ph: number) => photos?.[i] ? <EditedMedia uri={mediaUri(items[i].url)!} edit={photos[i]} width={pw} height={ph} /> : <Media uri={mediaUri(items[i].url)} hue={hue ?? 200} lens={lens} city={place?.split(',').pop()?.trim()} h={ph} />;
+  return (
+    <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }}>
+      {pic(big, width, h)}
+      <Pressable onPress={() => { setBig(small); onIndex?.(small); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.PostMedia.swap_photos", "Swap the two photos")} style={{ position: 'absolute', top: 12, left: 12, width: sw, height: sh, borderRadius: 14, borderWidth: 2, borderColor: '#fff', overflow: 'hidden' }}>
+        <View pointerEvents="none">{pic(small, sw, sh)}</View>
+      </Pressable>
     </View>
   );
 }
