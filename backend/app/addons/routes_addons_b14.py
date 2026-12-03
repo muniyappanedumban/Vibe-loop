@@ -18,6 +18,7 @@ from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
+from ..kvutil import insert_once
 from ..routes_addons import on, need, push, who, conv_for, DAY
 
 router = APIRouter()
@@ -455,7 +456,8 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
     while d in both: cur += 1; d -= timedelta(days=1)
     best, best_end = _runs(sorted(both))
     rec = db.scalar(select(B14StreakBest).where(B14StreakBest.conv_id == c.id))
-    if not rec: rec = B14StreakBest(conv_id=c.id, best=0, best_end="", current=0); db.add(rec)
+    if not rec:      # the app asks twice when the screen opens
+        insert_once(db, B14StreakBest, conv_id=c.id); rec = db.scalars(select(B14StreakBest).where(B14StreakBest.conv_id == c.id)).one()
     if best > rec.best: rec.best, rec.best_end = best, best_end  # kept even after old messages fade away
     rec.current, rec.at = cur, now_ms()
     db.commit()
