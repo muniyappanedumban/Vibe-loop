@@ -297,7 +297,7 @@ def get(cfg: dict, path: str):
 # (or everybody: apps and senders that aren't there) keep their default, and it is logged. Everything else: off.
 PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
               "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival", "security.atoDetection"}
-KEEP_DEFAULT = {"safety.pushSandbox", "privacy.pushPreview", "security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
+KEEP_DEFAULT = {"safety.moderatorsSpeakUp", "safety.pushSandbox", "privacy.pushPreview", "security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
 def unreadable(path: str):
     from .feature_registry import _tell
     _tell("setting can't be read", path)
