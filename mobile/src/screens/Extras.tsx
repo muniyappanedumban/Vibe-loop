@@ -26,7 +26,7 @@ import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Pla
 import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, useToast, Field, Bar, Segmented, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, ToggleRow, useToast, Field, Bar, Segmented, LoadState } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { DesignPicker } from '../components/DesignPicker';
 import { TypingThemePick } from '../components/TypingThemePick';
@@ -301,7 +301,7 @@ function AccessibilityCard() {
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.your_phone_s_text_size_still_applies_thi", "Your phone's text size still applies; this adds a step on top. The app restarts once to apply it.")}</Text>
       <Segmented options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
         onChange={(v: string) => save({ ...a, text: v as any })} />
-      <View style={{ marginTop: 10 }}><Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
+      <View style={{ marginTop: 10 }}><ToggleRow label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
       {fontOn ? <View style={{ marginTop: 12 }}><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.font", "Font")}</Text>
         <Segmented options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
       <ComfortToggles />

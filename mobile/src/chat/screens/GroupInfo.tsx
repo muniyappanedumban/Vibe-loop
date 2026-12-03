@@ -10,7 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, Share } from 'react-native';
 import { GroupExtrasCard } from '../cat10kCards';  // CAT10K M029/M030 extras
-import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
+import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggleRow, CAvatar, useCToast, ct } from '../ui';
 import { useConfig } from '../../lib/config';
 import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
 import { call, online } from '../../lib/api';
@@ -53,9 +53,9 @@ function GroupInfoScreen({ navigation, route }: any) {
         <CInput label={$t("app.chat.screens.GroupInfo.group_name", "Group name")} value={title} onChangeText={setTitle} maxLength={80} />
         <CInput label={$t("app.chat.screens.GroupInfo.what_s_this_group_for", "What's this group for?")} value={purpose} onChangeText={setPurpose} maxLength={300} multiline />
         <CInput label={$t("app.chat.screens.GroupInfo.house_rules_shown_to_new_members", "House rules (shown to new members)")} value={rules} onChangeText={setRules} maxLength={1000} multiline />
-        <CToggle label={$t("app.chat.screens.GroupInfo.only_admins_can_post", "Only admins can post")} value={g.onlyAdminsPost} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsPost: v }))} />
-        {teamOn && g.onlyAdminsMedia !== undefined ? <CToggle label={$t("app.chat.screens.GroupInfo.only_captains_share_media", "Only admins (captains) can share photos and videos")} value={g.onlyAdminsMedia} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsMedia: v }))} /> : null}
-        <CToggle label={$t("app.chat.screens.GroupInfo.only_admins_can_add_people", "Only admins can add people")} value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
+        <CToggleRow label={$t("app.chat.screens.GroupInfo.only_admins_can_post", "Only admins can post")} value={g.onlyAdminsPost} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsPost: v }))} />
+        {teamOn && g.onlyAdminsMedia !== undefined ? <CToggleRow label={$t("app.chat.screens.GroupInfo.only_captains_share_media", "Only admins (captains) can share photos and videos")} value={g.onlyAdminsMedia} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsMedia: v }))} /> : null}
+        <CToggleRow label={$t("app.chat.screens.GroupInfo.only_admins_can_add_people", "Only admins can add people")} value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
         {g.slowModeSec !== undefined ? <><Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.GroupInfo.slow_mode_members_wait_between_messages_", "Slow mode — members wait between messages (admins never wait)")}</Text>
           <Ev motionKey="hush.group_slow_mode" kind="pop" trigger={g.slowModeSec}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{([[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']] as const).map(([sec, l]) =>
             <CChip key={sec} label={l} active={g.slowModeSec === sec} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { slowModeSec: sec }), sec ? `Slow mode ${l}` : 'Slow mode off')} />)}</View></Ev></> : null}
@@ -187,7 +187,7 @@ export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; m
         {([['class', $t("app.chat.screens.GroupInfo.rooms_class", "Class")], ['club', $t("app.chat.screens.GroupInfo.rooms_club", "Club")], ['event', $t("app.chat.screens.GroupInfo.rooms_event", "Event")], ['work', $t("app.chat.screens.GroupInfo.rooms_work", "Work")]] as const).map(([k, l]) => <CBtn key={k} small kind="ghost" disabled={busy} title={l} onPress={() => fromTemplate(k)} />)}</View></> : null}
       {making ? <View style={{ marginTop: 8 }}>
         <CInput label={$t("app.chat.screens.GroupInfo.room_name", "Room name")} value={title} onChangeText={setTitle} maxLength={80} />
-        {members.map(m => <CToggle key={m.id} label={m.name} value={pick.includes(m.id)} onChange={v => setPick(p => v ? [...p, m.id] : p.filter(x => x !== m.id))} />)}
+        {members.map(m => <CToggleRow key={m.id} label={m.name} value={pick.includes(m.id)} onChange={v => setPick(p => v ? [...p, m.id] : p.filter(x => x !== m.id))} />)}
         <CBtn small title={$t("app.chat.screens.GroupInfo.make_room", "Make room")} disabled={!title.trim()} onPress={make} />
       </View> : null}
       {toast}

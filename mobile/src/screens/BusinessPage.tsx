@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, Tag, Avatar, LoadState, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, ToggleRow, Tag, Avatar, LoadState, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { usePages } from '../lib/businessPages';
@@ -77,7 +77,7 @@ export function BusinessPageEdit({ navigation }: any) {
       {f[k] ? <Btn small kind="ghost" disabled={busy} title={$t('app.screens.BusinessPage.remove', 'Remove')} onPress={() => setF({ ...f, [k]: null })} /> : null}</View></Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={title} sub={b.name} />
-    <Toggle label={$t('app.screens.BusinessPage.show_page', 'People can see this page')} value={f.live} onChange={v => setF({ ...f, live: v })} />
+    <ToggleRow label={$t('app.screens.BusinessPage.show_page', 'People can see this page')} value={f.live} onChange={v => setF({ ...f, live: v })} />
     <Field label={$t('app.screens.BusinessPage.id', 'Business @ID')} value={f.handle} onChangeText={v => setF({ ...f, handle: v.replace(/^@/, '').toLowerCase() })} autoCapitalize="none" autoCorrect={false} maxLength={20} editable={!locked} />
     <Text style={[T.small, { marginBottom: 8 }]}>{locked ? `${$t('app.screens.BusinessPage.id_from', 'You can change it again on')} ${new Date(b.handleFrom!).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : $t('app.screens.BusinessPage.id_once', 'After a change, you can change it again in 30 days.')}</Text>
     <Field label={$t('app.screens.BusinessPage.about', 'About')} value={f.about} onChangeText={v => setF({ ...f, about: v })} multiline maxLength={600} />

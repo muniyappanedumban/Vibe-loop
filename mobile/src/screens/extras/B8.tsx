@@ -9,7 +9,7 @@ import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Toggle, useToast } from '../../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, ToggleRow, useToast } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
 import { ago, DAY, HOUR } from '../../lib/util';
 
@@ -252,7 +252,7 @@ export function QuietReply() {
     <Header title={$t("app.screens.extras.B8.quiet_reply", "Quiet Reply")} sub={$t("app.screens.extras.B8.friends_who_message_you_1_1_see_your_awa", "Friends who message you 1:1 see your away note during these hours")} />
     {!w ? <Wait err={err} retry={reload} /> : <>
       {d ? <Card style={{ backgroundColor: d.quietNow ? C.violetSoft : undefined }}>
-        <Toggle label={$t("app.screens.extras.B8.quiet_reply_on", "Quiet Reply on")} value={d.enabled} onChange={toggle} />
+        <ToggleRow label={$t("app.screens.extras.B8.quiet_reply_on", "Quiet Reply on")} value={d.enabled} onChange={toggle} />
         <Text style={[T.small, { marginTop: 6 }]}>{d.quietNow ? 'You are quiet right now — senders see your note.' : `Quiet from ${hhmm(d.startMin)} to ${hhmm(d.endMin)}.`}</Text>
       </Card> : <Card><Text style={T.body}>{$t("app.screens.extras.B8.no_away_note_yet_write_one_below", "No away note yet — write one below.")}</Text></Card>}
       <Card style={{ marginTop: S.md }}>

@@ -10,7 +10,7 @@ import { View, Text, ActivityIndicator, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { C, S, T } from '../../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, Toggle, Bar } from '../../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, ToggleRow, Bar } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
 import { uploadMedia } from '../../lib/uploads';
 import { ago, DAY, HOUR } from '../../lib/util';
@@ -164,7 +164,7 @@ export function MoodboardPins() {
     <Header title={$t("app.screens.extras.B5.moodboard_pins", "Moodboard Pins")} sub={$t("app.screens.extras.B5.your_photos_notes_gathered_by_vibe", "Your photos + notes, gathered by vibe")} />
     <Card>
       <Field label={$t("app.screens.extras.B5.new_moodboard", "New moodboard")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B5.desk_setup_ideas", "Desk setup ideas")} />
-      <Toggle value={pub} onChange={setPub} label={$t("app.screens.extras.B5.public_anyone_can_view", "Public (anyone can view)")} />
+      <ToggleRow value={pub} onChange={setPub} label={$t("app.screens.extras.B5.public_anyone_can_view", "Public (anyone can view)")} />
       <Btn title={$t("app.screens.extras.B5.create", "Create")} icon="palette" disabled={busy || !name.trim()} onPress={() => run(() => call('POST', '/addons/b5/moodboards', { name: name.trim(), public: pub }).then(() => setName('')), 'Moodboard created')} style={{ marginTop: 8 }} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MoodboardPins" id="your-moodboards" index={0} title={`Your moodboards · ${d.length}`}><Card>
@@ -172,7 +172,7 @@ export function MoodboardPins() {
       {!d.length ? <Empty t="No moodboards yet." /> : null}
     </Card></CollapsibleSection>}
     {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} own title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
-      <Toggle value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label={$t("app.screens.extras.B5.public", "Public")} />
+      <ToggleRow value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label={$t("app.screens.extras.B5.public", "Public")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
         {p.mediaUrl ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 110, borderRadius: 8 }} accessibilityLabel={p.note || 'Pinned photo'} /> : null}
         {p.note ? <Text style={[T.small, { marginTop: 4 }]}>{p.note}</Text> : null}

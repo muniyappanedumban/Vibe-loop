@@ -10,7 +10,7 @@ import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import { C, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Avatar, Tag, Toggle, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Avatar, Tag, ToggleRow, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { MapPreview } from '../components/LocationPicker';
 import { call, online } from '../lib/api';
@@ -125,7 +125,7 @@ export function Orbit({ navigation }: any) {
               </View>)}
             <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Orbit.for_how_long", "FOR HOW LONG")}</Text>
             <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>{st.ttlOptionsMin.map(m => <Chip key={m} label={span(m)} active={ttl === m} onPress={() => setTtl(m)} />)}</View>
-            <View style={{ marginTop: S.md }}><Toggle label={$t("app.screens.Orbit.precise_location_about_10_m_off_means_ap", "Precise location (about 10 m) — off means approximate area")} value={precise} onChange={setPrecise} /></View>
+            <View style={{ marginTop: S.md }}><ToggleRow label={$t("app.screens.Orbit.precise_location_about_10_m_off_means_ap", "Precise location (about 10 m) — off means approximate area")} value={precise} onChange={setPrecise} /></View>
             <Btn title={busy ? 'Starting…' : `Share with ${pick.length || 'friends'}`} icon="pin" disabled={busy || !pick.length || !ttl} onPress={start} style={{ marginTop: S.md }} />
           </Card>) : (
           <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.Orbit.orbit_map_is_off_right_now", "Orbit Map is off right now")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Orbit.it_will_appear_here_when_it_s_available_", "It will appear here when it’s available. Nothing is shared while it’s off.")}</Text></Card>)}

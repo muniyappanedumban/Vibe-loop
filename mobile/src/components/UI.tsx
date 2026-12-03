@@ -223,6 +223,12 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
   );
 }
 
+/** A switch with its words on the screen. Toggle alone has them for screen readers only: use it where a Row beside it says what it is. */
+export function ToggleRow({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44, marginVertical: 2 }}>
+    <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontWeight: '600' }}>{label}</Text></Pressable><Toggle value={value} onChange={onChange} label={label} /></View>;
+}
+
 export function Field(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ marginBottom: S.md }}>

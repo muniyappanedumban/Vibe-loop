@@ -7,7 +7,7 @@ import { date } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Toggle, Chip, LoadError, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, ToggleRow, Chip, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
@@ -59,7 +59,7 @@ export function BrandEnquiries() {
       <Header title={$t("app.screens.BrandEnquiry.brand_enquiries", "Brand enquiries")} sub={$t("app.screens.BrandEnquiry.work_with_me_requests_kept_out_of_your_d", "Work-with-me requests, kept out of your DMs")} />
       <Card style={{ marginBottom: 10 }}>
         {on === null ? <Text style={T.small}>{err ? 'Not loaded' : 'Loading…'}</Text> : <>
-        <Toggle label={$t("app.screens.BrandEnquiry.show_work_with_me_on_my_profile", "Show “Work with me” on my profile")} value={on} onChange={v => save(v)} />
+        <ToggleRow label={$t("app.screens.BrandEnquiry.show_work_with_me_on_my_profile", "Show “Work with me” on my profile")} value={on} onChange={v => save(v)} />
         <Field label={$t("app.screens.BrandEnquiry.note_for_brands_optional", "Note for brands (optional)")} value={note} onChangeText={setNote} onEndEditing={() => on && save(true, note)} maxLength={300} /></>}
       </Card>
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>{$t("app.screens.BrandEnquiry.no_enquiries_yet", "No enquiries yet.")}</Text> :

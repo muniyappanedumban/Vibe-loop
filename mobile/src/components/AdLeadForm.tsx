@@ -7,7 +7,7 @@ import { call } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { adFormGap, type AdField, type AdForm } from '../lib/adForm';
 import { linkKey } from '../lib/linkKey';
-import { Btn, Field, Toggle } from './UI';
+import { Btn, Field, ToggleRow } from './UI';
 
 /** `shown`: ends when the server knows this person was shown the ad; it takes answers from nobody else. */
 export function AdLeadForm({ form, sponsor, shown, onClose }: { form: AdForm; sponsor: string; shown: () => Promise<unknown>; onClose: () => void }) {

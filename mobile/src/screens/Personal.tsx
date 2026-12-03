@@ -5,7 +5,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Btn, Field, Chip, Toggle, useToast, LoadError } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Field, Chip, ToggleRow, useToast, LoadError } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
 import { toIsoDate } from '../lib/whenField';
@@ -40,8 +40,8 @@ export function FocusModes() {
               <Card key={k} style={{ marginTop: 12 }}>
                 <Text style={T.h3}>{k === 'custom' && m.name ? m.name : label}</Text>
                 <Text style={T.small}>{d.stats[k] ? `${d.stats[k]} notifications held back` : 'Allowed people and chats still get through'}</Text>
-                <Toggle label="Mute Hush" value={m.mute.hush} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { hush: v } }))} />
-                <Toggle label="Mute Glow" value={m.mute.glow} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { glow: v } }))} />
+                <ToggleRow label="Mute Hush" value={m.mute.hush} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { hush: v } }))} />
+                <ToggleRow label="Mute Glow" value={m.mute.glow} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { glow: v } }))} />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                   <Chip label="1 hour" onPress={() => run(() => call('POST', '/me/focus/activate', { mode: k, minutes: 60 }), `${label} on for 1 hour`)} />
                   <Chip label="Until I turn it off" onPress={() => run(() => call('POST', '/me/focus/activate', { mode: k }), `${label} on`)} />
@@ -101,7 +101,7 @@ export function Notes() {
         <Header title="Notes" sub="Quick notes, saved links and private notes" />
         <Card>
           <Field label="New note or link" value={body} onChangeText={setBody} placeholder="Idea, list or https://…" multiline />
-          {privOn ? <Toggle label="Private (encrypted on our server)" value={priv} onChange={setPriv} /> : null}
+          {privOn ? <ToggleRow label="Private (encrypted on our server)" value={priv} onChange={setPriv} /> : null}
           <Btn title="Save" disabled={!body.trim()} onPress={add} />
         </Card>
         {searchOn ? <Field label="Search" value={q} onChangeText={setQ} placeholder="Search notes" /> : null}

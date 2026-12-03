@@ -9,7 +9,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, Toggle, useToast } from '../../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, ToggleRow, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { SessionsLink } from '../LoopSessions';
 import { ago } from '../../lib/util';
@@ -133,7 +133,7 @@ function AskBoxOf({ target }: { target: string }) {
     <Header title={$t("app.screens.extras.B3.ask_box", "Ask Box")} sub={d ? `Ask ${name(d.owner)} anything` : 'Loading…'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card><Field label={$t("app.screens.extras.B3.your_question", "Your question")} value={txt} onChangeText={setTxt} maxLength={300} multiline placeholder={$t("app.screens.extras.B3.what_got_you_started", "What got you started?")} />
-        <Toggle value={anon} onChange={setAnon} label={$t("app.screens.extras.B3.hide_my_name_from_them_staff_can_still_s", "Hide my name from them (staff can still see it)")} />
+        <ToggleRow value={anon} onChange={setAnon} label={$t("app.screens.extras.B3.hide_my_name_from_them_staff_can_still_s", "Hide my name from them (staff can still see it)")} />
         <Btn title={busy ? 'Sending…' : 'Send question'} disabled={busy || txt.trim().length < 3} onPress={send} style={{ marginTop: 8 }} /></Card>
       <CollapsibleSection screen="AskBox" id="answered" index={0} title={$t("app.screens.extras.B3.answered", "Answered")}>{!d.answered.length ? <Empty text="No answers yet." /> : d.answered.map(q => <QCard key={q.id} q={q}><ReportFlag id={`askreply:${q.id}`} mine={q.mine} /></QCard>)}</CollapsibleSection>
     </>}

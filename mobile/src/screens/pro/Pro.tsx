@@ -9,7 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { T } from '../../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, Toggle, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, ToggleRow, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
 import { SkeletonCard } from '../../lib/motion';
 import { call } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
@@ -79,8 +79,8 @@ export function ProProfile({ navigation }: any) {
     <Field label="Location" value={f.location} onChangeText={set('location')} maxLength={80} />
     <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>{['onsite', 'remote', 'hybrid'].map(m =>
       <Chip key={m} label={m} active={f.workModes?.includes(m)} onPress={() => set('workModes')(f.workModes?.includes(m) ? f.workModes.filter((x: string) => x !== m) : [...(f.workModes ?? []), m])} />)}</View>
-    <Toggle label="Open to work" value={!!f.openToWork} onChange={set('openToWork')} />
-    <Toggle label="Open to job applications (needed to apply)" value={!!f.jobApplicationsOptIn} onChange={set('jobApplicationsOptIn')} />
+    <ToggleRow label="Open to work" value={!!f.openToWork} onChange={set('openToWork')} />
+    <ToggleRow label="Open to job applications (needed to apply)" value={!!f.jobApplicationsOptIn} onChange={set('jobApplicationsOptIn')} />
     <Text style={[T.small, { marginTop: 8 }]}>Who can see it</Text>
     <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'connections', label: 'Mutual follows' }, { key: 'private', label: 'Only me' }]} value={f.visibility} onChange={set('visibility')} />
     <Btn title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} style={{ marginTop: 12 }} />
@@ -252,7 +252,7 @@ export function CompanyEnquiry({ route, navigation }: any) {
     <Segmented options={TOPICS} value={topic} onChange={setTopic as any} />
     <Field label="Subject" value={subject} onChangeText={setSubject} maxLength={120} />
     <Field label="Message" value={message} onChangeText={setMessage} multiline maxLength={3000} />
-    <Toggle label="Share my email so they can reply directly" value={share} onChange={setShare} />
+    <ToggleRow label="Share my email so they can reply directly" value={share} onChange={setShare} />
     <Text style={T.small}>Otherwise they reply through VibeLoop. Enquiries are kept for 90 days.</Text>
     <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || subject.trim().length < 3 || message.trim().length < 10} onPress={send} style={{ marginTop: 8 }} />
     {toast}
@@ -292,7 +292,7 @@ export function ProServices() {
       <Field label="Description" value={s.description} onChangeText={v => upd(i, 'description', v)} multiline maxLength={2000} />
       <Field label="Minutes" value={String(s.durationMin)} onChangeText={v => upd(i, 'durationMin', v)} keyboardType="number-pad" />
       <Field label="Price ₹ (0 = free; paid bookings open with checkout)" value={String(s.priceInr ?? s.pricePaise / 100)} onChangeText={v => upd(i, 'priceInr', v)} keyboardType="decimal-pad" />
-      <Toggle label="Bookable" value={s.active} onChange={v => upd(i, 'active', v)} />
+      <ToggleRow label="Bookable" value={s.active} onChange={v => upd(i, 'active', v)} />
     </Card>)}
     <Btn kind="ghost" small title="Add a service" disabled={items.length >= 20} onPress={() => setItems([...items, { title: '', description: '', durationMin: 30, pricePaise: 0, mode: 'video', active: true }])} />
     <Btn title="Save" onPress={save} style={{ marginTop: 8 }} />

@@ -9,7 +9,7 @@ import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
-import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggle, useCToast, ct, when } from '../ui';
+import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggleRow, useCToast, ct, when } from '../ui';
 import { call } from '../../lib/api';
 import { useFeature } from '../../lib/config';
 
@@ -58,7 +58,7 @@ export function Channels({ navigation }: any) {
         <CCard style={{ marginBottom: 12 }}>
           <CInput label={$t("app.chat.screens.Channels.channel_name", "Channel name")} placeholder={$t("app.chat.screens.Channels.e_g_chai_comedy_updates", "e.g. Chai comedy updates")} value={name} onChangeText={setName} maxLength={60} />
           <CInput label={$t("app.chat.screens.Channels.about_optional", "About (optional)")} placeholder={$t("app.chat.screens.Channels.what_subscribers_get", "What subscribers get")} value={about} onChangeText={setAbout} maxLength={300} />
-          <CToggle value={pub} onChange={setPub} label={$t("app.chat.screens.Channels.public_anyone_can_find_it", "Public — anyone can find it")} />
+          <CToggleRow value={pub} onChange={setPub} label={$t("app.chat.screens.Channels.public_anyone_can_find_it", "Public — anyone can find it")} />
           <CBtn title={$t("app.chat.screens.Channels.create_channel", "Create channel")} disabled={name.trim().length < 3} onPress={create} style={{ marginTop: 8 }} />
         </CCard>
       ) : null}

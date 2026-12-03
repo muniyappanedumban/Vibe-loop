@@ -134,6 +134,11 @@ export function CToggle({ value, onChange, label }: { value: boolean; onChange: 
     </Pressable>
   );
 }
+/** A switch with its words on the screen (see ToggleRow in components/UI). */
+export function CToggleRow({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, marginVertical: 2 }}>
+    <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={{ color: CC.ink, fontWeight: '600' }}>{label}</Text></Pressable><CToggle value={value} onChange={onChange} label={label} /></View>;
+}
 export function CInput(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ marginBottom: 12 }}>
