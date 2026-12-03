@@ -659,6 +659,7 @@ def admin_rescan(mid: str, a: M.User = Depends(STAFF), db: Session = Depends(get
     if not m: raise HTTPException(404, "No such file")
     m.scan_status = "pending"; db.commit()
     res = scan_media(db, mid)
+    audit(db, a.handle, "media.rescan", f"{mid} {res or 'pending'}"); db.commit()   # every staff moderation action is audited
     return {"id": mid, "status": res or "pending", "scanner": res is not None}
 
 class HashIn(BaseModel): sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$"); label: str = Field(default="", max_length=120)
