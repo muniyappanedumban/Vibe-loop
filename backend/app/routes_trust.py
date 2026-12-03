@@ -280,7 +280,8 @@ def purge_due(db: Session) -> int:
     from . import erase_extra
     from .leaving import may_erase
     now = M.now_ms(); n = 0
-    due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]
+    from .leaving import _dated
+    due = [i for i, s in _dated(db) if s["deleteAt"] and not s.get("deletedAt") and s["deleteAt"] <= now]      # the database finds them: never every account in memory
     for uid in due:
         try:
             u = db.get(M.User, uid, with_for_update=True, populate_existing=True); at = (u.settings or {}).get("deleteAt") if u else None
