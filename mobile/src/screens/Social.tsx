@@ -625,7 +625,7 @@ const s = StyleSheet.create({
   hello: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
   addSpark: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg },
   sparkRing: { width: 66, height: 66, borderRadius: 33, padding: 3 }, sparkInner: { flex: 1, borderRadius: 33, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
-  sparkName: { fontSize: 11, fontWeight: '700', marginTop: 6, color: C.ink },
+  sparkName: { textAlign: 'center', fontSize: 11, fontWeight: '700', marginTop: 6, color: C.ink },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: S.lg, marginBottom: S.lg },
   oneQ: { flexDirection: 'row', alignItems: 'center', gap: S.md, padding: 14, borderRadius: R.md, marginTop: S.lg },
   thought: { minHeight: 220, padding: S.xl, justifyContent: 'center' }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
