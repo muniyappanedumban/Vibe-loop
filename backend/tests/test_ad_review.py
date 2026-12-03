@@ -81,3 +81,24 @@ def test_staff_modify_sends_live_campaign_back_to_review(client, admin, riya):
     v = client.get(f"/business/campaigns/{cid}/versions", headers=riya)
     if v.status_code == 200: assert any(x["action"] == "staff_modify" for x in v.json())
     meta = client.get("/admin/ad-review/meta", headers=admin).json(); assert "misleading" in meta["reasonCodes"]
+
+
+def test_both_people_approve_the_same_thing(client, admin, riya):
+    """A first approval counts only for what was seen, and an approval that is complete counts once."""
+    c = pending(client, admin, riya, budget=250000); cid = c["id"]
+    m2 = login(client, "u3@demo.vibeloop.app")
+    with SessionLocal() as db: db.get(M.User, "u3").role = "moderator"; db.commit()
+    client.put("/admin/ad-review/settings", headers=admin, json={"secondApprovalAbove": 200000})
+    ok = lambda who: client.post(f"/admin/campaigns/{cid}/review", headers=who, json={"action": "approve"}).json()   # noqa: E731
+    edit = lambda name: client.put(f"/admin/campaigns/{cid}/modify", headers=admin, json={"name": name, "code": "policy", "reason": "Unverified claim"}).json()   # noqa: E731
+    try:
+        assert ok(admin)["awaitingSecondApproval"]
+        assert edit("Chai week 2")["status"] == "pending"
+        assert ok(m2)["awaitingSecondApproval"]            # changed since the first approval: that one is gone
+        assert ok(admin)["status"] == "approved"
+        assert edit("Chai week 3")["status"] == "pending"
+        assert ok(admin)["awaitingSecondApproval"]         # reviewed again: two people again
+        client.post(f"/admin/campaigns/{cid}/review", headers=m2, json={"action": "request_changes", "note": "Shorter title"})
+        assert client.post(f"/business/campaigns/{cid}/submit", headers=riya).json()["status"] == "pending"
+        assert ok(m2)["awaitingSecondApproval"]            # sent back in between: from the start
+    finally: client.put("/admin/ad-review/settings", headers=admin, json={"secondApprovalAbove": None})

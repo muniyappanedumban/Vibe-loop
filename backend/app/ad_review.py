@@ -47,7 +47,8 @@ def settings(db: Session) -> dict: return {"secondApprovalAbove": None, **_kv(db
 
 
 def _camp(db: Session, cid: str) -> A.Campaign:
-    c = db.get(A.Campaign, cid)
+    from .ad_hold import locked
+    c = locked(db, cid)
     if not c: raise HTTPException(404, "Campaign not found")
     return c
 
@@ -57,7 +58,7 @@ def _tell(db: Session, c: A.Campaign, title: str, body: str):
 
 def _log(db: Session, c: A.Campaign, who: M.User, action: str, note: str):
     from .campaign_wizard import record
-    record(db, c, action, who.handle, note); audit(db, who.handle, f"campaign.{action}", f"{c.id} {note}"[:300])
+    record(db, c, action, who.handle, note, staff=True); audit(db, who.handle, f"campaign.{action}", f"{c.id} {note}"[:300])
 
 def _reason(code: str, reason: str) -> str:
     if code not in REASON_CODES: raise HTTPException(400, f"Reason code must be one of: {', '.join(REASON_CODES)}")
@@ -66,15 +67,25 @@ def _reason(code: str, reason: str) -> str:
 
 
 # ---------- two-person approval (hooked into the existing review endpoint) ----------
+def _what(db: Session, c: A.Campaign) -> str:
+    """What is being approved. Both people approve the same thing: after any change the first approval no longer counts."""
+    import hashlib, json
+    from .ad_seen import mark
+    return hashlib.sha256(json.dumps([c.name, c.type, c.objective, c.post_id, c.creative, c.pricing, c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements, mark(db, c)],
+                                     sort_keys=True, default=str).encode()).hexdigest()
+
+def start_over(db: Session, c: A.Campaign) -> None:
+    if (st := _kv(db, c.id)).get("approvals"): st.pop("approvals"); st.pop("what", None); _save(db, c.id, st)
+
 def second_approval(db: Session, c: A.Campaign, who: M.User) -> dict | None:
     """Called by review() before an approve. None = go ahead. A dict = first approval recorded, waiting for a second admin."""
     lim = settings(db)["secondApprovalAbove"]
     if lim is None or (c.budget or 0) < int(lim): return None
-    st = _kv(db, c.id); appr = list(st.get("approvals") or [])
+    st = _kv(db, c.id); what = _what(db, c); appr = list(st.get("approvals") or []) if st.get("what") == what else []
     if who.handle in appr: raise HTTPException(409, "You already approved this one — a different admin has to give the second approval")
     if appr:                                     # this is the second, different admin
-        st["approvals"] = [*appr, who.handle]; _save(db, c.id, st); return None
-    st["approvals"] = [who.handle]; _save(db, c.id, st)
+        start_over(db, c); return None      # the next review needs two people again; the versions and the audit keep both names
+    st["approvals"] = [who.handle]; st["what"] = what; _save(db, c.id, st)
     _log(db, c, who, "approve_first", f"first approval; needs a second admin (budget ≥ ₹{int(lim) / 100:,.0f})")
     db.commit()
     return {"status": c.status, "awaitingSecondApproval": True, "approvals": [who.handle]}
@@ -106,7 +117,7 @@ def queue(view: str = Query("pending"), a: M.User = Depends(MOD), db: Session = 
     for c in rows:
         st = meta_rows.get(c.id) or {}
         if view == "mine" and st.get("assignee") != a.handle: continue
-        out.append({**cmp_json(c), "advertiser": advs.get(c.advertiser_id, ""), "assignee": st.get("assignee"), "hold": st.get("hold"),
+        out.append({**cmp_json(c, True), "advertiser": advs.get(c.advertiser_id, ""), "assignee": st.get("assignee"), "hold": st.get("hold"),
                     "archived": st.get("archived"), "approvals": st.get("approvals") or []})
     return out
 
@@ -142,7 +153,7 @@ def hold(cid: str, b: HoldIn, a: M.User = Depends(MOD), db: Session = Depends(ge
     if b.until is not None and b.until <= M.now_ms(): raise HTTPException(400, "'until' must be in the future")
     st = _kv(db, cid); st["hold"] = {"prev": c.status, "code": b.code, "reason": b.reason.strip(), "until": b.until, "by": a.handle, "at": M.now_ms()}
     _save(db, cid, st); c.status = "on_hold"; c.review_note = why
-    _tell(db, c, "Campaign on hold", why); _log(db, c, a, "hold", why); db.commit(); return cmp_json(c)
+    _tell(db, c, "Campaign on hold", why); _log(db, c, a, "hold", why); db.commit(); return cmp_json(c, True)
 
 class NoteIn(BaseModel): note: str = Field(default="", max_length=300)
 
@@ -153,7 +164,7 @@ def release(cid: str, b: NoteIn | None = None, a: M.User = Depends(MOD), db: Ses
     if c.status != "on_hold": raise HTTPException(409, "Only held campaigns can be released")
     st = _kv(db, cid); h = st.pop("hold", None) or {}; _save(db, cid, st)
     c.status = h.get("prev") or "pending"; note = (b.note if b else "") or "Hold released"
-    _tell(db, c, "Hold released", note); _log(db, c, a, "release", note); db.commit(); return cmp_json(c)
+    _tell(db, c, "Hold released", note); _log(db, c, a, "release", note); db.commit(); return cmp_json(c, True)
 
 
 # ---------- archive (delete) / restore ----------
@@ -166,7 +177,7 @@ def archive(cid: str, b: ArchiveIn, a: M.User = Depends(MOD), db: Session = Depe
     if c.status not in ARCHIVABLE: raise HTTPException(409, f"Only {', '.join(ARCHIVABLE)} campaigns can be archived — pause or cancel it first")
     st = _kv(db, cid); st["archived"] = {"prev": c.status, "code": b.code, "reason": b.reason.strip(), "by": a.handle, "at": M.now_ms()}
     _save(db, cid, st); c.status = "archived"
-    _tell(db, c, "Campaign archived", why); _log(db, c, a, "archive", why); db.commit(); return cmp_json(c)
+    _tell(db, c, "Campaign archived", why); _log(db, c, a, "archive", why); db.commit(); return cmp_json(c, True)
 
 @router.post("/admin/campaigns/{cid}/restore")
 def restore(cid: str, b: NoteIn | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
@@ -175,7 +186,7 @@ def restore(cid: str, b: NoteIn | None = None, a: M.User = Depends(MOD), db: Ses
     if c.status != "archived": raise HTTPException(409, "Only archived campaigns can be restored")
     st = _kv(db, cid); arc = st.pop("archived", None) or {}; _save(db, cid, st)
     c.status = arc.get("prev") or "draft"; note = (b.note if b else "") or "Restored from the archive"
-    _log(db, c, a, "restore", note); db.commit(); return cmp_json(c)
+    _log(db, c, a, "restore", note); db.commit(); return cmp_json(c, True)
 
 
 # ---------- staff modify ----------
@@ -206,4 +217,4 @@ def modify(cid: str, b: ModifyIn, a: M.User = Depends(MOD), db: Session = Depend
     if c.status in ("approved", "active", "paused"): c.status = "pending"     # material edit → re-review, never silent
     c.review_note = why
     _tell(db, c, "Campaign edited by VibeLoop", f"Changed {', '.join(changed)}. {why}")
-    _log(db, c, a, "staff_modify", f"{','.join(changed)} {why}"); db.commit(); return cmp_json(c)
+    _log(db, c, a, "staff_modify", f"{','.join(changed)} {why}"); db.commit(); return cmp_json(c, True)
