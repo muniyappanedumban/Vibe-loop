@@ -34,6 +34,12 @@ def _clean():
 def test_off_by_default(client, riya): assert client.get("/me/games/history", headers=riya).status_code == 404 and BASE["features"]["gameSkill"] is False
 
 
+def test_a_kept_number_can_be_deleted_whatever_the_switches(client, riya):
+    with SessionLocal() as db: db.merge(M.KV(ns=H.NS, key="usr_riya", value={"s": {"chess": 1016}})); db.commit()
+    assert client.delete("/me/games/history", headers=riya).json() == {"ok": True}
+    with SessionLocal() as db: assert db.get(M.KV, (H.NS, "usr_riya")) is None
+
+
 def test_a_match_is_remembered_for_both_and_can_be_forgotten(client, riya, monkeypatch):
     from tests.conftest import login
     _on(monkeypatch); _clean(); two = login(client, "u2@demo.vibeloop.app"); find = lambda h, **k: client.post("/games/match", headers=h, json={"game": "badminton", **k}).json()   # noqa: E731

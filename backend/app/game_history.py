@@ -94,7 +94,7 @@ def history(u: M.User = Depends(_gate), db: Session = Depends(get_db)):
 
 
 @router.delete("/me/games/history")
-def forget(u: M.User = Depends(_gate), db: Session = Depends(get_db)):
-    r = db.get(M.KV, (NS, u.id), with_for_update=True)
+def forget(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (NS, u.id), with_for_update=True)      # no switch: what is kept about a person can always be deleted
     if r: db.delete(r); db.commit()
     return {"ok": True}
