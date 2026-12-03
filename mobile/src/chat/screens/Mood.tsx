@@ -17,7 +17,7 @@ import { ChatIcon, ChatIconName } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { CHAT_REACTIONS } from '../bubblemoji';
 import { absUrl, useMediaViewer } from '../media';
-import { dmWith, mayGoPlain } from '../sealGate';
+import { dmWith, mayGoPlain, sealBy } from '../sealGate';
 import { chat, normStatus, Status, useChat } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
 import { VoicePlayer } from '../VoiceNote';
@@ -74,21 +74,25 @@ export function StatusView({ navigation, route }: any) {
   const again = () => { setBad(false); setReady(false); setTries(x => x + 1); fresh(); };
 
   // ---- delete: asked first, sent once
+  const back = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate(tabAlias('Vibes')));
+  const here = useRef<string | undefined>(id); here.current = id;
+  const later = (f: () => void) => { const was = id; setTimeout(() => { if (navigation.isFocused() && here.current === was) f(); }, 900); };      // not if they already left, or went to another Mood
   const busy = useRef(false); const [deleting, setDeleting] = useState(false); const [failed, setFailed] = useState(false);
   const del = () => { if (busy.current) return; busy.current = true; setDeleting(true); setFailed(false);
     const next = v && (step(st.statuses, v, 1) ?? step(st.statuses, v, -1));
-    chat.deleteStatus(v!.id).then(() => { setSheet(null); show($t("app.chat.screens.Mood.mood_deleted", "Mood deleted")); setTimeout(() => (next ? navigation.setParams({ id: next.id }) : navigation.goBack()), 900); })
+    chat.deleteStatus(v!.id).then(() => { setSheet(null); show($t("app.chat.screens.Mood.mood_deleted", "Mood deleted")); later(() => (next ? navigation.setParams({ id: next.id }) : back())); })
       .catch(e => { if (e instanceof ApiError && e.status === 404) { setSheet(null); setGone('ended'); chat.loadStatuses().catch(() => {}); } else setFailed(true); })
       .finally(() => { busy.current = false; setDeleting(false); }); };
   // ---- a reaction reaches their chat with you; where that can't be (no chat yet, an encrypted one, already sent) it stands beside your view
   const react = async (m: number) => { const was = reacted; setReacted(m);
-    try { try { await mayGoPlain(dmWith(useChat.getState().convs, by.id), 'share'); await call('POST', `/status/${v!.id}/react`, { moji: m }); } catch { await call('POST', `/status/${v!.id}/view`, { moji: m }); } show($t("app.chat.screens.Mood.reaction_sent", "Reaction sent")); }
+    const c = dmWith(useChat.getState().convs, by.id), beside = () => call('POST', `/status/${v!.id}/view`, { moji: m });
+    try { if (sealBy(c)) await beside(); else { await mayGoPlain(c, 'share');      // Cancel ends it here: nothing goes
+      await call('POST', `/status/${v!.id}/react`, { moji: m }).catch(e => { if (e instanceof ApiError && [403, 404, 409].includes(e.status)) return beside(); throw e; }); } show($t("app.chat.screens.Mood.reaction_sent", "Reaction sent")); }
     catch (e: any) { setReacted(was); show(e.message, true); } };
   const [sending, setSending] = useState(false);
   const reply = () => { const t = r.trim(); if (!t || sending) return; setSending(true); chat.replyStatus(v!.id, t, by.id).then(() => { setR(''); show($t("app.chat.screens.Mood.reply_sent", "Reply sent to your chat")); }).catch(e => show(e.message, true)).finally(() => setSending(false)); };
 
   if (!online()) return <SignInNeeded navigation={navigation} />;
-  const back = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate(tabAlias('Vibes')));
   if (gone === 'ended' && !deleting) return <View style={{ flex: 1 }}><CScreen><CHeader title={$t("app.chat.screens.Mood.moods", "Moods")} />
     <Note icon="clock" title={$t("app.chat.screens.Mood.this_mood_has_ended", "This Mood has ended")} text={$t("app.chat.screens.Mood.moods_disappear", "Moods disappear after the time their owner chose.")} btn={$t("app.chat.screens.Mood.back_to_moods", "Back to Moods")} onPress={back} /></CScreen>{toast}</View>;
   if (!v) return <CScreen><CHeader title={$t("app.chat.screens.Mood.moods", "Moods")} />{gone === 'net' ? <Note icon="globe" title={$t("app.chat.screens.Mood.this_mood_didn_t_load", "This Mood didn’t load")} text={$t("app.chat.screens.Mood.check_your_connection", "Check your connection and try again.")} btn={$t("app.chat.screens.Mood.try_again", "Try again")} onPress={fresh} />
@@ -150,7 +154,7 @@ export function StatusView({ navigation, route }: any) {
         <CBtn kind="ghost" title={$t("app.chat.screens.Mood.close", "Close")} onPress={() => setSheet(null)} />
       </Sheet>
       <Sheet open={sheet === 'more'} onClose={() => setSheet(null)}>
-        {circleOn ? <CBtn kind="ghost" icon="mute" title={$t("app.chat.screens.Mood.mute_their_moods", "Mute their Moods")} onPress={() => call('POST', `/me/mood-mutes/${by.id}`).then(() => { setSheet(null); show($t("app.chat.screens.Mood.muted_unmute_in", "Muted. Unmute in Hush settings, Privacy.")); chat.loadStatuses().catch(() => {}); setTimeout(back, 900); }).catch(e => { setSheet(null); show(e.message, true); })} /> : null}
+        {circleOn ? <CBtn kind="ghost" icon="mute" title={$t("app.chat.screens.Mood.mute_their_moods", "Mute their Moods")} onPress={() => call('POST', `/me/mood-mutes/${by.id}`).then(() => { setSheet(null); show($t("app.chat.screens.Mood.muted_unmute_in", "Muted. Unmute in Hush settings, Privacy.")); chat.loadStatuses().catch(() => {}); later(back); }).catch(e => { setSheet(null); show(e.message, true); })} /> : null}
         <RedBtn icon="shield" title={$t("app.chat.screens.Mood.report_this_mood", "Report this Mood")} disabled={reported > 0} onPress={() => call('POST', '/reports', { target: `status:${v.id}`, reason: 'Reported Mood' }).then(() => { setSheet(null); setReported(x => x + 1); show($t("app.chat.screens.Mood.thanks_our_team", "Thanks. Our team will look at this Mood.")); }).catch(e => { setSheet(null); show(e.message, true); })} />
         <CBtn kind="ghost" title={$t("app.chat.screens.Mood.close", "Close")} onPress={() => setSheet(null)} />
       </Sheet>

@@ -72,12 +72,13 @@ def chose_glow(): return select(M.User.id).where(M.User.settings["hush"]["mood"]
 
 def in_glow(db: Session, s: M.Status, V) -> bool:
     """A Mood for everyone, by someone who chose to show theirs in Glow, whom this viewer may meet there."""
+    from .adult import is_minor
     from .private_account import is_private
     from .realtime import feature
     from .routes_trust import restricted
     if s.audience != "public" or not V.person(s.user_id): return False
     o = db.get(M.User, s.user_id)
-    if not choices(o)["glow"] or not feature(db, o, "moodGlow") or is_private(o) or restricted(o) or (o.profile or {}).get("teen"): return False
+    if not choices(o)["glow"] or not feature(db, o, "moodGlow") or is_private(o) or restricted(o) or is_minor(o): return False
     mf = _file(db, s)
     return mf is None or mf.scan_status == "clean"
 
@@ -87,11 +88,13 @@ def _file(db: Session, s: M.Status) -> M.MediaFile | None:
     return db.get(M.MediaFile, url.split("/")[-1].split("?")[0].split(".")[0]) if url else None
 
 def _shared(db: Session, mf: M.MediaFile, s: M.Status) -> bool:
-    """Is the same upload used for anything but this Mood? Published it can't be: a Mood's file is private (media_publish.may_publish). Their chats, reports and other Moods remain."""
-    from .media_publish import attached
+    """Is the same upload used for anything but this Mood? Published it can't be: a Mood's file is private (media_publish.may_publish). Their chats, close friends Blinks (same grant as a Mood), Capsules, other Moods and what they handed in as proof remain."""
+    from .media_publish import is_proof
     if mf.public or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id, M.MediaGrant.conv_id != f"mv-{s.user_id}"[:40]).limit(1)): return True
     if any(x.id != s.id and (x.media or {}).get("url") == s.media["url"] for x in db.scalars(select(M.Status).where(M.Status.user_id == s.user_id))): return True
-    return any(attached(t, mf) for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == s.user_id)))
+    like = f"/media/{mf.id}.%"
+    if db.scalar(select(M.Spark.id).where(M.Spark.author_id == s.user_id, M.Spark.media_url.like(like)).limit(1)) or db.scalar(select(M.Capsule.id).where(M.Capsule.owner_id == s.user_id, M.Capsule.media_url.like(like)).limit(1)): return True
+    return is_proof(db, mf)
 
 def open_reports(db: Session, sid: str) -> list[M.Report]:
     return list(db.scalars(select(M.Report).where(M.Report.target == f"status:{sid}", M.Report.status.in_(("open", "escalated")))))
@@ -195,14 +198,14 @@ def admin_reports(limit: int = Query(50, ge=1, le=200), a: M.User = Depends(perm
 @router.get("/admin/moods/reports/{rid}")
 def admin_report(rid: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     """The reported Mood itself. Opening it is written down; only while its report is undecided."""
-    from .routes_media import signed_attachment
+    from .routes_media import scan_link
     from .staff_security import report_in_zones, staff_zones
     r = db.get(M.Report, rid)
     if not r or not r.target.startswith("status:") or r.status not in ("open", "escalated"): raise HTTPException(404, "Not found")
     if (z := staff_zones(db, a)) and not db.scalar(select(M.Report.id).where(M.Report.id == rid, report_in_zones(z))): raise HTTPException(403, "Your admin access doesn't cover this report")
     s = db.get(M.Status, r.target[7:]); k = None if s else db.get(M.KV, (HELD, r.target[7:])); m = s.media if s else (k.value if k else {}).get("media")
     audit(db, a.handle, "mood.reported_view", r.id); db.commit()
-    return {**_report_json(db, r), "text": s.text if s else (k.value if k else {}).get("text") or "", "moji": s.moji if s else None, "media": signed_attachment(m, 300) if m else None}
+    return {**_report_json(db, r), "text": s.text if s else (k.value if k else {}).get("text") or "", "moji": s.moji if s else None, "media": {**m, "url": scan_link(m["url"].split("/")[-1], 300)} if m else None}      # a held file opens by this link only: a picture on a page sends no sign-in
 
 class LimitIn(BaseModel):
     user: str = Field(min_length=2, max_length=60); on: bool; reason: str = Field(min_length=5, max_length=300)
@@ -225,10 +228,11 @@ def admin_limit(b: LimitIn, a: M.User = Depends(perm("moderation")), db: Session
     if not u: raise HTTPException(404, "No such person")
     if (z := staff_zones(db, a)) and outside_zones(db, z, u.id): raise HTTPException(403, "Your admin access doesn't cover this person")
     SG.hold_settings(db); cur = db.get(M.KV, (USER_NS, u.id)); layer = copy.deepcopy(cur.value) if cur else {}
+    was = layer.get("defaults", {}).get("hush", {}).get("moods", {}).get("post") is False
     if b.on: _put(layer, P + "post", False)
     else: layer.get("defaults", {}).get("hush", {}).get("moods", {}).pop("post", None)
     save_layer(db, a, f"user:{u.id}", layer, commit=False)
-    if b.on:
+    if b.on and not was:      # told once
         from .v2common import chat_notice
         chat_notice(db, u.id, "status", "You can't post Moods for now", "Contact Support if you think this is a mistake.", "Vibes")
     audit(db, a.handle, "moods.limit" if b.on else "moods.unlimit", f"{u.id} · {b.reason.strip()}"); db.commit()

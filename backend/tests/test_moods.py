@@ -34,7 +34,7 @@ def test_viewers_work_both_ways(client, riya):
     assert client.get(f"/status/{s}/viewers", headers=riya).json()["reactions"] == 1      # a reaction is said openly
     assert client.get(f"/status/{s}/viewers", headers=u1).status_code == 404
 
-def test_city_and_glow_need_both(client, riya, admin):
+def test_city_and_glow_need_both(client, riya, admin, monkeypatch):
     u1 = u(client, "u1"); s = post(client, riya).json()["id"]; fr = post(client, riya, audience="friends").json()["id"]
     with SessionLocal() as db: db.get(M.User, "usr_riya").city = "Kochi"; db.commit()
     assert client.patch("/me/hush-settings", headers=riya, json={"mood": {"city": True}}).status_code == 403
@@ -48,6 +48,8 @@ def test_city_and_glow_need_both(client, riya, admin):
     assert s not in glow()
     with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.profile = {**x.profile, "social_private": False}; db.commit()
     assert s in glow()
+    from app import adult
+    real = adult.is_minor; monkeypatch.setattr(adult, "is_minor", lambda o: bool(o) and o.id == "usr_riya"); assert s not in glow(); monkeypatch.setattr(adult, "is_minor", real)
     set_features(client, admin, moodGlow=False, moodCity=False); assert "city" not in one() and s not in glow()
     assert choose(client, riya, city=False)["city"] is False      # off always works
 
@@ -71,13 +73,19 @@ def test_a_file_used_elsewhere_stays(client, riya):
     client.delete(f"/status/{a['id']}", headers=riya); assert client.get(b["media"]["url"]).status_code == 200
     client.delete(f"/status/{b['id']}", headers=riya); assert client.get(b["media"]["url"]).status_code == 404
 
+def test_a_close_friends_blink_keeps_its_file(client, riya):
+    s = photo(client, riya); url = s["media"]["url"].split("?")[0]
+    with SessionLocal() as db: db.add(M.Spark(id="sp_moodfile", author_id="usr_riya", hue=1, text="", media_url=url, close=True)); db.commit()
+    client.delete(f"/status/{s['id']}", headers=riya); assert client.get(s["media"]["url"]).status_code == 200
+
 def test_reported_mood(client, riya, admin):
     u1 = u(client, "u1"); s = photo(client, riya)
     assert client.post("/reports", headers=u1, json={"target": f"status:{s['id']}", "reason": "Bullying"}).status_code == 200
     client.delete(f"/status/{s['id']}", headers=riya)      # gone for everyone, but not for who has to decide
     r = next(x for x in client.get("/admin/moods/reports", headers=admin).json() if x["reason"] == "Bullying"); assert r["state"] == "held" and r["owner"]["id"] == "usr_riya"
     assert client.get("/admin/moods/reports", headers=u1).status_code == 403
-    assert client.get(f"/admin/moods/reports/{r['id']}", headers=admin).json()["media"]["url"]
+    pic = client.get(f"/admin/moods/reports/{r['id']}", headers=admin).json()["media"]["url"]
+    assert client.get(pic).status_code == 200 and client.get(s["media"]["url"]).status_code == 404      # staff's link, as a picture on a page asks for it; the old one is dead
     assert client.patch(f"/admin/reports/{r['id']}", headers=admin, json={"status": "approved", "reasonCode": "ok"}).status_code == 200
     with SessionLocal() as db: assert db.get(M.KV, ("mood_held", s["id"])) is None
     s = post(client, riya).json()["id"]; client.post("/reports", headers=u1, json={"target": f"status:{s}", "reason": "Spam"})
