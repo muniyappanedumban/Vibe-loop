@@ -224,12 +224,6 @@ function MotionCard() {
     </Card>
   );
 }
-const LOOKS = [
-  { key: 'light', label: 'Both light', v: { social: 'light', chat: 'light' } },
-  { key: 'dark', label: 'Both dark', v: { social: 'dark', chat: 'dark' } },
-  { key: 'mix', label: 'Glow light · Hush dark', v: { social: 'light', chat: 'dark' } },
-  { key: 'system', label: 'Follow phone', v: { social: 'system', chat: 'system' } },
-] as const;
 function AppearanceCard() {
   const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
   const blackOn = useConfig(x => (x.cfg.features as any).amoledTheme === true);   // R90 AMOLED (OFF by default)

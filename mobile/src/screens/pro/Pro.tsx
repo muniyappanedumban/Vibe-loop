@@ -1,4 +1,4 @@
-// Professional section (Vibe Work) — app screens on dendo-01's backend (hiring branch + #254/#277/#292):
+// Professional section (Vibe Work) — app screens on the server (hiring branch + #254/#277/#292):
 //   ProHome (EM-17-098 professional dashboard) · ProProfile (EM-15-004) · ProVerify (EM-17-100 verification submission)
 //   BusinessRegister (EM-17-099) · EmployerJobs / PostJob / Applicants (EM-15-017 employer side)
 //   Companies (EM-11-017 directory) · CompanyPage (EM-15-005) · CompanyEnquiry (EM-17-107) · OrgEnquiries (inbox)

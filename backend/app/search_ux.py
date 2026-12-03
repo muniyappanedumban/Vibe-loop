@@ -1,9 +1,8 @@
-"""FSI-6 · Search experience (spec §8 §9 §13): history controls, private mode, saved searches, trending searches,
+"""FSI-6 · Search experience (spec §8 §9 §13): history controls, private mode, trending searches,
 search feedback, and the search log behind admin quality numbers.
 
 User (per module):
   GET/PUT /me/search-prefs            {historyPaused, personalized}  — pause history; turn search-based personalization off
-  GET/POST/DELETE /me/saved-searches  up to 20 {q, type, filters} per module
   GET /search/trending?module=        most-searched queries (last 24 h, by ≥3 different people, restricted words never)
   POST /search/feedback               {q, module, kind: wrong|missing|offensive|other, note}
 Admin (analytics perm): GET /admin/search/stats?module=&days=  volume, zero-result rate, exact-match rate, p50/p95
@@ -67,33 +66,6 @@ def put_prefs(b: PrefsIn, u: M.User = Depends(current_user), db: Session = Depen
     from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
     p = {**prefs(u), **b.model_dump(exclude_none=True)}
     u.settings = {**(u.settings or {}), "search": p}; db.commit(); return p
-
-class SavedIn(BaseModel):
-    module: Literal["glow", "hush"] = "glow"; q: str = Field(min_length=1, max_length=60)
-    type: Literal["all", "people", "posts", "tags", "hoods", "loops"] = "all"; filters: dict = Field(default_factory=dict)
-
-def _saved(u: M.User) -> list: return list(((u.settings or {}).get("savedSearches") or []))
-
-@router.get("/me/saved-searches")
-def list_saved(module: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user)):
-    return [s for s in _saved(u) if s["module"] == module]
-
-@router.post("/me/saved-searches")
-def add_saved(b: SavedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    allowed = {"verified", "following", "state", "since", "kind", "category", "sort"}
-    if set(b.filters) - allowed: raise HTTPException(400, f"filters: {', '.join(sorted(allowed))}")
-    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
-    cur = _saved(u)
-    if sum(1 for s in cur if s["module"] == b.module) >= 20: raise HTTPException(400, "Up to 20 saved searches")
-    item = {"id": M.nid("ss"), **b.model_dump(), "at": M.now_ms()}
-    u.settings = {**(u.settings or {}), "savedSearches": cur + [item]}; db.commit(); return item
-
-@router.delete("/me/saved-searches/{sid}")
-def del_saved(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
-    cur = _saved(u); new = [s for s in cur if s["id"] != sid]
-    if len(new) == len(cur): raise HTTPException(404, "Not found")
-    u.settings = {**(u.settings or {}), "savedSearches": new}; db.commit(); return {"ok": True}
 
 @router.get("/search/trending")
 def trending(module: Literal["glow", "hush"] = "glow", limit: int = Query(10, ge=1, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

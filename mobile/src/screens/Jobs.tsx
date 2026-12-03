@@ -1,4 +1,4 @@
-// Jobs — app screens for dendo-01's hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
+// Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
@@ -99,7 +99,7 @@ export function MyApplications({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title="My applications" />
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>You haven't applied to any jobs yet.</Text> :
-        rows.map(a => <Card key={a.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('JobDetail', { id: a.jobId })}>
+        rows.map(a => <Card holds key={a.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('JobDetail', { id: a.jobId })}>
           <Text style={T.h3}>{a.job?.title ?? 'Job'}</Text>
           <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {new Date(a.updatedAt ?? a.at).toLocaleDateString('en-IN')}{a.job?.status && a.job.status !== 'open' ? ` · job ${a.job.status}` : ''}</Text>
           <View style={{ marginTop: 6 }}>{(a.history ?? []).map((h: any, i: number) => <Text key={i} style={T.small}>• {STATUS[h.status] ?? h.status} — {new Date(h.at).toLocaleDateString('en-IN')}</Text>)}</View>

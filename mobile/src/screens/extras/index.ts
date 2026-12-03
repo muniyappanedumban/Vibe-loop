@@ -60,7 +60,7 @@ import { Jobs, JobDetail, MyApplications, MyMeetings } from '../Jobs';
 Object.assign(ADDON_SCREENS, { Jobs, JobDetail, MyApplications, MyMeetings });
 ADDON_ENTRIES.push({ route: 'Jobs', title: 'Jobs', sub: 'Find work from verified employers', icon: 'user', module: 'glow', flag: 'glow.jobs' });
 
-// Vibe Work professional section (dendo-01; EM-17-098/099/100/105/107, EM-11-012/017, EM-15-004/005/017, EM-21-013)
+// Vibe Work professional section (EM-17-098/099/100/105/107, EM-11-012/017, EM-15-004/005/017, EM-21-013)
 import * as PRO from '../pro/Pro';
 Object.assign(ADDON_SCREENS, { ProHome: PRO.ProHome, ProProfile: PRO.ProProfile, ProVerify: PRO.ProVerify, BusinessRegister: PRO.BusinessRegister,
   EmployerJobs: PRO.EmployerJobs, PostJob: PRO.PostJob, Applicants: PRO.Applicants, LocalJobs: PRO.LocalJobs, Companies: PRO.Companies,
