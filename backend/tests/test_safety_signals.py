@@ -74,3 +74,18 @@ def test_new_accounts_alone_do_not_hide_a_post(client, admin, riya, people, on):
     if on:
         client.post("/reports", json={"target": pid, "reason": "spam"}, headers=login(client, mails[3]))
         with SessionLocal() as db: assert db.get(M.Post, pid).hidden
+
+def test_reports_about_children_count_from_everybody(client, admin, riya, people):
+    cfg(client, admin, {"features": {"safetySignals": True}, "limits": {"autoHideReports": 2}})
+    pid = client.post("/posts", json={"kind": "thought", "text": "x"}, headers=riya).json()["id"]
+    with SessionLocal() as db:
+        mails = []
+        for x in people[:2]: y = db.get(M.User, x); y.created_at = M.now_ms(); mails.append(y.email)
+        db.commit()
+    for m in mails: assert client.post("/reports", json={"target": pid, "reason": "Child safety"}, headers=login(client, m)).status_code == 200
+    with SessionLocal() as db: assert db.get(M.Post, pid).hidden
+
+def test_counting_is_not_in_the_persons_data(client, people):
+    from app.routes_trust import export_other_tables
+    write(people[0], people[1]); out = lambda: str(export_other_tables(SessionLocal(), people[0])[0].get("spam_flags", []))      # noqa: E731
+    assert flags()[0][0] == "counting" and S.KIND not in out()

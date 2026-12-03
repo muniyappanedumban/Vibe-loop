@@ -171,7 +171,7 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
         if cols is None: missing.append(name); continue
         if not cols: continue
         sp = db.begin_nested()
-        try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
+        try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid, *([table.c.status != "counting"] if name == "spam_flags" else [])).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
         except Exception as e: sp.rollback(); missing.append(name); log.warning("export: %s missing (%s)", name, type(e).__name__); continue
         if len(rows) > EXPORT_ROW_LIMIT: missing.append(f"{name}: first {EXPORT_ROW_LIMIT} rows only")
         if rows: out.setdefault(name, []).extend(dict(r) for r in rows[:EXPORT_ROW_LIMIT])
