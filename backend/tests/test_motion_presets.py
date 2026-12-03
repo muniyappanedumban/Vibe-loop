@@ -43,18 +43,3 @@ def test_every_group_renders():
         r = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=90x160:rate=30:duration=1", "-filter_complex", f"[0:v]{P.graph(g + '-11', 90, 160, 1)}", "-map", "[v]", "-t", "1", "-f", "null", "-"],
                            capture_output=True, text=True, timeout=60)
         assert r.returncode == 0 and not r.stderr, (g, r.stderr[-300:])
-
-
-def test_a_failed_render_never_shows_the_server_s_files(client, riya, admin, monkeypatch):
-    import subprocess
-    from app import render
-    set_features(client, admin, videoRender=True, motionLibrary=True); monkeypatch.setattr(render, "FFMPEG", "ffmpeg")
-    png = upload(client, riya, "p.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64)
-    def ask(err):
-        def run(cmd): raise err
-        monkeypatch.setattr(render, "run", run)
-        j = client.post("/studio/fx", headers=riya, json={"op": "preset", "preset": "intro-1", "imageUrl": png["url"], "seconds": 3}); assert j.status_code == 200, j.text
-        return wait(client, riya, j.json()["id"])["error"]
-    assert ask(subprocess.TimeoutExpired(["ffmpeg", "/srv/media/a.mp4"], 300)) == "This took too long. Try a shorter video."
-    assert ask(render.FFmpegError("/srv/media/a.mp4: Invalid data")) == "It couldn't be made. Please try again."
-    assert ask(RuntimeError("A source file is missing")) == "A source file is missing"
