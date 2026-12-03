@@ -69,6 +69,15 @@ def create(b: ReqIn, req: Request, u: M.User = Depends(current_user), db: Sessio
     db.add(t); db.flush(); audit(db, u.handle, "refund_request.create", f"{t.code} order {o.id} {b.reason}"); db.commit()
     return rj(db, t)
 
+def open_for(db: Session, o: M.Order, why: str) -> M.Ticket | None:
+    """What was paid for won't happen: the buyer's request is made for them, whatever the window. The caller commits. Finance still decides and pays it back."""
+    from .routes_speakup import new_code
+    if o.status != "paid" or db.scalar(select(M.Ticket.id).where(M.Ticket.category == "refund", M.Ticket.target_id == o.id, M.Ticket.status.in_(("open", "actioned")))): return None
+    now = M.now_ms()
+    t = M.Ticket(code=new_code(db), reporter_id=o.user_id, category="refund", target_type="order", target_id=o.id, details=f"cancelled_service\n{why}"[:1000], evidence=[], priority="high",
+                 status="open", at=now, updated_at=now, history=[{"at": now, "status": "open", "public": "We asked for your money back for you. Finance reviews it, usually within 3 working days."}])
+    db.add(t); db.flush(); audit(db, "system", "refund_request.create", f"{t.code} order {o.id}"); return t
+
 @router.get("/me/refund-requests")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return [rj(db, t) for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.category == "refund").order_by(M.Ticket.at.desc()).limit(100))]

@@ -261,6 +261,17 @@ def office_cancel(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     if s.booked_by: push_always(s.booked_by, "Office hours cancelled", "A slot you booked was cancelled", "OfficeHours")
     s.status = "cancelled"; db.commit(); return slot_json(db, s, u)
 
+def remind_office(db: Session) -> int:
+    """Within the hour before a booked slot: both hear it, once. From the hiring loop."""
+    from sqlalchemy.dialects.postgresql import insert
+    from ..kvutil import kv_ms
+    now, n = now_ms(), 0
+    for s in db.scalars(select(OfficeSlot).where(OfficeSlot.status == "booked", OfficeSlot.booked_by.is_not(None), OfficeSlot.starts_at.between(now, now + 3_600_000))).all():
+        if not db.execute(insert(M.KV).values(ns="office_told", key=f"{s.id}:{s.booked_by}", value={"at": now}).on_conflict_do_nothing()).rowcount: continue
+        db.commit(); n += 1
+        for uid in (s.creator_id, s.booked_by): push_always(uid, "Office hours within an hour", s.topic or "Your slot is about to begin", "OfficeHours")
+    db.execute(M.KV.__table__.delete().where(M.KV.ns == "office_told", kv_ms("at") < now - 2 * DAY)); db.commit(); return n
+
 # ============================== Fan Missions ==============================
 F_MISSION = "addons.glow.fanMissions"
 def mission_json(db: Session, m: Mission, me: M.User) -> dict:

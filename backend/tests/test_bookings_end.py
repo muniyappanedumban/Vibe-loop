@@ -95,3 +95,55 @@ def test_a_coach_adds_a_slot_while_another_is_booked(client, riya):
         f = ex.submit(client.post, "/me/coaching/slots", json={"startAt": at + HOUR, "minutes": 30, "price": 50000}, headers=riya)
         import time; time.sleep(1); r.value = [{**s, "orderId": "ord_x", "by": "u1"}]; db.commit(); db.close(); assert f.result().status_code == 200
     with SessionLocal() as db: assert [x.get("orderId") for x in db.get(M.KV, (C.NS, "slots:usr_riya")).value] == ["ord_x", None]
+
+
+def slot(client, riya, at): return client.post("/me/coaching/slots", json={"startAt": at, "minutes": 30, "price": 50000}, headers=riya).json()["id"]
+def order(sid, uid, status="paid", **kw):
+    with SessionLocal() as db:
+        o = M.Order(user_id=uid, kind="coaching", ref_id=sid, creator_id="usr_riya", amount=50000, currency="INR", provider="razorpay", note="1:1 session", status=status, **kw); db.add(o); db.commit(); return o.id
+def hold(sid, oid, uid):
+    from app import routes_creator_money as C
+    with SessionLocal() as db: r = C._slots(db, "usr_riya"); s = C._one(r, sid); C._save(r, sid, {**s, "orderId": oid, "by": uid, "heldAt": M.now_ms()}); db.commit()
+def refunds(oid):
+    with SessionLocal() as db: return db.query(M.Ticket).filter_by(category="refund", target_id=oid).count()
+
+def test_a_coach_changes_and_removes_a_session(client, riya):
+    at = M.now_ms() + 48 * HOUR; sid, two = slot(client, riya, at), slot(client, riya, at + 2 * HOUR); url = f"/me/coaching/slots/{sid}"; a = fan(client, 1)
+    assert client.patch(url, headers=riya, json={"startAt": at + 2 * HOUR}).status_code == 409                 # over another one
+    assert client.patch(url, headers=riya, json={"price": 70000}).json()["price"] == 70000 and client.patch(url, headers=a, json={"price": 100}).status_code == 404
+    oid = order(sid, "u1"); hold(sid, oid, "u1")
+    assert client.patch(url, headers=riya, json={"price": 100}).status_code == 409                              # paid: only the time moves
+    assert client.patch(url, headers=riya, json={"startAt": at + 5 * HOUR}).status_code == 200
+    b = client.get("/me/coaching", headers=a).json(); assert [(x["id"], x["moved"], x["state"]) for x in b["booked"]] == [(sid, True, "booked")] and b["paymentsOpen"] is False
+    assert client.get("/me/coaching", headers=riya).json()["mine"][-1]["bookedBy"]["id"] == "u1"
+    assert client.delete(url, headers=riya).json()["state"] == "booked" and refunds(oid) == 1
+    assert client.delete(f"/me/coaching/slots/{two}", headers=riya).json()["state"] == "open" and client.get("/me/coaching", headers=riya).json()["mine"] == []
+    with SessionLocal() as db: assert {"New time: 1:1 session", "Cancelled: 1:1 session"} <= {n.title for n in db.query(M.Notice).filter_by(user_id="u1", kind="coaching")}
+
+
+def test_who_booked_cancels_and_the_time_is_free_again(client, riya):
+    from app import routes_creator_money as C
+    sid = slot(client, riya, M.now_ms() + 48 * HOUR); a, b = fan(client, 1), fan(client, 2); url = f"/creators/usr_riya/coaching/{sid}/cancel"
+    oid = order(sid, "u1"); hold(sid, oid, "u1")
+    assert client.post(url, headers=b).status_code == 404
+    r = client.post(url, headers=a).json(); assert r["paid"] and not r["refundAsked"] and refunds(oid) == 0      # by the coach's rules: they ask themselves
+    assert client.get("/creators/usr_riya/coaching", headers=b).json()[0]["state"] == "open"
+    with SessionLocal() as db: C.on_session_paid(db, db.get(M.Order, oid)); db.commit()                            # given back, then the payment is told again
+    assert refunds(oid) == 1 and client.get("/creators/usr_riya/coaching", headers=b).json()[0]["state"] == "open"
+
+
+def test_a_payment_that_arrives_late_gets_the_session_or_the_money_back(client, riya):
+    from app import routes_creator_money as C
+    sid = slot(client, riya, M.now_ms() + 48 * HOUR); first, second = order(sid, "u1"), order(sid, "u2")
+    with SessionLocal() as db: C.on_session_paid(db, db.get(M.Order, first)); db.commit()
+    with SessionLocal() as db: C.on_session_paid(db, db.get(M.Order, second)); db.commit()
+    assert client.get("/me/coaching", headers=riya).json()["mine"][0]["bookedBy"]["id"] == "u1" and (refunds(first), refunds(second)) == (0, 1)
+
+
+def test_reminders_are_told_once(client, riya):
+    from app import routes_creator_money as C
+    from app.addons import routes_addons_b5 as B
+    sid = slot(client, riya, M.now_ms() + 2 * HOUR); hold(sid, order(sid, "u1"), "u1")
+    with SessionLocal() as db: r = C._slots(db, "usr_riya"); C._save(r, sid, {**C._one(r, sid), "startAt": M.now_ms() + HOUR // 2}); db.add(B.OfficeSlot(creator_id="usr_riya", starts_at=M.now_ms() + HOUR // 2, minutes=30, topic="", status="booked", booked_by="u1")); db.commit()
+    for want in (1, 0):
+        with SessionLocal() as db: assert (C.remind_sessions(db), B.remind_office(db)) == (want, want)

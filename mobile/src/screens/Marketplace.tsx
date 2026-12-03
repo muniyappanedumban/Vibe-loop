@@ -1,0 +1,79 @@
+// Paid partnerships between a business and creators: offer, apply, accept, hand in, check, pay (server: marketplace.py). The notices lead here.
+import { t as $t } from '../lib/config';
+import React, { useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { S, T } from '../theme/tokens';
+import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Segmented, Tag, useToast } from '../components/UI';
+import { call } from '../lib/api';
+import { confirm } from '../lib/dialog';
+import { parseWhen } from '../lib/whenField';
+import { dealSays, dealSteps, parsePaise, saysItIsPaid, type DealStatus, type Step } from '../lib/sessions';
+import { checkout, useMoney } from './Money2';
+
+type Deal = { id: string; briefId: string; creator: { id: string; handle: string | null }; pitch: string; status: DealStatus; postId: string | null; note: string };
+type Brief = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; mine?: boolean; applications?: Deal[]; myApplication?: Deal | null };
+type Work = Deal & { brief: Brief | null };
+const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const DO: Record<Step, string> = { withdraw: 'Pull out', deliver: 'Hand in my post', accept: 'Accept', reject: 'Not this time', verify: 'Work is right', request_fix: 'Ask for a change', pay: 'Pay' };
+const EMPTY = { title: '', body: '', fee: '', slots: '1', until: '' };
+
+export function Marketplace({ navigation, route }: any) {
+  const { toast, show } = useToast(); const money = useMoney(); const alive = useRef(true);
+  const [tab, setTab] = useState<'find' | 'work' | 'offers'>(route?.params?.tab ?? 'find'); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<Brief[] | null>(null); const [work, setWork] = useState<Work[]>([]); const [mine, setMine] = useState<Brief[]>([]); const [posts, setPosts] = useState<any[] | null>(null);
+  const [at, setAt] = useState<{ id: string; what: 'apply' | 'deliver' | 'request_fix' } | null>(null); const [text, setText] = useState(''); const [f, setF] = useState(EMPTY); const [kind, setKind] = useState('post');
+  const load = async () => { setErr(null); try { const [a, b, c] = await Promise.all([call<Brief[]>('GET', '/briefs'), call<Work[]>('GET', '/me/applications'), call<Brief[]>('GET', '/briefs/mine')]); if (alive.current) { setOpen(a); setWork(b); setMine(c); } } catch (e: any) { if (alive.current) setErr(e.message); } };
+  useEffect(() => { alive.current = true; load(); const off = navigation.addListener?.('focus', load); return () => { alive.current = false; off?.(); }; }, []);
+  const run = async (go: () => Promise<any>, said?: string) => { if (busy) return; setBusy(true); try { await go(); if (said) show(said); if (alive.current) { setAt(null); setText(''); } await load(); } catch (e: any) { show(e.message, 'err'); } finally { if (alive.current) setBusy(false); } };
+  const step = async (x: Deal, s: Step, b: Brief | null) => {
+    if (s === 'deliver') { setAt({ id: x.id, what: 'deliver' }); setPosts(null); call<any>('GET', '/users/me/posts').then(r => alive.current && setPosts((r.items ?? []).filter(saysItIsPaid))).catch(e => show(e.message, 'err')); return; }
+    if (s === 'request_fix') { setAt({ id: x.id, what: 'request_fix' }); setText(''); return; }
+    if (s === 'pay') return run(() => checkout(`/applications/${x.id}/pay`, {}, show));
+    if ((s === 'withdraw' || s === 'reject') && !await confirm({ title: s === 'withdraw' ? 'Pull out of this partnership?' : 'Say no to this creator?', ok: DO[s], cancel: 'Back', destructive: true })) return;
+    await run(() => call('POST', `/applications/${x.id}/${s}`, s === 'withdraw' ? undefined : { note: '' }), s === 'accept' ? `Accepted: ${b?.title ?? ''}` : 'Done');
+  };
+  const help = <Btn small kind="ghost" title={$t("app.screens.Marketplace.there_is_a_problem", "There is a problem")} onPress={() => navigation.navigate('ContactSupport', { module: 'glow' })} />;
+  const deal = (x: Deal, b: Brief | null, side: 'creator' | 'business') => <View key={x.id} style={{ marginTop: S.sm }}>
+    <Tag label={dealSays(x.status, side)} />{side === 'business' ? <Text style={[T.small, { marginTop: S.xs }]}>{x.creator.handle} · {x.pitch}</Text> : null}
+    {x.note ? <Text style={[T.small, { marginTop: S.xs }]}>{x.note}</Text> : null}
+    {x.status === 'verified' && !money ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Marketplace.payments_aren_t_open_yet_nothing_was_pai", "Payments aren’t open yet. Nothing was paid.")}</Text> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
+      {x.postId ? <Btn small kind="ghost" title={$t("app.screens.Marketplace.see_the_post", "See the post")} onPress={() => navigation.navigate('PostDetail', { id: x.postId })} /> : null}
+      {dealSteps(x.status, side).filter(s => s !== 'pay' || money).map(s => <Btn key={s} small kind={s === 'withdraw' || s === 'reject' || s === 'request_fix' ? 'ghost' : 'prism'} title={DO[s]} disabled={busy} onPress={() => step(x, s, b)} />)}
+      {['accepted', 'delivered', 'fix', 'verified'].includes(x.status) ? help : null}</View>
+    {at?.id === x.id && at.what === 'deliver' ? <View style={{ marginTop: S.sm }}><Text style={T.small}>{$t("app.screens.Marketplace.choose_the_public_post_you_made_for_this", "Choose the public post you made for this. It must say #ad or #paidpartnership.")}</Text>
+      {posts?.map(p => <Row key={p.id} icon="image" title={(p.text || 'Post').slice(0, 60)} onPress={() => run(() => call('POST', `/applications/${x.id}/deliver`, { postId: p.id }), 'Handed in')} />)}
+      {posts && !posts.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Marketplace.none_of_your_posts_says_it_yet", "None of your posts says it yet.")}</Text> : null}</View> : null}
+    {at?.id === x.id && at.what === 'request_fix' ? <View style={{ marginTop: S.sm }}><Field label={$t("app.screens.Marketplace.what_needs_to_change", "What needs to change")} value={text} onChangeText={setText} maxLength={300} multiline />
+      <Btn small title={$t("app.screens.Marketplace.send", "Send")} disabled={busy || text.trim().length < 5} onPress={() => run(() => call('POST', `/applications/${x.id}/request_fix`, { note: text.trim() }), 'Sent')} /></View> : null}
+  </View>;
+  const facts = (b: Brief) => `${b.business ?? 'A business'} · ${rupees(b.fee)} for a ${b.deliverable} · until ${day(b.deadline)} · ${b.taken} of ${b.slots} taken`;
+  const create = () => { const fee = parsePaise(f.fee), until = parseWhen(f.until, 23), slots = Number(f.slots);
+    if (fee === null || fee < 10_000) return show('The fee is at least ₹100', 'err'); if (isNaN(until) || until <= Date.now()) return show('Write the last day like 24-12-2026', 'err');
+    if (!Number.isInteger(slots) || slots < 1 || slots > 100) return show('1 to 100 creators', 'err'); if (f.title.trim().length < 5 || f.body.trim().length < 20) return show('Say a little more about it', 'err');
+    return run(async () => { await call('POST', '/briefs', { title: f.title.trim(), body: f.body.trim(), deliverable: kind, fee, slots, deadline: until }); setF(EMPTY); }, 'Saved. Open it when it is ready.'); };
+  const turn = async (b: Brief, a: 'open' | 'close' | 'cancel') => { if (a === 'cancel' && !await confirm({ title: 'Cancel this offer?', message: 'Everybody who applied is told.', ok: 'Cancel offer', cancel: 'Keep it', destructive: true })) return; run(() => call('POST', `/briefs/${b.id}/${a}`), a === 'open' ? 'Creators can see it now' : 'Done'); };
+  if (!open) return <Screen><Header title={$t("app.screens.Marketplace.partnerships", "Partnerships")} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
+  const applied = new Set(work.map(w => w.briefId));
+  return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.Marketplace.partnerships", "Partnerships")} sub={$t("app.screens.Marketplace.paid_work_between_businesses_and_creator", "Paid work between businesses and creators")} />
+    <Segmented value={tab} onChange={setTab} options={[{ key: 'find', label: 'Find' }, { key: 'work', label: 'My work' }, { key: 'offers', label: 'My offers' }]} style={{ marginBottom: S.md }} />
+    {!money ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t("app.screens.Marketplace.payments_aren_t_open_yet_you_can_agree_o", "Payments aren’t open yet. You can agree on work, but no fee can be paid.")}</Text></Card> : null}
+    {tab === 'find' ? <>{open.filter(b => !b.mine).map(b => <Card key={b.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{b.title}</Text><Text style={T.small}>{facts(b)}</Text><Text style={[T.body, { marginTop: S.xs }]}>{b.body}</Text>
+      {applied.has(b.id) ? <Tag label={$t("app.screens.Marketplace.you_applied", "You applied")} /> : at?.id === b.id ? <View style={{ marginTop: S.sm }}><Field label={$t("app.screens.Marketplace.why_you_20_letters_or_more", "Why you (20 letters or more)")} value={text} onChangeText={setText} maxLength={1000} multiline />
+        <Btn small title={$t("app.screens.Marketplace.apply", "Apply")} disabled={busy || text.trim().length < 20} onPress={() => run(() => call('POST', `/briefs/${b.id}/apply`, { pitch: text.trim() }), 'Sent')} /></View>
+        : <Btn small title={$t("app.screens.Marketplace.i_want_to_do_this", "I want to do this")} onPress={() => { setAt({ id: b.id, what: 'apply' }); setText(''); }} style={{ marginTop: S.sm }} />}</Card>)}
+      {!open.some(b => !b.mine) ? <Text style={T.small}>{$t("app.screens.Marketplace.no_open_offers_right_now", "No open offers right now.")}</Text> : null}</> : null}
+    {tab === 'work' ? <>{work.map(w => <Card key={w.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{w.brief?.title ?? 'Offer'}</Text>{w.brief ? <Text style={T.small}>{facts(w.brief)}</Text> : null}{deal(w, w.brief, 'creator')}</Card>)}
+      {!work.length ? <Text style={T.small}>{$t("app.screens.Marketplace.you_haven_t_applied_for_anything", "You haven’t applied for anything.")}</Text> : null}</> : null}
+    {tab === 'offers' ? <>{mine.map(b => <Card key={b.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{b.title}</Text><Text style={T.small}>{facts(b)} · {b.status}</Text>
+      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>{b.status === 'draft' ? <Btn small title={$t("app.screens.Marketplace.open_it", "Open it")} disabled={busy} onPress={() => turn(b, 'open')} /> : null}{b.status === 'open' ? <Btn small kind="ghost" title={$t("app.screens.Marketplace.no_more_applications", "No more applications")} disabled={busy} onPress={() => turn(b, 'close')} /> : null}
+        {['draft', 'open', 'closed'].includes(b.status) ? <Btn small kind="ghost" title={$t("app.screens.Marketplace.cancel_offer", "Cancel offer")} disabled={busy} onPress={() => turn(b, 'cancel')} /> : null}</View>
+      {(b.applications ?? []).map(x => deal(x, b, 'business'))}</Card>)}
+      <Section title={$t("app.screens.Marketplace.new_offer", "New offer")}><Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.Marketplace.for_the_owner_of_a_verified_business", "For the owner of a verified business.")}</Text>
+        <Field label={$t("app.screens.Marketplace.title", "Title")} value={f.title} onChangeText={title => setF({ ...f, title })} maxLength={120} /><Field label={$t("app.screens.Marketplace.what_you_want", "What you want")} value={f.body} onChangeText={body => setF({ ...f, body })} maxLength={4000} multiline />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{[['post', 'Post'], ['photo', 'Photo'], ['reel', 'Reel'], ['carousel', 'Several photos']].map(([k, l]) => <Chip key={k} label={l} active={kind === k} onPress={() => setKind(k)} />)}</View>
+        <Field label={$t("app.screens.Marketplace.fee_for_each_creator_in_rupees", "Fee for each creator, in rupees")} value={f.fee} onChangeText={fee => setF({ ...f, fee })} keyboardType="decimal-pad" maxLength={9} /><Field label={$t("app.screens.Marketplace.how_many_creators", "How many creators")} value={f.slots} onChangeText={slots => setF({ ...f, slots })} keyboardType="number-pad" maxLength={3} />
+        <Field label={$t("app.screens.Marketplace.last_day", "Last day")} value={f.until} onChangeText={until => setF({ ...f, until })} placeholder="24-12-2026" maxLength={16} /><Btn title={busy ? 'Saving…' : 'Save the offer'} disabled={busy} onPress={create} /></Section></> : null}
+  </Screen>{toast}</View>;
+}

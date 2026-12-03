@@ -336,6 +336,129 @@ def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: S
     return res
 
 
+# What happens to a session after it was put up: change, removal, cancelling, payment that arrives late, reminder. The list of slots is always locked first.
+def _slots(db: Session, cid: str) -> M.KV:
+    from .kvutil import kv_lock
+    return kv_lock(db, NS, f"slots:{cid}", [])
+
+def _one(r: M.KV, sid: str) -> dict:
+    s = next((x for x in (r.value or []) if x["id"] == sid), None)
+    if not s: raise HTTPException(404, "Slot not found")
+    return s
+
+def _save(r: M.KV, sid: str, s: dict | None): r.value = [y for y in (s if x["id"] == sid else x for x in r.value) if y]
+
+def _say(db: Session, uid: str | None, title: str, body: str, coach: bool = False):
+    if uid and db.get(M.User, uid): db.add(M.Notice(user_id=uid, kind="coaching", title=title, body=body, route="Coaching", params={"tab": "mine" if coach else "booked"}))
+
+def _free(s: dict) -> dict: return {k: v for k, v in s.items() if k not in ("orderId", "heldAt", "by", "movedAt", "reminded")}
+
+
+class SlotPatch(BaseModel):
+    startAt: int | None = Field(default=None, gt=0); minutes: int | None = Field(default=None, ge=15, le=180); price: int | None = Field(default=None, ge=100, le=10_000_000); title: str | None = Field(default=None, min_length=1, max_length=60)
+
+
+@router.patch("/me/coaching/slots/{sid}")
+def change_slot(sid: str, b: SlotPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _slots(db, u.id); s = _one(r, sid); st = _slot_state(db, s); new = {**s, **b.model_dump(exclude_none=True)}; now = M.now_ms()
+    if s["startAt"] <= now: raise HTTPException(409, "This session has started")
+    if st == "held": raise HTTPException(409, "Somebody is paying for this session right now. Try again in half an hour")
+    if st == "booked" and (new["price"], new["title"]) != (s["price"], s["title"]): raise HTTPException(409, "This session is paid for: only its time can change")
+    moved = (new["startAt"], new["minutes"]) != (s["startAt"], s["minutes"])
+    if moved:
+        if new["startAt"] < now + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")
+        end = new["startAt"] + new["minutes"] * 60_000
+        if any(x["id"] != sid and x["startAt"] < end and new["startAt"] < x["startAt"] + x["minutes"] * 60_000 for x in r.value): raise HTTPException(409, "Overlaps another slot")
+    if st != "booked": new = _free(new)
+    elif moved:
+        new = {**new, "movedAt": now, "reminded": False}
+        _say(db, s.get("by"), f"New time: {s['title']}", "Your session was moved. If the new time doesn't suit you, cancel it and your money is asked back for you.")
+    _save(r, sid, new); audit(db, u.handle, "coaching.change", f"{sid} {st}"); db.commit(); return {k: v for k, v in new.items() if k in ("id", "startAt", "minutes", "price", "title")}
+
+
+@router.delete("/me/coaching/slots/{sid}")
+def remove_slot(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _slots(db, u.id); s = _one(r, sid); st = _slot_state(db, s)
+    if st == "held": raise HTTPException(409, "Somebody is paying for this session right now. Try again in half an hour")
+    if st == "booked":
+        if s["startAt"] <= M.now_ms(): raise HTTPException(409, "This session has started")
+        from .refund_requests import open_for
+        open_for(db, db.get(M.Order, s["orderId"]), "The coach cancelled the session")
+        _say(db, s.get("by"), f"Cancelled: {s['title']}", "Your coach cancelled this session. Your money was asked back for you.")
+    _save(r, sid, None); audit(db, u.handle, "coaching.remove", f"{sid} {st}"); db.commit(); return {"ok": True, "state": st}
+
+
+@router.post("/creators/{cid}/coaching/{sid}/cancel")
+def cancel_booking(cid: str, sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """By whoever booked it; also across a block. Paid: the slot is free again, and the refund goes by the coach's policy, except when the coach had moved it."""
+    r = _slots(db, cid); s = _one(r, sid); st = _slot_state(db, s)
+    if s.get("by") != u.id or st == "open": raise HTTPException(404, "Booking not found")
+    if s["startAt"] <= M.now_ms(): raise HTTPException(409, "This session has started")
+    o = db.get(M.Order, s["orderId"]); asked = False
+    if st == "held" and o.status != "created": raise HTTPException(409, "We are checking with the bank whether this was paid. Try again in a few minutes")
+    if st == "booked":
+        if s.get("movedAt"):
+            from .refund_requests import open_for
+            asked = open_for(db, o, "The coach moved the session and the new time didn't suit") is not None
+        _say(db, cid, f"Cancelled: {s['title']}", "The person who booked this session cancelled it. The time is free again.", True)
+    _save(r, sid, {**_free(s), "gaveUp": [*s.get("gaveUp", []), o.id][-20:]}); audit(db, u.handle, "coaching.cancel", f"{sid} {st}"); db.commit()
+    return {"ok": True, "paid": st == "booked", "orderId": o.id, "refundAsked": asked}
+
+
+def on_session_paid(db: Session, o: M.Order):
+    """routes_money.mark_paid only. The payment page lives longer than the hold: whoever pays late gets the session if it is still free, else their money is asked back."""
+    db.flush()      # _slot_state reads this order as paid
+    r = _slots(db, o.creator_id); s = next((x for x in r.value if x["id"] == o.ref_id), None); now = M.now_ms()
+    if s and s.get("orderId") != o.id and s["startAt"] > now and o.id not in s.get("gaveUp", []) and _slot_state(db, s) == "open":
+        s = {**_free(s), "orderId": o.id, "heldAt": now, "by": o.user_id}; _save(r, s["id"], s)
+    if s and s.get("orderId") == o.id and s["startAt"] > now:
+        _say(db, o.creator_id, f"Booked: {s['title']}", "Somebody booked and paid for a session with you.", True); _say(db, o.user_id, f"Your session is booked: {s['title']}", "The time is in your sessions."); return
+    from .refund_requests import open_for
+    open_for(db, o, "Paid after the session was taken, removed or given back")
+    _say(db, o.user_id, "This session isn't free any more", "Your payment arrived after it was taken or removed. Your money was asked back for you.")
+
+
+@router.get("/me/coaching")
+def my_coaching(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """My slots, the sessions I booked, and who of the people I follow has free ones."""
+    from .leaving import Away
+    from .routes_money import feature_on
+    from .v2common import followed_by
+    now, since, show = M.now_ms(), M.now_ms() - 86_400_000, ("id", "startAt", "minutes", "price", "title")
+    name = lambda i: (lambda x: {"id": x.id, "name": x.name, "handle": x.handle} if x else None)(db.get(M.User, i)) if i else None
+    mine = []
+    for s in sorted(_get(db, f"slots:{u.id}") or [], key=lambda s: s["startAt"]):
+        st = _slot_state(db, s)
+        if s["startAt"] > since and (s["startAt"] > now or st == "booked"): mine.append({k: s[k] for k in show} | {"state": st, "bookedBy": name(s.get("by")) if st == "booked" else None})
+    coaches = set(db.scalars(select(M.Order.creator_id).where(M.Order.user_id == u.id, M.Order.kind == "coaching", M.Order.creator_id.is_not(None))))
+    follows = set(followed_by(db, u.id)) - {u.id}; booked, hosts, away = [], [], Away(db, u.id).load(follows)
+    keys = [f"slots:{i}" for i in coaches | follows]
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_(keys))) if keys else ():
+        cid = r.key.split(":", 1)[1]; free = 0
+        for s in r.value or []:
+            if s["startAt"] <= since: continue
+            st = _slot_state(db, s)
+            if s.get("by") == u.id and st in ("booked", "held"): booked.append({k: s[k] for k in show} | {"state": st, "coach": name(cid), "moved": bool(s.get("movedAt"))})
+            elif st == "open" and s["startAt"] > now: free += 1
+        if free and cid in follows and cid not in away and not paused(db, cid): hosts.append({"coach": name(cid), "free": free})
+    return {"mine": mine, "booked": sorted(booked, key=lambda s: s["startAt"]), "hosts": hosts, "paymentsOpen": feature_on(db, u, "tips")}
+
+
+def remind_sessions(db: Session) -> int:
+    """Within the hour before a paid session: both hear it, once. From the hiring loop."""
+    now, n = M.now_ms(), 0
+    for key in db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.startswith("slots:", autoescape=True))).all():
+        if not any(now < s["startAt"] <= now + 3_600_000 and s.get("orderId") and not s.get("reminded") for s in _get(db, key) or []): continue
+        r = _slots(db, key.split(":", 1)[1]); out = []
+        for s in r.value:
+            if now < s["startAt"] <= now + 3_600_000 and not s.get("reminded") and _slot_state(db, s) == "booked":
+                for who, coach in ((key.split(":", 1)[1], True), (s.get("by"), False)): _say(db, who, f"Starting within an hour: {s['title']}", "Your coaching session is about to begin.", coach)
+                s = {**s, "reminded": True}; n += 1
+            out.append(s)
+        r.value = out; db.commit()
+    return n
+
+
 
 # ---------- part 5: direct fan support inside a Loop (PRD-136) ----------
 class LoopTipIn(BaseModel):
