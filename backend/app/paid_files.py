@@ -43,7 +43,7 @@ def log(db: Session, pid: str, uid: str, mode: str): db.add(ProductAccess(produc
 
 def watermark(db: Session, u: M.User, p: M.Product) -> str:
     oid = db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid").limit(1))
-    return f"Licensed to @{u.handle}" + (f" · {oid}" if oid else "")
+    return f"Licensed to {u.handle}" + (f" · {oid}" if oid else "")
 
 def _product(db: Session, pid: str) -> M.Product:
     p = db.get(M.Product, pid)

@@ -96,8 +96,24 @@ function NewSession({ module, side, o, busy, run, say, done, close }: { module: 
   </Card>;
 }
 
+type Buyer = { userId: string; handle: string | null; orderId: string | null; revoked: boolean; revokeReason: string | null };
+/** A seller's real orders for one product (paid_files.py). No money moves here: refunds stay with payments. */
+function SellerOrders({ product }: { product: { id: string; title: string } }) {
+  const url = `/store/products/${encodeURIComponent(product.id)}`; const [d, setD] = useState<Buyer[] | null>(null); const [err, setErr] = useState(''); const [why, setWhy] = useState(''); const [open, setOpen] = useState<string | null>(null);
+  const load = useCallback(() => { setErr(''); call<Buyer[]>('GET', `${url}/buyers`).then(setD).catch(e => setErr(e.message)); }, [url]);
+  useEffect(load, [load]); const { toast, busy, run } = useRun(load);
+  return <View style={{ marginBottom: S.md }}>
+    {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ActivityIndicator color={C.violet} /> : !d.length ? <Text style={T.small}>{$t(K + 'no_orders', 'No orders yet.')}</Text> : d.map(b => <View key={b.userId} style={{ marginBottom: 10 }}>
+      <Text style={T.body}>{b.handle ?? $t(K + 'buyer_gone', 'Somebody who left')}</Text>
+      <Text style={T.small}>{[b.orderId ? `${$t(K + 'order', 'Order')} ${b.orderId}` : $t(K + 'free_order', 'Free'), b.revoked ? `${$t(K + 'access_off', 'Access removed')}: ${b.revokeReason ?? ''}` : ''].filter(Boolean).join(' · ')}</Text>
+      {b.revoked ? <Btn small kind="ghost" title={$t(K + 'access_back', 'Give access back')} disabled={busy} onPress={() => run(() => call('POST', `${url}/restore`, { userId: b.userId }))} />
+        : open === b.userId ? <><Field label={$t(K + 'access_why', 'Reason (the buyer sees it)')} value={why} onChangeText={setWhy} maxLength={300} />
+          <Btn small kind="danger" title={$t(K + 'access_remove', 'Remove access')} disabled={busy || why.trim().length < 5} onPress={() => run(async () => { await call('POST', `${url}/revoke`, { userId: b.userId, reason: why.trim() }); setOpen(null); setWhy(''); })} /></>
+        : <Btn small kind="ghost" title={$t(K + 'access_remove', 'Remove access')} onPress={() => { setOpen(b.userId); setWhy(''); }} />}</View>)}{toast}</View>;
+}
+
 export function LoopSession({ navigation, route }: any) {
-  const id: string = String(route?.params?.id ?? ''); const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [stars, setStars] = useState(0); const [text, setText] = useState(''); const [task, setTask] = useState(''); const [who, setWho] = useState<string | null>(null); const [news, setNews] = useState('');
+  const id: string = String(route?.params?.id ?? ''); const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [stars, setStars] = useState(0); const [text, setText] = useState(''); const [task, setTask] = useState(''); const [who, setWho] = useState<string | null>(null); const [news, setNews] = useState(''); const [orders, setOrders] = useState<string | null>(null);
   const load = useCallback(() => { setErr(''); call<Session>('GET', `/loop-sessions/${encodeURIComponent(id)}`).then(setS).catch(e => { setS(null); setErr(e.message); }); }, [id]);
   useFocusEffect(load);
   useEffect(() => { const off = onEvent('loop.session', (e: any) => { if (e?.id === id) load(); }); return () => { off(); }; }, [id, load]);
@@ -146,7 +162,9 @@ export function LoopSession({ navigation, route }: any) {
       right={s.isHost && (s.status === 'live' || s.status === 'done') ? <Chip label={p.attended ? $t(K + 'came', 'Came') : $t(K + 'mark', 'Mark as here')} active={!!p.attended} onPress={() => run(() => post(`people/${p.user.id}/attended`, { attended: !p.attended }))} />
         : s.isHost && s.status === 'open' ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'remove' }))} /> : undefined} />)}</Card> : null}
     {s.products?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'products', 'Products')}</Text>{s.products.map(p => <Row key={p.id} icon="shop" title={p.title}
-      sub={[`₹${(p.price / 100).toLocaleString('en-IN')}`, p.stock == null ? '' : p.stock > 0 ? `${$t(K + 'stock', 'In stock')}: ${p.stock}` : $t(K + 'sold_out', 'Sold out')].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('ProductView', { id: p.id })} />)}</Card> : null}
+      sub={[`₹${(p.price / 100).toLocaleString('en-IN')}`, p.stock == null ? '' : p.stock > 0 ? `${$t(K + 'stock', 'In stock')}: ${p.stock}` : $t(K + 'sold_out', 'Sold out')].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('ProductView', { id: p.id })} />)}
+      {s.isHost ? <><Text style={[T.small, { marginVertical: 8 }]}>{$t(K + 'orders', 'Orders')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{s.products.map(p => <Chip key={p.id} label={p.title} active={orders === p.id} onPress={() => setOrders(orders === p.id ? null : p.id)} />)}</View>
+        {s.products.filter(p => p.id === orders).map(p => <SellerOrders key={p.id} product={p} />)}</> : null}</Card> : null}
     {s.items && (s.items.length || s.isHost) ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'tasks', 'Tasks and materials')}</Text>
       {s.items.map(i => { const p = joined.find(x => x.user.id === i.who); return <Row key={i.id} icon={i.done ? 'check' : 'bulb'} title={i.text} sub={i.mine ? $t(K + 'yours', 'For you') : p ? `${p.user.handle}` : undefined}
         right={<View style={{ flexDirection: 'row', gap: 6 }}>{i.mine || s.isHost ? <Chip label={i.done ? $t(K + 'task_done', 'Done') : $t(K + 'task_do', 'Mark done')} active={i.done} onPress={() => run(() => post(`items/${i.id}`, { done: !i.done }))} /> : null}
