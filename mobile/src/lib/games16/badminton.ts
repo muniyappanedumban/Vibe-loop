@@ -241,8 +241,8 @@ export const BAD_LIVE = {
 
 // ---- four phones, two against two. Seats 0 and 1 play 2 and 3. Every event is the whole score and serve order, seen from seat 0's side, so a phone
 // that missed one is right again with the next. Only one phone may speak at a time: the server, then whoever the shuttle goes to (or who netted it).
-const seatOf = (me: number, i: number) => (i === 0 ? me : i === 1 ? me ^ 1 : (me < 2 ? 2 : 0) + i - 2);
-const fromSeat = (me: number, q: number) => (q === me ? 0 : q === (me ^ 1) ? 1 : 2 + (q & 1));
+export const seatOf = (me: number, i: number) => (i === 0 ? me : i === 1 ? me ^ 1 : (me < 2 ? 2 : 0) + i - 2);
+export const fromSeat = (me: number, q: number) => (q === me ? 0 : q === (me ^ 1) ? 1 : 2 + (q & 1));
 const netZ = (f: Flight) => { const q = (NET_Y - f.y0) / (f.ty - f.y0); return f.z0 * (1 - q) + 4 * f.h * q * (1 - q); };
 export function badEvent4(a: Bad, b: Bad): number[] | null {
   const me = b.seat!, p = b.pair!, far = me > 1, way = (v: number) => th(far ? 1 - v : v); const shot = b.sh && b.sh.who === 0 && a.sh?.t0 !== b.sh.t0 ? b.sh : null;

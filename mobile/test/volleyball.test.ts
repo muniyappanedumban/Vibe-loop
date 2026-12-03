@@ -76,3 +76,35 @@ test('jumping decides matches: the same player scores far more with jump spikes 
     } assert.notEqual(s.winner, null); mine += s.score[0]; theirs += s.score[1]; } return [mine, theirs]; };
   const a = run(false), b = run(true); console.log('volleyball points, on the ground / jumping', a, b); assert.ok(b[0] > a[0] + 20 && b[1] > 20);
 });
+
+// ---- four phones
+import { VB_LIVE4 } from '../src/lib/games16/volleyball.ts';
+function fourPhones(lose: number) {
+  let r = 11; const rnd = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648; const L = VB_LIVE4; let clash = 0, blocks = 0, spikes = 0; const served = new Set<number>();
+  const ph = [0, 1, 2, 3].map(seat => ({ s: L.start(seat === 0, seat), n: 0, held: null as null | { n: number; v: number[] } })); const late: [number, number, { n: number; v: number[] }][] = [];
+  const say = (i: number, m: { n: number; v: number[] }, t: number) => { for (let j = 0; j < 4; j++) if (j !== i && rnd() >= lose) late.push([t + 0.03 + rnd() * 0.05, j, m]); };
+  let t = 0; for (let k = 0; t < 3600 && ph.some(p => p.s.winner == null); k++, t = k / 60) {
+    for (let q = late.length - 1; q >= 0; q--) if (late[q][0] <= t) { const [, j, m] = late.splice(q, 1)[0], p = ph[j]; if (m.n === p.n && p.held && m.v.join() !== p.held.v.join()) clash++; if (m.n > p.n) { p.n = m.n; p.held = null; p.s = L.apply(p.s, m.v); } }
+    ph.forEach((p, i) => { let was = p.s; if (k % 60 === 0 && p.held) say(i, p.held, t); if (was.winner != null) return;
+      const did = (n: VB) => { const v = L.event(was, n); p.s = was = n; if (v) { if (v[7] === 5) blocks++; if (v[7] === 3) spikes++; if (v[7] === 0) served.add(v[8]); p.held = { n: ++p.n, v }; say(i, p.held, t); } };
+      const b = was.ball, q = ballAt(was), go = (d: number) => (Math.abs(d) > 0.012 ? Math.sign(d) : 0); const mine = b && b.side === 0 && b.to === 0, wall = b && b.side === 1 && b.kind === 'set' && Math.abs(was.pl[0].x - b.tx) <= Math.abs(was.pl[1].x - b.tx);
+      if (!b) { if (was.server === 0 && was.four!.srv === 0 && was.t - was.idleFrom > 0.4) did(play(was, 'serve', 0.5)); }
+      else if (mine && canTouch(was, 0) && Math.sin(p.n * 91.7 + i * 5) < 0.75) did(play(was, was.touches >= 2 ? (q!.z > 1 && was.pl[0].y <= 0.66 ? 'spike' : 'tip') : was.touches ? 'set' : 'bump', was.pl[2].x + was.pl[3].x > 1 ? 0.12 : 0.88));
+      else if (wall && Math.sin(p.n * 53.1 + i) > 0.3 && was.t - b.t0 > b.T * 0.55) did(jump(was));
+      const tx = mine || wall ? b.tx : 0.3 + (i % 2) * 0.4, ty = mine ? Math.max(NET_Y + 0.05, b.ty) : wall ? 0.55 : 0.76; did(step(was, 1 / 60, go(tx - was.pl[0].x), go(ty - was.pl[0].y)));
+      if (k % 12 === i) { const at = L.stand(p.s); ph.forEach((o, j) => { if (j !== i) o.s = L.at(o.s, at); }); } });
+  }
+  return { s: ph.map(p => p.s), clash, blocks, spikes, served, t };
+}
+test('four phones: whole matches agree on score, server and winner, also when messages are lost; blocks and all four serves happen', () => {
+  let blocks = 0; for (const lose of [0, 0.3]) {
+    const { s, clash, blocks: b, spikes, served, t } = fourPhones(lose); blocks += b; console.log('volleyball, four phones', lose, s[0].score, Math.round(t) + ' s', 'spikes', spikes, 'blocks', b);
+    assert.equal(clash, 0, 'two phones never speak at once'); assert.ok(s.every(x => x.winner != null)); assert.deepEqual(s[1].score, s[0].score); for (const i of [2, 3]) assert.deepEqual([...s[i].score].reverse(), s[0].score);
+    assert.equal(s[0].winner, s[1].winner); assert.equal(s[2].winner, s[3].winner); assert.notEqual(s[0].winner, s[2].winner); assert.ok(Math.min(...s[0].score) > 2 && spikes > 3); assert.equal(served.size, 4);
+  } assert.ok(blocks > 0);
+});
+test('four phones: one ball for everybody, only one player may take it, and bad messages change nothing', () => {
+  const L = VB_LIVE4, s = [0, 1, 2, 3].map(i => L.start(i === 0, i)); assert.ok(Math.abs(s[0].pl[0].x - s[1].pl[1].x) < 1e-9 && Math.abs(s[2].pl[2].x - (1 - s[0].pl[0].x)) < 1e-9);
+  const a = play(s[0], 'serve', 0.5), v = L.event(s[0], a)!, on = [1, 2, 3].map(i => L.apply(s[i], v)); assert.equal(on.filter(x => x.ball!.to === 0).length, 1); assert.equal(play(s[1], 'serve').ball, null, 'only the server serves');
+  for (const bad of [[], [1], v.map((x, i) => (i === 7 ? 9 : x)), v.map((x, i) => (i === 9 ? 0 : x)), v.map(() => NaN)]) assert.equal(L.apply(s[2], bad), s[2]); assert.equal(L.at(s[1], [9, 1, 1, 1]), s[1]); assert.ok(v.length <= 64 && JSON.stringify({ n: 999, v }).length < 400);
+});

@@ -16,6 +16,7 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { fourOf } from '../../lib/phoneGames';
 import { useLiveGame } from '../../lib/useGameLink';
 import { BAD_LIVE, BAD_LIVE4, badDoubles, badNew, myServe, openX, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
 
@@ -60,8 +61,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
   const shoot = (k: Shot) => { const aim = s.pair ? openX(cur.current, 0) : s.cpu.x < 0.5 ? 0.9 : 0.1; put.current(hit(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
   const shz = p ? Math.min(1, p.z / 3.5) : 0;
-  const seats: string[] = live.g?.game === 'badminton4' ? live.g.players : []; const mine = seats.indexOf(me?.id ?? ''); const known = route?.params?.people ?? {};
-  const four = mine < 0 ? undefined : [mine ^ 1, mine < 2 ? 2 : 0, mine < 2 ? 3 : 1].map((q, i) => known[seats[q]] ?? { name: i ? $t("app.screens.games16.Badminton.opponent", "Opponent") : $t("app.screens.games16.Badminton.partner", "Partner") });   // found players are strangers: no names
+  const four = fourOf(live.g, me?.id, route?.params?.people, $t("app.screens.games16.Badminton.partner", "Partner"), $t("app.screens.games16.Badminton.opponent", "Opponent"));
   const other = four ? `${four[1].name} & ${four[2].name}` : single, us = four ? `${myName} & ${four[0].name}` : myName;
   const notice = live.notice(four ? $t("app.screens.games16.Badminton.other_side", "The other side") : other);
   if (notice) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={four ? $t("app.screens.games16.Badminton.somebody", "Somebody") : other} navigation={navigation} route={route} /></Screen>;

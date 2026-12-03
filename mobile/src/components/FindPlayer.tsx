@@ -7,7 +7,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { onEvent } from '../lib/realtime';
-import { PHONE_SCREEN, switchOf } from '../lib/phoneGames';
+import { PHONE_SCREEN, phonesFor, switchOf } from '../lib/phoneGames';
 
 type Ans = { status: 'none' | 'waiting' | 'matched'; game?: { id: string } };
 export function FindPlayer({ game, navigation }: { game: string; navigation: any }) {
@@ -31,6 +31,6 @@ export function FindPlayer({ game, navigation }: { game: string; navigation: any
   };
   return <View style={{ marginBottom: S.sm }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{wait ? <Btn small kind="ghost" title={$t("app.components.FindPlayer.stop", "Stop looking")} onPress={stop} />
-      : <>{old ? <Btn small title={$t("app.components.FindPlayer.go_on", "Go on with your game")} onPress={() => open(old)} /> : null}<Btn small kind="ghost" icon="users" title={$t("app.components.FindPlayer.find", "Find a player")} disabled={busy} onPress={find} /></>}</View>
+      : <>{old ? <Btn small title={$t("app.components.FindPlayer.go_on", "Go on with your game")} onPress={() => open(old)} /> : null}<Btn small kind="ghost" icon="users" title={phonesFor(game) === 4 ? $t("app.components.FindPlayer.find_3", "Find 3 players") : $t("app.components.FindPlayer.find", "Find a player")} disabled={busy} onPress={find} /></>}</View>
     {wait ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 4 }]}>{$t("app.components.FindPlayer.looking", "Looking for a player. Stay on this screen.")}</Text> : msg ? <Text accessibilityRole="alert" style={[T.small, { marginTop: 4 }]}>{msg}</Text> : null}</View>;
 }

@@ -17,8 +17,9 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { fourOf, phonesFor } from '../../lib/phoneGames';
 import { useLiveGame } from '../../lib/useGameLink';
-import { VB_LIVE, vbNew, play, jump, high, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
+import { VB_LIVE, VB_LIVE4, vbNew, play, jump, high, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
 
 const SAND = '#E8CF98', SAND2 = '#D9B978', LINE = '#FFFFFF';
 const KIT = ['#3E63DD', '#5B8CFF', '#D7263D', '#F05A6A'];
@@ -37,16 +38,17 @@ function Player({ x, y, w, h, colour, far, glow, label, up = 0 }: { up?: number;
   </G>;
 }
 
-/** route.params.gameId = a live game with somebody on another phone, each with a teammate. Otherwise you play the computer. */
+const pick = (game?: string) => (phonesFor(game) === 4 ? VB_LIVE4 : VB_LIVE);
+/** route.params.gameId = a live game with somebody on another phone, each with a teammate, or with three others, two against two. Otherwise you play the computer. */
 export function GameVolleyball({ route, navigation }: any = {}) {
-  const matchId: string | undefined = route?.params?.gameId; const other: string = matchId ? route?.params?.other || 'Opponent' : 'Computer team';
+  const matchId: string | undefined = route?.params?.gameId; const single: string = matchId ? route?.params?.other || 'Opponent' : 'Computer team';
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_volleyball === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.5;
   const [s, setS] = useState<VB>(() => vbNew(Math.floor(Math.random() * 1e6)));
   const [party, setParty] = useState(false);
   const cur = useRef(s); cur.current = s; const dir = useRef({ move: 0, fwd: 0 }); const raf = useRef<number | null>(null); const last = useRef(Date.now());
-  const live = useLiveGame<VB>(matchId, on, navigation, VB_LIVE, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
+  const live = useLiveGame<VB>(matchId, on, navigation, pick, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
   useEffect(() => {
     if (!on || !playing) return;
     const tick = () => { const now = Date.now(); const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now;
@@ -57,17 +59,19 @@ export function GameVolleyball({ route, navigation }: any = {}) {
   }, [on, playing]);
   const moServe = useMotion('glow.game_volleyball_serve'); const moSpike = useMotion('glow.game_volleyball_spike'); const moPoint = useMotion('glow.game_volleyball_point'); const moWin = useMotion('glow.game_volleyball_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
-  const p = ballAt(s); const mine = canTouch(s, 0); const serving = !s.ball && s.server === 0 && s.winner == null;
+  const p = ballAt(s); const mine = canTouch(s, 0); const serving = !s.ball && s.server === 0 && (!s.four || s.four.srv === 0) && s.winner == null;
   const doShot = (k: Shot) => { const aim = s.pl[2].x + s.pl[3].x > 1 ? 0.12 : 0.88; put.current(play(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
   const lift = p ? p.z * H * 0.05 : 0;
-  const notice = live.notice(other);
-  if (notice) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
+  const four = fourOf(live.g, me?.id, route?.params?.people, $t("app.screens.games16.Volleyball.partner", "Partner"), $t("app.screens.games16.Volleyball.opponent", "Opponent"));
+  const other = four ? `${four[1].name} & ${four[2].name}` : single, somebody = four ? $t("app.screens.games16.Volleyball.somebody", "Somebody") : other;
+  const notice = live.notice(four ? $t("app.screens.games16.Volleyball.other_side", "The other side") : other);
+  if (notice) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={somebody} navigation={navigation} route={route} /></Screen>;
   return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><View testID="game-volleyball">
-    {!matchId && navigation ? <FindPlayer game="volleyball" navigation={navigation} /> : null}
-    {matchId ? <GamePlayers other={other} route={route} /> : null}
-    {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[`${myName} + teammate`, 0, KIT[0]], [other, 1, KIT[2]]].map(([n, i, col]) =>
+    {!matchId && navigation ? <><FindPlayer game="volleyball" navigation={navigation} /><FindPlayer game="volleyball4" navigation={navigation} /></> : null}
+    {matchId ? <GamePlayers other={other} route={route} four={four} /> : null}
+    {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${somebody} isn't answering. The game goes on when they're back.`}</Text> : null}
+    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[four ? `${myName} & ${four[0].name}` : `${myName} + teammate`, 0, KIT[0]], [other, 1, KIT[2]]].map(([n, i, col]) =>
       <View key={String(i)} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: col as string }} /><View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{s.score[i as 0 | 1]}</Text></View></View>)}</View>
@@ -82,7 +86,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
         <Line x1={0} y1={NET_Y * H - 6} x2={W} y2={NET_Y * H - 6} stroke="#FFFFFF" strokeWidth={3} />
         <Circle cx={4} cy={NET_Y * H} r={4} fill="#555" /><Circle cx={W - 4} cy={NET_Y * H} r={4} fill="#555" />
         {[2, 3].map(i => <Player key={i} x={s.pl[i].x} y={s.pl[i].y} w={W} h={H} colour={KIT[i]} up={high(s, i)} far />)}
-        <Player x={s.pl[1].x} y={s.pl[1].y} w={W} h={H} colour={KIT[1]} up={high(s, 1)} label={$t("app.screens.games16.Volleyball.teammate", "teammate")} />
+        <Player x={s.pl[1].x} y={s.pl[1].y} w={W} h={H} colour={KIT[1]} up={high(s, 1)} label={four ? four[0].name : $t("app.screens.games16.Volleyball.teammate", "teammate")} />
         <Player x={s.pl[0].x} y={s.pl[0].y} w={W} h={H} colour={KIT[0]} up={high(s, 0)} glow={mine} label={$t("app.screens.games16.Volleyball.you", "you")} />
         {p ? <G>
           <Ellipse cx={p.x * W} cy={p.y * H} rx={7} ry={3} fill="#0004" />
@@ -95,7 +99,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
         <SText x={10} y={H - 12} fill="#5A4420" fontSize={11} fontFamily="sans-serif">{s.ball && s.ball.side === 0 ? `Touches: ${s.touches} of 3` : ''}</SText>
       </Svg>
     </View>
-    <Fx on={moServe && s.ball?.kind === 'serve'} kind="slide" changesOnly trigger={s.ball?.t0}><Fx on={moSpike && s.ball?.kind === 'spike'} kind="wobble" changesOnly trigger={s.ball?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || (s.ball?.side === 1 && s.ball.kind !== 'serve' ? $t("app.screens.games16.Volleyball.jump_to_block", "Jump at the net to block their spike.") : 'Move to the ball.')}</Text></Fx></Fx></Fx></Fx>
+    <Fx on={moServe && s.ball?.kind === 'serve'} kind="slide" changesOnly trigger={s.ball?.t0}><Fx on={moSpike && s.ball?.kind === 'spike'} kind="wobble" changesOnly trigger={s.ball?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || (s.ball?.side === 1 && s.ball.kind !== 'serve' ? $t("app.screens.games16.Volleyball.jump_to_block", "Jump at the net to block their spike.") : s.four && s.ball?.side === 0 && s.ball.to === 1 ? $t("app.screens.games16.Volleyball.partner_has_it", "Your partner has this one.") : 'Move to the ball.')}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>
