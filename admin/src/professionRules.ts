@@ -1,6 +1,6 @@
 // R129 / R132 screen 65: certificates per profession (vibeloop8: GET/PUT /admin/trust/rules → professions). Pure; test/professionRules.test.ts.
 export type Level = 'needed' | 'optional' | 'off';
-export type Profession = { label: string; enabled: boolean; items: Record<string, Level> };
+export type Profession = { label: string; enabled: boolean; items: Record<string, Level>; from?: Record<string, number> };
 export type Professions = Record<string, Profession>;
 export const LEVELS: Level[] = ['needed', 'optional', 'off'];
 /** What a profession can be asked for. adult_area is left out on purpose: no 18+ content at all (R127). */

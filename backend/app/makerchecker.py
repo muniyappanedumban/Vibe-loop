@@ -104,7 +104,7 @@ LOOK = {"store_access": "Store: can the buyer still open the item? Then nothing 
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
         "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
         "adreview.settings": "Ads Desk: is the two-approval limit the one asked for?",
-        "trust.retention": "Trust rules: are the keep times the ones asked for?"}
+        "trust.retention": "Trust rules: are the keep times the ones asked for?", "trust.needed": "Certificates by profession: is it Needed?"}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints

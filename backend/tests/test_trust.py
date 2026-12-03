@@ -195,6 +195,16 @@ def test_professions_and_gst_udyam_never_needed(client, admin, riya, staff):
         u = db.get(M.User, "usr_riya")
         with pytest.raises(Exception): T.require_profession(db, u, "professional_licence")
         T.require_profession(db, u, "gstin")   # optional: never blocks
+    # R132 screen 65: what becomes Needed later is told first and counts 7 days later
+    doc = {"label": "Doctor", "enabled": True, "items": {"professional_licence": "needed", "gstin": "optional", "selfie": "needed"}}
+    assert put({"professions": {"doctor": doc}}).status_code == 200 and put({"professions": {"doctor": doc}}).json()["professions"]["doctor"]["from"].keys() == {"selfie"}
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); T.require_profession(db, u, "selfie")
+        with pytest.raises(Exception): T.require_profession(db, u, "professional_licence")
+        assert T.sweep(db)["told"] == 1 and T.sweep(db)["told"] == 0
+        assert db.query(M.Notice).filter_by(user_id="usr_riya", title="Your profession will need a certificate").count() == 1
+        row = db.get(M.KV, ("trust", "cfg")); ps = row.value["professions"]; row.value = {**row.value, "professions": {"doctor": {**ps["doctor"], "from": {"selfie": M.now_ms() - 1}}}}; db.commit()
+        with pytest.raises(Exception): T.require_profession(db, u, "selfie")
     d = client.post("/me/trust/docs", headers=riya, json={"kind": "udyam", "number": "UDYAM-TN-01-1234567"}).json(); assert d["last4"] == "4567"
 
 
