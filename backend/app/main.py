@@ -1106,6 +1106,7 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
+from . import flashcards; app.include_router(flashcards.router)
 from . import notif_reset; app.include_router(notif_reset.router)
 from . import routes_app_feedback; app.include_router(routes_app_feedback.router)
 from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-in (features.passkeys, OFF)
