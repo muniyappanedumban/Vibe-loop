@@ -55,5 +55,5 @@ export function makeBoostSeen(d: Deps) {
 
 /** A boost's count of people. null: the server hides it because fewer than 50 people were reached; a missing one is still 0. */
 export const boostCount = (n: number | null | undefined): string => (n === null ? 'fewer than 50' : String(n ?? 0));
-/** Views are hidden with it, but 40 people can make 120 views: no number is claimed. */
-export const boostViews = (n: number | null | undefined): string => (n === null ? 'Hidden' : String(n ?? 0));
+/** Views and clicks are hidden with it, but 40 people can make 120 views: no number is claimed. Also for an advertiser's campaign. */
+export const boostViews = (n: number | null | undefined): string => (n === null ? 'Hidden' : (n ?? 0).toLocaleString('en-IN'));

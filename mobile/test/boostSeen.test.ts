@@ -56,3 +56,6 @@ test('a hidden boost count says "fewer than 50", never 0; a real or missing coun
   assert.equal(boostViews(null), 'Hidden'); assert.equal(boostViews(120), '120'); assert.match(readFileSync('src/screens/Boost.tsx', 'utf8'), /boostViews\(b\.paid\?\.impressions\)/);
   assert.doesNotMatch(readFileSync('src/screens/Boost.tsx', 'utf8'), /(reach|impressions) \?\? 0/);
 });
+test('an advertiser\'s hidden campaign numbers never read as 0 or "No delivery yet"', () => {
+  const s = readFileSync('src/screens/Business.tsx', 'utf8'); assert.doesNotMatch(s, /c\.(impressions|clicks|reach) \?\? 0/); assert.match(s, /c\.byDay === null \|\|/); assert.equal(boostViews(1200), '1,200');
+});
