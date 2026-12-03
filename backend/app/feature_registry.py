@@ -244,6 +244,10 @@ def _put(db: Session, key: str, value: dict):
     bump(db)
 
 def rollouts(db: Session) -> dict: return _kv(db, "featureRollouts")
+def rollouts_locked(db: Session) -> dict:
+    """For a change: two staff saving different switches at once must not undo each other (one row holds them all)."""
+    from .kvutil import kv_lock
+    kv_lock(db, "appcfg", "featureRollouts"); return rollouts(db)
 def holds(db: Session) -> dict: return _kv(db, "featureHolds")
 
 def in_cohort(salt: str, key: str, uid: str | None, pct: int) -> bool:
@@ -364,7 +368,7 @@ def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session
     if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be rolled out partially")
     pct = b.get("pct")
     if not isinstance(pct, int) or isinstance(pct, bool) or not 0 <= pct <= 100: raise HTTPException(422, "pct must be a whole number 0–100")
-    reason = _reason(b); rs = rollouts(db); cur = rs.get(key) or {}
+    reason = _reason(b); rs = rollouts_locked(db); cur = rs.get(key) or {}
     if cur.get("state") == "review": raise HTTPException(409, "A change is waiting for review; approve or withdraw it first")
     nxt = {**cur, "salt": cur.get("salt") or secrets.token_hex(8), "state": "draft" if cur.get("state") not in ("published", "paused") else cur["state"],
            "pending": {"pct": pct, "by": a.id, "reason": reason, "at": _now()}}
@@ -373,7 +377,7 @@ def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session
     return nxt
 
 def _transition(db, a, key, b, allowed_from, fn, action):
-    key = _key(key); reason = _reason(b); rs = rollouts(db); r = rs.get(key)
+    key = _key(key); reason = _reason(b); rs = rollouts_locked(db); r = rs.get(key)
     from .settings_guard import money_key, protect_key
     if action != "pause": money_key(db, a, key); protect_key(db, a, key)      # a wider rollout can let money reach more people, a narrower one takes a protection away
     if not r: raise HTTPException(404, "No rollout for this feature")

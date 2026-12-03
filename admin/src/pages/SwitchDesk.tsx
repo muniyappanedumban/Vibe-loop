@@ -8,6 +8,7 @@
    Every change needs a reason; the server audits it. Nothing here is hidden-only: the server enforces each setting. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { RolloutCard, type Rollout } from './RolloutCard';
 import { KIT } from '../App';
 
 type Reg = { key: string; module?: string; default?: boolean; sensitivity?: string; dependsOn?: string[]; sides?: string[] };
@@ -15,7 +16,7 @@ type Mode = { mode: string; platforms?: string[]; minAppVersion?: string; reason
 type Hist = { kind: 'mode' | 'hold' | 'userToggle'; before: unknown; after: unknown; by: string; byHandle?: string; at: number; reason: string };
 type View = {
   key: string; registry: Reg; default: boolean; protected: boolean; clientLimitAllowed: boolean; sides: Record<string, string>;
-  mode: Mode; sideModes: Record<string, Mode>; hold: { kind: string; reason: string } | null; rollout: { state?: string; pct?: number } | null;
+  mode: Mode; sideModes: Record<string, Mode>; hold: { kind: string; reason: string } | null; rollout: Rollout | null;
   userToggle: boolean; history: Hist[];
 };
 const MODES = ['on', 'off', 'read_only', 'maintenance'] as const;
@@ -102,6 +103,7 @@ export function SwitchDesk() {
             <button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'DELETE', body: body({}) }), 'Hold released')}>Release hold</button></>
             : <div className="row">{HOLDS.map(h => <button key={h} className="btn sm ghost" disabled={busy || !ok || v.protected} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ kind: h }) }), `Held: ${h}`)}>Hold: {h}</button>)}</div>}
         </Card>
+        <RolloutCard key={v.key} k={v.key} r={v.rollout} off={busy || !ok || v.protected} reason={reason.trim()} run={run} />
         <Card title="People's own switch">
           <p className="muted">{v.userToggle ? 'People may switch this for themselves where the app offers it.' : 'People cannot switch this for themselves (the default).'}</p>
           <button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/user-toggle/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ allowed: !v.userToggle }) }), v.userToggle ? 'People may no longer switch it' : 'People may now switch it')}>

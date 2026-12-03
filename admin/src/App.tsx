@@ -29,6 +29,7 @@ import { SafetyTools } from './pages/SafetyTools';
 import { WordRules } from './pages/WordRules';
 import { OpenWork } from './pages/OpenWork';
 import { AccountTools } from './pages/AccountTools';
+import { Commission } from './pages/Commission';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
@@ -159,6 +160,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['wordrules', 'Word Lists & Limits'],
   ['openwork', 'Open Work'],
   ['accounttools', 'Account Tools'],
+  ['commission', 'Creator Shares'],
   ['breaches', 'Personal-Data Breaches'],
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
@@ -305,6 +307,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   childsafety: 'moderation.read',
   safetytools: 'moderation.read',
   breaches: 'privacy.read',
+  commission: 'finance.read',
   professioncerts: 'trust_docs.read',
   publicwebsite: 'config.read',
   accessdesk: 'config.read',
@@ -2969,6 +2972,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   wordrules: WordRules,
   openwork: OpenWork,
   accounttools: AccountTools,
+  commission: Commission,
   breaches: Breaches,
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
