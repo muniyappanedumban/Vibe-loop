@@ -16,5 +16,7 @@ export const nativeBlockAvailable = (os: string = require('react-native').Platfo
 export const shouldBlock = (p: Protection | null, side: 'hush' | 'glow', os: string, available: boolean) => !!p && p[side]?.inForce === true && os === 'android' && available;
 /** iPhone can't block; where the module can see a screenshot, the chat is told it was DETECTED (never "blocked"). */
 export const shouldDetect = (p: Protection | null, side: 'hush' | 'glow', os: string, hasListener: boolean) => !!p && p[side]?.inForce === true && os === 'ios' && hasListener;
+/** A Blink's page stays open under a chat opened from it: only a screenshot of the Blink itself is the author's business. */
+export const blinkInFront = (r: { name: string | null; overlay: string | null }, covered: boolean) => r.name === 'Sparks' && !r.overlay && !covered;
 /** One notice per chat per 10 s, however many screenshots are taken in a burst. */
 export function throttle(ms: number, now: () => number = Date.now) { let last = -Infinity; return () => { const t = now(); if (t - last < ms) return false; last = t; return true; }; }
