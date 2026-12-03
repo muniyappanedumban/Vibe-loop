@@ -68,6 +68,9 @@ def test_staff_in_the_group_never_learn_who_wrote_a_confession(client, riya, adm
         assert client.get("/admin/addons/b9/confessions", headers=admin).json() == [] or _ == 1
         x = client.get(f"/admin/speakup/{t}", headers=admin); assert x.json()["target"]["userId"] is None and '"u1"' not in x.text and "about the boss" not in x.text
         assert client.patch(f"/admin/speakup/{t}", headers=admin, json={"action": "warn"}).status_code == 403
+        assert client.patch(f"/admin/speakup/{t}", headers=admin, json={"status": "closed"}).status_code == 403
+        assert client.post(f"/admin/support/tickets/{t}/set", headers=admin, json={"status": "closed"}).status_code == 403
+        assert client.delete(f"/admin/addons/b9/confessions/{n['id']}", headers=admin).status_code == 403
         with SessionLocal() as db: c = db.get(M.Conv, cid); c.members = ["usr_riya", "u1"]; db.commit()
 
 def test_a_reported_note_stays_readable_for_staff_after_its_writer_deletes_it(client, riya, admin):

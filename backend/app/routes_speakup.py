@@ -101,6 +101,10 @@ def sealed_for(db: Session, t: M.Ticket, viewer: M.User | None) -> bool:
     if not rt or not rt["insiders"]: return False
     return viewer is None or viewer.id == t.reporter_id or viewer.id in (saved_target(t).get("insiders") or []) or viewer.id in rt["insiders"](db, t.target_id)
 
+def refuse_sealed(db: Session, t: M.Ticket, a: M.User):
+    """Closing or merging a report decides it as much as a warning does."""
+    if sealed_for(db, t, a): raise HTTPException(403, "Somebody who isn't in this group, and didn't report it, has to handle this report")
+
 def ticket_json(db: Session, t: M.Ticket, admin: bool = False, viewer: M.User | None = None) -> dict:
     d = {"id": t.id, "ticket": t.code, "category": t.category, "targetType": t.target_type, "targetId": t.target_id, "details": t.details,
          "evidence": t.evidence or [], "priority": t.priority, "status": t.status, "at": t.at, "updatedAt": t.updated_at,
@@ -294,7 +298,6 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     if (rt := REPORT_TARGETS.get(t.target_type)) and rt.get("others_only") and t.reporter_id == a.id:
         audit(db, a.handle, "speakup.own_refused", f"{t.code} {action}"); db.commit()
         raise HTTPException(403, "Somebody else has to act on a report you filed yourself")
-    if sealed_for(db, t, a): raise HTTPException(403, "Somebody who isn't in this group has to act on this report")
     info = target_info(db, t)
     if not info: raise HTTPException(400, "This ticket has no actionable target")
     uid = info["userId"]
@@ -334,6 +337,7 @@ def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(STAFF), db: Sessio
     t = db.get(M.Ticket, tid)
     if not t: raise HTTPException(404, "Ticket not found")
     if not (b.status or b.note.strip() or b.action): raise HTTPException(400, "Nothing to change")
+    refuse_sealed(db, t, a)
     did = do_action(db, a, t, b.action) if b.action else None
     if did and not b.status: b.status = "actioned"
     now = M.now_ms()

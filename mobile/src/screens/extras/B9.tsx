@@ -8,7 +8,7 @@ import { View, Text, ActivityIndicator, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, Bar } from '../../components/UI';
-import { call } from '../../lib/api';
+import { call, useSession } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { useConfig } from '../../lib/config';
 
@@ -179,7 +179,7 @@ export const StudySprint = withVault('StudySprint', StudySprintScreen);
 type Cat = { id: string; name: string; limit: number; spent: number; remaining: number };
 type Bud = { id: string; title: string; currency: string; at: number; createdBy: U; categories: Cat[]; totalLimit: number; totalSpent: number; spends: { id: string; category: string; amount: number; note: string; at: number; by: U }[] };
 function SharedBudgetScreen({ route, navigation }: any) {
-  const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
+  const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show); const me = useSession(s => s.activeId);
   const [list, err, reload] = useLoad<Bud[]>(c ? `/addons/b9/convs/${c}/budgets` : null);
   const [title, setTitle] = useState(''); const [cats, setCats] = useState('Food:5000, Travel:3000');
   const [sel, setSel] = useState<Record<string, string>>({}); const [amt, setAmt] = useState<Record<string, string>>({}); const [note, setNote] = useState<Record<string, string>>({});
@@ -206,7 +206,7 @@ function SharedBudgetScreen({ route, navigation }: any) {
         {b.spends.slice(0, 8).map(s => <Row key={s.id} icon="cash" title={`${money(s.amount, b.currency)} · ${b.categories.find(k => k.id === s.category)?.name ?? ''}`}
           sub={`${s.by?.name} · ${ago(s.at)}${s.note ? ' · ' + s.note : ''}`} onPress={() => delSpend(s.id)} right={<Text style={T.tiny}>{$t("app.screens.extras.B9.remove_2", "remove")}</Text>} />)}
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.delete_budget", "Delete budget")} onPress={() => delBudget(b)} style={{ marginTop: 8 }} />
-        <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B9.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'budget', id: b.id } })} />
+        {b.createdBy?.id !== me ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B9.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'budget', id: b.id } })} /> : null}
       </Card>)}
       <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.new_budget_title", "New budget title")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B9.e_g_goa_trip", "e.g. Goa trip")} />
         <Field label={$t("app.screens.extras.B9.categories_name_limit_comma_separated", "Categories (name:limit, comma separated)")} value={cats} onChangeText={setCats} />

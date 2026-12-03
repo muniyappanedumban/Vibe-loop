@@ -177,7 +177,12 @@ def admin_confessions(a: M.User = Depends(STAFF), db: Session = Depends(get_db))
 
 @router.delete("/admin/addons/b9/confessions/{fid}")
 def admin_conf_remove(fid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    if f := db.get(Confession, fid): db.delete(f)
+    from ..routes_speakup import refuse_sealed
+    for t in db.scalars(select(M.Ticket).where(M.Ticket.target_type == "confession", M.Ticket.target_id == fid)): refuse_sealed(db, t, a)
+    if f := db.get(Confession, fid):
+        from .addon_safety import confession_insiders
+        if a.id in confession_insiders(db, fid): raise HTTPException(403, "Somebody who isn't in this group has to decide")
+        db.delete(f)
     audit(db, a.handle, "addons.b9.confession_remove", fid); db.commit(); return {"ok": True}
 
 # =====================================================================
