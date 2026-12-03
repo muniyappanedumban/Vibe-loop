@@ -9,7 +9,6 @@ from .db import get_db
 from . import models as M
 from .security import current_user, require
 from .v2common import mood_drop, prof
-from .serial import user_admin_json
 
 router = APIRouter()
 URL_RE = re.compile(r"^https?://[^\s<>\"']{3,200}$")
@@ -74,7 +73,8 @@ def admin_user_detail(uid: str, a: M.User = Depends(perm("users")), db: Session 
     p = prof(u)
     from .auth_otp import mask_phone
     from .signup_proof import says_proved
-    return {**user_admin_json(u), "hue": u.hue, "verified": bool(u.verified), "phone": mask_phone(u.phone) if u.phone else None,
+    from . import staff_email as SE
+    return {**SE.member(u, a, SE.whole(db, a)), "hue": u.hue, "verified": bool(u.verified), "phone": mask_phone(u.phone) if u.phone else None,
             "phoneVerified": bool(u.phone_verified), "emailVerified": says_proved(db, u), "avatarSocial": u.avatar_social, "avatarChat": u.avatar_chat, "cover": u.cover,
             "lastSeenAt": u.last_seen_at, "lastSeenVisible": u.last_seen_visible is not False, "city": u.city, "state": u.state or "", "country": p.get("country"),
             "lang": p.get("lang"), "pronouns": u.pronouns or "", "links": u.links or [], "bio": u.bio, "chatBio": p.get("chat_bio", ""), "moodDrop": mood_drop(u),

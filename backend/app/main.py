@@ -901,13 +901,15 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
             "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review"),
             "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))),
             "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0))))}
+from . import staff_email as SE  # noqa: E402  who sees a member's whole email (features.staffEmailMask, OFF)
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
-    if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, f"%{q}%"))   # R113: email exact once encrypted
+    show = SE.whole(db, a)
+    if q: s = s.where(SE.match(db, q, f"%{q}%", show))   # R113: email exact once encrypted
     from .staff_security import staff_zones
     if (z := staff_zones(db, a)): s = s.where(M.User.state.in_(z))
-    return [user_admin_json(u) for u in db.scalars(s)]
+    return [SE.member(u, a, show) for u in db.scalars(s)]
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
@@ -1069,10 +1071,11 @@ def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depe
 @app.get("/admin/search")
 def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
     like = f"%{q}%"
+    show = SE.whole(db, a)
     from .staff_security import staff_zones
     z = staff_zones(db, a); near = M.User.state.in_(z) if z else M.User.id.is_not(None)      # staff with a state limit: people of those states and what they made, and no audit rows or uploads
     theirs = lambda col: col.in_(select(M.User.id).where(near)) if z else col.is_not(None)      # noqa: E731
-    return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(near, __import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, like)).limit(20))],
+    return {"users": [SE.member(u, a, show) for u in db.scalars(select(M.User).where(near, SE.match(db, q, like, show)).limit(20))],
             "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like), theirs(M.Post.author_id)).limit(20))],
             "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like), theirs(M.Loop.owner_id)).limit(20))],
             "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(0 if z else 20))],
