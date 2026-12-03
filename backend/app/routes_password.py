@@ -60,7 +60,7 @@ def _apply(db: Session, u: M.User, pw: str, kind: str, ip: str):
     u.password_hash = hash_password(pw); u.token_version = (u.token_version or 0) + 1
     from .session_end import end; db.flush(); end(db, u.id)   # every sign-in, and the push messages of every phone
     _drop_code(db, u.id); event(db, u, kind, "signed out everywhere", ip); audit(db, u.handle, f"account.{kind}", "signed out everywhere")
-    db.add(M.Notice(user_id=u.id, kind="system", title="Your password was changed", body="Every device was signed out. If this wasn't you, contact support now.", route="Security"))
+    db.add(M.Notice(user_id=u.id, kind="system", title="Your password was changed", body="Every device was signed out. If this wasn't you, contact support now.", route="SecurityCenter"))
 
 def _new_ok(u: M.User, pw: str):
     if p := password_ok(pw): raise HTTPException(400, p)
