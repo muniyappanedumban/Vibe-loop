@@ -10,6 +10,8 @@ def test_what_is_replaced():
     assert R.text("ba\x00d") == "ba\ufffdd" and R.text("\ud83d") == "\ufffd" and R.text("\ud83d\ude00") == "\U0001f600"
     for same in ("", "plain", "é \U0001f600 हिन्दी", "\\u0000 typed"): assert R.text(same) == same and json.loads(R.dumps({"a": [same]})) == {"a": [same]}
     assert json.loads(R.dumps({"k\x00": ["a\x00", {"b": "\ude00"}], "n": 1.5, "t": None})) == {"k\ufffd": ["a\ufffd", {"b": "\ufffd"}], "n": 1.5, "t": None}
+    assert json.loads(R.dumps(["\\ud83d\ude00"])) == ["\\ud83d\ufffd"]      # six typed letters, then half an emoji: together they look like a whole one
+    assert R._row({"ids": ["a\x00", 1], "n": 2, "b": b"\x00"}) == {"ids": ["a\ufffd", 1], "n": 2, "b": b"\x00"}
     assert R.dumps({"a": "\U0001f600"}) == json.dumps({"a": "\U0001f600"})
 
 

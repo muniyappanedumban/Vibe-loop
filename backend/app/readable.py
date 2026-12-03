@@ -4,7 +4,7 @@ names, imports and workers alike. Replaced and never left out: "ba<NUL>d" must n
 import json, re
 from sqlalchemy import event
 
-BAD = re.compile(r"\\u0000|\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f])|(?<!\\ud[89ab][0-9a-f]{2})\\ud[c-f][0-9a-f]{2}")      # in written JSON; a typed backslash may match too, that only costs a second look
+BAD = re.compile(r"\\u0000|\\ud[89a-f]")      # in written JSON: a NUL, or any emoji (whole ones stay as they are)
 
 def text(s: str) -> str:
     if "\x00" in s: s = s.replace("\x00", "\ufffd")
@@ -21,9 +21,11 @@ def deep(v):
 def dumps(v) -> str:
     s = json.dumps(v); return json.dumps(deep(v)) if BAD.search(s) else s
 
+def _one(v): return text(v) if isinstance(v, str) else deep(v) if type(v) is list else v      # a list is one Postgres array, as in = ANY(:ids)
+
 def _row(p):
-    if isinstance(p, dict): return {k: text(v) if isinstance(v, str) else v for k, v in p.items()}
-    return type(p)(text(v) if isinstance(v, str) else v for v in p) if type(p) in (list, tuple) else p
+    if isinstance(p, dict): return {k: _one(v) for k, v in p.items()}
+    return type(p)(_one(v) for v in p) if type(p) in (list, tuple) else p
 
 def guard(engine):
     @event.listens_for(engine, "before_cursor_execute", retval=True)
