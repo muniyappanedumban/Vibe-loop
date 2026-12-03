@@ -5,7 +5,7 @@ The blocked person still gets in on it, as limited as anywhere: to appeal, for t
 Only devices that send their own number: what we guess from the browser's name ("ua-…") is the same for thousands of people."""
 import hashlib
 from fastapi import HTTPException
-from sqlalchemy import String, cast, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -26,7 +26,8 @@ def block(db: Session, uid: str) -> int:
     S = M.AuthSession; n = 0; since = (db.get(M.User, uid).settings or {}).get("suspendedAt")
     ids = db.scalars(select(S.device_id).where(S.user_id == uid, S.device_id != "", ~S.device_id.startswith("ua-", autoescape=True), S.last_seen > M.now_ms() - RECENT)
                      .group_by(S.device_id).order_by(func.max(S.last_seen).desc()).limit(MOST)).all()
-    for k in sorted(_key(d) for d in ids): r = kv_lock(db, NS, k, {"of": {}}); r.value = {"of": {**(r.value or {}).get("of", {}), uid: since}}; n += 1
+    ks = sorted(_key(d) for d in ids); w = kv_lock(db, NS, "by:" + uid, {"of": {}}); w.value = {"of": {}, "keys": sorted({*(w.value or {}).get("keys", []), *ks})}      # forget() finds them by this
+    for k in ks: r = kv_lock(db, NS, k, {"of": {}}); r.value = {"of": {**(r.value or {}).get("of", {}), uid: since}}; n += 1
     return n
 
 def refuse(db: Session, u: M.User, did: str) -> None:
@@ -39,7 +40,10 @@ def refuse(db: Session, u: M.User, did: str) -> None:
         raise HTTPException(403, "You can't sign in on this device. Contact Support if you think this is a mistake.")
 
 def forget(db: Session, uid: str) -> None:
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, cast(M.KV.value, String).contains(uid, autoescape=True))):
+    w = db.get(M.KV, (NS, "by:" + uid), with_for_update=True, populate_existing=True)
+    if not w: return
+    ks = (w.value or {}).get("keys", []); db.delete(w)
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_(ks)).order_by(M.KV.key).with_for_update().execution_options(populate_existing=True)):
         left = {k: v for k, v in (r.value or {}).get("of", {}).items() if k != uid}
         if left: r.value = {"of": left}
         else: db.delete(r)

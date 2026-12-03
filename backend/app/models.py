@@ -882,3 +882,18 @@ class CreditEntry(Base):
     by: Mapped[str] = mapped_column(String(40), default="system", server_default="system"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     __table_args__ = (Index("ix_credit_entries_user_at", "user_id", "at"),
                       Index("uq_credit_entries_user_ref", "user_id", "ref", unique=True, postgresql_where=text("ref IS NOT NULL"), sqlite_where=text("ref IS NOT NULL")))
+
+
+# ---------- indexes for what is asked all the time (migration a7d3f1b9c5e2): here together, each is one line ----------
+Index("ix_post_reactions_post_key", PostReaction.post_id, PostReaction.key)      # every feed page counts the reactions of its posts
+Index("ix_post_reactions_at", PostReaction.at, postgresql_using="brin")          # written in order of time, so the smallest kind of index is enough
+Index("ix_notices_at", Notice.at, postgresql_using="brin")
+Index("ix_spark_views_viewer_at", SparkView.viewer_id, SparkView.at)
+Index("ix_chat_messages_send_at", ChatMsg.send_at, postgresql_where=text("send_at IS NOT NULL"))            # asked every 10 seconds: what is due
+Index("ix_chat_messages_expires_at", ChatMsg.expires_at, postgresql_where=text("expires_at IS NOT NULL"))
+Index("ix_media_uses_ref_place", MediaUse.ref_id, MediaUse.place)
+Index("ix_users_created_at", User.created_at)
+Index("ix_orders_paid_at", Order.paid_at, postgresql_where=text("paid_at IS NOT NULL"))
+Index("ix_subscriptions_order_id", Subscription.order_id)
+Index("ix_subscriptions_status_renews", Subscription.status, Subscription.renews_at)
+Index("ix_speakup_tickets_target_id", Ticket.target_id)

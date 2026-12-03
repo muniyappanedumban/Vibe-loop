@@ -100,6 +100,15 @@ def sweep(db: Session, now: int | None = None, batch: int = 2000) -> int:
     return len(ids)
 
 
+def sweep_all(db: Session, batch: int = 2000, most: int = 500) -> int:
+    """Until nothing is past its time, a commit per batch; at most a million an hour, so the jobs after it get their turn."""
+    n = 0
+    for _ in range(most):
+        n += (k := sweep(db, batch=batch))
+        if k < batch: break
+    return n
+
+
 class HoldIn(BaseModel):
     kind: str = Field(pattern="^(moderation|legal)$"); reason: str = Field(min_length=5, max_length=300)
 
