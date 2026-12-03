@@ -23,8 +23,8 @@ task/<queue-id>-<slug>-<session>  ──PR──►  develop  ──(CI green, a
 hotfix/<slug>  ──PR──►  main  (then merged back into develop)
 ```
 Rules:
-1. **One task = one branch = one PR**, opened from the vlq queue task (`task/137-auth-otp-vibeloop2`). Docs-only changes ride
-   with the code PR they describe; no separate "notes" PRs.
+1. **One working branch: `Krishna35250`** (owner, 3 Dec 2026). All sessions' work is committed there; nobody creates or pushes another
+   branch. This replaces the task branches in the picture above. Checks on it: `CI`, `Quality`, `Security`, `Code health`, and `Deploy check` when deploy files change.
 2. **Nobody pushes to `develop` or `main`.** Both protected: PR required, CI required (Backend tests, Mobile type check,
    Admin build), branch up to date, no force-push, no deletion. Squash merge only; head branch auto-deleted on merge.
 3. **Staging deploys only from the `Deploy staging` workflow** after CI is green on `develop`. The SSH fallback is for an
