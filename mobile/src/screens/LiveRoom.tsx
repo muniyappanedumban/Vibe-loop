@@ -44,7 +44,7 @@ export function LiveNow({ navigation }: any) {
 export function LiveRoom({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useToast();
   const [v, setV] = useState<Live | null>(route?.params?.live ?? null); const [err, setErr] = useState<string | null>(null);
-  const [msgs, setMsgs] = useState<{ id: number; text: string; by: string; at: number }[]>([]); const [txt, setTxt] = useState('');
+  const [msgs, setMsgs] = useState<{ id: number; text: string; by: string; at: number; mine?: boolean }[]>([]); const [txt, setTxt] = useState('');
   const [media, setMedia] = useState<'none' | 'connecting' | 'on' | 'unsupported'>('none'); const roomRef = useRef<any>(null); const box = useRef<any>(null);
   const after = useRef(0); const opened = useRef<number | null>(null);   // the newest comment when the room opened: only later ones move
   const me = useSession(s => s.activeId); const mine = !!v?.token && v.hostId === me;  // also when the host comes back to a live that is still on
