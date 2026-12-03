@@ -333,3 +333,10 @@ def test_the_number_index_has_its_own_key_and_prefix(monkeypatch):
     from app import config
     a = T._bidx("pan", "ABCDE1234F"); assert a == T._bidx("pan", "abcde1234f") != T._bidx("gstin", "ABCDE1234F") and T._bidx("aadhaar", "x") is None
     monkeypatch.setattr(config, "PII_INDEX_KEY", "another-key-entirely-0123456789abcdef"); assert T._bidx("pan", "ABCDE1234F") != a
+
+def test_a_small_shop_proves_itself_with_two_pictures(client, admin, riya):
+    """R132 screen 8: the shop and a bill or bank statement; no number is asked."""
+    on(client, admin); a, b = (upload(client, riya).json()["fileId"] for _ in range(2))
+    add = lambda *f: client.post("/me/trust/docs", headers=riya, json={"kind": "shop_proof", "fields": {"legalName": "Dosa Corner"}, "files": list(f)})
+    assert add().status_code == add(a).status_code == add(a, a).status_code == 400
+    r = add(a, b); assert r.status_code == 200 and r.json()["files"] == 2 and r.json()["last4"] is None
