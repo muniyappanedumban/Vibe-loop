@@ -123,3 +123,25 @@ def _admin_personalization_on(monkeypatch):
     These cases test the per-person rules that apply once the admin has it on."""
     from app import ads_auction
     monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)
+
+
+def test_test_events_are_shown_to_the_business_and_never_counted(client, admin, riya):
+    from app.config_resolver import BASE
+    from tests.test_public_discover import put
+    a = setup(client, admin, riya); cp = campaign(client, admin, riya); k = client.post("/business/measure/keys", headers=riya).json(); H = {"X-VL-Key": k["apiKey"]}
+    v5 = login(client, "u5@demo.vibeloop.app"); see(client, v5, cp, click=True); clid = client.get(f"/ads/campaigns/{cp['id']}/landing", headers=v5).json()["url"].split("vlclid=")[1]
+    ev = [{"event": "purchase", "eventId": "vltest_1", "value": 100, "vlclid": clid}, {"event": "teleport", "eventId": "vltest_2"}, {"event": "app_install", "eventId": "vltest_3", "vlclid": "x"}]
+    n = lambda: _all(a["id"])      # noqa: E731
+    assert "tests" not in client.get("/business/measure", headers=riya).json()      # OFF
+    put(client, admin, **{k: True for k in ("adsManager", "adworks.measure", "adworks.testEvents") if k in BASE["features"]}); before = n()
+    r = client.post("/measure/conversions", json={"events": ev}, headers=H).json()
+    assert [x["status"] for x in r["results"]] == ["test", "rejected", "test"] and r["accepted"] == 0
+    client.get("/measure/px.gif", params={"p": k["pixelId"], "e": "lead", "eid": "vltest_4"})
+    t = client.get("/business/measure", headers=riya).json()["tests"]
+    assert [(x["eventId"], x["click"], x["problem"]) for x in t] == [("vltest_4", None, None), ("vltest_3", False, None), ("vltest_2", None, "unknown event"), ("vltest_1", True, None)]
+    assert n() == before and "u5" not in str(t)
+    for i in range(25): client.get("/measure/px.gif", params={"p": k["pixelId"], "e": "lead", "eid": f"vltest_x{i}"})
+    assert len(client.get("/business/measure", headers=riya).json()["tests"]) <= 20
+
+def _all(adv):
+    with SessionLocal() as db: return [c.id for c in db.query(ME.AdConversion).filter(ME.AdConversion.advertiser_id == adv)]

@@ -89,6 +89,7 @@ META["staff_scopes"] = ("core", "vibeloop5", "protected", [])   # R136 item 6, O
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary")})   # R132/R114 web, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager", "adNumbersFloor"]) for k in ("adworks.audienceReport", "adworks.abTests")})      # exact reach can give away a small group (vibeloop8)
+META["adworks.testEvents"] = ("glow", "vibeloop3", "normal", ["adsManager", "adworks.measure"])     # owner's screen 13
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
 META["leadFormWords"] = ("core", "vibeloop3", "normal", ["leadForms"])   # R114 port

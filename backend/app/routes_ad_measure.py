@@ -132,7 +132,24 @@ def attribute(db: Session, adv_id: str, u: M.User | None, at: int, hint: str | N
     if (c := last("impression", VIEW_WINDOW)): return c, "view"
     return None, "none"
 
+# ---------- test events (owner's screen 13; adworks.testEvents, OFF): an id that starts with vltest_ is only shown to the business that sent it ----------
+TEST, TEST_KEEP = "vltest_", 20
+def tests_on(db: Session) -> bool:
+    from .realtime import feature
+    return feature(db, None, "adworks.testEvents")
+
+def tried(db: Session, adv_id: str, ev: dict, source: str) -> dict:
+    """Never a conversion: not matched to anybody, not counted, not charged. The click id is only checked for being one of theirs and recent."""
+    from .kvutil import kv_lock
+    now, eid = M.now_ms(), str(ev["eventId"])[:80]; at = int(ev.get("at") or now)
+    why = "unknown event" if ev.get("event") not in EVENTS else "event time must be within the last 7 days" if at > now + 300_000 or at < now - 7 * DAY else None
+    r = kv_lock(db, "adMeasureTest", adv_id, {}); row = {"event": str(ev.get("event"))[:14], "eventId": eid, "value": int(ev.get("value") or 0), "source": source,
+        "click": None if not ev.get("vlclid") else parse_click(ev["vlclid"], adv_id) is not None, "problem": why, "at": now}
+    r.value = {"items": [row, *((r.value or {}).get("items") or [])][:TEST_KEEP]}
+    return {"eventId": eid, "status": "rejected", "reason": why} if why else {"eventId": eid, "status": "test"}
+
 def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None = None) -> dict:
+    if source != "app" and str(ev.get("eventId") or "").startswith(TEST) and tests_on(db): return tried(db, adv_id, ev, source)
     if ev.get("event") not in EVENTS: return {"eventId": ev.get("eventId"), "status": "rejected", "reason": "unknown event"}
     eid = str(ev.get("eventId") or "")[:80]
     if not eid: return {"eventId": None, "status": "rejected", "reason": "eventId required"}
@@ -253,7 +270,8 @@ def measure_setup(u: M.User = Depends(current_user), db: Session = Depends(get_d
     from .routes_advertisers import my_adv
     a = my_adv(db, u); k = _keys(db, a.id)
     return {"hasKey": bool(k.get("keySha")), "pixelId": k.get("pixelId"), "events": list(EVENTS),
-            "attribution": {"clickDays": CLICK_WINDOW // DAY, "viewDays": VIEW_WINDOW // DAY}}
+            "attribution": {"clickDays": CLICK_WINDOW // DAY, "viewDays": VIEW_WINDOW // DAY},
+            **({"tests": ((t.value if (t := db.get(M.KV, ("adMeasureTest", a.id))) else None) or {}).get("items") or []} if tests_on(db) else {})}
 
 def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
