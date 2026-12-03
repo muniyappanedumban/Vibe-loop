@@ -33,7 +33,7 @@ const short = (x: unknown) => (x == null ? 'none' : typeof x === 'object' ? Obje
 
 export function SwitchDesk() {
   const { Card, Pill } = KIT;
-  const [reg, setReg] = useState<Reg[] | null>(null); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(null);
+  const [reg, setReg] = useState<Reg[] | null>(null); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('q'));      // the admin's search opens one switch
   const [v, setV] = useState<View | null>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
   const [many, setMany] = useState<string[] | null>(null); const [why, setWhy] = useState(''); const [bulkMsg, setBulkMsg] = useState<string | null>(null);

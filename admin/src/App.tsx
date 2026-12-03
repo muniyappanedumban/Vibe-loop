@@ -2823,12 +2823,14 @@ function useCfgSearch(t: string) {
   const tw = useApi<Town[]>(on ? '/admin/towns' : null);
   const tp = useApi<Record<string, Preset[]>>(on ? '/admin/theme/presets' : null);
   const ot = useApi<OtpRow[]>(on ? '/admin/otp' : null);
+  const rg = useApi<RegRow[]>(on ? '/admin/features/registry' : null); const mine = useContext(PermCtx)?.perms ?? [];
   const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
   if (!on) return [];
   const strings = new Map<string, string>();
   for (const [k, l] of Object.entries(lr.data?.layers ?? {})) for (const s of Object.keys(l.languages?.strings ?? {})) if (!strings.has(s)) strings.set(s, k.split(':')[1] ?? '');
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
+    ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && (!PAGE_PERM[k] || mine.includes(PAGE_PERM[k]!)) && has(title, HELP[k] ?? '', groupOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: `${groupOf(k)} · ${HELP[k] ?? ''}`, href: '#/' + k }))],
     ['Config layers', 'navigation', Object.keys(lr.data?.layers ?? {}).filter(k => has(k, Object.keys(lr.data!.layers[k]).join(' '))).map(k => ({ k, title: <code>{k}</code>, sub: Object.keys(lr.data!.layers[k]).join(', ') || 'empty', href: k.startsWith('lang:') ? '#/languages?lang=' + k.slice(5) : '#/navigation' + (k === 'base' ? '' : '?layer=' + k) }))],
     ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'themes', title: 'Themes & design', sub: 'Social and Chat colours, presets, nav style, radius, density', href: '#/themes' }] : []),
       ...Object.entries(tp.data ?? {}).flatMap(([m, ps]) => ps.filter(p => has(p.key, m + ' theme', p.primary)).map(p => ({ k: m + p.key, title: <span className="row"><span className="sw">{[p.primary, p.secondary, p.accent].map(x => <i key={x} style={{ background: x }} />)}</span>{cap(p.key)}</span>, sub: `${cap(m)} preset · ${p.navStyle} · ${p.primary}`, href: '#/themes' }))),
@@ -2838,7 +2840,7 @@ function useCfgSearch(t: string) {
     ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow / Hush per layer — moduleNames, module.social, module.chat', href: '#/navigation' }] : []],
     ['Screens', 'screens', SCREEN_KEYS.filter(k => has(k, SCREEN_DESC[k] ?? '')).slice(0, 10).map(k => ({ k, title: k, sub: `screens.${k}${SCREEN_DESC[k] ? ' · ' + SCREEN_DESC[k] : ''}`, href: '#/screens' }))],
     ['Live & reach', 'realtime', LIVE_PAGES.filter(x => has(...x)).map(([slug, title, sub]) => ({ k: slug, title, sub, href: '#/' + slug }))],
-    ['Feature switches', 'limits', FEATURE_KEYS.filter(k => has(k, FEATURE_DESC[k])).map(k => ({ k, title: <code>features.{k}</code>, sub: FEATURE_DESC[k], href: '#/limits' }))],
+    ['Feature switches', 'switchdesk', (rg.data ?? []).filter(x => has(x.key, FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? '')).slice(0, 20).map(x => ({ k: x.key, title: <code>{x.key}</code>, sub: FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? 'Feature switch', href: '#/switchdesk?q=' + encodeURIComponent(x.key) }))],
     ['Zones', 'zones', Object.entries(zs.data ?? {}).filter(([k, z]) => has(k, z.name, z.countries.join(' '))).map(([k, z]) => ({ k, title: `${k} · ${z.name}`, sub: z.countries.join(', ') || 'no countries', href: '#/zones' }))],
     ['Slabs', 'slabs', (sl.data ?? []).filter(s => has(s.key, s.name)).map(s => ({ k: s.key, title: s.name, sub: `slab:${s.key} · ${s.minFollowers}+ followers`, href: '#/slabs' }))],
     ['Language strings', 'languages', [...strings].filter(([s, l]) => has(s) || t === l).slice(0, 10).map(([s, l]) => ({ k: s, title: <code>{s}</code>, sub: `English: ${enFor(s)}`, href: '#/languages?lang=' + (t.length <= 3 && t === l ? l : l || 'ta') }))],
