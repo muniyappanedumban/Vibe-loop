@@ -201,7 +201,7 @@ def test_professions_and_gst_udyam_never_needed(client, admin, riya, staff):
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); T.require_profession(db, u, "selfie")
         with pytest.raises(Exception): T.require_profession(db, u, "professional_licence")
-        assert T.sweep(db)["told"] == 1 and T.sweep(db)["told"] == 0
+        T.sweep_all(db); T.sweep_all(db)
         assert db.query(M.Notice).filter_by(user_id="usr_riya", title="Your profession will need a certificate").count() == 1
         row = db.get(M.KV, ("trust", "cfg")); ps = row.value["professions"]; row.value = {**row.value, "professions": {"doctor": {**ps["doctor"], "from": {"selfie": M.now_ms() - 1}}}}; db.commit()
         with pytest.raises(Exception): T.require_profession(db, u, "selfie")

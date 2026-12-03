@@ -104,10 +104,11 @@ def device_of(req: Request) -> tuple[str, str]:
     if not did: did = "ua-" + hashlib.sha256(name.encode()).hexdigest()[:24]
     return did, name
 
-def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool = False) -> str:
+def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool = False, stay: bool = False) -> str:
     """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits.
-    proved: the person just proved who they are (password, code, Google, second step). Not: an e-mail change, a device that vouches."""
-    from .device_block import refuse; refuse(db, u, device_of(req)[0])
+    proved: the person just proved who they are (password, code, Google, second step). Not: an e-mail change, a device that vouches.
+    stay: they were signed in on this device already (an e-mail change), so a blocked device doesn't stop it."""
+    if not stay: from .device_block import refuse; refuse(db, u, device_of(req)[0])
     from .routes_deactivate import reactivate
     reactivate(db, u, how)   # a self-deactivated account becomes visible again on its next full sign-in (as the deactivate branch wrote and tested it)
     did, name = device_of(req); ip = client_ip(req)

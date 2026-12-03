@@ -640,12 +640,14 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
         pending = MC.gate(db, a, "policy", "trust.retention", {"keep": {k: new[k] for k in changed}}, summary=f"Trust retention: {', '.join(f'{k}={new[k]}' for k in changed)}", always=True)
         if pending is not None: return pending
     from . import makerchecker as MC
-    if newly and MC.needed(db, "policy"):      # R132 screen 65: "Needed" waits for a second person, everything else in the list is saved now
-        for pid, items in newly.items():
-            was = ((cur["professions"] or {}).get(pid) or {}).get("items") or {}
-            for i in items: new["professions"][pid]["items"][i] = was.get(i) if was.get(i) in ("optional", "off") else "optional"
-        row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b)))
-        return MC.gate(db, a, "policy", "trust.needed", {"needed": newly}, summary="Certificates needed: " + "; ".join(f"{new['professions'][p]['label']}: {', '.join(i)}" for p, i in newly.items()))
+    if newly:      # R132 screen 65: "Needed" waits for a second person when approvals are on, everything else in the list is saved now
+        if MC.needed(db, "policy"):
+            for pid, items in newly.items():
+                was = ((cur["professions"] or {}).get(pid) or {}).get("items") or {}
+                for i in items: new["professions"][pid]["items"][i] = was.get(i) if was.get(i) in ("optional", "off") else "optional"
+            row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b)))
+        pending = MC.gate(db, a, "policy", "trust.needed", {"needed": newly}, summary="Certificates needed: " + "; ".join(f"{new['professions'][p]['label']}: {', '.join(i)}" for p, i in newly.items()))
+        if pending is not None: return pending
     start_needed(new["professions"], newly)
     row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b))); db.commit(); return cfg(db)
 
@@ -684,7 +686,9 @@ def start_needed(profs: dict, newly: dict) -> None:
 def _apply_needed(db: Session, p: dict, approver: M.User) -> dict:
     from .kvutil import kv_lock
     row = kv_lock(db, "trust", "cfg"); new = {**cfg(db)}; new["professions"] = {k: {**v} for k, v in (new["professions"] or {}).items()}
-    start_needed(new["professions"], p["needed"]); row.value = new; db.commit(); return {"ok": True}
+    start_needed(new["professions"], p["needed"]); ok = validate_professions(db, new["professions"])      # a certificate may have got a price while this waited
+    for pid, x in new["professions"].items(): ok[pid].update({"from": x["from"]} if x.get("from") else {})
+    row.value = {**new, "professions": ok}; audit(db, approver.handle, "trust.rules.approved", str(p["needed"])[:300]); db.commit(); return {"ok": True}
 
 def tell_needed(db: Session, now: int) -> int:
     """Each person of the profession once, 7 days before a certificate is needed. What they were told stands in their own row. 500 at a time."""
@@ -745,7 +749,7 @@ def get_profession(u: M.User = Depends(current_user), db: Session = Depends(get_
 
 # ---------------------------------------------------------------- hourly sweep (batched 500)
 def sweep(db: Session, now: int | None = None) -> dict:
-    now = now or M.now_ms(); out = {"files": 0, "blobs": 0, "consents": 0, "seals": 0, "told": tell_needed(db, now)}
+    now = now or M.now_ms(); out = {"files": 0, "blobs": 0, "consents": 0, "seals": 0}
     for d in db.scalars(select(TrustDoc).where(TrustDoc.files_purge_at.is_not(None), TrustDoc.files_purge_at <= now).limit(500).with_for_update(skip_locked=True)):
         for f in d.files_enc or []:
             _rm(f["blob"])
@@ -764,6 +768,8 @@ def sweep(db: Session, now: int | None = None) -> dict:
 
 def sweep_all(db: Session) -> None:
     """The hourly run (routes_trust.purge_loop): batches of 500 until nothing is left, at most 20."""
+    while tell_needed(db, M.now_ms()): db.commit()      # until everybody knows: a rule must not start for somebody who wasn't told
+    db.commit()
     for _ in range(20):
         if max(sweep(db).values()) < 500: return
 

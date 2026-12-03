@@ -44,3 +44,21 @@ def test_a_real_sign_in_is_refused_and_an_erased_account_leaves_nothing(client, 
     assert go("wrong") != 403 and go(seed.DEMO_PASSWORD) == 403      # a wrong password says nothing about the device
     with SessionLocal() as db: erase(db, "u1"); db.commit(); assert not [k for k in db.query(M.KV).filter_by(ns=D.NS) if "u1" in k.value["of"]]
     assert go(seed.DEMO_PASSWORD) == 200
+
+def test_the_blocked_person_still_gets_in_to_appeal(client, admin):
+    from app import ratelimit
+    with SessionLocal() as db: mail = db.get(M.User, "u1").email
+    used("u1", "phone-four"); assert give(client, admin).status_code == 200; ratelimit.limiter.reset(); h = {"x-device-id": "phone-four"}
+    c = client.post("/auth/otp/request", json={"identifier": mail}, headers=h).json(); r = client.post("/auth/otp/verify", json={"identifier": mail, "code": c["demoCode"]}, headers=h)
+    assert r.status_code == 200 and client.get("/me", headers={"Authorization": f"Bearer {r.json()['token']}"}).status_code == 403, r.text
+
+def test_somebody_signed_in_there_can_change_their_email(client, admin, riya):
+    used("u1", "phone-five"); assert give(client, admin).status_code == 200 and not may("usr_riya", "phone-five"); h = {**riya, "x-device-id": "phone-five"}
+    c = client.post("/me/email/change/start", headers=h, json={"newEmail": "riya.five@example.com"}).json()["demoCodes"]
+    assert client.post("/me/email/change/confirm", headers=h, json={"currentCode": c["current"], "newCode": c["new"]}).status_code == 200
+
+def test_a_later_suspension_is_another_one(client, admin):
+    used("u1", "phone-six"); assert give(client, admin).status_code == 200 and not may("u2", "phone-six")
+    for on in (False, True):
+        r = client.post("/admin/users/suspend", headers=admin, json={"ids": ["u1"], "suspended": on, "reason": "a second look"}); assert r.status_code == 200, r.text
+    assert may("u2", "phone-six")
