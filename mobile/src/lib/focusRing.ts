@@ -2,8 +2,8 @@
  *  Drawn over the item's own content (a bubble inside would cover an outline) and inside its edge, so nothing cuts it off. */
 import { Platform } from 'react-native';
 import { useConfig } from './config';
-const AT = ':focus-visible:not(input):not(textarea):not([tabindex="-1"])';
-const CSS = `${AT}{outline:none!important}${AT}::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:9999;pointer-events:none;border:3px solid #1d4ed8;border-radius:inherit;box-shadow:inset 0 0 0 2px #fff}`;
+const AT = ':focus-visible:not(input):not(textarea):not(video):not(iframe):not([tabindex="-1"])';
+const CSS = `${AT}{outline:none!important}${AT}::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:9999;pointer-events:none;border:3px solid #1d4ed8;border-radius:inherit;box-shadow:inset 0 0 0 2px #fff}video:focus-visible,iframe:focus-visible{outline:3px solid #1d4ed8!important;outline-offset:-3px!important}`;   // these two can't have an ::after
 export function startFocusRing(): (() => void) | undefined {
   const doc = Platform.OS === 'web' ? (globalThis as any).document : null; if (!doc) return;
   const el = doc.createElement('style'); doc.head.appendChild(el);
