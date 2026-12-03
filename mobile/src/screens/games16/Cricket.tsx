@@ -8,6 +8,7 @@ import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Polygon, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
@@ -70,6 +71,7 @@ export function GameCricket({ route, navigation }: any = {}) {
   const fly = phase === 'shot' && shot && !shot.out && shot.runs >= 4 && !rm ? Math.min(1, t / DUR.longer) : 0;
   return <Screen><View testID="game-cricket">
     {!matchId && navigation ? <FindPlayer game="cricket" navigation={navigation} /> : null}
+    {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={match.g} other={other} navigation={navigation} route={route} /> : null}
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
     {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}

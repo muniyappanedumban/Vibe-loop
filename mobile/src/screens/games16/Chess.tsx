@@ -8,6 +8,7 @@ import { AppState, View, Text, Pressable, useWindowDimensions } from 'react-nati
 import Svg, { Rect, G, Path, Circle, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
@@ -89,6 +90,7 @@ export function GameChess({ route, navigation }: any = {}) {
     <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: w ? '#FFFDF6' : '#2A2522', borderWidth: w ? 2 : 0, borderColor: '#3A2E22' }} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }} numberOfLines={1}>{names[w ? 0 : 1]} ({w ? 'white' : 'black'}){s.white === w && !over ? ' · to move' : ''}</Text><Text style={T.small}>{taken(!w).length ? `took ${taken(!w).length}` : ''}</Text></View>;
   return <Screen><View testID="game-chess">
     {!matchId && cpu?.status !== 'open' && navigation ? <FindPlayer game="chess" navigation={navigation} /> : null}
+    {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={cpu} other={other} navigation={navigation} route={route} /> : null}
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]}>{!cpu ? 'Loading…' : cpu.status !== 'open' ? 'This match is over.' : s.white === white ? 'Your turn' : `Waiting for ${other}`}</Text> : <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={vsCpu ? 'prism' : 'ghost'} title={vsCpu ? $t("app.screens.games16.Chess.playing_the_computer", "Playing the computer") : $t("app.screens.games16.Chess.play_the_computer", "Play the computer")} disabled={busy || vsCpu} onPress={startCpu} />

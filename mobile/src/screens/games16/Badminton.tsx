@@ -13,6 +13,7 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { Celebrate, Fx, useMotion } from '../../lib/motion';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { useLiveGame } from '../../lib/useGameLink';
@@ -61,6 +62,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
   if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
   return <Screen><View testID="game-badminton">
     {!matchId && navigation ? <FindPlayer game="badminton" navigation={navigation} /> : null}
+    {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[myName, 0, '#3E63DD'], [other, 1, '#D7263D']].map(([n, i, col]) =>
       <View key={String(i)} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>

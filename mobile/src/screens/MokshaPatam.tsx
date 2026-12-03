@@ -7,6 +7,7 @@ import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-nati
 import Svg, { Rect, Text as SText, Path, Line, Circle, G, Defs, LinearGradient, Stop, Ellipse } from 'react-native-svg';
 import { Screen, Btn } from '../components/UI';
 import { FindPlayer } from '../components/FindPlayer';
+import { GamePlayers } from '../components/GamePlayers';
 import { GameSound } from '../components/GameSound';
 import { PlayAgain } from '../components/PlayAgain';
 import { C, T, S } from '../theme/tokens';
@@ -80,6 +81,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
   const jumps = Object.entries(JUMPS).map(([a, b]) => [Number(a), b] as const);
   return <Screen><View testID="game-snakeladder">
     {!matchId && navigation ? <FindPlayer game="mokshapatam" navigation={navigation} /> : null}
+    {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
     <Banner w={size} />
     <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>

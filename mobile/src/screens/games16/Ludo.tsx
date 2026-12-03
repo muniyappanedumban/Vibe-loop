@@ -5,6 +5,7 @@ import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-nati
 import Svg, { Rect, Circle, G, Path, Polygon, Text as SText, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Screen, Btn, Chip } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
@@ -61,6 +62,7 @@ export function GameLudo({ route, navigation }: any = {}) {
   const sq = (x: number, y: number, fill: string, k: string) => <Rect key={k} x={x * u} y={y * u} width={u} height={u} fill={fill} stroke="#0001" strokeWidth={0.6} />;
   return <Screen><View testID="game-ludo">
     {!matchId && navigation ? <FindPlayer game="ludo" navigation={navigation} /> : null}
+    {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
     <View style={{ borderRadius: 20, overflow: 'hidden', marginBottom: S.sm }}>
       <Svg width={size} height={72} viewBox={`0 0 ${size} 72`}><Defs><LinearGradient id="lb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#3E63DD" /><Stop offset="1" stopColor="#B05CE0" /></LinearGradient></Defs>

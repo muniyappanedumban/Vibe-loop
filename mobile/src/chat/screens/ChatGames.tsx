@@ -23,7 +23,8 @@ function ChatGamesListScreen({ navigation, route }: any) {
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
   const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(k));
   const nameOf = (id?: string) => conv?.members.find(m => m.id === id)?.name; const act = (go: Promise<ChatGame>, then?: (g: ChatGame) => void) => { setBusy(true); go.then(g => { then?.(g); return load(); }).catch(e => show(e?.message ?? 'Could not start', true)).finally(() => setBusy(false)); };
-  const play = (g: ChatGame) => navigation.navigate(boardOf(g.game)!.route, { gameId: g.id, other: nameOf(g.players.find(p => p !== me)) });
+  const who = (g: ChatGame) => { const m = conv?.members.find(x => x.id === g.players.find(p => p !== me)); return { other: m?.name, hue: m?.hue, pic: m?.avatar }; };
+  const play = (g: ChatGame) => navigation.navigate(boardOf(g.game)!.route, { gameId: g.id, ...who(g) });
   const start = (game: ChatGame['game']) => call<ChatGame>('POST', `/conv/${cid}/games`, { game }).then(g => navigation.navigate('ChatGameRoom', { id: g.id })).catch(e => show(e?.message ?? 'Could not start', true));
   return <View style={{ flex: 1 }}><CScreen><View testID="chat-games">
     <CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} sub={$t("app.chat.screens.ChatGames.everyone_plays_on_their_own_phone_games_", "Everyone plays on their own phone. Games end after 24 hours.")} />
