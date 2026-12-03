@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { linkKey } from '../../lib/linkKey';
 import { date } from '../../lib/locale';
 import { R, S } from '../../theme/tokens';
 import { Fx, useMotion } from '../../lib/motion';
@@ -119,7 +120,7 @@ export function ChatSecurity({ navigation }: any) {
         <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="shield" size={24} color="#C98A00" /><View style={{ flex: 1 }}>
           <Text style={ct.h3}>{said.title}</Text>
           <Text style={[ct.small, { marginTop: S.xs }]}>{said.body}{' '}
-            <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Me.learn_more", "Learn more")}</Text></Text>
+            <Text style={{ color: CC.teal, fontWeight: '700' }} {...linkKey(() => navigation.navigate('HushAbout', { section: 'e2ee' }))} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Me.learn_more", "Learn more")}</Text></Text>
         </View></View>
       </CCard>
       <CCard style={{ marginTop: S.md }}>

@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { linkKey } from '../../lib/linkKey';
 import { Seals } from '../../components/Seals';
 import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
 import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
@@ -784,7 +785,7 @@ function LiveFooter() {
       <Text style={[ct.small, { textAlign: 'center' }]}>{st === 'live' ? 'Live · instant delivery' : st === 'off' ? 'Updates every 5 seconds' : 'Reconnecting… (updates every 5 seconds meanwhile)'}</Text>
       {e2ee ? <Fx on={moLock} kind="shimmer" loop={false}><ChatIcon name="lock" size={16} color={CC.teal} /></Fx> : null}
       <Text style={[ct.small, { textAlign: 'center' }]}>{w.body}{' '}
-        <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Chats.learn_more", "Learn more")}</Text></Text>
+        <Text style={{ color: CC.teal, fontWeight: '700' }} {...linkKey(() => nav.navigate('HushAbout', { section: 'e2ee' }))} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Chats.learn_more", "Learn more")}</Text></Text>
     </View>
   );
 }
