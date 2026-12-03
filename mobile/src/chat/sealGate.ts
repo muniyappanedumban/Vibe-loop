@@ -27,6 +27,8 @@ export async function noteSealed(me: string | null, id: string, now: boolean): P
   if (await was(disk, me, OVER(id)) === true) { if (!now) return; await forget(disk, me, OVER(id)); }
   await remember(disk, me, id);
 }
+/** The account is deleted, or removed from this phone: the list of its encrypted chats goes too. A plain sign-out keeps it. */
+export const forgetSealed = (account: string | null): Promise<boolean> => forgetAll(disk, account);
 export const LIST_LOST = 'This phone no longer knows which chats were encrypted. This chat isn’t encrypted now. Send anyway?';
 /** Was this chat encrypted before? On a new phone, encrypted messages further back than the loaded ones aren't noticed. */
 async function before(me: string | null, id: string): Promise<boolean> {
