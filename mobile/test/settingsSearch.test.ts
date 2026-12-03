@@ -25,15 +25,15 @@ test('a switched-off section or entry never shows', () => { assert.deepEqual(ids
 test('favourites and recent uses are boosted within a side', () => { const two = build([E('a', 'Alpha sounds'), E('b', 'Alpha screens')]); assert.equal(search(two, 'alpha', { side: 'glow' })[0].e.id, 'b'); assert.equal(search(two, 'alpha', { side: 'glow', favs: ['a'] })[0].e.id, 'a'); assert.equal(search(two, 'alpha', { side: 'glow', recent: ['a'] })[0].e.id, 'a'); });
 test('empty, blank and very long queries', () => { assert.deepEqual(ids(''), []); assert.deepEqual(ids('   '), []); assert.doesNotThrow(() => ids('x'.repeat(5000))); });
 test('both switches', () => { assert.equal(searchShown(undefined, undefined), true); assert.equal(searchShown({ settingsSearch: false }, {}), false); assert.equal(searchShown({}, { showSettingsSearch: false }), false); });
-test('fast for 500 entries and grows linearly (no N² path); median of runs, so machine load does not flake it', () => {
-  // CHANGED_EXPECTATIONS (vibeloop6, 3 Dec): was a single 5 ms wall-clock assert, which failed at machine load ~19 (10.46 ms).
-  const mk = (n: number) => build(Array.from({ length: n }, (_, i) => E('e' + i, `Setting number ${i} about privacy notifications`, i % 2 ? 'hush' : 'glow', { words: 'alpha beta gamma delta', syn: 'one two three' })));
-  const median = (idx: ReturnType<typeof build>) => { for (const q of ['set', 'privacy notif', 'notifcations']) search(idx, q, { side: 'glow' });   // warm up
-    const runs = Array.from({ length: 7 }, () => { const t = performance.now(); for (let k = 0; k < 10; k++) search(idx, 'privcy notif', { side: 'glow' }); return (performance.now() - t) / 10; });
-    return runs.sort((x, y) => x - y)[3]; };
-  const m500 = median(mk(500)), m2000 = median(mk(2000));
-  assert.ok(m500 < 25, `500 entries: median ${m500.toFixed(2)} ms`);                              // generous: a typing-speed budget, not a benchmark
-  assert.ok(m2000 < m500 * 8 + 2, `2000 entries ${m2000.toFixed(2)} ms vs 500 ${m500.toFixed(2)} ms: more than linear`);   // 4× data must not cost ~16×
+test('the work grows with the list, not with its square: counted, not timed, so a busy machine cannot fail it', () => {
+  // CHANGED_EXPECTATIONS (vibeloop4, 3 Dec): was milliseconds (500 entries < 25 ms; 2000 < 8x + 2 ms), which failed on a busy Mac. Now: how often the search reads the list, an entry or a found setting.
+  let reads = 0; const watch = <T extends object>(o: T): T => new Proxy(o, { get: (t, k, r) => { reads++; return Reflect.get(t, k, r); } });
+  const work = (n: number, q: string) => {
+    const idx = build(Array.from({ length: n }, (_, i) => E('e' + i, `Setting number ${i} about privacy notifications`, i % 2 ? 'hush' : 'glow', { words: 'alpha beta gamma delta', syn: 'one two three' })));
+    const seen = watch(idx.map(x => watch({ ...x, e: watch(x.e) }))); reads = 0; assert.equal(search(seen, q, { side: 'glow' }).length, 20); return reads; };
+  for (const q of ['privcy notif', 'privacy', 'notifcations']) { const a = work(500, q), b = work(2000, q);
+    assert.ok(a >= 500 && a < 500 * 60, `"${q}": ${a} reads for 500 entries`);
+    assert.ok(b < a * 6, `"${q}": ${b} reads for 2000 entries, ${a} for 500: more than linear`); }   // 4x the list: about 4-5x (sorting); a search that compares every entry with every other: about 16x
 });
 test('the limit applies: 25 hits give 20, or the asked limit', () => {
   const many = build(Array.from({ length: 25 }, (_, i) => E('m' + i, `Alpha ${i}`)));
