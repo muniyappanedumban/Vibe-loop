@@ -19,7 +19,6 @@ import { AcademyLessons } from './pages/AcademyLessons';
 import { EarnSwitches } from './pages/EarnSwitches';
 import { FeatureSchedules } from './pages/FeatureSchedules';
 import { GlowDiscovery } from './pages/GlowDiscovery';
-import { WorkDesk } from './pages/WorkDesk';
 import { StaffAccess } from './pages/StaffAccess';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
@@ -3001,7 +3000,6 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   gamerewards: GameRewards,
   schedules: FeatureSchedules,
   discovery: GlowDiscovery,
-  workdesk: WorkDesk,
   staffaccess: StaffAccess,
   trustdesk: TrustDesk,
   emergency: EmergencyDesk,

@@ -234,3 +234,15 @@ import { Trails, TrailView, TrailNew } from '../Trails';
 import { Premieres, PremiereView } from '../Premieres';
 import { TimeBox, DiscoveryReset, LoopPulse, DailyDigest } from '../GlowDiscovery';
 Object.assign(ADDON_SCREENS, { Asks, Trails, TrailView, TrailNew, Premieres, PremiereView, TimeBox, DiscoveryReset, LoopPulse, DailyDigest });
+// Brand Drops (SOC-122, API vibeloop3 task/brand-drops)
+import { BrandPage } from '../BrandDrops';
+Object.assign(ADDON_SCREENS, { BrandPage });
+// Safety centre hub (CAT10K M043.A10, with recovery guide A07 and tips A06)
+import { SafetyCentre } from '../SafetyCentre';
+Object.assign(ADDON_SCREENS, { SafetyCentre });
+// Quick tour (CAT10K M054.A02)
+import { FeatureTour } from '../FeatureTour';
+Object.assign(ADDON_SCREENS, { FeatureTour });
+// How long we keep things (CAT10K M044.A08)
+import { RetentionView } from '../RetentionView';
+Object.assign(ADDON_SCREENS, { RetentionView });
