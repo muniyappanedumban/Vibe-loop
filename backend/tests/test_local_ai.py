@@ -1,4 +1,4 @@
-# Self-hosted read aloud + translation: switches off by default, plain 503 without engine; speech is cached, translations are never stored.
+# Self-hosted read aloud + translation: switches off by default, plain 503 without engine; speech is a private file that goes after an hour, translations are never stored.
 from app import local_ai
 from app.config_resolver import BASE
 
@@ -33,5 +33,16 @@ def test_say_with_fake_piper(client, riya, monkeypatch, tmp_path):
     def fake(cmd, input, **kw): open(cmd[cmd.index("--output_file") + 1], "wb").write(b"RIFF0000WAVE")
     monkeypatch.setattr(local_ai.subprocess, "run", fake)
     u = client.post("/speech/say", headers=riya, json={"text": "Your ticket is open", "lang": "en"}).json()["url"]
-    assert client.get(u).status_code == 200
-    assert client.post("/speech/say", headers=riya, json={"text": "Your ticket is open", "lang": "en"}).json()["url"] == u   # cached
+    assert client.get(u).status_code == 200                              # the link that was given opens
+    assert client.get(u.split("?")[0]).status_code in (401, 403, 404)    # the bare address doesn't: the text can be a followers-only Drop
+    again = client.post("/speech/say", headers=riya, json={"text": "Your ticket is open", "lang": "en"}).json()["url"]
+    assert again.split("?")[0] != u.split("?")[0]                        # nobody is handed another request's file
+    from app import models as M
+    from app.db import SessionLocal
+    mid = u.split("/")[-1].split(".")[0]
+    with SessionLocal() as db:
+        assert db.get(M.MediaFile, mid).public is False and local_ai.sweep(db) == 0      # not an hour old yet
+        monkeypatch.setattr(local_ai, "SAY_KEEP_MS", -1000)
+        assert local_ai.sweep(db) == 2
+        db.expire_all(); assert db.get(M.MediaFile, mid) is None
+    assert client.get(u).status_code == 404
