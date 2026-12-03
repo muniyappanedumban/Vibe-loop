@@ -470,8 +470,9 @@ def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status in ("approved", "active") and prohibited((c.targeting or {}).get("category")):      # before any charge (a fixed price is taken at the start)
         paid = c.spent if c.pricing == "fixed" else 0
-        c.status, c.review_note = "rejected", NO_GAMBLING
-        adv = db.get(A.Advertiser, c.advertiser_id)
+        db.flush()      # two people's requests at once: only the one that changes the row tells the business and finance
+        if not db.execute(A.Campaign.__table__.update().where(A.Campaign.id == c.id, A.Campaign.status == c.status).values(status="rejected", review_note=NO_GAMBLING)).rowcount: db.refresh(c); return True
+        db.refresh(c); adv = db.get(A.Advertiser, c.advertiser_id)
         if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign stopped: {c.name}", body=NO_GAMBLING + (". Our team will look at what you paid for it." if paid else ""), route="Business"))
         audit(db, "system:ads", "campaign.gambling_stopped", f"{c.id} fixed price already taken: {paid} (refund by hand)" if paid else c.id)
         return True
