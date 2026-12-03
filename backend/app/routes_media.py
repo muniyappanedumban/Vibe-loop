@@ -231,7 +231,7 @@ def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str,
     return bool(convs) and db.scalar(select(M.Conv.id).where(M.Conv.id.in_(convs), M.has_member(M.Conv.members, uid)).limit(1)) is not None
 
 @router.get("/media/{name}")
-def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
+def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
           v: str | None = Query(default=None, max_length=40), vsig: str | None = Query(default=None, max_length=64),
           gc: str | None = Query(default=None, max_length=40), gv: str | None = Query(default=None, max_length=40), gsig: str | None = Query(default=None, max_length=64),
           authorization: str = Header(default=""), db: Session = Depends(get_db)):
@@ -272,7 +272,11 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     if m.kind not in ("image", "video"):  # documents/audio/anything else download, never render inline
         safe = "".join(ch for ch in (m.name or f"{mid}.{ext}") if ch.isalnum() or ch in "._- ")[:120] or "file"
         hdr["Content-Disposition"] = f'attachment; filename="{safe}"'
-    if not storage.is_s3(): return FileResponse(path, media_type=m.mime, headers=hdr)   # local mode: exactly as before
+    small = None      # a smaller copy of the picture (media_sizes), by the same rules: every check above has passed
+    if w and m.kind == "image" and not m.view_once and not scanner and m.scan_status == "clean":
+        from . import media_sizes
+        small = media_sizes.get(db, m, name, w)
+    if not storage.is_s3(): return FileResponse(media_sizes.path(small) if small else path, media_type=m.mime, headers=hdr)   # local mode: exactly as before
     # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
     mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig, db)
     via_api = scanner or m.scan_status != "clean" or (private and not signed)
@@ -280,14 +284,14 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
         if via_api:
             # Held media, the scanner, and private reads authorised by a bearer token stream through the API: a fetch() that
             # sends Authorization can't follow a cross-origin redirect to S3, and media under review never gets a shareable URL.
-            got = storage.open_stream(name)
+            got = storage.open_stream(small or name)
             if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
             return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
         ttl = max(1, min(3605, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # a Zap/Moment link never outlives its own expiry (≤ 1 h); never longer than the usual presign, never outlives the link it came from
-        target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
+        target = storage.url(small or name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
         age = storage.redirect_max_age(not private)
         return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
-    return DiskOrBucket(path, from_bucket, media_type=mime, headers=hdr) if on_disk else from_bucket()
+    return DiskOrBucket(path, from_bucket, media_type=mime, headers=hdr) if on_disk and not small else from_bucket()
 
 class DiskOrBucket(FileResponse):
     """s3 mode: the background sweep can move a file to the bucket between our on-disk check and the send. If the file is

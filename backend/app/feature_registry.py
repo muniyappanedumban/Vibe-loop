@@ -64,7 +64,7 @@ META = {
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
-           "hinglishTyping": [], "tanglishTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [],   # R71 (vibeloop4 app items)
+           "hinglishTyping": [], "tanglishTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
 from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155: 21 modules, each with a Hush and a Glow side, all OFF
 NEW_OFF.update({k: [] for k in _LOOP_MODULES})

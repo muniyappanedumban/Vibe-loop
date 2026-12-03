@@ -169,7 +169,7 @@ for _k in ("noticeGrouping", "chatCopy", "chatExport", "emojiSuggest", "hopBack"
 # new sections (owner, 30 Nov): OFF. feature_registry.NEW_OFF
 for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "priceCompare", "partnerReviews", "oneTap", "oneTapFood", "oneTapRide", "oneTapParcel", "oneTapGrocery", "oneTapFlights",
            "oneTapHotels", "oneTapGifts", "oneTapDeals", "oneTapOrders", "location",
-           "hinglishTyping", "tanglishTyping", "ticketAutoCategory", "learnReadNext", "mediaHelpers"): BASE["features"].setdefault(_k, False)
+           "hinglishTyping", "tanglishTyping", "ticketAutoCategory", "learnReadNext", "mediaHelpers", "mediaSizes"): BASE["features"].setdefault(_k, False)
 from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155
 for _k in _LOOP_MODULES: BASE["features"].setdefault(_k, False)
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships

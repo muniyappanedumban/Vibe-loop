@@ -1,3 +1,4 @@
+import { picture } from '../lib/picture';
 import { inkOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
 import { t as $t, useConfig } from '../lib/config';
@@ -76,7 +77,7 @@ export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size = 42
   );
 }
 export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { name: string; h?: number; size?: number; ring?: boolean; online?: boolean; uri?: string | null }) {
-  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: size * 0.36, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
+  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: picture(uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri, size) }} style={{ flex: 1, borderRadius: size * 0.36, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
   return (
     <View style={{ width: size, height: size }}>
       <LinearGradient colors={[hue(h, 40, 58), hue(h + 30, 36, 42)]} style={{ flex: 1, borderRadius: size * 0.36, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }}>
