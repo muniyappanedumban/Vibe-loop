@@ -341,7 +341,9 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
     events = rows(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc()).limit(500))
     sessions = rows(select(M.AuthSession).where(M.AuthSession.user_id == u.id).order_by(M.AuthSession.created_at.desc()).limit(200))
     appeals = rows(select(M.Appeal).where(M.Appeal.user_id == u.id))
-    chats, incomplete = [], []
+    chats = []
+    incomplete = [f"{n}: newest {most} only" if n in ("posts", "securityEvents", "devices") else f"{n}: first {most} only"      # a long list is cut: said, never silent
+                  for n, got, most in (("posts", posts, 5000), ("comments", comments, 5000), ("media", media, 5000), ("securityEvents", events, 500), ("devices", sessions, 200)) if len(got) >= most]
     if not no_chats:
         sp = db.begin_nested()
         try:

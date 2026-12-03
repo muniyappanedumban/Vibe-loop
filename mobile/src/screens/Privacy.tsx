@@ -121,7 +121,7 @@ export function MyData() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.Privacy.download_my_data", "Download my data")} sub={$t("app.screens.Privacy.everything_vibeloop_keeps_about_you", "Everything VibeLoop keeps about you")} />
+        <Header title={$t("app.screens.Privacy.download_my_data", "Download my data")} sub={$t("app.screens.Privacy.a_copy_of_your_data", "A copy of your data")} />
         <Card>
           <Text style={T.small}>{$t("app.screens.Privacy.one_json_file_with_your_account_profile_", "One JSON file with your account, profile, settings, posts, comments, Hush chats (encrypted messages stay encrypted), uploads list, devices, security events and appeals. You can download it 3 times per hour.")}</Text>
           <Btn title={busy ? 'Preparing…' : 'Download my data'} icon="download" disabled={busy} onPress={run} style={{ marginTop: 12 }} />
