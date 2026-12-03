@@ -4428,5 +4428,16 @@
  "app.screens.Money2.save_this_price": "Save this price",
  "app.screens.Money2.price_is_right": "The price is right",
  "app.screens.Money2.add_the_file": "Add the file buyers get",
- "app.chat.screens.GroupInfo.tells_members_how_to_join": "Tells members how to start or join the group's call. Only people in the group can get in"
+ "app.chat.screens.GroupInfo.tells_members_how_to_join": "Tells members how to start or join the group's call. Only people in the group can get in",
+ "app.screens.JoinClips.between_clips": "Between clips",
+ "app.screens.JoinClips.cut": "Cut",
+ "app.screens.JoinClips.fade": "Fade",
+ "app.screens.JoinClips.through_black": "Through black",
+ "app.screens.JoinClips.slide": "Slide",
+ "app.screens.JoinClips.wipe": "Wipe",
+ "app.screens.JoinClips.shape": "Shape of the video",
+ "app.screens.JoinClips.tall": "Tall 9:16",
+ "app.screens.JoinClips.square": "Square 1:1",
+ "app.screens.JoinClips.wide": "Wide 16:9",
+ "app.screens.JoinClips.up_to_10_clips_and_3_minutes": "Up to 10 clips and 3 minutes in total. Clips are fitted into the frame; clips without sound get silence."
 }
