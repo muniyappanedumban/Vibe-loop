@@ -17,7 +17,7 @@ def asked(client, admin, monkeypatch):
     client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     return out
 
-def money(client, admin, on): assert client.put("/admin/money/settings", json={"money": on, "ads": on}, headers=admin).status_code == 200
+def money(client, admin, on): assert client.put("/admin/money/settings", json={"money": on, "ads": on, "reason": "test setup"}, headers=admin).status_code == 200
 
 def test_every_kind_of_order_is_refused_while_money_is_off(client, admin, asked):
     def order(kind):

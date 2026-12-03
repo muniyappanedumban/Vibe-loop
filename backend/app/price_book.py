@@ -661,7 +661,10 @@ def media_lines(db: Session, o: M.Order) -> list[dict]:
 
 def on_paid(db: Session, o: M.Order):
     """Called from routes_money.mark_paid (verified provider webhook only)."""
-    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")): ln.status = "paid"
+    from . import service_credits as SC
+    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")).all():
+        ln.status = "paid"
+        if ln.code.startswith("credit_packs."): SC.topup(db, o.user_id, ln.amount, o.id, ln.id)      # #173: a paid pack becomes credits, once per line
     lines = media_lines(db, o)
     if not lines: return
     from . import media_rights as MR

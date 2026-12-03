@@ -65,7 +65,7 @@ def add_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Dep
     from .routes_advertisers import my_adv, validate_targeting
     a = my_adv(db, u); cur = _presets(db, a.id)
     if len(cur) >= MAX_PRESETS: raise HTTPException(400, f"At most {MAX_PRESETS} saved audiences")
-    t = validate_targeting(dict(b.targeting))
+    t = validate_targeting(dict(b.targeting), db)
     row = {"id": "aud_" + uuid.uuid4().hex[:12], "name": b.name.strip(), "targeting": t, "at": M.now_ms()}
     db.merge(M.KV(ns="adAudiences", key=a.id, value=[*cur, row])); audit(db, u.handle, "ads.audience_save", row["id"]); db.commit(); return row
 

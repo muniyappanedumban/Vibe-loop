@@ -10,7 +10,7 @@ pytestmark = pytest.mark.usefixtures("dated")
 
 def outcomes_on(c, admin):
     assert c.put("/admin/config/base", headers=admin, json={"features": {"adsManager": True, "adsOutcomeBilling": True}}).status_code == 200
-    c.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)   # the base PUT replaces the feature map: ads back on
+    c.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)   # the base PUT replaces the feature map: ads back on
 
 def lead_campaign(client, admin, riya, bid=10000):   # ₹100 a lead: 10000 × 0.01 × 0.1 × 1000 = floor
     a, cp = setup(client, admin, riya); go_live(client, admin, riya, cp)

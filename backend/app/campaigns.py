@@ -159,6 +159,7 @@ def delivery(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
         why = lambda st: {(e or "unknown"): n for s, e, n in rows if s == st}  # noqa: E731
         people = select(M.Notice.user_id).where(*mine)
         out["push"] = {"peopleWithDevice": db.scalar(select(func.count(func.distinct(M.PushToken.user_id))).where(M.PushToken.user_id.in_(people))) or 0,
+                       "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id.in_(people))) or 0,
                        "accepted": by("sent", "delivered"), "confirmedDelivered": by("delivered"), "failed": by("failed"), "failureReasons": why("failed"),
                        "skipped": by("skipped"), "skipReasons": why("skipped"), "heldBack": by("capped", "sandboxed")}
     return out

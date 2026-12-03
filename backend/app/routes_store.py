@@ -73,10 +73,11 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
     if b.price == 0:
         from .routes_media import mark_public
         mark_public(db, b.mediaUrl, u)  # free items may be public; paid files stay private (signed links for buyers)
-    p = M.Product(creator_id=u.id, title=b.title.strip(), desc=b.desc, price=b.price, media_url=b.mediaUrl, kind=b.kind, stock=b.stock)
+    p = M.Product(creator_id=u.id, title=b.title.strip(), desc=b.desc, price=b.price, media_url=b.mediaUrl, kind=b.kind, stock=b.stock,
+                  preview_url=b.previewUrl, rights_declared_at=M.now_ms() if b.rightsDeclared else None)
     db.add(p); db.flush()
     from .routes_media import sync_paid; sync_paid(db, [p.media_url])  # R114 port: a paid file opens only for its owner or through a signed link
-    audit(db, u.handle, "store.product_create", p.id); db.commit(); return product_json(p, owner_view=True)
+    audit(db, u.handle, "store.product_create", f"{p.id} rights={'declared' if b.rightsDeclared else 'n/a'}"); db.commit(); return product_json(p, owner_view=True)
 
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

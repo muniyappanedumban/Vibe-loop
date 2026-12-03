@@ -40,8 +40,6 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
 POST_COMMENTS_INLINE = 50  # comments embedded per post; the full list is paged via GET /posts/{id}/comments
 
-def _media_list(p) -> list:
-    return media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else [])
 import re as _re
 COORDS = _re.compile(r"-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+")   # vibeloop4 #64: an exact position written as a place name
 
