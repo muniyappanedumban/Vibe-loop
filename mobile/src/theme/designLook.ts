@@ -2,7 +2,9 @@
 // No design on (today's look) = no change at all. Stage: deep floating cards; Tiles: flat bold tiles; Aura: frosted glass.
 import type { ViewStyle } from 'react-native';
 import type { DesignName } from './designs';
+import { ELEVEN, isEleven, type Eleven } from './eleven';
 export function cardLook(d: DesignName | null | undefined, dark: boolean): ViewStyle | null {
+  if (isEleven(d)) return ELEVEN[d].card(dark);
   if (d === 'stage') return { borderWidth: 0, borderRadius: 28, shadowColor: '#070A1A', shadowOpacity: dark ? 0.5 : 0.16, shadowRadius: 22, shadowOffset: { width: 0, height: 12 }, elevation: 6 };
   if (d === 'tiles') return { borderWidth: 0, borderRadius: 22, shadowOpacity: 0, elevation: 0 };
   if (d === 'aura') return { borderWidth: 1, borderRadius: 30, borderColor: dark ? 'rgba(255,255,255,0.17)' : 'rgba(255,255,255,0.85)', backgroundColor: dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.62)', shadowColor: '#1B2A7A', shadowOpacity: dark ? 0 : 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } };
@@ -13,6 +15,7 @@ export function cardLook(d: DesignName | null | undefined, dark: boolean): ViewS
 }
 /** R110: the screen's backdrop: Stage glows from its photo colours, Aura is a soft wash; others (and today) keep the flat ground. */
 export function ambientFor(d: DesignName | null | undefined, dark: boolean): string[] | null {
+  if (isEleven(d)) return ELEVEN[d].ground?.(dark) ?? null;
   if (d === 'stage') return dark ? ['#0A0E24', '#06070D', '#1A0F22'] : ['#EEF1FB', '#F4F5F9', '#F7EEF4'];
   if (d === 'aura') return dark ? ['#13113A', '#0B0A1C', '#1E1032'] : ['#E4EAFF', '#EEF0FB', '#F1E8FF'];
   if (d === 'midnight') return dark ? ['#05070F', '#0B1022', '#061A22'] : ['#EEF1FA', '#F3F5FB', '#EAF6F8'];   // Midnight: navy with a cyan edge low down
@@ -20,12 +23,13 @@ export function ambientFor(d: DesignName | null | undefined, dark: boolean): str
 }
 /** Which Glow tab bar to draw: Stage, Tiles or Aura have their own; else null (today's bar, or a design with only tokens). */
 /** R110 (vibeloop4 part): Saffron, Clean light and Midnight draw their own bar too. */
-export type BarKind = 'stage' | 'tiles' | 'aura' | 'saffron' | 'clean' | 'midnight';
-export const barFor = (d: DesignName | null | undefined): BarKind | null => (d === 'stage' || d === 'tiles' || d === 'aura' || d === 'saffron' || d === 'clean' || d === 'midnight' ? d : null);
+export type BarKind = 'stage' | 'tiles' | 'aura' | 'saffron' | 'clean' | 'midnight' | Eleven;
+export const barFor = (d: DesignName | null | undefined): BarKind | null => (isEleven(d) || d === 'stage' || d === 'tiles' || d === 'aura' || d === 'saffron' || d === 'clean' || d === 'midnight' ? d : null);
 
 /** R110 (vibeloop4): the Hush chat bubble per design. Today: null = unchanged.
  *  `me` = my bubble (the gradient one); the tail corner stays on the speaker's side. */
 export function bubbleLook(d: DesignName | null | undefined, me: boolean, dark: boolean): ViewStyle | null {
+  if (isEleven(d)) return ELEVEN[d].bubble(me, dark);
   // Solid fills are kept (a chat can have a wallpaper behind it), so only shape, edge and shadow change.
   if (d === 'stage') return { borderRadius: 24, ...(me ? { borderBottomRightRadius: 8 } : { borderBottomLeftRadius: 8 }), shadowColor: '#070A1A', shadowOpacity: dark ? 0.4 : 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 };
   if (d === 'tiles') return { borderRadius: 16, ...(me ? { borderBottomRightRadius: 16 } : { borderBottomLeftRadius: 16 }) };
@@ -40,6 +44,7 @@ export function bubbleLook(d: DesignName | null | undefined, me: boolean, dark: 
  *  align: where the title sits; title: extra text style; bar: a short accent rule under the title (Saffron only). */
 export type HeaderLook = { align: 'left' | 'center' | null; title: import('react-native').TextStyle; bar: string | null };
 export function headerLook(d: DesignName | null | undefined, dark: boolean): HeaderLook | null {
+  if (isEleven(d)) return ELEVEN[d].header;
   if (d === 'stage') return { align: 'left', title: { fontWeight: '800', letterSpacing: -0.8 }, bar: null };
   if (d === 'tiles') return { align: 'left', title: { fontWeight: '900', letterSpacing: -0.6 }, bar: null };
   if (d === 'aura') return { align: 'center', title: { fontWeight: '600', letterSpacing: 0 }, bar: null };
@@ -52,6 +57,7 @@ export function headerLook(d: DesignName | null | undefined, dark: boolean): Hea
 /** R110 (vibeloop4): avatar corner per design. Saffron: rounded squares (radius = 28% of size); Clean and Midnight keep circles
  *  (Midnight adds a thin cyan ring colour for ring avatars). Others and today: null = circles as before. */
 export function avatarLook(d: DesignName | null | undefined, size: number): { radius: number; ring: string | null } | null {
+  if (isEleven(d)) return ELEVEN[d].face == null ? null : { radius: Math.round(size * ELEVEN[d].face!), ring: null };
   if (d === 'tiles') return { radius: Math.round(size * 0.34), ring: null };
   if (d === 'saffron') return { radius: Math.round(size * 0.28), ring: '#C2410C' };
   if (d === 'midnight') return { radius: size / 2, ring: '#22D3EE' };
@@ -59,9 +65,10 @@ export function avatarLook(d: DesignName | null | undefined, size: number): { ra
 }
 /** R110 layouts (plan: .coord/R110_LAYOUT_PLAN_vibeloop7.md): which variant each key screen draws. No design = 'today' everywhere,
  *  and every screen must draw exactly today's layout for 'today'. Pure; screens read only this. */
-export type ScreenLayout = { feed: 'today' | 'stage' | 'tile' | 'glass' | 'flat'; profile: 'today' | 'cover' | 'tiles' | 'glass'; chatList: 'today' | 'large' | 'tiles' | 'glass' };
+export type ScreenLayout = { feed: 'today' | 'stage' | 'tile' | 'glass' | 'flat' | 'eleven'; profile: 'today' | 'cover' | 'tiles' | 'glass' | 'eleven'; chatList: 'today' | 'large' | 'tiles' | 'glass' | 'eleven' };
 const TODAY_LAYOUT: ScreenLayout = { feed: 'today', profile: 'today', chatList: 'today' };
 export function layoutFor(d: DesignName | null | undefined): ScreenLayout {
+  if (isEleven(d)) return { feed: 'eleven', profile: 'eleven', chatList: 'eleven' };
   if (d === 'stage') return { feed: 'stage', profile: 'cover', chatList: 'large' };
   if (d === 'tiles') return { feed: 'tile', profile: 'tiles', chatList: 'tiles' };
   if (d === 'aura') return { feed: 'glass', profile: 'glass', chatList: 'glass' };
@@ -73,6 +80,7 @@ export function layoutFor(d: DesignName | null | undefined): ScreenLayout {
  *  Stage: a tall cover with the name on it, beside the avatar; Tiles: each number is its own tile; Aura: a centred glass sheet. */
 export type ProfileLook = { cover: ViewStyle; nameOnCover: boolean; statTiles: boolean; sheet: ViewStyle | null; center: boolean };
 export function profileLook(d: DesignName | null | undefined, dark: boolean): ProfileLook | null {
+  if (isEleven(d)) return ELEVEN[d].profile(dark);
   const p = layoutFor(d).profile;
   if (p === 'cover') return { cover: { height: 300, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }, nameOnCover: true, statTiles: false, sheet: null, center: false };
   if (p === 'tiles') return { cover: { height: 170, marginHorizontal: 12, borderRadius: 22 }, nameOnCover: false, statTiles: true, sheet: null, center: false };
@@ -87,9 +95,13 @@ export const settingsTiles = (d: DesignName | null | undefined): boolean => d ==
  *  Stage: large rows; Tiles: two columns, the time and unread count in the tile's corner; Aura: glass rows. */
 export type ChatRowLook = { list: ViewStyle | undefined; cell: ViewStyle | undefined; card: ViewStyle; side: ViewStyle | undefined; avatar: number; lines: number };
 export function chatRowLook(d: DesignName | null | undefined, dark: boolean): ChatRowLook | null {
+  if (isEleven(d)) return ELEVEN[d].chatRow(dark);
   const l = layoutFor(d).chatList;
   if (l === 'large') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 16 }, side: undefined, avatar: 66, lines: 2 };
   if (l === 'tiles') return { list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }, cell: { width: '48.5%' }, card: { ...cardLook(d, dark), flexDirection: 'column', alignItems: 'stretch', padding: 14, minHeight: 148 }, side: { position: 'absolute', top: 14, right: 14 }, avatar: 56, lines: 2 };
   if (l === 'glass') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 13 }, side: undefined, avatar: 54, lines: 1 };
   return null;
 }
+
+/** Room a bar at the side of the screen needs: Tiles on the right, Night Raga on the left. */
+export const sideRoom = (d: DesignName | null | undefined): { left: number; right: number } => ({ left: d === 'raga' ? 58 : 0, right: d === 'tiles' ? 64 : 0 });

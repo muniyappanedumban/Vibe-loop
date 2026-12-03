@@ -12,7 +12,7 @@ import { C, S, T, VIVID } from '../theme/tokens';
 import { Avatar, StatStrip, Tag } from './UI';
 import { useSession } from '../lib/api';
 import { lexText } from '../lib/lexicon';
-import { design } from '../theme/designs';
+import { design, partOf } from '../theme/designs';
 import { isDark } from '../theme/appearance';
 import { profileLook, avatarLook } from '../theme/designLook';
 
@@ -31,7 +31,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { u
   const video = abs(user.profileVideo); const cover = abs(user.cover);
   const m = user.mutuals; const names = m?.sample.map(x => x.name.split(' ')[0]) ?? [];
   const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
-  const look = profileLook(design(), isDark()); const mid = look?.center ? { textAlign: 'center' as const } : null;   // R110: no design = today's header
+  const look = profileLook(partOf('profile'), isDark()); const mid = look?.center ? { textAlign: 'center' as const } : null;   // R110: no design = today's header
   const stats = [{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }];
   return (
     <View>

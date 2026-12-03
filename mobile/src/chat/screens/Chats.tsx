@@ -5,7 +5,7 @@ import { same, scope } from '../../lib/accountScope';
 import { AddToPlans, EventPick } from '../EventShare';
 import { Seals } from '../../components/Seals';
 import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
-import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
+import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design, partOf } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
 import { PlannedStrip } from '../PlannedStrip';
 import { useScreenGuard } from '../../lib/useScreenGuard';
 import { gamesOn } from '../../lib/games';
@@ -119,7 +119,7 @@ export function ChatList({ navigation }: any) {
   const smart = smartOn(useConfig(c => c.cfg.features) as any, prefs.smartFolders);   // audit-A H11 (OFF by default)
   const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f) || (f === 'groups' && c.group)))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
-  const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(design(), isDark('chat'));   // R110: how rows are drawn; the list above decides which
+  const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(partOf('chats'), isDark('chat'));   // R110: how rows are drawn; the list above decides which
   return (
     <View style={{ flex: 1 }}>
       <CScreen onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
@@ -178,7 +178,7 @@ export function ChatList({ navigation }: any) {
 }
 function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void; marked?: boolean; onLong?: () => void }) {
   const moUnread = useMotion('hush.unread_badge'); const moPin = useMotion('hush.pin_chat'); const moMute = useMotion('hush.mute');
-  const other = c.members[0]; const look = chatRowLook(design(), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const av = look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
+  const other = c.members[0]; const look = chatRowLook(partOf('chats'), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const av = look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
   return (
     <CCard onPress={onPress} onLongPress={onLong} hint={onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: 10, flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: av, height: av, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={av} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}

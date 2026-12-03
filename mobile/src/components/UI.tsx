@@ -1,6 +1,6 @@
 import { remarkFor } from '../lib/remarks';
-import { cardLook, ambientFor, headerLook, avatarLook } from '../theme/designLook';
-import { design } from '../theme/designs';
+import { cardLook, ambientFor, headerLook, avatarLook, sideRoom } from '../theme/designLook';
+import { design, partOf } from '../theme/designs';
 import { isDark } from '../theme/appearance';
 import { t as $t } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop } from './ScrollHost';
@@ -40,8 +40,8 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
     if (onEndReached && contentOffset.y + layoutMeasurement.height > contentSize.height - layoutMeasurement.height * 1.5 && Date.now() - lastEnd.current > 800) { lastEnd.current = Date.now(); onEndReached(); }
   } : undefined;
   const sh = useScrollHost(extra);
-  const dsg = design(); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, dsg === 'tiles' && inTabs && { paddingRight: (pad ? S.lg + 4 : 0) + 64 }, style]}>{children}</View>;
+  const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)

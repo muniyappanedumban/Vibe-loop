@@ -3,11 +3,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ModTheme, Theme } from './applyTheme';
 
-export type DesignName = 'stage' | 'tiles' | 'aura' | 'saffron' | 'clean' | 'midnight';   // owner 2 Dec: four designs = today's look ('current') + these three
-export const DESIGN_NAMES: readonly DesignName[] = ['stage', 'tiles', 'aura', 'saffron', 'clean', 'midnight'];
-export type Designs = { default: DesignName | 'current'; userChoice: boolean; looks: Partial<Record<DesignName, { social: ModTheme; chat: ModTheme }>> };
+import { ELEVEN_NAMES, isEleven, type Eleven, type Part } from './eleven';
+export type SixName = 'stage' | 'tiles' | 'aura' | 'saffron' | 'clean' | 'midnight';
+export type DesignName = SixName | Eleven;   // owner 2 Dec: four designs = today's look ('current') + these three
+export const DESIGN_NAMES: readonly DesignName[] = ['stage', 'tiles', 'aura', 'saffron', 'clean', 'midnight', ...ELEVEN_NAMES];
+export type Designs = { default: DesignName | 'current'; userChoice: boolean; looks: Partial<Record<DesignName, { social: ModTheme; chat: ModTheme; parts?: Partial<Record<Part, string>> }>> };
 const KEY = 'vl.design';
-let choice: DesignName | 'current' | null = null; let current: DesignName | null = null;
+let choice: DesignName | 'current' | null = null; let current: DesignName | null = null; let parts: Partial<Record<Part, string>> = {};
 
 const on = (d: Designs | null | undefined): DesignName[] => DESIGN_NAMES.filter(n => !!d?.looks?.[n]?.social && !!d.looks[n]!.chat);
 /** The design to use: the person's, if the admin lets them choose and it is on; otherwise the admin's; otherwise none. Pure. */
@@ -21,9 +23,12 @@ export function pickDesign(d: Designs | null | undefined, mine: string | null): 
 /** The theme with the design's look in place of the presets'. Remembers which one, for screens that lay out differently. */
 export function dressed<T extends Theme | null>(t: T): T {
   current = pickDesign(t?.designs, choice); const look = current ? t!.designs!.looks[current] : null;
+  parts = look?.parts ?? {};
   return look ? { ...t!, social: look.social, chat: look.chat } as T : t;
 }
 export const design = () => current;
+/** Which design draws one part of the screen. Staff can give a design another one's bar, feed, profile or chat list. */
+export const partOf = (k: Part): DesignName | null => (isEleven(current) && isEleven(parts[k]) ? parts[k] as Eleven : current);
 export async function loadDesign() { try { const v = await AsyncStorage.getItem(KEY); choice = v === 'current' || DESIGN_NAMES.includes(v as DesignName) ? v as DesignName | 'current' : null; } catch {} return choice; }
 export async function setDesign(n: DesignName | 'current', restart = true) { if (n === (current ?? 'current')) return; await AsyncStorage.setItem(KEY, n); choice = n; if (restart) reload(); }
 function reload() {

@@ -4,7 +4,8 @@ import { useScrollHost, ScrollHostCtx, BackToTop } from '../components/ScrollHos
 import { useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { design } from '../theme/designs';
+import { design, partOf } from '../theme/designs';
+import { sideRoom } from '../theme/designLook';
 import React from 'react';
 import { HOLDS } from '../lib/holds';
 import { PressScale } from '../lib/motion';
@@ -27,11 +28,12 @@ export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 
 /** R110 Tiles: room for its side bar, only on screens that have the bar. */
 export const useSideRoom = () => (React.useContext(BottomTabBarHeightContext) !== undefined && design() === 'tiles' ? 64 : 0);
+const useLeftRoom = () => (React.useContext(BottomTabBarHeightContext) !== undefined ? sideRoom(partOf('bar')).left : 0);
 export function CScreen({ children, scroll = true, bottom = 120, onRefresh }: { children: React.ReactNode; scroll?: boolean; bottom?: number; onRefresh?: () => Promise<any> | void }) {
   const ins = useSafeAreaInsets(); const sh = useScrollHost(); const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
   const pull = onRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await onRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
-  const side = useSideRoom();
-  const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingLeft: 18, paddingRight: 18 + side, paddingBottom: bottom }}>{children}</View>;
+  const side = useSideRoom(); const left = useLeftRoom();
+  const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingLeft: 18 + left, paddingRight: 18 + side, paddingBottom: bottom }}>{children}</View>;
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : undefined} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.chat.ui.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }

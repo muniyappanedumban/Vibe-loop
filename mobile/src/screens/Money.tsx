@@ -1,4 +1,5 @@
-import { design } from '../theme/designs';
+import { design, partOf } from '../theme/designs';
+import { sideRoom } from '../theme/designLook';
 import { ShareProfileCard } from '../components/ShareProfileCard';
 import { t as $t } from '../lib/config';
 import { lensOf } from '../lib/config';
@@ -51,7 +52,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
 // EM-04 variants.profile: grid (3 across, default) · cover (2 across, bigger) · list (one per row)
 const PROFILE_W = (() => { try { const v = require('../theme/applyTheme').TOKENS.social?.variants?.profile; return v === 'list' ? '100%' : v === 'cover' ? '49%' : '32%'; } catch { return '32%'; } })() as any;
 export function Profile({ navigation }: any) {
-  const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0); const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
+  const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0) - sideRoom(partOf('bar')).left; const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
   const narrowMe = room < 400;  // vlq #374: keep 'New Drop' on one line on small phones
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
   const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings();

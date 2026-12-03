@@ -5,7 +5,8 @@ import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, PRISM, R, T, VIVID, S, ICON } from './tokens';
 import { CC, AQUA, BUBBLE_THEMES } from '../chat/theme';
-import { dressed, type Designs } from './designs';
+import { design, dressed, type Designs } from './designs';
+import { ELEVEN, isEleven } from './eleven';
 
 /** EM-04 design tokens (vibeloop3 #360). All optional: an absent token keeps the built-in value. Validated (incl. WCAG
  *  contrast) on the server; the app re-checks shapes and ignores anything unexpected. */
@@ -42,6 +43,8 @@ export function applyTheme(t: Theme | null) {
     NAV.chat = c.navStyle === 'pill' ? 'pill' : 'dock';
   }
   if (c) applyTokens(c, 'chat');
+  const dn = design(), font = isEleven(dn) ? ELEVEN[dn].font?.[Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web'] : undefined;
+  if (font) for (const k of ['h1', 'h2', 'h3'] as const) (T[k] as any).fontFamily = font;   // headings only: reading text keeps the phone's own font (every Indian script is in it)
 }
 const num = (v: any, lo: number, hi: number) => (typeof v === 'number' && v >= lo && v <= hi ? v : undefined);
 function applyTokens(t: Tokens, mod: 'social' | 'chat') {

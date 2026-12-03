@@ -10,6 +10,8 @@ import { C, PRISM } from '../theme/tokens';
 import { isDark } from '../theme/appearance';
 import type { DesignName } from '../theme/designs';
 import { t as $t } from '../lib/config';
+import { ElevenBar, type BarPal } from './ElevenBar';
+import { isEleven } from '../theme/eleven';
 
 export type TabItem = { key: string; name: string; label: string; icon: IconName; focused: boolean; onPress: () => void;
   /** Hush passes its own icon set and unread badge; Glow leaves both out. */ iconEl?: (color: string, size: number) => React.ReactNode; badge?: number };
@@ -17,7 +19,9 @@ export type TabItem = { key: string; name: string; label: string; icon: IconName
 const ico = (it: TabItem, color: string, stroke: number) => <View>{it.iconEl ? it.iconEl(color, 21) : <Icon name={it.icon} size={21} color={color} duo={false} stroke={stroke} />}{it.badge ? <View style={{ position: 'absolute', top: -5, right: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#E5484D', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}</View>;
 export { barFor } from '../theme/designLook';
 
-export function DesignTabBar({ kind, items, accent }: { kind: import('../theme/designLook').BarKind; items: TabItem[]; /** Hush: its own brand colour */ accent?: string }) {
+export function DesignTabBar(p: DesignBar) { return isEleven(p.kind) ? <ElevenBar kind={p.kind} items={p.items} pal={p.pal} /> : <SixBar {...p} />; }
+type DesignBar = { kind: import('../theme/designLook').BarKind; items: TabItem[]; /** Hush: its own brand colour */ accent?: string; /** Hush: its own colours for the eleven designs' bars */ pal?: BarPal };
+function SixBar({ kind, items, accent }: DesignBar) {
   const ins = useSafeAreaInsets(); const dark = isDark();
   const orb = (it: TabItem, size: number) => (
     <Pressable key={it.key} onPress={it.onPress} accessibilityRole="button" accessibilityLabel={$t("app.navigation.DesignTabBar.create", "Create")} style={{ marginTop: kind === 'aura' ? -size / 2 : 0 }}>
