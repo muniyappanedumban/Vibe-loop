@@ -1,7 +1,7 @@
 """V4: staff give a VibeMoji its own picture. features.vibemojiPictures, OFF.
 
   GET /admin/vibemoji/pictures → {id: url}      PUT /admin/vibemoji/pictures/{id} {mediaUrl | null, reason}      null = the drawn one again
-  GET /app-config → vibemojiPictures: {id: url}      empty while OFF
+  GET /app-config → vibemojiPictures: {id: url}      empty while OFF;  vibemojiHidden: [id], not offered in the pickers
 The number stays the same (1 to 1000), so reactions already given, and an app that doesn't know the pictures, keep working."""
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
@@ -16,6 +16,13 @@ MAX_BYTES, MAX_PICTURES = 300_000, 200      # every app loads the list, and show
 
 def pictures(db: Session) -> dict[str, str]:
     r = db.get(M.KV, KEY); return dict(r.value or {}) if r else {}
+
+HIDDEN = "vibemoji_hidden"
+def hidden(db: Session) -> list[int]:
+    """The ones staff took out of the pickers (admin, VibeMoji Vault: KV emoji/<id> {enabled: false}). What was already sent or chosen still shows."""
+    from sqlalchemy import select
+    from .cache import cache
+    return cache.get_or_set(HIDDEN, 30, lambda: sorted(int(k) for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == "emoji")) if k.isdecimal() and 1 <= int(k) <= 1000 and isinstance(v, dict) and v.get("enabled") is False))
 
 class PictureIn(BaseModel): mediaUrl: str | None = Field(default=None, max_length=200); reason: str = Field(min_length=3, max_length=300)
 

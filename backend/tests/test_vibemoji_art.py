@@ -20,3 +20,11 @@ def test_a_picture_is_set_shown_and_taken_back(client, admin, riya):
     assert client.put("/admin/config/base", headers=admin, json=on).status_code == 200 and seen() == {"7": ok}
     with SessionLocal() as db: assert db.get(M.MediaFile, "vmart1").public is True
     assert put(7, None).json() == {} == seen()
+
+def test_taken_out_of_the_pickers(client, admin, riya):
+    put = lambda i, on, h=admin: client.put(f"/admin/kv/emoji/{i}", headers=h, json={"enabled": on, "name": "x"}).status_code  # noqa: E731
+    seen = lambda: client.get("/app-config").json()["vibemojiHidden"]  # noqa: E731
+    was = seen(); assert put(12, False, riya) == 403 and 12 not in was and put(12, False) == 200 and put(13, True) == 200
+    assert seen() == sorted([*was, 12]); assert put("junk", False) == 200 and put(1001, False) == 200 and seen() == sorted([*was, 12])
+    assert put(12, True) == 200 and seen() == was
+    with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == "emoji", M.KV.key.in_(["12", "13", "junk", "1001"])).delete(); db.commit()
