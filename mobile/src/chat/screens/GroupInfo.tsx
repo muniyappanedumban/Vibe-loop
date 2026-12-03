@@ -203,7 +203,7 @@ function GroupReports({ id, count }: { id: string; count: number }) {
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]} accessibilityRole="header">{$t("app.chat.screens.GroupInfo.reported_messages", "Reported messages")}</Text>
       {err ? <Text style={ct.small} accessibilityRole="alert">{err}</Text> : null}
-      {!rows ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.loading", "Loading…")}</Text> : !rows.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.nothing_to_review", "Nothing to review.")}</Text> : rows.map(r => (
+      {!rows ? (err ? <CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /> : <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.loading", "Loading…")}</Text>) : !rows.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.nothing_to_review", "Nothing to review.")}</Text> : rows.map(r => (
         <View key={r.id} style={{ paddingVertical: 6 }}>
           <Text style={ct.small}>{r.reason.replace('_', ' ')}{r.count > 1 ? ` · ${r.count} reports` : ''}</Text>
           <Text numberOfLines={3}>{r.message?.deleted ? 'Already removed' : r.message?.text ?? 'Message no longer available'}</Text>

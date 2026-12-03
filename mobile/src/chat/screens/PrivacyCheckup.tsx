@@ -53,7 +53,7 @@ export function PrivacyCheckup({ navigation }: any) {
         </CCard>))}
     </CScreen>{toast}</View>
   );
-  if (err) return <CScreen><CHeader title={$t("app.chat.screens.PrivacyCheckup.privacy_checkup", "Privacy checkup")} /><Text style={ct.small}>{err}</Text></CScreen>;
+  if (err) return <CScreen><CHeader title={$t("app.chat.screens.PrivacyCheckup.privacy_checkup", "Privacy checkup")} /><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></CScreen>;
   if (!s) return <CScreen><CHeader title={$t("app.chat.screens.PrivacyCheckup.privacy_checkup", "Privacy checkup")} /><Text style={ct.small}>{$t("app.chat.screens.PrivacyCheckup.loading", "Loading…")}</Text></CScreen>;
   return (
     <View style={{ flex: 1 }}><CScreen>

@@ -84,8 +84,8 @@ export function ContentHub({ navigation, route }: any) {
 export function PageView({ navigation, route }: any) {
   const moFaq = useMotion('both.faq_expand');
   const slug = route?.params?.slug; const [p, setP] = useState<Page | null>(null); const [open, setOpen] = useState<number | null>(0); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => setErr(e.message)); }, [slug]);
-  if (err) return <Screen><Header title={$t("app.screens.Hub.page", "Page")} /><NotReady always feature="This page" why={err} /></Screen>;
+  const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
+  if (err) return <Screen><Header title={$t("app.screens.Hub.page", "Page")} />{missing ? <NotReady always feature="This page" why={err} /> : <LoadState err={err} onRetry={load} />}</Screen>;
   if (!p) return <Screen><Header title={$t("app.screens.Hub.loading", "Loading…")} /></Screen>;
   return (
     <Screen>
@@ -168,7 +168,9 @@ function CreatorProfileShown({ navigation, route }: any) {
   useEffect(() => { if (online() && f.vouches !== false) load(); }, [id]);
   // Signed in: profile header, follow state and the full Drops grid come from /users/{id}/posts.
   const [srv, setSrv] = useState<{ user: any; items: any[]; locked: boolean } | null>(null);
-  useEffect(() => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(setSrv).catch((e: any) => show(e?.message || 'Could not load Drops', 'err')); }, [id, so.following.length, (so.requested ?? []).length]);
+  const [srvErr, setSrvErr] = useState<string | null>(null);   // a profile that didn't load says so, instead of looking like an empty one
+  const loadSrv = () => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(r => { setSrv(r); setSrvErr(null); }).catch((e: any) => setSrvErr(e?.message || 'Could not load Drops')); };
+  useEffect(loadSrv, [id, so.following.length, (so.requested ?? []).length]);
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
   const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(posts, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
   const c = (srv?.user ?? c0) as typeof c0;
@@ -225,6 +227,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         </Pressable>)}
       </ScrollView> : null}
       <CollapsibleSection screen="CreatorProfile" id="drops" index={0} title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
+        {!srv && online() ? <LoadState loading={!srvErr} err={srvErr} onRetry={loadSrv} /> : null}
         {srv?.locked ? <Text style={T.small}>{$t("app.screens.Hub.this_profile_is_private_follow_to_see_th", "This profile is private — follow to see their Drops.")}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </CollapsibleSection>

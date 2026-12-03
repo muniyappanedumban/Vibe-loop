@@ -33,10 +33,11 @@ function ChatGamesListScreen({ navigation, route }: any) {
 export function ChatGameRoom({ route }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const id: string = route?.params?.id ?? ''; const me = useSession(s => s.activeId); const { toast, show } = useCToast();
   const [g, setG] = useState<ChatGame | null>(null); const [word, setWord] = useState(''); const [guess, setGuess] = useState('');
-  const load = () => call<ChatGame>('GET', `/games/${id}`).then(setG).catch(e => show(e?.message ?? 'Could not load', true));
+  const [no, setNo] = useState<string | null>(null);
+  const load = () => { setNo(null); return call<ChatGame>('GET', `/games/${id}`).then(setG).catch(e => { setNo(e?.message ?? 'Could not load'); show(e?.message ?? 'Could not load', true); }); };
   useEffect(() => { if (on && id) { load(); const off = onEvent('game.updated', ev => { if (ev?.gameId === id) load(); }); return () => { off(); }; } }, [on, id]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
-  if (!g) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.loading", "Loading…")}</Text></CScreen>;
+  if (!g) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} />{no ? <><Text style={ct.small} accessibilityRole="alert">{no}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></> : <Text style={ct.small}>{$t("app.chat.screens.ChatGames.loading", "Loading…")}</Text>}</CScreen>;
   const move = (m: unknown) => { if (!validMove(g, m)) return; call<ChatGame>('POST', `/games/${g.id}/move`, { version: g.version, move: m }).then(setG)
     .catch(e => { if (e?.status === 409) { show(e?.message || STALE); load(); }   /* the server's own words: stale, not your turn, square taken, game over */ else show(e?.message ?? 'Not played', true); }); };
   const join = () => call<ChatGame>('POST', `/games/${g.id}/join`).then(setG).catch(e => show(e?.message ?? 'Could not join', true));

@@ -54,7 +54,7 @@ export function BrandEnquiries() {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.BrandEnquiry.brand_enquiries", "Brand enquiries")} sub={$t("app.screens.BrandEnquiry.work_with_me_requests_kept_out_of_your_d", "Work-with-me requests, kept out of your DMs")} />
       <Card style={{ marginBottom: 10 }}>
-        {on === null ? <Text style={T.small}>Loading…</Text> : <>
+        {on === null ? <Text style={T.small}>{err ? 'Not loaded' : 'Loading…'}</Text> : <>
         <Toggle label={$t("app.screens.BrandEnquiry.show_work_with_me_on_my_profile", "Show “Work with me” on my profile")} value={on} onChange={v => save(v)} />
         <Field label={$t("app.screens.BrandEnquiry.note_for_brands_optional", "Note for brands (optional)")} value={note} onChangeText={setNote} onEndEditing={() => on && save(true, note)} maxLength={300} /></>}
       </Card>

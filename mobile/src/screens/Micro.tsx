@@ -25,6 +25,7 @@ import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { call, online } from '../lib/api';
+import { arrived, retryId } from '../lib/retryId';
 import { pictureLabel } from '../lib/pictureLabel';
 import { creator, useSocial } from '../store/useSocial';
 import { ago } from '../lib/util';
@@ -63,13 +64,15 @@ export function Comments({ route }: any) {
       setBusyPhoto(true); const up = await uploadMedia(a.uri, a.mime, a.name); await sendRich({ mediaUrl: up.url });
     } catch (e: any) { show(e.message, 'err'); } finally { setBusyPhoto(false); }
   };
+  const sending = React.useRef(false);      // a second tap on a slow connection
   const send = async (text: string) => {
-    if (!text.trim()) return;
+    if (!text.trim() || sending.current) return;
+    const what = `${pid}:${replyTo?.id ?? ''}:${text}`; sending.current = true;
     try {
       if (editing) await call('PATCH', `/comments/${editing.id}`, { text });
-      else await kindly(call)('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text, replyTo: replyTo?.id });
-      reset(); load();
-    } catch (e: any) { show(e.message, 'err'); }
+      else { await kindly(call)('POST', `/posts/${pid}/comments`, { id: retryId(what), text, replyTo: replyTo?.id }); arrived(what); }
+      reset(); load().catch(() => {});
+    } catch (e: any) { show(e.message, 'err'); } finally { sending.current = false; }
   };
   const act = (fn: () => Promise<any>) => fn().then(() => load()).catch(e => show(e.message, 'err'));
   const roots = items.filter(c => !c.replyTo || !items.some(x => x.id === c.replyTo));

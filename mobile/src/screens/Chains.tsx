@@ -8,7 +8,7 @@ import { withParams } from '../components/RouteGuard';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, S, T, R } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
@@ -124,10 +124,10 @@ const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser
 // ---------- Personas: one account, three faces ----------
 export function Personas({ navigation }: any) {
   const on = useFeature('personas'); const [d, setD] = useState<any>(null); const { toast, show } = useToast();
-  const [closeOn, setCloseOn] = useState(false); const [workOn, setWorkOn] = useState(false);
-  useEffect(() => { if (on && online()) call<any>('GET', '/me/personas').then(r => { setD(r); setCloseOn(!!r.close); setWorkOn(!!r.work); }).catch(e => show(e.message, 'err')); }, [on]);
+  const [no, setNo] = useState<string | null>(null); const [closeOn, setCloseOn] = useState(false); const [workOn, setWorkOn] = useState(false);
+  const load = () => { setNo(null); if (on && online()) call<any>('GET', '/me/personas').then(r => { setD(r); setCloseOn(!!r.close); setWorkOn(!!r.work); }).catch(e => setNo(e?.message || 'Could not load')); }; useEffect(load, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{$t("app.screens.Chains.personas_are_switched_off", "Personas are switched off.")}</Text></Screen>;
-  if (!d) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{online() ? 'Loading…' : 'Go online to edit your Personas.'}</Text></Screen>;
+  if (!d) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} />{no ? <LoadState err={no} onRetry={load} /> : <Text style={T.small}>{online() ? 'Loading…' : 'Go online to edit your Personas.'}</Text>}</Screen>;
   const face = (k: 'close' | 'work') => d[k] ?? { name: '', bio: '' };
   const set = (k: 'close' | 'work', patch: any) => setD({ ...d, [k]: { ...face(k), ...patch } });
   const save = () => call<any>('PUT', '/me/personas', { close: closeOn && face('close').name.trim() ? face('close') : null, work: workOn && face('work').name.trim() ? face('work') : null, workIds: d.workIds })

@@ -40,7 +40,7 @@ export function Wellbeing() {
     try { prefs.setData(await call('PUT', '/me/wellbeing', patch)); st.reload(); show('Saved'); } catch (e: any) { show(e.message, 'err'); }
   };
   const p = prefs.data; const s = st.data;
-  if (prefs.err) return <Screen><Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} /><Empty text={prefs.err} /></Screen>;
+  if (prefs.err || (st.err && !s)) return <Screen><Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} /><LoadState err={prefs.err || st.err} onRetry={() => { prefs.reload(); st.reload(); }} /></Screen>;
   if (!p || !s) return <Screen><Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} /><Empty text="Loading…" /></Screen>;
   const max = Math.max(1, ...s.days.map((d: any) => d.minutes), p.dailyLimitMin || 0);
   return (
