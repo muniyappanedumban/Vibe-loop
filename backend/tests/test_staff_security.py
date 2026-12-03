@@ -122,11 +122,33 @@ def test_a_zone_limit_covers_records_and_people_named_in_the_body(client, admin)
             o = M.Order(user_id=who, kind="tip", ref_id="z", amount=100, currency="INR", provider="razorpay"); t = M.Ticket(code=f"Z{who[-8:]}"[:12], reporter_id=who, category="other")
             ap = M.Appeal(user_id=who, kind="ban"); pr = M.PrivacyRequest(user_id=who, kind="access"); po = M.Payout(creator_id=who, amount=1, token_id="z")
             db.add_all([o, t, ap, pr, po]); db.flush()
-            made[who] = [f"/admin/money/orders/{o.id}/recheck", f"/admin/support/tickets/{t.id}/reply", f"/admin/appeals/{ap.id}/decide", f"/admin/privacy/{pr.id}/nothing", f"/admin/payouts/{po.id}/send", f"/admin/kyc/{who}"]
+            made[who] = [f"/admin/earn/creators/{who}", f"/admin/money/orders/{o.id}/recheck", f"/admin/support/tickets/{t.id}/reply", f"/admin/appeals/{ap.id}/decide", f"/admin/privacy/{pr.id}/nothing", f"/admin/payouts/{po.id}/send", f"/admin/kyc/{who}"]
         db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
     said = lambda path, body: str(client.post(path, headers=h, json=body).json().get("detail"))  # noqa: E731
     for path in made[far]: assert "this person's state" in said(path, {}), path
     for path in made[near]: assert "this person's state" not in said(path, {}), path
-    orders = {w: p[0].split("/")[4] for w, p in made.items()}
+    orders = {w: p[1].split("/")[4] for w, p in made.items()}
     assert "this person's state" in said("/admin/money/refunds", {"orderId": orders[far]}) and "this person's state" not in said("/admin/money/refunds", {"orderId": orders[near]})
+    read = lambda path: str(client.get(path, headers=h).json().get("detail"))  # noqa: E731
+    with SessionLocal() as db: db.merge(M.KV(ns="disputes", key="z_far", value={"orderId": orders[far]})); db.commit()
+    for path in (f"/admin/case-files/person/{far}/x.jpg", f"/admin/ledger/creators/{far}", "/admin/money/disputes/z_far"): assert "this person's state" in read(path), path
+    with SessionLocal() as db: t = M.Ticket(code="ZSUSPEND", reporter_id=near, category="other", target_type="user", target_id=far); db.add(t); db.commit(); tid = t.id
+    say = lambda body: str(client.patch(f"/admin/speakup/{tid}", headers=h, json=body).json().get("detail"))  # noqa: E731
+    assert "this person's state" in say({"action": "suspend_user"}) and "this person's state" not in say({"status": "reviewing"})
     with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()
+
+
+def test_every_admin_route_with_an_id_is_decided():
+    """A new admin route that names a record: put it in RECORDS (staff_security.py), or here if it has no person of its own.
+    The frozen ones are content, settings and businesses' campaigns: staff limited to one state still see those."""
+    import pathlib
+    from app.main import app
+    from app.staff_security import RECORDS
+    def walk(rs):
+        for r in rs:
+            if hasattr(r, "path"): yield r.path
+            elif (inner := getattr(r, "original_router", None) or getattr(r, "router", None)) is not None: yield from walk(inner.routes)
+    seen = {p for p in walk(app.routes) if p.startswith("/admin/") and "{" in p and "{uid}" not in p and not p.startswith(("/admin/money/refunds/", "/admin/money/disputes/"))
+            and not any(p.startswith(a) and "{%s}" % n in p for a, n, _ in RECORDS)}
+    frozen = set(pathlib.Path(__file__).with_name("staff_routes_without_a_person.txt").read_text().split())
+    assert seen - frozen == set() and frozen - seen == set(), (sorted(seen - frozen), sorted(frozen - seen))

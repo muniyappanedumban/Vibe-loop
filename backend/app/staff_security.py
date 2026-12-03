@@ -79,6 +79,11 @@ def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
 
 # A record in the path -> whose it is. Order matters: the first that fits.
 RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
+           ("/admin/case-files/person/", "cid", lambda: (M.User, "id")), ("/admin/case-files/ticket/", "cid", lambda: (M.Ticket, "reporter_id")),
+           ("/admin/case-files/org/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
+           ("/admin/advertisers/", "aid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")), ("/admin/orgs/", "oid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
+           ("/admin/ledger/creators/", "cid", lambda: (M.User, "id")), ("/admin/earn/creators/", "cid", lambda: (M.User, "id")), ("/admin/books/statements/", "cid", lambda: (M.User, "id")),
+           ("/admin/onetap/orders/", "oid", lambda: (__import__("app.models_onetap", fromlist=["OneTapOrder"]).OneTapOrder, "user_id")), ("/admin/subscriptions/", "sid", lambda: (M.Subscription, "user_id")),
            ("/admin/support/tickets/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/speakup/", "tid", lambda: (M.Ticket, "reporter_id")),
            ("/admin/money/refund-requests/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/money/orders/", "oid", lambda: (M.Order, "user_id")),
            ("/admin/appeals/", "aid", lambda: (M.Appeal, "user_id")), ("/admin/privacy/", "rid", lambda: (M.PrivacyRequest, "user_id")))
@@ -98,6 +103,11 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
     if path.startswith("/admin/money/refunds/") and p.get("rid"):
         from .models_recon import Refund
         order = db.scalar(select(Refund.order_id).where(Refund.id == str(p["rid"])))
+    if path.startswith("/admin/money/disputes/") and p.get("did") and (d := db.get(M.KV, ("disputes", str(p["did"])))): order = order or (d.value or {}).get("orderId")
+    if path.startswith("/admin/speakup/") and body.get("action") == "suspend_user" and (t := db.get(M.Ticket, str(p.get("tid") or ""))):
+        from .routes_speakup import target_info
+        out.add((target_info(db, t) or {}).get("userId"))      # the action hits the reported person, not only the reporter
+    if path.startswith("/admin/support/tickets/") and isinstance(body.get("other"), str): out.add(db.scalar(select(M.Ticket.reporter_id).where(M.Ticket.id == body["other"])))
     if isinstance(order, str): out.add(db.scalar(select(M.Order.user_id).where(M.Order.id == order)))
     return out - {None, ""}
 
