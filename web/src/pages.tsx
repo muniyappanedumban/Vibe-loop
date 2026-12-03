@@ -891,7 +891,7 @@ function Refunds({ adv }: { adv: Advertiser }) {
   const topups = (adv.walletHistory ?? []).filter(e => e.kind === 'topup' && e.orderId);
   return (<div data-mscreen="Refunds">
     <h2>Refunds</h2>
-    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); sent(); setOrder(''); setNote(''); q.reload(); }); }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); sent(); setOrder(''); setReason('duplicate_charge'); setNote(''); q.reload(); }); }}>
       {kept}<p className="muted small">Ask for a refund of a wallet top-up. Finance reviews each request (usually within 3 working days); budget already spent on delivered ads can’t be refunded. Requests are accepted for a limited time after payment.</p>
       <div className="grid2">
         <Field label="Top-up"><select value={order} onChange={e => setOrder(e.target.value)} required><option value="">Choose…</option>{topups.map(t => <option key={t.orderId!} value={t.orderId!}>{rupees(t.amount)} · {day(t.at)}</option>)}</select></Field>
