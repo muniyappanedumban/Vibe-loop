@@ -15,7 +15,7 @@ import { mediaUri } from './Studio';
 
 type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };
-type Post = Line & { about: string; quotes: boolean; talks: boolean; options?: string[]; votes?: number[]; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
+type Post = Line & { about: string; quotes: boolean; talks: boolean; options?: string[]; votes?: number[] | null; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
 type Options = { name: string; sides: Side[]; types: Record<string, string>; kinds: Record<string, string>; adult: boolean; photos: boolean; reviewed: boolean; mayPublish: boolean };
 type List = { items: Line[]; next: string | null };
 
@@ -82,7 +82,7 @@ function NewPost({ module, side, o, busy, run, done, close }: { module: string; 
   if (!f.kind) return <Text style={T.small}>{$t(K + 'no_kind', 'Nothing can be posted here right now.')}</Text>;
   const photo = () => run(async () => { const p = await pickMedia('gallery', 'images'); if (p) { const m = await uploadMedia(p.uri, p.mime, p.name); setF(x => ({ ...x, photo: m.url })); } });
   const save = () => run(async () => done(await call<Post>('POST', '/loop-posts', { module, side, type: f.type, kind: f.kind, title: f.title.trim(), about: f.about.trim(), area: f.area.trim(), options: vote ? answers : [], price: sells ? Number(f.price) || 0 : null,
-    photo: side === 'glow' ? f.photo : null, share: side === 'hush' ? f.share.split(/[\s,]+/).filter(Boolean) : [] })), side === 'glow' && o.reviewed ? $t(K + 'sent', 'Sent for approval') : $t(K + 'posted', 'Posted'));
+    photo: side === 'glow' && f.kind !== 'papers' ? f.photo : null, share: side === 'hush' ? f.share.split(/[\s,]+/).filter(Boolean) : [] })), side === 'glow' && o.reviewed ? $t(K + 'sent', 'Sent for approval') : $t(K + 'posted', 'Posted'));
   return <Card>
     <Pick of={o.types} value={f.type} set={set('type')} /><Pick of={o.kinds} value={f.kind} set={set('kind')} />
     <Field label={$t(K + 'title', 'Title')} value={f.title} onChangeText={set('title')} maxLength={80} />
@@ -91,8 +91,8 @@ function NewPost({ module, side, o, busy, run, done, close }: { module: string; 
     <Field label={vote ? $t(K + 'area_opt', 'Area (optional)') : $t(K + 'area', 'Area (not your address)')} value={f.area} onChangeText={set('area')} maxLength={60} />
     {sells ? <Field label={$t(K + 'price', 'Price in rupees')} value={f.price} onChangeText={v => set('price')(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={8} /> : null}
     {side === 'hush' ? <Field label={$t(K + 'share', 'Share with')} value={f.share} onChangeText={set('share')} placeholder="@name, @name" autoCapitalize="none" maxLength={1000} />
-      : o.photos ? <Btn small kind="ghost" icon="camera" title={f.photo ? $t(K + 'photo_change', 'Change photo') : $t(K + 'photo_add', 'Add a photo (optional)')} disabled={busy} onPress={photo} style={{ marginBottom: S.md }} /> : null}
-    {f.photo && side === 'glow' ? <Photo url={f.photo} label={f.title} /> : null}
+      : f.kind === 'papers' ? <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'no_papers', 'Documents can’t have a photo. It would show somebody’s details.')}</Text> : o.photos ? <Btn small kind="ghost" icon="camera" title={f.photo ? $t(K + 'photo_change', 'Change photo') : $t(K + 'photo_add', 'Add a photo (optional)')} disabled={busy} onPress={photo} style={{ marginBottom: S.md }} /> : null}
+    {f.photo && side === 'glow' && f.kind !== 'papers' ? <Photo url={f.photo} label={f.title} /> : null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
       <Btn small title={$t(K + 'post', 'Post')} disabled={busy || f.title.trim().length < 3 || (vote ? answers.length < 2 : f.area.trim().length < 2) || (sells && !Number(f.price)) || (side === 'hush' && !f.share.trim())} onPress={save} />
       <Btn small kind="ghost" title={$t(K + 'close_form', 'Close')} onPress={close} /></View>
@@ -122,8 +122,8 @@ export function LoopPost({ navigation, route }: any) {
     </Card>
     {p.options ? <Card style={{ marginTop: S.md }}>{p.options.map((x, i) => p.votes
       ? <Row key={x} icon={p.my?.text === x ? 'check' : 'chart'} title={x} right={<Text style={T.body}>{p.votes![i]}</Text>} />
-      : <Btn key={x} kind="ghost" title={x} disabled={busy || p.status !== 'open' || p.isOwner} onPress={() => run(() => post('reply', { text: x }))} style={{ marginBottom: 8 }} />)}
-      <Text style={T.small}>{$t(K + 'secret', 'Nobody sees who voted for what.')}</Text></Card> : null}
+      : <Btn key={x} kind="ghost" title={x} disabled={busy || p.status !== 'open' || p.isOwner || !!replied} onPress={() => run(() => post('reply', { text: x }))} style={{ marginBottom: 8 }} />)}
+      <Text style={T.small}>{$t(K + 'secret', 'Nobody sees who voted for what.')}{p.votes === null ? ` ${$t(K + 'few', 'Results appear after 3 votes.')}` : ''}</Text></Card> : null}
     {!p.isOwner && !replied && !p.options && p.status === 'open' ? <Card style={{ marginTop: S.md }}>
       <Field label={$t(K + 'reply', 'Your reply')} value={text} onChangeText={setText} maxLength={300} multiline />
       {p.quotes ? <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'pros', 'Only verified professionals and organisations can answer.')}</Text> : null}

@@ -112,6 +112,10 @@ def hosted(db: Session, u: M.User, sid: str, gate: bool = True) -> LoopSession:
     if s.host_id != u.id: raise HTTPException(403, "Only the host can do this")
     return s
 
+def blocked_here(db: Session, uid: str, ps: list) -> bool:
+    """Whether somebody this person blocked comes too. Only who blocked hears it."""
+    return bool(db.scalar(select(M.Edge.target).where(M.Edge.kind == "block", M.Edge.user_id == uid, M.Edge.target.in_([p.user_id for p in ps if p.status == "accepted"])).limit(1)))
+
 def goods(db: Session, host: str, me: M.User) -> list[dict]:
     """What the seller really has in the store now, with the stock of that record (None: not counted). Buying is the product page's."""
     from .realtime import feature
@@ -130,6 +134,7 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
     if inside:
         listed = [p for p in ps if p.status == "accepted" or (host and p.status in ("asked", "invited"))]
         gone = hidden(db, me, [p.user_id for p in listed])
+        if s.how == "in_person" and s.status in ("open", "live") and blocked_here(db, me.id, ps): out["blockedComing"] = True
         out |= {"place": s.place, "convId": s.conv_id,
                 "people": [{"user": user_json(db.get(M.User, p.user_id)), "status": p.status, "attended": p.attended, **({"note": p.note} if host else {})} for p in listed if p.user_id not in gone]}
         if full: out["items"] = [{"id": i.id, "text": i.text, "done": i.done, "who": i.user_id if i.user_id not in gone else None, "mine": i.user_id == me.id}
@@ -140,13 +145,13 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
         out["feedback"] = {"average": round(sum(p.rating for p in rated) / len(rated), 1), "count": len(rated), "texts": [p.feedback for p in rated if p.feedback and p.user_id not in gone]}
     return out
 
-def tell(db: Session, s: LoopSession, uid: str, title: str, body: str = ""):
-    """In the app, live, and as a push. Never across a block; what the clock does is checked the same way."""
+def tell(db: Session, s: LoopSession, uid: str, title: str, body: str = "", by: str | None = None):
+    """In the app, live, and as a push (without the words: a locked screen shows those). Never across a block, also not to the host (by: who this is about)."""
     u = db.get(M.User, uid)
-    if not u or (uid != s.host_id and hidden(db, u, [s.host_id])): return
+    if not u or hidden(db, u, [i for i in (s.host_id, by) if i]): return
     p = {"id": s.id}
     db.add(M.Notice(user_id=uid, kind="addon", title=title[:200], body=(body or s.title)[:500], route="LoopSession", params=p))
-    db.info.setdefault("ls_out", []).append((uid, title, body or s.title, p, s.status, "LoopSession", s.module))
+    db.info.setdefault("ls_out", []).append((uid, title, "", p, s.status, "LoopSession", s.module))
 
 def done(db: Session):
     """Commit first, then what others hear: nobody is told about something that was rolled back."""
@@ -155,7 +160,7 @@ def done(db: Session):
     from .realtime import publish
     for uid, title, body, p, status, route, module in out:      # also loop_posts.py
         publish([uid], {"type": "loop.session" if route == "LoopSession" else "loop.post", "id": p["id"], "status": status})
-        queue(uid, "addon", title, body, {"route": route, "params": p, "feature": module})
+        queue(uid, "addon", title, "Open to see it", {"route": route, "params": p, "feature": module})
 
 def chat_members(db: Session, s: LoopSession):
     """The group chat holds the host and whoever is accepted now. Who left the chat itself is not put back; who left the session and is accepted again is."""
@@ -165,8 +170,9 @@ def chat_members(db: Session, s: LoopSession):
     ps = {p.user_id: p.status for p in people(db, s.id)}
     members = [m for m in c.members or [] if ps.get(m, "accepted") == "accepted"]; out = {i for i, x in ps.items() if x != "accepted"}
     st = {k: v for k, v in (c.state or {}).items() if k not in out}
+    h = db.get(M.User, s.host_id); gone = hidden(db, h, ps) if h else set(ps)      # blocked since, leaving or suspended: not put in
     for uid, status in ps.items():
-        if status == "accepted" and uid not in members and uid not in st: members.append(uid); st[uid] = {}
+        if status == "accepted" and uid not in gone and uid not in members and uid not in st: members.append(uid); st[uid] = {}
     if members != c.members or st != c.state: c.members, c.state = members, st
 
 def close(db: Session, s: LoopSession, status: str, title: str, who: tuple = ("invited", "asked", "accepted")):
@@ -284,7 +290,7 @@ def ask(sid: str, b: AskIn, u: M.User = Depends(write_limit("post")), db: Sessio
     if p and p.status != "left": raise HTTPException(409, "You already asked" if p.status == "asked" else "You can't ask again")
     if p: p.status, p.note, p.at = "asked", b.note.strip(), M.now_ms()
     else: db.add(LoopSessionPerson(session_id=sid, user_id=u.id, status="asked", note=b.note.strip()))
-    db.flush(); tell(db, s, s.host_id, f"{u.name} wants to join your session"); done(db)
+    db.flush(); tell(db, s, s.host_id, f"{u.name} wants to join your session", by=u.id); done(db)
     return show(db, s, u)
 
 class AnswerIn(BaseModel): accept: bool
@@ -296,7 +302,7 @@ def answer(sid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     if b.accept: adult(u); seat(db, s, u.id)
     p.status = "accepted" if b.accept else "declined"; db.flush()
     if b.accept: chat_members(db, s)
-    tell(db, s, s.host_id, f"{u.name} {'is coming' if b.accept else 'can not come'}"); done(db)
+    tell(db, s, s.host_id, f"{u.name} {'is coming' if b.accept else 'can not come'}", by=u.id); done(db)
     return show(db, s, u) if b.accept else {"id": sid, "my": "declined"}
 
 class ActIn(BaseModel): action: str = Field(pattern="^(accept|decline|remove)$")
@@ -320,7 +326,7 @@ def leave(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     s, p = get(db, u, sid, lock=True, gate=False)      # also across a block, and with the module switched off
     if not p or p.status not in ("asked", "accepted"): raise HTTPException(409, "You aren't in this session")
     was = p.status; p.status = "left"; db.flush(); chat_members(db, s)
-    if was == "accepted" and s.status in ACTIVE: tell(db, s, s.host_id, f"{u.name} left your session")
+    if was == "accepted" and s.status in ACTIVE: tell(db, s, s.host_id, f"{u.name} left your session", by=u.id)
     done(db); return {"id": sid, "my": "left"}
 
 @router.post("/loop-sessions/{sid}/start")
@@ -328,7 +334,7 @@ def start(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     s = hosted(db, u, sid); adult(u); now = M.now_ms()
     if s.status != "open": raise HTTPException(409, "This session can't be started")
     if now < s.starts_at - START_EARLY: raise HTTPException(409, "You can start up to 15 minutes early")
-    ids = [p.user_id for p in people(db, sid, "accepted")]
+    ids = [p.user_id for p in people(db, sid, "accepted")]; gone = hidden(db, u, ids); ids = [i for i in ids if i not in gone]      # asked again: a lot can happen after a yes
     if not ids: raise HTTPException(409, "Nobody has joined yet")
     c = M.Conv(title=s.title, group=True, members=[u.id, *ids], created_by=u.id, state={i: {} for i in (u.id, *ids)}, module=s.side); db.add(c); db.flush()
     s.conv_id, s.status = c.id, "live"
@@ -371,7 +377,7 @@ def update(sid: str, b: UpdateIn, u: M.User = Depends(write_limit("comment")), d
     from .routes_meetings import check_words
     s = hosted(db, u, sid); adult(u); check_words(b.text)
     if s.status not in ("open", "live"): raise HTTPException(409, "This session is over")
-    for p in people(db, sid, "accepted"): tell(db, s, p.user_id, f"News about {s.title}", b.text.strip())
+    for p in people(db, sid, "accepted"): tell(db, s, p.user_id, "News about your session", b.text.strip())
     done(db); return {"ok": True}
 
 class AttendedIn(BaseModel): attended: bool
@@ -396,7 +402,7 @@ def item_add(sid: str, b: ItemIn, u: M.User = Depends(write_limit("comment")), d
     if b.who and b.who != u.id:
         p = db.get(LoopSessionPerson, (sid, b.who))
         if not p or p.status != "accepted": raise HTTPException(404, "This person isn't here")
-        tell(db, s, b.who, f"A task for you in {s.title}", b.text.strip())
+        tell(db, s, b.who, "A task for you", b.text.strip())
     db.add(LoopSessionItem(session_id=sid, user_id=b.who, text=b.text.strip())); done(db); return show(db, s, u)
 
 def _item(db: Session, sid: str, iid: str) -> LoopSessionItem:
@@ -466,9 +472,10 @@ def tidy(db: Session) -> int:
     now, n = M.now_ms(), 0
     for s in db.scalars(select(LoopSession).where(LoopSession.status == "open", LoopSession.reminded == False, LoopSession.starts_at.between(now, now + 60 * MIN)).limit(500).with_for_update(skip_locked=True)):  # noqa: E712
         s.reminded = True; n += 1
-        for i in (s.host_id, *(p.user_id for p in people(db, s.id, "accepted"))):
+        ps = people(db, s.id, "accepted")
+        for i in (s.host_id, *(p.user_id for p in ps)):
             t = db.get(M.User, i)
-            if t and allowed(db, t, s.module, s.side): tell(db, s, i, "Your session starts within an hour")
+            if t and allowed(db, t, s.module, s.side): tell(db, s, i, "Your session starts within an hour", "Somebody you blocked is also coming." if s.how == "in_person" and blocked_here(db, i, ps) else "")
     for s in db.scalars(select(LoopSession).where(LoopSession.status.in_(ACTIVE), LoopSession.starts_at < now - DAY).limit(500).with_for_update(skip_locked=True)):
         s.status = "done" if s.status == "live" else "cancelled"; n += 1
     done(db); return n
@@ -483,6 +490,6 @@ def _report_target():
         s = db.get(LoopSession, i, with_for_update=True)
         if s and s.status in ACTIVE: stop(db, s); done(db)
         return f"removed session:{i}" if s else None
-    register_target("session", info=info, visible=visible, remove=remove)
+    register_target("session", others_only=True, info=info, visible=visible, remove=remove)
 
 _report_target()

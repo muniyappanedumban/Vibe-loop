@@ -73,15 +73,20 @@ def test_only_verified_professionals_quote_for_a_service(client, riya, admin, u1
     with SessionLocal() as db: db.add(M.KV(ns="pro_verify", key="u1", value={"status": "verified"})); db.commit()
     assert client.post(url, headers=u1, json={"text": "I can do it"}).status_code == 400 and client.post(url, headers=u1, json={"text": "I can do it", "amount": 300}).json()["my"]["amount"] == 300
 
-def test_a_poll_counts_votes_and_names_nobody(client, riya, admin, u1, u3):
+def test_a_poll_counts_votes_and_names_nobody(client, riya, admin, u1, u3, monkeypatch):
+    assert P.VOTES_SHOWN == 3; monkeypatch.setattr(P, "VOTES_SHOWN", 2)
     rule(client, admin, "decisionHub", "anyHost", "noReview", "kind_fun"); b = body(module="decisionHub", type="poll", kind="fun", price=None, area="", title="Film night?")
     assert client.post("/loop-posts", headers=riya, json=b | {"options": ["Yes", "yes ", ""][:1]}).status_code == 400
     pid = client.post("/loop-posts", headers=riya, json=b | {"options": ["Yes", "No"]}).json()["id"]; vote = lambda h, t: client.post(f"/loop-posts/{pid}/reply", headers=h, json={"text": t})      # noqa: E731
     assert "votes" not in client.get(f"/loop-posts/{pid}", headers=u1).json() and vote(u1, "Maybe").status_code == 400
-    assert vote(u1, "No").json()["votes"] == [0, 1] and vote(u1, "Yes").status_code == 409 and vote(u3, "No").json()["votes"] == [0, 2]
+    assert vote(u1, "No").json()["votes"] is None and vote(u1, "Yes").status_code == 409 and vote(u3, "No").json()["votes"] == [0, 2]
     mine = client.get(f"/loop-posts/{pid}", headers=riya).json(); assert mine["votes"] == [0, 2] and "replies" not in mine
     assert client.post(f"/loop-posts/{pid}/choose", headers=riya, json={"userId": "u1"}).status_code == 400
 
 def test_the_private_side_of_chat_modules_is_not_a_post(client, riya, admin):
     rule(client, admin, "splitNow", "anyHost", "noReview", "kind_home")
     assert client.get("/loop-posts/options?module=splitNow", headers=riya).json()["sides"] == ["glow"]
+
+def test_a_found_document_has_no_photo(client, riya, admin):
+    rule(client, admin, "findBack", "anyHost", "noReview", "photos", "kind_papers")
+    assert client.post("/loop-posts", headers=riya, json=body(module="findBack", type="found", kind="papers", price=None, photo="/media/x.jpg")).status_code == 400

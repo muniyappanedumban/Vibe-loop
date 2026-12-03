@@ -14,7 +14,7 @@ type Side = 'hush' | 'glow'; type How = 'video' | 'audio' | 'in_person';
 type U = { id: string; name: string; handle: string };
 type Status = 'review' | 'open' | 'live' | 'done' | 'cancelled';
 type Session = { id: string; module: string; side: Side; title: string; about: string; kind: string | null; how: How; area: string; place?: string; startsAt: number; minutes: number; seats: number; taken: number; status: Status;
-  products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
+  blockedComing?: boolean; products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
 type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; maxPeople: number; adult: boolean; reviewed: boolean; mayPublish: boolean; orgOnly: boolean; tasks: boolean; kinds: Record<string, string>; hasKinds: boolean };
 
 const K = 'app.screens.LoopSessions.';
@@ -111,6 +111,7 @@ export function LoopSession({ navigation, route }: any) {
       <Text style={[T.small, { marginTop: 4 }]}>{s.isHost ? $t(K + 'you_host', 'You are the host') : `${$t(K + 'host', 'Host')}: ${s.host.name} (@${s.host.handle})`}</Text>
       {s.about ? <Text style={[T.body, { marginTop: 10 }]}>{s.about}</Text> : null}
       {s.place ? <Text style={[T.body, { marginTop: 10 }]}>{s.place}</Text> : null}
+      {s.blockedComing ? <Text style={[T.body, { marginTop: 10, color: C.danger }]}>{$t(K + 'blocked_coming', 'Somebody you blocked is also coming.')}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {s.convId && s.status === 'live' ? <Btn small title={$t(K + 'join', 'Open session chat')} icon="comment" onPress={() => navigation.navigate('ChatRoom', { id: s.convId })} /> : null}
         {s.convId && s.status === 'live' && s.module === 'focusRooms' ? <Btn small kind="ghost" title={$t(K + 'timer', 'Shared timer')} icon="clock" onPress={() => navigation.navigate('StudySprint', { convId: s.convId })} /> : null}

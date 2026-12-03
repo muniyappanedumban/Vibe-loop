@@ -24,6 +24,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["loop-posts"])
 PLATFORM_OK.update(POST_MODULES)
 DAY, OPEN_MAX, REPLIES_MAX = 86_400_000, 10, 200
+VOTES_SHOWN = 3      # fewer votes would say whose they are
 ACTIVE = ("review", "open", "agreed")
 SERIAL = re.compile(r"\b(?!\d{1,4}-\d{1,2}-\d{1,4}\b)(?=[A-Za-z0-9-]*\d)(?=(?:[A-Za-z-]*\d){5})[A-Za-z0-9-]{8,}\b")      # IMEI, serial, document and account numbers; a date isn't one
 
@@ -90,7 +91,7 @@ def show(db: Session, p: LoopPost, me: M.User) -> dict:
     if p.module in VOTES:      # only counts, for who asked, who voted, and everybody once it is over
         out["options"] = p.options
         if mine or (r and r.status == "sent") or p.status == "closed":
-            n = dict(db.execute(select(LoopReply.text, func.count()).where(LoopReply.post_id == p.id, LoopReply.status == "sent").group_by(LoopReply.text)).all()); out["votes"] = [n.get(x, 0) for x in p.options]
+            n = dict(db.execute(select(LoopReply.text, func.count()).where(LoopReply.post_id == p.id, LoopReply.status == "sent").group_by(LoopReply.text)).all()); out["votes"] = [n.get(x, 0) for x in p.options] if sum(n.values()) >= VOTES_SHOWN else None
     elif mine:
         rs = replies(db, p.id, "sent", "chosen"); gone = hidden(db, me, [x.user_id for x in rs])
         out["replies"] = [{"user": user_json(db.get(M.User, x.user_id)), "text": x.text, "amount": x.amount, "status": x.status, "confirmed": x.confirmed} for x in rs if x.user_id not in gone]
@@ -106,7 +107,7 @@ def tell(db: Session, p: LoopPost, uid: str, title: str, body: str = "", by: str
     u = db.get(M.User, uid)
     if not u or (by and hidden(db, u, [by])): return
     d = {"id": p.id}; db.add(M.Notice(user_id=uid, kind="addon", title=title[:200], body=(body or p.title)[:500], route="LoopPost", params=d))
-    db.info.setdefault("ls_out", []).append((uid, title, body or p.title, d, p.status, "LoopPost", p.module))
+    db.info.setdefault("ls_out", []).append((uid, title, "", d, p.status, "LoopPost", p.module))
 
 def end(db: Session, p: LoopPost, status: str, title: str):
     for r in replies(db, p.id, "sent", "chosen"): tell(db, p, r.user_id, title, by=p.owner_id)
@@ -146,6 +147,7 @@ def create(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = De
         if not guests: raise HTTPException(400, "Share it with at least one person")
     if b.photo:
         if b.side == "hush": raise HTTPException(400, "Send photos of a private post in the chat")
+        if b.kind == "papers": raise HTTPException(400, "Documents can't have a photo: it would show somebody's details")
         if not on("photos"): raise HTTPException(403, "Photos are turned off")
     most = OPEN_MAX if (n := limit(db, u, b.module)) is None else n
     db.get(M.User, u.id, with_for_update=True)      # two at once: the second one counts the first
@@ -295,6 +297,6 @@ def _report_target():
         p = db.get(LoopPost, i, with_for_update=True)
         if p and p.status in ACTIVE: stop(db, p); done(db)
         return f"removed post:{i}" if p else None
-    register_target("loop_post", info=info, visible=visible, remove=remove)
+    register_target("loop_post", others_only=True, info=info, visible=visible, remove=remove)
 
 _report_target()

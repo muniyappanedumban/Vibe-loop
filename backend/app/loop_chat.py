@@ -87,7 +87,8 @@ def listed(db: Session, u: M.User, cid: str, module: str) -> dict:
 
 def create(db: Session, u: M.User, cid: str, module: str, b, who: list[str], status: str, due: int | None = None) -> tuple[LoopRecord, M.Conv]:
     from .loop_sessions import hidden
-    need(db, u, module); c = conv_for(db, cid, u); who = list(dict.fromkeys(who)); title = " ".join(b.title.split())
+    from .routes_trust import assert_not_restricted
+    need(db, u, module); assert_not_restricted(u); c = conv_for(db, cid, u); who = list(dict.fromkeys(who)); title = " ".join(b.title.split())
     if not title: raise HTTPException(400, "Add a title")
     gone = hidden(db, u, [i for i in who if i != u.id])
     if any(i not in c.members or i in gone or not (t := db.get(M.User, i)) or not may(db, t, module, "hush") for i in who): raise HTTPException(400, "Choose people who are in this chat and can use this")
@@ -169,7 +170,8 @@ def request_delete(rid: str, u: M.User = Depends(current_user), db: Session = De
 def remind(tid: str, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .loop_sessions import hidden
     from .push import queue
-    need(db, u, "splitNow")
+    from .routes_trust import assert_not_restricted
+    need(db, u, "splitNow"); assert_not_restricted(u)
     if not may(db, u, "addons.hush.tab"): raise HTTPException(404, "Not available")
     t = db.get(M.Tab, tid, with_for_update=True)
     if not t: raise HTTPException(404, "Tab not found")

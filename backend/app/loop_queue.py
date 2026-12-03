@@ -5,7 +5,7 @@ no waiting time is guessed. Appointments are the service bookings that exist (ro
   POST /queues/{id}/ticket · DELETE /queues/{id}/ticket (always possible) · GET /me/tickets"""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, func, or_, select
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, delete, func, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
@@ -63,9 +63,9 @@ def after(db: Session, q: LoopQueue, says: list[tuple[str, str]] = ()):
     """Commit, then everybody in the line sees the new numbers; only whose turn it is gets a push."""
     from .push import queue
     from .realtime import publish
-    ids = [q.owner_id, *db.scalars(select(LoopTicket.user_id).where(LoopTicket.queue_id == q.id, LoopTicket.status.in_(("waiting", "called"))))]; qid, name = q.id, q.title; db.commit()
+    ids = [q.owner_id, *db.scalars(select(LoopTicket.user_id).where(LoopTicket.queue_id == q.id, LoopTicket.status.in_(("waiting", "called"))))]; qid = q.id; db.commit()
     publish(ids, {"type": "loop.queue", "id": qid})
-    for uid, title in says: queue(uid, "addon", title, name, {"route": "QueueLine", "params": {"id": qid}, "feature": "queueLive"})
+    for uid, title in says: queue(uid, "addon", title, "Open to see it", {"route": "QueueLine", "params": {"id": qid}, "feature": "queueLive"})
 
 
 class QueueIn(BaseModel): title: str = Field(min_length=3, max_length=80); area: str = Field(min_length=2, max_length=60); most: int = Field(default=50, ge=1, le=500); open: bool = True
@@ -139,6 +139,10 @@ def leave(qid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     t.status = "left"; db.flush(); after(db, q); return {"ok": True}
 
 
+def tidy(db: Session) -> int:
+    """Old numbers say where somebody was: gone after 30 days."""
+    n = db.execute(delete(LoopTicket).where(LoopTicket.status.in_(("done", "missed", "left")), LoopTicket.at < M.now_ms() - 30 * 86_400_000)).rowcount; db.commit(); return n
+
 def _report_target():
     from .routes_speakup import register_target
     def info(db, i): q = db.get(LoopQueue, i); return q and {"label": q.title, "userId": q.owner_id, "status": "stopped" if q.stopped else "open" if q.open else "closed"}
@@ -146,6 +150,6 @@ def _report_target():
         q = db.get(LoopQueue, i, with_for_update=True)
         if q: q.stopped = True; after(db, q)
         return f"stopped line:{i}" if q else None
-    register_target("loop_queue", info=info, visible=lambda db, u, i: db.get(LoopQueue, i) is not None, remove=remove)
+    register_target("loop_queue", others_only=True, info=info, visible=lambda db, u, i: db.get(LoopQueue, i) is not None, remove=remove)
 
 _report_target()

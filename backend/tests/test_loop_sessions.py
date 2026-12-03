@@ -160,3 +160,10 @@ def test_livecart_shows_only_the_sellers_real_products(client, riya):
         db.add_all([M.Product(id="prd_lc1", creator_id=me, title="Lamp", price=50000, stock=3), M.Product(id="prd_lc2", creator_id=me, title="Old", active=False), M.Product(id="prd_lc3", creator_id=me, title="Demo", demo=True)]); db.commit()
         got = {p["id"]: p["stock"] for p in L.goods(db, me, db.get(M.User, me))}; from app.realtime import feature
         assert (got.get("prd_lc1") == 3 and not {"prd_lc2", "prd_lc3"} & set(got)) if feature(db, db.get(M.User, me), "store") else got == {}
+
+def test_who_blocked_the_host_after_a_yes_is_not_put_in_the_chat(client, riya, admin, u1, u3):
+    on(client, admin, "anyHost", "noReview"); s = client.post("/loop-sessions", headers=riya, json=body(seats=3)).json(); sid = s["id"]; me = client.get("/me", headers=riya).json()["id"]
+    for h, i in ((u1, "u1"), (u3, "u3")): client.post(f"/loop-sessions/{sid}/ask", headers=h, json={}); client.post(f"/loop-sessions/{sid}/people/{i}", headers=riya, json={"action": "accept"})
+    with SessionLocal() as db: db.add(M.Edge(kind="block", user_id="u1", target=me)); db.commit()
+    cid = client.post(f"/loop-sessions/{sid}/start", headers=riya).json()["convId"]
+    with SessionLocal() as db: assert set(db.get(M.Conv, cid).members) == {me, "u3"}

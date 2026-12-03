@@ -43,3 +43,13 @@ def test_help_goes_to_the_chosen_helpers_only(client, riya, admin, u1, u3):
     assert client.get("/safe-circle", headers=riya).json()["mine"]["people"][0]["status"] == "coming"
     base(client, admin, {"features": {"safeCircle": False}})
     assert client.post(f"/safe-circle/{c}/end", headers=riya).status_code == 200 and client.post(f"/safe-circle/{c}/answer", headers=u1, json={"status": "here"}).status_code == 404
+
+def test_a_later_call_for_help_goes_out_again(client, riya, admin, u1):
+    from app.addons.routes_addons_b17 import B17SilentCheck as Check
+    from app.deadletter import DeadLetter
+    base(client, admin, {"features": {"safeCircle": True}}); assert client.put("/addons/b17/silent/helpers", headers=riya, json={"ids": ["u1"]}).status_code == 200
+    a = client.post("/safe-circle", headers=riya, json={"note": "At home"}).json()["mine"]["id"]; client.post(f"/safe-circle/{a}/answer", headers=u1, json={"status": "coming"})
+    with SessionLocal() as db: db.get(Check, a).answered_at -= 700_000; db.commit()
+    m = client.post("/safe-circle", headers=riya, json={}).json()["mine"]; assert m["id"] != a and m["note"] == "At home" and m["people"][0]["status"] == "coming"
+    with SessionLocal() as db: assert db.query(DeadLetter).filter(DeadLetter.ref == f"help:{m['id']}:u1").count() == 1
+    assert len(client.get("/safe-circle", headers=u1).json()["calls"]) == 1

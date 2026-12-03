@@ -9,12 +9,11 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .addons.routes_addons_b17 import B17SilentCheck as Check, call_for_help, helpers_of
 from .db import Base, get_db
-from .feature_center import PLATFORM_OK, may
+from .feature_center import may
 from .security import current_user
 
 router = APIRouter(tags=["safe-circle"])
-PLATFORM_OK.add("safeCircle")
-HOUR, DAY = 3_600_000, 86_400_000
+AGAIN, DAY = 600_000, 86_400_000      # after 10 minutes a second call goes out again: retries of the first one end after an hour
 NOTE = "VibeLoop is not an emergency service and can't promise that help comes. If you're in danger, call 112."
 
 
@@ -22,7 +21,7 @@ class HelpAnswer(Base):
     __tablename__ = "loop_help_answers"
     check_id: Mapped[str] = mapped_column(ForeignKey("b17_silent_checks.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
-    status: Mapped[str] = mapped_column(String(8)); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)      # coming | here
+    status: Mapped[str] = mapped_column(String(8)); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)      # asked | coming | here
 
 
 def need(db: Session, u: M.User):
@@ -40,9 +39,8 @@ def show(db: Session, u: M.User) -> dict:
     if c:
         a = {x.user_id: x.status for x in db.scalars(select(HelpAnswer).where(HelpAnswer.check_id == c.id))}
         mine = {"id": c.id, "note": c.note, "at": c.answered_at, "sent": sent(db, c), "people": [{"user": user_json(x), "status": a.get(i)} for i in c.alerted or [] if not blocked_between(db, u.id, i) and (x := db.get(M.User, i))]}
-    calls = [x for x in db.scalars(select(Check).where(Check.asker_id == Check.target_id, Check.answer == "need_help", Check.answered_at >= M.now_ms() - DAY).order_by(Check.answered_at.desc()).limit(500))
-             if u.id in (x.alerted or []) and x.target_id != u.id and not blocked_between(db, u.id, x.target_id)]
-    ans = {x.check_id: x.status for x in db.scalars(select(HelpAnswer).where(HelpAnswer.user_id == u.id, HelpAnswer.check_id.in_([x.id for x in calls])))} if calls else {}
+    rows = db.execute(select(Check, HelpAnswer.status).join(HelpAnswer, HelpAnswer.check_id == Check.id).where(HelpAnswer.user_id == u.id, Check.answer == "need_help", Check.answered_at >= M.now_ms() - DAY).order_by(Check.answered_at.desc())).all()
+    calls = [x for x, _ in rows if not blocked_between(db, u.id, x.target_id)]; ans = {x.id: st for x, st in rows}
     return {"note": NOTE, "helpers": names(helpers_of(db, u.id)), "mine": mine, "calls": [{"id": x.id, "user": user_json(db.get(M.User, x.target_id)), "note": x.note, "at": x.answered_at, "my": ans.get(x.id)} for x in calls]}
 
 @router.get("/safe-circle")
@@ -54,10 +52,14 @@ class HelpIn(BaseModel): note: str = Field(default="", max_length=140)
 def ask(b: HelpIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u)
     db.get(M.User, u.id, with_for_update=True, populate_existing=True)      # two taps ask once
-    if running(db, u.id): return show(db, u)
+    old = running(db, u.id)
+    if old and old.answered_at > M.now_ms() - AGAIN: return show(db, u)
     hs = helpers_of(db, u.id)
     if not hs: raise HTTPException(409, "You haven't chosen anybody to ask yet. If you're in danger, call 112.")
-    c = Check(asker_id=u.id, target_id=u.id, answer="need_help", note=b.note.strip(), answered_at=M.now_ms(), alerted=hs); db.add(c); db.flush()
+    c = Check(asker_id=u.id, target_id=u.id, answer="need_help", note=b.note.strip() or (old.note if old else ""), answered_at=M.now_ms(), alerted=hs); db.add(c); db.flush()
+    said = {x.user_id: x.status for x in db.scalars(select(HelpAnswer).where(HelpAnswer.check_id == old.id))} if old else {}      # who is on the way already stays so
+    for h in hs: db.add(HelpAnswer(check_id=c.id, user_id=h, status=said.get(h, "asked")))
+    if old: old.answer = "ok"
     letters, held = call_for_help(db, u, c); db.commit()
     from . import deadletter, push as P
     from .safe_arrival import later_aside
@@ -76,7 +78,8 @@ def answer(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     if a: a.status, a.at = b.status, M.now_ms()
     else: db.add(HelpAnswer(check_id=cid, user_id=u.id, status=b.status))
     db.commit()
-    if new: queue(c.target_id, "addon", f"{u.name[:60]} " + ("says they're coming" if b.status == "coming" else "says they're with you"), "Open SafeCircle", {"route": "SafeCircle", "params": {}, "must": True})
+    # whoever stands next to them may read their locked screen: no name, nothing about help
+    if new: queue(c.target_id, "addon", "New message", "Open VibeLoop to see it", {"route": "SafeCircle", "params": {}, "must": True})
     return {"ok": True}
 
 @router.post("/safe-circle/{cid}/end")

@@ -13,7 +13,7 @@ const K = 'app.screens.LoopLive.';
 type U = { id: string; name: string; handle: string };
 type Line = { id: string; title: string; area: string; open: boolean; isOwner: boolean };
 type Queue = Line & { stopped: boolean; most: number; waiting: number; serving: number | null; owner: U; my: { number: number; status: 'waiting' | 'called'; ahead: number } | null };
-type Help = { note: string; helpers: U[]; mine: { id: string; note: string; sent: number | null; people: { user: U; status: string | null }[] } | null; calls: { id: string; user: U; note: string; my: string | null }[] };
+type Help = { note: string; helpers: U[]; mine: { id: string; note: string; at: number; sent: number | null; people: { user: U; status: string | null }[] } | null; calls: { id: string; user: U; note: string; my: string | null }[] };
 
 function useLive<X>(path: string) {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
@@ -83,6 +83,7 @@ export function SafeCircle({ navigation }: any) {
       {d.mine ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'asked', 'You asked for help')}</Text>{d.mine.note ? <Text style={T.small}>{d.mine.note}</Text> : null}
         {d.mine.people.map(p => <Row key={p.user.id} icon={p.status ? 'check' : 'clock'} title={p.user.name} sub={says(p.status)} />)}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn small title={$t(K + 'fine', 'I’m fine now')} disabled={busy} onPress={() => run(() => call('POST', `/safe-circle/${d.mine!.id}/end`))} />
+          {Date.now() - d.mine.at > 600_000 ? <Btn small kind="danger" title={$t(K + 'again', 'Ask again')} disabled={busy} onPress={ask} /> : null}
           <Btn small kind="ghost" icon="pin" title={$t(K + 'location', 'Share my location')} onPress={() => navigation.navigate('Orbit')} /></View></Card>
         : <Card style={{ marginTop: S.md }}>
           <Text style={[T.small, { marginBottom: 8 }]}>{d.helpers.length ? `${$t(K + 'helpers', 'Your helpers')}: ${d.helpers.map(h => h.name).join(', ')}` : $t(K + 'no_helpers', 'Choose your helpers first.')}</Text>
