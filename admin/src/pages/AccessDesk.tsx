@@ -4,6 +4,7 @@ import { ask as question } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { WalletGiven, WhoseNumber } from './SmallCards';
 import { AccessRequests } from './AccessRequests';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, stateOf, type Credit, type Grant } from '../accessGrants';
@@ -57,6 +58,7 @@ export function AccessDesk() {
         <td>{s === 'active' || s === 'not started' ? <button className="btn sm ghost" disabled={busy} onClick={() => end(g)}>End</button> : null}</td></tr>; })}
       {items && !items.length ? <tr><td colSpan={7} className="muted small">No access rules.</td></tr> : null}</tbody></table></div>
     </Card>
+    <WhoseNumber />
     <AccessRequests />
     <Card title="Wallet credits">
       <p className="muted small">Not cash: they can't be withdrawn or sent to anyone. Points are separate. Larger changes wait for a second finance person.</p>
@@ -64,5 +66,6 @@ export function AccessDesk() {
         <input aria-label="Credits" inputMode="numeric" placeholder="Credits" value={c.amount} onChange={e => edit({ amount: e.target.value })} /><input aria-label="Reason for credits" placeholder="Why" maxLength={300} value={c.reason} onChange={e => edit({ reason: e.target.value })} />
         <button className="btn sm" disabled={busy} onClick={credit}>Save</button></div>
     </Card>
+    <WalletGiven />
   </div>;
 }

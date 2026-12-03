@@ -89,6 +89,7 @@
 /admin/campaigns/{cid}/review
 /admin/catalog10k/item/{iid}
 /admin/catalog10k/section/{skey}
+/admin/cheers/reports/{cid}
 /admin/commission/rules/{rid}/end
 /admin/compare/offers/{pid}/{partner}/hidden
 /admin/compare/partners/{pid}

@@ -194,15 +194,19 @@ def explain(user: str = Query(max_length=40), feature: str = Query(max_length=60
     return {**access(db, u, feature, mode), "order": ["1 legal/security", "2 global switch", "3 admin grant/deny", "4 entitlement", "5 own preference"]}
 
 
-@router.get("/admin/access/lookup")
-def lookup(mobile: str = Query(min_length=8, max_length=16), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
+class NumberIn(BaseModel):
+    mobile: str = Field(min_length=8, max_length=16)
+
+
+@router.post("/admin/access/lookup")      # POST: a number in an address ends up in server logs
+def lookup(b: NumberIn, a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
     """Finds the account a number belongs to, with what is verified. A mobile number is never an identity on its own."""
     _on(db, a)
     from .ratelimit import limiter
     if (ra := limiter.hit(f"access_lookup:{a.id}", 30, 3600)): raise HTTPException(429, {"message": "Too many lookups", "retryAfter": ra})   # vibeloop5 LOW: no enumeration
-    from .pii import bidx, phone_is; cond = phone_is(db, mobile)
+    from .pii import bidx, phone_is; cond = phone_is(db, b.mobile)
     u = db.scalar(select(M.User).where(cond).limit(1))
-    tag = (bidx("phone", mobile) or "")[:16]
+    tag = (bidx("phone", b.mobile) or "")[:16]
     audit(db, a.handle, "access.lookup", f"mobile #{tag}"); db.commit()      # traceable without keeping the number
     if not u: return {"found": False}
     return {"found": True, "userId": u.id, "handle": u.handle, "phoneVerified": bool(getattr(u, "phone_verified", False)),

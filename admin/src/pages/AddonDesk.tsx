@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { CheerReports, ColourDays, ProductOnPost } from './SmallCards';
 import { BY_NUMBER, SECTIONS, address, ready, type Row, type Section } from '../addonDesk';
 
 const no = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -12,7 +13,8 @@ export function AddonDesk() {
   return <div className="grid">
     <Card title="Add-ons: what people made" extra={<select aria-label="What to look at" value={key} onChange={e => setKey(e.target.value)}>{SECTIONS.map(x => <option key={x.key} value={x.key}>{x.title}</option>)}</select>}>
       <List key={key} sec={sec} can={can} del={del} /></Card>
-    {del ? <ByNumber /> : null}
+    {del ? <ByNumber /> : null}{me.data?.perms.includes('moderation.delete') ? <ProductOnPost /> : null}
+    {me.data?.perms.includes('content.read') ? <><CheerReports can={can} /><ColourDays can={me.data.perms.includes('content.write')} /></> : null}
   </div>;
 }
 

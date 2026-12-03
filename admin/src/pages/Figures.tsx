@@ -8,10 +8,10 @@ const n = (x: number) => x.toLocaleString('en-IN');
 export const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 export const share = (x: number | null) => x === null ? 'Not yet' : `${Math.round(x * 100)}%`;
 const SOURCE: Record<string, string> = { feed: 'Home feed', loops: 'Loops', profile: 'Profiles', search: 'Search', share: 'Shared links' };
-const words = (k: string) => SOURCE[k] ?? (k ? k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ') : 'Not known');
+export const words = (k: string) => SOURCE[k] ?? (k ? k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ') : 'Not known');
 type R<T> = { data: T | null; error: string | null; reload: () => void };
 /** Loading, switched off (the server answers "Not found") or the figures. */
-function Got<T>({ r, children }: { r: R<T>; children: (d: T) => React.ReactNode }) {
+export function Got<T>({ r, children }: { r: R<T>; children: (d: T) => React.ReactNode }) {
   const { ApiErr } = KIT;
   return r.data ? <>{children(r.data)}</> : r.error === 'Not found' ? <p className="empty">Switched off. Turn it on in Feature Control to see figures.</p> : r.error ? <ApiErr msg={r.error} retry={r.reload} /> : <p className="muted" role="status">Loading…</p>;
 }

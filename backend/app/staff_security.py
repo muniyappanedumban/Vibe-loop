@@ -123,6 +123,8 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
     if path.startswith("/admin/ideas/"):      # the idea board; "into": the one it is combined with
         for i in (p.get("iid"), body.get("into")):
             if isinstance(i, str) and (r := db.get(M.KV, ("idea", i[:80]))): out.add((r.value or {}).get("by"))
+    if path.startswith("/admin/cheers/reports/") and p.get("cid") and (r := db.get(M.KV, ("cheer", "reports"))):
+        out |= {i.get("from") for i in (r.value or {}).get("items", []) if i.get("cheer") == p["cid"]}
     if path.startswith("/admin/business-updates/") and (r := db.get(M.KV, ("biz_update", str(p.get("bid"))[:80]))): out.add((r.value or {}).get("by"))
     if path.startswith("/admin/ads/billing-events/") and p.get("eid"):
         from .models_ads import Advertiser

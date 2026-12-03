@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError } from '../api';
+import { GroupCallsNow } from './SmallCards';
 import { was } from '../settingsTag';
 import { CALLS, SCOPES, choiceOf, withChoice, type Choice, type Layer } from '../callSwitches';
 
@@ -19,11 +20,11 @@ export function CallsDesk() {
       if (next) await api(`/admin/config/${encodeURIComponent(scope)}`, { method: 'PUT', body: next }); else if (now) await api(`/admin/config/${encodeURIComponent(scope)}` + was(now), { method: 'DELETE' });
       setMsg('Saved');
     } catch (e) { setMsg((e as Error).message); } finally { await load(); setBusy(false); } };
-  return <Card title="Calls: who can start one">
+  return <div className="grid"><GroupCallsNow /><Card title="Calls: who can start one">
     <p className="muted small">"No rule" follows the main switch. When rules disagree, the app's rule wins over the account type's, and that wins over the plan's. A call that is already on can always be hung up.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {ls ? <table className="tbl"><thead><tr><th>For</th>{CALLS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead><tbody>
       {[...SCOPES, ...plans].map(([s, l]) => <tr key={s}><td>{l}</td>{CALLS.map(([k, n]) => <td key={k}><select aria-label={`${l}: ${n}`} disabled={busy} value={choiceOf(ls[s], k)} onChange={e => set(s, k, e.target.value as Choice)}>
         <option value="same">No rule</option><option value="on">On</option><option value="off">Off</option></select></td>)}</tr>)}</tbody></table> : <p className="muted">Loading…</p>}
-  </Card>;
+  </Card></div>;
 }

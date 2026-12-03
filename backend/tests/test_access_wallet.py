@@ -64,7 +64,7 @@ def test_admin_rules(client, riya, admin, monkeypatch):
     g = grant(client, admin, subject="user", subjectId="u1", feature="hd_export", model="free")
     assert client.delete(f"/admin/access/grants/{g['id']}?reason=no%20longer%20needed", headers=admin).json()["revokedAt"]
     ex = client.get("/admin/access/explain?user=u1&feature=hd_export", headers=admin).json(); assert ex["allowed"] is False and len(ex["order"]) == 5
-    assert client.get("/admin/access/lookup?mobile=0000000000", headers=admin).json() == {"found": False}
+    assert client.post("/admin/access/lookup", headers=admin, json={"mobile": "0000000000"}).json() == {"found": False}
 
 
 def test_wallet_append_only_never_negative_idempotent(client, riya, admin, monkeypatch):
