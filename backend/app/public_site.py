@@ -162,7 +162,8 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form></header><main>"""
     foot = f"""</main><footer><div><b>VibeLoop</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a> ·
 <a href="{E(c['base'])}/legal/privacy">Privacy</a> · <a href="{E(c['base'])}/legal/terms">Terms</a></div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
-    hdr = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
+    people = path.startswith(("/p/", "/@", "/search", "/watch", "/trending", "/c/", "/categories", "/communities"))   # someone who goes private is not kept on show for an hour
+    hdr = {"Cache-Control": "public, max-age=60" if people else "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
     return HTMLResponse(head + without_off(req, c["base"], nav, True) + without_off(req, c["base"], body) + without_off(req, c["base"], foot, True), status_code=status, headers=hdr)
 
@@ -186,7 +187,8 @@ def _visible_user(u: M.User | None) -> bool:
     if not u or u.suspended or not u.verified or leaving(u): return False
     p = u.profile or {}
     from .private_account import is_private
-    return not (is_private(u) or p.get("hidden") or p.get("teen"))
+    from .adult import is_minor
+    return not (is_private(u) or p.get("hidden") or is_minor(u))   # a teen mark, or young by the date of birth
 
 
 def indexable_user(u: M.User | None) -> bool:
@@ -522,7 +524,8 @@ class SeoIn(BaseModel): indexProfile: bool
 
 @me_router.get("/me/seo")
 def get_seo(u: M.User = Depends(current_user)):
-    teen = bool((u.profile or {}).get("teen"))
+    from .adult import is_minor
+    teen = is_minor(u)
     return {"indexProfile": indexable_user(u), "canIndex": _visible_user(u), "why": None if _visible_user(u) else
             ("Teen accounts are never shown to search engines" if teen else "Your profile is private or hidden")}
 

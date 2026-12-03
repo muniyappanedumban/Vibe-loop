@@ -1,8 +1,10 @@
 """Owner docs B 58 + 61: public Watch, Trending, Categories, Communities and embeds. OFF = not found; only public Drops of visible members; never indexed."""
+import pytest
 from app import models as M
 from app.cache import cache
 from app.db import SessionLocal
 
+pytestmark = pytest.mark.usefixtures("dated")   # only people known to be adults are shown
 PATHS = ("/_site/watch", "/_site/trending", "/_site/categories", "/_site/c/Food", "/_site/communities")
 
 
@@ -15,13 +17,16 @@ def fresh():
     for k in ("watch", "trending", "categories", "c:Food"): cache.delete(f"site:d:{k}")
 
 
+def choose(u, on): s = dict(u.social or {}); u.social = {**s, "privacy": {**(s.get("privacy") or {}), "searchEngines": on}}
+
+
 def seed():
     fresh()
     with SessionLocal() as db:
-        u = db.get(M.User, "usr_riya"); u.verified = True
+        u = db.get(M.User, "usr_riya"); u.verified = True; choose(u, True)
         a = M.Post(author_id=u.id, kind="motion", media_kind="video", media_url="/media/x.mp4", text="Public Flick for Watch", interest="Food", audience="public")
         db.add_all([a, M.Post(author_id=u.id, kind="motion", media_kind="video", text="Circle-only Flick", interest="Food", audience="circle"),
-                    M.Town(name="Open Hood QA", open=True, owner_id=u.id), M.Town(name="Closed Hood QA", open=False, owner_id=u.id)])
+                    M.Town(name="Open Hood QA", open=True, owner_id=u.id), M.Town(name="Closed Hood QA", open=False, owner_id=u.id), M.Town(name="Approval Hood QA", open=True, approval=True, owner_id=u.id)])
         db.flush(); db.add(M.PostReaction(user_id="u1", post_id=a.id, key="heart")); db.commit(); return a.id
 
 
@@ -36,7 +41,9 @@ def test_only_public_content_is_shown(client, admin):
     for path in ("/_site/watch", "/_site/trending", "/_site/c/Food"):
         r = client.get(path); assert r.status_code == 200 and "Public Flick for Watch" in r.text and "Circle-only" not in r.text and "noindex" in r.text, path
     assert "Food" in client.get("/_site/categories").text and client.get("/_site/c/Nothing-here").status_code == 404 and client.get("/_site/c/" + "x" * 41).status_code == 404
-    t = client.get("/_site/communities").text; assert "Open Hood QA" in t and "Closed Hood QA" not in t
+    t = client.get("/_site/communities").text; assert "Open Hood QA" in t and "Closed Hood QA" not in t and "Approval Hood QA" not in t
+    with SessionLocal() as db: choose(db.get(M.User, "usr_riya"), False); db.commit()
+    assert "Open Hood QA" not in client.get("/_site/communities").text      # its owner did not choose to be on the open web
     assert "/watch" in client.get("/_site/").text
 
 
@@ -54,3 +61,27 @@ def test_an_embed_needs_the_authors_choice(client, admin):
     r = client.get(url); assert r.status_code == 200 and "Public Flick" in r.text and "<script" not in r.text and "frame-ancestors *" in r.headers["content-security-policy"]
     assert f"/embed/p/{pid}" in client.get(f"/_site/p/{pid}").text
     assert client.put("/admin/site/settings", headers=admin, json={"sections": {"posts": False}}).status_code == 200 and client.get(url).status_code == 404
+
+
+def test_what_people_type_is_never_a_category(client, admin):
+    seed(); put(client, admin, **{"publicSite.discover": True})
+    with SessionLocal() as db: db.add(M.Post(author_id="usr_riya", kind="thought", text="x", interest="My secret word", audience="public")); db.commit()
+    assert "My secret word" not in client.get("/_site/categories").text and client.get("/_site/c/My%20secret%20word").status_code == 404
+
+
+@pytest.mark.parametrize("born", ["2012-01-01", None])
+def test_a_minor_by_date_of_birth_or_an_unknown_age_is_never_shown(client, admin, born):
+    pid = seed(); put(client, admin, **{"publicSite.discover": True, "publicSite.embed": True})
+    assert "Public Flick" in client.get("/_site/watch").text and client.get(f"/_site/embed/p/{pid}").status_code == 200
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.profile = {**{k: v for k, v in (u.profile or {}).items() if k != "birthDate"}, **({"birthDate": born} if born else {})}; db.commit()
+    for path in ("/_site/watch", "/_site/trending", "/_site/c/Food"): assert "Public Flick" not in client.get(path).text, path
+    assert client.get(f"/_site/embed/p/{pid}").status_code == 404 and "Open Hood QA" not in client.get("/_site/communities").text
+    assert client.get(f"/_site/p/{pid}").status_code == (404 if born else 200)      # a known minor has no public page at all
+
+
+def test_many_private_people_in_a_row_do_not_empty_the_page(client, admin):
+    seed(); put(client, admin, **{"publicSite.discover": True})
+    with SessionLocal() as db:
+        u = db.get(M.User, "u6"); u.profile = {**(u.profile or {}), "social_private": True}; t = M.now_ms()
+        db.add_all([M.Post(author_id="u6", kind="motion", media_kind="video", text="private", audience="public", at=t + i) for i in range(120)]); db.commit()
+    r = client.get("/_site/watch"); assert "Public Flick" in r.text and "stale" not in r.headers["cache-control"]
