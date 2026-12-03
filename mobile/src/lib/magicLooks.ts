@@ -43,11 +43,11 @@ export function templateLayer(t: SfTemplate, lang: string, f: Fill, teenPublic: 
     anim: ANIM[st.animation] ?? null, align: st.align === 'left' || st.align === 'right' ? st.align : null, ...(t.type === 'location' && placeOk(v) ? { tag: 'place' as const } : {}) };
 }
 export const townOnly = (v: string) => v.replace(/[^\p{L}\p{M} .,\-'’‌‍]/gu, '');
-/** A Zap: the person's own words take the place of the look's words; the town goes under them. */
+/** A Zap: the person's own words take the place of the look's words; the town goes under them. Both stand in the part of the photo that the camera's buttons leave free, also on a small phone. */
 export function snapLayers(list: Layer[], words: string, town: string): Layer[] {
-  const w = words.trim(), p = town.trim(), look = list.find(l => l.kind === 'text');
-  return [...(w ? list.filter(l => l.kind !== 'text') : list), ...(w ? [{ ...(look ?? { kind: 'text' as const, x: 0.5, y: 0.62, scale: 1.2 }), tag: undefined, value: w }] : []),
-    ...(p && placeOk(p) ? [{ kind: 'text' as const, value: p, x: 0.5, y: 0.12, scale: 0.7, tag: 'place' as const }] : [])];
+  const w = words.trim(), p = town.trim(), shown = list.map(l => (l.kind === 'text' ? { ...l, y: 0.32 } : l)), look = shown.find(l => l.kind === 'text');
+  return [...(w ? shown.filter(l => l.kind !== 'text') : shown), ...(w ? [{ ...(look ?? { kind: 'text' as const, x: 0.5, y: 0.32, scale: 1.2 }), tag: undefined, value: w }] : []),
+    ...(p && placeOk(p) ? [{ kind: 'text' as const, value: p, x: 0.5, y: 0.39, scale: 0.7, tag: 'place' as const }] : [])];
 }
 /** Only what was chosen; nothing chosen sends no field at all (an older server never sees it). */
 export function snapLook(lens: string, list: Layer[]): { look?: { lens: string | null; layers: Layer[] } } {
