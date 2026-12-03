@@ -1107,6 +1107,7 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
+from . import feed_stats; app.include_router(feed_stats.router)
 from . import store_revoke; app.include_router(store_revoke.router)
 from . import search_pause; app.include_router(search_pause.router)
 from . import promo_links; app.include_router(promo_links.router)
