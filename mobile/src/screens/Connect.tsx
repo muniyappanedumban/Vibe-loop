@@ -34,6 +34,7 @@ export function Search({ navigation, route }: any) {
   // Search v2 (server): hashtags, Hoods, Loops, typo-tolerant people; private history + type-ahead suggestions.
   const [v2, setV2] = useState<{ people?: any[]; tags?: any[]; hoods?: any[]; loops?: any[]; fuzzy?: boolean } | null>(null);
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
+  const [histErr, setHistErr] = useState<string | null>(null);   // still in the history: never said to be cleared
   const loadHist = () => { if (online()) call<any[]>('GET', '/me/search-history').then(setHist).catch(() => {}); };
   useEffect(loadHist, []);
   // Saved searches: only when the admin switched them on (opt-in)
@@ -66,7 +67,7 @@ export function Search({ navigation, route }: any) {
     : x.type === 'tags' ? setQ(x.title) : x.type === 'hoods' ? navigation.navigate('TownRoom', { id: x.id }) : x.type === 'loops' ? navigation.navigate('LoopDetail', { id: x.id }) : undefined;
   const ICON: Record<string, any> = { people: 'users', posts: 'image', tags: 'hash', hoods: 'users', loops: 'loops' };
   const saveQ = () => { if (online() && k) call('GET', `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };
-  const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(loadHist).catch(() => {});
+  const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(() => { setHistErr(null); loadHist(); }).catch(e => setHistErr(e?.message ?? 'Not cleared. Please try again.'));
   const r = useMemo(() => k ? {
     creators: srv ? (srv.people.length ? srv.people : (v2?.people ?? []).map((p: any) => ({ ...p, city: '', followers: 0, bio: '' }))).filter((p: any) => !st.blocked.includes(p.id)) : st.creators.filter(c => (c.name + c.handle + c.city + c.bio).toLowerCase().includes(k)),
     posts: srv ? shown(st.blocked, srv.posts) : st.posts.filter(p => (p.text + p.mood + p.interest + (p.place ?? '')).toLowerCase().includes(k)),
@@ -87,7 +88,7 @@ export function Search({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(h => <Chip key={h.q} label={h.q} icon="star" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}
       {!k ? <><MoodSearch navigation={navigation} /><ColourSearch navigation={navigation} /></> : null}
-      {!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>
+      {!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>{histErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{histErr}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}><Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /></Rise>)}</View>
       </Section> : null}
       {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" now trigger={sugg.map((x: any) => x.text).join('|')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
