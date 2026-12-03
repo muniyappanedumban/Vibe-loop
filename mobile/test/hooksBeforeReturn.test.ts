@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { untr } from './untr';
 import * as __fs from 'node:fs';
+import ts from 'typescript';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 // "Rendered more hooks than during the previous render": a component returned early on one render and called a hook after that return on the next.
@@ -28,4 +29,26 @@ test('no component calls a hook after an early return', () => {
 test('the check sees the fault it is for', () => {
   assert.equal(early('export default function A() {\n  const [l] = useState(true);\n  if (l) return null;\n  const rm = useReduceMotion();\n  return (\n    null);\n}\n').length, 1);
   assert.equal(early('export default function A() {\n  const rm = useReduceMotion();\n  if (rm) return null;\n  return (\n    null);\n}\n').length, 0);
+});
+
+// The same crash without a return: a hook on the right of && || ??, or in a branch of ? :, runs on some renders only.
+function skipped(src: string): string[] {
+  const sf = ts.createSourceFile('a.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX); const out: string[] = [];
+  const visit = (n: ts.Node, may: boolean) => {
+    if (ts.isCallExpression(n) && may && ts.isIdentifier(n.expression) && /^use[A-Z]/.test(n.expression.text))
+      out.push(`${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}: ${n.getText().slice(0, 60)}`);
+    if (ts.isFunctionLike(n)) { ts.forEachChild(n, c => visit(c, false)); return; }
+    if (ts.isBinaryExpression(n) && [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(n.operatorToken.kind)) {
+      visit(n.left, may); visit(n.right, true); return; }
+    if (ts.isConditionalExpression(n)) { visit(n.condition, may); visit(n.whenTrue, true); visit(n.whenFalse, true); return; }
+    ts.forEachChild(n, c => visit(c, may));
+  };
+  visit(sf, false); return out;
+}
+test('no hook is skipped by && || ?? or ? :', () => {
+  assert.equal(skipped("const useOn = () => useFeature('a') && useFeature('b');").length, 1);
+  assert.equal(skipped("const useOn = () => { const a = useFeature('a'); const b = useFeature('b'); return a && b; };").length, 0);
+  const all = [...files(join(root, 'src')), join(root, 'App.tsx')];
+  const bad = all.flatMap(f => skipped(readFileSync(f, 'utf8')).map(x => `${f.slice(root.length + 1)}:${x}`));
+  assert.deepEqual(bad, []);
 });
