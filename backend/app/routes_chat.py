@@ -888,7 +888,7 @@ def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
     if me.id in (s.hide_ids or []): return False                       # Mood Circle: hidden from me
     if s.audience == "selected": return me.id in (s.audience_ids or [])
     if s.audience == "public": return True
-    return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close))
+    return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close) or __import__("app.ghost_mood", fromlist=["x"]).seen_now(db, s, me))
 
 def status_json(db: Session, s: M.Status, me: M.User) -> dict:
     return {"id": s.id, "by": me_id(s.user_id, me), "user": user_json(db.get(M.User, s.user_id)), "kind": s.kind, "text": s.text, "moji": s.moji,
@@ -911,7 +911,7 @@ class StatusMediaIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\
 class StatusIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$")
     kind: Literal["text", "mood", "photo", "video", "voice"]; attachment: StatusMediaIn | None = None; text: str | None = Field(default=None, max_length=300); moji: int | None = Field(default=None, ge=0, le=10000)
-    bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected"] = "friends"
+    bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected", "ghost"] = "friends"
     audienceIds: list[str] = Field(default_factory=list, max_length=256); hideFrom: list[str] = Field(default_factory=list, max_length=256)  # Mood Circle
     hours: int | None = Field(default=None, ge=1, le=72)   # Moments spec: end sooner than the admin maximum (#335)
 @router.post("/status")
@@ -919,6 +919,7 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     if b.id and (ex := db.get(M.Status, b.id)):
         if ex.user_id != u.id: raise HTTPException(409, "Id in use")
         return status_json(db, ex, u)
+    from .ghost_mood import check; check(db, u, b.audience)
     if b.kind == "text" and not (b.text or "").strip(): raise HTTPException(400, "Write something")
     if b.kind == "mood" and b.moji is None: raise HTTPException(400, "Pick a mood")
     media = None
@@ -965,6 +966,7 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     from .content_prefs import active, muted_author
     prefs = active(db, u, "hush"); hidden = prefs["hide"].get("status", set()) | prefs["ni"].get("status", set())  # FSI-3
     from .leaving import gone_for
+    from . import ghost_mood
     from .moments import mood_life_ms
     ttl_all = mood_ttl(db, u); now_ = M.now_ms()
     def ok(s: M.Status) -> bool:
@@ -974,7 +976,7 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
         if s.user_id not in fr and gone_for(u, db.get(M.User, s.user_id)): return False
         if s.user_id in blocked or s.user_id in muted or u.id in (s.hide_ids or []): return False
         if s.audience == "selected": return u.id in (s.audience_ids or [])
-        return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))
+        return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id]) or ghost_mood.seen_now(db, s, u)))
     q = select(M.Status).where(M.Status.at > M.now_ms() - mood_ttl(db, u), or_(M.Status.audience == "public", M.Status.user_id.in_(set(fr) | {u.id})))
     rows = [s for s in db.scalars(q.order_by(M.Status.at.desc()).limit(limit * 3)) if ok(s)][:limit]
     if rows: db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all()

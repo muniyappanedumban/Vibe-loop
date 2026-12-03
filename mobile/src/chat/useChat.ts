@@ -213,7 +213,7 @@ useChat.subscribe(st => {
   clearTimeout(saveT); saveT = setTimeout(() => {
     if (!same(mine)) return;
     const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200)]));
-    AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses, towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
+    AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses.filter(x => x.audience !== 'ghost'), towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
   }, 800);
 });
 // Words waiting in the queue for a chat that is encrypted by now are kept and explained, not sent. (A chat that isn't in the loaded list: the server refuses it.)
@@ -246,6 +246,7 @@ setInterval(() => { if (useOutbox.getState().online) retryIfStale(); }, 15_000);
 
 // Back online after a dropped connection: whatever arrived, changed or was deleted in the gap was never pushed to us.
 let wasLive = false;
+onEvent('presence', ev => { if (!ev.online && useChat.getState().statuses.some(x => x.audience === 'ghost')) useChat.setState(s => ({ statuses: s.statuses.filter(x => x.audience !== 'ghost' || typeof x.by === 'string' || x.by.id !== ev.userId) })); });   // MO7: a Ghost Mood goes when its author does
 useRealtime.subscribe((s, p) => {
   if (s.status === p.status) return;
   if (s.status === 'live') { if (wasLive) { sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }

@@ -633,6 +633,7 @@
  "app.chat.screens.People.discover": "DISCOVER",
  "app.chat.screens.People.done": "Done",
  "app.chat.screens.People.emoji_mood": "Emoji Mood",
+ "app.chat.screens.People.ghost": "Only while we’re both online",
  "app.chat.screens.People.hold_to_pause": "Hold to pause",
  "app.chat.screens.People.hood_board": "Hood Board",
  "app.chat.screens.People.hood_guard_admin_tools": "Hood Guard · admin tools",
