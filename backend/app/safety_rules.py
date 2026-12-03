@@ -148,7 +148,7 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
         if b.action == "block": db.merge(M.KV(ns="safety_blocked", key=u.id, value={"at": M.now_ms(), "by": a.id}))   # a block has no appeal window
     if b.action != "dismiss":
         db.add(M.Notice(user_id=u.id, kind="system", title={"warn": "A warning on your account", "suspend": "Your account is suspended", "block": "Your account is blocked"}[b.action], body=b.reason))
-    if b.alertId and (r := db.get(M.KV, (NS_ALERT, b.alertId[:40]), with_for_update=True)): r.value = {**r.value, "status": "dismissed" if b.action == "dismiss" else "actioned"}
+    if b.alertId and (r := db.get(M.KV, (NS_ALERT, b.alertId[:40]), with_for_update=True)): r.value = {**r.value, "status": "dismissed" if b.action == "dismiss" else "actioned", "closedAt": M.now_ms()}
     audit(db, a.handle, f"safety.{b.action}", f"{uid} {b.reason[:200]}"); db.commit()
     return {"ok": True, "action": b.action}
 
@@ -159,6 +159,13 @@ def rules(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
             "honestLimit": "With end-to-end encryption VibeLoop cannot read private chats and calls; safety there is on-phone checks and reports (a lawyer to confirm IT Rules 2021 rule 4(2))."}
 
 
+def closed_before(cut: int) -> list:
+    """Alerts staff closed before this time, the word checks' (sw_) too. Which ones go, and when: retention policy safetyAlertsDays."""
+    from sqlalchemy import func
+    return [M.KV.ns == NS_ALERT, M.KV.value["status"].as_string() != "open", func.coalesce(kv_ms("closedAt"), kv_ms("at")) < cut]
+
+
 def erase(db: Session, uid: str):
+    """The alerts stay: they may be evidence. They go with the retention policy (safetyAlertsDays), never by a person's own erasure."""
     for ns in (NS_WARN, "safety_blocked"):
         if (r := db.get(M.KV, (ns, uid))): db.delete(r)

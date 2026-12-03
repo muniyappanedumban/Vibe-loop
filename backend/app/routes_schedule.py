@@ -45,6 +45,27 @@ def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: 
     return out
 
 
+def alts_on(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, u, "imageAlt")
+
+
+def alt_words(db: Session, u: M.User, items, old=None) -> str:
+    """The descriptions in a request that aren't already on that picture, for the text checks the caption gets."""
+    had = {m["url"]: m.get("alt") for m in old or [] if isinstance(m, dict) and m.get("url")}
+    return " ".join(a for m in items or [] if m.alt and (a := " ".join(m.alt.split())) and a != had.get(m.url)) if alts_on(db, u) else ""
+
+
+def with_alts(db: Session, u: M.User, media: list[dict] | None, items, old=None) -> list[dict] | None:
+    """M23: the person's own description of each picture. Not sent (an older app) = the stored one stays, "" takes it away. Nothing new is taken while features.imageAlt is OFF."""
+    had = {m["url"]: m["alt"] for m in old or [] if isinstance(m, dict) and m.get("alt")}; on = alts_on(db, u); sent = {m.url: m.alt for m in items or []}
+    for m in media or []:
+        new = sent.get(m["url"]) if on else None
+        alt = had.get(m["url"]) if new is None else " ".join(new.split())
+        if alt: m["alt"] = alt
+    return media
+
+
 def check_publish_at(db: Session, u: M.User, at: int, *, require_switch: bool = True) -> int:
     from .user_app import setting
     if require_switch and not setting(db, "defaults.glow.schedulePosts", u): raise HTTPException(403, "Scheduled posts are turned off")

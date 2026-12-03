@@ -22,7 +22,8 @@ DAY = 86_400_000
 DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "dsarDueDays": 30,  # ENT-12: daily run + request due dates
             # India-only admin spec §08 (owner defaults): one place for professional-data retention. Each module reads its
             # window with days(db, key) instead of a constant; until that module ships, the admin page says so.
-            "leadFormsDays": 90, "tempGroupsDays": 30, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365}
+            "leadFormsDays": 90, "tempGroupsDays": 30, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365,
+            "safetyAlertsDays": 0}      # no confirmed period: a lawyer gives it, before features.safetyRules or safetyWords goes ON
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
     "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
     "tempGroupsDays": ("Temporary groups (after they close)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
@@ -88,6 +89,10 @@ def _targets(db: Session, p: dict, now: int):
     if p["searchHistoryDays"]:
         cut = now - p["searchHistoryDays"] * DAY
         out.append(("searchHistory", text("SELECT count(*) FROM search_history WHERE at < :c").bindparams(c=cut), text("DELETE FROM search_history WHERE at < :c").bindparams(c=cut)))
+    if p["safetyAlertsDays"]:      # whoever they are about, an erased account too; an open one waits for staff
+        from .safety_rules import closed_before
+        w = closed_before(now - p["safetyAlertsDays"] * DAY)
+        out.append(("safetyAlerts", select(func.count()).select_from(M.KV).where(*w), delete(M.KV).where(*w).execution_options(synchronize_session=False)))
     return out
 
 def execute(db: Session, dry: bool, by: str) -> dict:

@@ -18,7 +18,7 @@ POST_KEPT = {"likes_off": "a yes/no", "comments_off": "a yes/no", "id": "comment
              "synthetic": "the AI-made label (ONE LIST 1507): says nothing about the person"}
 
 # KV rows of these namespaces go when one part of the key (parts are split by ':') is the person's id.
-BY_PERSON = {"trust_profession": "R129 the profession a person chose", "trust_subject": "R123 person→consent subject_ref link (deleted so kept consents lead to nobody)", "trust_views": "R123 staff file-view counter (key staffid:day)", "notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
+BY_PERSON = {"contact_find": "that they can be found by phone number", "passkeys": "their passkeys (public keys, names)", "trust_profession": "R129 the profession a person chose", "trust_subject": "R123 person→consent subject_ref link (deleted so kept consents lead to nobody)", "trust_views": "R123 staff file-view counter (key staffid:day)", "notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
              "enq_open": "enquiry note", "pro_profile": "professional profile", "shield_dismiss": "hidden tips", "email_change": "holds an email address", "email_own": "holds an email address and a phone", "late_proof": "the order of an address's accounts", "recovery_cooldown": "", "acct_mode": "account mode",
              "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
              "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on", "audienceReview": "their own request for a follower review (R54)",
@@ -199,7 +199,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("ads location", lambda: __import__("app.ad_location", fromlist=["erase"]).erase(db, uid)))   # R144
     steps.append(("emergency info", lambda: __import__("app.emergency", fromlist=["erase"]).erase(db, uid)))   # R138 B: hard delete
     steps.append(("studio jobs", lambda: __import__("app.studio_jobs", fromlist=["erase"]).erase(db, uid)))   # R132
-    steps.append(("safety warnings", lambda: __import__("app.safety_rules", fromlist=["erase"]).erase(db, uid)))   # R132: the count; alerts stay as moderation records
+    steps.append(("safety warnings", lambda: __import__("app.safety_rules", fromlist=["erase"]).erase(db, uid)))   # R132: the count; alerts go by the retention policy (safetyAlertsDays)
     steps.append(("competition teams", lambda: __import__("app.competitions", fromlist=["erase"]).erase(db, uid)))   # R78: off every team; empty teams → walkovers
     steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
     steps.append(("copied names", lambda: _copied_names(db, uid)))

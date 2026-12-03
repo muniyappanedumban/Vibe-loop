@@ -14,11 +14,11 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user
-from .routes_schedule import check_media_list
+from .routes_schedule import alt_words, check_media_list, with_alts
 
 router = APIRouter()
 
-class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$")
+class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); alt: str | None = Field(default=None, max_length=200)
 class PostPatch(BaseModel):
     text: str | None = Field(default=None, max_length=2200)      # "" takes the caption away; only a post with media may be left without words
     place: str | None = Field(default=None, max_length=120)
@@ -38,6 +38,9 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     from .security import audit
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    said = (b.text or "").strip()      # only what is new: an old caption sent back with another place is nobody's fault today
+    if words := f"{said if said != (p.text or '').strip() else ''} {alt_words(db, u, b.media, p.media)}".strip():
+        from .safety_rules import check as _safety; _safety(db, u, "flicks" if p.kind in ("motion", "flick") else "glow", words, [], "post")      # as a new post
     if b.likesOff is not None or b.commentsOff is not None:
         from .realtime import feature
         if not feature(db, u, "postInteractionControls"): raise HTTPException(403, "Turning likes or comments off isn't available right now")
@@ -70,6 +73,7 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         urls = [m.url for m in b.media]
         old = [m["url"] for m in (p.media or ([{"url": p.media_url}] if p.media_url else []))]
         media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u), publish=p.publish_at is None) or []
+        media = with_alts(db, u, media, b.media, p.media)
         if old[:1] != urls[:1]: p.edit = {"recipe": p.edit["recipe"]} if (p.edit or {}).get("recipe") else None  # trim/speed belonged to the old first video; the lens stays
         p.media, p.media_url, p.media_kind, p.slides = media, media[0]["url"], media[0]["kind"], (len(media) if len(media) > 1 else None)
         if p.kind != "motion": p.kind = "carousel" if len(media) > 1 else "photo"

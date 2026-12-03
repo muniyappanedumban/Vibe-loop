@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type Policy = { readNoticesDays: number; searchHistoryDays: number; leadFormsDays?: number; tempGroupsDays?: number; cvAfterJobCloseDays?: number; meetingRecordsDays?: number;
+type Policy = { readNoticesDays: number; searchHistoryDays: number; safetyAlertsDays?: number; leadFormsDays?: number; tempGroupsDays?: number; cvAfterJobCloseDays?: number; meetingRecordsDays?: number;
   modules?: Record<string, { label: string; module: string; live: boolean }> };
-type DayKey = 'readNoticesDays' | 'searchHistoryDays' | 'leadFormsDays' | 'tempGroupsDays' | 'cvAfterJobCloseDays' | 'meetingRecordsDays';
-const LABEL: Partial<Record<DayKey, string>> = { readNoticesDays: 'Read notifications', searchHistoryDays: 'Search history' };
+type DayKey = 'readNoticesDays' | 'searchHistoryDays' | 'safetyAlertsDays' | 'leadFormsDays' | 'tempGroupsDays' | 'cvAfterJobCloseDays' | 'meetingRecordsDays';
+const LABEL: Partial<Record<DayKey, string>> = { readNoticesDays: 'Read notifications', searchHistoryDays: 'Search history', safetyAlertsDays: 'Closed safety alerts (ask a lawyer how long first)' };
 
 export function Retention() {
   const { Card } = KIT;
@@ -32,7 +32,7 @@ export function Retention() {
         {!pol.data ? <p className="muted">{pol.error ?? 'Loading…'}</p> : (
           <table><tbody>{([...Object.keys(LABEL), ...Object.keys(pol.data.modules ?? {})] as DayKey[]).map(k => { const mod = pol.data!.modules?.[k];
             return <tr key={k}><td>{mod?.label ?? LABEL[k]}{mod ? <div className="muted small">{mod.module} · {mod.live ? 'applies now' : 'takes effect when this module ships'}</div> : null}</td>
-              <td><input type="number" min={0} max={3650} value={edit[k] ?? (pol.data![k] as number)} onChange={e => setEdit({ ...edit, [k]: Number(e.target.value) })} aria-label={mod?.label ?? LABEL[k]} /></td></tr>; })}</tbody></table>)}
+              <td><input type="number" min={0} max={3650} value={edit[k] ?? (pol.data![k] ?? 0)} onChange={e => setEdit({ ...edit, [k]: Number(e.target.value) })} aria-label={mod?.label ?? LABEL[k]} /></td></tr>; })}</tbody></table>)}
         <div className="row mt"><button className="btn sm prism" disabled={!Object.keys(edit).length} onClick={save}>Save</button>
           <button className="btn sm ghost" onClick={() => run(true)}>Dry run</button><button className="btn sm ghost" onClick={() => run(false)}>Purge now</button></div>
       </Card>

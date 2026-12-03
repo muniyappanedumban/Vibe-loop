@@ -361,6 +361,22 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
     c.status = "draft"; WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
 
+@router.delete("/business/campaigns/{cid}")
+def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """EM-16-043: a draft that was never submitted, never ran and has no money on it. Anything else is cancelled or archived, so its money and review records stay."""
+    a, c = owned_campaign(db, u, cid); db.refresh(c, with_for_update=True)
+    from .routes_ad_creatives import AdCreative
+    from .ads_auction import AdBid
+    v = db.get(M.KV, ("adCampaignVersions", c.id)); steps = list((v.value if v else None) or [])
+    crs = list(db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id)))
+    if c.status != "draft" or c.spent or (steps and steps[0].get("n") != 1) or any(s.get("action") not in ("create", "edit") for s in steps) or any(x.status != "draft" for x in crs) \
+            or db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == c.id).limit(1)) or db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.campaign_id == c.id).limit(1)):
+        raise HTTPException(409, "Only drafts that were never submitted can be deleted. Cancel this campaign instead")
+    for x in crs: db.delete(x)
+    if (bid := db.get(AdBid, c.id)): db.delete(bid)
+    if v: db.delete(v)
+    audit(db, u.handle, "campaign.delete_draft", f"{c.id} {c.name}"); db.delete(c); db.commit(); return {"ok": True}
+
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid)
@@ -542,7 +558,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
-    type: Literal["impression", "click", "view", "complete"]  # complete = video watched to the end (#179; never charged)
+    type: Literal["impression", "click", "view", "complete", "skip"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
     session: str = Field(default="", max_length=40)
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 

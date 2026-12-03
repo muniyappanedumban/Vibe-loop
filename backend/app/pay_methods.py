@@ -20,8 +20,37 @@ DEFAULTS = {"upi": {"enabled": True, "intent": True, "collect": True, "qr": True
 OTHER = ("card", "netbanking", "wallet")
 
 
+CLOSED = {**DEFAULTS, "upi": {**DEFAULTS["upi"], "enabled": False, "intent": False, "collect": False, "qr": False}, "card": False, "netbanking": False, "wallet": False}   # every way off; the numbers are the usual ones, so nobody saves made-up limits with the first way that is switched on again
+FLOWS = ("enabled", "intent", "collect", "qr")
+
+def problem(v) -> str | None:
+    """Why this isn't a setting: shared by what is stored and what is sent."""
+    if not isinstance(v, dict): return "an object"
+    for k, x in v.items():
+        if k in OTHER:
+            if not isinstance(x, bool): return f"{k} must be true/false"
+        elif k == "minOrder":
+            if type(x) is not int or not 100 <= x <= 1_000_000: return "minOrder is paise, ₹1–₹10,000"
+        elif k == "upi":
+            if not isinstance(x, dict): return "upi is an object"
+            for uk, uv in x.items():
+                if uk in FLOWS:
+                    if not isinstance(uv, bool): return f"upi.{uk} must be true/false"
+                elif uk == "maxPerTxn":
+                    if type(uv) is not int or not 100 <= uv <= 50_000_000: return "upi.maxPerTxn is paise, ₹1–₹5,00,000"
+                else: return f"Unknown setting: upi.{uk}"
+        else: return f"Unknown setting: {k}"
+    return None
+
+def wider(old: dict, new: dict) -> list[str]:
+    """What the new one allows that the old one doesn't: a way to pay, a higher limit, a smaller payment."""
+    return [k for k in OTHER if new[k] and not old[k]] + [f"upi.{k}" for k in FLOWS if new["upi"][k] and not old["upi"][k]] \
+        + (["upi.maxPerTxn"] if new["upi"]["maxPerTxn"] > old["upi"]["maxPerTxn"] else []) + (["minOrder"] if new["minOrder"] < old["minOrder"] else [])
+
 def settings(db: Session) -> dict:
-    r = db.get(M.KV, ("money", "methods")); v = (r.value if r else None) or {}
+    """No row: the defaults. A row that can't be read: nothing is payable (check_order says so), never an error and never the wide defaults."""
+    r = db.get(M.KV, ("money", "methods"), populate_existing=True); v = r.value if r else {}
+    if r and problem(v): return {**CLOSED, "upi": dict(CLOSED["upi"]), "unreadable": True}
     return {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k != "upi"}, "upi": {**DEFAULTS["upi"], **(v.get("upi") or {})}}
 
 def enabled(s: dict) -> dict:
@@ -32,6 +61,7 @@ def all_on(s: dict) -> bool: return all(enabled(s).values())
 def check_order(db: Session, amount: int) -> dict | None:
     """Raises 400 for amounts the enabled methods can't take. Returns the enabled map when the link must be limited."""
     s = settings(db); on = enabled(s)
+    if s.get("unreadable"): raise HTTPException(503, "Payments aren't available at the moment. Nothing was ordered")
     if amount < s["minOrder"]: raise HTTPException(400, f"The minimum payment is ₹{s['minOrder'] / 100:g}")
     if on["upi"] and not any(on[k] for k in OTHER) and amount > s["upi"]["maxPerTxn"]:
         raise HTTPException(400, f"UPI payments are limited to ₹{s['upi']['maxPerTxn'] / 100:,.0f} per transaction")
@@ -45,28 +75,34 @@ def public(db: Session) -> dict:
 @router.get("/admin/money/methods")
 def get_methods(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return settings(db)
 
+def merged(s: dict, b: dict) -> dict:
+    b = {k: v for k, v in b.items() if k != "unreadable"} if isinstance(b, dict) else b      # the page sends back what it was shown
+    if why := problem(b): raise HTTPException(400, why)
+    n = {k: v for k, v in s.items() if k != "unreadable"}
+    n = {**n, **{k: v for k, v in b.items() if k != "upi"}, "upi": {**n["upi"], **(b.get("upi") or {})}}
+    if not any(enabled(n).values()): raise HTTPException(400, "Keep at least one payment method on")
+    if n["upi"]["enabled"] and not (n["upi"]["intent"] or n["upi"]["collect"] or n["upi"]["qr"]): raise HTTPException(400, "Turn on at least one UPI flow, or turn UPI off")
+    return n
+
 @router.put("/admin/money/methods")
 def put_methods(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    s = settings(db)
-    for k, v in b.items():
-        if k in OTHER:
-            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
-            s[k] = v
-        elif k == "minOrder":
-            if isinstance(v, bool) or not isinstance(v, int) or not 100 <= v <= 1_000_000: raise HTTPException(400, "minOrder is paise, ₹1–₹10,000")
-            s[k] = v
-        elif k == "upi":
-            if not isinstance(v, dict): raise HTTPException(400, "upi is an object")
-            for uk, uv in v.items():
-                if uk in ("enabled", "intent", "collect", "qr"):
-                    if not isinstance(uv, bool): raise HTTPException(400, f"upi.{uk} must be true/false")
-                elif uk == "maxPerTxn":
-                    if isinstance(uv, bool) or not isinstance(uv, int) or not 100 <= uv <= 50_000_000: raise HTTPException(400, "upi.maxPerTxn is paise, ₹1–₹5,00,000")
-                else: raise HTTPException(400, f"Unknown setting: upi.{uk}")
-                s["upi"][uk] = uv
-        else: raise HTTPException(400, f"Unknown setting: {k}")
-    if not any(enabled(s).values()): raise HTTPException(400, "Keep at least one payment method on")
-    if s["upi"]["enabled"] and not (s["upi"]["intent"] or s["upi"]["collect"] or s["upi"]["qr"]): raise HTTPException(400, "Turn on at least one UPI flow, or turn UPI off")
+    """Narrower: one finance person, at once. Wider (a way to pay, a higher limit, a smaller payment): the owner, or two people; the owner too while maker-checker is on."""
+    from . import makerchecker as MC
+    from .kvutil import kv_lock
+    kv_lock(db, "money", "methods_lock"); old = settings(db); s = merged(old, b)
+    if more := wider(old, s):
+        p, why = {"change": b, "from": old}, f"payment methods, wider: {', '.join(more)}"
+        if not MC._executing.get() and (g := MC.stop_off(db, a, "pay.methods", p, why)): return g
+        if (g := MC.gate(db, a, "policy", "pay.methods", p, 0, why)): return g
     db.merge(M.KV(ns="money", key="methods", value=s))
     from .routes_config import bump
     bump(db); audit(db, a.handle, "money.methods", str(b)[:300]); db.commit(); return s
+
+def _apply(db: Session, p: dict, ap: M.User):
+    """Only on the settings the first person saw: a later change isn't overwritten by an older approval."""
+    from .kvutil import kv_lock
+    kv_lock(db, "money", "methods_lock")
+    if settings(db) != p.get("from"): raise HTTPException(409, "The payment methods were changed since this was asked for. Ask again")
+    return put_methods(p.get("change") or {}, ap, db)
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("pay.methods")(_apply)

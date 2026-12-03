@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type Methods = { upi: { enabled: boolean; intent: boolean; collect: boolean; qr: boolean; maxPerTxn: number }; card: boolean; netbanking: boolean; wallet: boolean; minOrder: number };
+type Methods = { upi: { enabled: boolean; intent: boolean; collect: boolean; qr: boolean; maxPerTxn: number }; card: boolean; netbanking: boolean; wallet: boolean; minOrder: number; unreadable?: boolean };
 
 export function PayMethods() {
   const { Card, ApiErr } = KIT;
@@ -14,11 +14,12 @@ export function PayMethods() {
   if (!m) return cur.error ? <ApiErr msg={cur.error} retry={cur.reload} /> : <Card title="Payment methods"><p className="muted">Loading…</p></Card>;
   const tog = (label: string, on: boolean, set: (v: boolean) => void, disabled = false) => (
     <label className="row small" key={label}><input type="checkbox" checked={on} disabled={disabled} onChange={e => set(e.target.checked)} /> {label}</label>);
-  const save = async () => { if (busy) return; setBusy(true); try { setM(await api<Methods>('/admin/money/methods', { method: 'PUT', body: m })); setMsg('Saved — applies to new orders'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async () => { if (busy) return; setBusy(true); try { const r = await api<Methods & { approvalRequired?: boolean; message?: string }>('/admin/money/methods', { method: 'PUT', body: m }); if (r.approvalRequired) { setMsg(r.message ?? 'Sent for approval. Nothing has changed yet'); cur.reload(); } else { setM(r); setMsg('Saved — applies to new orders'); } } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return (
     <div className="grid">
       <Card title="UPI">
         {msg ? <p className="small">{msg}</p> : null}
+        {m.unreadable ? <p className="small" role="alert">The saved settings can't be read, so no payment is taken. Choose them anew and save. Nothing below is saved yet.</p> : null}
         {tog('UPI on', m.upi.enabled, v => setM({ ...m, upi: { ...m.upi, enabled: v } }))}
         {tog('UPI intent (open a UPI app)', m.upi.intent, v => setM({ ...m, upi: { ...m.upi, intent: v } }), !m.upi.enabled)}
         {tog('UPI collect (enter UPI ID)', m.upi.collect, v => setM({ ...m, upi: { ...m.upi, collect: v } }), !m.upi.enabled)}

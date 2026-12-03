@@ -88,6 +88,18 @@ def view_spark(sid: str, u: M.User = Depends(current_user), db: Session = Depend
     if s.author_id != u.id and not db.get(M.SparkView, (s.id, u.id)): db.add(M.SparkView(spark_id=s.id, viewer_id=u.id)); db.commit()
     return {"ok": True}
 
+@router.post("/sparks/{sid}/screenshot")
+def spark_screenshot(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """B5 (features.blinkShots, OFF): the app says it noticed a screenshot; the author is told once per person and Blink. A server can't detect one, and
+    many phones can't either. Somebody who looks at Blinks unseen isn't named: the alert would say that they looked."""
+    need(db, u, "blinkShots"); s = live_spark(db, sid, u)
+    if s.author_id == u.id or looks_unseen(u): return {"ok": True}
+    import hashlib
+    from .search_v3 import _insert_ignore
+    if _insert_ignore(db, "shot_notice", hashlib.sha256(f"spark:{s.id}:{u.id}".encode()).hexdigest(), {"at": M.now_ms()}):
+        db.add(M.Notice(user_id=s.author_id, kind="blink", title=f"{u.name} took a screenshot of your Blink", body="", route="BlinkArchive"))
+    db.commit(); return {"ok": True}
+
 @router.get("/sparks/{sid}/viewers")
 def spark_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "storyViewers")

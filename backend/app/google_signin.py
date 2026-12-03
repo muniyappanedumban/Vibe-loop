@@ -66,7 +66,7 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     cfg = get_config(db, "googleSignIn") or {}
     ids = [x.strip() for x in str(cfg.get("clientIds") or "").split(",") if x.strip()]
     if not (cfg.get("enabled") and ids): raise HTTPException(503, "Sign in with Google isn't switched on")
-    enforce("login", "google", client_ip(req))
+    enforce("login", client_ip(req))      # per connection only: a fixed word here was one limit for everybody together
     claims = verify(b.idToken, ids)
     email = claims["email"].strip().lower()
     from .routes_deactivate import refused
