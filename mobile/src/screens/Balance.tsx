@@ -16,7 +16,7 @@ export function Balance({ navigation }: any) {
   return <Screen>
     <Header title="Balance" sub="Your own goals, nobody else's" />
     {s.focusStreak ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>Focus streak</Text>
-      {s.focusStreak.needsLimit ? <Text style={T.small} onPress={() => navigation.navigate('Insights')}>Set a daily limit in Wellbeing to start a streak.</Text>
+      {s.focusStreak.needsLimit ? <Text style={T.small} onPress={() => navigation.navigate('Wellbeing')}>Set a daily limit in Wellbeing to start a streak.</Text>
         : <Text style={T.body}>{s.focusStreak.days} day{s.focusStreak.days === 1 ? '' : 's'} in a row within your {s.dailyLimitMin}-minute limit</Text>}</Card> : null}
     {b ? <Card style={{ marginBottom: 10 }}><Text style={T.h3}>This week</Text>
       <Text style={T.body}>{b.thisWeekMin} min this week · {b.lastWeekMin} min last week{b.changePct != null ? ` (${b.changePct > 0 ? '+' : ''}${b.changePct}%)` : ''}</Text></Card> : null}
