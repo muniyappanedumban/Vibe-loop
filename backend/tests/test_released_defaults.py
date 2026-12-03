@@ -1,0 +1,48 @@
+"""After the update nobody loses what the released app has, and nothing new starts ON except the R112 list (test_r112_on_set.py).
+Compared with android-prod-2026120202: .coord/SWITCH_DEFAULTS_vibeloop3.md. No database."""
+from app.main import app  # noqa: F401  (every module's defaults loaded)
+from app import appearance_cfg as AP, config_resolver as CR, motion_cfg as MC
+from tests.test_r112_on_set import ON as R112
+
+RELEASED_ON = set("""
+    addonsHub appLinks audioPosts blinkChains blinkStickers blog broadcastChannels calls callsV2 canvasPosts catalog chatCopy chatLock chatMedia
+    chatPrivacyMode collabRequests commentsV2 copyrightFlow createHub darkroom demoMode discover draftBridge drafts dswitch e2ee earn echoes emojiSuggest
+    fadeChat feedDial feedPrefs focusSwitch followRequests glowComments glowLikes glowShares groupCalls groupInvites hiddenVault highlights hoodWatch
+    hopBack hushSettings insights keepers levelUp lifeReel live liveCamera loops memeMaker moodCircle moodMedia moodRing news notInterested noticeGrouping
+    onboardingV2 outbox paidLoops payouts personas phrasebook places polls post2chat postArchive posterMaker productReviews promos push quickPolish
+    readReceipts realtime recall reviews richReplies searchV2 sendLater settingsSearch shoppingTags slashCommands smartChips snaps sounds speakUp statuses
+    storyViewers studioFx swipeWorlds towns typing videoRender viewOnce voiceNotes vouches watchEvents watchParty wellbeing
+""".split())
+NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt"}   # the released version always has these; ours asks a switch
+RELEASED_MOTIONS = set("""
+    admin.badge_artwork admin.empty_state_art admin.milestone_art both.new_lead both.paying both.payment_confirmed both.payment_failed both.payout_sent
+    both.receipt both.refund_status both.subscription_badge both.tab_change both.theme_toggle both.ticket_sent glow.add_to_cart glow.buy_unlock
+    glow.cart_badge glow.earnings glow.edit_profile_save glow.file_download glow.live_badge_discover glow.nearby glow.no_results glow.order_status
+    glow.pinned_post glow.price_change glow.recent_searches glow.shop_item glow.trending_tag glow.verified_badge hush.block_confirm hush.channels
+    hush.chat_lock hush.community_event hush.delivered_read hush.key_changed hush.poll_in_chat hush.post_a_mood hush.reactions hush.safe_arrival
+    hush.scroll_to_bottom hush.send_message hush.star_message hush.typing
+""".split())
+
+
+def test_released_features_stay_on_and_nothing_else_starts_on():
+    on = {k for k, v in CR.BASE["features"].items() if v is True}
+    want = RELEASED_ON | NO_SWITCH_THEN | R112
+    assert sorted(want - on) == [], "people have this in the released app (or it is on the R112 list), so it stays ON"
+    assert sorted(on - want) == [], "new features start OFF"
+
+
+def test_released_looks_stay_on():
+    for a in (AP.DEFAULT, CR.BASE["appearance"]):
+        assert a["split"] is a["amoled"]["enabled"] is a["wallpapers"]["enabled"] is a["keyboard"]["enabled"] is True
+        assert all("schedule" in a["modes"][m] for m in ("social", "chat"))
+
+
+def test_released_motions_stay_on():
+    """The 44 animations that were ON in the released app, are used in its code, and had been switched OFF here."""
+    assert len(RELEASED_MOTIONS) == 44 and [k for k in sorted(RELEASED_MOTIONS) if MC.DEFAULT["places"].get(k) is not True] == []
+    assert CR.BASE["motion"]["master"] is True      # OFF would stop every animation
+
+
+def test_decided_otherwise():
+    assert CR.BASE["languages"]["available"] == ["en"]               # owner R100
+    assert CR.BASE["features"]["membersPosts"] is False              # payments are closed in the first release

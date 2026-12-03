@@ -10,7 +10,7 @@ AUDIT_PENDING = frozenset([])   # vibeloop7 dffceeed9: the never-referenced keys
 
 
 def _used() -> set[str]:
-    out = subprocess.run(["git", "grep", "-h", "-I", "-o", "-E", r"[a-z]+\.[a-z0-9_]+", "--", "mobile/src", "web/src", "landing/src", "admin/src",
+    out = subprocess.run(["git", "grep", "-h", "-I", "-o", "-E", r"[a-z]+\.[a-z0-9_]+", "--", "mobile/src", "mobile/App.tsx", "web/src", "landing/src", "admin/src",
                           ":!*atalogue*.json", ":!*na.json"], cwd=ROOT, capture_output=True, text=True).stdout
     return set(out.split())
 
