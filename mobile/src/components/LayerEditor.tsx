@@ -11,7 +11,7 @@ import { ANIMS, ARTS, COLORS, MAX_TEXT, SIZES, SPOTS, THEMES, problem, themeOf, 
 const ANIM_NAME: Record<string, string> = { fade: 'Fade in', rise: 'Rise', type: 'Typing', pop: 'Pop', wave: 'Wave' };
 const THEME_NAME: Record<ThemeKey, string> = { petals: 'Marigolds', rain: 'Rain', diyas: 'Diyas', confetti: 'Confetti', stars: 'Stars', grain: 'Film grain' };
 const SPOT_NAME = ['top left', 'top', 'top right', 'left', 'middle', 'right', 'bottom left', 'bottom', 'bottom right'];
-export function LayerEditor({ list, onChange, max, teenPublic, onError }: { list: Layer[]; onChange: (l: Layer[]) => void; max: number; teenPublic: boolean; onError: (m: string) => void }) {
+export function LayerEditor({ list, onChange, max, teenPublic, onError, color }: { color?: string; list: Layer[]; onChange: (l: Layer[]) => void; max: number; teenPublic: boolean; onError: (m: string) => void }) {
   const [text, setText] = useState(''); const [at, setAt] = useState(-1); const l = list[at] as Layer | undefined;
   const add = (n: Layer) => { const no = problem(list, n, { max, teenPublic }); if (no) return onError(no); onChange([...list, n]); setAt(list.length); setText(''); };
   const set = (p: Partial<Layer>) => onChange(list.map((x, i) => (i === at ? { ...x, ...p } : x)));
@@ -21,8 +21,8 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError }: { list
     <View style={{ marginTop: S.md }}>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.components.LayerEditor.text_and_stickers", "TEXT AND STICKERS")}</Text>
       <Field label={$t("app.components.LayerEditor.text_on_the_photo", "Text on the photo")} value={text} onChangeText={setText} maxLength={MAX_TEXT} placeholder={$t("app.components.LayerEditor.write_a_few_words", "Write a few words")} />
-      <View style={row}><Btn small kind="ghost" icon="plus" title={$t("app.components.LayerEditor.add_text", "Add text")} onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.5 })} />
-        {teenPublic ? null : <Btn small kind="ghost" icon="pin" title={$t("app.components.LayerEditor.add_as_place", "Add as place")} onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.85, scale: 0.7, tag: 'place' })} />}</View>
+      <View style={row}><Btn small kind="ghost" icon="plus" title={$t("app.components.LayerEditor.add_text", "Add text")} onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.5, ...(color ? { color } : {}) })} />
+        {teenPublic ? null : <Btn small kind="ghost" icon="pin" title={$t("app.components.LayerEditor.add_as_place", "Add as place")} onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.85, scale: 0.7, tag: 'place', ...(color ? { color } : {}) })} />}</View>
       <Text style={T.small}>{$t("app.components.LayerEditor.a_place_is_the_town_or_district_you_writ", "A place is the town or district you write here. Your location isn’t read.")}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
         {ARTS.map(a => <Pressable key={a} onPress={() => add({ kind: 'art', value: a, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add ${a}`} style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}><CanvasArt art={a} size={40} /></Pressable>)}

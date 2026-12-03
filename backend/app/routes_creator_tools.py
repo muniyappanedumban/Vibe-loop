@@ -119,7 +119,7 @@ def _v_locks(b, db, u):
     if not isinstance(locks, dict) or len(locks) > 20: raise HTTPException(400, "Up to 20 campaign style locks")
     out = {}
     for k, v in locks.items():
-        if not re.fullmatch(r"[\w -]{2,40}", str(k)) or not isinstance(v, dict): raise HTTPException(400, f"{k}: bad lock")
+        if not re.fullmatch(r"[\wऀ-෿ -]{2,40}", str(k)) or not isinstance(v, dict): raise HTTPException(400, f"{k}: bad lock")
         c = str(v.get("color", ""))
         if c and not re.fullmatch(r"#[0-9a-fA-F]{6}", c): raise HTTPException(400, f"{k}: color must be #RRGGBB")
         out[str(k)] = {x: str(v.get(x, ""))[:40] for x in ("lens", "look", "font", "color")}
