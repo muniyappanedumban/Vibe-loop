@@ -415,14 +415,28 @@ def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
     return False
 
+def _hold_start(db: Session, c: A.Campaign) -> bool:
+    """The campaign's row, then its advertiser's, waiting at most 2 s for each: somebody's page is loading. False: held by others, nothing is locked."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+    pg = db.get_bind().dialect.name == "postgresql"
+    try:
+        with db.begin_nested():
+            if pg: old = db.scalar(text("select current_setting('lock_timeout')")); db.execute(text("SET LOCAL lock_timeout = '2s'"))
+            db.refresh(c, with_for_update=True); db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
+            if pg: db.execute(text("select set_config('lock_timeout', :o, true)"), {"o": old})
+        return True
+    except OperationalError as e:
+        if getattr(e.orig, "sqlstate", None) != "55P03": raise      # lock_not_available
+        return False
+
 def _start_fixed(db: Session, c: A.Campaign, now: int) -> None:
     """A fixed-price start: the campaign and its advertiser are locked in ad_event's order (campaign, then advertiser), so two starts of one
     advertiser can't both pass the balance check (HANDOVER_vibeloop3 LOW). The CALLER commits (one start, one transaction): the serving loops
     below commit after every campaign, so they never hold one advertiser's lock while waiting for another campaign (vibeloop2: serve +
     ad_event deadlock); a caller that rolls back undoes the start, charge and all."""
-    db.refresh(c, with_for_update=True)
-    if c.status != "approved" or now < c.start_at: return      # another request started (or paused) it meanwhile
-    db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
+    if not _hold_start(db, c): return      # it starts at a later request
+    if c.status != "approved" or c.pricing != "fixed" or now < c.start_at: return      # another request started, paused or changed it meanwhile
     if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget:
         c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
     if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):

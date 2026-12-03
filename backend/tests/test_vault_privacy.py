@@ -13,7 +13,7 @@ ME, HER, DM, GROUP, SECRET = "usr_riya", "u1", "cv_u1", "cv_weekend", "zebra pla
 
 def eng():
     e = create_engine("sqlite://")
-    for t in (M.Conv, M.Notice): t.__table__.create(e)
+    for t in (M.Conv, M.Notice, M.User, M.KV): t.__table__.create(e)
     return e
 
 
