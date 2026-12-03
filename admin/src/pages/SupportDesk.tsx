@@ -5,12 +5,12 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type Row = { id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
+type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number };
 type Msg = { at: number; from: string; by: string | null; text: string; internal?: boolean };
 type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; mergedInto: string | null; rating: { stars: number; note: string } | null };
 type Dept = { id: string; name: string };
-type Rule = { department: string; category?: string | null; module?: string | null; keyword?: string | null };
+type Rule = { tags?: string[]; priority?: string | null; on?: boolean; department: string | null; category?: string | null; module?: string | null; keyword?: string | null };
 type Report = { tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
   lowRatings: { id: string; ticket: string; stars: number; note: string; subject: string | null }[];
   agents: { agent: string; tickets: number; resolved: number; avgFirstResponseMs: number | null; avgResolutionMs: number | null; avgRating: number | null }[] };
@@ -45,7 +45,7 @@ function Queue({ go }: { go: Go }) {
       <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Assignee</th></tr></thead><tbody>
         {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
           <td>{t.ticket}<div className="muted small">{t.module} · {t.category}</div></td>
-          <td>{t.subject}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
+          <td>{t.personFirst ? <div><Pill tone="red">Person first</Pill></div> : null}{t.subject}{t.tags?.length ? <div className="muted small">{t.tags.join(' · ')}</div> : null}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
           <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{t.status}</Pill></td><td>{t.assignee ?? '—'}</td></tr>)}
       </tbody></table>}</Gate>
     </Card>
@@ -98,9 +98,9 @@ function Setup({ go }: { go: Go }) {
     <Card title="Departments"><p className="note">One per line: <code>id, Name</code></p>
       <textarea rows={6} style={{ width: '100%' }} value={dText ?? d.data!.map(x => `${x.id}, ${x.name}`).join('\n')} onChange={e => setD(e.target.value)} />
       <button className="btn prism" onClick={() => go(() => api('/admin/support/departments', { method: 'PUT', body: (dText ?? '').split('\n').filter(l => l.trim()).map(l => { const [id, ...n] = l.split(','); return { id: id.trim(), name: n.join(',').trim() }; }) }), 'Departments saved', () => { setD(null); d.reload(); })}>Save</button></Card>
-    <Card title="Routing rules"><p className="note">First match wins. One per line: <code>department, category?, module?, keyword?</code> (leave a part empty to match anything)</p>
-      <textarea rows={6} style={{ width: '100%' }} value={rText ?? r.data!.map(x => [x.department, x.category ?? '', x.module ?? '', x.keyword ?? ''].join(', ')).join('\n')} onChange={e => setR(e.target.value)} />
-      <button className="btn prism" onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const [department, category, module, keyword] = l.split(',').map(s => s.trim()); return { department, category: category || null, module: module || null, keyword: keyword || null }; }) }), 'Rules saved', () => { setR(null); r.reload(); })}>Save</button></Card>
+    <Card title="Routing rules"><p className="note">One per line: <code>department, category?, module?, keyword?, priority?, tags?</code>. The first match picks the department. Leave a part empty to match anything. Priority can only be <code>high</code>; separate tags with spaces. A # in front switches a rule off. Priority and tags work only while the switch “supportRules” is on. Then tickets that sound like danger skip all rules and come first, for a person.</p>
+      <textarea rows={6} style={{ width: '100%' }} value={rText ?? r.data!.map(x => [(x.on === false ? '#' : '') + (x.department ?? ''), x.category ?? '', x.module ?? '', x.keyword ?? '', x.priority ?? '', (x.tags ?? []).join(' ')].join(', ').replace(/[, ]+$/, '')).join('\n')} onChange={e => setR(e.target.value)} />
+      <button className="btn prism" onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const off = l.trim().startsWith('#'); const [department, category, module, keyword, priority, tags] = l.trim().replace(/^#/, '').split(',').map(s => s.trim()); return { department: department || null, category: category || null, module: module || null, keyword: keyword || null, priority: priority || null, tags: (tags ?? '').split(/\s+/).filter(Boolean), on: !off }; }) }), 'Rules saved', () => { setR(null); r.reload(); })}>Save</button></Card>
   </>}</Gate>;
 }
 
