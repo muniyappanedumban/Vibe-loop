@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Allowed } from './Allowed';
 
 function useSaved<T>(path: string, body: (v: T) => unknown) {
   const r = useApi<T>(path); const [v, setV] = useState<T | null>(null); const [from, setFrom] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
@@ -74,8 +75,4 @@ function Trails() { const s = useSaved<Trail>('/admin/glow/trails', v => ({ minI
     {d.completeRule === 'percent' ? num('percent', 'Percent') : null}</div><Lines label="Skills" v={d.skillCategories} on={x => s.set({ ...d, skillCategories: x })} /></> : null}</Box>; }
 
 const CARDS: [string, () => ReactNode][] = [['content', Links], ['content', Terms], ['moderation', AdWords], ['content', Assistant], ['content', Answers], ['support', Reasons], ['config', Premieres], ['config', Trails]];
-export function WordRules() { const p = useApi<{ perms: string[] }>('/admin/me/permissions');
-  if (p.error) return <p role="alert">{p.error}</p>;
-  if (!p.data) return <p className="muted">Loading…</p>;
-  const mine = CARDS.filter(([k]) => p.data!.perms.includes(`${k}.read`));
-  return <div className="grid">{mine.length ? mine.map(([, C], i) => <C key={i} />) : <p className="muted">You have no access to these lists.</p>}</div>; }
+export const WordRules = () => <Allowed cards={CARDS} />;

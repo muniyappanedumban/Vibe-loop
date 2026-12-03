@@ -27,6 +27,7 @@ import { ChildSafety } from './pages/ChildSafety';
 import { Breaches } from './pages/Breaches';
 import { SafetyTools } from './pages/SafetyTools';
 import { WordRules } from './pages/WordRules';
+import { OpenWork } from './pages/OpenWork';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
@@ -155,6 +156,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['childsafety', 'Child Safety'],
   ['safetytools', 'Live Rooms, Sign-ups & Links'],
   ['wordrules', 'Word Lists & Limits'],
+  ['openwork', 'Open Work'],
   ['breaches', 'Personal-Data Breaches'],
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
@@ -2963,6 +2965,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   childsafety: ChildSafety,
   safetytools: SafetyTools,
   wordrules: WordRules,
+  openwork: OpenWork,
   breaches: Breaches,
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
