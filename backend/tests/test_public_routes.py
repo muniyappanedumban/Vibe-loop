@@ -63,6 +63,7 @@ PUBLIC = {
     "GET /status/public",
     "GET /support/availability",
     "GET /support/contacts",
+    "GET /trust/seals/catalogue",      # R123: seal types, plan lengths, live prices and the consent notice; names nobody, limited per IP, 404 while Trust is OFF
     "GET /pricing",      # item 40: live price lines only (active, approved amounts); a signed-in caller also gets their place rule
     "GET /pricing/ranges",      # item 40: the min–max band per category, nothing else
     "GET /support/help",

@@ -53,6 +53,7 @@ def test_no_privilege_escalation_and_tenant_isolation(client, admin, riya):
 def test_money_needs_step_up(client, admin, riya):
     bm, _ = team(client, admin, riya, "billing_manager")
     cfg(client, admin, {"security": {"stepUp": True}})
+    client.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)   # saving the base settings put money back to off, and a top-up is refused then
     r = client.post("/business/wallet/topup", headers=stale(bm), json={"amount": 100000})
     assert r.status_code == 401 and r.json()["detail"]["scope"] == "payment"
     assert client.post("/business/wallet/topup", headers=bm, json={"amount": 100000}).status_code != 401   # fresh sign-in passes the check
