@@ -10,6 +10,7 @@ Hush
   Safe Arrival  "I'll be home by 10:30" — check in before then, or the watchers you picked get an alert.
 """
 import threading, logging
+import functools
 from datetime import datetime, timezone, timedelta
 from .activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -35,13 +36,13 @@ def on(db: Session, u: M.User | None, path: str):
 def need(db: Session, u: M.User | None, path: str, name: str):
     if not on(db, u, path): raise HTTPException(403, f"{name} is turned off")
 
-def push(uid: str, title: str, body: str, route: str, params: dict | None = None):
+def push(uid: str, title: str, body: str, route: str, params: dict | None = None, must: bool = False):
     try:
         from .push import queue
-        queue(uid, "addon", title, body, {"route": route, "params": params or {}})
+        queue(uid, "addon", title, body, {"route": route, "params": params or {}, **({"must": True} if must else {})})
     except Exception: pass
 
-push_always = by_itself(push)   # its loss would cost safety, time or money (a cancelled appointment): told across a block too, so without the actor's name
+push_always = by_itself(functools.partial(push, must=True))   # its loss would cost safety, time or money (a cancelled appointment): told across a block too, so without the actor's name
 
 def who(db: Session, uid: str) -> dict | None:
     u = db.get(M.User, uid); return user_json(u) if u else None
@@ -223,11 +224,14 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 def conv_for(db: Session, cid: str, u: M.User, takes_away: bool = False) -> M.Conv:
     """takes_away: this call ends or settles something and puts nothing new before the other one. Asked for at the route, where it can be seen."""
     from .routes_chat import get_conv
-    from .v2common import METHOD, blocked_between
+    from .v2common import ASKED, METHOD, blocked_between
     c = get_conv(db, cid, u)
     # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Reading, deleting and settling: still possible.
     if not takes_away and not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id):
         raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
+    if not takes_away and METHOD.get() != "DELETE" and (k := ASKED.get()):      # R152: the admin can close an add-on for one kind of chat
+        from .feature_center import usable
+        if not usable(db, k, "group" if c.group else "private"): raise HTTPException(403, "This isn't available in group chats" if c.group else "This isn't available in one-to-one chats")
     return c
 
 def pact_json(db: Session, p: M.Pact) -> dict:

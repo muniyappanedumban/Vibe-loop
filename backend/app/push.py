@@ -380,6 +380,9 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return no("category_off")   # per-category switch
             if (((u.settings or {}).get("activity") or {}).get(kind)) is False and kind not in ESSENTIAL: return no("type_off")   # per-type switch (§22)
             if not NR.allow(db, u, kind, module, data): return no("rules")
+            if kind == "addon":
+                from .feature_center import silent
+                if silent(db, u, data): return no("feature_off")      # R152: this add-on's notifications, by the admin or by the person
             if not vip and NR.hold_for_digest(db, u, kind, module, title): return no("digest")
             from .routes_wellbeing import quiet_now   # after the digest: what comes in the quiet time stands in it
             if not vip and quiet_now(db, u, data): return no("quiet_hours")
