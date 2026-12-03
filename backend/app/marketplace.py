@@ -109,7 +109,9 @@ def create(b: BriefIn, u: M.User = Depends(current_user), db: Session = Depends(
 @router.get("/briefs")
 def open_briefs(limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     now = M.now_ms()
-    return [bj(b, db, u) for b in db.scalars(select(Brief).where(Brief.status == "open", Brief.deadline > now).order_by(Brief.at.desc()).limit(limit))]
+    from .v2common import blocked_with
+    rows = list(db.scalars(select(Brief).where(Brief.status == "open", Brief.deadline > now).order_by(Brief.at.desc()).limit(limit))); away = blocked_with(db, u.id, {b.owner_id for b in rows})
+    return [bj(b, db, u) for b in rows if b.owner_id not in away]
 
 @router.get("/briefs/mine")
 def my_briefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -121,7 +123,8 @@ def my_briefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/briefs/{bid}")
 def one(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     b = _brief(db, bid)
-    if b.status != "open" and b.owner_id != u.id and not db.scalar(select(Application.id).where(Application.brief_id == bid, Application.creator_id == u.id)): raise HTTPException(404, "Brief not found")
+    from .v2common import blocked_between
+    if (b.status != "open" or blocked_between(db, u.id, b.owner_id)) and b.owner_id != u.id and not db.scalar(select(Application.id).where(Application.brief_id == bid, Application.creator_id == u.id)): raise HTTPException(404, "Brief not found")
     mine = db.scalar(select(Application).where(Application.brief_id == bid, Application.creator_id == u.id))
     return {**bj(b, db, u), "myApplication": aj(mine, db) if mine else None}
 
@@ -132,6 +135,8 @@ def apply(bid: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session =
     br = _brief(db, bid)
     if br.status != "open" or br.deadline <= M.now_ms(): raise HTTPException(409, "This brief isn't taking applications")
     if br.owner_id == u.id: raise HTTPException(400, "That's your own brief")
+    from .v2common import blocked_between
+    if blocked_between(db, u.id, br.owner_id): raise HTTPException(404, "Brief not found")
     if u.suspended: raise HTTPException(403, "Paid partnerships aren't available on this account")
     from .adult import need_adult; need_adult(u, "Paid partnerships are for adults (18+)")
     if db.scalar(select(Application.id).where(Application.brief_id == bid, Application.creator_id == u.id)): raise HTTPException(409, "You already applied")

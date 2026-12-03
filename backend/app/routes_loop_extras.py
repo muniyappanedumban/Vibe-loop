@@ -111,6 +111,10 @@ def _loop(db, lid) -> M.Loop:
 
 
 def _members(l): return [m["id"] for m in live_members(l)]
+def inside(db, l, uid: str) -> bool:
+    """A member who may still use this Loop: nobody has blocked the other since. (Leaving always works.)"""
+    from .v2common import blocked_between
+    return uid in _members(l) and not blocked_between(db, uid, l.owner_id)
 
 
 def _owner(db, u, lid):
@@ -121,7 +125,7 @@ def _owner(db, u, lid):
 
 def _member(db, u, lid):
     _gate(db, u); l = _loop(db, lid)
-    if u.id not in _members(l): raise HTTPException(403, "Only Loop members can do this")
+    if not inside(db, l, u.id): raise HTTPException(403, "Only Loop members can do this")
     return l
 
 
@@ -152,7 +156,7 @@ def ask(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Se
 def questions(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); l = _loop(db, lid); qs = _kv(db, "qa", lid, {"items": []})["items"]
     if l.owner_id == u.id: return {"items": qs}
-    if u.id not in _members(l): raise HTTPException(404, "Loop not found")
+    if not inside(db, l, u.id): raise HTTPException(404, "Loop not found")
     return {"items": [{**q, "by": "me" if q["by"] == u.id else None} for q in qs if q["by"] == u.id or q.get("answer")]}
 
 
@@ -182,7 +186,8 @@ def put_note(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 # ---- PRD-033 exit interview ----
 @router.post("/loops/{lid}/leave")
 def leave(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _member(db, u, lid)
+    _gate(db, u); l = _loop(db, lid)
+    if u.id not in _members(l): raise HTTPException(403, "Only Loop members can do this")      # also across a block
     if l.owner_id == u.id: raise HTTPException(400, "The creator can't leave their own Loop")
     reason = b.get("reason"); lock_loop(db, l)
     if reason is not None and reason not in EXIT_REASONS: raise HTTPException(400, "Unknown reason")
@@ -203,7 +208,7 @@ def exits(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 @router.post("/loops/{lid}/thanks")
 def thanks(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _owner(db, u, lid); msg = _clean(b.get("message"), 2, 300, "Message")
-    ids = [i for i in dict.fromkeys(b.get("memberIds") or []) if i in _members(l) and i != u.id]
+    ids = [i for i in dict.fromkeys(b.get("memberIds") or []) if i != u.id and inside(db, l, i)]
     if not ids: raise HTTPException(400, "Pick at least one current member")
     day = time.strftime("%Y%m%d", time.gmtime(time.time() + IST)); cnt = _kv(db, "thanks", f"{u.id}:{day}", {"n": 0})
     if cnt["n"] + len(ids) > 50: raise HTTPException(429, "You can thank up to 50 people a day")
@@ -345,7 +350,7 @@ def kudos(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: 
     l = _owner(db, u, lid); rid = str(b.get("reactionId") or "")
     r = db.get(M.Reaction, rid)
     if not r or r.loop_id != lid or (r.member_id not in _members(l) and not r.anonymous): raise HTTPException(404, "Reaction not found")
-    gone = r.member_id not in _members(l)   # an anonymous one is answered the same: a 404 after somebody left would tell whose it was
+    gone = not inside(db, l, r.member_id)   # an anonymous one is answered the same: a 404 after somebody left would tell whose it was
     given = _kv(db, "kudos", lid, {"reactions": []})
     if rid in given["reactions"]: raise HTTPException(409, "Already given")
     _put(db, "kudos", lid, {"reactions": [*given["reactions"], rid][-1000:]})

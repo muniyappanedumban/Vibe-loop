@@ -430,8 +430,8 @@ NOT_FOR_MEMBERS = {"invite": None, "notes": [], "failReason": None}   # the code
 @app.get("/loops/{loop_id}")
 def get_loop(loop_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
-    from .routes_loop_extras import _members
-    if not l or (l.owner_id != u.id and u.id not in _members(l)): raise HTTPException(404, "Loop not found")
+    from .routes_loop_extras import inside
+    if not l or (l.owner_id != u.id and not inside(db, l, u.id)): raise HTTPException(404, "Loop not found")
     d = loop_json(db, l, viewer=u.id); return d if l.owner_id == u.id else {**d, **NOT_FOR_MEMBERS}
 class LoopPatch(BaseModel): status: str | None = Field(default=None, max_length=20); failReason: str | None = Field(default=None, max_length=1000); silent: bool | None = None; paidOnly: bool | None = None; note: str | None = Field(default=None, max_length=1000); versionB: dict | None = None
 @app.patch("/loops/{loop_id}")
@@ -468,10 +468,9 @@ class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=
 def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
     if not l: raise HTTPException(404, "Loop not found")
-    from .routes_loop_extras import _members
-    members = _members(l)
+    from .routes_loop_extras import inside
     # Only oneself: the score opens the public release, so nobody, the creator least of all, records somebody else's reaction.
-    if u.id not in members: raise HTTPException(403, "Only Loop members can react, each for themselves")
+    if not inside(db, l, u.id): raise HTTPException(403, "Only Loop members can react, each for themselves")
     if b.memberId is not None and b.memberId != u.id: raise HTTPException(403, "You can only react for yourself")
     if u.id == l.owner_id: raise HTTPException(403, "The creator of a Loop doesn't react to it")
     member = u.id
