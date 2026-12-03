@@ -11,7 +11,8 @@ HEADER = "X-Error-Code"
 CODES = {"bad_request": (400, "Show the message; let the person correct it."), "auth_required": (401, "Send the person to sign in."), "step_up_required": (401, "Ask them to confirm it's them, then try again."),
          "forbidden": (403, "Say why; don't try again."), "feature_off": (403, "Hide the way in; don't try again."), "not_found": (404, "Say it isn't available and go back."),
          "conflict": (409, "Load it again, then let the person decide."), "too_large": (413, "Show the limit from the message."), "unsupported": (415, "Ask for another kind of file."),
-         "invalid": (422, "Mark the fields named in detail."), "rate_limited": (429, "Wait as long as Retry-After says."), "server_error": (500, "Try once more, then offer Support."), "unavailable": (503, "Try again after a short wait.")}
+         "invalid": (422, "Mark the fields named in detail."), "rate_limited": (429, "Wait as long as Retry-After says."), "server_error": (500, "Try once more, then offer Support."), "unavailable": (503, "Try again after a short wait."),
+         "read_only": (423, "Say that it can only be read for now."), "update_required": (426, "Ask for an update of the app."), "timeout": (504, "Try once more.")}
 BY_STATUS = {s: c for c, (s, _) in reversed(CODES.items())}      # reversed: the first code of a status is its general one
 
 def on() -> bool: return os.environ.get("ERROR_CODES") == "1"
@@ -31,8 +32,20 @@ async def invalid(req: Request, e: RequestValidationError):
     if on(): r.headers[HEADER] = "invalid"
     return r
 
+class ErrorCodeMiddleware:
+    """Outermost: errors that middleware sends (maintenance, update, too busy, timeout) never reach the handlers above. Pure ASGI."""
+    def __init__(self, app): self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not on(): return await self.app(scope, receive, send)
+        async def coded(msg):
+            if msg.get("type") == "http.response.start" and msg["status"] >= 400 and not any(k.lower() == HEADER.lower().encode() for k, _ in msg.get("headers", [])):
+                msg = {**msg, "headers": [*msg.get("headers", []), (HEADER.lower().encode(), code_for(msg["status"]).encode())]}
+            await send(msg)
+        await self.app(scope, receive, coded)
+
 def install(app: FastAPI) -> None:
-    app.include_router(router); app.add_exception_handler(StarletteHTTPException, http_error); app.add_exception_handler(RequestValidationError, invalid)
+    app.add_middleware(ErrorCodeMiddleware); app.include_router(router); app.add_exception_handler(StarletteHTTPException, http_error); app.add_exception_handler(RequestValidationError, invalid)
 
 @router.get("/errors/catalog")
 def catalog():
