@@ -94,6 +94,7 @@ import { EditProfile } from './src/screens/EditProfile';
 import { Comments, LoveTrail, SaveStack, MoodDrop } from './src/screens/Micro';
 import { ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ProductView } from './src/screens/Hub';
 import './src/lib/outbox';
+import { leftAt, reopenLast } from './src/lib/resumeScreen';
 import { ChatMe, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts } from './src/chat/screens/Me';
 import * as Hush from './src/chat/screens/HushSettings';
 import { HushVault } from './src/chat/vault';
@@ -110,7 +111,7 @@ const SocialTab = createBottomTabNavigator();
 const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
-const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+const trackRoute = () => { const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
 setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
@@ -225,7 +226,7 @@ export default function App() {
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     const go = (route: string, params?: any) => { try { (navRef as any).navigate(route, params); } catch {} };
-    Linking.getInitialURL().then(u => openIncoming(u, go)).catch(() => {});
+    Linking.getInitialURL().then(u => { openIncoming(u, go); if (!u && !target && initial === root) void reopenLast(() => navRef.getRootState()?.routes.length === 1, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });

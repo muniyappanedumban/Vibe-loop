@@ -92,6 +92,7 @@ BASE["features"].setdefault("forwardLabel", False)  # P02: "Forwarded" on a pass
 BASE["features"].setdefault("quietKeyboard", False)  # H14: no keyboard suggestions in vault chats
 BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the search page
 BASE["features"].setdefault("vaultTap", False)  # H13: three taps on an empty spot hide the open vault
+BASE["features"].setdefault("resumeScreen", False)  # audit 005: after the phone closed the app, it opens the creating or settings screen again
 BASE["features"].setdefault("moodPick", False)  # M16: a look picked from the mood, the hour and the tapped weather
 BASE["features"].setdefault("silentMessages", False)  # audit-A H8: silent send (no notice, no push), per section
 BASE["features"].setdefault("languagePacks", False)  # R100: other languages only after a native-speaker review (admin turns it on)
