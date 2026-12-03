@@ -531,6 +531,8 @@ def cards_home(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def cards_friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CARDS, "Compliment Cards"); bl = blocked_ids(db, u.id)
     ids = [f for f in db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)) if f not in bl]
+    from ..v2common import people
+    _people = people(db, ids)
     return [w for f in ids if not gone_for(u, db.get(M.User, f)) and (w := who(db, f))]
 
 @router.post("/addons/b10/cards")
