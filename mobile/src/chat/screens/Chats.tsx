@@ -725,7 +725,7 @@ export function ChatDecisions({ navigation, route }: any) {
     </CScreen>
   );
 }
-export function Starred({ navigation }: any) {
+export function Starred({ navigation, topSlot }: any) {
   const inView = useShown();   // vault: starred messages of hidden chats never show here
   const st = useChat(); const [all, setAll] = useState<Msg[]>([]); const [label, setLabel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null); const [draft, setDraft] = useState(''); const { toast, show } = useCToast();
@@ -738,7 +738,7 @@ export function Starred({ navigation }: any) {
     .then(r => { setAll(xs => xs.map(x => (x.id === m.id ? { ...x, starLabel: r.starLabel } : x))); setEditing(null); }).catch(e => show(e.message, true));
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Chats.star_box", "Star Box")} sub={`${visible.length} saved messages`} />
-      {toast}
+      {topSlot}{toast}
       {labels.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>
         <CChip label={$t("app.chat.screens.Chats.all", "All")} active={!label} onPress={() => setLabel(null)} />{labels.map(l => <CChip key={l} label={l} active={label === l} onPress={() => setLabel(l)} />)}</View> : null}
       {shown.map(m => <View key={m.id}>

@@ -105,6 +105,7 @@ BASE["features"]["unreadBrief"] = False  # curated 082: unread catch-up in Hush 
 BASE["features"]["actionInbox"] = False  # curated 090: messages that ask you for something, across Hush chats (on the phone only), OFF until the admin turns it on
 BASE["features"]["plainMode"] = False  # curated 048: plain mode in the accessibility settings (app only), OFF until the admin turns it on
 BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, off/light/strong (Android), OFF until the admin turns it on
+BASE["features"]["savedHub"] = False  # curated 009: starred Hush messages beside saved posts in Saved, OFF until the admin turns it on
 BASE["features"]["smartFolders"] = False  # audit-A H11: automatic Unread/Muted chat folders (vibeloop7), OFF until the admin turns it on
 BASE["features"]["smartReplyChoice"] = False  # curated 089: the person's own "Suggested replies" off switch in Hush settings, OFF until the admin turns it on
 BASE["features"]["catchUp"] = False  # audit-A G9: "You are all caught up" line in the Circle feed (vibeloop7), OFF until the admin turns it on
