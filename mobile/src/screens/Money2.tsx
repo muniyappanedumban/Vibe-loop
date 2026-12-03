@@ -1,3 +1,4 @@
+import { PlanTrial } from '../components/PlanTrial';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
@@ -21,7 +22,7 @@ import { RefundRule } from '../components/RefundRule';
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
 type Product = { id: string; creatorId: string; title: string; desc: string; price: Price; mediaUrl?: string | null; locked?: boolean; owned?: boolean; kind: string; stock?: number | null; active: boolean };
-type Plan = { id: string; name: string; perks: string[]; period: string; price: Price };
+type Plan = { trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
 
 function Off({ what }: { what: string }) {   // R114 remark: the money switch's note
   return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "VibeLoop hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text><Remark feature="money" /></Card></Screen>;
@@ -148,6 +149,7 @@ export function BackstagePass({ navigation }: any) {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <Btn kind="lime" title={$t("app.screens.Money2.get_the_pass", "Get the pass")} style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id }, show)} />
+          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
       <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>

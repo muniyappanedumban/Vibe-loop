@@ -1,3 +1,4 @@
+import { SaveRule } from '../components/SaveRule';
 import { layoutFor, avatarLook } from '../theme/designLook';
 import { Seals } from '../components/Seals';
 import { design } from '../theme/designs';
@@ -213,6 +214,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.advertise_this_drop_adforge_campaign", "Advertise this Drop · Adforge campaign")}</Text></Pressable> : null}
           {dlOn ? <Pressable onPress={() => download(false)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_with_vibeloop_label", "Save (with VibeLoop label)")}</Text></Pressable> : null}
           {dlOn ? <Pressable onPress={() => download(true)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_without_label", "Save without label")}</Text></Pressable> : null}
+          {dlOn && online() ? <SaveRule id={p.id} own={true} onSave={() => download(false)} onError={m => setNo(m)} /> : null}
           {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.analytics_reach_over_time", "Analytics · reach over time")}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('likesOff', canLike(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canLike(p) }}><Icon name="heart" size={16} color={C.ink} /><Text style={s.niT}>{canLike(p) ? 'Turn off likes' : 'Turn likes back on'}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('commentsOff', canComment(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canComment(p) }}><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{canComment(p) ? 'Turn off comments' : 'Turn comments back on'}</Text></Pressable> : null}
@@ -220,6 +222,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <Pressable onPress={() => { setMenu(false); askDelete(); }} style={s.niRow} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.delete_post", "Delete post")}>
             <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>{$t("app.screens.Social.delete_post", "Delete post")}</Text></Pressable>
         </>) : (<>
+          {dlOn && online() ? <SaveRule id={p.id} own={false} onSave={() => download(false)} onError={m => setNo(m)} /> : null}
           {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').feature('duets') ? <Pressable onPress={() => { setMenu(false); navigation.navigate('Duet', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="play" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.duet_with_this_video", "Pairclip with this video")}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.loopBattles === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('LoopBattles', { theirPostId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.loop_battle", "Ask for a Loop Battle")}</Text></Pressable> : null}
           {niOn ? <Pressable onPress={() => setNiAsk(!niAsk)} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.not_interested_in_this_post", "Not interested in this post")}</Text></Pressable> : null}

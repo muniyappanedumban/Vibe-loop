@@ -2,6 +2,7 @@
 
 Admin switch features.mediaDownloads (default OFF). Authors choose per post whether downloads are allowed (default off).
   GET  /posts/{pid}/download?item=0&quality=standard|uhd&clean=0|1   signed 5-minute link + watermark label
+  GET  /posts/{pid}/download-settings → {downloads}                     who can see the post
   PUT  /posts/{pid}/download-settings {downloads}                       author only
   GET  /me/media-entitlements                                          what I've unlocked
 Rules:
@@ -159,6 +160,15 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
             "watermark": wm, "watermarkNote": WM.NOTE if wm else None, "burnedIn": False}
 
 class DlSettings(BaseModel): downloads: bool
+
+@router.get("/posts/{pid}/download-settings")
+def get_settings(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Whether the author lets others save it: the app shows the save row only then."""
+    _on(db, u)
+    from .routes_feed import can_see
+    p = db.get(M.Post, pid)
+    if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
+    return {"downloads": bool(_kv(db, "mediadl", pid, {}).get("downloads"))}
 
 @router.put("/posts/{pid}/download-settings")
 def settings(pid: str, b: DlSettings, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
