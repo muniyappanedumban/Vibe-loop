@@ -69,7 +69,7 @@ def test_an_alert_that_did_not_arrive_is_sent_again(db, monkeypatch):
 
 def test_staff_are_told_once_a_day_and_only_when_switched_on(client, admin, db, monkeypatch):
     monkeypatch.setattr(AS, "current_alerts", lambda db: [W._a("x", True, "high", "X is broken", "y")]); sent = []
-    monkeypatch.setattr(W, "mail", lambda db, to, alerts: sent.append(to))
+    monkeypatch.setattr(W, "mail", lambda db, to, alerts: sent.append(to) or True)
     n = lambda: db.query(M.Notice).filter_by(title="X is broken").count()   # noqa: E731
     AS.evaluate_and_send(db); assert n() == 0 and not sent
     assert client.put("/admin/ops/alert-sink", headers=admin, json={"tellStaff": True, "emailOwner": True}).status_code == 200; db.expire_all()
@@ -95,3 +95,8 @@ def test_errors_keep_no_private_data():
     e = O.capture("api", 'IntegrityError: Failing row contains (u1, Riya Sen, riya@x.in).', "input_value='my secret words', input_type=str\ninvalid input syntax for type integer: \"Riya\"")
     assert "Riya" not in str(e) and "secret words" not in str(e)
     assert O._plain({"path": "/invites/abc123/join", "path_params": {"code": "abc123"}}) == "/invites/{code}/join"
+
+
+def test_names_in_an_alert_are_for_the_owner_and_security_staff():
+    a = {**W._a("trust_id_views", True, "high", "X", "@some.staff"), "plain": "1 staff"}
+    assert W.shown(a, True)["detail"] == "@some.staff" and W.shown(a, False)["detail"] == "1 staff" and "plain" not in W.shown(a, True)

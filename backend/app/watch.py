@@ -116,31 +116,41 @@ def guard(db: Session, name: str, f) -> list[dict]:
 
 
 # ---------- who is told
+def may_see_names(db: Session, u: M.User) -> bool:
+    from .perms import user_perms
+    return u.role == "owner" or "security.read" in user_perms(db, u)
+
+def shown(a: dict, names: bool) -> dict:
+    """Some alerts name a staff member or a breach ("plain": the same without): only the owner and security staff read that."""
+    return {k: v for k, v in {**a, "detail": a["detail"] if names or "plain" not in a else a["plain"]}.items() if k != "plain"}
+
 def tell_staff(db: Session, s: dict, alerts: list[dict]) -> None:
     """Without a webhook too: a notice for the owner and whoever may see Vitals, and an email to the owner. Once a day for each alert while it lasts. reports_*: report_desk tells those."""
     if not (s.get("tellStaff") or s.get("emailOwner")): return
     from .alert_sink import SEV
     from .perms import STAFF_ROLES, user_perms
-    row = db.get(M.KV, ("ops", "told")); told = dict((row.value if row else None) or {}); now = M.now_ms()
-    due = [a for a in alerts if a["firing"] and not a["key"].startswith("reports_") and SEV.get(a["severity"], 0) >= SEV.get(s["minSeverity"], 1) and told.get(a["key"], 0) < now - 24 * HOUR]
-    if not due: return
-    kv_put(db, "ops", "told", {**{k: v for k, v in told.items() if v > now - 24 * HOUR}, **{a["key"]: now for a in due}})
+    row = db.get(M.KV, ("ops", "told")); told = {k: v for k, v in ((row.value if row else None) or {}).items() if v > M.now_ms() - 24 * HOUR}; now = M.now_ms()
+    real = [a for a in alerts if a["firing"] and not a["key"].startswith("reports_") and SEV.get(a["severity"], 0) >= SEV.get(s["minSeverity"], 1)]
+    app = [a for a in real if a["key"] not in told] if s.get("tellStaff") else []; post = [a for a in real if f"mail:{a['key']}" not in told] if s.get("emailOwner") else []
+    if not app and not post: return
     staff = db.scalars(select(M.User).where(M.User.role.in_({"owner", *STAFF_ROLES}), M.User.suspended == False).order_by(M.User.id).limit(500)).all()      # noqa: E712
-    for u in staff if s.get("tellStaff") else ():
+    for u in staff if app else ():
         if u.role == "owner" or "ops.read" in user_perms(db, u):
-            for a in due: db.add(M.Notice(user_id=u.id, kind="system", title=a["title"], body=a["detail"] + ". Open the admin console, Vitals.", route="Notifications"))
-    to = [u.email for u in staff if u.role == "owner" and u.email] if s.get("emailOwner") else []
-    db.commit()
-    if to: mail(db, to, due)
+            for a in (shown(x, may_see_names(db, u)) for x in app): db.add(M.Notice(user_id=u.id, kind="system", title=a["title"], body=a["detail"] + ". Open the admin console, Vitals.", route="Notifications"))
+    told.update({a["key"]: now for a in app}); to = [u.email for u in staff if u.role == "owner" and u.email]
+    if app: kv_put(db, "ops", "told", told); db.commit()
+    if post and to and mail(db, to, post): kv_put(db, "ops", "told", {**told, **{f"mail:{a['key']}": now for a in post}}); db.commit()      # not sent: tried again in the next round
 
 
-def mail(db: Session, to: list[str], alerts: list[dict]) -> None:
+def mail(db: Session, to: list[str], alerts: list[dict]) -> bool:
     from .providers import smtp
-    if not (cfg := smtp.config(db)): return
+    if not (cfg := smtp.config(db)): return False
     cfg = dict(cfg); db.commit()      # nothing is held while the mail server is asked
-    body = "\n\n".join(f"{a['title']}\n{a['detail']}" for a in alerts) + "\n\nOpen the admin console, Vitals."
+    body = "\n\n".join(f"{a['title']}\n{a['detail']}" for a in alerts) + "\n\nOpen the admin console, Vitals."; ok = False
     for x in to[:5]:
-        if not (r := smtp.send_note(cfg, to=x, subject=f"VibeLoop: {alerts[0]['title']}", body=body))["ok"]: log.error("alert email failed: %s", r["message"])
+        r = smtp.send_note(cfg, to=x, subject=f"VibeLoop: {alerts[0]['title']}", body=body); ok |= bool(r["ok"])
+        if not r["ok"]: log.error("alert email failed: %s", r["message"])
+    return ok
 
 
 # ---------- the database itself

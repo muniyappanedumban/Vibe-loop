@@ -261,12 +261,13 @@ def admin_observability(staff: M.User = Depends(perm("ops.read"))):
     from .db import SessionLocal
     from .alert_sink import current_alerts
     rows = _series(60)
-    with SessionLocal() as s: now = current_alerts(s)      # the same list that is sent
+    from .watch import may_see_names, shown
+    with SessionLocal() as s: now = current_alerts(s); full = may_see_names(s, staff)      # the same list that is sent
     tot = sum(r.get("n", 0) for r in rows)
     return {"sentry": SENTRY, "release": os.environ.get("GIT_SHA") or None,
             "lastHour": {"requests": tot, "e5": sum(r.get("e5", 0) for r in rows), "e4": sum(r.get("e4", 0) for r in rows), "p95ms": p95(rows)},
             "series": [{"minute": r["minute"], "n": r.get("n", 0), "e5": r.get("e5", 0)} for r in rows],
-            "alerts": now, "errors": recent(50)}
+            "alerts": [shown(a, full) for a in now], "errors": recent(50)}
 
 
 from . import alert_sink as _AS  # noqa: E402  ENT-09 /metrics + alert webhook
