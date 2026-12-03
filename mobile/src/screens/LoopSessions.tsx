@@ -158,7 +158,7 @@ function QuizCard({ s }: { s: Session }) {
         {opts.map((o, n) => <Field key={n} label={`${$t(K + 'quiz_option', 'Answer')} ${n + 1}${n > 1 ? ` ${$t(K + 'quiz_opt', '(optional)')}` : ''}`} value={o} onChangeText={v => setOpts(opts.map((x, j) => j === n ? v : x))} maxLength={80} />)}
         <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'quiz_right', 'Right answer')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{opts.map((o, n) => o.trim() ? <Chip key={n} label={String(n + 1)} active={right === n} onPress={() => setRight(n)} /> : null)}</View>
-        <Btn small title={$t(K + 'quiz_add', 'Add question')} disabled={busy || q.trim().length < 3 || filled.length < 2 || !opts[right].trim()} onPress={add} /></View> : null}</>}{toast}</Card>;
+        <Btn small title={$t(K + 'quiz_add', 'Add question')} disabled={busy || q.trim().length < 3 || filled.length < 2 || !opts[right].trim()} onPress={add} /><Btn small kind="ghost" title={$t(K + 'close', 'Close')} disabled={busy} onPress={() => setAdding(false)} style={{ marginTop: 8 }} /></View> : null}</>}{toast}</Card>;
 }
 
 export function LoopSession({ navigation, route }: any) {
