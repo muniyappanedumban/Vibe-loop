@@ -28,6 +28,7 @@ def can_make(fmt: str | None, kind: str) -> bool:
     b = binary()
     if not b: return True      # no engine yet: the job waits (stub); the format list is checked again when an engine exists
     enc = encoders(b)
+    if kind == "photo": return "ppm" in enc
     if kind == "video": return fmt in VIDEO and VIDEO[fmt][0] in enc and VIDEO[fmt][1] in enc
     return fmt in AUDIO and AUDIO[fmt][0] in enc
 
@@ -60,18 +61,53 @@ def _mark(b: str, src: str, job: dict, tmp: str) -> str | None:
     return pam
 
 
-def _cmd(b: str, src: str, out: str, job: dict, mark: str | None = None) -> list[str]:
+def _silence(b: str, src: str) -> list[tuple[float, float]]:
+    """The silent parts, a little of the quiet left on both sides; said plainly when there is nothing to cut or nothing would stay."""
+    from .routes_uploads import probe_duration
+    from .studio_jobs import CantMake
+    r = subprocess.run([b, "-hide_banner", "-nostdin", *ONLY, "-i", src, "-vn", "-af", "silencedetect=noise=-35dB:d=0.7", "-f", "null", "-"], capture_output=True, text=True, errors="replace", timeout=TIMEOUT)
+    if "does not contain any stream" in r.stderr: raise CantMake("This video has no sound, so no silence could be cut.")
+    r.check_returncode()
+    dur = probe_duration(src) or MAX_END
+    a = [max(0.0, float(x)) for x in re.findall(r"silence_start: (-?[\d.]+)", r.stderr)]; z = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    parts = list(zip(a, z + [dur] * (len(a) - len(z))))
+    if not parts: raise CantMake("No silent parts were found.")
+    if parts[0][0] < 0.1 and parts[0][1] >= dur - 0.1: raise CantMake("All of it is silent, so nothing would be left.")
+    return sorted(sorted(((s + 0.15 if s > 0 else 0.0, e - 0.15) for s, e in parts), key=lambda p: p[0] - p[1])[:1000])      # the longest 1000: one command can't hold more
+
+
+MAX_END = 10 ** 6
+
+
+def _photo(b: str, src: str, out: str, job: dict, tmp: str):
+    """One moment as a picture. The engine has no PNG, so it hands over the plain picture."""
+    from PIL import Image
+    from .studio_jobs import CantMake
+    p = job["params"]; raw = os.path.join(tmp, "f.ppm")
+    subprocess.run([b, "-hide_banner", "-nostdin", "-y", "-ss", str(float(p["start"])), *ONLY, "-i", src, "-map", "0:v:0", "-frames:v", "1", "-c:v", "ppm", "-f", "image2", "-update", "1", raw], capture_output=True, timeout=TIMEOUT, check=True)
+    if not os.path.exists(raw): raise CantMake("There is no picture at that moment.")
+    with Image.open(raw) as i: i.convert("RGB").save(out, **({"quality": 92} if out.endswith("jpg") else {}))
+
+
+def _sum(x: list[str]) -> str:
+    """Added up in halves: the engine refuses a formula of hundreds of terms in one row."""
+    return x[0] if len(x) == 1 else f"({_sum(x[:len(x) // 2])}+{_sum(x[len(x) // 2:])})"
+
+
+def _cmd(b: str, src: str, out: str, job: dict, mark: str | None = None, drops: list[tuple[float, float]] | None = None) -> list[str]:
     p, t = job.get("params") or {}, job["type"]
     cmd = [b, "-hide_banner", "-nostdin", "-y"]
-    drop = t in ("cut_video", "cut_audio") and p.get("cut") == "remove"; s, e = float(p.get("start") or 0), float(p.get("end") or 0)
-    if t in ("cut_video", "cut_audio") and not drop: cmd += ["-ss", str(float(p["start"])), "-to", str(float(p["end"]))]
+    cut = t in ("cut_video", "cut_audio")
+    if cut and p.get("cut") == "remove": drops = [(float(p["start"]), float(p["end"]))]
+    gone, up = (_sum([f"between(t,{s:.3f},{e:.3f})" for s, e in drops]), _sum([f"gte(T,{e:.3f})*{e - s:.3f}" for s, e in drops])) if drops else ("", "")
+    if cut and not drops: cmd += ["-ss", str(float(p["start"])), "-to", str(float(p["end"]))]
     # an upload is never trusted to name its own type: only real media containers, only this one file (a playlist could point at other files or the network)
     cmd += [*ONLY, "-i", src, *(["-i", mark] if mark else []), "-map_metadata", "-1"]      # nothing of the source's metadata (place, device) is carried over
     if t in ("export", "cut_video", "import"):
         v, a, _ = VIDEO.get(p.get("format") or "mp4", VIDEO["mp4"])
         h = HEIGHT.get(p.get("quality") or "720p", 720)
         # the short side decides, so an upright 1080p video is 1080 wide; without the part that is cut out, what follows moves up by its own length
-        vf = (f"select='not(between(t,{s},{e}))',setpts='PTS-gte(T,{e})*{e - s}/TB'," if drop else "") + f"scale='if(gte(iw,ih),-2,trunc(min({h},iw)/2)*2)':'if(gte(iw,ih),trunc(min({h},ih)/2)*2,-2)'"
+        vf = (f"select='not({gone})',setpts='PTS-({up})/TB'," if drops else "") + f"scale='if(gte(iw,ih),-2,trunc(min({h},iw)/2)*2)':'if(gte(iw,ih),trunc(min({h},ih)/2)*2,-2)'"
         if mark:
             from .wm_copy import AT
             cmd += ["-filter_complex", f"[0:v:0]{vf}[v];[v][1:v]overlay={AT[job['watermark'].get('position') or 'bottom_right']}[o]", "-map", "[o]", "-map", "0:a:0?"]
@@ -81,7 +117,7 @@ def _cmd(b: str, src: str, out: str, job: dict, mark: str | None = None) -> list
     else:
         enc = AUDIO.get(p.get("format") or "aac", AUDIO["aac"])[0]
         cmd += ["-vn", "-c:a", enc] + (["-b:a", f"{int(p['bitrate'])}k"] if p.get("bitrate") and enc not in ("pcm_s16le",) else []) + (["-strict", "-2", "-ac", "2"] if enc == "vorbis" else [])      # this encoder makes stereo only
-    if drop: cmd += ["-af", f"aselect='not(between(t,{s},{e}))',asetpts='PTS-gte(T,{e})*{e - s}/TB'"]
+    if drops: cmd += ["-af", f"aselect='not({gone})',asetpts='PTS-({up})/TB',aresample=async=1000"]      # sound and picture stay together over many cuts
     return cmd + [out]
 
 
@@ -96,19 +132,21 @@ def run(job: dict) -> dict:
     if not src: raise FileNotFoundError("source")
     p = job.get("params") or {}
     video = job["type"] in ("export", "cut_video", "import")
-    fmt = p.get("format") or ("mp4" if video else "aac")
-    ext, mime = (fmt, VIDEO[fmt][2]) if video else (AUDIO[fmt][2], AUDIO[fmt][1])
+    photo = job["type"] == "photos"; fmt = p.get("format") or ("mp4" if video else "aac")
+    ext, mime = (fmt, "image/png" if fmt == "png" else "image/jpeg") if photo else (fmt, VIDEO[fmt][2]) if video else (AUDIO[fmt][2], AUDIO[fmt][1])
     mid = secrets.token_hex(12)
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, f"{mid}.{ext}")
-        try: subprocess.run(_cmd(b, src, out, job, _mark(b, src, job, tmp)), capture_output=True, timeout=TIMEOUT, check=True)
+        try:
+            if photo: _photo(b, src, out, job, tmp)
+            else: subprocess.run(_cmd(b, src, out, job, _mark(b, src, job, tmp), _silence(b, src) if p.get("cut") == "silence" else None), capture_output=True, timeout=TIMEOUT, check=True)
         finally: release(src)
         final = os.path.join(media_dir(), f"{mid}.{ext}"); shutil.move(out, final)
     size = os.path.getsize(final)
     from .routes_uploads import probe_duration
     with SessionLocal() as db:
         u = db.get(M.User, job["owner"])
-        mf = M.MediaFile(id=mid, owner_id=job["owner"], mime=mime, size=size, kind="video" if video else "audio", name=None, duration_sec=probe_duration(final)); db.add(mf)
+        mf = M.MediaFile(id=mid, owner_id=job["owner"], mime=mime, size=size, kind="image" if photo else "video" if video else "audio", name=None, duration_sec=None if photo else probe_duration(final)); db.add(mf)
         from .routes_trust import on_new_media
         on_new_media(db, mf, final, u); db.commit()
     from . import storage

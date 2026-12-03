@@ -141,3 +141,20 @@ def test_a_finished_file_opens_for_its_owner_only_after_the_check(client, riya, 
     assert get()["view"].startswith(out + "?exp=")
     with SessionLocal() as db: db.get(M.MediaFile, out[7:].split(".")[0]).scan_status = "pending"; db.commit()
     assert get()["status"] == "done" and get()["view"] is None
+
+
+def test_split_and_photos_make_one_job_for_each_file_and_all_count(client, riya, monkeypatch):
+    on(monkeypatch, "studioJobs"); src = media(sec=60)
+    post = lambda **b: client.post("/studio/jobs", headers=riya, json={"src": src, "format": "mp4", **b})
+    before = len(client.get("/studio/jobs", headers=riya).json()["items"])
+    r = post(type="cut_video", cut="split", parts=3); assert r.status_code == 200, r.text
+    mine = client.get("/studio/jobs", headers=riya).json()["items"]; assert len(mine) == before + 3
+    assert sorted(j["part"] for j in mine if j["parts"] == 3) == [1, 2, 3]
+    with SessionLocal() as db: got = sorted((j["params"]["start"], j["params"]["end"], j["params"]["cut"]) for j in (db.get(M.KV, (SJ.NS, x["id"])).value for x in mine if x["parts"] == 3))
+    assert got == [(0, 20, "keep"), (20, 40, "keep"), (40, 60, "keep")]
+    assert post(type="cut_video", cut="split", parts=1).status_code == 400 and post(type="cut_video", cut="split").status_code == 400
+    assert post(type="cut_video", cut="split", parts=11).status_code == 422
+    assert post(type="photos", start=10, end=30, parts=2, format="jpg").status_code == 200
+    assert post(type="photos", start=60, format="jpg").status_code == 400 and post(type="photos", start=5, format="mp4").status_code == 400 and post(type="photos", start=9, end=2, parts=2, format="jpg").status_code == 400
+    assert post(type="photos", start=0, end=60, parts=10, format="jpg").status_code == 200        # 12 of 20 today
+    assert post(type="photos", start=0, end=60, parts=9, format="jpg").status_code == 429         # 21 would be too many

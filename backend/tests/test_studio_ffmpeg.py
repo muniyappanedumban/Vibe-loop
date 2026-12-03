@@ -68,7 +68,7 @@ def _made(client, riya, body):
     r = client.post("/studio/jobs", headers=riya, json=body); assert r.status_code == 200, r.text
     with SessionLocal() as db: SJ.run_once(db, limit=10)
     j = client.get(f"/studio/jobs/{r.json()['id']}", headers=riya).json(); assert j["status"] == "done", j
-    with SessionLocal() as db: assert db.get(M.MediaFile, j["out"][7:].split(".")[0]).duration_sec or not __import__("shutil").which("ffprobe")
+    with SessionLocal() as db: assert body["type"] == "photos" or db.get(M.MediaFile, j["out"][7:].split(".")[0]).duration_sec or not __import__("shutil").which("ffprobe")
     return os.path.join(media_dir(), j["out"].split("/")[-1])
 
 
@@ -91,3 +91,22 @@ def test_a_part_is_taken_out_and_the_rest_moves_up(client, riya):
     out = _made(client, riya, {"type": "cut_video", "src": clip(), "start": 1, "end": 3, "cut": "remove", "format": "mp4"})
     d = float(subprocess.run([os.path.join(os.path.dirname(FF), "ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout)
     assert 1.7 <= d <= 2.3                                            # 4 seconds without 2
+
+
+def test_silent_parts_are_cut_and_no_silence_is_said_at_once(client, riya):
+    from app.render import media_dir
+    src = clip(); path = os.path.join(media_dir(), src.split("/")[-1])
+    r = client.post("/studio/jobs", headers=riya, json={"type": "cut_video", "src": src, "cut": "silence", "format": "mp4"}); assert r.status_code == 200, r.text
+    with SessionLocal() as db: SJ.run_once(db, limit=10)
+    j = client.get(f"/studio/jobs/{r.json()['id']}", headers=riya).json(); assert (j["status"], j["error"]) == ("failed", "No silent parts were found.")
+    subprocess.run([FF, "-y", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=25:duration=6", "-f", "lavfi", "-i", "aevalsrc='if(between(t,2,4),0,0.4*sin(2000*t))':d=6:s=44100", "-c:v", "mpeg4", "-c:a", "aac", path], capture_output=True, check=True, timeout=60)
+    out = _made(client, riya, {"type": "cut_video", "src": src, "cut": "silence", "format": "mp4"})
+    d = float(subprocess.run([os.path.join(os.path.dirname(FF), "ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout)
+    assert 4.0 <= d <= 4.6                                            # 6 seconds without 2, a little quiet left on both sides
+
+
+def test_photos_come_out_of_a_video(client, riya):
+    from PIL import Image
+    src = clip()
+    for f, kind in (("jpg", "JPEG"), ("png", "PNG")):
+        with Image.open(_made(client, riya, {"type": "photos", "src": src, "start": 1, "format": f})) as i: assert (i.size, i.format) == ((640, 360), kind)

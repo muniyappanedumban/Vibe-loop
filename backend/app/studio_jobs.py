@@ -27,8 +27,8 @@ router = APIRouter(tags=["studio"])
 NS = "studiojob"
 MAX_SEC, MAX_TRIES = 2 * 3600, 3
 QUALITIES = ("480p", "720p", "1080p", "2k", "4k")
-VIDEO_FORMATS, AUDIO_FORMATS, BITRATES = ("mp4", "webm", "mov"), ("mp3", "aac", "wav", "ogg"), (128, 192, 320)   # what a job may ask; studio_ffmpeg.can_make narrows it to what the engine makes
-TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import")
+VIDEO_FORMATS, AUDIO_FORMATS, PHOTO_FORMATS, BITRATES = ("mp4", "webm", "mov"), ("mp3", "aac", "wav", "ogg"), ("jpg", "png"), (128, 192, 320)   # what a job may ask; studio_ffmpeg.can_make narrows it to what the engine makes
+TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos")
 DEFAULT = {t: {"on": True, "glow": True, "hush": False, "maxQuality": "4k", "perDay": 20} for t in TOOLS}
 
 
@@ -42,6 +42,10 @@ def _stub(job: dict) -> dict:
 
 
 class EngineWaiting(Exception): pass
+
+
+class CantMake(Exception):
+    """Trying again can't help (nothing silent to cut): the person is told why at once."""
 
 
 ENGINE = {"fn": _stub, "name": "stub"}
@@ -70,12 +74,13 @@ def _tool(db: Session, u: M.User, tool: str, side: str) -> dict:
 
 
 class JobIn(BaseModel):
-    type: Literal["export", "convert_audio", "tts", "cut_video", "cut_audio", "import"]
+    type: Literal["export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos"]
     src: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
     side: Literal["glow", "hush"] = "glow"
     quality: str | None = None; format: str | None = None; bitrate: int | None = None; fps: int | None = Field(default=None, ge=12, le=60)
     start: float | None = Field(default=None, ge=0, le=MAX_SEC); end: float | None = Field(default=None, ge=0, le=MAX_SEC)
-    cut: Literal["keep", "remove"] = "keep"      # what happens to the part from start to end
+    cut: Literal["keep", "remove", "silence", "split"] = "keep"      # keep or remove start to end; cut out the silent parts; or split all of it into `parts`
+    parts: int | None = Field(default=None, ge=1, le=10)            # split: how many files; photos: how many pictures from start to end
     text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=8)
     ownsRights: bool = False; forAds: bool = False; aiMade: bool = False
     watermark: Literal["brand", "custom", "none"] | None = None; title: str | None = Field(default=None, max_length=120)
@@ -88,7 +93,7 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
         mf = db.get(M.MediaFile, b.src[7:].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(404, "Only your own videos and audio can be used")      # never somebody else's
         if mf.scan_status != "clean": raise HTTPException(409, "This file is still being checked")
-        if mf.kind not in (("video",) if b.type in ("export", "cut_video", "import") else ("video", "audio")): raise HTTPException(400, "Choose a video" if b.type in ("export", "cut_video", "import") else "Choose a video or a sound")
+        if mf.kind not in (("video",) if b.type in ("export", "cut_video", "import", "photos") else ("video", "audio")): raise HTTPException(400, "Choose a video" if b.type in ("export", "cut_video", "import", "photos") else "Choose a video or a sound")
         if (mf.duration_sec or 0) > MAX_SEC: raise HTTPException(400, "Videos and audio up to 2 hours")
     if b.type == "import" and not b.ownsRights: raise HTTPException(400, "You must own the video or have the right to use it")
     if b.type == "export" or (b.type in ("cut_video", "import") and b.quality):      # a cut is a new video too: its quality follows the same rules
@@ -99,10 +104,16 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
     from .studio_ffmpeg import can_make      # R142: a format the installed FFmpeg can't make is refused now, never failed later
     if b.type in ("export", "cut_video") and not can_make(b.format or "mp4", "video"): raise HTTPException(400, "This format can't be made yet")
     if b.type in ("convert_audio", "cut_audio") and b.format and not can_make(b.format, "audio"): raise HTTPException(400, "This audio format can't be made yet")
+    if b.type == "photos":
+        if b.format not in PHOTO_FORMATS or not can_make(b.format, "photo"): raise HTTPException(400, "Picture format: " + ", ".join(PHOTO_FORMATS))
+        if b.start is None or (mf.duration_sec and b.start >= mf.duration_sec): raise HTTPException(400, "Choose a moment inside the video")
+        if (b.parts or 1) > 1 and (b.end is None or b.end <= b.start or (mf.duration_sec and b.end > mf.duration_sec + 0.5)): raise HTTPException(400, "Choose a start before the end")
     if b.type in ("convert_audio", "cut_audio", "tts"):
         if b.format and b.format not in AUDIO_FORMATS: raise HTTPException(400, f"Audio format: {', '.join(AUDIO_FORMATS)}")
         if b.bitrate and b.bitrate not in BITRATES: raise HTTPException(400, "Audio quality: 128, 192 or 320 kbps")
-    if b.type in ("cut_video", "cut_audio"):
+    if b.type in ("cut_video", "cut_audio") and b.cut == "split":
+        if (b.parts or 0) < 2 or (mf.duration_sec or 0) < b.parts: raise HTTPException(400, "Choose 2 to 10 parts of at least a second each")
+    elif b.type in ("cut_video", "cut_audio") and b.cut != "silence":
         if b.start is None or b.end is None or b.end <= b.start: raise HTTPException(400, "Choose a start before the end")
         if mf and mf.duration_sec and b.end > mf.duration_sec + 0.5: raise HTTPException(400, "The end is after the video ends")
         if b.cut == "remove" and b.start <= 0 and mf and mf.duration_sec and b.end >= mf.duration_sec: raise HTTPException(400, "That would remove everything")
@@ -110,9 +121,19 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
     return mf
 
 
+def _runs(b: JobIn, mf: M.MediaFile | None) -> list[dict]:
+    """One request, one new file for each: the parts of a split, or the moments that become pictures (the middle of each stretch, never the very end)."""
+    n = b.parts or 1
+    if b.type in ("cut_video", "cut_audio") and b.cut == "split":
+        step = mf.duration_sec / n
+        return [{"cut": "keep", "start": round(i * step, 3), "end": round((i + 1) * step, 3), "part": i + 1, "parts": n} for i in range(n)]
+    if b.type == "photos" and n > 1: return [{"start": round(b.start + (b.end - b.start) * (i + 0.5) / n, 3), "part": i + 1, "parts": n} for i in range(n)]
+    return [{}]
+
+
 @router.post("/studio/jobs")
 def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
-    c = _tool(db, u, b.type, b.side); _check(db, u, b, c)
+    c = _tool(db, u, b.type, b.side); runs = _runs(b, _check(db, u, b, c))
     mark = None
     if b.type in ("export", "cut_video"):
         from .entitlements import watermark_for
@@ -120,13 +141,18 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
         except PermissionError as e: raise HTTPException(402, str(e))
     day = M.now_ms() - 86_400_000
     mine = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), kv_ms("at") > day).limit(1001))]
-    if sum(1 for j in mine if j.get("type") == b.type) >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
+    if sum(1 for j in mine if j.get("type") == b.type) + len(runs) > c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
+    jobs = [_add(db, u, b, r, mark) for r in runs]; db.commit()
+    return _out(jobs[0])
+
+
+def _add(db: Session, u: M.User, b: JobIn, run: dict, mark: dict | None) -> dict:
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": b.type, "src": b.src, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0,
-           "params": b.model_dump(exclude={"type", "src", "side", "ownsRights", "forAds", "aiMade"}, exclude_none=True),
+           "params": {**b.model_dump(exclude={"type", "src", "side", "ownsRights", "forAds", "aiMade", "parts"}, exclude_none=True), **run},
            "forAds": b.forAds, "ai": b.aiMade or b.type == "tts", "watermark": mark}      # text → audio is AI-made: its label is locked on
-    db.add(M.KV(ns=NS, key=jid, value=job)); audit(db, u.handle, "studio.job", f"{jid} {b.type}"); db.commit()
-    return _out(job)
+    db.add(M.KV(ns=NS, key=jid, value=job)); audit(db, u.handle, "studio.job", f"{jid} {b.type}")
+    return job
 
 
 @router.get("/studio/tools")
@@ -137,10 +163,11 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
     from .studio_ffmpeg import can_make
     if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
     out = {}
-    for t in ("export", "convert_audio", "cut_video", "cut_audio"):      # text to sound waits for a voice model
+    for t in ("export", "convert_audio", "cut_video", "cut_audio", "photos"):      # text to sound waits for a voice model
         try: c = _tool(db, u, t, side)
         except HTTPException: continue
-        video = t in ("export", "cut_video"); f = [x for x in (VIDEO_FORMATS if video else AUDIO_FORMATS) if can_make(x, "video" if video else "audio")]
+        kind = "photo" if t == "photos" else "video" if t in ("export", "cut_video") else "audio"
+        f = [x for x in {"photo": PHOTO_FORMATS, "video": VIDEO_FORMATS, "audio": AUDIO_FORMATS}[kind] if can_make(x, kind)]
         if f: out[t] = {"formats": f, **({"qualities": [{"id": q, "why": export_allowed(db, u, q)} for q in QUALITIES[:QUALITIES.index(c["maxQuality"]) + 1]]} if t == "export" else {})}
     try: watermark_for(db, u, "none"); free = True
     except PermissionError: free = False
@@ -148,7 +175,8 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
 
 
 def _out(j: dict) -> dict:
-    return {k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}
+    p = j.get("params") or {}
+    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, "part": p.get("part"), "parts": p.get("parts")}
 
 
 @router.get("/studio/jobs")
@@ -190,6 +218,9 @@ def run_once(db: Session, limit: int = 4) -> int:
     for j in todo:
         try: res = ENGINE["fn"](j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size")}
         except EngineWaiting: upd = {"status": "queued", "reason": "engine_waiting"}      # nothing to run it with yet: it waits, never fails
+        except CantMake as e:
+            upd = {"status": "failed", "error": str(e)}
+            db.add(M.Notice(user_id=j["owner"], kind="system", title="Your Studio job didn't finish", body=str(e)))
         except Exception as e:
             t = int(j.get("tries") or 0) + 1
             upd = {"status": "queued" if t < MAX_TRIES else "failed", "tries": t, "error": None if t < MAX_TRIES else "It couldn't be made. Please try again."}
