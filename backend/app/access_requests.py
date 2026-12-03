@@ -116,7 +116,7 @@ def queue(status: Literal["pending", "approved", "rejected", "withdrawn"] = "pen
     R = AccessRequest; q = select(R, M.User).join(M.User, M.User.id == R.user_id).where(R.status == status)
     at, _, i = cursor.partition("_")
     if at.isdigit() and len(at) < 16: q = q.where(tuple_(R.sent_at, R.id) > (int(at), i))
-    rows = db.execute(q.order_by(R.sent_at, R.id).limit(101)).all(); more = len(rows) > 100; rows = rows[:100]
+    rows = db.execute(q.order_by(R.sent_at, R.id).limit(31)).all(); more = len(rows) > 30; rows = rows[:30]      # few: each row's checks are looked up
     return {"items": [{**_json(db, r), "user": {"id": u.id, "handle": u.handle}, "missing": missing(db, u, r.feature), "own": u.id == a.id} for r, u in rows],
             "next": f"{rows[-1][0].sent_at}_{rows[-1][0].id}" if more else None}
 

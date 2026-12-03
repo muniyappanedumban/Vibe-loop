@@ -25,7 +25,7 @@ class MarketingPlan(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("mp"))
     title: Mapped[str] = mapped_column(String(120)); day: Mapped[str] = mapped_column(String(10)); channel: Mapped[str] = mapped_column(String(20)); zone: Mapped[str] = mapped_column(String(60), default="")
     status: Mapped[str] = mapped_column(String(10), default="draft", index=True); budget_cap: Mapped[int] = mapped_column(Integer)      # paise
-    by: Mapped[str] = mapped_column(String(40)); approved_by: Mapped[str | None] = mapped_column(String(40), nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    by: Mapped[str] = mapped_column(String(40)); edited_by: Mapped[str] = mapped_column(String(40)); approved_by: Mapped[str | None] = mapped_column(String(40), nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 class MarketingSpend(Base):
     __tablename__ = "marketing_spends"
@@ -46,8 +46,8 @@ def _top(a: M.User):
 
 def _sum(db: Session, *w) -> int: return int(db.scalar(select(func.coalesce(func.sum(MarketingSpend.amount), 0)).where(*w)) or 0)
 
-def _json(db: Session, p: MarketingPlan) -> dict:
-    return {"id": p.id, "title": p.title, "date": p.day, "channel": p.channel, "zone": p.zone, "status": p.status, "budgetCap": p.budget_cap, "spent": _sum(db, MarketingSpend.plan_id == p.id), "by": p.by}
+def _json(db: Session, p: MarketingPlan, spent: int | None = None) -> dict:
+    return {"id": p.id, "title": p.title, "date": p.day, "channel": p.channel, "zone": p.zone, "status": p.status, "budgetCap": p.budget_cap, "spent": _sum(db, MarketingSpend.plan_id == p.id) if spent is None else spent, "by": p.by}
 
 def _get(db: Session, pid: str) -> MarketingPlan:
     p = db.get(MarketingPlan, pid[:40], with_for_update=True)
@@ -60,18 +60,20 @@ class PlanIn(BaseModel):
 
 @router.get("/admin/marketing/plans")
 def plans(a: M.User = Depends(staff), db: Session = Depends(get_db)):
-    return [_json(db, p) for p in db.scalars(select(MarketingPlan).order_by(MarketingPlan.day.desc(), MarketingPlan.id.desc()).limit(300))]
+    ps = db.scalars(select(MarketingPlan).order_by(MarketingPlan.day.desc(), MarketingPlan.id.desc()).limit(300)).all(); S = MarketingSpend
+    n = dict(db.execute(select(S.plan_id, func.sum(S.amount)).where(S.plan_id.in_([p.id for p in ps])).group_by(S.plan_id)).all())
+    return [_json(db, p, int(n.get(p.id) or 0)) for p in ps]
 
 @router.post("/admin/marketing/plans")
 def add(b: PlanIn, a: M.User = Depends(staff), db: Session = Depends(get_db)):
-    p = MarketingPlan(title=b.title.strip(), day=b.date.isoformat(), channel=b.channel, zone=b.zone.strip(), budget_cap=b.budgetCap, by=a.id); db.add(p); db.flush()
+    p = MarketingPlan(title=b.title.strip(), day=b.date.isoformat(), channel=b.channel, zone=b.zone.strip(), budget_cap=b.budgetCap, by=a.id, edited_by=a.id); db.add(p); db.flush()
     audit(db, a.handle, "marketing.plan_add", f"{p.id} {b.budgetCap}"); db.commit(); return _json(db, p)
 
 @router.put("/admin/marketing/plans/{pid}")
 def edit(pid: str, b: PlanIn, a: M.User = Depends(staff), db: Session = Depends(get_db)):
     p = _get(db, pid)
     if p.status != "draft": raise HTTPException(409, "Only a draft can be changed. Return the plan to draft first")      # what was approved stays what was approved
-    p.title, p.day, p.channel, p.zone, p.budget_cap = b.title.strip(), b.date.isoformat(), b.channel, b.zone.strip(), b.budgetCap
+    p.title, p.day, p.channel, p.zone, p.budget_cap = b.title.strip(), b.date.isoformat(), b.channel, b.zone.strip(), b.budgetCap; p.edited_by = a.id
     audit(db, a.handle, "marketing.plan_edit", f"{p.id} {b.budgetCap}"); db.commit(); return _json(db, p)
 
 class SpendIn(BaseModel): amount: int = Field(ge=100, le=1_000_000_000); note: str = Field(min_length=3, max_length=300); key: str = Field(min_length=8, max_length=60)
@@ -98,7 +100,7 @@ def move(pid: str, action: Literal["submit", "approve", "return", "schedule", "p
     p = _get(db, pid); frm, to = MOVES[action]
     if action == "approve":
         _top(a)
-        if p.by == a.id and a.role != "owner": raise HTTPException(403, "Somebody else has to approve your plan")
+        if a.id in (p.by, p.edited_by) and a.role != "owner": raise HTTPException(403, "Somebody else has to approve a plan you wrote or changed")
     if p.status not in frm: raise HTTPException(409, f"The plan is {p.status}")
     p.status = to
     if action == "approve": p.approved_by = a.id

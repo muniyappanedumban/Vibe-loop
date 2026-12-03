@@ -70,6 +70,11 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
 UNIT = {"cpm": ("1,000 people shown", "Price per 1,000 people shown"), "cpc": ("click", "Highest price per click"), "cpv": ("view", "Highest price per view"),
         "cpl": ("lead", "Price per lead"), "cpi": ("verified install", "Price per verified install"), "cpd": ("download", "Price per download")}
 
+def _dates(start: int, end: int) -> int:
+    """India dates a campaign touches: the daily cap starts again at midnight in India, so 6 pm to 6 pm can spend two of them."""
+    n = lambda ms: (ms + 19_800_000) // DAY
+    return max(1, n(end - 1) - n(start) + 1)
+
 @router.get("/business/campaigns/{cid}/bill-preview")
 def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import ads_auction as AU
@@ -78,7 +83,7 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     from .realtime import feature
     from .routes_advertisers import owned_campaign, policy, wallet
     if not feature(db, u, "billPreview"): raise HTTPException(404, "Not found")
-    adv, c = owned_campaign(db, u, cid); days = max(1, -(-(c.end_at - c.start_at) // DAY)); bid = db.get(AU.AdBid, c.id)
+    adv, c = owned_campaign(db, u, cid); days = _dates(c.start_at, c.end_at); bid = db.get(AU.AdBid, c.id)
     kind = "fixed" if c.pricing == "fixed" else (bid.bid_type if bid else "cpm")
     if kind == "fixed": lines = [{"code": "ads.fixed", "label": "Fixed price", "amount": c.budget, "unit": "campaign"}]
     elif bid: lines = [{"code": f"ads.{kind}", "label": UNIT[kind][1], "amount": bid.max_bid, "unit": UNIT[kind][0]}]

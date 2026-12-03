@@ -26,3 +26,9 @@ def test_bill_preview(client, admin, riya, monkeypatch):
         db.commit()
     r = see().json(); assert r["lines"] == [{"code": "ads.cpi", "label": "Price per verified install", "amount": 2500, "unit": "verified install"}] and r["paymentNeeded"] == 9_000_000 - 500_000
     assert r["counts"] == {"clicks": 7, "downloads": 2, "verifiedInstalls": 1, "billedOn": "verifiedInstalls"}
+
+def test_a_daily_cap_counts_the_dates_in_india():
+    import datetime as dt
+    from app.ads_quote import _dates
+    t = lambda d, h: int(dt.datetime(2026, 12, d, h, tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30))).timestamp() * 1000)
+    assert (_dates(t(1, 18), t(2, 18)), _dates(t(1, 0), t(2, 0)), _dates(t(1, 9), t(1, 12)), _dates(t(1, 0), t(8, 0))) == (2, 1, 1, 7)

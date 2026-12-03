@@ -13,7 +13,7 @@ def test_marketing_plans(client, admin, riya, monkeypatch):
     mk = login(client, "u5@demo.vibeloop.app"); p = client.post(U, headers=mk, json=PLAN).json(); i = f"{U}/{p['id']}"; assert p["status"] == "draft" and p["spent"] == 0
     spend = lambda n, k, h=mk: client.post(i + "/spend", headers=h, json={"amount": n, "note": "printing", "key": k})
     go = lambda a, h=mk: client.post(f"{i}/{a}", headers=h, json=WHY).status_code
-    assert spend(1000, "key-00001").status_code == 409 and go("approve", admin) == 409 and go("submit") == 200 and go("approve") == 403 and go("approve", admin) == 200
+    assert spend(1000, "key-00001").status_code == 409 and go("approve", admin) == 409 and go("submit") == 200 and go("approve") == 403 and go("approve", admin) == 200; _changed_by_the_approver(client, mk)
     assert client.put(i, headers=mk, json={**PLAN, "budgetCap": 900000}).status_code == 409
     assert spend(1000, "key-00001").status_code == 409      # the limits start at 0
     caps = {"daily": 30000, "monthly": 40000, "reason": "first month"}
@@ -22,3 +22,11 @@ def test_marketing_plans(client, admin, riya, monkeypatch):
     assert spend(10001, "key-00002").status_code == 409 and spend(10000, "key-00002").json()["spent"] == 30000 and client.get("/admin/marketing/caps", headers=mk).json()["spentToday"] == 30000
     assert go("pause") == 200 and client.put("/admin/marketing/caps", headers=admin, json={**caps, "daily": 90000}).status_code == 200 and spend(1000, "key-00003").status_code == 409
     assert go("resume") == 200 and spend(10001, "key-00003").status_code == 409 and spend(10000, "key-00003").status_code == 200      # the month's limit
+
+
+def _changed_by_the_approver(client, mk):
+    """An admin who raises another person's budget can't be the one who approves it."""
+    with SessionLocal() as db: db.get(M.User, "u6").role = "super_admin"; db.commit()
+    boss = login(client, "u6@demo.vibeloop.app"); p = client.post(U, headers=mk, json=PLAN).json(); i = f"{U}/{p['id']}"
+    assert client.put(i, headers=boss, json={**PLAN, "budgetCap": 900000}).status_code == 200 and client.post(i + "/submit", headers=mk, json=WHY).status_code == 200
+    r = client.post(i + "/approve", headers=boss, json=WHY); assert r.status_code == 403 and "changed" in r.json()["detail"], r.text
