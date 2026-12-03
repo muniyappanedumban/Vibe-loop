@@ -58,6 +58,8 @@ def site_gate(req: Request, db: Session = Depends(get_db)):
     path = route_path(req.scope)[len("/_site"):] or "/"; sec = section_of(path)
     if path in ALWAYS: return      # before any read: these work while the database is down
     s = req.state.site = SS.current(db)
+    kinds = set(db.scalars(select(M.Page.kind).where(M.Page.published == True, M.Page.kind.in_(("faq", "guide", "blog", "news"))).distinct()))  # noqa: E712
+    req.state.empty = {k for k, has in (("help", {"faq", "guide"}), ("blog", {"blog", "news"})) if not kinds & has}      # nothing published: no links there
     if sec == "legal": return
     if not s["enabled"]:
         raise _Stop(HTMLResponse(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VibeLoop</title></head>'
@@ -77,7 +79,8 @@ class GateRoute(APIRoute):
 
 
 def off_sections(req: Request) -> set:
-    return {k for k, on in (getattr(req.state, "site", None) or {"sections": {}})["sections"].items() if not on}
+    """Sections without links: switched off, or nothing published in them yet."""
+    return {k for k, on in (getattr(req.state, "site", None) or {"sections": {}})["sections"].items() if not on} | getattr(req.state, "empty", set())
 
 
 def without_off(req: Request, base: str, markup: str, whole: bool = False) -> str:
@@ -169,7 +172,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
     people = path.startswith(("/p/", "/@", "/search", "/watch", "/trending", "/c/", "/categories", "/communities"))   # someone who goes private is not kept on show for an hour
     hdr = {"Cache-Control": "public, max-age=60" if people else "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
-    return HTMLResponse(head + without_off(req, c["base"], nav, True) + without_off(req, c["base"], body) + without_off(req, c["base"], foot, True), status_code=status, headers=hdr)
+    return HTMLResponse(head + without_off(req, c["base"], nav, True) + without_off(req, c["base"], body) + re.sub(r"·(\s*·)+", "·", without_off(req, c["base"], foot, True)), status_code=status, headers=hdr)
 
 
 CSS = f"""*{{box-sizing:border-box}}body{{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#0E1838;background:{BG}}}
@@ -494,7 +497,7 @@ def llms(req: Request):
 
 > {DESC}
 
-VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Android (iOS planned). Languages: English. Indian languages come later, each after a native-speaker review.
+VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Android. Languages: English. Indian languages come later, each after a native-speaker review.
 
 ## Features
 {feats}
