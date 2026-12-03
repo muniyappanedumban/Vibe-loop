@@ -33,6 +33,13 @@ test('trailing slash redirects to canonical URL', async () => {
   const r = await fetch(base + '/about/', { redirect: 'manual' });
   assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/about');
 });
+test('a trailing-slash redirect never leaves this site', async () => {
+  for (const p of ['/%5Cevil.example/', '/%5C%5Cevil.example/', '/x/..//evil.example/', '/%2Fevil.example/', '/about%2F']) {
+    const r = await fetch(base + p, { redirect: 'manual' });
+    assert.equal(r.status, 301, p); assert.equal(new URL(r.headers.get('location'), 'https://vibeloop.example').host, 'vibeloop.example', p);
+    assert.ok(!r.headers.get('location').endsWith('/') && !/%2f$/i.test(r.headers.get('location')), p);
+  }
+});
 test('hashed assets are immutable; ETag gives 304', async () => {
   const html = await (await fetch(base + '/')).text();
   const asset = html.match(/\/assets\/[^"]+\.js/)[0];
