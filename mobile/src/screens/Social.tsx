@@ -511,9 +511,10 @@ export function Motion({ navigation }: any) {
   const [burst, setBurst] = useState<string | null>(null); const bare = useFocus().hides('counts');
   const current = useRef<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);   // only the visible Flick plays (audio fix)
-  const at = useRef(0);   // the page in view
+  const at = useRef(0), shown = useRef<string | null>(null), pages = useRef<FlatList>(null);   // the page in view, and what the list last said is in it
   const onView = useRef(({ viewableItems }: any) => {
     if (viewableItems?.[0]?.index != null) at.current = viewableItems[0].index;
+    shown.current = viewableItems?.[0]?.item?.id ?? null;
     const it0 = viewableItems?.[0]?.item; const id = it0 && !it0.__ad ? it0.id : null; setActiveId(it0?.id ?? null);  // sponsored pages are counted by the ad events, not as Flick views
     if (current.current && current.current !== id) viewEnd(current.current);
     if (id && id !== current.current) viewStart(id, 'flicks');
@@ -524,11 +525,14 @@ export function Motion({ navigation }: any) {
   const flickAd = useAd('flicks'); const [adGone, setAdGone] = useState(false);
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
   // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
+  const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick
   const hereId = withAd[pageAt(at.current, withAd.length)]?.id;
-  useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
+  useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; if (x && shown.current === x.id) return;      // a swipe: already said
+    if (Platform.OS === 'web') pages.current?.scrollToOffset({ offset: i * height, animated: false });      // a browser follows the Flick it showed when the order changes
+    onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList key={fmode} ref={pages} data={withAd} keyExtractor={(p: any) => p.id} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         getItemLayout={(_: any, index: number) => ({ length: height, offset: height * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}

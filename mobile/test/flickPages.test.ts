@@ -12,4 +12,6 @@ test('every list that swipes page by page and watches what is in view says where
 test('a Flick that takes the place in view without a swipe starts too', () => {
   assert.deepEqual([pageAt(0, 0), pageAt(0, 5), pageAt(4, 5), pageAt(4, 2)], [0, 0, 4, 1]);
   assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /onView\(\{ viewableItems: x \? \[\{ item: x, index: i \}\] : \[\] \}\); \}, \[hereId\]\)/);
+  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /<FlatList key=\{fmode\} ref=\{pages\}/);      // each tab from its first Flick
+  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /shown\.current === x\.id\) return;[^\n]*\n[^\n]*scrollToOffset/);      // a swipe is never cut short
 });
