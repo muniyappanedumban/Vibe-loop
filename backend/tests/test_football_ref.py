@@ -56,3 +56,9 @@ def test_a_tackle_from_far_away_or_too_soon_wins_nothing():
 
 def test_nobody_there_the_match_waits():
     st, now = both(); st, _ = R.play(st, "a", [2, 0, 0, 0, 0, 0], now + 3600_000); assert st["ref"]["t"] < 2
+
+
+def test_only_a_player_who_never_came_is_absent():
+    st = R.start(["a", "b"], 0); assert R.absent(st) is None
+    st, _ = R.play(st, "a", [1, 0, 0, 0, 0, 0], 1_000_000); assert R.absent(st) == "b"
+    st, _ = R.play(st, "b", [1, 0, 0, 0, 0, 0], 9_000_000); assert R.absent(st) is None      # both came, never together: staff decide

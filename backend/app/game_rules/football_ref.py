@@ -14,7 +14,7 @@ RUN, DRIBBLE, KEEPER, PASS, SHOT, BOX, REACT, SAFE = 0.3, 0.25, 0.42, 0.95, 1.25
 FORMS = {"1-2-1": ((.5, .26), (.2, .5), (.8, .5), (.5, .74)), "2-2": ((.3, .28), (.7, .28), (.3, .68), (.7, .68)),
          "3-1": ((.18, .32), (.5, .25), (.82, .32), (.5, .7)), "1-1-2": ((.5, .24), (.5, .48), (.25, .74), (.75, .74))}
 FORM, PLAN = tuple(FORMS), (0.0, 0.1, -0.12)                    # the order the app sends them in; balanced, press high, stay back
-DT, GAP, HERE = 1 / 30, 1500, 10_000                            # seconds in a step; the most a silence moves the match on, ms; "both are here", ms
+DT, GAP, HERE, SAVE_MS = 1 / 30, 1500, 10_000, 5000                            # seconds in a step; the most a silence moves the match on, ms; "both are here", ms
 
 
 def clamp(v, a, b): return a if v < a else b if v > b else v
@@ -193,7 +193,7 @@ def _r(v): return round(v, 5) if isinstance(v, float) else [_r(x) for x in v] if
 
 def start(players: list[str], now: int) -> dict:
     m = Match({"t": 0.0, "clock": 0.0, "half": 1, "score": [0, 0], "win": None, "form": [0, 0], "plan": [0, 0], "stick": [[0, 0], [0, 0]], "ours": [0.0, 0.0],
-               "seen": [0, 0], "did": [0, 0], "at": 0, "on": False})
+               "seen": [0, 0], "did": [0, 0], "at": 0, "on": False, "n": 0, "save": now})
     m.kickoff(0); return {"log": [], "players": list(players), "ref": m.dump()}
 
 
@@ -209,7 +209,7 @@ def play(state: dict, by: str, v: list, now: int) -> tuple[dict, list[int]]:
     if not isinstance(v, list) or len(v) != 6 or not all(isinstance(x, int) and not isinstance(x, bool) for x in v): raise Illegal("Not a football message")
     k, x, y, a, f, p = v
     if k < 0 or not (-1000 <= x <= 1000 and -1000 <= y <= 1000 and 0 <= a <= 4 and 0 <= f < len(FORM) and 0 <= p < len(PLAN)): raise Illegal("Not a football message")
-    m = Match(json.loads(json.dumps(state["ref"]))); s = state["players"].index(by); m.seen[s] = now
+    m = Match(json.loads(json.dumps(state["ref"]))); s = state["players"].index(by); m.seen[s] = now; m.n += 1; had = (m.on, m.half, *m.score, m.win)
     if not m.on:
         m.on = all(now - q < HERE for q in m.seen); m.at = now; m.freeze = m.t + 2
     else:
@@ -222,6 +222,13 @@ def play(state: dict, by: str, v: list, now: int) -> tuple[dict, list[int]]:
         if s: dx, dy = -dx, -dy                                            # seat 1 sees the pitch from the other end
         m.did[s] = k; m.stick[s] = [dx, dy]; m.form[s], m.plan[s] = f, p
         if a and m.on: m.act(s, a, dx, dy)
+    if now - m.save >= SAVE_MS or had != (m.on, m.half, *m.score, m.win): m.save = now              # worth writing to the database
     out = {**state, "ref": m.dump()}
     if m.win is not None: out["result"] = {"winner": state["players"][m.win], "draw": False, "scores": dict(zip(state["players"], m.score))}
     return out, view(m)
+
+
+def absent(state: dict) -> str | None:
+    """A match whose time ran out: the one player who never came, while the other did. Anything else is for staff."""
+    m = state["ref"]; gone = [p for p, q in zip(state["players"], m["seen"]) if not q]
+    return gone[0] if len(gone) == 1 and not m["on"] else None

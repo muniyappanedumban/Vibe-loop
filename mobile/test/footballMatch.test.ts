@@ -103,7 +103,7 @@ test('a competition: the phone draws what the server says, from its own end, and
   const see = (t: number, more: Record<number, number> = {}) => { const v = [t, 1, 3, 4, 1, 0, 1, 20000, -1, 7, 7, 2, 7, 0, 0, 580, 300, 0, 0, ...pl, ...Array(10).fill(0), 0, 1, 0, 2]; for (const k in more) v[+k] = more[k]; return v; };
   const s = fmNew('2-2', 'press', 'live'), a = fmSee(s, see(5000), 0), b = fmSee(s, see(5000), 1);
   assert.deepEqual([a.score, a.has, a.me, b.score, b.has, b.me], [[1, 0], 7, 2, [0, 1], 2, 2]); assert.ok(Math.abs(b.ball.x - 0.42) < 1e-9 && Math.abs(b.ball.y - 1.2) < 1e-9); assert.deepEqual([b.form[0], b.form[1]], ['2-2', '1-2-1']);
-  assert.equal(fmSee(a, see(4000), 0), a); assert.equal(fmSee(a, [1, 2], 0), a); assert.equal(fmSee(a, 'x', 0), a);
+  assert.equal(fmSee(a, see(4000), 0), a); assert.equal(fmSee(a, see(1000), 0).heard, 1000); assert.equal(fmSee(a, [1, 2], 0), a); assert.equal(fmSee(a, 'x', 0), a);
   let g = a; for (let i = 0; i < 6; i++) g = fmGlide(g, 1 / 60, 1, 0); assert.ok(g.pl[2].x > a.pl[2].x + 0.01 && Math.abs(g.pl[3].x - a.pl[3].x) < 1e-9);
   assert.equal(fmSee(a, see(6000, { 4: 2 }), 0).msg, 'GOAL!'); assert.equal(fmSee(a, see(6000, { 8: 1 }), 1).winner, 0);
   assert.deepEqual(fmSteer(a, 9, 3, 4, 'tackle'), [9, 600, 800, 3, 1, 1]);

@@ -32,7 +32,7 @@ def tick(gid: str, b: TickIn, req: Request, u: M.User = Depends(current_user), d
     from .ratelimit import enforce_write, client_ip
     enforce_write("game_tick", u.id, client_ip(req))
     event = isinstance(b.m.get("v"), list); G._on(db, u); g = G._get(db, gid, u); G._game_on(db, u, g.game)
-    plays = G.refereed(g) and hasattr(G.REFEREES[g.game], "play"); ref = plays or (event and G.refereed(g))      # plays: the server moves everybody, the phones only steer
+    plays = G.refereed(g) and hasattr(G.REFEREES[g.game], "play"); ref = event and G.refereed(g) and not plays      # plays: the server moves everybody, the phones only steer
     if ref: g = db.get(M.GameSession, gid, with_for_update=True, populate_existing=True)          # badminton: only events are judged, where a player stands is not stored
     if ref and not g: raise HTTPException(404, "Game not found")
     if G.play(g.game) != "realtime": raise HTTPException(400, "This game moves in turns")
@@ -44,15 +44,49 @@ def tick(gid: str, b: TickIn, req: Request, u: M.User = Depends(current_user), d
     if len(json.dumps(m)) > TICK_BYTES: raise HTTPException(400, "A tick is too big")
     from .realtime import publish
     if plays:
-        try: st, see = G.REFEREES[g.game].play(g.state, u.id, m.get("i"), M.now_ms())
-        except G._GR.Illegal as e: raise HTTPException(422, str(e))
-        players = list(g.players)
-        if st.get("result"): g.version += 1
-        _keep(db, g, st); publish([p for p in players if p != u.id], {"type": "game.tick", "gid": gid, "seq": b.seq, "from": u.id, "m": {"s": see}})
+        players = list(g.players); see = _play(db, g, u.id, m.get("i")); publish([p for p in players if p != u.id], {"type": "game.tick", "gid": gid, "seq": b.seq, "from": u.id, "m": {"s": see}})
         return {"ok": True, "s": see}
     if ref: _referee(db, g, u, m)
     publish([p for p in g.players if p != u.id], {"type": "game.tick", "gid": g.id, "seq": b.seq, "from": u.id, "m": m})
     return {"ok": True}
+
+
+_CAS = """if (redis.call('GET', KEYS[1]) or '') == ARGV[1] then redis.call('SET', KEYS[1], ARGV[2], 'PX', 3600000) return 1 end return 0"""
+
+
+def _play(db: Session, g: M.GameSession, uid: str, i) -> list[int]:
+    """One message of a match that the server plays. With REDIS_URL the running match is in Redis, where every process changes the same copy (only when
+    nobody changed it meanwhile); the database gets it every few seconds and at once for a goal, a half or the end (football_ref: `save`). Redis lost the
+    match: it goes on from the database. Redis doesn't answer: the match waits, it never goes on in two places. Without REDIS_URL: the database, every time."""
+    from .cache import cache
+    R = G.REFEREES[g.game]; now = M.now_ms
+    try:
+        if not cache.url:
+            g = _locked(db, g.id); st, see = R.play(g.state, uid, i, now()); _save(db, g, st); return see
+        for _ in range(10):
+            try: raw = cache._redis().get("vl:gm:" + g.id)
+            except Exception: raise HTTPException(503, "The match waits for a moment")
+            was = json.loads(raw) if raw else g.state; st, see = R.play(was, uid, i, now())
+            try: mine = cache._redis().eval(_CAS, 1, "vl:gm:" + g.id, raw or "", json.dumps(st))
+            except Exception: raise HTTPException(503, "The match waits for a moment")
+            if mine: break
+            if not raw: db.refresh(g)
+        else: raise HTTPException(503, "The match waits for a moment")
+    except G._GR.Illegal as e: raise HTTPException(422, str(e))
+    if st.get("result") or st["ref"]["save"] != was["ref"]["save"]: _save(db, _locked(db, g.id), st)
+    return see
+
+
+def _locked(db: Session, gid: str) -> M.GameSession:
+    g = db.get(M.GameSession, gid, with_for_update=True, populate_existing=True)
+    if not g or g.status != "open": raise HTTPException(409, "This game is over")
+    return g
+
+
+def _save(db: Session, g: M.GameSession, st: dict) -> None:
+    if st["ref"]["n"] <= g.state["ref"]["n"]: db.commit(); return           # a slower process: a later copy is already there
+    if st.get("result"): g.version += 1
+    _keep(db, g, st)
 
 
 def _referee(db: Session, g: M.GameSession, u: M.User, m: dict) -> None:
