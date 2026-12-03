@@ -21,6 +21,7 @@ import { GlowDiscovery } from './pages/GlowDiscovery';
 import { WorkDesk } from './pages/WorkDesk';
 import { StaffAccess } from './pages/StaffAccess';
 import { OwnRoles } from './pages/OwnRoles';
+import { LeadsDesk } from './pages/LeadsDesk';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
 import { SafetyDesk } from './pages/SafetyDesk';
@@ -137,6 +138,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['schedules', 'Scheduled Switches'],
   ['discovery', 'Glow Discovery Limits'],
   ['workdesk', 'Work Desk'],
+  ['leads', 'Leads'],
   ['trustdesk', 'Trust & Seals'],
   ['emergency', 'Emergency Info Access'],
   ['safetydesk', 'Safety Alerts & Rules'],
@@ -269,6 +271,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   schedules: 'config.read',
   discovery: 'config.read',
   workdesk: 'moderation.read',
+  leads: 'finance.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
   professioncerts: 'trust_docs.read',
@@ -2989,6 +2992,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   schedules: FeatureSchedules,
   discovery: GlowDiscovery,
   workdesk: WorkDesk,
+  leads: LeadsDesk,
   staffaccess: StaffAccess,
   trustdesk: TrustDesk,
   emergency: EmergencyDesk,
