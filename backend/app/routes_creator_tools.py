@@ -499,7 +499,7 @@ def top_fans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     for uid, n in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.user_id)).all(): score[uid] = score.get(uid, 0) + n
     for uid, n in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids)).group_by(M.Comment.by)).all(): score[uid] = score.get(uid, 0) + 3 * n
     score.pop(u.id, None); top = sorted(score.items(), key=lambda x: -x[1])[:20]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
-    return {"items": [{"handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if not gone_for(u, users.get(k))], "rule": "reactions + 3×comments on your last 200 Drops"}
+    return {"items": [{"id": k, "handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if not gone_for(u, users.get(k))], "rule": "reactions + 3×comments on your last 200 Drops"}
 
 
 @router.get("/me/collab-memory")
