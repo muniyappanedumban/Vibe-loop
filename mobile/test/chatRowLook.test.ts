@@ -11,7 +11,7 @@ test('Stage is large, Tiles is two columns, Aura is glass', () => {
 });
 test('every layout draws the one filtered list (vault-hidden chats stay out)', () => {
   const c = src('chat/screens/Chats.tsx'); const i = c.indexOf('export function ChatList('), body = c.slice(i, c.indexOf('function ConvRow('));
-  assert.match(body, /const list = st\.convs\.filter\(c => shown\(c\.id\)\)/); assert.equal((body.match(/<ConvRow /g) ?? []).length, 1); assert.match(body, /\{list\.map\(\(c, i\) =>/);
+  assert.match(body, /const list = st\.convs\.filter\(c => shown\(c\.id\)\)/); assert.equal((body.match(/<ConvRow /g) ?? []).length, 1); assert.match(body, /\{list\.slice\(0, drawn\)\.map\(\(c, i\) =>/);
 });
 test('the Tiles feed leaves out blocked people too', () => {
   const s = src('screens/Social.tsx'); const t = s.slice(s.indexOf('function TileGrid('), s.indexOf('export function Home(')); assert.match(t, /isGone\(blocked, p\) \? null : <Pressable/);
