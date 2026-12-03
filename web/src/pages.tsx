@@ -1,3 +1,4 @@
+import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
 import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
 import { Logo } from './brand';
@@ -170,7 +171,7 @@ export function Profile({ adv, advId = null }: { adv: Advertiser; advId?: string
         {advId && <p className="row" data-advertiser-id><span>Advertiser ID <b className="mono">{advId}</b></span> <CopyButton text={advId} label="Copy Advertiser ID" /> <span className="muted small">Share it with VibeLoop support or your agency so they find your account.</span></p>}
         <dl className="dl">
           {([['Business', adv.businessName], ['Advertiser type', adv.advertiserType ? ADV_TYPE[adv.advertiserType] : ''], ['Legal name', adv.legalName], ['Email', adv.email], ['Phone', adv.phone], ['Category', adv.category], ['Website', adv.website],
-            ['Address', adv.address], ['Tax ID', adv.taxId], ['Representative', adv.representative], ['Created', when(adv.at)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
+            ['Address', adv.address], ['Tax ID', adv.can && !adv.can.includes('billing.read') ? 'Shown to people who manage billing' : adv.taxId], ['Representative', adv.representative], ['Created', when(adv.at)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
         </dl>
         {adv.status !== 'verified' && <p className="muted small">Verification is done by VibeLoop staff. To change details or ask about the review, email <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a>.</p>}
       </div>
@@ -184,7 +185,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
     <section data-mscreen="Dashboard" className="page">
-      <div className="page__head"><h1>{adv.businessName}</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>
+      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button>}</div>
       {adv.status !== 'verified' && <div className="notice">Your business is <b>{adv.status}</b>. You can draft campaigns now; adding funds and submitting wait for staff verification.</div>}
       <Gate q={q}>{cs => {
         const live = cs.filter(c => c.status === 'active' || c.status === 'approved');
@@ -345,7 +346,7 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
   const chips = filterChips(filter, text, tabLabel);
   return (
     <section data-mscreen="Campaigns" className="page">
-      <div className="page__head"><h1>Campaigns</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>
+      <div className="page__head"><h1>Campaigns</h1>{mayOpen(adv?.can, '/campaigns/new') && <button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button>}</div>
       <div className="tabs" role="tablist" aria-label="Filter campaigns">
         {['all', 'draft', 'pending', 'active', 'paused', 'completed', 'archived'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{tabLabel(s)}</button>)}
       </div>
