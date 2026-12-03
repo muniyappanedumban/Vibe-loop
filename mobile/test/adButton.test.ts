@@ -1,17 +1,23 @@
-// An ad's button calls the business only with the admin's switch and a plain number; otherwise it opens the ad's page as before.
+// An ad's button calls, opens a chat or joins a group only when the ad is for that; otherwise it opens the ad's page.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { adButton } from '../src/lib/adButton';
+const ON = { adCallButton: true, publicGroups: true }; const link = { does: 'link', title: 'Learn more', url: 'https://x.in' };
 const ad = (phone?: string | null, o: object = {}) => ({ cta: 'Learn more', url: 'https://x.in', creative: { phone }, ...o });
 test('Call now: the number of the ad, only while the switch is ON', () => {
-  assert.deepEqual(adButton(ad('+91 98765-43210'), true), { title: 'Call now', url: 'tel:+919876543210', phone: '+919876543210' });
-  assert.deepEqual(adButton(ad('+919876543210', { url: null }), true)?.url, 'tel:+919876543210');
-  assert.deepEqual(adButton(ad('+919876543210'), false), { title: 'Learn more', url: 'https://x.in' });
+  assert.deepEqual(adButton(ad('+91 98765-43210'), ON), { does: 'call', title: 'Call now', url: 'tel:+919876543210', phone: '+919876543210' });
+  assert.equal(adButton(ad('+919876543210', { url: null }), ON)?.does, 'call'); assert.deepEqual(adButton(ad('+919876543210'), {}), link);
 });
-test('anything that is not a plain number is never dialled, and a link is never called "Call now"', () => {
-  for (const n of ['*21*9876543210#', '112', 'javascript:1', '9876543210,,1', '', null, undefined]) assert.deepEqual(adButton(ad(n, { cta: 'Call now' }), true), { title: 'Learn more', url: 'https://x.in' }, String(n));
-  assert.equal(adButton(ad(null, { url: null }), true), null); assert.equal(adButton(null, true), null); assert.equal(adButton({ cta: 'Shop now', url: 'https://x.in' }, true)?.title, 'Shop now');
+test('anything that is not a plain number is never dialled, and a link never promises a call, a chat or a group', () => {
+  for (const n of ['*21*9876543210#', '112', 'javascript:1', '9876543210,,1', '', null, undefined]) assert.deepEqual(adButton(ad(n, { cta: 'Call now' }), ON), link, String(n));
+  for (const cta of ['Message us', 'Join group']) assert.deepEqual(adButton(ad(null, { cta }), ON), link);
+  assert.equal(adButton(ad(null, { url: null }), ON), null); assert.equal(adButton(null, ON), null); assert.equal(adButton({ cta: 'Shop now', url: 'https://x.in' }, ON)?.title, 'Shop now');
 });
-test('every ad place uses the one button', () => {
+test('Message us and Join group: by the ad\'s format, and a group only while public groups are ON', () => {
+  assert.deepEqual(adButton({ creative: { id: 'cr1', format: 'click_to_chat' } }, {}), { does: 'chat', title: 'Message us', id: 'cr1' });
+  const g = { url: null, creative: { id: 'cr2', format: 'group_invite', group: { id: 'cv1', title: 'Chess' } } };
+  assert.deepEqual(adButton(g, ON), { does: 'group', title: 'Join group', id: 'cv1', group: 'Chess' }); assert.equal(adButton(g, {}), null);
+});
+test('every ad place uses the one button; joining is asked first', () => {
   const s = readFileSync(new URL('../src/components/Sponsored.tsx', import.meta.url), 'utf8');
-  assert.equal((s.match(/useAdButton\(ad, ev\.click\)/g) ?? []).length, 3); assert.equal((s.match(/Linking\.openURL/g) ?? []).length, 1); assert.match(s, /adCallButton === true/);
+  assert.equal((s.match(/useAdButton\(ad, ev\.click\)/g) ?? []).length, 3); assert.equal((s.match(/Linking\.openURL/g) ?? []).length, 1); assert.match(s, /b\.does === 'group' && !sure\) return setSure\(true\)/);
 });
