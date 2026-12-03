@@ -206,6 +206,15 @@ def indexable_user(u: M.User | None) -> bool:
 def _post_ok(p: M.Post | None) -> bool: return bool(p and not p.hidden and p.publish_at is None and p.audience == "public")
 
 
+def in_web_app(db: Session, screen: str, rid: str, words: str) -> str:
+    """Likes, comments and subscriptions need a signed-in person: they are in the web app (/app/), not a second time here. Shown only while
+    features["publicSite.webApp"] is ON and an admin has switched the web app on with its address (web_properties)."""
+    from . import web_properties as WP
+    from .public_discover import on
+    if not on(db, "publicSite.webApp") or not WP.live(p := WP.state(db)["webapp"]): return ""
+    return f'<p><a class="cta" href="{E(p["url"])}?s={screen}&amp;id={E(rid)}" rel="nofollow">{words}</a></p>'
+
+
 def _avatar(c: dict, u: M.User) -> str:
     if u.avatar_social: return f'<img class="av" src="{E(u.avatar_social)}" alt="{E(u.name)}" width="72" height="72" loading="lazy">'
     return f'<div class="av" style="background:hsl({int(u.hue or 260)},60%,45%)" aria-hidden="true">{E((u.name or "?")[:1].upper())}</div>'
@@ -377,7 +386,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
                           "interactionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/FollowAction", "userInteractionCount": followers},
                           **({"image": u.avatar_social} if u.avatar_social else {})}}]
     body = f"""<section class="card" style="display:flex;gap:16px;align-items:center">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}{' ✓' if u.verified else ''}</h1>
-<p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section><h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
+<p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section>{in_web_app(db, 'CreatorProfile', u.id, 'Follow or subscribe')}<h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
     return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
 
 
@@ -406,7 +415,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><p><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}"><b>{E(u.name)}</b></a> <span class="muted">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></p>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>{snippet(req, db, p, u)}"""
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}"""
     return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
 

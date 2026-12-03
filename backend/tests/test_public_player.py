@@ -41,3 +41,11 @@ def test_a_video_that_is_no_longer_open_has_no_levels(client, admin):
     pid = seed(); put(client, admin, **{"publicSite.player": True})
     with SessionLocal() as db: db.get(M.MediaFile, "ab" * 8).scan_status = "blocked"; db.commit()
     assert ".m3u8" not in client.get(f"/_site/p/{pid}").text
+
+
+def test_react_and_subscribe_open_the_web_app_only_when_it_is_published(client, admin):
+    """R44 on the website: the web app has likes, comments and subscriptions; a public page only leads there."""
+    pid = seed(); url = f"/_site/p/{pid}"; put(client, admin, **{"publicSite.webApp": True}); assert "?s=PostDetail" not in client.get(url).text      # no address yet
+    with SessionLocal() as db: db.merge(M.KV(ns="appcfg", key="webProperties", value={"webapp": {"enabled": True, "url": "https://example.in/app/"}})); h = db.get(M.User, "usr_riya").handle.lstrip("@"); db.commit()
+    assert f"https://example.in/app/?s=PostDetail&amp;id={pid}" in client.get(url).text and "https://example.in/app/?s=CreatorProfile&amp;id=usr_riya" in client.get(f"/_site/@{h}").text
+    put(client, admin, **{"publicSite.webApp": False}); assert "?s=PostDetail" not in client.get(url).text
