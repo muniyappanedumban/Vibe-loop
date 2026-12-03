@@ -69,13 +69,14 @@ def test_only_approved_creative_serves_and_edit_resets(client, admin, riya):
     go_live(client, admin, riya, cp)
     v = login(client, "u5@demo.vibeloop.app")
     assert client.get("/ads/slot?place=feed", headers=v).json()["ad"]["format"] == "sponsored_post"  # legacy: no creatives
-    r = client.post(f"/business/campaigns/{cp["id"]}/creatives", json={"format": "flick", "media": [{"mediaId": video(a["ownerId"], 20)}]}, headers=riya)
+    r = client.post(f"/business/campaigns/{cp["id"]}/creatives", json={"format": "flick", "title": "Hot dosas", "cta": "Learn more", "url": "https://dosa.example/menu", "media": [{"mediaId": video(a["ownerId"], 20)}]}, headers=riya)
     assert r.status_code == 200, r.text; fl = r.json()
     assert client.get("/ads/slot?place=flicks", headers=v).json()["ad"] is None  # has creatives, none approved
     client.post(f"/business/creatives/{fl['id']}/submit", headers=riya)
     client.post(f"/admin/ads/creatives/{fl['id']}/review", json={"action": "approve"}, headers=admin)
     s = client.get("/ads/slot?place=flicks", headers=v).json()["ad"]
     assert s["format"] == "flick" and s["creative"]["media"][0]["kind"] == "video" and "status" not in s["creative"]
+    assert (s["title"], s["url"]) == ("Hot dosas", "https://dosa.example/menu")      # people see the words that were reviewed
     assert client.get("/ads/slot?place=feed", headers=v).json()["ad"] is None  # a flick doesn't fit the feed
     client.put("/admin/promotions/settings", json={"formats": {"flick": False}}, headers=admin)  # Promotion Centre format switch
     assert client.get("/ads/slot?place=flicks", headers=v).json()["ad"] is None  # a format that is off is never served

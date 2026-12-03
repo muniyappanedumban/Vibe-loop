@@ -567,6 +567,11 @@ def sponsorable(p, owner_id) -> bool:
     """The one rule for a sponsored post, when the campaign is made AND every time it is shown: the owner's own, public, live and not removed."""
     return bool(p and owner_id and p.author_id == owner_id and not p.hidden and p.audience == "public" and p.publish_at is None)
 
+def _words(c: A.Campaign, cr) -> dict:
+    """What the ad says: the reviewed creative's own words and link; what it leaves empty comes from the campaign (reviewed too)."""
+    k = c.creative or {}
+    return {"title": (cr and cr.title) or k.get("title"), "body": (cr and cr.body) or k.get("body"), "cta": (cr.cta if cr else k.get("cta")) or "Learn more", "url": (cr and cr.url) or k.get("url")}
+
 def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float] | None = None) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
@@ -599,8 +604,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     from .business_brands import sponsor_name   # A01: the campaign's brand names the ad
     from .trust import ad_seals
     return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": sponsor_name(db, adv, c.creative), "type": c.type, "post": post,
-                   "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
-                   "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
+                   **_words(c, cr), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
