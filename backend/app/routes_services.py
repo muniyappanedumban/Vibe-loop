@@ -53,7 +53,9 @@ def theirs(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     from .v2common import find_by_handle
     t = find_by_handle(db, handle)
     if not t or t.suspended or not _verified_provider(db, t): raise HTTPException(404, "No services")
-    return {"provider": {"handle": t.handle, "name": t.name, "verified": True}, "items": [i for i in _list(db, t.id) if i.get("active")]}
+    from .realtime import feature
+    open_ = feature(db, u, "officialMeetings")      # a booking is a meeting: nothing to book while new ones are off
+    return {"provider": {"handle": t.handle, "name": t.name, "verified": True}, "items": [i for i in _list(db, t.id) if i.get("active")] if open_ else []}
 
 class BookIn(BaseModel): startsAt: int; note: str = Field(default="", max_length=500)
 
