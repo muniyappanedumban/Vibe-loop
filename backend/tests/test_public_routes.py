@@ -11,6 +11,7 @@ PUBLIC = {
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
+    "GET /auth/google/config",      # what a sign-in screen needs to show the Google button: on/off and the public client id, the same for everyone (google_signin)
     "GET /_site",
     "GET /_site/",
     "GET /_site/.well-known/apple-app-site-association",
