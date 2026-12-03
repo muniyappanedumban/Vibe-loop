@@ -111,7 +111,8 @@ def test_an_application_that_is_over_cancels_the_next_interview(client, admin, r
     a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=c, json={"answers": ["3"], "consent": True}).json()
     status = lambda s: client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": s}); status("shortlisted")      # noqa: E731
     body = {"kind": "interview", "title": "Android interview", "startsAt": later(), "mode": "video", "applicationId": a["id"]}
-    held, next_ = (client.post("/meetings", headers=riya, json=body).json()["id"] for _ in range(2)); set_start(held, M.now_ms() - 60_000)
+    held = client.post("/meetings", headers=riya, json=body).json()["id"]; set_start(held, M.now_ms() - 60_000)      # one open interview at a time: the next is set once this one took place
+    next_ = client.post("/meetings", headers=riya, json=body).json()["id"]
     assert (status("rejected") if over == "rejected" else client.post(f"/hiring/applications/{a['id']}/withdraw", headers=c)).status_code == 200
     assert [client.get(f"/meetings/{x}", headers=riya).json()["status"] for x in (held, next_)] == ["scheduled", "cancelled"]
 
