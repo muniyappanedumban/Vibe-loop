@@ -192,7 +192,8 @@ def kudos_give(b: KudosIn, u: M.User = Depends(current_user), db: Session = Depe
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
     if gone_for(u, t): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You can't give kudos to yourself")
-    if blocked_between(db, u.id, t.id): raise HTTPException(403, "You can't give kudos to this person")
+    from .adult import may_meet
+    if blocked_between(db, u.id, t.id) or not may_meet(db, u, t): raise HTTPException(403, "You can't give kudos to this person")
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
     if used >= (cap := on(db, u, "addons.glow.kudosPerDay")): raise HTTPException(429, f"You've given your {cap} kudos for today — more tomorrow")
     k = M.Kudos(from_id=u.id, to_id=t.id, kind=b.kind, note=b.note.strip()); db.add(k); db.commit()

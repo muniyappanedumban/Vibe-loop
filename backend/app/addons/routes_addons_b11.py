@@ -19,6 +19,7 @@ from ..db import get_db
 from ..private_account import is_private
 from ..v2common import by_itself
 from .. import models as M
+from ..adult import is_minor, may_meet
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who
@@ -568,7 +569,7 @@ def swap_rec(b: RecIn, u: M.User = Depends(current_user), db: Session = Depends(
     p = my_pair(db, u.id, this_month())
     if not p: raise HTTPException(404, "You don't have a swap partner this month")
     partner = p.b_id if p.a_id == u.id else p.a_id
-    if hidden_from(db, u, partner): raise HTTPException(403, "This swap is no longer available")
+    if hidden_from(db, u, partner) or not may_meet(db, u, db.get(M.User, partner)): raise HTTPException(403, "This swap is no longer available")
     rec = {"kind": b.kind, "title": b.title.strip(), "note": b.note.strip(), "url": url, "at": now_ms()}
     first = not (p.rec_a if p.a_id == u.id else p.rec_b)
     if p.a_id == u.id: p.rec_a = rec
@@ -584,10 +585,10 @@ def run_pairing(db: Session, month: str) -> dict:
     gone = __import__("app.v2common", fromlist=["pending"]).pending(db).load(uids); uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
     random.SystemRandom().shuffle(uids)
     blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id.in_(uids), M.Edge.target.in_(uids))))}
-    pool, pairs = list(uids), []
+    young = {x for x in uids if is_minor(db.get(M.User, x))}; pool, pairs = list(uids), []      # under-18s only with each other
     while len(pool) >= 2:
         a = pool.pop(0)
-        j = next((k for k, b in enumerate(pool) if (a, b) not in blocks and (b, a) not in blocks), None)
+        j = next((k for k, b in enumerate(pool) if (a, b) not in blocks and (b, a) not in blocks and (a in young) == (b in young)), None)
         if j is None: continue  # nobody left a can be paired with
         b = pool.pop(j); pairs.append((a, b))
     for a, b in pairs:
@@ -657,7 +658,7 @@ def so_matches(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     bl = blocked_set(db, u); out = []
     _rows = db.execute(q).all(); bl.load(t.id for t, _ in _rows)
     for t, n in _rows:
-        if hidden_from(db, u, t.id, bl): continue
+        if hidden_from(db, u, t.id, bl) or not may_meet(db, u, t): continue
         out.append({"user": who(db, t.id), "followers": n})
     out.sort(key=lambda x: -x["followers"]); return out[:25]
 
@@ -667,7 +668,7 @@ def so_request(b: SoIn, u: M.User = Depends(current_user), db: Session = Depends
     need(db, u, "addons.glow.shoutoutSwap", "Shoutout Swap"); not_restricted(u)
     from ..v2common import find_by_handle
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
-    if gone_for(u, t) or hidden_from(db, u, t.id): raise HTTPException(404, "No one with that @ID")
+    if gone_for(u, t) or hidden_from(db, u, t.id) or not may_meet(db, u, t): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You can't shout yourself out")
     lo, hi = band(db, u, followers(db, u.id)); tn = followers(db, t.id)
     if not lo <= tn <= hi: raise HTTPException(400, f"Shoutout Swap pairs similar-size creators — pick someone with {lo}–{hi} followers")
@@ -689,6 +690,7 @@ def so_act(sid: str, b: SoAct, u: M.User = Depends(current_user), db: Session = 
     if b.action in ("accept", "decline"):
         if s.to_id != u.id: raise HTTPException(403, "Only the person asked can answer")
         if s.status != "pending": raise HTTPException(409, "This request was already answered")
+        if b.action == "accept" and not may_meet(db, u, db.get(M.User, other)): raise HTTPException(404, "Request not found")
         s.status = "accepted" if b.action == "accept" else "declined"
         push(s.from_id, f"{u.name} {'accepted' if b.action == 'accept' else 'declined'} your shoutout swap", "", "ShoutoutSwap")
     elif b.action == "cancel":

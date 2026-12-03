@@ -42,6 +42,12 @@ def need_adult(u: M.User, words: str, whose: str = "you") -> None:
     raise HTTPException(403, words if (u.profile or {}).get("teen") or birth_of(u) else f"{words}. {ADD}")
 
 
+def may_meet(db: Session, a: M.User | None, b: M.User | None) -> bool:
+    """Whether a feature may bring these two together or carry words between them. An under-18 and somebody who isn't one: only as friends."""
+    from .v2common import are_friends
+    return bool(a and b) and (is_minor(a) == is_minor(b) or are_friends(db, a.id, b.id))
+
+
 class BirthIn(BaseModel): birthDate: str = Field(min_length=10, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 @router.get("/me/birth-date")

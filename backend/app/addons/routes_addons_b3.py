@@ -15,6 +15,7 @@ from sqlalchemy import String, Text, BigInteger, Integer, Boolean, JSON, Foreign
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
 from .. import models as M
+from ..adult import may_meet
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..v2common import user_json, are_friends
@@ -229,7 +230,7 @@ def skill_list(q: str | None = Query(None, max_length=60), u: M.User = Depends(c
     st = select(SkillListing).where(SkillListing.open == True)  # noqa: E712
     if q: st = st.where(or_(SkillListing.teach.ilike(f"%{q.strip()}%"), SkillListing.learn.ilike(f"%{q.strip()}%")))
     bl = blocked_ids(db, u.id)
-    rows = [s for s in db.scalars(st.order_by(SkillListing.at.desc()).limit(60)) if s.user_id not in bl]
+    rows = [s for s in db.scalars(st.order_by(SkillListing.at.desc()).limit(60)) if s.user_id not in bl and may_meet(db, u, db.get(M.User, s.user_id))]
     mine = db.scalars(select(SkillListing).where(SkillListing.user_id == u.id).order_by(SkillListing.at.desc())).all()
     return {"board": [skill_json(db, s, u) for s in rows if s.user_id != u.id], "mine": [skill_json(db, s, u) for s in mine]}
 
@@ -252,7 +253,7 @@ def skill_matches(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     for o in db.scalars(select(SkillListing).where(SkillListing.open == True, SkillListing.user_id != u.id).limit(1000)):  # noqa: E712
         if o.user_id in bl: continue
         gives, wants = _like(o.teach, s.learn), _like(o.learn, s.teach)
-        if gives or wants: out.append({**skill_json(db, o, u), "score": int(gives) + int(wants), "perfect": gives and wants})
+        if (gives or wants) and may_meet(db, u, db.get(M.User, o.user_id)): out.append({**skill_json(db, o, u), "score": int(gives) + int(wants), "perfect": gives and wants})
     out.sort(key=lambda x: (-x["score"], -x["at"]))
     return out[:30]
 
@@ -261,7 +262,7 @@ class SwapIn(BaseModel): message: str = Field(default="", max_length=200)
 def swap_request(sid: str, b: SwapIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "skillSwap", "Skill Swap Board"); not_restricted(u)
     s = db.get(SkillListing, sid)
-    if not s or not s.open or blocked_between(db, u.id, s.user_id): raise HTTPException(404, "Listing not found")
+    if not s or not s.open or blocked_between(db, u.id, s.user_id) or not may_meet(db, u, db.get(M.User, s.user_id)): raise HTTPException(404, "Listing not found")
     if s.user_id == u.id: raise HTTPException(400, "That's your own listing")
     if db.scalar(select(SwapRequest).where(SwapRequest.listing_id == sid, SwapRequest.from_id == u.id, SwapRequest.status == "pending")):
         raise HTTPException(409, "You already asked — wait for their reply")
@@ -283,6 +284,7 @@ def swap_answer(rid: str, b: SwapAct, u: M.User = Depends(current_user), db: Ses
     if not r or u.id not in (r.from_id, r.to_id) or blocked_between(db, r.from_id, r.to_id): raise HTTPException(404, "Request not found")
     if r.to_id != u.id: raise HTTPException(403, "Only the listing owner can answer")
     if r.status != "pending": raise HTTPException(409, "Already answered")
+    if b.action == "accept" and not may_meet(db, u, db.get(M.User, r.from_id)): raise HTTPException(404, "Request not found")
     r.status = "accepted" if b.action == "accept" else "declined"; db.commit()
     push(r.from_id, f"Skill swap {r.status}", f"@{u.handle} {r.status} your swap request", "SkillSwapBoard")
     return swap_json(db, r, u)
@@ -301,7 +303,7 @@ def ask_send(ref: str, b: AskIn, u: M.User = Depends(current_user), db: Session 
     need(db, u, "askBox", "Ask Box"); not_restricted(u)
     t = find_user(db, ref)
     if t.id == u.id: raise HTTPException(400, "You can't ask yourself")
-    if blocked_between(db, u.id, t.id): raise HTTPException(404, "User not found")
+    if blocked_between(db, u.id, t.id) or not may_meet(db, u, t): raise HTTPException(404, "User not found")
     n = db.scalar(select(func.count()).select_from(AskQuestion).where(AskQuestion.asker_id == u.id, AskQuestion.at > now_ms() - DAY)) or 0
     if n >= on(db, u, "addons.glow.askBoxPerDay"): raise HTTPException(429, "You've asked enough questions today — try tomorrow")
     q = AskQuestion(owner_id=t.id, asker_id=u.id, anon=b.anon, text=b.text.strip()); db.add(q); db.commit()
@@ -329,7 +331,7 @@ class AnswerIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 def ask_answer(qid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "askBox", "Ask Box")
     q = db.get(AskQuestion, qid)
-    if not q or q.owner_id != u.id or blocked_between(db, q.owner_id, q.asker_id): raise HTTPException(404, "Question not found")
+    if not q or q.owner_id != u.id or blocked_between(db, q.owner_id, q.asker_id) or not may_meet(db, u, db.get(M.User, q.asker_id)): raise HTTPException(404, "Question not found")
     first = q.answer is None
     q.answer = b.text.strip(); q.answered_at = now_ms(); db.commit()
     if first: push(q.asker_id, "Your question was answered", q.answer[:80], "AskBox", {"user": u.id})

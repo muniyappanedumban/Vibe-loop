@@ -15,6 +15,7 @@ from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, U
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
 from .. import models as M
+from ..adult import is_known_adult, may_meet, need_adult
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who, push_always
@@ -450,7 +451,7 @@ def lang_matches(lang: str | None = Query(None, max_length=5), u: M.User = Depen
     for p in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(select(B13LangProfile).where(B13LangProfile.open == True, B13LangProfile.user_id != u.id).limit(1000))):  # noqa: E712
         if p.user_id in hide or not visible_user(db, p.user_id): continue
         teach_me, teach_them = complement(me, p)
-        if not teach_me or not teach_them or (lang and lang not in teach_me): continue
+        if not teach_me or not teach_them or (lang and lang not in teach_me) or not may_meet(db, u, db.get(M.User, p.user_id)): continue
         out.append({**profile_json(db, p, u), "teachesYou": teach_me, "learnsFromYou": teach_them, "request": pending.get(p.user_id), "score": len(teach_me) + len(teach_them)})
     out.sort(key=lambda x: (-x["score"], -x["at"]))
     return out[:50]
@@ -464,7 +465,7 @@ def lang_request(b: LangReqIn, u: M.User = Depends(current_user), db: Session = 
     me = my_profile(db, u)
     if not me: raise HTTPException(409, "Set up your languages first")
     them = db.scalar(select(B13LangProfile).where(B13LangProfile.user_id == b.to))
-    if not them or not them.open or not visible_user(db, b.to) or blocked_between(db, u.id, b.to): raise HTTPException(404, "That person isn't on the board")
+    if not them or not them.open or not visible_user(db, b.to) or blocked_between(db, u.id, b.to) or not may_meet(db, u, db.get(M.User, b.to)): raise HTTPException(404, "That person isn't on the board")
     teach_me, teach_them = complement(me, them)
     if not teach_me or not teach_them: raise HTTPException(400, "Your languages don't complement each other")
     if db.scalar(select(B13LangRequest).where(B13LangRequest.from_id == b.to, B13LangRequest.to_id == u.id)): raise HTTPException(409, "They already sent you a request — check your inbox")
@@ -483,7 +484,7 @@ def lang_respond(rid: str, b: RespondIn, u: M.User = Depends(current_user), db: 
     r = db.get(B13LangRequest, rid)
     if not r or r.to_id != u.id: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, "You already answered this request")
-    if b.accept and (r.from_id in blocked_ids(db, u.id) or not visible_user(db, r.from_id)): raise HTTPException(404, "Request not found")
+    if b.accept and (r.from_id in blocked_ids(db, u.id) or not visible_user(db, r.from_id) or not may_meet(db, u, db.get(M.User, r.from_id))): raise HTTPException(404, "Request not found")
     r.status = "accepted" if b.accept else "declined"; db.commit()
     if b.accept: push(r.from_id, "You have a new language buddy", f"{u.name} accepted — say hi in chat", "TongueSwap")
     return request_json(db, r, u)
@@ -538,14 +539,14 @@ def need_list(cause: str | None = Query(None, pattern=CAUSE_RE), view: str = Que
     else: s = s.where(B13Need.id.in_(select(B13Signup.need_id).where(B13Signup.user_id == u.id))).order_by(B13Need.starts_at.desc())
     if cause: s = s.where(B13Need.cause == cause)
     hide = blocked_ids(db, u.id)
-    return {"causes": CAUSES, "needs": [need_json(db, n, u) for n in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(s.limit(200))) if n.user_id not in hide and visible_user(db, n.user_id)][:60]}
+    return {"causes": CAUSES, "needs": [need_json(db, n, u) for n in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(s.limit(200))) if n.user_id not in hide and visible_user(db, n.user_id) and (view != "upcoming" or n.user_id == u.id or (is_known_adult(u) and is_known_adult(db.get(M.User, n.user_id))))][:60]}
 
 class NeedIn(BaseModel):
     cause: str = Field(pattern=CAUSE_RE); title: str = Field(min_length=5, max_length=80); place: str = Field(min_length=2, max_length=120)
     details: str = Field(default="", max_length=500); startsAt: int; slots: int = Field(ge=1, le=500)
 @router.post("/addons/b13/needs")
 def need_create(b: NeedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, VK, VN); not_restricted(u)
+    need(db, u, VK, VN); not_restricted(u); need_adult(u, "Volunteering here is for adults (18+)")
     if not now_ms() + 3_600_000 <= b.startsAt <= now_ms() + 120 * DAY: raise HTTPException(400, "The date must be between 1 hour and 120 days away")
     if b.slots > (cap := int(on(db, u, "addons.glow.lendAHandMaxSlots"))): raise HTTPException(400, f"Up to {cap} volunteer slots per need")
     open_n = db.scalar(select(func.count()).select_from(B13Need).where(B13Need.user_id == u.id, B13Need.status == "open", B13Need.starts_at > now_ms())) or 0
@@ -560,10 +561,10 @@ def need_get(vid: str, u: M.User = Depends(current_user), db: Session = Depends(
 class SignupIn(BaseModel): note: str = Field(default="", max_length=140)
 @router.post("/addons/b13/needs/{vid}/signup")
 def need_signup(vid: str, b: SignupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, VK, VN); not_restricted(u)
+    need(db, u, VK, VN); not_restricted(u); need_adult(u, "Volunteering here is for adults (18+)")
     n = get_need(db, vid, u)
     if n.user_id == u.id: raise HTTPException(400, "You're organising this one")
-    if n.status != "open" or n.starts_at <= now_ms(): raise HTTPException(409, "Sign-ups for this need are closed")
+    if n.status != "open" or n.starts_at <= now_ms() or not is_known_adult(db.get(M.User, n.user_id)): raise HTTPException(409, "Sign-ups for this need are closed")
     if db.scalar(select(B13Signup).where(B13Signup.need_id == vid, B13Signup.user_id == u.id)): raise HTTPException(409, "You've already signed up")
     conf = db.scalar(select(func.count()).select_from(B13Signup).where(B13Signup.need_id == vid, B13Signup.status == "confirmed")) or 0
     if conf >= n.slots: raise HTTPException(409, "All slots are filled")
@@ -595,6 +596,7 @@ def signup_decide(sid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
     s = db.get(B13Signup, sid, with_for_update=True, populate_existing=True)
     if not s or not n: raise HTTPException(404, "Sign-up not found")
     if b.confirm and s.status != "confirmed":
+        if not is_known_adult(db.get(M.User, s.user_id)): raise HTTPException(409, "This person can't be confirmed")
         conf = db.scalar(select(func.count()).select_from(B13Signup).where(B13Signup.need_id == n.id, B13Signup.status == "confirmed")) or 0
         if conf >= n.slots: raise HTTPException(409, "All slots are already filled")
     s.status = "confirmed" if b.confirm else "declined"

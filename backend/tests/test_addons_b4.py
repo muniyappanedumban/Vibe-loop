@@ -1,10 +1,12 @@
 """Add-ons batch 4 (Glow): Photo Prompt, Mentor Match, Hidden Gems, Recipe Box, Book Nook, Meetup Board — plus their admin switches."""
 import time
+import pytest
 from sqlalchemy import select
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
 from app.addons.routes_addons_b4 import week_of
+pytestmark = pytest.mark.usefixtures("dated")   # meeting in person is for known adults; the seed's people have no date of birth
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text
