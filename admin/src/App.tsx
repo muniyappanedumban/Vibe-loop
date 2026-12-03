@@ -802,8 +802,10 @@ function Extras() {
     pacts: ['Pacts', 'addons.hush.pacts'], tab: ['Hush Tab', 'addons.hush.tab'], safeArrival: ['Safe Arrival', 'addons.hush.safeArrival'] };
   const today = new Date().toISOString().slice(0, 10);
   const batches = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+  type AddonBatch = { title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] };
+  const ADDON_GET: Record<number, () => Promise<AddonBatch>> = { 2: () => api<AddonBatch>('/admin/addons/b2'), 3: () => api<AddonBatch>('/admin/addons/b3'), 4: () => api<AddonBatch>('/admin/addons/b4'), 5: () => api<AddonBatch>('/admin/addons/b5'), 6: () => api<AddonBatch>('/admin/addons/b6'), 7: () => api<AddonBatch>('/admin/addons/b7'), 8: () => api<AddonBatch>('/admin/addons/b8'), 9: () => api<AddonBatch>('/admin/addons/b9'), 10: () => api<AddonBatch>('/admin/addons/b10'), 11: () => api<AddonBatch>('/admin/addons/b11'), 12: () => api<AddonBatch>('/admin/addons/b12'), 13: () => api<AddonBatch>('/admin/addons/b13'), 14: () => api<AddonBatch>('/admin/addons/b14'), 15: () => api<AddonBatch>('/admin/addons/b15'), 16: () => api<AddonBatch>('/admin/addons/b16'), 17: () => api<AddonBatch>('/admin/addons/b17') };   // one literal api() per batch (r236 api-map reads each)
   const [more, setMore] = useState<({ n: number; title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] } | { n: number; error: string })[]>([]);
-  useEffect(() => { Promise.all(batches.map(n => api<{ title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] }>(`/admin/addons/b${n}`).then(r => ({ n, ...r })).catch(e => ({ n, error: (e as Error).message })))).then(setMore); }, []);
+  useEffect(() => { Promise.all(batches.map(n => ADDON_GET[n]().then(r => ({ n, ...r })).catch(e => ({ n, error: (e as Error).message })))).then(setMore); }, []);
   return <>
     <p className="note">Turn each add-on on or off (globally or per country) in <a className="link" href="#/userapp">User App Settings</a> → Glow / Hush → <code>addons.*</code>. Switched-off add-ons disappear from the app and the API refuses them.</p>
     <div className="grid g2">
@@ -2510,7 +2512,7 @@ function StickersPage() {
   const r = useApi<{ items: AdminSticker[]; total: number; limit: number; offset: number }>('/admin/stickers?' + qs);
   const { run, busy } = useAct(); const [notes, setNotes] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null); const [resp, setResp] = useState<StickerResp[] | null>(null);
-  const act = (id: string, a: 'hide' | 'remove' | 'restore') => run(() => api(`/admin/stickers/${id}/${a}`, { method: 'POST', body: { note: notes[id] || undefined } }),
+  const act = (id: string, a: 'hide' | 'remove' | 'restore') => run(() => { const body = { note: notes[id] || undefined }; return a === 'hide' ? api(`/admin/stickers/${id}/hide`, { method: 'POST', body }) : a === 'remove' ? api(`/admin/stickers/${id}/remove`, { method: 'POST', body }) : api(`/admin/stickers/${id}/restore`, { method: 'POST', body }); },
     { hide: 'Sticker hidden', remove: 'Sticker removed', restore: 'Sticker restored' }[a], r.reload);
   const showResp = (id: string) => { if (open === id) { setOpen(null); return; } setOpen(id); setResp(null); api<StickerResp[]>(`/admin/stickers/${id}/responses`).then(setResp).catch(() => setResp([])); };
   return <Gate rs={[r]}>{() => { const d = r.data!; return <Card title={`${n0(d.total)} stickers`} extra={<div className="row">

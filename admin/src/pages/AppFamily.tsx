@@ -90,7 +90,7 @@ export function AppFamily() {
     const confirm = on ? '' : prompt(`With this off, one person can put an Our Apps change live alone. Changes already waiting still need a second person. Type ${confirmOff} to turn it off.`); if (confirm === null) return;
     const reason = prompt('Reason (kept in the audit trail)'); if (!reason) return;
     try { await api('/admin/app-family/second-person', { method: 'PUT', body: { on, reason, confirm } }); setMsg(on ? 'A second person must approve again' : 'Second person is off for Our Apps'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
-  const decide = async (cid: string, d: 'approve' | 'reject' | 'withdraw') => { try { await api(`/admin/app-family/changes/${cid}/${d}`, { method: 'POST', body: { note: '' } }); setMsg(d === 'approve' ? 'Approved — live now' : d === 'withdraw' ? 'Withdrawn' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const decide = async (cid: string, d: 'approve' | 'reject' | 'withdraw') => { try { const body = { note: '' }; await (d === 'approve' ? api(`/admin/app-family/changes/${cid}/approve`, { method: 'POST', body }) : d === 'reject' ? api(`/admin/app-family/changes/${cid}/reject`, { method: 'POST', body }) : api(`/admin/app-family/changes/${cid}/withdraw`, { method: 'POST', body })); setMsg(d === 'approve' ? 'Approved — live now' : d === 'withdraw' ? 'Withdrawn' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const cur = (): Section & { reason: string } => sec ?? { ...v.data!.live.section, reason: '' };
   const patch = (x: Partial<Section & { reason: string }>) => setSec({ ...cur(), ...x });
   const proposeSection = async (enabled: boolean) => { const s = cur();
