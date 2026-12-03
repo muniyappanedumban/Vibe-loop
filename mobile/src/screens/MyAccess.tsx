@@ -30,7 +30,7 @@ export function MyAccess() {
     <Segmented options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }]} value={mode} onChange={setMode} style={{ marginBottom: S.sm }} />
     {!items ? <LoadState loading={!err} err={err} onRetry={load} /> : !items.length ? <Text style={T.body}>Nothing extra applies to your account here yet.</Text>
       : <Card>{items.map(i => { const l = accessLine(i); return <Row key={i.feature} icon={l.state === 'on' ? 'check' : l.state === 'price' ? 'cash' : 'lock'} title={labelOf(i.feature)} sub={l.words}
-          right={showsPref(i) ? <Toggle value={i.pref !== false && i.allowed} onChange={v => setPref(i, v)} label={labelOf(i.feature)} /> : asks.can(i, mode) ? <Btn small kind="ghost" title="Ask" disabled={asks.busy} onPress={() => asks.ask(i.feature, mode)} /> : undefined} />; })}</Card>}
+          right={showsPref(i) ? <Toggle value={i.pref !== false && i.allowed} onChange={v => setPref(i, v)} label={labelOf(i.feature)} /> : asks.can(i) ? <Btn small kind="ghost" title="Ask" disabled={asks.busy} onPress={() => asks.ask(i.feature)} /> : undefined} />; })}</Card>}
     <AsksCard a={asks} />
     <Text style={[T.small, { marginTop: S.sm }]}>{mode === 'hush' ? 'Your Hush privacy settings are not changed by any plan.' : 'A paid plan never renews without your OK.'}</Text>
     {toast}

@@ -37,9 +37,16 @@ export function walletLine(e: WalletEntry): { title: string; sub: string } {
 // ---- asking for access (R136 §9; features.accessRequests) ----
 export type AccessAsk = { id: string; feature: string; mode: Mode | 'both'; status: 'pending' | 'approved' | 'rejected' | 'withdrawn'; reason?: string | null; sentAt: number; decidedAt?: number | null; canResubmit?: boolean };
 export const askLine = (a: AccessAsk) => [{ pending: 'Waiting for VibeLoop to decide', approved: 'Approved', rejected: 'Not approved', withdrawn: 'You withdrew it' }[a.status] ?? a.status, a.reason ?? '', day(a.decidedAt ?? a.sentAt)].filter(Boolean).join(' · ');
-/** Can be asked for: not available, not simply for sale, not one's own choice, not already waiting, and not refused for good. A legal block or a switched-off feature can't be asked away. */
-export function canAsk(i: AccessItem, asks: AccessAsk[], mode: Mode): boolean {
+/** Can be asked for: not available, not simply for sale, not one's own choice. The server keeps one request per feature, for both sides together, and says itself whether it may be asked again. */
+export function canAsk(i: AccessItem, asks: AccessAsk[]): boolean {
   if (i.allowed || ![3, 4].includes(i.layer) || priceWords(i.price)) return false;
-  const last = asks.filter(a => a.feature === i.feature && (a.mode === mode || a.mode === 'both')).sort((a, b) => b.sentAt - a.sentAt)[0];
-  return !last || last.status === 'withdrawn' || last.status === 'approved' || (last.status === 'rejected' && last.canResubmit === true);
+  const last = asks.filter(a => a.feature === i.feature).sort((a, b) => b.sentAt - a.sentAt)[0];
+  return !last || (last.status !== 'pending' && last.canResubmit === true);
+}
+/** 409 not_ready: what has to be in place first (vibeloop8, access_requests.py missing()). */
+const NEED: Record<string, string> = { adult: 'confirm that you are 18 or older', mobile: 'confirm your mobile number', verification: 'get the Realmark seal' };
+export function notReady(body: any): string | null {
+  const d = body?.detail; if (d?.code !== 'not_ready' || !Array.isArray(d.missing)) return null;
+  const w = d.missing.map((m: unknown) => (typeof m !== 'string' ? '' : m.startsWith('document:') ? `have this document accepted: ${m.slice(9).replace(/_/g, ' ')}` : NEED[m] ?? '')).filter(Boolean);
+  return w.length ? `First: ${w.join('; ')}.` : 'Some checks come first.';
 }
