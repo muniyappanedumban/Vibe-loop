@@ -18,3 +18,7 @@ def test_one_byte_first_doesnt_hide_a_program(client, riya):
     assert put(client, riya, sid, 0, body[:1]).status_code == 200 and put(client, riya, sid, 1, body[1:]).status_code == 200
     assert client.post(f"/uploads/{sid}/complete", headers=riya).status_code == 415
     assert not os.path.exists(UP.part_path(sid)) and client.get(f"/uploads/{sid}", headers=riya).status_code == 404
+
+def test_hindi_text_is_text_wherever_it_is_cut():
+    for n in range(8): assert UP.family(("a" * n + "नमस्ते " * 1000).encode()) == "text", n
+    assert UP.family(b"\xff\xfe\x41" * 10) is None
