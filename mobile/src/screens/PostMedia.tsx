@@ -19,6 +19,7 @@ import { View, Text, ScrollView, StyleSheet, ActivityIndicator, NativeSyntheticE
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
 import { MediaTray } from '../components/MediaTray';
+import { RelatedPosts } from '../components/RelatedPosts';
 import { AltTexts, useAltOn } from '../components/AltTexts';
 import { editedMedia, type Alts } from '../lib/imageAlt';
 import { LocationPicker, PickedPlace } from '../components/LocationPicker';
@@ -81,6 +82,7 @@ function PostDetailScreen({ navigation, route }: any) {
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.scheduled_for", "Scheduled for")} {fmt(p.publishAt!)}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
           <PostCard p={p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
+          {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
     </Screen>
   );

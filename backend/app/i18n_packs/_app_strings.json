@@ -923,6 +923,7 @@
  "app.components.ReactionSheet.cat_wow": "Wow",
  "app.components.ReactionSheet.close_reactions": "Close reactions",
  "app.components.ReactionSheet.search_1000_reactions": "Search 1000 reactions",
+ "app.components.RelatedPosts.title": "More like this",
  "app.components.RouteGuard.go_back": "Go back",
  "app.components.ScrollHost.back_to_top": "Back to top",
  "app.components.Seal.inner_circle": "Inner Circle",

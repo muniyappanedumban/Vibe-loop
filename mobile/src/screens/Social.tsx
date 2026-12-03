@@ -12,6 +12,7 @@ import { TopicsBar } from '../components/TopicsBar';
 import { autoMore, offerMore } from '../lib/topics';
 import { isDoubleTap, doubleTapReacts } from '../lib/doubleTap';
 import { pictureLabel } from '../lib/pictureLabel';
+import { useBlinkShot } from '../lib/useBlinkShot';
 import { MotionArt } from '../components/MotionArt';
 import { lensOf } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
@@ -550,7 +551,7 @@ export const Sparks = withParams(SparksScreen, [], 'Blink', () => useSocial.getS
 function SparksScreen({ navigation, route }: any) {
   const st = useSocial(); const ins = useSafeAreaInsets();
   const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
-  const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null;
+  const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null; useBlinkShot(sp?.id, sp?.by === 'me');
   useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); }, [i]);
   useEffect(() => { if (!sp) return; rememberBoosts('blink', [sp as any], true); boostStart(sp.id, 'blink'); return () => boostEnd(sp.id); }, [sp?.id]);   // a boosted Blink counts when it is seen
   useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause
