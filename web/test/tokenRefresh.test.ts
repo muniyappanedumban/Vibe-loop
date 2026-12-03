@@ -5,11 +5,11 @@ import { after401, makeRefresher, sendFresh, shouldRefresh, type RefreshDeps } f
 function world(answer: () => Promise<{ status: number; data: unknown }>) {
   const s = { token: 'old' as string | null, rt: 'rt-1' as string | null, posts: 0, signOuts: 0, saved: [] as string[], elsewhere: [] as [string, string, string | null][] };
   const d: RefreshDeps = {
-    getToken: () => s.token, getRefresh: () => s.rt,
-    post: async rt => { s.posts++; assert.equal(rt, 'rt-1'); await new Promise(r => setTimeout(r, 10)); return answer(); },
-    save: (t, rt) => { s.token = t; s.rt = rt; s.saved.push(t); },
-    saveFor: (was, t, rt) => { s.elsewhere.push([was, t, rt]); },
-    signOut: () => { s.signOuts++; s.token = null; s.rt = null; },
+   getToken: () => s.token, getRefresh: () => s.rt,
+   post: async rt => { s.posts++; assert.equal(rt, 'rt-1'); await new Promise(r => setTimeout(r, 10)); return answer(); },
+   save: (t, rt) => { s.token = t; s.rt = rt; s.saved.push(t); },
+   saveFor: (was, t, rt) => { s.elsewhere.push([was, t, rt]); },
+   signOut: () => { s.signOuts++; s.token = null; s.rt = null; },
   };
   return { s, d, refresh: makeRefresher(d) };
 }
@@ -19,7 +19,9 @@ test('which 401s are an expired token', () => {
   assert.equal(shouldRefresh(401, true, true, undefined, '/business/campaigns'), false);         // retried once already
   assert.equal(shouldRefresh(401, true, false, 'step_up_required', '/business/billing'), false); // the step-up sheet answers it
   for (const p of ['/auth/login', '/auth/refresh', '/otp/verify', '/login']) assert.equal(shouldRefresh(401, true, false, undefined, p), false);
-  assert.equal(shouldRefresh(401, true, false, undefined, '/auth/logout-all'), true);            // "Sign out everywhere": else only this tab is signed out
+  assert.equal(shouldRefresh(401, true, false, undefined, '/auth/logout-all'), true);
+  assert.equal(shouldRefresh(401, true, false, undefined, '/auth/logout'), true);                // a normal sign-out ends the session on the server too
+            // "Sign out everywhere": else only this tab is signed out
   assert.equal(shouldRefresh(401, false, false, undefined, '/me'), false);
   assert.equal(shouldRefresh(403, true, false, undefined, '/me'), false);
 });
@@ -54,9 +56,9 @@ test('no stored refresh token: sign out as before, once', async () => {
 
 test('the server cannot be reached, or fails: still signed in, the refresh token kept (vibeloop5 L1)', async () => {
   for (const answer of [async () => { throw new Error('offline'); }, async () => ({ status: 503, data: null })]) {
-    const b = world(answer as () => Promise<{ status: number; data: unknown }>);
-    assert.deepEqual(await after401(b.d, b.refresh, 'old', false, undefined, '/me'), { offline: true });
-    assert.equal(b.s.signOuts, 0); assert.equal(b.s.token, 'old'); assert.equal(b.s.rt, 'rt-1');
+   const b = world(answer as () => Promise<{ status: number; data: unknown }>);
+   assert.deepEqual(await after401(b.d, b.refresh, 'old', false, undefined, '/me'), { offline: true });
+   assert.equal(b.s.signOuts, 0); assert.equal(b.s.token, 'old'); assert.equal(b.s.rt, 'rt-1');
   }
 });
 
