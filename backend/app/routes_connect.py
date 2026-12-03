@@ -63,6 +63,7 @@ class PolicyIn(BaseModel):
 @router.put("/admin/connect/plugs/{plug}")
 def put_policy(plug: str, b: PolicyIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     if plug not in C.all_plugs(db): raise HTTPException(404, "Unknown provider")
+    from .settings_guard import plug_key; plug_key(db, a, plug)
     before = C.policy(db, plug); after = {**before, **b.model_dump(exclude_none=True, exclude={"reason"})}
     if after["dailySpendCapPaise"] and after["monthlySpendCapPaise"] and after["dailySpendCapPaise"] > after["monthlySpendCapPaise"]:
         raise HTTPException(400, "Daily spend cap can't be above the monthly cap")
@@ -77,12 +78,14 @@ class RoutesIn(BaseModel):
 @router.put("/admin/connect/routes")
 def put_routes(b: RoutesIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     cur = C.routes(db)
+    from .settings_guard import plug_key
     for cap, r in b.routes.items():
         caps = C.capabilities(db)
         if cap not in caps: raise HTTPException(400, f"Unknown capability {cap}")
         p, f = r.get("primary"), r.get("fallback")
         if p not in caps[cap] or (f is not None and f not in caps[cap]): raise HTTPException(400, f"{cap}: choose from {caps[cap]}")
         if p == f: raise HTTPException(400, f"{cap}: fallback must differ from primary")
+        for x in {p, f, *(cur.get(cap) or {}).values()} if (cur.get(cap) or {}) != {"primary": p, "fallback": f} else (): plug_key(db, a, x or "")
         cur[cap] = {"primary": p, "fallback": f}
     _save(db, "routes", cur); audit(db, a.handle, "connect.routes", f"{b.routes} · {b.reason[:120]}"); db.commit()
     return overview(a, db)
@@ -91,10 +94,14 @@ class EmergencyIn(BaseModel): on: bool; reason: str = Field(min_length=5, max_le
 
 @router.post("/admin/connect/emergency")
 def emergency(b: EmergencyIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    from . import makerchecker as MC
+    if not b.on and (g := MC.stop_off(db, a, "connect.emergency", b.model_dump(), f"outside services run again: {b.reason}")): return g      # decision 50
     _save(db, "global", {"emergencyOff": b.on, "reason": b.reason, "by": a.handle, "at": M.now_ms()})
     audit(db, a.handle, "connect.emergency_" + ("on" if b.on else "off"), b.reason[:200]); db.commit()
     return overview(a, db)
 
+from . import makerchecker as _MC
+_MC.register("connect.emergency")(lambda db, p, ap: emergency(EmergencyIn(**p), ap, db))
 
 # ---------- EM-10-021 add / remove a provider ----------
 import re as _re
@@ -109,6 +116,7 @@ def add_provider(b: ProviderIn, a: M.User = Depends(WRITE), db: Session = Depend
     from .routes_integrations import SPEC
     from . import crypto_store as K
     from .kvutil import kv_lock
+    if b.name in ("global", "routes", "custom"): raise HTTPException(409, "That name is used by the settings themselves")      # "global" is the emergency stop
     if b.name in SPEC: raise HTTPException(409, "That's a built-in provider")
     row = kv_lock(db, C.NS, "custom", {"plugs": {}, "capabilities": {}})
     v = {"plugs": dict((row.value or {}).get("plugs") or {}), "capabilities": dict((row.value or {}).get("capabilities") or {})}

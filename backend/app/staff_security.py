@@ -278,6 +278,7 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
     from .perms import STAFF_ROLES
     t = db.get(M.User, uid)
     if not t or t.role not in STAFF_ROLES or t.role == "owner": raise HTTPException(404, "Staff member not found")
+    if t.role in ("super_admin", "security_admin") and u.role != "owner": raise HTTPException(403, "Only the owner limits the access of admins like you")
     if any(m not in ("hush", "glow") for m in b.modules): raise HTTPException(400, "modules: hush and/or glow")
     zones = sorted({z.strip().upper() for z in b.zones if z.strip()})
     if any(len(z) > 12 for z in zones): raise HTTPException(400, "Zone codes are short (e.g. TN, KA)")

@@ -57,6 +57,10 @@ def plug_key(db: Session, a: M.User, name: str) -> None:
     if (req := db.info.get("staff_request")) is None: refuse([name], "protected_key", "{} can't be changed here.")
     money_step_up(db, a, req)
 
+def need(db: Session, a: M.User, perm: str, what: str) -> None:
+    from .perms import user_perms
+    if a.role != "owner" and perm not in user_perms(db, a): raise HTTPException(403, f"{what} needs the permission {perm}")
+
 def money_key(db: Session, a: M.User, key: str) -> None:
     """A route about ONE feature that could let a money switch come on (a schedule, a lifted hold or mode, a rollout)."""
     if key.split(".")[-1] in money_switches(): _finance(db, a, [key])

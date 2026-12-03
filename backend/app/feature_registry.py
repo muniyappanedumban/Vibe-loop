@@ -429,8 +429,11 @@ def resume(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessio
 
 @router.post("/admin/features/rollouts/{key}/archive")
 def archive(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """Archive: the rollout stops narrowing; the key is whatever the layers say."""
-    return _transition(db, a, key, b, ("draft", "published", "paused"), lambda r, a, why: (r.update(state="archived"), r.pop("pending", None)), "archive")
+    """Archive: the rollout stops narrowing; the key is whatever the layers say. So it can reach everybody: the one who published a part doesn't do it alone."""
+    def fn(r, a, reason):
+        if r["state"] != "draft" and r.get("pct", 100) < 100 and r.get("publishedBy") == a.id and a.role != "owner": raise HTTPException(403, "A second staff member must archive this rollout: it would reach everybody")
+        r.update(state="archived"); r.pop("pending", None)
+    return _transition(db, a, key, b, ("draft", "published", "paused"), fn, "archive")
 
 @router.post("/admin/features/rollouts/{key}/restore")
 def restore(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -467,8 +470,13 @@ def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
     key = _key(key); reason = _reason(b); hs = holds(db)
     from .settings_guard import money_key; money_key(db, a, key)
     if key not in hs: raise HTTPException(404, "No hold on this feature")
+    from . import makerchecker as MC
+    if hs[key].get("kind") in ("safety", "legal") and (g := MC.stop_off(db, a, "feature.hold_release", {"key": key, "reason": reason}, f"end the {hs[key]['kind']} hold on {key}: {reason}")): return g
     before = hs.pop(key); _put(db, "featureHolds", hs); log_change(db, key, "hold", before, None, a, reason); audit(db, a.id, "feature.hold.release", f"{key} ({reason})"); db.commit()
     return {"ok": True}
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("feature.hold_release")(lambda db, p, ap: drop_hold(p["key"], {"reason": p["reason"]}, ap, db))
 
 
 # ---------------------------------------------------------------- V2 §0.5 modes (ON / OFF / READ_ONLY / MAINTENANCE)
@@ -587,6 +595,7 @@ def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), d
     i = b.get("index")
     if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
     e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
+    if e["kind"] == "hold" and now and a.role != "owner": raise HTTPException(403, "End or change the hold itself: that needs the owner or two people")
     bf = e["before"] or {}
     if e["kind"] == "hold" and e["before"]:   # the same rules as setting it now, not as they were then
         if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")

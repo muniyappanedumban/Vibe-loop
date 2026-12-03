@@ -168,7 +168,10 @@ def put_res(b: dict, module: Literal["glow", "hush"] = "glow", a: M.User = Depen
     words = b.get("words")
     if not isinstance(words, list) or len(words) > 5000: raise HTTPException(400, "words: a list (≤ 5000)")
     w = sorted({n3(str(x)) for x in words if 2 <= len(n3(str(x))) <= 40})
-    cur = dict(_kv(db, "restricted", {})); cur[module] = w
+    cur = dict(_kv(db, "restricted", {}))
+    if set(cur.get(module) or []) - set(w):
+        from .settings_guard import need; need(db, a, "moderation.write", "Taking words off the list")
+    cur[module] = w
     db.merge(M.KV(ns="search", key="restricted", value=cur)); audit(db, a.handle, "search.restricted", f"{module} {len(w)} words"); db.commit()
     return {"module": module, "words": w}
 
