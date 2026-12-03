@@ -92,9 +92,10 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
-    const own = d && typeof d === 'object' ? d as { code?: string; message?: string } : null;
+    const own = d && typeof d === 'object' ? d as { code?: string; message?: string; switches?: unknown } : null;
     if (res.status === 409 && own?.code === 'settings_changed') { dispatchEvent(new Event('vl-settings')); throw new ApiError(CHANGED, 409); }   // never sent again by itself
-    if (own?.code === 'money_switch' && own.message) throw new ApiError(own.message, res.status);
+    if (own?.switches && own.message)      // money_switch, staff_security, protects_people: which settings, and who may change them
+      throw new ApiError(own.message, res.status);
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path)) {
