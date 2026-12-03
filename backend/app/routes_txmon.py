@@ -76,20 +76,23 @@ def plans_csv(by: Literal["plan", "region", "renewal", "cancellation"], frm: int
               a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """R67 section 16: subscription money as a file, by plan or by state (one row per currency), or the list of renewals or cancellations. Times are India time."""
     from sqlalchemy import case
+    from .kvutil import kv_ms
     from .models_recon import Refund
     from .routes_subs import SubEvent
     if not frm < to <= frm + 366 * DAY: raise HTTPException(400, "Choose up to one year")
-    O, S = M.Order, M.Subscription; paid = [O.kind == "subscription", O.paid_at >= frm, O.paid_at < to, O.test_mode == testMode]; renewal = func.coalesce(O.note, "").like("renewal:%")
+    O, S = M.Order, M.Subscription; paid = [O.kind == "subscription", O.paid_at >= frm, O.paid_at < to, O.test_mode == testMode, ~func.coalesce(O.note, "").startswith("demo")]; renewal = func.coalesce(O.note, "").like("renewal:%")
     when = lambda ms: dt.datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d %H:%M")   # noqa: E731
     money = lambda n: f"{int(n or 0) / 100:.2f}"   # noqa: E731
     names = dict(db.execute(select(M.Plan.id, M.Plan.name)).all())
     if by in ("plan", "region"):
         back = select(Refund.order_id, func.sum(Refund.amount).label("amount")).where(Refund.status == "processed").group_by(Refund.order_id).subquery()
+        oid = M.KV.value["orderId"].as_string()      # what the bank took after a lost dispute; a refund of the same order is already left out of takenBack
+        bank = select(oid.label("order_id"), func.sum(func.coalesce(kv_ms("takenBack"), kv_ms("amount"), 0)).label("amount")).where(M.KV.ns == "disputes", M.KV.value["status"].as_string() == "lost").group_by(oid).subquery()
         key = O.ref_id if by == "plan" else func.upper(func.coalesce(M.User.state, ""))
-        q = select(key, O.currency, func.sum(case((renewal, 0), else_=1)), func.sum(case((renewal, 1), else_=0)), func.sum(O.amount), func.sum(func.coalesce(back.c.amount, 0)))
-        q = q.select_from(O).outerjoin(M.User, M.User.id == O.user_id).outerjoin(back, back.c.order_id == O.id).where(*paid).group_by(key, O.currency).order_by(key, O.currency)
-        head = [by if by == "plan" else "state", "currency", "first payments", "renewals", "paid", "refunded", "kept"]
-        rows = [[names.get(k, k) if by == "plan" else k or "not known", c, n, r, money(amt), money(b), money(amt - b)] for k, c, n, r, amt, b in db.execute(q)]
+        q = select(key, O.currency, func.sum(case((renewal, 0), else_=1)), func.sum(case((renewal, 1), else_=0)), func.sum(O.amount), func.sum(func.coalesce(back.c.amount, 0)), func.sum(func.coalesce(bank.c.amount, 0)))
+        q = q.select_from(O).outerjoin(M.User, M.User.id == O.user_id).outerjoin(back, back.c.order_id == O.id).outerjoin(bank, bank.c.order_id == O.id).where(*paid).group_by(key, O.currency).order_by(key, O.currency)
+        head = [by if by == "plan" else "state", "currency", "first payments", "renewals", "paid", "refunded", "lost disputes", "kept"]
+        rows = [[names.get(k, k) if by == "plan" else k or "not known", c, n, r, money(amt), money(b), money(x), money(amt - b - x)] for k, c, n, r, amt, b, x in db.execute(q)]
     elif by == "renewal":
         head = ["time", "person", "plan", "result", "currency", "amount", "order"]
         q = select(O.paid_at, O.user_id, O.ref_id, O.currency, O.amount, O.id).where(*paid, renewal).order_by(O.paid_at.desc()).limit(ROWS + 1)

@@ -40,16 +40,17 @@ def test_subscription_files(client, admin):
     with SessionLocal() as db:
         db.get(M.User, "u4").state = "TN"; db.get(M.User, "u5").state = None
         db.add(M.Plan(id="plan_f", name="=Gold", prices={"IN": 10000}))
-        for i, (u, note, test) in enumerate([("u4", "", False), ("u4", "renewal:sub_f", False), ("u5", "", False), ("u5", "", True)]):
+        for i, (u, note, test) in enumerate([("u4", "", False), ("u4", "renewal:sub_f", False), ("u5", "", False), ("u5", "", True), ("u5", "demo plan", False), ("u5", "", False)]):
             db.add(M.Order(id=f"ord_f{i}", user_id=u, kind="subscription", ref_id="plan_f", amount=10000, provider="razorpay", status="paid", note=note, test_mode=test, at=t, paid_at=t))
         db.flush(); db.add(Refund(order_id="ord_f0", amount=2500, status="processed", requested_by="x")); db.add(Refund(order_id="ord_f1", amount=9999, status="requested", requested_by="x"))
+        db.add(M.KV(ns="disputes", key="dsp_f", value={"id": "dsp_f", "orderId": "ord_f5", "status": "lost", "amount": 9000, "takenBack": 6000}))
         db.add(M.Subscription(id="sub_f", user_id="u4", plan_id="plan_f", renews_at=t, order_id="ord_f1"))
         for k in ("past_due", "cancel_scheduled", "renewal_due"): db.add(SubEvent(sub_id="sub_f", kind=k, detail="=1+1", at=t))
         db.commit()
     def get(by, more=""):
         r = client.get(f"/admin/money/plans.csv?by={by}{at}{more}", headers=admin); assert r.status_code == 200, r.text; return list(csv.DictReader(io.StringIO(r.text)))
-    gold = next(x for x in get("plan") if x["plan"] == "'=Gold"); assert (gold["first payments"], gold["renewals"], gold["paid"], gold["refunded"], gold["kept"]) == ("2", "1", "300.00", "25.00", "275.00")
-    places = {x["state"]: x["paid"] for x in get("region")}; assert places["TN"] == "200.00" and places["not known"] == "100.00"
+    gold = next(x for x in get("plan") if x["plan"] == "'=Gold"); assert (gold["first payments"], gold["renewals"], gold["paid"], gold["refunded"], gold["lost disputes"], gold["kept"]) == ("3", "1", "400.00", "25.00", "60.00", "315.00")
+    places = {x["state"]: x["paid"] for x in get("region")}; assert places["TN"] == "200.00" and places["not known"] == "200.00"
     assert sorted((x["result"], x["amount"]) for x in get("renewal")) == [("not paid", ""), ("paid", "100.00")]
     assert [(x["what"], x["note"]) for x in get("cancellation")] == [("cancelled, runs to the end", "'=1+1")]
     assert next(x for x in get("plan", "&testMode=true") if x["plan"] == "'=Gold")["paid"] == "100.00" and get("cancellation", "&testMode=true") == []

@@ -105,7 +105,9 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
         if refunded_sum(db, o.id) >= o.amount and o.status == "paid":   # a chargeback stays a chargeback
             o.status = "refunded"
             if o.kind == "subscription":
-                for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
+                for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")):
+                    from .routes_subs import event
+                    s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by)
         if o.kind == "service":
             from . import price_book as PB; PB.on_refunded(db, o, r, o.status == "refunded")
         from .routes_earn import on_membership_back; on_membership_back(db, o)
