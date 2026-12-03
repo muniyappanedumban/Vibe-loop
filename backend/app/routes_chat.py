@@ -386,6 +386,7 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
+    if c.group and kw.get("attachment"): from .routes_groups import need_media; need_media(db, c, u, kw["attachment"])
     urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
     held = kw.get("send_at")   # chat_due.hold(): waits, nobody else sees it; the rules are asked again at its time
     base = held or M.now_ms(); exp = kw.pop("expires_at", None)

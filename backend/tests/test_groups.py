@@ -48,3 +48,30 @@ def test_transfer_and_community_link_is_pointer_only(client, riya):
 def test_one_to_one_is_not_a_group(client, riya):
     c = client.post("/conv", headers=riya, json={"members": ["u1"]}).json()
     assert client.get(f"/conv/{c['id']}/group", headers=riya).status_code == 400
+
+
+def test_team_space_only_captains_share_photos_and_videos(client, riya, monkeypatch):
+    """R132 screen 55, features.teamSpaces (OFF)."""
+    from app import config, models as M
+    from app.cache import cache
+    from app.config_resolver import BASE
+    from app.db import SessionLocal
+    from app.routes_chat import add_message
+    from fastapi import HTTPException
+    import pytest
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    cid, (a, b) = group_conv(client, riya)
+    patch = lambda h, **k: client.patch(f"/conv/{cid}/group", headers=h, json=k)
+    assert patch(riya, onlyAdminsMedia=True).status_code == 403                       # OFF by default
+    monkeypatch.setitem(BASE["features"], "teamSpaces", True); cache.clear()
+    assert patch(hdr(client, a), onlyAdminsMedia=True).status_code == 403             # members don't set it
+    g = patch(riya, onlyAdminsMedia=True, allowDownload=False).json(); assert g["onlyAdminsMedia"] and g["allowDownload"] is False
+    assert patch(riya, purpose="x").json()["onlyAdminsMedia"]                         # another change keeps it
+    photo, voice = {"url": "/media/x.jpg", "kind": "image", "mime": "image/jpeg"}, {"url": "/media/x.m4a", "kind": "audio", "mime": "audio/mp4"}
+    def send(uid, att):
+        with SessionLocal() as db: add_message(db, db.get(M.Conv, cid), db.get(M.User, uid), "file", "", attachment=att); db.commit()
+    with pytest.raises(HTTPException): send(a, photo)
+    send(a, voice); send("usr_riya", photo)
+    assert client.put(f"/conv/{cid}/admins/{a}", headers=riya, json={"admin": True}).status_code == 200; send(a, photo)      # a captain now
+    with pytest.raises(HTTPException): send(b, {**photo, "kind": "file", "mime": "video/mp4"})                              # a video sent as a file
+    monkeypatch.setitem(BASE["features"], "teamSpaces", False); cache.clear(); send(b, photo)                               # off: as today

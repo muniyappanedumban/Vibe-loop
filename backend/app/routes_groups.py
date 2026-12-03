@@ -33,7 +33,8 @@ def settings(c: M.Conv) -> dict:
     admins = [a for a in (g.get("admins") or []) if a in c.members and a != owner]
     return {"owner": owner, "admins": admins, "photo": g.get("photo"), "photoBy": g.get("photoBy"), "purpose": g.get("purpose", ""),
             "onlyAdminsPost": bool(g.get("onlyAdminsPost")), "approval": bool(g.get("approval")), "townId": g.get("townId"),
-            "slowModeSec": int(g.get("slowModeSec") or 0), "rules": g.get("rules", "")}
+            "slowModeSec": int(g.get("slowModeSec") or 0), "rules": g.get("rules", ""),
+            "onlyAdminsMedia": bool(g.get("onlyAdminsMedia")), "allowDownload": g.get("allowDownload") is not False}
 
 
 def save(c: M.Conv, g: dict):
@@ -67,6 +68,15 @@ def can_post(c: M.Conv, uid: str) -> bool:
     return not (c.group and settings(c)["onlyAdminsPost"] and role(c, uid) not in ("owner", "admin"))
 
 
+def need_media(db: Session, c: M.Conv, u: M.User, att) -> None:
+    """Team space (R132 screen 55): "only captains can share" photos and videos. Asked by the one writer of messages (add_message), so also for a
+    forwarded one. In an end-to-end encrypted group the server can't see what a message holds: there the app keeps the rule."""
+    if not c.group or not isinstance(att, dict) or not settings(c)["onlyAdminsMedia"] or role(c, u.id) in ("owner", "admin"): return
+    if att.get("kind") not in ("image", "video") and not str(att.get("mime") or "").startswith(("image/", "video/")): return
+    from .realtime import feature
+    if feature(db, u, "teamSpaces"): raise HTTPException(403, "Only captains can share photos and videos in this team")
+
+
 SLOW = (0, 10, 30, 60, 300, 900)  # curated #063 slow mode choices (seconds)
 
 
@@ -82,7 +92,7 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
     g = settings(c); town = db.get(M.Town, g["townId"]) if g["townId"] else None
     return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "visibility": c.visibility, "category": c.category, "owner": g["owner"], "admins": g["admins"], "photo": g["photo"], "photoView": __import__("app.media_links", fromlist=["link"]).link(db, g["photo"], g["photoBy"]) if g["photoBy"] in c.members else g["photo"],
             "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"], "slowModeSec": g["slowModeSec"], "rules": g["rules"],
-            "slowWaitSec": slow_wait(db, c, u.id),
+            "slowWaitSec": slow_wait(db, c, u.id), "onlyAdminsMedia": g["onlyAdminsMedia"], "allowDownload": g["allowDownload"],
             "openReports": len([r for r in ((c.state or {}).get(G) or {}).get("reports") or [] if not r.get("done")]) if role(c, u.id) in ("owner", "admin") else 0,
             "roles": {i: role(c, i) for i in c.members},
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
@@ -106,6 +116,7 @@ class GroupPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=80); photo: str | None = Field(default=None, max_length=300)
     purpose: str | None = Field(default=None, max_length=300); onlyAdminsPost: bool | None = None; approval: bool | None = None
     slowModeSec: int | None = None
+    onlyAdminsMedia: bool | None = None; allowDownload: bool | None = None   # team space (features.teamSpaces, OFF). allowDownload: the app hides Save; it can't stop a screenshot
     rules: str | None = Field(default=None, max_length=1000)  # curated #064: house rules shown to newcomers
 
 @router.patch("/conv/{cid}/group")
@@ -113,6 +124,9 @@ def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: 
     c = group(db, cid, u); need_admin(c, u); d = b.model_dump(exclude_unset=True)
     from .media_links import plain
     if d.get("photo"): d["photo"] = plain(d["photo"])
+    if {"onlyAdminsMedia", "allowDownload"} & set(d):
+        from .realtime import feature
+        if not feature(db, u, "teamSpaces"): raise HTTPException(403, "Team spaces are switched off")
     if "slowModeSec" in d and d["slowModeSec"] not in SLOW: raise HTTPException(400, f"Slow mode must be one of {', '.join(map(str, SLOW))} seconds")
     if d.get("photo") and not (d["photo"].startswith("/media/") or d["photo"].startswith("https://")): raise HTTPException(400, "Photo must be an uploaded image")
     if d.get("photo", "").startswith("/media/"):
