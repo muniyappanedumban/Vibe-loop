@@ -500,7 +500,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
           </div>
           {est ? <div role="status">
-            {est.audience && bucketStep(est.audience) ? <div className="gauge" role="meter" aria-label="Audience size" aria-valuemin={1} aria-valuemax={BUCKETS.length} aria-valuenow={bucketStep(est.audience)!} aria-valuetext={est.audience.bucket}>
+            {est.audience && bucketStep(est.audience) ? <div key={bucketStep(est.audience)} className="gauge" role="meter" aria-label="Audience size" aria-valuemin={1} aria-valuemax={BUCKETS.length} aria-valuenow={bucketStep(est.audience)!} aria-valuetext={est.audience.bucket}>
               {BUCKETS.map((b, i) => <i key={b} className={i < bucketStep(est.audience!)! ? 'on' : ''} />)}</div> : null}
             <p className="small">{audienceText(est.audience) ?? (est.atLeast ? `Fewer than ${est.atLeast.replace(/^fewer than /, '')} accounts match: too few to show.` : est.estimate != null ? `At least ${num(est.estimate)} accounts match today.` : '')} <span className="muted">{est.note}</span></p></div> : null}
         </>}
