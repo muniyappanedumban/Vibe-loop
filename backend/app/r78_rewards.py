@@ -225,7 +225,7 @@ def delete_details(u: M.User = Depends(current_user), db: Session = Depends(get_
 
 
 @router.get("/admin/r78/details/{uid}")
-def staff_details(uid: str, reason: str, a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
+def staff_details(uid: str, reason: str, a: M.User = Depends(perm("users.write")), db: Session = Depends(get_db)):
     """Staff only, with a reason (reward delivery or internship contact); every read is audited, the private part is returned once."""
     if not 5 <= len(reason.strip()) <= 200: raise HTTPException(400, "Give a reason (5–200 characters)")
     v = _kv(db, "r78prof", uid)

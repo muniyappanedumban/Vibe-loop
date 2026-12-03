@@ -178,3 +178,20 @@ def test_a_new_handle_does_not_make_a_second_reviewer(client):
         x = MediaAsset(type="sound", title="t", rights_holder="h", source="x", license_name="l", status="PENDING_REVIEW"); db.add(x); db.flush()
         db.add(AssetRightsEvent(asset_id=x.id, action="create", by="@before", detail={})); db.add(M.HandleChange(user_id="u5", old="@before", new="@after")); db.commit(); i = x.id
     r = client.post(f"/admin/rights/assets/{i}/approve", headers=h, json={}); assert r.status_code == 403 and "Another" in r.text
+
+
+def test_settings_staff_read_settings_only(client, admin):
+    with SessionLocal() as db: db.merge(M.KV(ns="duress", key="usr_riya", value={"hash": "secret-hash"})); db.commit()
+    h = login(client, _set("u5", role="config_manager"))
+    for who in (h, admin): r = client.get("/admin/kv/duress", headers=who); assert r.status_code == 403 and "secret-hash" not in r.text
+    for ns in ("kill", "settings", "emoji", "feature"): assert client.get(f"/admin/kv/{ns}", headers=h).status_code == 200      # what the admin pages read
+
+
+def test_private_pages_need_more_than_reading_and_are_logged(client):
+    pages = ["/admin/addons/b9/confessions", "/admin/addons/b3/ask", "/admin/addons/b15/cards", "/admin/cheers/reports", "/admin/guardian-consent", "/admin/speakup", "/admin/child-safety/cases", "/admin/users/usr_riya/nominee"]
+    h = login(client, _set("u5", role="read_only"))
+    for p in pages: assert client.get(p, headers=h).status_code == 403, p
+    assert client.get("/admin/payouts", headers=h).status_code == 403 and client.get("/admin/reports", headers=h).status_code == 200
+    h = login(client, _set("u5", role="super_admin"))
+    for p in pages: assert client.get(p, headers=h).status_code == 200, p
+    with SessionLocal() as db: assert {a.detail for a in db.query(M.Audit).filter(M.Audit.action == "staff.private_read")} >= set(pages)
