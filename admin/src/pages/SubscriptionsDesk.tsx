@@ -1,7 +1,7 @@
 /* R132 screen 40: subscriptions, over the existing routes_subs.py. Cancelling needs a reason the person sees. No totals: the server has no count route. */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api } from '../api';
+import { api, downloadCsv } from '../api';
 import { SealPrices } from './SealPrices';
 
 type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
@@ -9,6 +9,20 @@ type Rules = { graceDays: number; renewalNoticeDays: number; allowPlanChange: bo
 const STATUS: [string, string][] = [['active', 'Active'], ['past_due', 'Payment late'], ['cancelled', 'Cancelled'], ['expired', 'Ended']];
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 const PAGE = 100;
+
+const FILES = [['plan', 'By plan'], ['region', 'By state'], ['renewal', 'Renewals'], ['cancellation', 'Cancellations']] as const;
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+/** Days are India days; the last one is included. */
+const ms = (d: string) => Date.parse(`${d}T00:00:00+05:30`);
+function Files() {
+  const { Card } = KIT; const [from, setFrom] = useState(() => `${today().slice(0, 8)}01`); const [to, setTo] = useState(today); const [test, setTest] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const get = async (by: string) => { setBusy(true); setMsg(''); try { await downloadCsv(`/admin/money/plans.csv?by=${by}&from=${ms(from)}&to=${ms(to) + 86_400_000}&testMode=${test}`, `subscriptions-${by}-${from}-${to}.csv`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const ok = !!from && !!to && from <= to;
+  return <Card title="Files"><div className="row"><label className="small">From <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label><label className="small">To <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
+    <label className="small"><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Test payments instead</label></div>
+    <div className="row mt">{FILES.map(([k, l]) => <button key={k} className="btn sm ghost" disabled={busy || !ok} onClick={() => get(k)}>{l}</button>)}</div>
+    {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}
 
 export function SubscriptionsDesk() {
   const { Card, Pill, Toggle } = KIT;
@@ -39,6 +53,7 @@ export function SubscriptionsDesk() {
       <div className="frow"><div className="grow">People can change plan</div><Toggle label="People can change plan" on={r.allowPlanChange} disabled={busy} onClick={() => put({ allowPlanChange: !r.allowPlanChange })} /></div>
     </> : <p className="muted small">Not available.</p>}</Card>
     <SealPrices />
+    <Files />
     <Card title="Subscriptions">
       <select aria-label="Status" value={status} onChange={e => { setFrom(0); setStatus(e.target.value); }}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Person</th><th>Plan</th><th>Renews or ends</th><th>Notes</th><th /></tr></thead><tbody>

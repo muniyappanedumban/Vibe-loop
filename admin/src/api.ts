@@ -191,7 +191,7 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void)
 /** Download an authenticated CSV (token in the header, never in the URL). */
 export async function downloadCsv(path: string, filename: string) {
   const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}` }, cache: 'no-store' });
-  if (!res.ok) throw new ApiError(`Export failed (${res.status})`, res.status);
+  if (!res.ok) { const d = (await res.json().catch(() => null))?.detail; throw new ApiError(typeof d === 'string' ? d : `Export failed (${res.status})`, res.status); }
   const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
