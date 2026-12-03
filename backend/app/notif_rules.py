@@ -92,14 +92,21 @@ def quiet_due(db: Session) -> int:
         push.queue(u.id, "digest", f"{len(titles)} notifications during quiet hours", body, {"route": "Notifications", "kind": "quiet"}); n += 1
     db.commit(); return n
 
+def bundle_ready(d: dict, waiting: int, waited_ms: int) -> bool:
+    """Audit E/036: the bundle goes out after its time, or earlier once enough updates wait (atCount, 0 = by time only)."""
+    n = d.get("atCount"); n = n if isinstance(n, int) else 0
+    return waited_ms >= int(d.get("everyMin", 60)) * 60_000 or (n > 0 and waiting >= n)
+
 def digest_due(db: Session) -> int:
     from . import push
+    from .realtime import feature
     t = int(time.time() * 1000); n = 0
     for r in db.scalars(select(M.KV).where(M.KV.ns == "notif_digest")).all():
         u = db.get(M.User, r.key); v = r.value or {}
         if not u or not v.get("items"): continue
-        every = int(digest_of(db, u).get("everyMin", 60)) * 60000
-        if t - int(v.get("since", t)) < every: continue
+        d = digest_of(db, u)
+        if d.get("atCount") and not feature(db, u, "pushBundles"): d = {**d, "atCount": 0}      # switched off since: by time only
+        if not bundle_ready(d, len(v["items"]), t - int(v.get("since", t))): continue
         from .routes_wellbeing import quiet_now
         if quiet_now(db, u): continue      # it goes out after the quiet time, nothing is lost
         items = v["items"]; body = "; ".join(items[:3]) + (f" and {len(items) - 3} more" if len(items) > 3 else "")
@@ -149,7 +156,12 @@ def put_rules(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessio
         need(db, "digest", 2); d = b["digest"] or {}
         every = d.get("everyMin", r["digest"].get("everyMin", 60))
         if every not in (30, 60, 180, 360, 720, 1440): raise HTTPException(400, "everyMin 30|60|180|360|720|1440")
-        r["digest"] = {"on": bool(d.get("on", r["digest"].get("on"))), "everyMin": every}
+        at = d.get("atCount", r["digest"].get("atCount", 0))
+        if type(at) is not int or at not in (0, 5, 10, 20): raise HTTPException(400, "atCount 0|5|10|20")
+        if at and "atCount" in d:
+            from .realtime import feature
+            if not feature(db, u, "pushBundles"): raise HTTPException(403, "Not enabled")
+        r["digest"] = {"on": bool(d.get("on", r["digest"].get("on"))), "everyMin": every, **({"atCount": at} if at else {})}
     u.settings = {**(u.settings or {}), "notifRules": r}; db.commit(); return r
 
 @router.post("/me/notif-rules/item")

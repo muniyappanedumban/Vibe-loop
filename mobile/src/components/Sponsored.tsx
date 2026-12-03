@@ -10,6 +10,7 @@ import { adAreaQuery } from '../lib/adArea';
 // and never inside a conversation, call, Vault, payment, security or support screen: those screens never render this.
 // Glow places still render nothing while Hush is open, and Hush places render nothing in Glow.
 import { sendReport, reportWords, ReportState } from '../lib/report';
+import { useFocus } from '../lib/focusView';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -112,7 +113,8 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 
 /** Feed / Explore card. Renders nothing without an ad (or in Hush). */
 export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
-  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone ? null : ad0; const ev = useAdEvents(ad); const menu = useState<'menu' | 'why' | null>(null);
+  const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
+  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const menu = useState<'menu' | 'why' | null>(null);
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
   const snd = cr?.media?.find(m => m.kind === 'audio'); const cover = cr?.media?.find(m => m.kind === 'image');

@@ -48,9 +48,13 @@ class QuietIn(BaseModel):
     on: bool | None = None; from_: int | None = Field(default=None, alias="from", ge=0, le=23); to: int | None = Field(default=None, ge=0, le=23)
     tzOffsetMin: int | None = Field(default=None, ge=-720, le=840)
     weekend: "WeekendIn | None" = None  # curated #039: Saturday/Sunday nights can differ
+    days: dict[Literal["0", "1", "2", "3", "4", "5", "6"], "NightIn | None"] | None = None  # audit E/039: one night's own times (0 = Monday); null = as usual again
     model_config = {"populate_by_name": True}
 class WeekendIn(BaseModel):
     on: bool = False; from_: int = Field(default=23, alias="from", ge=0, le=23); to: int = Field(default=9, ge=0, le=23)
+    model_config = {"populate_by_name": True}
+class NightIn(BaseModel):
+    off: bool = False; from_: int = Field(default=22, alias="from", ge=0, le=23); to: int = Field(default=7, ge=0, le=23)
     model_config = {"populate_by_name": True}
 QuietIn.model_rebuild()
 class HushPatch(BaseModel):
@@ -71,11 +75,21 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     if d.get("blockScreenshots"):
         from .screen_protect import offered
         if not offered(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't offered right now")
+    nights = b.quietHours.days if b.quietHours else None
+    if nights and any(nights.values()):      # taking one's own times back always works
+        from .realtime import feature
+        if not feature(db, u, "quietDays"): raise HTTPException(403, "Not enabled")
     from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {})
     if "quietHours" in d:
         q = {k: v for k, v in (d.pop("quietHours") or {}).items() if v is not None}
         if isinstance(q.get("weekend"), dict): q["weekend"] = {"on": bool(q["weekend"].get("on")), "from": q["weekend"].get("from_", q["weekend"].get("from", 23)), "to": q["weekend"].get("to", 9)}
+        if nights is not None:
+            was = (s.get("quietHours") or {}).get("days"); now = dict(was) if isinstance(was, dict) else {}
+            for k, v in nights.items():
+                if v is None: now.pop(k, None)
+                else: now[k] = {"off": True} if v.off else {"from": v.from_, "to": v.to}
+            q["days"] = now
         s["quietHours"] = {**QUIET_DEFAULT, **(s.get("quietHours") or {}), **q}
     cur = dict(s.get("hush") or {})
     for k, v in d.items():
