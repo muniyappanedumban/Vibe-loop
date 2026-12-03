@@ -82,7 +82,8 @@ META["silentMessages"] = ("core", "vibeloop2", "normal", [])
 META["membersPosts"] = ("core", "vibeloop2", "normal", [])
 META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone blind-index lookups (pii.py); OFF until the backfill is verified
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks")})   # R132/R114 web, OFF
-META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.audienceReport", "adworks.abTests", "adworks.teamRoles")})
+META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
+META.update({k: ("glow", "vibeloop3", "normal", ["adsManager", "adNumbersFloor"]) for k in ("adworks.audienceReport", "adworks.abTests")})      # exact reach can give away a small group (vibeloop8)
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
 META["leadFormWords"] = ("core", "vibeloop3", "normal", ["leadForms"])   # R114 port

@@ -224,7 +224,7 @@ function DailyTrend({ cs }: { cs: Campaign[] }) {
   if (!read.length) return null;
   const lists = q.data ?? [], failed = lists.filter(x => x == null).length;
   const days = inRange(sumByDay(lists.filter((x): x is Day[] => x != null)), range, Date.now()), t = totals(days);
-  const partial = lists.some((l, i) => l != null && l.reduce((s, d) => s + d.spend, 0) < (read[i]?.spent ?? 0) || (l != null && read[i]?.impressions === null));      // the server leaves out days with too few viewers
+  const partial = read.some((c, i) => lists[i] != null && c.impressions === null);      // only what the server hides: fixed-price and per-result charges never appear in the days (vibeloop8)
   return (<>
     <h2>Daily delivery</h2>
     <div className="tabs" role="tablist" aria-label="Date range">{RANGES.map(([k, label]) => <button key={k} type="button" role="tab" id={`rng-${k}`} aria-selected={range === k} aria-controls="rng-panel" className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{label}</button>)}</div>
@@ -597,7 +597,7 @@ export function CampaignDetail({ id }: { id: string }) {
           {/* R114 port (owner 28 Nov): the same daily rows as Excel, and as a printable page for "Save as PDF" */}
           <button className="btn" onClick={() => saveBlob(toXlsx(dailyRows(c.byDay).map(r => ({ ...r, spend_inr: Number(r.spend_inr) })), 'Daily'), `campaign-${c.id}-daily.xlsx`)}>Excel</button>
           <button className="btn" onClick={() => printPdf(`Campaign report: ${c.name}`, dailyRows(c.byDay), 'By day (IST)')}>PDF</button>
-        </>) : c.spent > 0 || (c.impressions === null && mayHaveRun(c)) ? <Empty title="No days to show">Days with too few viewers aren’t shown. What you spent is above.</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
+        </>) : c.impressions === null && mayHaveRun(c) ? <Empty title="No days to show">Days with too few viewers aren’t shown. What you spent is above.</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         <p className="muted small">{c.metricsNote}</p>
         <Creatives campaign={c} />
         <Versions id={c.id} />
