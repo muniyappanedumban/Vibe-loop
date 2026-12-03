@@ -50,4 +50,5 @@ def spellings(q: str) -> list[str]:
 
 def more(db: Session, u: M.User, q: str, blocked: list[str]) -> list[str]:
     from .realtime import feature
-    return [x for x in spellings(q) if not any(r and r in x for r in blocked)] if feature(db, u, "indicSearch") is True else []
+    if feature(db, u, "indicSearch") is not True: return []
+    out = spellings(q); return [] if any(r in x for r in blocked for x in out) else out      # one blocked spelling: none of them
