@@ -81,11 +81,19 @@ def _media_secs(db: Session, posts: list[M.Post], photo_sec: int) -> dict[str, f
     return {p.id: float(durs.get(ids.get(p.id, ""), 0) or 0) or (30.0 if p.id in ids else photo_sec) for p in posts}
 
 
+def mood_names(db: Session) -> list[dict]:
+    """The moods staff left on, in their order. /app-config sends them too: people give a Drop one of these (AD7), whether or not mood discovery is on."""
+    from .cache import cache
+    return cache.get_or_set("glow:moods", 30, lambda: _mood_names(db))      # every app asks for /app-config
+
+def _mood_names(db: Session) -> list[dict]:
+    ms = sorted((m for m in settings(db)["mood"]["moods"] if m.get("on", True)), key=lambda m: -int(m.get("weight", 0)))
+    return [{k: m.get(k) for k in ("key", "label", "emoji", "category")} for m in ms]
+
 @router.get("/discovery/moods")
 def moods(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(feature(db, u, "moodDiscovery"))
-    ms = sorted((m for m in settings(db)["mood"]["moods"] if m.get("on", True)), key=lambda m: -int(m.get("weight", 0)))
-    return [{k: m.get(k) for k in ("key", "label", "emoji", "category")} for m in ms]
+    return mood_names(db)
 
 @router.get("/discovery/mood")
 def mood_list(key: str = Query(..., min_length=1, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -316,4 +324,5 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         if not isinstance(sc, list) or any(s not in SCOPES for s in sc): raise HTTPException(400, f"scopes: {', '.join(SCOPES)}")
         cur["reset"] = {"scopes": sc}
     db.merge(M.KV(ns="glow", key="discovery", value=cur)); audit(db, a.handle, "glow.discovery", str(cur)[:300]); db.commit()
+    from .cache import cache; cache.delete("glow:moods")
     return cur

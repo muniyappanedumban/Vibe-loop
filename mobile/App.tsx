@@ -86,7 +86,8 @@ import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
 import { CallScreen, CallLog, LiveCamera, SnapView, FollowRequests, needs, startParity } from './src/chat/screens/Parity';
 import { GroupCall, startGroupCalls } from './src/chat/screens/GroupCall';
-import { Friends, MyCode, Vibes, StatusCompose, StatusView, Towns, CreateTown, TownRoom } from './src/chat/screens/People';
+import { Friends, MyCode, Vibes, StatusCompose, Towns, CreateTown, TownRoom } from './src/chat/screens/People';
+import { StatusView, MoodSettings } from './src/chat/screens/Mood';
 import { Channels, Channel } from './src/chat/screens/Channels';
 import { Stash, BackstagePass, Props, CashFlow } from './src/screens/Money2';
 import { Payments, PaymentResult } from './src/screens/Payments';
@@ -98,6 +99,7 @@ import { EditProfile } from './src/screens/EditProfile';
 import { Comments, LoveTrail, SaveStack, MoodDrop } from './src/screens/Micro';
 import { ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ProductView } from './src/screens/Hub';
 import './src/lib/outbox';
+import { leftAt, reopenLast } from './src/lib/resumeScreen';
 import { ChatMe, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts } from './src/chat/screens/Me';
 import * as Hush from './src/chat/screens/HushSettings';
 import { HushVault } from './src/chat/vault';
@@ -114,7 +116,7 @@ const SocialTab = createBottomTabNavigator();
 const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
-const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+const trackRoute = () => { const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
 setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
@@ -133,7 +135,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
   CreatorHub, OneTap, WorthIt, WorthItCompare, WorthItEdit, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', FollowRequests),
-  HushCatchUp, ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
+  HushCatchUp, ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView, MoodSettings, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
 };
 /** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
 function LaunchLogo() {
@@ -231,7 +233,7 @@ export default function App() {
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     const go = (route: string, params?: any) => { try { (navRef as any).navigate(route, params); } catch {} };
-    Linking.getInitialURL().then(u => openIncoming(u, go)).catch(() => {});
+    Linking.getInitialURL().catch(() => null).then(u => { void reopenLast(() => !u && !target && initial === root && navRef.getRootState()?.routes.length === 1, go); openIncoming(u, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });

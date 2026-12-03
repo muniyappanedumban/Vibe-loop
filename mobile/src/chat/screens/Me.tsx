@@ -125,10 +125,9 @@ export function ChatSecurity({ navigation }: any) {
         </View></View>
       </CCard>
       <CCard style={{ marginTop: S.md }}>
-        <CRow icon="key" title={$t("app.chat.screens.Me.login_method", "Login method")} sub={$t("app.chat.screens.Me.one_time_code_to_your_email_no_phone_num", "One-time code to your email · no phone number, no password")} />
-        <CRow icon="lock" title={$t("app.chat.screens.Me.codes", "Codes")} sub="6 digits · 5 min expiry · locked after 5 wrong tries · rate limited" />
-        <CRow icon="user" title={$t("app.chat.screens.Me.passkeys", "Passkeys")} sub={$t("app.chat.screens.Me.not_ready_yet_planned_for_passwordless_d", "Not ready yet — planned for passwordless device sign-in")} />
-        <CRow icon="phone" title={$t("app.chat.screens.Me.this_device", "This device")} sub={$t("app.chat.screens.Me.session_token_kept_in_the_device_s_secur", "Session token kept in the device's secure storage")} />
+        <CRow icon="key" title={$t("app.chat.screens.Me.login_method", "Login method")} sub={$t("app.chat.screens.Me.one_time_code", "One-time code")} />
+        <CRow icon="lock" title={$t("app.chat.screens.Me.codes", "Codes")} sub="6 digits · work for 5 minutes · locked after 5 wrong tries" />
+        <CRow icon="phone" title={$t("app.chat.screens.Me.this_device", "This device")} sub={$t("app.chat.screens.Me.your_sign_in_is_kept_in_this_phone_s_sec", "Your sign-in is kept in this phone's secure storage")} />
       </CCard>
       <CBtn kind="coral" icon="close" title={$t("app.chat.screens.Me.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: S.lg }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />
     </CScreen>{toast}</View>
@@ -203,7 +202,7 @@ export function Accounts({ navigation }: any) {
           <CRow title={a.name} sub={a.handle} right={a.id === sess.activeId ? <ChatIcon name="check" size={22} color={CC.teal} /> : <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); loadConfig(); navigation.reset({ index: 0, routes: [{ name: sess.module === 'chat' ? 'ChatMain' : 'Main' }] }); }).catch(e => show(e.message, true))} />} />
           {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => forgetAccount(a.id).then(() => forgetSealed(a.id)).then(() => show('Removed'))} /> : null}
         </CCard>))}
-      {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts_offline_demo_mode_", "No signed-in accounts. Offline demo mode is active.")}</Text> : null}
+      {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts", "No signed-in accounts.")}</Text> : null}
       <CBtn icon="plus" title={sess.accounts.length >= maxAcc ? 'Limit reached — remove one to add' : 'Add account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} style={{ marginTop: S.sm }} />
       <Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.Me.each_account_signs_in_with_its_own_id_an", "Each account signs in with its own @ID and one-time code. Up to 5 accounts can share one email.")}</Text>
     </CScreen>{toast}</View>

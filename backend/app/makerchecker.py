@@ -91,7 +91,7 @@ def req_json(r: ApprovalRequest) -> dict:
 
 
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
-LOOK = {"earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
+LOOK = {"store_access": "Store: can the buyer still open the item? Then nothing was taken back.", "earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
         "payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
         "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
         "refund.fail_unclear": "Refund Desk: is this refund failed? If not, what does the gateway list for it?", "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
@@ -99,10 +99,11 @@ LOOK = {"earn.tierLimits": "Creator earning: are the membership price limits the
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
         "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "kill.off": "Kill switches: is it off?", "reach.resume": "Vibe Reach: is it running again?", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings.",
         "ads.policy": "Ads Pricing: is 'Ads Manager uses the price book' ON?", "kill.switch": "Kill switches: is the fee switch running again?",
-        "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?",
+        "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?", "ads.refund": "Ads page: is the refund in the campaign's wallet history? Its key makes a second one impossible.", "coupons.add": "Coupon codes: is the code there?",
         "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
         "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
+        "adreview.settings": "Ads Desk: is the two-approval limit the one asked for?",
         "trust.retention": "Trust rules: are the keep times the ones asked for?"}
 STUCK_MS = 5 * 60_000
 

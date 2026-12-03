@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { PhoneField, storedPhone } from '../../components/PhoneField';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 8 (Hush): Emergency Card · Remind Them · Meeting Notes · Memory Jar · Kindness Streak · Quiet Reply.
@@ -19,6 +20,7 @@ type Friend = { id: string; name: string; handle: string };
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -237,6 +239,7 @@ export function QuietReply() {
   const { toast, show } = useToast();
   const [w, setW] = useState<{ v: Away | null } | null>(null); const [err, setErr] = useState<string | null>(null);
   const reload = useCallback(() => { setErr(null); call<Away | null>('GET', '/addons/b8/away').then(v => setW({ v })).catch(e => setErr(e.message)); }, []);
+  usePulled(reload);
   useFocusEffect(reload);
   const [f, setF] = useState<{ text: string; start: string; end: string } | null>(null); const [busy, setBusy] = useState(false);
   const d = w?.v ?? null;

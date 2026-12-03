@@ -35,16 +35,18 @@ function Dial({ left, right, value, onChange }: { left: string; right: string; v
   );
 }
 export function FeedDial({ onChanged }: { onChanged: () => void }) {
+  const [err, setErr] = useState(''); const saved = React.useRef<any>(null);   // what the server has: a refused change goes back to it
   const on = useFeature('feedDial'); const [open, setOpen] = useState(false); const [d, setD] = useState<{ friends: number; hype: number; boosts?: boolean } | null>(null);
-  useEffect(() => { if (on && open && !d && online()) call<any>('GET', '/me/feed-dial').then(setD).catch(() => {}); }, [open]);
+  useEffect(() => { if (on && open && !d && online()) call<any>('GET', '/me/feed-dial').then(r => { saved.current = r; setD(r); }).catch(() => {}); }, [open]);
   if (!on || !online()) return null;
-  const save = (next: { friends: number; hype: number; boosts?: boolean }) => { setD(next); call('PUT', '/me/feed-dial', next).then(onChanged).catch(() => {}); };
+  const save = (next: { friends: number; hype: number; boosts?: boolean }) => { setD(next); setErr(''); call('PUT', '/me/feed-dial', next).then(() => { saved.current = next; onChanged(); }).catch(e => { setD(x => (x === next ? saved.current : x)); setErr(e?.message ?? 'Not saved. Please try again.'); }); };
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
         <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.Signature.streamdial", "Streamdial")}</Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>· you own your algorithm</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
+        {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
         <Dial left="Discover" right="Friends" value={d.friends} onChange={v => save({ ...d, friends: v })} />
         <Dial left="Calm" right="Hype" value={d.hype} onChange={v => save({ ...d, hype: v })} />
         <Pressable onPress={() => save({ ...d, boosts: d.boosts === false })} accessibilityRole="switch" accessibilityState={{ checked: d.boosts !== false }} aria-checked={d.boosts !== false} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>

@@ -8,3 +8,10 @@ export function slMove(s: SL, roll: number): SL {
   const pos = [...s.pos]; pos[s.turn] = to;
   return { pos, winner: to === 100 ? s.turn : null, turn: to === 100 || roll === 6 ? s.turn : (s.turn + 1) % s.pos.length, last: { roll, from, to } };
 }
+
+// ---- played between phones: the server's state (backend game_rules/mokshapatam.py), which has the same board
+export type SLServer = { players: string[]; pos: Record<string, number>; turn: string | null; log_n?: number; log?: { by: string; roll: number; from: number; to: number }[]; result?: { winner?: string | null } | null };
+export function slFrom(v: SLServer): SL {
+  const l = v.log?.[v.log.length - 1], w = v.result?.winner;
+  return { pos: v.players.map(p => v.pos[p] ?? 0), turn: Math.max(0, v.players.indexOf(v.turn ?? w ?? '')), winner: w ? v.players.indexOf(w) : null, ...(l ? { last: { roll: l.roll, from: l.from, to: l.to } } : {}) };
+}

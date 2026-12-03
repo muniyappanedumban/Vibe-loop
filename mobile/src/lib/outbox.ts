@@ -21,7 +21,7 @@ const patch = (id: string, p: Partial<OutItem>) => set(s => ({ items: s.items.ma
 
 /** `owner`: whose item it is, when that was known earlier than now (a send that failed after an account switch is still its author's). */
 export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>, owner?: string | null) {
-  const account = owner ?? useSession.getState().activeId ?? 'demo';
+  const account = owner ?? useSession.getState().activeId ?? 'none';
   set(s => ({ items: [...s.items.filter(x => x.id !== it.id), { ...it, account, status: 'queued', at: Date.now() }] }));
   flush();
 }

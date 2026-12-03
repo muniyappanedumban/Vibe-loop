@@ -1,6 +1,7 @@
 // R123/R132 (approved screens R126 5-14): my seals, my checks, my documents; add a document; ask for a check. Contract: .coord/R123_DESIGN_vibeloop8.md §12.
 // Strict OFF: features.trust === true (documents also trustVault, seals also realmark). Optional for everyone; paying never buys a seal.
 import React, { useEffect, useRef, useState } from 'react';
+import { usePulled } from '../lib/usePulled';
 import { Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { C, S, T } from '../theme/tokens';
@@ -22,6 +23,7 @@ export function MyTrust({ navigation }: any) {
   const load = () => { if (!vault && !seals) return; if (!online()) { setErr('Connect to the internet to see this.'); return; } const n = ++asked.current; setErr(null);
     Promise.all([vault ? call<Doc[]>('GET', '/me/trust/docs') : [], vault ? call<Check[]>('GET', '/me/trust/checks') : [], seals ? call<MySeal[]>('GET', '/me/trust/seals') : []])
       .then(([docs, checks, mine]) => { if (n === asked.current) setD({ docs, checks, seals: mine }); }).catch(e => { if (n === asked.current) setErr(e.message); }); };
+  usePulled(load);
   useEffect(() => { setD(null); load(); const off = navigation?.addListener?.('focus', load); return () => { asked.current++; off?.(); }; }, [vault, seals, account]);
   if (!vault && !seals) return <Off title="Trust & seals" />;
   const act = async (f: () => Promise<any>, ok: string) => { if (busy) return; setBusy(true); try { await f(); show(ok); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); setSure(null); } };

@@ -362,7 +362,7 @@ def test_a_send_waits_for_an_erasure_before_it_takes_the_share(client):
         t.join(20)
     finally:
         if t: t.join(20)
-    assert not t.is_alive() and isinstance(out[0], dict), out
+    assert not t.is_alive() and out == [403], out      # it waited, then saw that the other person is gone (routes_chat.one_to_one_ok)
     assert send(S, theirs, who=F) == 401
 
 def test_an_erasure_waits_for_a_send_before_it_touches_anything(client):

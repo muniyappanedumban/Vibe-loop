@@ -1,6 +1,7 @@
 // #74 Ad preferences (GET/PUT /me/ad-preferences). Under-18s can't turn personalised ads on: the toggle is disabled and
 // the server's explanation is shown. Hush never shows ads — said plainly here.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState, useRef } from 'react';
 import { saver } from '../lib/saver';
 import { View, Text } from 'react-native';
@@ -13,6 +14,7 @@ type Prefs = { personalized: boolean; canPersonalize: boolean; explain: string }
 export function AdPreferences() {
   const [p, setP] = useState<Prefs | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { if (!online()) { setErr('Sign in to manage ad preferences.'); return; } setErr(null); call<Prefs>('GET', '/me/ad-preferences').then(setP).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   const keep = useRef(saver<Prefs>({ set: setP, load: () => call('GET', '/me/ad-preferences'), fail: e => show(e.message, 'err') })).current;
   const set = (v: boolean) => { if (p?.canPersonalize) keep(() => call<Prefs>('PUT', '/me/ad-preferences', { personalized: v })); };

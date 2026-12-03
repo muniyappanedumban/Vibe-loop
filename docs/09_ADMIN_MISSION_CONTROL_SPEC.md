@@ -31,7 +31,7 @@ IMPLEMENTED_NOT_VERIFIED unless stated; no page was exercised for this doc.
 | moderation | Mod Queue | moderation.read |
 | payouts | Cashouts | finance.read |
 | health | Vitals | ops.read |
-| costs | Burn Rate | finance.read |
+| costs | What VibeLoop costs | finance.read |
 | flags | Switchboard | config.read |
 | audit | Paper Trail | audit.read |
 | privacy | Privacy Desk | privacy.read |

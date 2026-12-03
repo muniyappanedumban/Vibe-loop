@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 7 (Hush): Chore Rotation · Watch Queue · Secret Santa · Lend Log · Habit Buddies · Trip Planner.
 // Every screen talks to /addons/b7/* — the server enforces membership, turns and the admin switches (addons.hush.*).
@@ -18,6 +19,7 @@ type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }

@@ -46,8 +46,9 @@ def pin_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depen
 # ---------- Mood viewers + reactions ----------
 def _visible_status(db: Session, sid: str, u: M.User) -> M.Status:
     from .routes_chat import status_visible, mood_ttl
+    from .moments import mood_life_ms
     s = db.get(M.Status, sid)
-    if not s or s.at <= M.now_ms() - mood_ttl(db, u) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
+    if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
     return s
 
 class ViewIn(BaseModel): moji: int | None = Field(default=None, ge=1, le=1000)
@@ -57,6 +58,9 @@ def view_status(sid: str, b: ViewIn | None = None, u: M.User = Depends(current_u
     """Record that I saw this Mood; with `moji`, also react (sending it again with another moji replaces the reaction)."""
     s = _visible_status(db, sid, u)
     if s.user_id == u.id: return {"ok": True}
+    from . import moods
+    if b and b.moji is not None: moods.need(db, s, u, "react")
+    elif not moods.seen_ok(u): return {"ok": True}      # they don't tell others what they viewed
     v = db.get(M.StatusView, (s.id, u.id))
     if not v: v = M.StatusView(status_id=s.id, viewer_id=u.id, at=M.now_ms()); db.add(v)
     if b and b.moji is not None:
@@ -69,9 +73,12 @@ def view_status(sid: str, b: ViewIn | None = None, u: M.User = Depends(current_u
 def status_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = db.get(M.Status, sid)
     if not s or s.user_id != u.id: raise HTTPException(404, "Vibe not found")
+    from . import moods
     rows = db.scalars(select(M.StatusView).where(M.StatusView.status_id == s.id).order_by(M.StatusView.at.desc()).limit(500)).all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.viewer_id for r in rows})))} if rows else {}
-    return {"count": len(rows), "reactions": sum(1 for r in rows if r.moji),
+    both = moods.rules(db, u)["viewers"] and moods.seen_ok(u)      # it works both ways: who doesn't tell isn't told. A reaction is said openly and always shows
+    rows = [r for r in rows if r.moji or (both and moods.seen_ok(users.get(r.viewer_id)))]
+    return {"count": len(rows), "hidden": not both, "reactions": sum(1 for r in rows if r.moji),
             "items": [{"user": user_json(users[r.viewer_id]), "at": r.at, "moji": r.moji} for r in rows if r.viewer_id in users]}
 
 # ---------- Notifications v2 ----------

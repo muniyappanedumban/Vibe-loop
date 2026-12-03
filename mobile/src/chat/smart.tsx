@@ -10,6 +10,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
+import { areaName } from '../lib/smallRules';
 
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
@@ -59,7 +60,7 @@ export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpen
   if (tk.t === 'place') return (
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View>
-      <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text><Text style={{ color: soft }} numberOfLines={1}>{tk.name || `${tk.lat}, ${tk.lng}`}</Text><Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
+      <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text>{areaName(tk.name) ? <Text style={{ color: soft }} numberOfLines={1}>{areaName(tk.name)}</Text> : null}<Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
     </Pressable>);
   return (
     <Pressable onPress={() => onOpenId?.(tk.handle)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="button">
@@ -101,9 +102,9 @@ export const suggestOn = (admin: boolean, mine: boolean | undefined) => admin &&
 export const smartReplies = (last?: string) => { if (!last) return []; for (const [re, rs] of RULES) if (re.test(last)) return rs; return []; };
 
 // ---------- local prefs: quick replies, archived & unread chats ----------
-type Prefs = { quick: string[]; archived: string[]; unread: string[]; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; suggest?: boolean; setSuggest: (on: boolean) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
+type Prefs = { quick: string[]; archived: string[]; unread: string[]; noSort?: string[]; setSort: (id: string, on: boolean) => void; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; suggest?: boolean; setSuggest: (on: boolean) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
 export const useChatPrefs = create<Prefs>()(persist((set) => ({
-  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], smartFolders: true, setSmartFolders: on => set({ smartFolders: on }), suggest: true, setSuggest: on => set({ suggest: on }),
+  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], noSort: [], setSort: (id, on) => set(s => { const rest = (s.noSort ?? []).filter(x => x !== id); return { noSort: on ? rest : [...rest, id] }; }), smartFolders: true, setSmartFolders: on => set({ smartFolders: on }), suggest: true, setSuggest: on => set({ suggest: on }),
   addQuick: t => set(s => ({ quick: Array.from(new Set([t, ...s.quick])).slice(0, 12) })), removeQuick: t => set(s => ({ quick: s.quick.filter(x => x !== t) })),
   toggleArchive: id => set(s => ({ archived: s.archived.includes(id) ? s.archived.filter(x => x !== id) : [...s.archived, id] })),
   toggleUnread: (id, on) => set(s => { const has = s.unread.includes(id); const want = on ?? !has; return { unread: want ? Array.from(new Set([...s.unread, id])) : s.unread.filter(x => x !== id) }; }),

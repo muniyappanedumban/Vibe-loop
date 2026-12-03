@@ -77,7 +77,9 @@ def life_read(db: Session, s: M.Subscription) -> SubLifecycle:
 def event(db: Session, s: M.Subscription, kind: str, detail: str = "", by: str = "system"):
     db.add(SubEvent(sub_id=s.id, kind=kind, detail=detail[:300], by=by))
 
-def notify(db: Session, s: M.Subscription, title: str, body: str = ""):
+def notify(db: Session, s: M.Subscription, key: str, **v):
+    from .notice_words import say
+    title, body = say(db, key, **v)
     db.add(M.Notice(user_id=s.user_id, kind="subscription", title=title, body=body[:500], route="Subscription"))
 
 def period_ms(db: Session, plan_id: str) -> int:
@@ -95,20 +97,20 @@ def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscri
     if s.status == "active" and is_trial(s) and now >= s.renews_at:
         # a free trial simply ends: no charge, no grace, no automatic paid plan
         s.status = "expired"; event(db, s, "trial_ended", "free trial ended — nothing was charged")
-        notify(db, s, "Your free trial has ended", "Nothing was charged. Pick a plan any time to continue."); db.flush(); return s
+        notify(db, s, "plan.trial"); db.flush(); return s
     if s.status == "active":
         if now >= s.renews_at:
             if lc.cancel_at_period_end:
-                s.status = "expired"; event(db, s, "expired", "cancelled at period end"); notify(db, s, "Your subscription has ended")
+                s.status = "expired"; event(db, s, "expired", "cancelled at period end"); notify(db, s, "plan.closed")
             else:
                 s.status = "past_due"; lc.grace_until = s.renews_at + cfg["graceDays"] * DAY; lc.failed_renewals += 1
                 event(db, s, "past_due", f"renewal not paid; grace until {fmt(lc.grace_until)}")
-                notify(db, s, "Renewal payment needed", f"Pay by {fmt(lc.grace_until)} to keep your plan.")
+                notify(db, s, "plan.unpaid", date=fmt(lc.grace_until))
         elif not lc.cancel_at_period_end and now >= s.renews_at - cfg["renewalNoticeDays"] * DAY and not lc.notified_at:
             lc.notified_at = now; event(db, s, "renewal_due", f"renews {fmt(s.renews_at)}")
-            notify(db, s, "Your plan renews soon", f"Renew before {fmt(s.renews_at)} to keep your perks.")
+            notify(db, s, "plan.soon", date=fmt(s.renews_at))
     elif s.status == "past_due" and lc.grace_until and now >= lc.grace_until:
-        s.status = "expired"; event(db, s, "expired", "grace period ended without payment"); notify(db, s, "Your subscription has ended", "Renewal wasn't paid in time.")
+        s.status = "expired"; event(db, s, "expired", "grace period ended without payment"); notify(db, s, "plan.ended")
     db.flush()
     return s
 
@@ -134,7 +136,10 @@ def subs_loop(stop: threading.Event, every_sec: int | None = None):
             finally: db.close()
         if stop.wait(max(30, wait)): return
         db = SessionLocal()
-        try: advance_all(db)
+        try:
+            advance_all(db)
+            from .notice_words import remind
+            if remind(db): db.commit()
         except Exception: log.exception("subscription advance failed"); db.rollback()
         finally: db.close()
 
@@ -150,7 +155,7 @@ def on_renewal_paid(db: Session, o: M.Order) -> bool:
     s.plan_id = o.ref_id; s.status = "active"; s.order_id = o.id
     lc.grace_until = None; lc.renewal_order_id = None; lc.notified_at = None; lc.pending_plan_id = None
     event(db, s, "renewed", f"order {o.id}, next renewal {fmt(s.renews_at)}")
-    notify(db, s, "Subscription renewed", f"Next renewal {fmt(s.renews_at)}.")
+    notify(db, s, "plan.renewed", date=fmt(s.renews_at))
     return True
 
 def current_sub(db: Session, uid: str) -> M.Subscription | None:
@@ -362,12 +367,12 @@ def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session 
     lc = life(db, s)
     if b.action == "cancel_now":
         if s.status in ("expired", "cancelled"): raise HTTPException(409, f"Already {s.status}")
-        s.status = "cancelled"; notify(db, s, "Your subscription was cancelled", b.reason)
+        s.status = "cancelled"; notify(db, s, "plan.cancelled", reason=b.reason)
     elif b.action == "extend":
         if b.days < 1: raise HTTPException(400, "days must be at least 1")
         base = max(s.renews_at, M.now_ms()) if s.status in ("expired", "past_due") else s.renews_at
         s.renews_at = base + b.days * DAY; s.status = "active"; lc.grace_until = None
-        notify(db, s, f"Your plan was extended by {b.days} days", b.reason)
+        notify(db, s, "plan.extended", days=b.days, reason=b.reason)
     else:
         if s.status not in ("expired", "cancelled"): raise HTTPException(409, "Only ended subscriptions can be reactivated")
         if s.renews_at <= M.now_ms(): raise HTTPException(409, "Period already over — extend instead")

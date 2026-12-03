@@ -73,12 +73,19 @@
 /admin/brands/{bid}/drops/{did}
 /admin/brands/{bid}/drops/{did}/archive
 /admin/brands/{bid}/{action}
+/admin/business-updates/{bid}/remove
 /admin/campaigns/{cid}/approve
 /admin/campaigns/{cid}/cancel
 /admin/campaigns/{cid}/delivery
 /admin/campaigns/{cid}/refund
 /admin/campaigns/{cid}/report
 /admin/campaigns/{cid}/report.csv
+/admin/campaigns/{cid}/hold
+/admin/campaigns/{cid}/assign
+/admin/campaigns/{cid}/unassign
+/admin/campaigns/{cid}/archive
+/admin/campaigns/{cid}/restore
+/admin/campaigns/{cid}/modify
 /admin/campaigns/{cid}/review
 /admin/catalog10k/item/{iid}
 /admin/catalog10k/section/{skey}
@@ -86,6 +93,7 @@
 /admin/compare/offers/{pid}/{partner}/hidden
 /admin/compare/partners/{pid}
 /admin/compare/products/{pid}/hidden
+/admin/competitions/{cid}
 /admin/competitions/{cid}/matches/{mid}/decide
 /admin/competitions/{cid}/{action}
 /admin/config/{layer_key}
@@ -98,6 +106,7 @@
 /admin/connect/providers/{name}
 /admin/conv/{cid}/hold
 /admin/copyright/{nid}/decide
+/admin/costs/{month}
 /admin/custom-roles/{name}
 /admin/dead-letters/{did}/{action}
 /admin/earn/gifts/{gid}
@@ -126,6 +135,8 @@
 /admin/i18n/{lang}/export.csv
 /admin/i18n/{lang}/import
 /admin/i18n/{lang}/meta
+/admin/ideas/{iid}/merge
+/admin/ideas/{iid}/status
 /admin/incidents/{iid}
 /admin/integrations/{name}/test
 /admin/internships/{pid}
@@ -142,10 +153,12 @@
 /admin/marketing/plans/{pid}/{action}
 /admin/media/{mid}/rescan
 /admin/media/{mid}/scan
+/admin/money/coupons/{code}
 /admin/money/exceptions/{key}
 /admin/money/plans/{pid}/meta
 /admin/money/reconcile/runs/{run_id}
 /admin/motion/assets/{key}
+/admin/notice-words/{key}
 /admin/pages/{slug}
 /admin/pages/{slug}/publish
 /admin/pages/{slug}/restore
@@ -156,10 +169,12 @@
 /admin/prices/rule-requests/{rid}/reject
 /admin/prices/{code}
 /admin/prices/{code}/draft
+/admin/prices/{code}/history
 /admin/prices/{code}/rules
 /admin/prices/{code}/rules/{rid}
 /admin/privacy/breaches/{iid}
 /admin/privacy/breaches/{iid}/notify-users
+/admin/promo-links/{code}
 /admin/promos/{pid}
 /admin/promotions/{pid}
 /admin/promotions/{pid}/reach
@@ -169,6 +184,7 @@
 /admin/r78/rewards/{rid}
 /admin/ranking/rollback/{version}
 /admin/render/{pid}/retry
+/admin/moods/reports/{rid}
 /admin/reports/{rid}
 /admin/reviews/{rid}
 /admin/rights/assets/{aid}
@@ -179,6 +195,7 @@
 /admin/roles/{role}
 /admin/roles/{role}/reset
 /admin/safety/alerts/{aid}/view
+/admin/site-look/{site}
 /admin/smart-filters/templates/{tid}
 /admin/smart-filters/templates/{tid}/{action}
 /admin/sounds/{sid}
@@ -191,5 +208,6 @@
 /admin/towns/{tid}/rules
 /admin/towns/{tid}/transfer
 /admin/users/by-short-id/{sid}
+/admin/vibemoji/pictures/{mid}
 /admin/web-properties/{key}
 /admin/worthit/{pid}

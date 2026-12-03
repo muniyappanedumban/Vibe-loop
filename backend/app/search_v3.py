@@ -97,7 +97,11 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int) -> d
     if not nq: raise HTTPException(400, "Empty query")
     if any(r and r in nq for r in restricted(db, module)):
         return {"q": q, "normalized": nq, "expandedWith": [], "results": [], "related": [], "restricted": True}
-    syn = expand(db, nq, module)
+    from .indic_search import more
+    from .safe_search import active, sensitive_terms
+    no = [w for w in restricted(db, module) + (sensitive_terms(db) if active(db, u) else []) if w]      # what can't be typed isn't reached through another word either
+    syn = [x for x in expand(db, nq, module) if not any(w in n3(x) for w in no)]
+    syn += [x for x in more(db, u, nq, no) if x not in syn]      # its Latin spelling (OFF)
     types = [t for t in MODULE_TYPES[module] if type in ("all", t)]
     best: dict = {}
     for t in types:

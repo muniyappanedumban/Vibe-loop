@@ -1,4 +1,5 @@
 import { isGone } from '../lib/gone';
+import { usePulled } from '../lib/usePulled';
 import { Ev } from '../lib/motionEvent';
 import { useAi } from '../lib/aiSwitch';
 import { lostAnswer, tookCaptions, type Row as CapRow } from '../lib/captionPoll';
@@ -37,6 +38,9 @@ import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
 import type { DualLayout } from '../lib/dual';
 import { PostCard } from './Social';
+import { MomentCard, useMoments } from '../components/MomentCard';
+import { momentTrim } from '../lib/moment';
+import { useFocus } from '../lib/focusView';
 
 export type MediaItem = { url: string; kind: 'image' | 'video' };
 
@@ -88,6 +92,7 @@ function PostDetailScreen({ navigation, route }: any) {
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
   useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
+  usePulled(() => load());
   useEffect(load, [load]);
   // Back from Edit (or anywhere else): the post as it is now, without the loading card. The first focus is the load above.
   const came = useRef(false); useEffect(() => { came.current = false; }, [id]);
@@ -95,16 +100,22 @@ function PostDetailScreen({ navigation, route }: any) {
   // Deleted from this page: go back instead of leaving an empty one.
   const deleted = useRemoved(x => x.map[id]) === 'deleted'; useEffect(() => { if (deleted && focused) { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); } }, [deleted]);
   const w = useDropWatch(navigation, p); const gone = useSocial(s => isGone(s.blocked, p));
+  // Opened from a shared moment: only that part plays here until the person asks for the whole Drop.
+  const focus = useFocus(); const moments = useMoments(); const { t: mt, end: mEnd } = route?.params ?? {}; const [whole, setWhole] = useState(false); useEffect(() => { setWhole(false); }, [id, mt, mEnd]);
+  const cut = React.useMemo(() => (moments && !whole && p && (p as any).mediaKind === 'video' && !(p as any).edit?.duetOf ? momentTrim((p as any).edit, mt, mEnd) : null), [moments, whole, p, mt, mEnd]);
+  const shownPost = React.useMemo(() => (cut && p ? ({ ...p, edit: { ...((p as any).edit ?? {}), ...cut, own: { trimStart: (p as any).edit?.trimStart ?? 0, trimEnd: (p as any).edit?.trimEnd ?? 0 } } } as Post) : p), [cut, p]);
   return (
     <Screen>
       {w.view}
-      <Header title={$t("app.screens.PostMedia.drop", "Drop")} />
+      <Header title={$t("app.screens.PostMedia.drop", "Drop")} right={focus.offered ? <Btn small kind={focus.on ? 'prism' : 'ghost'} title={focus.on ? $t("app.screens.PostMedia.focus_on", "Focus on") : $t("app.screens.PostMedia.focus", "Focus")} onPress={focus.toggle} /> : undefined} />
       {busy ? <SkeletonCard /> :
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
         p && gone ? <Card><Text style={T.small}>You blocked the person who shared this. You can undo it in Muted &amp; blocked.</Text></Card> :
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.scheduled_for", "Scheduled for")} {fmt(p.publishAt!)}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
-          <PostCard p={p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
+          {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
+          <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
+          <MomentCard p={p} />
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
     </Screen>
@@ -120,6 +131,7 @@ function CaptionsCard({ postId }: { postId: string }) {
   const edited = useRef(false); const [made, setMade] = useState<CapRow[] | null>(null); const now = useRef(rows); now.current = rows;
   const edit = (f: (x: CapRow[]) => CapRow[]) => { edited.current = true; setRows(f); };
   const load = () => call<any>('GET', `/posts/${postId}/captions`).then(r => { const t = tookCaptions(now.current, edited.current, r); setD(r); setRows(x => (edited.current ? x : t.rows)); setMade(t.made); }).catch(() => setD(lostAnswer));
+  usePulled(() => load());
   useEffect(() => { load(); }, [postId]);
   useEffect(() => { if (!d || !['queued', 'running'].includes(d.status)) return; const t = setTimeout(load, 4000); return () => clearTimeout(t); }, [d]);   // every answer, also the same one: a waiting job is asked for until it is done
   const auto = () => { setBusy(true); call<any>('POST', `/posts/${postId}/captions/auto`).then(r => { setD(x => ({ ...(x ?? { captions: [] }), ...r })); if (r.status === 'unavailable') show(r.error, 'err'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
@@ -155,7 +167,7 @@ function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string })
   const ask = () => { if (!mid) return; setBusy(true); call<any>('POST', `/media/${encodeURIComponent(mid)}/thumbnails`).then(r => setC(Array.isArray(r?.candidates) ? r.candidates.slice(0, 6) : [])).catch(e => show(e?.status === 404 ? 'Cover suggestions are not available' : e.message, 'err')).finally(() => setBusy(false)); };
   const pick = (url: string) => { setBusy(true); call('PATCH', `/posts/${encodeURIComponent(postId)}`, { coverUrl: url }).then(() => { setPicked(url); show('Cover changed'); }).catch(e => show(e.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
   if (!on || !mid) return null;
-  return <Card style={{ marginTop: 12 }}><Text style={T.h3}>{$t("app.screens.PostMedia.cover", "Cover")}</Text><Text style={T.small}>{$t("app.screens.PostMedia.frames_our_server_picked_from_your_video", "Frames our server picked from your video: sharp, bright and not mid-cut. Best first.")}</Text>
+  return <Card style={{ marginTop: 12 }}><Text style={T.h3}>{$t("app.screens.PostMedia.cover", "Cover")}</Text><Text style={T.small}>{$t("app.screens.PostMedia.sharp_bright_pictures_from_your_video_be", "Sharp, bright pictures from your video. Best first.")}</Text>
     {c === null ? <Btn small kind="ghost" title={busy ? 'Looking…' : 'Suggest covers'} disabled={busy} style={{ marginTop: 8 }} onPress={ask} />
       : !c.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.PostMedia.no_suggestions_for_this_video", "No suggestions for this video.")}</Text>
       : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{c.map((x, i) => <View key={x.url} style={{ width: '30%' }}><Image source={{ uri: mediaUri(x.url)! }} style={{ width: '100%', aspectRatio: 9 / 16, borderRadius: 8, borderWidth: picked === x.url ? 3 : 0, borderColor: C.violet }} accessibilityLabel={`Cover option ${i + 1} at ${x.at.toFixed(1)} seconds`} />

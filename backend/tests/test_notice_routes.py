@@ -33,7 +33,7 @@ APP_ROUTES = {
     "LiveCamera", "LiveRoom", "LocalDealsBoard", "LocalPulse", "LoopBattles", "LoopDetail", "Loops", "LostFoundBoard", "LoveTrail", "Main", "Me", "MeSection",
     "MeetingNotes", "MeetupBoard", "Memberships", "MemeMaker", "Memory", "MemoryJar", "MemoryLane", "MentorMatch", "MentorNotes", "MicroChallenge",
     "MicroChallenges", "MoodDrop", "MoodWeather", "MoodboardPins", "Motion", "MutedAndBlocked", "MyCode", "MyData", "MyReceipt", "MyReceipts", "Nearby",
-    "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "Outbox",
+    "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "OrgInvites", "Outbox",
     "PackingKits", "Pacts", "PageView", "PaymentResult", "Payments", "Payout", "PayoutDetails", "Personas", "PetCorner", "PetCornerPet", "PhotoPrompt",
     "PlaceNoteDrop", "PlanBoard", "PlaylistPins", "PollOfPlans", "PostArchive", "PostDetail", "PosterMaker", "PrivacyCheckup", "PrivacyDashboard",
     "ProductView", "Profile", "Props", "PublicGroups", "Purchases", "QrJoin", "QuietReply", "ReachWindows", "ReadLaterShelf", "Recall", "RecipeBox",
@@ -52,7 +52,6 @@ APP_ROUTES = {
 # they are listed so this test still guards every other route. Drop a name once the app registers it or the server stops writing it.
 KNOWN_MISSING = {
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
-    "OrgInvites",       # routes_org.py invitation notice
     "JobApplication",   # job_board.py push
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
 }

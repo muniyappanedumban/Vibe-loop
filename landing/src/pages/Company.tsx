@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery, Visual } from '../components/ui';
+import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery } from '../components/ui';
 import { ProductCard } from '../components/ProductCard';
 import { COMPANY, OTHER_APPS, FOUNDER, MISSION } from '../content/company';
 import { Linked } from '../components/Linked';
@@ -21,14 +21,11 @@ export function Safety() {
   return (
     <>
       <Crumbs trail={[{ label: 'Safety' }]} />
-      <section className="container page-hero page-hero--split">
+      <section className="container page-hero">
         <div>
           <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & trust</span>
           <h1>You decide who sees you, and how VibeLoop fits into your day.</h1>
           <p className="lead">Privacy, safety and wellbeing controls are built into every part of VibeLoop — and they're always yours to change.</p>
-        </div>
-        <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ mock: 'privacy', alt: 'Illustration of VibeLoop privacy settings' }} eager className="phone--sm" />
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="controls">
@@ -49,9 +46,7 @@ export function Safety() {
         <div className="container">
           <H2 id="screens">See the controls in the app</H2>
           <ShotGallery items={[
-            { file: 'privacy-safety', title: 'Privacy & Safety', tag: 'Your rules', icon: 'shield', caption: 'Private account and Comment Guard.', to: '/features/glow' },
             { file: 'security', title: 'Login & security', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
-            { file: 'two-factor', title: 'Two-step sign-in', tag: '2FA', icon: 'lock', caption: 'A code on every new sign-in.', to: '/safety#controls' },
             { file: 'sos-lane', title: 'SOS Lane', tag: 'One tap', icon: 'alert', caption: 'Helplines 112, 1930 and 181.', to: '/help' },
             { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control Whispers and last seen.', to: '/features/hush' },
             { file: 'hidden-vault', title: 'Hideaway', tag: 'PIN-locked', icon: 'vault', caption: 'Private chats, out of sight.', to: '/features/vault' },
@@ -109,18 +104,13 @@ export function About() {
       </section>
 
       <section className="section section--alt" aria-labelledby="story">
-        <div className="container grid grid--2" style={{ alignItems: 'start' }}>
+        <div className="container container--narrow">
           <div className="stack">
             <H2 id="story">Our story</H2>
             <p className="muted">It started at home, in Dharmapuri, with apps that bring a whole town's everyday services together — first food delivery, then rides.</p>
             <p className="muted">Next came <a className="inline-link" href="#nxa">Nxa Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
             <p className="muted">VibeLoop is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
           </div>
-          <ol className="timeline" aria-label="Our apps, in order">
-            <li><h3>Food delivery</h3><p>Local restaurants, delivered. Built first for Dharmapuri.</p></li>
-            <li><h3>Nxa Ride</h3><p>Cabs, autos, bikes, EVs and parcels, with Nxa Ride Partner for drivers.</p></li>
-            <li><h3>VibeLoop</h3><p>Glow, Hush, Loops and Hoods — our social app.</p></li>
-          </ol>
         </div>
       </section>
 
@@ -136,25 +126,6 @@ export function About() {
         </div>
       </section>
 
-
-      <section className="section" aria-labelledby="next">
-        <div className="container">
-          <div className="section-head">
-            <span className="eyebrow">Future & innovation</span>
-            <H2 id="next">Where we're heading</H2>
-          </div>
-          <div className="grid grid--3">
-            {[
-              ['Everyday apps', 'Rides, parcels and now social — built to work for the same people, in the same towns.'],
-              ['Built for more of India', 'Growing across metro, tier-2 and tier-3 cities in South India, starting from home.'],
-              ['Cleaner journeys', 'Electric vehicles are already part of Nxa Ride, alongside cabs, autos and bikes.'],
-              ['Your language, your network', 'Designing for Indian languages and for mobile networks that aren\'t always fast.'],
-              ['Privacy by design', 'VibeLoop keeps public and private spaces apart, with controls for who sees what.'],
-              ['Wellbeing built in', 'Daily limits, break reminders, bedtime and quiet mode in VibeLoop from day one.'],
-            ].map(([h, p]) => <article key={h} className="card"><h3>{h}</h3><p>{p}</p></article>)}
-          </div>
-        </div>
-      </section>
 
       {FOUNDER && (
         <>
@@ -196,24 +167,6 @@ export function About() {
               <ol className="principles">
                 {FOUNDER.philosophy.map(p => <li key={p.title}><h3>{p.title}</h3><p>{p.body}</p></li>)}
               </ol>
-            </div>
-          </section>
-
-          <section className="section section--alt" aria-labelledby="innovations">
-            <div className="container">
-              <div className="section-head">
-                <span className="eyebrow">Innovations & features</span>
-                <H2 id="innovations">What we have built</H2>
-                <p>Ideas that started as engineering choices and became features people use.</p>
-              </div>
-              <div className="grid grid--4">
-                {FOUNDER.innovations.map(i => (
-                  <Link key={i.title} to={i.to} className="card">
-                    <h3>{i.title}</h3><p>{i.body}</p>
-                    <span className="card__more" aria-hidden="true">Explore <Icon name="arrow" size={15} /></span>
-                  </Link>
-                ))}
-              </div>
             </div>
           </section>
         </>

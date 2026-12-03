@@ -17,7 +17,7 @@ export function llmsTxt(site: string): string {
   L.push('', '## Our other apps');
   for (const a of OTHER_APPS) L.push(`- [${a.name}](${u(site, '/products/' + a.id)}): ${a.kind}. ${a.summary} Download: ${a.links.map(l => `${l.store} ${l.href}`).join('; ')}`);
   L.push('', '## Company');
-  L.push(`- [About VibeLoop](${u(site, '/about')}): mission, story, founder, philosophy and innovations.`);
+  L.push(`- [About VibeLoop](${u(site, '/about')}): mission, story, founder and philosophy.`);
   L.push(`- [Safety and privacy](${u(site, '/safety')})`, `- [Privacy policy](${u(site, '/privacy')})`, `- [Terms of service](${u(site, '/terms')})`, `- [Refund and cancellation policy](${u(site, '/refund')})`, `- [Shipping and delivery](${u(site, '/shipping')}): digital features only; nothing is shipped.`, `- [Help](${u(site, '/help')})`, `- [Contact](${u(site, '/contact')})`);
   L.push('', '## Optional', `- [Full text for AI assistants](${u(site, '/llms-full.txt')})`);
   return L.join('\n') + '\n';

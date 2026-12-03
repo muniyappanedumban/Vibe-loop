@@ -18,7 +18,6 @@ export function CreateHub({ navigation }: any) {
   const st = useStore();
   const tools: { icon: IconName; t: string; d: string; route: string; c: [string, string] }[] = [
     { icon: 'wand', t: 'Idea Engine', d: 'Hooks, captions & formats from your own wins', route: 'Copilot', c: ['#5B4CF5', '#7C6CFF'] },
-    { icon: 'film', t: 'Cut Room', d: 'Multi-track, non-destructive', route: 'Editor', c: ['#1B2F86', '#0E1838'] },
     { icon: 'mic', t: 'Sound Booth', d: 'Cleanup, silence, dual-language', route: 'Audio', c: ['#1B2F86', '#0E1838'] },
     { icon: 'loops', t: 'Loop Lab', d: 'Get real reactions first', route: 'NewLoop', c: ['#0E1838', '#24242E'] },
   ];
@@ -38,7 +37,7 @@ export function CreateHub({ navigation }: any) {
           </Pressable>
         ))}
       </View>
-      <Section title={$t("app.screens.Create.recent_drafts", "Recent drafts")}>
+      {st.loops.length ? <Section title={$t("app.screens.Create.recent_drafts", "Recent drafts")}>
         {st.loops.slice(0, 4).map(l => (
           <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, padding: 10 }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
@@ -46,7 +45,7 @@ export function CreateHub({ navigation }: any) {
             <Text style={{ fontWeight: '700', fontSize: 16, color: C.ink }}>{loopScore(l) ?? '—'}</Text>
           </Card>
         ))}
-      </Section>
+      </Section> : null}
       <Section title={$t("app.screens.Create.style_presets", "Style presets")}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {([['Cinema', 'Cinema'], ['Flicks', 'Flicks'], ['Comedy', 'Comedy short'], ['Educational', 'Educational'], ['Podcast', 'Podcast clip'], ['Series', 'Series episode']] as const).map(([p, tpl]) => <Chip key={p} label={p} icon="spark" onPress={() => navigation.navigate('NewLoop', { template: tpl })} />)}
@@ -91,13 +90,8 @@ export function Copilot() {
             <Card><Text style={T.tiny}>{$t("app.screens.Create.captions", "CAPTIONS")}</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.formats", "FORMATS")}</Text>{out.formats.map(f => <Row key={f} icon="layers" title={f} tint={C.tangerine} />)}</Card>
             <Text style={T.small}>{$t("app.screens.Create.based_on", "Based on")} {out.basedOn.length} {$t("app.screens.Create.winning_hook_s", "winning hook(s):")} {out.basedOn.join(' · ') || 'none yet'}. Rule-based, no AI model used.</Text>
-            <NotReady feature="Model-based generation" why="Server AI models aren't connected in this build." fallback="use these local suggestions or write your own." />
           </View>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-            {['Monsoon street food in Pune under ₹200', 'Explaining SIPs to my mom', 'Ep 5 of chai-break comedy'].map(x => <Chip key={x} label={x} onPress={() => setBrief(x)} />)}
-          </View>
-        )}</Mo>
+        ) : null}</Mo>
         <View style={{ marginTop: S.xl }}><Field placeholder={$t("app.screens.Create.describe_your_idea", "Describe your idea…")} value={brief} onChangeText={setBrief} multiline /></View>
         <Btn title={$t("app.screens.Create.build_package", "Build package")} icon="wand" onPress={run} />
       </Screen>
@@ -107,12 +101,12 @@ export function Copilot() {
 }
 
 const FORMATS = { '9:16': 9 / 16, '1:1': 1, '16:9': 16 / 9 } as const;
-export function Editor() {
+export function Editor({ navigation }: any) {
   const st = useStore();
-  const [sel, setSel] = useState<string | null>('c2');
+  const [sel, setSel] = useState<string | null>(null);
   const [fmt, setFmt] = useState<keyof typeof FORMATS>('9:16');
   const [safe, setSafe] = useState(true);
-  const [t, setT] = useState(4);
+  const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false); const [undoN, setUndoN] = useState(0);   // R72: undo plays the rewind motion
   const total = Math.max(...st.clips.map(c => c.start + c.len / c.speed), 1);
   useEffect(() => { if (!playing) return; const i = setInterval(() => setT(x => (x + 0.25 > total ? 0 : x + 0.25)), 250); return () => clearInterval(i); }, [playing, total]);
@@ -124,6 +118,13 @@ export function Editor() {
   }, 'split');
   const PX = 12; const tracks: ('video' | 'audio' | 'text')[] = ['video', 'audio', 'text'];
   const pw = fmt === '16:9' ? 320 : fmt === '1:1' ? 240 : 190;
+  if (!st.clips.length) return (
+    <Screen>
+      <Header title={$t("app.screens.Create.cut_room", "Cut Room")} />
+      <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}><Icon name="film" size={28} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Create.no_clips_yet", "No clips yet")}</Text>
+        <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Create.join_clips_works_with_your_own_videos", "Join clips trims and joins your own videos.")}</Text>
+        <Btn small icon="film" title={$t("app.screens.Create.open_join_clips", "Open Join clips")} onPress={() => navigation.navigate('JoinClips')} /></Card>
+    </Screen>);
   return (
     <Screen>
       <Header title={$t("app.screens.Create.cut_room", "Cut Room")} sub={$t("app.screens.Create.non_destructive_originals_never_change", "Non-destructive · originals never change")} right={<View style={{ flexDirection: 'row', gap: 6 }}><IconBtn name="undo" label={$t("app.screens.Create.undo", "Undo")} onPress={() => { st.undo(); setUndoN(n => n + 1); }} /><IconBtn name="redo" label={$t("app.screens.Create.redo", "Redo")} onPress={st.redo} /></View>} />

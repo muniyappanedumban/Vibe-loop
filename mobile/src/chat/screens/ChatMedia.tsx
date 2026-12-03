@@ -1,5 +1,6 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { openLinkSafely } from '../../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
@@ -23,6 +24,7 @@ function ChatMediaScreen({ route, navigation }: any) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
   const load = (before?: number | null) => { setBusy(true); setErr(null);
     chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? 'Could not load')).finally(() => setBusy(false)); };
+  usePulled(() => load(null));
   useEffect(() => { setItems([]); load(null); }, [kind, id]);
   return (
     <View style={{ flex: 1 }}><CScreen>

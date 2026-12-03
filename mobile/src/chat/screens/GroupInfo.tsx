@@ -2,6 +2,8 @@
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
+import { keepTyped } from '../../lib/smallRules';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { withVault } from '../../components/VaultGate';
@@ -18,16 +20,19 @@ import { outsiderRows } from '../../lib/roomOutsiders';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
-  onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean ; visibility?: 'private' | 'public'; category?: string | null };
+  onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean; historyDays?: number; visibility?: 'private' | 'public'; category?: string | null };
 
 function GroupInfoScreen({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
   const teamOn = useConfig(x => (x.cfg.features as any).teamSpaces === true);   // R132 screen 55 (OFF); the server refuses the photo
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const given = React.useRef<G | null>(null);   // what the boxes were last filled with
   const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [rules, setRules] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
   const load = () => { if (!online()) { setErr('Group info needs a connection.'); return; } setErr(null);
-    call<G>('GET', `/conv/${id}/group`).then(x => { setG(x); setTitle(x.title); setPurpose(x.purpose); setRules(x.rules ?? ''); }).catch(e => setErr(e.message)); };
+    call<G>('GET', `/conv/${id}/group`).then(x => { setG(x); const was = given.current; given.current = x;
+      setTitle(t => keepTyped(t, was?.title, x.title)); setPurpose(t => keepTyped(t, was?.purpose, x.purpose)); setRules(t => keepTyped(t, was ? was.rules ?? '' : undefined, x.rules ?? '')); }).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, [id]);
   useEffect(() => { if (g && g.myRole !== 'member') call<any[]>('GET', '/towns').then(xs => setTowns(xs.filter(t => ['owner', 'admin'].includes(t.myRole ?? t.role)))).catch(() => {}); }, [g?.myRole]);
   const act = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { const r = await fn(); if (r && r.id) setG(r); if (ok) show(ok); chat.loadAll?.(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
@@ -98,11 +103,11 @@ function GroupInfoScreen({ navigation, route }: any) {
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.hand_over_the_group", "Hand over the group")}</Text>
         {g.members.map(m => <CRow key={m.id} title={m.name} right={<CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.make_owner", "Make owner")} onPress={() => act(() => call('POST', `/conv/${id}/owner`, { uid: m.id }), `${m.name.split(' ')[0]} owns the group now`)} />} />)}
       </CCard> : null}
-      {g.closed ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>{$t("app.chat.screens.GroupInfo.wrapped_up", "Wrapped up")}</Text><Text style={ct.small}>{$t("app.chat.screens.GroupInfo.no_new_messages_or_members_the_history_s", "No new messages or members. The history stays readable.")}</Text>
+      {g.closed ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>{$t("app.chat.screens.GroupInfo.wrapped_up", "Wrapped up")}</Text><Text style={ct.small}>{g.historyDays ? `${$t("app.chat.screens.GroupInfo.no_new", "No new messages or members.")} ${$t("app.chat.screens.GroupInfo.history_days", "Its messages can be deleted {n} days after the end.").replace('{n}', String(g.historyDays))}` : $t("app.chat.screens.GroupInfo.no_new_messages_or_members_the_history_s", "No new messages or members. The history stays readable.")}</Text>
         {owner ? <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.reopen", "Reopen")} onPress={() => act(() => call('POST', `/conv/${id}/reopen`), 'Reopened')} /> : null}</CCard>
         : admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.wrap_up", "Wrap up")}</Text>
-        <Text style={[ct.small, { marginBottom: 6 }]}>{g.endsAt ? `Closes ${new Date(g.endsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}. ` : ''}{$t("app.chat.screens.GroupInfo.for_trips_events_and_short_projects_clos", "For trips, events and short projects: closing stops new messages and members and turns off invites.")}</Text>
+        <Text style={[ct.small, { marginBottom: 6 }]}>{g.endsAt ? `Closes ${new Date(g.endsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}. ` : ''}{$t("app.chat.screens.GroupInfo.for_trips_events_and_short_projects_clos", "For trips, events and short projects: closing stops new messages and members and turns off invites.")}{g.historyDays ? ` ${$t("app.chat.screens.GroupInfo.history_days", "Its messages can be deleted {n} days after the end.").replace('{n}', String(g.historyDays))}` : ''}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {[['1 day', 86_400_000], ['1 week', 7 * 86_400_000], ['1 month', 30 * 86_400_000]].map(([l, ms]) => <CBtn key={l as string} small kind="ghost" title={`Close in ${l}`} onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: Date.now() + (ms as number) }), 'End time set')} />)}
           {g.endsAt ? <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.no_end_time", "No end time")} onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: null }))} /> : null}
@@ -157,6 +162,7 @@ export function JoinCode({ navigation, route }: any) {
 export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; members: Member[]; admin: boolean; navigation: any }) {
   const { toast, show } = useCToast(); const [rooms, setRooms] = useState<any[]>([]); const [title, setTitle] = useState(''); const [pick, setPick] = useState<string[]>([]); const [making, setMaking] = useState(false);
   const load = () => call<any[]>('GET', `/conv/${cid}/rooms`).then(setRooms).catch(() => setRooms([]));
+  usePulled(() => load());
   useEffect(() => { load(); }, [cid]);
   const make = () => call<any>('POST', `/conv/${cid}/rooms`, { title: title.trim(), members: pick }).then(r => { setMaking(false); setTitle(''); setPick([]); chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
   const enter = (r: any) => (r.joined ? Promise.resolve() : call('POST', `/conv/${cid}/rooms/${r.id}/join`)).then(() => { chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
@@ -184,6 +190,7 @@ export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; m
 export function GroupBans({ cid }: { cid: string }) {
   const [rows, setRows] = useState<{ userId: string; name?: string; reason?: string; at?: number }[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => call<any>('GET', `/conv/${cid}/bans`).then(r => setRows(Array.isArray(r) ? r : r?.items ?? [])).catch(e => setErr(e.message));
+  usePulled(() => load());
   useEffect(() => { load(); }, [cid]);
   if (!rows?.length && !err) return null;
   return <CCard style={{ marginBottom: 10 }}><Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.banned", "Banned")}</Text>{err ? <Text style={ct.small}>{err}</Text> : null}
@@ -195,6 +202,7 @@ function GroupReports({ id, count }: { id: string; count: number }) {
   const [rows, setRows] = useState<{ id: string; reason: string; count: number; at: number; message: { text: string; deleted: boolean } | null }[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const load = () => call<{ reports: any[] }>('GET', `/conv/${id}/group/reports`).then(r => { setRows(r.reports); setErr(null); }).catch(e => setErr(e.message));
+  usePulled(() => { if (count) load(); });
   useEffect(() => { if (count) load(); }, [id, count]);
   if (!count && !rows?.length) return null;
   const resolve = (rid: string, action: 'dismiss' | 'remove') => call('POST', `/conv/${id}/group/reports/${rid}/resolve`, { action }).then(load).catch(e => setErr(e.message));

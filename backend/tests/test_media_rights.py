@@ -37,6 +37,22 @@ def test_off_by_default_and_author_opt_in(client, admin, riya):
         _switch(client, admin, False)
 
 
+def test_the_app_is_told_what_can_be_saved(client, admin, riya):
+    pid = _post([{"url": "https://x.y/z.jpg", "kind": "image"}, {"url": "/media/abc124.mp4", "kind": "video"}]); url = f"/posts/{pid}/download-settings"
+    assert client.get(url, headers=riya).status_code == 403      # switch off
+    _switch(client, admin, True)
+    try:
+        one = [{"item": 1, "kind": "video", "clean": False, "uhd": False, "review": False}]      # the address elsewhere can't be downloaded; the number stays the one download() wants
+        assert client.get(url, headers=riya).json() == {"mine": True, "downloads": False, "items": one}
+        assert client.get(url, headers=admin).json() == {"mine": False, "downloads": False, "items": []}
+        assert client.put(url, json={"downloads": True}, headers=riya).status_code == 200
+        assert client.get(url, headers=admin).json() == {"mine": False, "downloads": True, "items": one}
+        assert client.get(f"/posts/{pid}/download?item=1", headers=admin).status_code == 200
+        with SessionLocal() as db: db.get(M.Post, pid).hidden = True; db.commit()
+        assert client.get(url, headers=admin).status_code == 404
+    finally: _switch(client, admin, False)
+
+
 def test_entitlement_granted_once_per_order(client):
     db = SessionLocal()
     try:

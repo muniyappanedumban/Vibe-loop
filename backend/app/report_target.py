@@ -12,7 +12,7 @@ CATEGORY = {"harassment": "harassment", "impersonation": "impersonation", "spam"
 def _kinds() -> dict:
     from .models_ads import Campaign
     from .routes_blink_stickers import BlinkSticker
-    return {"status": M.Status, "sticker": BlinkSticker, "campaign": Campaign, "post": M.Post, "user": M.User, "comment": M.Comment, "spark": M.Spark, "review": M.Review}
+    return {"status": M.Status, "sticker": BlinkSticker, "campaign": Campaign, "post": M.Post, "user": M.User, "comment": M.Comment, "spark": M.Spark, "review": M.Review, "job": M.JobPost}
 
 def well_formed(target) -> str:
     """The target as it is kept, or 400: empty, undefined, null."""
@@ -30,6 +30,7 @@ def states(db: Session, targets: list[str]) -> dict[str, str]:
         kind, sep, i = t.partition(":")
         if t == GENERAL: out[t] = "no target"
         elif sep and kind == "ad": out[t] = "here"   # campaigns and house ads: several tables
+        elif kind in ("idea", "biz_update"): out[t] = "here" if db.get(M.KV, (kind, i)) else "gone"      # the idea board, business updates: in KV
         elif sep and kind not in kinds: out[t] = "unknown kind"
         else: want.setdefault(kind if sep else "", {})[i if sep else t] = t
     for kind, ids in want.items():

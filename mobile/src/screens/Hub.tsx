@@ -1,4 +1,6 @@
 import { t as $t } from '../lib/config';
+import { PassportRow } from './Competitions';
+import { usePulled } from '../lib/usePulled';
 import { linkKey } from '../lib/linkKey';
 import { block, restrict } from '../lib/blocked';   // R114 port (hood-revoke): the wanted state is sent; shown only after the server's yes
 import { chatbotOn } from '../lib/saathi';
@@ -148,7 +150,7 @@ export function SpeakUp({ route, navigation }: any) {
           {['actioned', 'closed'].includes(t.status) ? (t.rating ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.you_rated_this", "You rated this")} {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
             : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text style={T.small}>{$t("app.screens.Hub.how_did_we_do", "How did we do?")}</Text>
               {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} hitSlop={6}
-                onPress={() => call<any>('POST', `/speakup/${t.id}/rate`, { stars: n }).then(r => setMine(m => m.map(x => (x.id === t.id ? r : x)))).catch(() => {})}><Text style={{ fontSize: 22, color: C.violet }}>☆</Text></Pressable>)}</View>) : null}
+                onPress={() => call<any>('POST', `/speakup/${t.id}/rate`, { stars: n }).then(r => setMine(m => m.map(x => (x.id === t.id ? r : x)))).catch((e: any) => show(e?.message ?? 'Not sent. Please try again.', 'err'))}><Text style={{ fontSize: 22, color: C.violet }}>☆</Text></Pressable>)}</View>) : null}
         </Card>)}
         {!mine.length || mineSt.err ? <LoadState loading={mineSt.loading && !mine.length} err={mineSt.err} onRetry={loadMine} empty={mineSt.done && !mine.length ? 'No tickets yet.' : null} /> : null}
       </>)}
@@ -229,6 +231,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </CollapsibleSection>
       <ShopShelf creatorId={id} navigation={navigation} />
+      {!srv?.locked ? <PassportRow id={id} navigation={navigation} /> : null}
       {online() && !srv?.locked ? <MembersJoinCard creatorId={id} show={show} /> : null}
       {online() && !srv?.locked ? <JoinTiers creatorId={id} show={show} /> : null}
       {online() && !srv?.locked ? <Support creatorId={id} name={shown.name} show={show} /> : null}
@@ -345,6 +348,7 @@ export function HelpArticle({ navigation, route }: any) {
   const slug = route?.params?.slug; const { toast, show } = useToast(); const [a, setA] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [voted, setVoted] = useState<boolean | null>(null);
   const guideMod = route?.params?.module; // R62 guides (vibeloop5 b9e74fe1) live under /learn/guides/{slug}?module=
   const load = () => call<any>('GET', guideMod ? `/learn/guides/${encodeURIComponent(slug)}?module=${encodeURIComponent(guideMod)}` : `/support/help/${encodeURIComponent(slug)}`).then(setA).catch(e => setErr(e.message));
+  usePulled(() => load());
   useEffect(() => { load(); }, [slug]);
   // R71 #40 "Read next" (OFF): the guide after this one in its own section's order; the person's own reads, nothing sent beyond the list request.
   const nextOn = useConfig(x => x.cfg.features.learnReadNext === true); const [nextG, setNextG] = useState<any>(null);

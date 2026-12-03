@@ -58,3 +58,17 @@ def test_finance_read_still_reads_split_money_areas():
     for role in ("analyst", "compliance_officer", "ads_manager"):
         g = expand_actions(set(DEFAULT_MATRIX[role]))
         assert {"pricing.read", "refunds.read", "payouts.read"} <= g and "payouts.write" not in g
+
+def test_who_reviews_ads_can_open_the_lists_and_nothing_else(client, admin):
+    from app import models_ads as A
+    from tests.test_admin_roles import as_role
+    with SessionLocal() as db:
+        db.add(A.Advertiser(id="rv_a", owner_id="usr_riya", business_name="B", email="b@e.com", category="food", status="verified")); db.flush()
+        db.add(A.Campaign(id="rv_c", advertiser_id="rv_a", name="c", placements=["feed"], targeting={}, creative={}, budget=10_000, start_at=0, end_at=M.now_ms() + 9_999_999, status="pending")); db.commit()
+    for role, money in (("campaign_reviewer", False), ("ads_manager", True), ("moderator", True), ("analyst", True)):
+        h = as_role(client, role); r = client.get("/admin/ad-campaigns", headers=h); assert r.status_code == 200, role
+        assert ("budget" in next(x for x in r.json() if x["id"] == "rv_c")) is money, role
+        assert client.get("/admin/ads/creatives", headers=h).status_code == 200, role
+    for role in ("campaign_reviewer", "ads_manager"):
+        h = as_role(client, role); assert [client.get(p, headers=h).status_code for p in ("/admin/reports", "/admin/ads/brand-safety")] == [403, 403]      # no other part of moderation
+    assert client.get("/admin/ad-campaigns", headers=as_role(client, "translator")).status_code == 403

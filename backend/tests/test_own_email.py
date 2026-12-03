@@ -115,10 +115,11 @@ def test_the_proof_beside_a_change_of_address(client):
     assert ok is True and at == ("moved@example.com" if out["move"] == 200 else V) and (out["own"] == 200 or out["move"] == 200) and all(x in (200, 400, 401, 409) for x in out.values()), out
 def wait_for(client, go, during):
     """go() in a second connection while during(db) is done and not committed yet."""
-    import threading, time
+    import threading
+    from tests.test_review_account import backends, waits_for
     out = []; ratelimit.limiter.reset()
     with SessionLocal() as db:
-        SP.hold(db, V); t = threading.Thread(target=lambda: out.append(go())); t.start(); time.sleep(0.6); assert not out, "it has to wait for the address"
+        SP.hold(db, V); t = threading.Thread(target=lambda: out.append(go())); pid = backends(db); t.start(); assert waits_for(pid, 30) and not out, "it has to wait for the address"
         during(db); db.commit()
     t.join(30); assert out; return out[0]
 @pytest.mark.parametrize("what", ["suspended", "erased"])

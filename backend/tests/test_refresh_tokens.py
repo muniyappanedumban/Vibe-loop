@@ -39,6 +39,22 @@ def test_racing_refreshes_get_the_same_pair(client):
     assert b.status_code == 200 and b.json()["refreshToken"] == a["refreshToken"]   # same new pair, no logout
     assert client.post("/auth/refresh", json={"refreshToken": a["refreshToken"]}).status_code == 200
 
+def _later(rt, ms=3_600_000):
+    """As if the last renewal (and what was seen of the session since) were an hour ago."""
+    with SessionLocal() as db:
+        sid = rt.split(".")[0]; k = db.get(M.KV, ("refresh", sid)); k.value = {**k.value, "rotAt": k.value["rotAt"] - ms}; db.get(M.AuthSession, sid).last_seen -= ms; db.commit()
+
+def test_an_answer_that_never_arrived_is_not_a_theft(client):
+    rt1 = signin(client)["refreshToken"]; lost = client.post("/auth/refresh", json={"refreshToken": rt1}).json(); _later(rt1)
+    again = client.post("/auth/refresh", json={"refreshToken": rt1}); assert again.status_code == 200 and again.json()["refreshToken"] == lost["refreshToken"]
+    assert client.get("/me", headers={"Authorization": f"Bearer {again.json()['token']}"}).status_code == 200
+
+def test_the_old_code_after_the_new_pair_was_used_is_a_theft(client):
+    rt1 = signin(client)["refreshToken"]; new = client.post("/auth/refresh", json={"refreshToken": rt1}).json()
+    assert client.get("/me", headers={"Authorization": f"Bearer {new['token']}"}).status_code == 200      # at once: the once-a-minute write must not hide it
+    _later(rt1); assert client.post("/auth/refresh", json={"refreshToken": rt1}).status_code == 401
+    assert client.post("/auth/refresh", json={"refreshToken": new["refreshToken"]}).status_code == 401
+
 def test_reuse_detected_after_many_rotations(client):
     s = signin(client); first = s["refreshToken"]; cur = first
     from app.ratelimit import limiter

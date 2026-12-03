@@ -64,7 +64,8 @@ def access_gate(headers: dict, method: str = "GET"):
             return 503, acc.get("maintenanceMessage") or "Down for maintenance", [(b"retry-after", b"300")]
         # CAT10K M081 read-only mode: people can still read and sign in; writes wait (staff exempt). Safer than full maintenance.
         if acc.get("readOnly") and method not in ("GET", "HEAD", "OPTIONS") and not (u and u.role in STAFF_ROLES):
-            return 503, acc.get("readOnlyMessage") or "VibeLoop is read-only for a short while — you can browse, posting will be back soon", [(b"retry-after", b"120")]
+            msg = acc.get("readOnlyMessage") or ""      # released apps cover everything with the maintenance page for a 503 that has Retry-After or says "maint": people should still browse
+            return 503, msg if msg and "maint" not in msg.lower() else "VibeLoop is read-only for a short while — you can browse, posting will be back soon", []
         cv = _ver(headers.get(b"x-app-version", b"").decode("latin-1"))
         mv = _ver(acc.get("minAppVersion") or "0.0.0")
         if acc.get("forceUpdate") and cv and mv and cv < mv:
@@ -131,7 +132,7 @@ class SecurityMiddleware:
             import anyio
             from sqlalchemy.exc import TimeoutError as _PoolTimeout
             try: blocked = await anyio.to_thread.run_sync(_gates, headers, path, path, scope.get("method", "GET"))
-            except _PoolTimeout: blocked = (503, "Busy right now — please try again in a moment", [(b"retry-after", b"2")])
+            except _PoolTimeout: blocked = (503, "Busy right now — please try again in a moment", [])
             if blocked: return await _send_json(send, *blocked)
 
         async def send_wrapped(msg):
@@ -163,12 +164,14 @@ def touch_presence(authz: str) -> dict | None:
     """Who is signed in; record last_seen_at at most once per 60 s. Returns the viewer context or None."""
     if not authz.startswith("Bearer "): return None
     from .security import signed_in
+    from .v2common import ghost_now
     db = SessionLocal()
     try:
         u = signed_in(db, authz)
         if not u: return None
         now = M.now_ms()
-        if not u.last_seen_at or now - u.last_seen_at >= PRESENCE_EVERY_MS: u.last_seen_at = now; db.commit()
+        if not u.last_seen_at or now - u.last_seen_at >= PRESENCE_EVERY_MS:
+            if not ghost_now(u): u.last_seen_at = now; db.commit()
         return {"id": u.id, "lsv": u.last_seen_visible is not False}
     except Exception: return None
     finally: db.close()
@@ -239,7 +242,7 @@ class TimeoutMiddleware:
 class AdmissionMiddleware:
     """PERF-2 backpressure. The stress test showed that past saturation the API gets slower for everyone and serves
     fewer requests overall. Each worker now admits at most MAX_INFLIGHT requests at once; the next one gets an immediate
-    503 with Retry-After instead of queueing (the app retries). Exempt: health checks, sign-in, payment webhooks,
+    503 (without Retry-After: the apps take that for maintenance) instead of queueing (the app retries). Exempt: health checks, sign-in, payment webhooks,
     staff/admin and WebSockets, so recovery, money and operations keep working under load.
     OFF by default (MAX_INFLIGHT=0). Local measurement (28 Nov, 2 workers, 50 readers): a limit of 12 per worker made
     p95 worse (2.3 s vs 0.9-1.2 s) and served fewer requests on that machine, so the value must be chosen from a load test
@@ -256,7 +259,7 @@ class AdmissionMiddleware:
             return await self.app(scope, receive, send)
         if self.inflight >= self.limit:
             self.shed += 1
-            return await _send_json(send, 503, "VibeLoop is busy — try again in a moment", extra=[(b"retry-after", b"2")])
+            return await _send_json(send, 503, "VibeLoop is busy — try again in a moment")
         self.inflight += 1
         try: await self.app(scope, receive, send)
         finally: self.inflight -= 1

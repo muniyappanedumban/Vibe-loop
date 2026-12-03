@@ -2,15 +2,20 @@
 // snake "Naga" and ladders, a lotus at 100, player tokens with the real person's name and initial, a rolling die, hop-by-hop moves and a
 // win celebration. Reduce Motion: moves and the die change at once. Same rules and switch as before (game_snakeladder, OFF by default).
 import { t as $t } from '../lib/config';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Text as SText, Path, Line, Circle, G, Defs, LinearGradient, Stop, Ellipse } from 'react-native-svg';
 import { Screen, Btn } from '../components/UI';
+import { FindPlayer } from '../components/FindPlayer';
+import { GamePlayers } from '../components/GamePlayers';
+import { GameSound } from '../components/GameSound';
+import { PlayAgain } from '../components/PlayAgain';
 import { C, T, S } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
 import { gamesOn } from '../lib/games';
-import { slNew, slMove, JUMPS, type SL } from '../lib/games5/snakeLadder';
+import { useMatch } from '../lib/useMatch';
+import { slFrom, type SLServer, slNew, slMove, JUMPS, type SL } from '../lib/games5/snakeLadder';
 import { cellXY, hopPath, snakePath, ladder, isDark } from '../lib/games5/mokshaGeo';
 import { useReduceMotion, Celebrate, Fx, useMotion } from '../lib/motion';
 import { DUR, EASE } from '../theme/motionTokens';
@@ -38,30 +43,46 @@ function Banner({ w }: { w: number }) {
   </Svg>;
 }
 
-export function GameSnakes() {
-  const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_snakeladder === true);
+/** route.params.gameId = a game with people on other phones: the server rolls and moves (game_rules/mokshapatam.py). Otherwise one phone is passed round. */
+export function GameSnakes({ route, navigation }: any = {}) {
+  const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
+  const { g, msg, busy: sending, load, send } = useMatch<SLServer>(matchId, navigation); const v = g?.state?.players ? g.state : null;
+  const on = useConfig(x => gamesOn(x.cfg.features) && (x.cfg.features.game_snakeladder === true || (!!matchId && (x.cfg.features as any).game_mokshapatam === true)));   // the server's name for it
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || (me as any)?.handle || 'You';
-  const names = [myName, 'Friend'];
+  const names = v ? v.players.map((id, i) => (id === myId ? myName : v.players.length === 2 ? other : `Player ${i + 1}`)) : [myName, 'Friend'];
   const { width } = useWindowDimensions(); const size = Math.min(width - 32, 380);
-  const [s, setS] = useState<SL>(() => slNew(2)); const [shown, setShown] = useState<number[]>([0, 0]); const [die, setDie] = useState(1); const [busy, setBusy] = useState(false); const [party, setParty] = useState(false);
+  const [local, setS] = useState<SL>(() => slNew(2)); const s = useMemo(() => (v ? slFrom(v) : local), [v, local]); const seen = useRef(-1); const [shown, setShown] = useState<number[]>([0, 0]); const [die, setDie] = useState(1); const [busy, setBusy] = useState(false); const [party, setParty] = useState(false);
   const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const moDice = useMotion('glow.game_snakes_ladders_dice_roll'); const moLadder = useMotion('glow.game_snakes_ladders_ladder_up'); const moSnake = useMotion('glow.game_snakes_ladders_snake_down'); const moWin = useMotion('glow.game_snakes_ladders_reach_100'); const moHop = useMotion('glow.game_snakes_ladders_token_step'); const moTurn = useMotion('glow.game_snakes_ladders_turn_change');   // R124 (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
-
-  const roll = () => {
-    if (busy || s.winner != null) return; const r = 1 + Math.floor(Math.random() * 6); const next = slMove(s, r); const who = s.turn; const from = s.pos[who];
-    const finish = () => { setS(next); setShown(next.pos); setBusy(false); if (next.winner != null) setParty(true); };
+  const walk = (who: number, from: number, r: number, finish: () => void) => {   // the die turns, then the token hops; with less motion both change at once
     if (rm) { setDie(r); finish(); return; }
     setBusy(true); spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: DUR.wobble, easing: EASE.out, useNativeDriver: true }).start(() => setDie(r));
     const path = hopPath(from, r); const t0 = DUR.emphasis;
     path.forEach((n, i) => timers.current.push(setTimeout(() => setShown(p => { const q = [...p]; q[who] = n; return q; }), t0 + i * DUR.micro)));
-    const after = t0 + path.length * DUR.micro + (JUMPS[from + r] ? DUR.settle : 0);
-    timers.current.push(setTimeout(finish, after));
+    timers.current.push(setTimeout(finish, t0 + path.length * DUR.micro + (JUMPS[from + r] ? DUR.settle : 0)));
+  };
+  useEffect(() => {   // the server's last roll, shown on both phones
+    if (!v) return; const n = v.log_n ?? 0, l = v.log?.[v.log.length - 1], one = seen.current >= 0 && n === seen.current + 1; const fresh = seen.current >= 0 && n > seen.current; seen.current = n;
+    const finish = () => { setShown(s.pos); setBusy(false); if (fresh && v.result?.winner && v.result.winner === myId) setParty(true); };
+    timers.current.forEach(clearTimeout); timers.current = [];
+    if (one && l) walk(v.players.indexOf(l.by), l.from, l.roll, finish); else { if (l) setDie(l.roll); finish(); }
+  }, [g?.version]);
+  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+
+  if (matchId && !v) return <Screen><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.MokshaPatam.try_again", "Try again")} onPress={load} /> : null}</Screen>;
+  const mine = !matchId || (g?.status === 'open' && v?.turn === myId); const over = s.winner != null || (!!matchId && g?.status !== 'open');
+  const roll = () => {
+    if (busy || sending || !mine || over) return; if (matchId) { send({ roll: true }); return; }
+    const r = 1 + Math.floor(Math.random() * 6); const next = slMove(s, r); const who = s.turn; const from = s.pos[who];
+    walk(who, from, r, () => { setS(next); setShown(next.pos); setBusy(false); if (next.winner != null) setParty(true); });
   };
   const c = size / 10;
   const jumps = Object.entries(JUMPS).map(([a, b]) => [Number(a), b] as const);
   return <Screen><View testID="game-snakeladder">
+    {!matchId && navigation ? <FindPlayer game="mokshapatam" navigation={navigation} /> : null}
+    {matchId ? <GamePlayers other={other} route={route} /> : null}
+    {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
     <Banner w={size} />
     <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
       {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? '#FFF3DC' : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>
@@ -84,13 +105,15 @@ export function GameSnakes() {
       </Svg>
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.MokshaPatam.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || s.winner != null}><Die n={die} spin={spin} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.MokshaPatam.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || sending || !mine || over}><Die n={die} spin={spin} /></Pressable>
       <View style={{ minWidth: 0, flexShrink: 1 }}>
-        <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{s.winner != null ? `${names[s.winner]} reached the lotus!` : busy ? 'Moving…' : `${names[s.turn]}, tap the die`}</Text>
+        <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{s.winner != null && !busy ? `${names[s.winner]} reached the lotus!` : busy ? 'Moving…' : over ? 'This game is over.' : mine ? `${names[s.turn]}, tap the die` : `Waiting for ${names[s.turn]}`}</Text>
         <Fx on={moHop && busy} kind="pop" changesOnly trigger={busy}><Fx on={moTurn} kind="slide" changesOnly trigger={s.turn}><Fx on={moDice} kind="pop" changesOnly trigger={s.last}><Fx on={moLadder && !!s.last && s.last.to > s.last.from + s.last.roll} kind="rise" changesOnly trigger={s.last}><Fx on={moSnake && !!s.last && s.last.to < s.last.from + s.last.roll} kind="wobble" changesOnly trigger={s.last}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={T.small}>{s.last ? `Rolled ${s.last.roll}: ${s.last.from || 'start'} → ${s.last.to}${JUMPS[s.last.from + s.last.roll] ? (s.last.to > s.last.from + s.last.roll ? ' · up a ladder' : ' · Naga bit!') : ''}` : 'Exactly 100 wins. A 6 rolls again.'}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
       </View>
     </View>
-    {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.MokshaPatam.play_again", "Play again")} onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}
+    {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}
+    {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.MokshaPatam.play_again", "Play again")} onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}
+    <GameSound cues={[['dice', busy ? 1 : 0], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

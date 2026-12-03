@@ -4,7 +4,7 @@ import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-nativ
 import { AQUA } from './theme';
 export type ChatIconName = 'chats' | 'speaker' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
   | 'unlock' | 'poll' | 'forward' | 'search' | 'mute' | 'bell' | 'plus' | 'back' | 'qr' | 'wave' | 'heart' | 'shield' | 'switch' | 'eye' | 'check' | 'close' | 'clock'
-  | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark';
+  | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark' | 'trash';
 const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   chats: (c, f) => <><Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h8A2.5 2.5 0 0 1 17 6.5v5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3v-3.2A2.5 2.5 0 0 1 4 11.5z" fill={f} stroke={c} /><Path d="M19 9.5a2 2 0 0 1 1 1.7V15a2 2 0 0 1-1 1.7V19l-3-2h-3.5" stroke={c} /></>,
   friends: (c, f) => <><Circle cx="9" cy="8.5" r="3.5" fill={f} stroke={c} /><Path d="M3 19.5c.8-3.3 3.2-5 6-5s5.2 1.7 6 5z" fill={f} stroke={c} /><Path d="M16 5.5a3 3 0 0 1 0 6M18 14.5c1.6.6 2.6 2 3 5" stroke={c} /></>,
@@ -38,6 +38,7 @@ const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   switch: (c, f) => <><Rect x="3" y="7" width="18" height="10" rx="5" fill={f} stroke={c} /><Circle cx="15.5" cy="12" r="3" stroke={c} /><Path d="M6.5 12h3" stroke={c} /></>,
   eye: (c, f) => <><Path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill={f} stroke={c} /><Circle cx="12" cy="12" r="3" stroke={c} /></>,
   check: (c) => <Path d="m5 12.5 4.5 4.5L19 7.5" stroke={c} />,
+  trash: (c) => <Path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5" stroke={c} />,
   close: (c) => <Path d="M6 6l12 12M18 6 6 18" stroke={c} />,
   clock: (c, f) => <><Circle cx="12" cy="12" r="8" fill={f} stroke={c} /><Path d="M12 7.5V12l3 2" stroke={c} /></>,
   folder: (c, f) => <Path d="M3.5 7A2.5 2.5 0 0 1 6 4.5h3.5l2 2.5H18A2.5 2.5 0 0 1 20.5 9.5v7.5A2.5 2.5 0 0 1 18 19.5H6A2.5 2.5 0 0 1 3.5 17z" fill={f} stroke={c} />,

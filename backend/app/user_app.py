@@ -8,7 +8,8 @@ from .v2common import LENS_KEYS
 
 FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
-REACTIONS = ["heart", "fire", "laugh", "wow", "sad", "clap", "hundred", "sparkle"]
+REACTIONS = ["heart", "fire", "laugh", "touch", "clap", "boom"]   # the app's own six (mobile lib/vibemoji.ts)
+OLD_REACTIONS = {"wow", "sad", "hundred", "sparkle"}      # a list saved with one of these is from when the setting did nothing: it counts as all on
 LENSES = sorted(LENS_KEYS)
 # Owner 2 Dec (R52): new looks start OFF; the admin allows each one in "Allowed lenses". Saved admin lists keep what they had.
 NEW_LENSES = {"movie", "zoomin", "softblur", "portraitblur"}
@@ -77,7 +78,7 @@ SETTINGS = [
     _s("limits.storageQuotaProGB", "glow", "Storage per account, verified professionals (GB)", "int", 100, True, min=1, max=10000),
     _s("defaults.glow.lenses", "glow", "Allowed lenses", "multi", LENSES_ON, True, options=LENSES),
     _s("defaults.glow.feedTabs", "glow", "Feed tabs shown", "multi", FEED_TABS, options=FEED_TABS),
-    _s("defaults.glow.reactions", "glow", "Reaction set", "multi", REACTIONS, options=REACTIONS),
+    _s("defaults.glow.reactions", "glow", "Reaction set", "multi", REACTIONS, True, "Quick reactions on Drops and Flicks. The heart is the Like and always stays; likes have their own switch. VibeMoji reactions are not limited.", options=REACTIONS),
     _s("defaults.glow.hashtags", "glow", "Hashtags", "bool", True, True, "Off: tags are dropped from new posts."),
     _s("defaults.glow.mentions", "glow", "@mentions", "bool", True),
     _s("addons.glow.dailySpark", "glow", "Add-on: Daily Spark (one question a day, everyone answers)", "bool", True, True),
@@ -109,6 +110,10 @@ SETTINGS = [
     _s("limits.chatVideoMaxSec", "hush", "Chat video / video note max length (s)", "int", 60, True, min=5, max=600),
     _s("defaults.hush.callTypes", "hush", "Call types allowed", "multi", ["audio", "video"], True, options=["audio", "video"]),
     _s("limits.statusHours", "hush", "Mood (status) duration (hours)", "int", 24, help="Mood media on/off is the moodMedia feature flag.", min=1, max=72),
+    _s("limits.moodVideoSec", "hush", "Mood video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.moodFileMB", "hush", "Mood photo, video or voice: largest file (MB)", "int", 1000, True, "Never above what the upload itself allows.", min=1, max=4000),
+    *[_s(f"defaults.hush.moods.{k}", "hush", l, "bool", True, True) for k, l in (("post", "Moods: people can post new ones"), ("photo", "Moods: photos"), ("video", "Moods: videos"),
+      ("voice", "Moods: voice"), ("viewers", "Moods: owners see who viewed"), ("reactions", "Moods: reactions"), ("replies", "Moods: private replies"))],
     _s("limits.editWindowMin", "hush", "Message edit window (min)", "int", 15, True, min=0, max=1440),
     _s("limits.undoWindowMin", "hush", "Unsend window (min)", "int", 60, True, min=0, max=10080),
     # ---------------- Global ----------------
@@ -144,6 +149,7 @@ SETTINGS = [
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
     _s("safety.appeals", "global", "Users can appeal bans, removed posts and blocked media", "bool", True, True),
+    _s("safety.appealAnswerDays", "global", "Days to answer an appeal", "int", 15, True, "Later than this, the Appeals page marks it overdue.", min=1, max=90),
     _s("safety.appealWindowDays", "global", "Days to appeal after an action", "int", 30, True, min=1, max=365),
     _s("safety.scanUploads", "global", "Hold new uploads until scanned or reviewed", "bool", False, True, "Uses the Scanner plug when connected; otherwise uploads wait in the admin Scan Queue."),
     _s("safety.hashBlocklist", "global", "Refuse files on the hash blocklist", "bool", True, True),
@@ -194,7 +200,7 @@ for _m in ("hush", "glow"):
                    ("rewardCoupon", "Coupon rewards"), ("rewardGift", "Gift rewards"), ("rewardCash", "Wallet cash rewards (legal check first)"),
                    ("gamingPassport", "Gaming passport"), ("proPassport", "Professional passport"), ("internships", "Internship programme"),
                    ("assessments", "Assessment centre"), ("winnerDetails", "Winner details collection")):
-        SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", _k in ("gameRewards", "rewardBadge", "rewardSkin")))   # R112: cosmetic rewards ON
+        SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", False))   # all OFF, cosmetic rewards too until a lawyer has checked Game Rewards
 import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
@@ -238,6 +244,7 @@ def check_value(s: dict, v) -> str | None:
         return None
     if t == "enum": return None if v in s["options"] and type(v) is type(s["options"][0]) else f"{p} must be one of {', '.join(map(str, s['options']))}"
     if t == "multi":
+        if p == "defaults.glow.reactions" and isinstance(v, list): v = [x for x in v if x not in OLD_REACTIONS]      # an old list must not block saving the rest of its layer
         if not isinstance(v, list) or any(x not in s["options"] for x in v) or len(set(v)) != len(v): return f"{p} must be a list from: {', '.join(s['options'])}"
         return None
     if t == "str": return None if isinstance(v, str) and len(v) <= s.get("maxLen", 200) else f"{p} must be text ≤{s.get('maxLen', 200)} chars"
@@ -275,6 +282,7 @@ def get(cfg: dict, path: str):
     if t in want and (not isinstance(d, want[t]) or (t == "int" and isinstance(d, bool))): return unreadable(path)   # only a hand-written row can be like this
     if t == "multi":   # what staff left out stays out: names nobody knows are dropped, the rest counts. Old tab names are translated by their readers
         if not isinstance(d, list): return unreadable(path)
+        if path == "defaults.glow.reactions" and any(x in d for x in OLD_REACTIONS): return list(REACTIONS)
         ok = [x for x in d if x in BY_PATH[path]["options"] or (path == "defaults.glow.feedTabs" and isinstance(x, str) and x in LEGACY_TABS)]
         if len(ok) != len(d): unreadable(path)
         return ok

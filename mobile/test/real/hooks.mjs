@@ -9,7 +9,7 @@ registerHooks({
   resolve(spec, ctx, next) {
     if (PHONE.test(spec) && !/node_modules/.test(ctx.parentURL ?? '') || spec === 'react') return { url: here, shortCircuit: true };
     if (spec.startsWith('.') && /\/src\//.test(ctx.parentURL ?? '')) {
-      if (/\/(components|screens|theme)\//.test(spec)) return { url: here, shortCircuit: true };
+      if (/\/(components|screens|theme)\//.test(spec) && !/\/appearanceRules$/.test(spec)) return { url: here, shortCircuit: true };
       for (const e of ['.ts', '/index.ts']) { const u = new URL(spec + e, ctx.parentURL); if (existsSync(fileURLToPath(u))) return { url: u.href, shortCircuit: true, format: 'commonjs' }; }
       if (existsSync(fileURLToPath(new URL(spec + '.tsx', ctx.parentURL)))) return { url: here, shortCircuit: true };
     }

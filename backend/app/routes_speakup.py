@@ -196,7 +196,7 @@ def grievance_officer(db: Session = Depends(get_db)):
     Contact details come from the admin-managed page `grievance-officer` (Admin → Pages, contacts items)."""
     p = db.get(M.Page, "grievance-officer")
     base = {"ackHours": ACK_MS // HOUR, "resolveDays": DEFAULT_RESOLVE_MS // (24 * HOUR), "removalHours": REMOVAL_MS // HOUR,
-            "intimateImageryHours": RESOLVE_MS["intimate_imagery"] // HOUR, "fileVia": "Speak Up → category Grievance"}
+            "intimateImageryHours": RESOLVE_MS["intimate_imagery"] // HOUR, "impersonationHours": RESOLVE_MS["impersonation"] // HOUR, "fileVia": "Speak Up → category Grievance"}
     if not p or not p.published: return {**base, "configured": False, "title": "Grievance Officer", "body": "", "contacts": []}
     return {**base, "configured": True, "title": p.title, "body": p.body, "contacts": p.items or [], "updatedAt": p.updated_at}
 

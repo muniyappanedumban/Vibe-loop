@@ -23,7 +23,7 @@ def test_local_ones_are_fine():
 
 
 def test_the_flag_adds_accounts_but_never_drops_tables():
-    e = {"DATABASE_URL": U(host="db"), "SEED_DEMO_ON_SERVER": "yes"}; assert no(e) is None and no(e, True) and no({**e, "SEED_DEMO_ON_SERVER": "1"})
+    e = {"DATABASE_URL": U(host="db"), "SEED_DEMO_ON_SERVER": "yes"}; assert no(e) is None and no(e, True) and no({**e, "SEED_DEMO_ON_SERVER": "1"}) and "production" in no({**e, "ENV": "prod"})
 
 
 def test_a_refused_run_touches_nothing(client, monkeypatch):

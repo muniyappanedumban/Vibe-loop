@@ -1,6 +1,7 @@
 // EM-12-043 Hush call links (API backend/app/call_links.py, switch callLinks): make a time-limited link that lets
 // someone call you without being friends first, and open one you were sent. Group-call links live in Group info (#353).
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Share } from 'react-native';
 import { CC } from '../theme';
@@ -14,6 +15,7 @@ export function CallLinks() {
   const [media, setMedia] = useState<'audio' | 'video'>('audio'); const [hours, setHours] = useState(24); const [uses, setUses] = useState(1);
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = () => call<{ items: any[] }>('GET', '/calls/links').then(r => { setRows(r.items); setErr(null); }).catch(e => setErr(off(e)));
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   const make = () => call<any>('POST', '/calls/links', { media, hours, uses }).then(r => { load(); Share.share({ message: `Call me on VibeLoop Hush: ${r.url}` }).catch(() => {}); }).catch(e => show(off(e), true));
   const revoke = (id: string) => call('DELETE', `/calls/links/${id}`).then(() => { show('Link turned off'); load(); }).catch(e => show(off(e), true));

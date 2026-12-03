@@ -1,4 +1,5 @@
 import { shown } from '../lib/gone';
+import { usePulled } from '../lib/usePulled';
 import { kindly } from '../lib/kindNudge';
 import { mentionQuery, applyMention } from '../lib/mentions';
 import { threadFolded, countReplies } from '../lib/commentThreads';
@@ -16,6 +17,7 @@ import { uploadMedia, isVideoUrl } from '../lib/uploads';
 import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature, useConfig } from '../lib/config';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState } from '../components/UI';
 import { useSession } from '../lib/api';
@@ -34,17 +36,19 @@ import { EchoPanel } from '../components/Signature';
 type Cm = { creatorHeart?: boolean; id: string; by: any; user?: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean; replyTo?: string | null; editedAt?: number | null; pinned?: boolean; mediaUrl?: string | null; moji?: number | null };
 type Sort = 'old' | 'new' | 'top';
 // Comments v2 — threads (one level), reply, edit, author pin, sort Top / Newest / Oldest.
-export function Comments({ route }: any) {
+export function Comments({ route, navigation }: any) {
+  const [waiting, setWaiting] = useState(0);   // comments only the author of the Drop can let through (comment_review.py)
   const pid = route?.params?.id; const [all, setItems] = useState<Cm[]>([]); const blocked = useSocial(x => x.blocked); const items = shown(blocked, all); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
   const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
   const heartOn = useConfig(c => (c.cfg.features as any).creatorHeart === true); const postBy = useSocial(s => s.posts.find(p => p.id === pid)?.by);   // R72 creator heart (vibeloop8 1df194dd3, OFF)
   const commentsOff = useSocial(s => { const q = s.posts.find(p => p.id === pid); return q ? !canComment(q) : false; });
-  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); };
+  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); setCursor(r.nextCursor ?? null); setWaiting(r.waiting ?? 0); };
   // First-page state: spinner while loading, error card + retry on failure, offline note — the empty text only after a successful load.
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [loadErr, setLoadErr] = useState('');
   const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
   const [sureDel, setSureDel] = useState<string | null>(null);
+  usePulled(() => reload());
   useEffect(() => { reload(); }, [pid]);
   const reset = () => { if (replyTo) setOpenT(o => ({ ...o, [replyTo.id]: true })); setTxt(''); setReplyTo(null); setEditing(null); };
   // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
@@ -109,6 +113,7 @@ export function Comments({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
       {roots.map(c => tree(c, 0))}
       {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}
+      {waiting ? <Row icon="chat" title={$t("app.screens.Micro.to_review", "Comments to review")} sub={String(waiting)} onPress={() => navigation.navigate('HeldComments')} /> : null}
       {!items.length || phase !== 'ok' ? <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !items.length} err={phase === 'err' ? loadErr : null} onRetry={() => reload()} empty={!items.length ? 'No comments yet — start it.' : null} /> : null}
       {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: 10, marginTop: S.sm }}>
         <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />
@@ -128,6 +133,7 @@ export function Comments({ route }: any) {
 export function LoveTrail({ navigation }: any) {
   const [items, setItems] = useState<any[]>([]); const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); call<any>('GET', '/me/likes').then(r => { setItems(Array.isArray(r) ? r : r.items ?? []); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your Love Trail'); setPhase('err'); }); };
+  usePulled(() => load());
   useEffect(load, []);
   return (
     <Screen>
@@ -144,6 +150,7 @@ export function SaveStack({ navigation, route, topSlot }: any) {
   const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
+  usePulled(() => load());
   useEffect(load, []);
   // EM-14-013 Together: share a stack with friends (they can add and remove Drops)
   const [shareFor, setShareFor] = useState<string | null>(null); const [friends, setFriends] = useState<any[]>([]);
@@ -170,12 +177,12 @@ export function SaveStack({ navigation, route, topSlot }: any) {
 }
 
 export function MoodDrop({ navigation }: any) {
-  const [moji, setMoji] = useState(118); const [text, setText] = useState(''); const { toast, show } = useToast();
+  const choice = offered(VIBEMOJI, useHiddenMoji()); const [moji, setMoji] = useState(() => (choice.some(m => m.id === 118) ? 118 : choice[0]?.id ?? 118)); const [text, setText] = useState(''); const { toast, show } = useToast();
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Micro.mood_drop", "Mood Drop")} sub={$t("app.screens.Micro.today_s_vibe_in_one_emoji_lasts_24h", "Today's vibe in one emoji · lasts 24h")} />
       <View style={{ alignItems: 'center', marginVertical: 12 }}><VibeMoji id={moji} size={110} /></View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>{VIBEMOJI.slice(0, 60).map(item => <Pressable accessibilityRole="button" key={item.id} onPress={() => setMoji(item.id)} style={{ padding: 3, borderRadius: 10, backgroundColor: moji === item.id ? C.violetSoft : 'transparent' }} accessibilityLabel={item.name}><VibeMoji id={item.id} size={30} /></Pressable>)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>{choice.slice(0, 60).map(item => <Pressable accessibilityRole="button" key={item.id} onPress={() => setMoji(item.id)} style={{ padding: 3, borderRadius: 10, backgroundColor: moji === item.id ? C.violetSoft : 'transparent' }} accessibilityLabel={item.name}><VibeMoji id={item.id} size={30} /></Pressable>)}</View>
       <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Micro.say_it_in_a_few_words_optional", "Say it in a few words (optional)")} value={text} onChangeText={setText} maxLength={40} placeholder={$t("app.screens.Micro.locked_in", "locked in")} /></View>
       <Btn title={$t("app.screens.Micro.drop_my_mood", "Drop my mood")} icon="smile" onPress={() => call('PUT', '/me/mood', { moji, text }).then(() => { show('Mood dropped for 24h'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'))} />
     </Screen>{toast}</View>

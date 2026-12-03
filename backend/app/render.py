@@ -150,10 +150,12 @@ def process(db: Session, job_row: M.KV) -> str:
 
 def _process(db: Session, job_row: M.KV) -> str:
     """Render one job. Returns the final status."""
+    from . import voice_effects
     job = dict(job_row.value); p = db.get(M.Post, job["postId"])
     def finish(status: str, error: str | None = None, **extra):
         job.update(status=status, error=error, at=M.now_ms(), **extra); job_row.value = job
         if p: p.edit = {**(p.edit or {}), "render": status}
+        if p and status in ("failed", "skipped") and voice_effects.waiting(p): voice_effects.tell(db, p)      # it stays with its author
         db.commit(); return status
     if not p or p.hidden: return finish("dropped", "Post removed")
     if not FFMPEG: return finish("skipped", "ffmpeg isn't installed on this server — edits apply at playback")
@@ -169,6 +171,10 @@ def _process(db: Session, job_row: M.KV) -> str:
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
     from . import media_helpers
     if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
+    held, wish = voice_effects.waiting(p), (p.edit or {}).get("goLive")
+    if held:
+        if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")
+        edit["voice"] = p.edit["voice"]
     other_path = None
     try:
         if duet:
@@ -210,6 +216,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
               **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k == "recipe"}}
     for c in approved: ad_seen.keep(db, c)
+    if held: voice_effects.release(p, wish)
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
     from . import storage
     for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket
@@ -255,9 +262,11 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
         try:
             run_pending()
             from . import captions; captions.run_pending()  # #98 auto captions share the render worker
+            from . import wm_copy; wm_copy.run_pending()  # watermarked copies for free downloads
             from . import video_ops; video_ops.run_pending()  # R49 automatic edit suggestions share it too
             ticks += 1
             if ticks % 10 == 0: from .ai_stop import resume_all; resume_all()
+            if ticks % 1000 == 0: wm_copy.sweep()
             if ticks % 100 == 0:
                 db = SessionLocal()
                 try: requeue_stale(db)

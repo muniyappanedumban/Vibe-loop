@@ -4,7 +4,8 @@ Everything is OFF until the admin switches it on: features.competitions, feature
 Competitions (single elimination, solo or team):
   staff (perm config, reason + audit):  POST /admin/competitions {game, title, kind, teamMin, teamMax, entryMax, startsAt, adultsOnly}
                                         POST /admin/competitions/{id}/{open|start|cancel} {reason}
-  people:  GET /competitions · GET /competitions/{id} (bracket) · POST /competitions/{id}/entries {name?} (solo: yourself; team: you are
+                                        GET /admin/competitions · GET /admin/competitions/{id} (the matches with their entries' ids)
+  people:  GET /competitions · GET /competitions/{id} (bracket; while a team competition is open, its teams) · POST /competitions/{id}/entries {name?} (solo: yourself; team: you are
            captain) · POST /competitions/{id}/entries/{eid}/join (a team member, up to teamMax) · DELETE /competitions/{id}/entries/mine
 Every match is a normal JUDGED game session (chat_games + vibeloop6's game_rules, conv_id "comp:<id>"); the server's signed result is the
 ONLY source of a win (chat_games calls on_result). A team plays through its captain. A bye advances on its own. The final's winner gets a
@@ -27,6 +28,7 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["competitions"])
 STAFF = perm("config")
+GAMES = {"chess", "carrom"}     # games of skill only. Ludo and Moksha Patam use dice: not for competitions until the owner's lawyer has answered
 BASE["features"].setdefault("competitions", False)
 BASE["features"].setdefault("gamingPassport", False)   # one name with vibeloop5's r78_rewards KEYS
 PREFIX = "comp:"
@@ -119,12 +121,28 @@ class CompIn(BaseModel):
 @router.post("/admin/competitions")
 def create(b: CompIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from . import chat_games as G
-    if b.game not in G.REG or not G.judged(b.game): raise HTTPException(422, "Pick a game the server judges (chess, ludo, mokshapatam, carrom)")
+    if b.game not in GAMES or b.game not in G.REG or not G.judged(b.game): raise HTTPException(422, "Pick chess or carrom")
     if b.kind == "solo" and (b.teamMin, b.teamMax) != (1, 1): raise HTTPException(422, "A solo competition has teams of one")
     if b.teamMin > b.teamMax: raise HTTPException(422, "teamMin is more than teamMax")
     c = Competition(game=b.game, title=" ".join(b.title.split()), kind=b.kind, team_min=b.teamMin, team_max=b.teamMax, entry_max=b.entryMax,
                     starts_at=b.startsAt, adults_only=b.adultsOnly, created_by=a.handle)
     db.add(c); db.flush(); audit(db, a.handle, "competition.create", f"{c.id} {b.reason}"[:300]); db.commit(); return comp_json(db, c)
+
+
+@router.get("/admin/competitions")
+def staff_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return {"items": [comp_json(db, c) for c in db.scalars(select(Competition).order_by(Competition.at.desc()).limit(100))]}
+
+
+@router.get("/admin/competitions/{cid}")
+def staff_one(cid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    c = db.get(Competition, cid)
+    if not c: raise HTTPException(404, "Competition not found")
+    es = {e.id: e for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id))}
+    side = lambda i: {"id": i, "name": es[i].name} if i in es else None   # noqa: E731
+    ms = db.scalars(select(CompetitionMatch).where(CompetitionMatch.competition_id == c.id).order_by(CompetitionMatch.round, CompetitionMatch.slot))
+    return {**comp_json(db, c), "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "a": side(m.a_entry), "b": side(m.b_entry), "winner": side(m.winner_entry),
+                                             "state": "decided" if m.winner_entry else m.result_sig or ("playing" if m.session_id else "waiting")} for m in ms]}
 
 
 @router.post("/admin/competitions/{cid}/{action}")
@@ -293,6 +311,9 @@ def erase(db: Session, uid: str):
     # Same lock order as every other path (competition row first, then entries/matches), so erasure never deadlocks with them
     for cid in sorted(set(db.scalars(select(CompetitionEntry.competition_id).where(*who)))): db.get(Competition, cid, with_for_update=True)
     mine = db.scalars(select(CompetitionEntry).where(*who).order_by(CompetitionEntry.id).with_for_update()).all()
+    for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.captain_id == uid).order_by(CompetitionEntry.id)):
+        c = db.get(Competition, e.competition_id)
+        if not c or c.kind != "team" or e.name.startswith("@"): e.name = "Team" if c and c.kind == "team" else "Player"      # a solo entry is called by the player's @ID
     for e in mine:
         if uid not in (e.members or []) and e.captain_id != uid: continue
         was_captain = e.captain_id == uid
@@ -321,9 +342,20 @@ def one(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if not c or c.status == "draft" or not _band_ok(c, u): raise HTTPException(404, "Competition not found")
     ms = db.scalars(select(CompetitionMatch).where(CompetitionMatch.competition_id == c.id).order_by(CompetitionMatch.round, CompetitionMatch.slot)).all()
     es = {e.id: e for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id))}
-    nm = lambda i: es[i].name if i in es else None   # noqa: E731
+    own = next((e for e in es.values() if e.status != "gone" and u.id in (e.members or [])), None); teams = []
+    from .leaving import gone_for
+    caps = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({e.captain_id for e in es.values()})))} if es else {}
+    def nm(i):
+        """Who plays, as this viewer may see it: somebody leaving, erased or suspended isn't named."""
+        e = es.get(i); x = caps.get(e.captain_id) if e else None
+        if not e or e is own or not gone_for(u, x) or (c.kind == "team" and not e.name.startswith("@")): return e.name if e else None
+        return "Team" if c.kind == "team" else "Player"
+    if c.kind == "team" and c.status == "open":
+        from .routes_feed import blocked_ids
+        hide = blocked_ids(db, u)      # as in join(): a team with a blocked person in it isn't there
+        teams = [{"id": e.id, "name": nm(e.id), "members": len(e.members or []), "mine": e is own} for e in es.values() if e.status == "in" and not hide.intersection(e.members or [])]
     cap = lambda i: es[i].captain_id if i in es else None   # noqa: E731
-    return {**comp_json(db, c, u), "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "a": nm(m.a_entry), "b": nm(m.b_entry), "winner": nm(m.winner_entry),
+    return {**comp_json(db, c, u), "in": own is not None, "myName": own.name if own else None, "teams": teams, "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "a": nm(m.a_entry), "b": nm(m.b_entry), "winner": nm(m.winner_entry),
                                                 "state": "decided" if m.winner_entry else m.result_sig or ("playing" if m.session_id else "waiting"),
                                                 "sessionId": m.session_id if u.id in (cap(m.a_entry), cap(m.b_entry)) else None} for m in ms]}
 
@@ -377,7 +409,9 @@ def leave(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     if not e: raise HTTPException(404, "You're not in this competition")
     e.members = [x for x in e.members if x != u.id]
     if not e.members: db.delete(e)
-    elif e.captain_id == u.id: e.captain_id = e.members[0]              # the team stays; the next member leads it
+    elif e.captain_id == u.id:
+        e.captain_id = e.members[0]              # the team stays; the next member leads it
+        if e.name.startswith("@"): e.name = "Team"      # it was called by the @ID of the one who left
     db.commit(); return {"ok": True}
 
 

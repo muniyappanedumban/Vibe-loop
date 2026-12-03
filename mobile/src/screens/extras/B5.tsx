@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 5 (Glow): Collab Canvas · Creator Office Hours · Fan Missions · Moodboard Pins · Time-Lock Polls · Thank-You Stories.
 // Every screen talks to /addons/b5/* — the server enforces the admin switches (addons.glow.*) and every rule.
@@ -18,6 +19,7 @@ type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -57,7 +59,7 @@ export function CollabCanvas({ route }: any) {
     <Header title={$t("app.screens.extras.B5.collab_canvas", "Collab Canvas")} sub={$t("app.screens.extras.B5.write_a_board_together_one_tile_at_a_tim", "Write a board together, one tile at a time")} />
     <Card>
       <Field label={$t("app.screens.extras.B5.canvas_title", "Canvas title")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B5.our_monsoon_poem", "Our monsoon poem")} />
-      <Field label={$t("app.screens.extras.B5.co_authors_up_to_8_ids", "Co-authors (up to 8 @IDs)")} value={who} onChangeText={setWho} autoCapitalize="none" placeholder="@aanya.eats @dev.codes" />
+      <Field label={$t("app.screens.extras.B5.co_authors_up_to_8_ids", "Co-authors (up to 8 @IDs)")} value={who} onChangeText={setWho} autoCapitalize="none" placeholder="@name @name" />
       <Btn title={busy ? 'Starting…' : 'Start canvas'} icon="layers" disabled={busy || !title.trim()} onPress={create} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
@@ -224,7 +226,7 @@ export function ThankYouStories() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B5.thank_you_stories", "Thank-You Stories")} sub={$t("app.screens.extras.B5.say_thanks_out_loud_with_their_ok", "Say thanks out loud — with their OK")} />
     <Card>
-      <Field label={$t("app.screens.extras.B5.who_helped_you_id", "Who helped you (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@dev.codes" />
+      <Field label={$t("app.screens.extras.B5.who_helped_you_id", "Who helped you (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@name" />
       <View style={chips}><Chip label={$t("app.screens.extras.B5.helped_me", "Helped me")} active={ctx === 'help'} onPress={() => setCtx('help')} /><Chip label={$t("app.screens.extras.B5.we_collabed", "We collabed")} active={ctx === 'collab'} onPress={() => setCtx('collab')} /></View>
       <Field label={$t("app.screens.extras.B5.your_story", "Your story")} value={text} onChangeText={setText} multiline maxLength={600} placeholder={$t("app.screens.extras.B5.they_stayed_up_to_help_me_fix_my_edit", "They stayed up to help me fix my edit…")} />
       <Btn title={busy ? 'Sending…' : 'Send thank-you'} icon="heart" disabled={busy || to.trim().length < 2 || text.trim().length < 10} onPress={send} />

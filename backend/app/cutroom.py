@@ -10,7 +10,7 @@ Every clip is scaled/padded to 720×1280 at 30 fps and re-encoded H.264/AAC (+fa
 silence so the concat never fails. Jobs live in KV ns "cutroom" (no table); one background thread per job, at most
 CONCURRENCY at a time. Admin switch: features.videoRender (same as the render worker). Without ffmpeg → "skipped".
 """
-import os, tempfile, threading
+import os, subprocess, tempfile, threading
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -36,6 +36,7 @@ class MusicIn(BaseModel):
     """#299 mixing: a library sound (rights-cleared only) or one of your own sounds/uploads, from startSec, at volume."""
     soundId: str | None = Field(default=None, max_length=40); mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
     volume: float = Field(default=0.5, ge=0.05, le=1.5); startSec: float = Field(default=0, ge=0, le=600)
+    fadeSec: float = Field(default=0, ge=0, le=10)      # RA2: the music comes in and goes out softly over this many seconds
 
 class VoiceIn(BaseModel):
     mediaUrl: str = Field(pattern=r"^/media/[\w.-]+$"); volume: float = Field(default=1.0, ge=0.05, le=2.0)
@@ -45,6 +46,7 @@ class JobIn(BaseModel):
     # #299 music + voice-over mixing (admin switch features.cutroomMix, off by default). Separate tracks; music ducks under
     # the voice; the final mix is loudness-normalised (EBU R128, -14 LUFS, -1.5 dBTP). keepOriginal keeps the clips' sound.
     music: MusicIn | None = None; voiceOver: VoiceIn | None = None; keepOriginal: bool = True; duck: bool = True
+    originalVolume: float = Field(default=1.0, ge=0, le=1.5)      # RA2: the clips' own sound, beside the music and the voice
 
 
 def _own_audio(db: Session, u: M.User, url: str) -> M.MediaFile:
@@ -97,9 +99,9 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
         if not feature(db, u, "cutroomMix"): raise HTTPException(403, "Music and voice-over mixing is switched off")
         if b.audio: raise HTTPException(400, "Use either audio or music/voiceOver, not both")
         if b.voiceOver: _own_audio(db, u, b.voiceOver.mediaUrl)
-        mix = {"music": {"url": music_url(db, u, b.music), "volume": b.music.volume, "startSec": b.music.startSec, "soundId": b.music.soundId} if b.music else None,
+        mix = {"music": {"url": music_url(db, u, b.music), "volume": b.music.volume, "startSec": b.music.startSec, "fadeSec": b.music.fadeSec, "soundId": b.music.soundId} if b.music else None,
                "voice": {"url": b.voiceOver.mediaUrl, "volume": b.voiceOver.volume} if b.voiceOver else None,
-               "keepOriginal": b.keepOriginal, "duck": b.duck}
+               "keepOriginal": b.keepOriginal, "duck": b.duck, "originalVolume": b.originalVolume}
     jid = M.nid("cut")
     db.add(M.KV(ns=NS, key=jid, value={"owner": u.id, "status": "queued", "clips": [c.model_dump() for c in b.clips], "speed": b.speed, "audio": b.audio.model_dump() if b.audio else None, "mix": mix, "at": M.now_ms()}))
     db.commit()
@@ -127,23 +129,40 @@ def _set(jid: str, **kv):
 LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11"  # #299: one consistent level for every mixed export
 
 
-def mix_graph(base: str, k: int, music: tuple[float, float] | None, voice: float | None, keep: bool, duck: bool) -> tuple[list[str], str]:
+def seconds(path: str) -> float | None:
+    """How long a file plays, or None when that can't be read."""
+    from .render import FFPROBE
+    try: return float(subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=20).stdout) if FFPROBE else None
+    except Exception: return None
+
+
+def fades(sec: float, heard: float | None) -> str:
+    """The music's soft start and end. `heard` = how long it is heard; not known = only the start. Short music: each takes at most half."""
+    if sec <= 0: return ""
+    f = round(min(sec, heard / 2) if heard else sec, 3)
+    return f",afade=t=in:d={f}" + (f",afade=t=out:st={round(heard - f, 3)}:d={f}" if heard else "")
+
+
+def mix_graph(base: str, k: int, music: tuple[float, float] | None, voice: float | None, keep: bool, duck: bool, fade: str = "", own: float = 1.0) -> tuple[list[str], str]:
     """Filter parts that lay music (input k) and/or voice-over (next input) over `base`, then loudness-normalise.
     music = (volume, startSec); voice = volume. Returns (parts, output label)."""
     parts, tracks, i = [], [], k
     fmt = "aresample=44100,aformat=channel_layouts=stereo"
     mu = vo = None
     if music:
-        parts.append(f"[{i}:a]atrim=start={music[1]},asetpts=PTS-STARTPTS,volume={music[0]},{fmt}[mu]"); mu = "[mu]"; i += 1
+        parts.append(f"[{i}:a]atrim=start={music[1]},asetpts=PTS-STARTPTS,volume={music[0]}{fade},{fmt}[mu]"); mu = "[mu]"; i += 1
     if voice is not None:
         parts.append(f"[{i}:a]volume={voice},{fmt}[vo]"); vo = "[vo]"
-    if mu and vo and duck:  # music dips while the voice speaks
-        parts.append("[vo]asplit=2[vo1][vosc]"); parts.append("[mu][vosc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[mud]")
+    if mu and vo and duck:  # music dips while the voice speaks; padded, because the filter ends with its shorter input and the music would stop with the voice
+        parts.append("[vo]asplit=2[vo1][v2];[v2]apad[vosc]"); parts.append("[mu][vosc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[mud]")
         mu, vo = "[mud]", "[vo1]"
-    if keep: tracks.append(base)
+    if keep:
+        if own != 1.0: parts.append(f"{base}volume={own}[own]"); base = "[own]"
+        tracks.append(base)
+    else: parts.append(f"{base}anullsink")      # ffmpeg refuses a sound that goes nowhere
     tracks += [t for t in (mu, vo) if t]
-    if len(tracks) == 1: parts.append(f"{tracks[0]}{LOUDNORM}[mixo]")
-    else: parts.append(f"{''.join(tracks)}amix=inputs={len(tracks)}:duration=first:dropout_transition=0,{LOUDNORM}[mixo]")
+    if len(tracks) == 1: parts.append(f"{tracks[0]}{LOUDNORM},apad[mixo]")      # silence to the end: short music or a short voice never cuts the video (-shortest)
+    else: parts.append(f"{''.join(tracks)}amix=inputs={len(tracks)}:duration={'first' if keep else 'longest'}:dropout_transition=0,{LOUDNORM},apad[mixo]")
     return parts, "[mixo]"
 
 
@@ -173,11 +192,11 @@ def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, spe
     if audio:  # music / voice-over: volume-adjusted, mixed with (or replacing) the clips' sound, cut to the video length
         k = len(inputs); parts.append(f"[{k}:a]volume={audio[1]},aresample=44100,aformat=channel_layouts=stereo[mu]")
         if audio[2]: parts.append(f"{aout}[mu]amix=inputs=2:duration=first:dropout_transition=0[mx]"); aout = "[mx]"
-        else: aout = "[mu]"
+        else: parts += [f"{aout}anullsink", "[mu]apad[mp]"]; aout = "[mp]"
     if mix:
         if not mix.get("keepOriginal") and not mix.get("music") and not mix.get("voice"): raise ValueError("nothing to mix")
         mp, aout = mix_graph(aout, len(inputs), (mix["music"]["volume"], mix["music"]["startSec"]) if mix.get("music") else None,
-                             mix["voice"]["volume"] if mix.get("voice") else None, bool(mix.get("keepOriginal", True)), bool(mix.get("duck", True)))
+                             mix["voice"]["volume"] if mix.get("voice") else None, bool(mix.get("keepOriginal", True)), bool(mix.get("duck", True)), mix.get("fade", ""), float(mix.get("originalVolume", 1.0)))
         parts += mp
     cmd += ["-filter_complex", ";".join(parts), "-map", vout, "-map", aout, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest", out]
@@ -217,6 +236,11 @@ def _run(jid: str):
                         mp = render.path_of(mx[key]["url"])
                         if not mp: raise RuntimeError(f"The {key} file is missing")
                         paths.append(mp); mx[key] = {**mx[key], "path": mp}
+            if mx and mx.get("music") and mx["music"].get("fadeSec"):
+                speed = float(v.get("speed") or 1.0); lens = [(e or seconds(p) or 0) - s for p, s, e, _ in ins]; song = seconds(mx["music"]["path"])
+                whole = sum(lens) / speed if all(x > 0 for x in lens) else None
+                heard = min(whole, song - mx["music"]["startSec"]) if whole and song else None
+                mx["fade"] = fades(mx["music"]["fadeSec"], heard if heard and heard > 0 else None)
             render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0), au, mx))
             if mx and mx.get("music") and mx["music"].get("soundId"):
                 db = SessionLocal()

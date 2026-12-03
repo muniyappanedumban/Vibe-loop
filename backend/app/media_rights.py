@@ -2,6 +2,7 @@
 
 Admin switch features.mediaDownloads (default OFF). Authors choose per post whether downloads are allowed (default off).
   GET  /posts/{pid}/download?item=0&quality=standard|uhd&clean=0|1   signed 5-minute link + watermark label
+  GET  /posts/{pid}/download-settings                                  what can be saved, for the app's menu
   PUT  /posts/{pid}/download-settings {downloads}                       author only
   GET  /me/media-entitlements                                          what I've unlocked
 Rules:
@@ -151,12 +152,27 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
         if need and not has(db, u, p, item, kind):
             if under_review(db, u, p, item, kind): raise HTTPException(409, "Your payment for this is under review. Your unlock is paused, not refused; we'll tell you when it's decided. You don't need to pay again.")
             raise HTTPException(402, {"message": "Unlock needed", "kind": kind, "sku": SKU[kind], "ref": f"{pid}:{item}"})
-    name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + DL_TTL
-    a = db.get(M.User, p.author_id)
+    a = db.get(M.User, p.author_id); burned = None
+    if not clean and quality == "standard" and p.author_id != u.id:
+        from . import wm_copy; burned = wm_copy.link(db, u, a, m)      # the watermark is in the picture (OFF: the label only)
+    name = (burned or url).split("/")[-1].split("?")[0]; exp = int(time.time()) + DL_TTL
     wm = None if clean else WM.label(a.handle if a else "@creator", u.handle, f"{pid[-6:]}-{item}")
     audit(db, u.handle, "media.download", f"{pid}:{item} {quality} clean={int(clean)}"); db.commit()
     return {"url": f"/media/{name}?exp={exp}&sig={dl_sig(name, exp)}", "expiresIn": DL_TTL, "quality": quality,
-            "watermark": wm, "watermarkNote": WM.NOTE if wm else None, "burnedIn": False}
+            "watermark": wm, "watermarkNote": WM.NOTE if wm else None, "burnedIn": bool(burned)}
+
+@router.get("/posts/{pid}/download-settings")
+def options(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What the app offers: saving only where download() would allow it. clean / uhd: only what this person already has."""
+    _on(db, u)
+    from .routes_feed import can_see
+    p = db.get(M.Post, pid)
+    if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
+    mine = p.author_id == u.id; allowed = bool(_kv(db, "mediadl", pid, {}).get("downloads"))
+    items = [{"item": i, "kind": m.get("kind") or "image", "clean": not mine and has(db, u, p, i, "clean"), "uhd": bool(m.get("uhd")) and has(db, u, p, i, "uhd"),
+              "review": not mine and any(under_review(db, u, p, i, k) for k in ("clean", "uhd"))}
+             for i, m in enumerate(_items(p)) if str(m.get("url") or "").startswith("/media/")] if mine or allowed else []
+    return {"mine": mine, "downloads": allowed, "items": items}
 
 class DlSettings(BaseModel): downloads: bool
 

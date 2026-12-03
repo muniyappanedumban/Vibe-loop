@@ -2,6 +2,7 @@
 // Paid from your VibeLoop Business ad wallet; adults only; capped by the admin settings. My Boosts shows paid reach and
 // organic reach separately so nobody confuses the two.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -65,6 +66,7 @@ export function BoostCreate({ navigation, route }: any) {
 export function Boosts({ navigation }: any) {
   const [d, setD] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online()) { setErr('Sign in to see your boosts.'); return; } setErr(null); call<any>('GET', '/boosts').then(r => setD(r.boosts)).catch(e => setErr(e.message)); };
+  usePulled(load);
   useEffect(load, []);
   return (
     <Screen>
@@ -82,6 +84,7 @@ export function Boosts({ navigation }: any) {
 export function BoostDetail({ route }: any) {
   const id = route?.params?.id; const [b, setB] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { if (!online()) { setErr('Sign in to see this boost.'); return; } setErr(null); call<any>('GET', `/boosts/${id}`).then(setB).catch(e => setErr(e.message)); };
+  usePulled(load);
   useEffect(load, [id]);
   const stop = () => call<any>('POST', `/boosts/${id}/stop`).then(r => { setB(r); show('Boost stopped'); }).catch(e => show(e.message, 'err'));
   return (

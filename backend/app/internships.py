@@ -5,7 +5,7 @@ A programme exists only when staff create it with a real partner (company or men
 
   GET    /internships                         open programmes, if I may apply (a verified winner record, 18+), with my application status
   POST   /internships/{pid}/apply  {consent}   apply with my saved winner details (PUT /me/r78/details): name, location, skills, profession.
-                                               Contact stays where it is (encrypted, staff read audited: GET /admin/r78/details/{uid}).
+                                               Contact stays where it is (encrypted, staff read audited: POST /admin/r78/details/{uid}).
   GET    /me/internships                      my applications, their status and history
   DELETE /me/internships/{pid}                withdraw (while not decided)
   Staff (users.write; list: users): PUT /admin/internships/{pid} (create/edit a programme, partner required),
@@ -50,8 +50,8 @@ def _kv(db: Session, ns: str, key: str, lock: bool = False):
 
 def _eligible(db: Session, u: M.User) -> bool:
     """A verified winner record (r78_rewards, staff-made) and a confirmed adult."""
-    from .adult import is_known_adult
-    return is_known_adult(u) and db.scalar(select(M.KV.key).where(M.KV.ns == "r78winner", M.KV.key.startswith(f"{u.id}:", autoescape=True)).limit(1)) is not None
+    from .r78_rewards import may_share
+    return may_share(db, u)
 
 
 def _prog_json(pid: str, v: dict) -> dict:

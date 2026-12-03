@@ -1,6 +1,6 @@
 // Audit-A H11 smart folders: automatic Unread and Muted folders in the Hush chat list.
 // OFF by default: shown only when the admin switch features.smartFolders is on AND the person keeps "Smart folders" on in Hush → Chats.
-// Work and Family stay the person's own folders (nothing on the server says who is family or work), so they are not guessed here.
+// Work and Family also fill themselves, worked out on the phone: see autoFolders.ts.
 export const SMART = [['s_unread', 'Unread'], ['s_muted', 'Muted']] as const;
 export type SmartKey = typeof SMART[number][0];
 export const isSmart = (k: string): k is SmartKey => SMART.some(([x]) => x === k);

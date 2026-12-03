@@ -171,14 +171,19 @@ def urls(r, ids):
     used = {v.__tablename__ for v in vars(mod).values() if isinstance(v, type) and hasattr(v, "__tablename__")} if mod else set()
     tables = [*own, *sorted(used - set(own)), "posts", "sparks", "loops", "products", "live_events", "towns", "collections", "statuses", "comments"]
     c = [WHO, FO, "ser_" + WHO, "lr_" + WHO, "swp_conv", "swp_dm", "swpzorkhandle", "@swpzorkhandle", *dict.fromkeys(str(i) for t in tables for i in (ids.get(t) or ()) if i is not None)]
-    got = [x for n in (4, 3, 2) for x in HARVEST.get("/".join(r.path.split("{")[0].rstrip("/").split("/")[:n]), ())]
+    got = [x for k in stems(r.path.split("{")[0].rstrip("/")) for x in HARVEST.get(k, ())]
     c = list(dict.fromkeys([*c[:4], *got[:40], *c[4:]])); c = c[:120] if len(names) == 1 else c[:14]
     return [path.format(**dict(zip(names, p))) for p in itertools.product(c, repeat=len(names))] if len(names) <= 2 else []
 
-def harvest(client, rs, viewer) -> dict:
-    """The ids that list routes really answer with, by the first words of their address: what a screen would follow."""
+def stems(path: str) -> list:
+    """The first words of an address, longest first: where harvest keeps what a list answered, and where urls() looks for it."""
+    return ["/".join(path.split("/")[:n]) for n in (4, 3, 2)]
+
+def harvest(client, rs, viewer, part) -> dict:
+    """The ids that list routes really answer with, by the first words of their address: what a screen would follow. Only the lists that the routes in part look at (urls) are called."""
     import re
-    out = {}
+    out = {}; used = {k for r in part if "{" in r.path for k in stems(r.path.split("{")[0].rstrip("/"))}
+    rs = [r for r in rs if used & set(stems(r.path))]
     for v in (ST, FO):
         viewer["id"] = v
         for r in rs:
@@ -186,7 +191,7 @@ def harvest(client, rs, viewer) -> dict:
             a = client.get(r.path)
             if a.status_code == 200:
                 found = re.findall(r'"(?:id|uid|userId|code|slug|handle|convId|token)":"([^"]{1,80})"', a.text)
-                for k in {"/".join(r.path.split("/")[:n]) for n in (2, 3, 4)}: out.setdefault(k, []).extend(x for x in found if x not in out.get(k, ()))
+                for k in set(stems(r.path)): out.setdefault(k, []).extend(x for x in found if x not in out.get(k, ()))
     return out
 
 def shown(client, rs, ids, viewer, only=None) -> tuple[dict, dict, dict]:
@@ -204,8 +209,15 @@ def shown(client, rs, ids, viewer, only=None) -> tuple[dict, dict, dict]:
         if only is None and r.path in out: out[r.path]["urls"] = set().union(*out[r.path].values())
     return out, bad, cut
 
-SLICES = 24
-def slice_of(rs, n): return sorted(rs, key=lambda r: r.path)[n::SLICES]
+SLICES = 36
+def work(r) -> int: return {0: 4, 1: 121, 2: 197}.get(r.path.count("{"), 1)      # about as many addresses as urls() tries; a slice's time follows it
+def slice_of(rs, n):
+    """Neighbours by path (they follow the same lists, so a slice harvests few of them), cut into equal work."""
+    out, done, total = [], 0, sum(map(work, rs))
+    for r in sorted(rs, key=lambda r: r.path):
+        if done * SLICES // total == n: out.append(r)
+        done += work(r)
+    return out
 
 def run(S, n: int) -> dict:
     """One fixed slice of the GETs: ordinary, leaving, erased for real."""
@@ -217,7 +229,7 @@ def run(S, n: int) -> dict:
             for a, x in k.items(): setattr(u, a, x)
             db.commit()
     with opened(S, viewer) as c:
-        HARVEST.clear(); HARVEST.update(harvest(c, all_, viewer))
+        HARVEST.clear(); HARVEST.update(harvest(c, all_, viewer, rs))
         ordinary, _, cut = shown(c, rs, ids, viewer)
         put(settings={"deleteAt": 2**45}); leaving, bad, _ = shown(c, rs, ids, viewer, ordinary)
         with S() as db: routes_trust.purge_user(db, db.get(M.User, WHO), "system"); db.commit()
@@ -234,11 +246,11 @@ OWN = "a list of ids or names the viewer made"
 SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/mentors", "/addons/b4/mentorships/{mid}/notes", "/addons/b5/office", "/addons/b5/office/creator/{ref}", "/addons/b5/thanks", "/addons/b7/habits",
                           "/addons/b8/away/{uid}", "/addons/b8/kindness", "/addons/b8/kindness/{uid}", "/addons/b8/reminders", "/addons/safe-arrival", "/calls", "/follow/requests", "/me/earn/members", "/me/gifts", "/me/hush-export",
                           "/me/removal-requests", "/money/me", "/status/{sid}/viewers", "/orbit/status", "/addons/b9/confession-boxes/{bid}"), PAIR),
-         **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/users/lookup"), FRIEND),
+         **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/status/{sid}/mood", "/users/lookup"), FRIEND),
          **dict.fromkeys(("/me/mood-mutes",), OWN)}
 def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path or path in ("/conv", "/convs") else None)   # the chat list shows the same group chats /conv/{cid} does
 # Every route that showed the ordinary person in the last whole run (SQLite runner on integration 9d9928c2, 1 Dec; 171 routes, the same
-# total as the old per-slice LEAST). Named, not counted per slice: slices are every 24th GET by path, so new routes move routes between
+# total as the old per-slice LEAST). Named, not counted per slice: slices are cut by path, so new routes move routes between
 # slices and a count silently tests something else (vibeloop3). A route that stops showing the person fails by its name.
 MUST_SHOW = frozenset({
     '/_site/@{handle}', '/_site/p/{pid}', '/_site/search', '/addons/b10/cards', '/addons/b10/cards/friends', '/addons/b10/cards/shelf/{uid}', '/addons/b10/countdowns',

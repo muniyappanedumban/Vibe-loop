@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 2 (Glow): Vibe Meter · Streak Garden · Micro Challenges · Spotlight Wall · Hot Take Duels · Gratitude Jar.
 // Every screen talks to /addons/b2/* — the server enforces each switch (addons.glow.*) and every rule.
@@ -12,12 +13,13 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToas
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 
-export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
+export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag?: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }

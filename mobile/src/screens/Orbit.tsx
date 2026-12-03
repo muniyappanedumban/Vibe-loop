@@ -3,6 +3,7 @@
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
 import { Ev } from '../lib/motionEvent';
+import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
@@ -52,6 +53,7 @@ export function Orbit({ navigation }: any) {
     call<Status>('GET', '/orbit/status').then(d => { setSt(d); setErr(''); setTtl(t => t ?? d.ttlOptionsMin[1] ?? d.ttlOptionsMin[0]); }).catch(e => setErr(e.message));
     call<{ friends: U[] }>('GET', '/friends').then(d => { setFriends(d.friends); setFriendsErr(null); setFriendsDone(true); }).catch(e => setFriendsErr(e?.message || 'Could not load your friends'));
   }, []);
+  usePulled(load);
   useFocusEffect(load);
 
   // While this screen is open and I'm sharing: send my position (server keeps only the latest, throttled to 10 s).

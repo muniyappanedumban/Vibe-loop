@@ -45,8 +45,9 @@ def archive(before: int | None = None, limit: int = Query(30, ge=1, le=100), u: 
     if before: q = q.where(M.Spark.at < before)
     rows = db.scalars(q).all()
     from .look_recipe import blinks
-    looks = blinks(db, u, rows[:limit])
-    items = [blink_json(s, db, u.id, looks) for s in rows[:limit]]
+    from .blink_limits import tray
+    looks, limits = blinks(db, u, rows[:limit]), tray(db, u, rows[:limit])
+    items = [{**blink_json(s, db, u.id, looks), **limits.get(s.id, {})} for s in rows[:limit]]
     return {"items": items, "next": items[-1]["at"] if len(rows) > limit else None}
 
 
@@ -55,6 +56,8 @@ def _own_ids(db: Session, u: M.User, ids: list[str]) -> list[str]:
     if len(ids) > MAX_ITEMS: raise HTTPException(400, f"A highlight holds at most {MAX_ITEMS} Blinks")
     owned = set(db.scalars(select(M.Spark.id).where(M.Spark.id.in_(ids), M.Spark.author_id == u.id))) if ids else set()
     if missing := [i for i in ids if i not in owned]: raise HTTPException(400, f"Not your Blinks: {', '.join(missing[:5])}")
+    from .blink_limits import LIMIT
+    if ids and db.scalar(select(M.KV.key).where(M.KV.ns == LIMIT, M.KV.key.in_(ids)).limit(1)): raise HTTPException(400, "A Blink with a view limit can't be kept in a highlight")
     return ids
 
 def hl_json(db: Session, h: Highlight, viewer_is_owner: bool, viewer=None, u: M.User | None = None) -> dict:

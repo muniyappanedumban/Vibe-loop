@@ -1,5 +1,6 @@
 // WorthIt: a product as the poster stated it, its reviews, and a comparison of two or three. It only shows: people buy elsewhere, with their own account.
 import React, { useCallback, useRef, useState } from 'react';
+import { usePulled } from '../lib/usePulled';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
@@ -17,6 +18,7 @@ const words = (e: any) => e?.message || 'That did not work. Please try again.';
 function useFresh<X>(get: () => Promise<X>, key: string) {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const turn = useRef(0); const g = useRef(get); g.current = get;
   const load = useCallback(async () => { const t = ++turn.current; setErr(null); try { const v = await g.current(); if (t === turn.current) setD(v); } catch (e) { if (t === turn.current) setErr(words(e)); } }, [key]);
+  usePulled(load);
   useFocusEffect(useCallback(() => { setD(null); load(); return () => { turn.current++; }; }, [load]));
   return { d, err, load };
 }

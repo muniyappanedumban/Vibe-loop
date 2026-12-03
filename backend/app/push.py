@@ -52,6 +52,11 @@ def in_quiet_hours(settings: dict, now: datetime | None = None) -> bool:
     except (TypeError, ValueError): return False
     local = (now or datetime.now(timezone.utc)) + timedelta(minutes=off)
     def window(day_index: int) -> tuple[int, int] | None:
+        d = q.get("days"); d = d.get(str(day_index)) if isinstance(d, dict) else None   # audit E/039: this night has its own times (0 = Monday)
+        if isinstance(d, dict):
+            if d.get("off") is True: return None
+            try: return int(d.get("from", 22)) % 24, int(d.get("to", 7)) % 24
+            except (TypeError, ValueError): return None
         w = q.get("weekend") or {}
         src = w if day_index in (4, 5) and w.get("on") else q  # Fri, Sat evenings
         try: return int(src.get("from", 22)) % 24, int(src.get("to", 7)) % 24
@@ -301,6 +306,8 @@ def waiting_words(db, u: M.User, data: dict) -> str | None:
     return None if n < 2 else "99+ new messages" if n > 99 else f"{n} new messages"
 
 
+WENT_OUT = ("sent", "delivered")      # a push that went out is "sent" for about 20 seconds, then "delivered" (_receipts): every count of sent ones takes both
+UNLIMITED = ("calls", "account")      # never held back by budgetPerHour
 UNCAPPED = {"messages", "calls", "money", "account", "location"}
 
 def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
@@ -313,7 +320,7 @@ def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
     if cap and not force and CATEGORY.get(kind, "account") not in UNCAPPED:
         day0 = (M.now_ms() + 19_800_000) // 86_400_000 * 86_400_000 - 19_800_000      # midnight in India
         social = [k for k, c in CATEGORY.items() if c not in UNCAPPED]
-        n = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == u.id, M.PushSend.status == "sent",
+        n = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == u.id, M.PushSend.status.in_(WENT_OUT),
                                                                          or_(M.PushSend.kind.in_(social), M.PushSend.kind.startswith("c:")), M.PushSend.at >= day0)) or 0
         if n >= cap: return "capped"
     return None
@@ -353,9 +360,10 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 NR.hold_for_quiet(db, u, kind, title); return no("quiet_hours")        # R72: delivered after the window (features.quietHoldDeliver), else as before
             if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent: return no("paused")  # curated #038: one-tap pause
             budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
-            if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
+            if budget and not urgent and CATEGORY.get(kind, "account") not in UNLIMITED:
+                limited = [k for k, c in CATEGORY.items() if c not in UNLIMITED]      # a call or an account alert doesn't use up the hour either
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
-                sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
+                sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status.in_(WENT_OUT), or_(M.PushSend.kind.in_(limited), M.PushSend.kind.startswith("c:")), M.PushSend.at > M.now_ms() - 3_600_000)) or 0
                 if sent >= int(budget) * ntok: return no("hourly_limit")  # still in the in-app notifications list
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
             if not vip and not FM.gate(db, u, module, data): db.commit(); return no("focus")
@@ -555,8 +563,9 @@ def push_stats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     recent = db.scalars(select(M.PushSend).order_by(M.PushSend.id.desc()).limit(30)).all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.user_id for r in recent})))} if recent else {}
     return {"tokens": {"total": db.scalar(select(func.count()).select_from(M.PushToken)) or 0, "byPlatform": g(M.PushToken.platform), "byProvider": g(M.PushToken.provider)},
-            "last24h": {"sent": last.get("sent", 0), "failed": last.get("failed", 0), "skipped": last.get("skipped", 0)},
-            "recent": [{"id": r.id, "userId": r.user_id, "handle": users[r.user_id].handle if r.user_id in users else None, "kind": r.kind, "ok": r.status == "sent",
+            "last24h": {"sent": sum(last.get(s, 0) for s in WENT_OUT), "delivered": last.get("delivered", 0), "failed": last.get("failed", 0), "skipped": last.get("skipped", 0),
+                        "heldBack": last.get("capped", 0) + last.get("sandboxed", 0)},
+            "recent": [{"id": r.id, "userId": r.user_id, "handle": users[r.user_id].handle if r.user_id in users else None, "kind": r.kind, "ok": r.status in WENT_OUT,
                         "status": r.status, "error": r.error, "at": r.at} for r in recent]}
 
 class TestIn(BaseModel): userId: str = Field(min_length=1, max_length=60)

@@ -186,6 +186,9 @@ KEPT = {
         "POST /meetings/{mid}/complete", "POST /meetings/{mid}/feedback", "POST /meetings/{mid}/join", "POST /meetings/{mid}/minutes", "POST /meetings/{mid}/reschedule",
         "POST /meetings/{mid}/respond",
     ],
+    "_emerging asks gone_for about everyone who could be picked": ["GET /fame"],
+    "why_not_join asks gone_for about the Loop's owner": ["GET /me/loop-offers"],
+    "status_visible asks gone_for about a stranger; friends keep the Mood, as the chat does": ["GET /status/{sid}/mood", "POST /status/{sid}/view"],
     '_check asks gone_for': [
         "GET /calls/links/{token}/preview",
     ],
@@ -228,7 +231,7 @@ KEPT = {
         "GET /store/products/{pid}/split",
     ],
     "not a person: a Hood's name, or its members in a chat": [
-        "GET /towns", "GET /towns/regional", "GET /towns/{tid}", "GET /towns/{tid}/channels/{cid}/messages", "PATCH /towns/{tid}/settings", "POST /towns", "POST /towns/{tid}/board",
+        "GET /towns", "GET /towns/find", "GET /towns/regional", "GET /towns/{tid}/welcome", "GET /me/saved-hoods", "GET /towns/{tid}", "GET /towns/{tid}/channels/{cid}/messages", "PATCH /towns/{tid}/settings", "POST /towns", "POST /towns/{tid}/board",
         "POST /towns/{tid}/channels", "POST /towns/{tid}/channels/{cid}/messages", "POST /towns/{tid}/join",
     ],
     'moderators of a Hood': [

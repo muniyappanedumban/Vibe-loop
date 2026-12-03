@@ -529,6 +529,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
   outline: 3px solid #E5488A; outline-offset: 2px; border-radius: 10px;
 }
 .btn:focus-visible { outline-offset: 3px; }
+.search:focus-within, .bigsearch:focus-within { outline: 3px solid #E5488A; outline-offset: 2px; }
 .muted, .small.muted, .me small, .navh { color: #5C6480; }   /* ≥ 4.5:1 on white and on --bg */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 .skip-link { position: absolute; left: -9999px; top: 8px; z-index: 100; background: var(--accent); color: #fff; padding: 8px 14px; border-radius: 999px; }

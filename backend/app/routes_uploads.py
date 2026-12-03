@@ -1,7 +1,7 @@
 """v4 resumable uploads (≤ 1 GB): images, video, audio, pdf, zip, office docs, txt.
 Type = extension allowlist AND magic bytes of the first chunk must agree; executables/scripts are rejected (415).
 Chunks must arrive in order (offset == received) — anything else is 409 with the current `received` so clients resume."""
-import hashlib, json, os, secrets, shutil, subprocess
+import hashlib, json, logging, os, secrets, shutil, subprocess
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -14,6 +14,8 @@ from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
 from .routes_media import MEDIA_DIR
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 CHUNK = 5 * 1024 * 1024
@@ -170,6 +172,17 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         if (why := inspect(path, s.ext, max_total=max(2 * 1024 ** 3, min(2 * cap, 200 * 10 ** 9)))):
             audit(db, u.handle, "upload.archive_refused", f"{s.id} {s.filename} {why}"); drop(db, s)
             raise HTTPException(422, f"This archive can't be uploaded: {why}")
+    from . import virus_scan as VS
+    if s.kind == "file" and VS.address():      # OFF until a scanner is set up
+        if VS.too_big(s.size): audit(db, u.handle, "upload.not_scanned", f"{s.id} {s.size}B")
+        else:
+            try: bad = VS.scan(path)
+            except VS.Unavailable as e:
+                log.warning("virus scanner gave no verdict: %s", e)
+                raise HTTPException(429, "This file can't be checked right now, try again in a moment", headers={"Retry-After": "30"})      # the upload stays; never shared unchecked
+            if bad:
+                audit(db, u.handle, "upload.virus", f"{s.id} {s.filename} {bad}"); drop(db, s)
+                raise HTTPException(422, "This file can't be uploaded: our virus check found a problem in it")
     dur = None
     if s.kind == "video": dur = probe_duration(path) or s.duration_sec
     mid = secrets.token_hex(12); os.replace(path, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"))

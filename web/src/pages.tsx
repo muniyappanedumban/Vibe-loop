@@ -502,7 +502,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <TargetingExtra x={d.extra} set={x => set('extra', x)} radius={adv.policy?.radius} />
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
-            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'Estimates are not available on this server yet.' }))}>Estimate audience</button>
+            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'No estimate right now.' }))}>Estimate audience</button>
             <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
           </div>
           {est ? <div role="status">
@@ -658,7 +658,7 @@ export function Library({ studio = false }: { studio?: boolean } = {}) {   // R1
       <h1>Creative library</h1>
       {studio && <StudioCreatives />}
       {q.error ? <Gate q={q}>{() => null}</Gate> : q.loading && !q.data ? <Loading rows={4} label="Loading your creatives" />
-      : !q.data ? <p className="muted">The creative library isn’t available on this server yet. Your creatives are still in each campaign.</p>
+      : !q.data ? <p className="muted">Your creatives are in each campaign.</p>
       : !q.data.items.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (<>
         <div className="cards">{q.data.items.map(cr => (
           <article key={cr.id} className="card creative">
@@ -860,7 +860,6 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
         }); }}>
           <h2>Tax details</h2>
           <Field label="GSTIN (optional)" hint="Add it to get GST tax invoices with input credit."><input value={gstin ?? bd.gstin ?? ''} onChange={e => setGstin(e.target.value.toUpperCase())} maxLength={15} /></Field>
-          <p className="muted small">Automatic recharge is off at launch — you always choose when to pay.</p>
           <FormError err={save.err} />
           <button className="btn" disabled={save.busy}>{save.busy ? 'Saving…' : 'Save'}</button>
         </form>

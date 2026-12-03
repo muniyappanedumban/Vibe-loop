@@ -410,6 +410,11 @@ def test_glow_off_keeps_hush_working(client, riya, admin):
         assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "x"}).status_code == 503
         assert client.get("/conv", headers=riya).status_code == 200 and client.get("/friends", headers=riya).status_code == 200
         assert client.get("/me", headers=riya).status_code == 200
+        edge = lambda kind, to: client.post(f"/edges/{kind}/{to}", headers=riya).status_code  # noqa: E731
+        assert [edge(k, "u2") for k in ("follow", "save", "join", "remind")] == [403] * 4      # nothing new in Glow
+        assert edge("follow", "u1") == 200 and edge("save", "p3") == 200                       # taking back (both are in the seed), and safety, always work
+        assert edge("block", "u2") == 200 and client.post("/edges/block/u2", headers=riya, json={"on": False}).status_code == 200
+        assert client.post("/onboarding/follow", headers=riya, json={"ids": ["u2"]}).json().get("following", 0) == 0
     finally:
         client.put("/admin/config/base", headers=admin, json={"modules": {"social": True}})
-    assert client.get("/feed", headers=riya).status_code == 200
+    assert client.get("/feed", headers=riya).status_code == 200 and client.post("/edges/follow/u2", headers=riya).json()["on"] is True
