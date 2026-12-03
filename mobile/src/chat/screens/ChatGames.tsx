@@ -50,7 +50,6 @@ export function ChatGameRoom({ route }: any) {
   const [g, setG] = useState<ChatGame | null>(null); const [word, setWord] = useState(''); const [guess, setGuess] = useState('');
   const [no, setNo] = useState<string | null>(null);
   const load = () => { setNo(null); return call<ChatGame>('GET', `/games/${id}`).then(setG).catch(e => { setNo(e?.message ?? 'Could not load'); show(e?.message ?? 'Could not load', true); }); };
-  const load = () => call<ChatGame>('GET', `/games/${id}`).then(setG).catch(e => show(e?.message ?? 'Could not load', true));
   usePulled(() => { if (on && id) load(); });
   useEffect(() => { if (on && id) { load(); const off = onEvent('game.updated', ev => { if (ev?.gameId === id) load(); }); return () => { off(); }; } }, [on, id]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
