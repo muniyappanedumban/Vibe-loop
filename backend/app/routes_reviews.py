@@ -86,7 +86,7 @@ def summary(db: Session, u: M.User, type_: str, target: str) -> dict:
     j = (M.User, M.User.id == M.Review.author_id)
     avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).select_from(M.Review).join(*j).where(*w)).one()  # aggregate in SQL; items capped at 100
     rows = db.scalars(select(M.Review).join(*j).where(*w).order_by(M.Review.at.desc()).limit(100)).all()
-    if rows: db.scalars(select(M.User).where(M.User.id.in_({r.author_id for r in rows}))).all()
+    _people = db.scalars(select(M.User).where(M.User.id.in_({r.author_id for r in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     return {"avg": round(float(avg), 2) if n else None, "count": n, "items": [review_json(db, r) for r in rows]}
 
 # ---------- Vouches ----------

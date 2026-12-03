@@ -33,10 +33,6 @@ def _admin_town(db: Session, tid: str, u: M.User) -> M.Town:
     return t
 
 
-def region_of(db: Session, tid: str) -> dict | None:
-    r = db.get(M.KV, (NS, tid)); return r.value if r and r.value else None
-
-
 class RegionIn(BaseModel):
     state: str = Field(min_length=2, max_length=3)
     district: str | None = Field(default=None, max_length=80)
@@ -67,13 +63,11 @@ def regional(state: str | None = Query(None, max_length=3), district: str | None
     code = (state or u.state or "").upper()
     if not code: return {"state": None, "towns": []}
     same = codes(code)   # TG/TS and OR/OD are one state
-    ids = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS))
-           if (r.value or {}).get("state") in same and (not district or ((r.value or {}).get("district") or "").lower() == district.strip().lower())]
+    reg = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string().in_(same)))}
+    ids = [k for k, v in reg.items() if (not district or (v.get("district") or "").lower() == district.strip().lower())]
     if not ids: return {"state": code, "towns": []}
     mine = set(db.scalars(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id, M.TownMember.town_id.in_(ids))))
-    from .routes_chat import town_json
-    out = []
-    for t in db.scalars(select(M.Town).where(M.Town.id.in_(ids), M.Town.suspended == False,  # noqa: E712
-                                              or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at).limit(100)):  # noqa: E712
-        out.append({**town_json(db, t, u), "region": region_of(db, t.id)})
-    return {"state": code, "towns": out}
+    from .routes_chat import towns_json
+    ts = db.scalars(select(M.Town).where(M.Town.id.in_(ids), M.Town.suspended == False,  # noqa: E712
+                                              or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at).limit(100)).all()  # noqa: E712
+    return {"state": code, "towns": [{**d, "region": reg[d["id"]]} for d in towns_json(db, ts, u)]}

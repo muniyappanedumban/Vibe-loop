@@ -400,7 +400,7 @@ def admin_towns(limit: int = 100, offset: int = 0, a: M.User = Depends(STAFF), d
     towns = db.scalars(select(M.Town).order_by(M.Town.at, M.Town.id).offset(max(0, offset)).limit(max(1, min(limit, 100)))).all()
     ids = [t.id for t in towns]
     counts = dict(db.execute(select(M.TownMember.town_id, func.count()).where(M.TownMember.town_id.in_(ids)).group_by(M.TownMember.town_id)).all()) if ids else {}
-    if towns: db.scalars(select(M.User).where(M.User.id.in_({t.owner_id for t in towns}))).all()
+    _people = db.scalars(select(M.User).where(M.User.id.in_({t.owner_id for t in towns}))).all() if towns else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     for t in towns:
         n = counts.get(t.id, 0)
         owner = db.get(M.User, t.owner_id)

@@ -71,7 +71,17 @@ def _manages(db: Session, u: M.User, j: H.Job) -> bool:
     return j.poster_id == u.id or (j.org_id is not None and poster_org(db, u) == j.org_id)
 
 
-def job_json(j: H.Job, db: Session, full: bool = False) -> dict:
+def jobs_json(rows, db: Session, full: bool = False) -> list[dict]:
+    """job_json for a list: employers and numbers of applications in three queries."""
+    from . import models_ads as A
+    rows = list(rows)
+    if not rows: return []
+    _held = [*db.scalars(select(A.Advertiser).where(A.Advertiser.id.in_({j.org_id for j in rows if j.org_id}))), *db.scalars(select(M.User).where(M.User.id.in_({j.poster_id for j in rows})))]      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
+    n = dict(db.execute(select(H.Application.job_id, func.count()).where(H.Application.job_id.in_([j.id for j in rows])).group_by(H.Application.job_id)).all()) if full else {}
+    return [job_json(j, db, full, n) for j in rows]
+
+
+def job_json(j: H.Job, db: Session, full: bool = False, counts: dict | None = None) -> dict:
     out = {"id": j.id, "title": j.title, "category": j.category, "skills": j.skills, "salaryMin": j.salary_min, "salaryMax": j.salary_max,
            "expMin": j.exp_min, "expMax": j.exp_max, "vacancies": j.vacancies, "workMode": j.work_mode, "location": j.location, "state": j.state,
            "deadlineAt": j.deadline_at, "platform": j.platform, "status": j.status, "at": j.at, "orgId": j.org_id, "jobType": j.job_type, "durationMonths": j.duration_months,
@@ -82,7 +92,7 @@ def job_json(j: H.Job, db: Session, full: bool = False) -> dict:
     else:
         p = db.get(M.User, j.poster_id); out["employer"] = {"name": p.name if p else None, "handle": p.handle if p else None, "verified": True}
     if full: out.update(reviewNote=j.review_note, reports=len(j.reports or []), closedAt=j.closed_at,
-                        applications=db.scalar(select(func.count()).select_from(H.Application).where(H.Application.job_id == j.id)) or 0)
+                        applications=counts.get(j.id, 0) if counts is not None else db.scalar(select(func.count()).select_from(H.Application).where(H.Application.job_id == j.id)) or 0)
     return out
 
 
@@ -175,7 +185,7 @@ def list_jobs(q: str = Query("", max_length=80), category: str | None = None, st
     if mode: s = s.where(H.Job.work_mode == mode)
     if type: s = s.where(H.Job.job_type == type)
     rows = db.scalars(s.order_by(H.Job.at.desc()).offset(offset).limit(limit)).all()
-    return {"items": [job_json(j, db) for j in rows], "offset": offset, "limit": limit}
+    return {"items": jobs_json(rows, db), "offset": offset, "limit": limit}
 
 def state_code(v: str) -> str:
     """Job/company region as the 2-letter state/UT code (accepts the code or the full name). Empty stays empty."""
@@ -196,7 +206,7 @@ def local_jobs(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current
     base = select(H.Job).where(H.Job.status == "open", H.Job.platform.in_(("glow", "both")), H.Job.deadline_at > M.now_ms())
     near = db.scalars(base.where(H.Job.state == st, H.Job.work_mode != "remote").order_by(H.Job.at.desc()).limit(limit)).all()
     remote = db.scalars(base.where(H.Job.work_mode == "remote").order_by(H.Job.at.desc()).limit(max(0, limit - len(near)))).all()
-    return {"needsRegion": False, "state": st, "items": [{**job_json(j, db), "local": j in near} for j in [*near, *remote]]}
+    return {"needsRegion": False, "state": st, "items": [{**d, "local": i < len(near)} for i, d in enumerate(jobs_json([*near, *remote], db))]}
 
 @router.get("/hiring/jobs/{jid}")
 def get_job(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -257,6 +267,7 @@ def app_json(a: H.Application, db: Session, employer: bool) -> dict:
 @router.get("/hiring/me/applications")
 def my_applications(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(H.Application).where(H.Application.applicant_id == u.id).order_by(H.Application.at.desc()).limit(200)).all()
+    _jobs = db.scalars(select(H.Job).where(H.Job.id.in_({a.job_id for a in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     return {"items": [app_json(a, db, False) for a in rows]}
 
 @router.post("/hiring/applications/{aid}/withdraw")
@@ -274,7 +285,7 @@ def withdraw(aid: str, u: M.User = Depends(current_user), db: Session = Depends(
 def employer_jobs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     oid = poster_org(db, u)
     s = select(H.Job).where(or_(H.Job.poster_id == u.id, H.Job.org_id == oid) if oid else H.Job.poster_id == u.id).order_by(H.Job.at.desc()).limit(200)
-    return {"items": [job_json(j, db, True) for j in db.scalars(s)]}
+    return {"items": jobs_json(db.scalars(s), db, True)}
 
 @router.get("/hiring/jobs/{jid}/applications")
 def job_applications(jid: str, status: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -283,7 +294,10 @@ def job_applications(jid: str, status: str | None = None, u: M.User = Depends(cu
     if status: s = s.where(H.Application.status == status)
     from .leaving import Leaving, pre
     gone = Leaving(db, but=u.id)   # an applicant who is leaving is not shown to the employer (cancelling brings the application back)
-    return {"job": job_json(j, db, True), "items": [app_json(a, db, True) for a in pre(gone, db.scalars(s.order_by(H.Application.at)), "applicant_id") if a.applicant_id not in gone]}
+    rows = [a for a in pre(gone, db.scalars(s.order_by(H.Application.at)), "applicant_id") if a.applicant_id not in gone]
+    from .routes_pro_profile import NS as PRO
+    ids = [a.applicant_id for a in rows]; _held = [*db.scalars(select(M.User).where(M.User.id.in_(ids))), *db.scalars(select(M.KV).where(M.KV.ns == PRO, M.KV.key.in_(ids)))] if ids else []
+    return {"job": job_json(j, db, True), "items": [app_json(a, db, True) for a in rows]}
 
 class StatusIn(BaseModel):
     status: str = Field(pattern="^(shortlisted|interview|offer|hired|rejected)$"); note: str = Field(default="", max_length=500)
@@ -346,7 +360,8 @@ def admin_jobs(status: str = "pending_review", a: M.User = Depends(ADMIN), db: S
     s = select(H.Job).order_by(H.Job.at).limit(500)
     if status == "reported": s = s.where(func.json_array_length(H.Job.reports) > 0)
     elif status != "all": s = s.where(H.Job.status == status)
-    return {"items": [{**job_json(j, db, True), "reportList": j.reports, "waits": waits(j)} for j in db.scalars(s)]}
+    js = db.scalars(s).all()
+    return {"items": [{**d, "reportList": j.reports, "waits": waits(j)} for j, d in zip(js, jobs_json(js, db, True))]}
 
 class ReviewIn(BaseModel): decision: str = Field(pattern="^(approve|reject|remove)$"); note: str = Field(min_length=3, max_length=300)
 
@@ -403,4 +418,4 @@ def company_page(oid: str, u: M.User = Depends(current_user), db: Session = Depe
     return {"id": oid, "name": adv.business_name, "legalName": legal.get("legalName"), "verified": True, "category": adv.category,
             "website": adv.website or None, "departments": org.get("departments", []),
             "registrations": {k: bool(legal.get(k)) for k in ("cin", "udyam", "gstin")},   # which registrations were verified — not the numbers
-            "openJobs": [job_json(j, db) for j in jobs]}
+            "openJobs": jobs_json(jobs, db)}

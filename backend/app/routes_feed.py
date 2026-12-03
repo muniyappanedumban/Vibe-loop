@@ -125,7 +125,6 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
             if can_see(db, p, u, circles, hid): out.append(p)
         if more or len(rows) < PAGE * 2: break
     if not more and len(out) == PAGE: more = db.scalars(q.offset(off).limit(1)).first() is not None
-    if out: db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in out}))).all()
     return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": off if more else None}
 
 def comment_shown(db: Session, c: M.Comment, me: M.User):
@@ -156,7 +155,7 @@ def _fold(db: Session, me: M.User, c: M.Comment):
 
 @router.get("/posts/{pid}/comments")
 def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    viewable_post(db, pid, u)  # hidden / visibility / blocks in both directions
+    _post = viewable_post(db, pid, u)  # hidden / visibility / blocks in both directions
     q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
     from .leaving import away_sql
     from .serial import comments_visible
@@ -166,7 +165,7 @@ def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "
     order = {"old": (M.Comment.at, M.Comment.id), "new": (M.Comment.at.desc(), M.Comment.id.desc()), "top": (likes.desc(), M.Comment.at)}[sort]
     q = q.order_by(M.Comment.pinned.desc(), *order)  # the author's pinned comment always leads
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
-    if rows: db.scalars(select(M.User).where(M.User.id.in_({c.by for c in rows}))).all()  # batch authors
+    _people = db.scalars(select(M.User).where(M.User.id.in_({c.by for c in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     total = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, M.Comment.held == False, vis))  # noqa: E712
     page = rows[:PAGE]; parents = {c.reply_to for c in page if c.reply_to}
     shown = set(db.scalars(select(M.Comment.id).where(M.Comment.id.in_(parents), vis))) if parents else set()
@@ -202,6 +201,13 @@ def _follow_state(db: Session, me: M.User, t: M.User) -> str:
     if db.get(M.Edge, (me.id, "follow", t.id)): return "following"
     pend = db.scalar(select(M.FollowRequest.id).where(M.FollowRequest.from_id == me.id, M.FollowRequest.to_id == t.id, M.FollowRequest.status == "pending").limit(1))
     return "requested" if pend else "none"
+
+def _follow_states(db: Session, me: M.User, ids: list) -> dict[str, str]:
+    """_follow_state for many people, in two queries."""
+    if not ids: return {}
+    out = {i: "requested" for i in db.scalars(select(M.FollowRequest.to_id).where(M.FollowRequest.from_id == me.id, M.FollowRequest.to_id.in_(ids), M.FollowRequest.status == "pending"))}
+    out.update({i: "following" for i in db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(ids)))})
+    return out
 
 def _relation(db: Session, u: M.User, t: M.User) -> dict:
     """V7 profile: mutuals (people you follow who follow them; shared Squad friends) and your restrict state."""
@@ -268,6 +274,6 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     posts = __import__("app.leaving", fromlist=["pre"]).pre(hide, posts, "author_id"); _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in posts)   # scale: authors + pending in bounded queries
     posts = [p for p in posts if can_see(db, p, u, None, _hid)][:20]
     from .v2common import photo_friends
-    pf = photo_friends(db, users)
+    pf = photo_friends(db, users); fs = _follow_states(db, u, [x.id for x in users])
     from .trust import add_seals
-    return {"q": q, "people": add_seals(db, [{**creator_json(x, fol.get(x.id, 0), pf), "followState": _follow_state(db, u, x)} for x in users], "glow"), "posts": posts_json(db, posts, u)}
+    return {"q": q, "people": add_seals(db, [{**creator_json(x, fol.get(x.id, 0), pf), "followState": fs.get(x.id, "none")} for x in users], "glow"), "posts": posts_json(db, posts, u)}

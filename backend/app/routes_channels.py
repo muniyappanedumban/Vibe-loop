@@ -90,6 +90,7 @@ def discover(q: str | None = Query(None, max_length=60), cursor: int = Query(0, 
     qy = qy.where(__import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(HushChannel.owner_id, u.id))
     rows = db.scalars(qy.order_by(HushChannel.subscribers.desc(), HushChannel.at.desc()).offset(cursor).limit(PAGE + 1)).all()
     subs = {s.channel_id: s for s in db.scalars(select(ChannelSub).where(ChannelSub.user_id == u.id, ChannelSub.channel_id.in_([c.id for c in rows] or [""])))}
+    _owners = db.scalars(select(M.User).where(M.User.id.in_({c.owner_id for c in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     return {"items": [channel_json(db, c, u, subs.get(c.id)) for c in rows[:PAGE]], "nextCursor": cursor + PAGE if len(rows) > PAGE else None}
 
 @router.get("/channels/mine")
@@ -97,6 +98,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     subs = {s.channel_id: s for s in db.scalars(select(ChannelSub).where(ChannelSub.user_id == u.id))}
     rows = db.scalars(select(HushChannel).where(HushChannel.id.in_(list(subs) or [""])).order_by(HushChannel.last_post_at.desc().nullslast(), HushChannel.at.desc())).all()
+    _owners = db.scalars(select(M.User).where(M.User.id.in_({c.owner_id for c in rows}))).all() if rows else []
     out = [channel_json(db, c, u, subs.get(c.id)) for c in rows if not c.suspended or c.owner_id == u.id]
     return {"owned": [x for x in out if x["mine"]], "subscribed": [x for x in out if not x["mine"]]}
 

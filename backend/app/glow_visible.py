@@ -10,7 +10,7 @@ class Viewer:
         from .leaving import Blocked
         from .content_prefs import active
         self.db, self.me, self.blocked, self.prefs = db, me, Blocked(db, me.id), active(db, me)
-        self._ok: dict[str | None, bool] = {}
+        self._ok: dict[str | None, bool] = {}; self._held: list = []
 
     def person(self, uid: str | None) -> bool:
         """May they meet at all? Yourself always; never across a block (either way), a suspended or a missing account."""
@@ -42,4 +42,4 @@ class Viewer:
     def warm(self, uids):
         """One query for many people, so person() asks no more (the identity map answers db.get)."""
         ids = [i for i in set(uids) if i and i not in self._ok]
-        if ids: self.db.scalars(select(M.User).where(M.User.id.in_(ids))).all(); self.blocked.load(ids)
+        if ids: self._held += self.db.scalars(select(M.User).where(M.User.id.in_(ids))); self.blocked.load(ids)      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again

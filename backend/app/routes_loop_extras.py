@@ -255,15 +255,18 @@ def set_join(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 def open_loops(theme: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .leaving import gone_for
     _gate(db, u); out = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("join:%"))):
-        v = r.value or {}
-        if not v.get("open") or (theme and theme.lower() not in v.get("theme", "").lower()): continue
-        l = db.get(M.Loop, r.key[5:])
+    rows = {r.key[5:]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("join:%"), M.KV.value["open"].as_boolean().is_(True)))
+            if not theme or theme.lower() in (r.value.get("theme") or "").lower()}
+    loops = {l.id: l for l in db.scalars(select(M.Loop).where(M.Loop.id.in_(rows), M.Loop.status == "testing"))} if rows else {}
+    _owners = db.scalars(select(M.User).where(M.User.id.in_({l.owner_id for l in loops.values()}))).all() if loops else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
+    for lid, v in rows.items():
+        if len(out) == 100: break
+        l = loops.get(lid)
         if not l or l.status != "testing" or len(live_members(l)) >= l.size_limit: continue
         o = db.get(M.User, l.owner_id)
         if gone_for(u, o): continue
         out.append({"id": l.id, "title": l.title, "theme": v.get("theme"), "owner": o.handle if o else None, "room": l.size_limit - len(live_members(l))})
-    return {"items": out[:100]}
+    return {"items": out}
 
 
 @router.post("/loops/{lid}/join-requests")

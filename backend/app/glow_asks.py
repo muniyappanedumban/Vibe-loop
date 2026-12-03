@@ -101,7 +101,8 @@ def list_asks(kind: Literal["question", "request"], creatorId: str | None = Quer
     V.warm([x for a in rows for x in (a.author_id, a.creator_id)])         # batched: people, my votes and answer posts in 3 queries for the page
     ids = [a.id for a in rows]
     voted = set(db.scalars(select(GlowAskVote.ask_id).where(GlowAskVote.ask_id.in_(ids or [""]), GlowAskVote.user_id == u.id)))
-    if (ps := [a.answer_post_id for a in rows if a.answer_post_id]): db.scalars(select(M.Post).where(M.Post.id.in_(ps))).all()
+    ps = [a.answer_post_id for a in rows if a.answer_post_id]
+    _posts = db.scalars(select(M.Post).where(M.Post.id.in_(ps))).all() if ps else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     return [aj(db, a, u, V, voted) for a in rows if _visible(V, a)]
 
 def _ask(db: Session, aid: str, u: M.User) -> GlowAsk:
