@@ -1749,7 +1749,7 @@
  "app.screens.Extras.ask_for_your_fingerprint_face_or_phone_p": "Ask for your fingerprint, face or phone passcode to open VibeLoop",
  "app.screens.Extras.audience_map": "Audience map",
  "app.screens.Extras.audience_map_empty": "Nothing to show yet.",
- "app.screens.Extras.audience_map_how": "Where the people who saw your Drops in the last 28 days live. States with fewer than 5 people aren’t shown.",
+ "app.screens.Extras.audience_map_how": "Where the people who saw your Drops in the last 28 days live. Shown once 50 people have seen them, for states with 5 or more.",
  "app.screens.Extras.black": "Black",
  "app.screens.Extras.blink_archive_highlights": "Blink archive & glints",
  "app.screens.Extras.blocked": "blocked ·",

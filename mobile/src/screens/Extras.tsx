@@ -109,7 +109,7 @@ export function Growth() {
       </CollapsibleSection>
       <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{d.topPosts.slice(0, 3).map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
       {placesOn ? <CollapsibleSection screen="Growth" id="audience-map" index={3} title={$t("app.screens.Extras.audience_map", "Audience map")}>
-        {places.d ? <Card><Text style={T.small}>{$t("app.screens.Extras.audience_map_how", "Where the people who saw your Drops in the last 28 days live. States with fewer than 5 people aren’t shown.")}</Text>
+        {places.d ? <Card><Text style={T.small}>{$t("app.screens.Extras.audience_map_how", "Where the people who saw your Drops in the last 28 days live. Shown once 50 people have seen them, for states with 5 or more.")}</Text>
           {places.d.states.map(x => <View key={x.state} style={{ marginTop: 10 }}><Text style={{ fontWeight: '700', color: C.ink }}>{stateName(x.state) ?? x.state} · {x.people}+</Text><Bar pct={x.people / places.d!.states[0].people * 100} /></View>)}
           {places.d.states.length ? null : <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Extras.audience_map_empty", "Nothing to show yet.")}</Text>}</Card> : <LoadState loading={!places.err} err={places.err} onRetry={places.load} />}
       </CollapsibleSection> : null}
