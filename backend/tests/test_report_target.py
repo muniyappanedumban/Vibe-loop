@@ -16,7 +16,7 @@ def things(S):
         db.add(M.Post(id="rt_post", author_id="u1", kind="thought", text="t", hue=1, mood="Happy", interest="Food")); db.add(M.Spark(id="rt_spark", author_id="u1", hue=1, text="t")); db.flush()
         db.add(M.Comment(id="rt_cm", post_id="rt_post", by="u2", text="t")); db.add(M.Status(id="rt_st", user_id="u1", kind="text", text="t", audience="public")); db.add(BlinkSticker(id="rt_sk", spark_id="rt_spark", kind="question", config={})); db.commit()
 HERE = ["rt_post", "u1", "rt_spark", "rt_cm", "status:rt_st", "sticker:rt_sk", "post:rt_post", "user:u1", "comment:rt_cm", "spark:rt_spark", "ad:cmp_1", "ad:house-3"]
-GONE = ["nobody", "deleted_post", "status:nope", "sticker:nope", "post:nope", "user:nope", "campaign:nope", "status:rt_post"]; ODD = ["job:j1", "meeting:m", "nope:u1", "a:b:c", "x" * 80]
+GONE = ["nobody", "deleted_post", "status:nope", "sticker:nope", "post:nope", "user:nope", "campaign:nope", "status:rt_post", "job:j1"]; ODD = ["thing:t1", "meeting:m", "nope:u1", "a:b:c", "x" * 80]
 def send(S, target, who="u3", reason="Harassment", full=False):
     with S() as db:
         try: r = main.report({"target": target, "reason": reason}, db.get(M.User, who), db); return r if full else r["status"]

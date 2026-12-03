@@ -18,12 +18,12 @@ router = APIRouter(tags=["notifications"])
 for _f in ("notifReset", "backupReminder"): BASE["features"].setdefault(_f, False); META[_f] = ("core", "vibeloop2", "normal", [])
 NS, DAYS, DAY = "backup_reminder", {"monthly": 30, "quarterly": 91}, 86_400_000
 
-def need(db: Session, u: M.User, flag: str) -> None:
-    if not feature(db, u, flag): raise HTTPException(404, "Not available")
+def need(on: bool) -> None:
+    if not on: raise HTTPException(404, "Not available")
 
 @router.post("/me/notifications/reset")
 def reset(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "notifReset")
+    need(feature(db, u, "notifReset"))
     from .private_account import fresh_settings
     from .push import get_push_prefs
     fresh_settings(db, u)
@@ -34,13 +34,13 @@ class ReminderIn(BaseModel): every: Literal["off", "monthly", "quarterly"]
 
 @router.get("/me/backup-reminder")
 def get_reminder(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "backupReminder"); r = db.get(M.KV, (NS, u.id))
+    need(feature(db, u, "backupReminder")); r = db.get(M.KV, (NS, u.id))
     return {"every": r.value["every"], "next": r.value["next"]} if r and r.value else {"every": "off", "next": None}
 
 @router.put("/me/backup-reminder")
 def put_reminder(b: ReminderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Saying the same again changes nothing: the next one doesn't move away each time the screen is saved."""
-    need(db, u, "backupReminder"); r = kv_lock(db, NS, u.id)
+    need(feature(db, u, "backupReminder")); r = kv_lock(db, NS, u.id)
     if b.every == "off": db.delete(r)
     elif (r.value or {}).get("every") != b.every: r.value = {"every": b.every, "next": M.now_ms() + DAYS[b.every] * DAY}
     db.commit(); return get_reminder(u, db)
