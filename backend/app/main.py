@@ -959,6 +959,7 @@ def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db:
     if not b.get("reasonCode") or not isinstance(b["reasonCode"], str) or len(b["reasonCode"]) > 20: raise HTTPException(400, "Reason code required (≤20 chars)")
     r.status, r.reason_code = b["status"], b["reasonCode"]
     if r.status == "removed" and (p := db.get(M.Post, r.target)): p.hidden = True
+    from .moods import decided; decided(db, r, a.handle)
     audit(db, a.handle, f"moderation.{r.status}", f"{r.id} {r.reason_code}"); db.commit(); return {"ok": True}
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
@@ -1082,6 +1083,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
             "promos": [{"id": x.id, "title": x.title, "active": x.active, "placement": x.placement} for x in db.scalars(select(M.Promo).where(or_(M.Promo.title.ilike(like), M.Promo.body.ilike(like), M.Promo.id.ilike(like))).limit(20))],
             "uploads": [{"id": m.id, "name": m.name, "kind": m.kind, "mime": m.mime, "size": m.size} for m in db.scalars(select(M.MediaFile).where(or_(M.MediaFile.name.ilike(like), M.MediaFile.id.ilike(like))).limit(0 if z else 20))]}
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
+from . import moods; app.include_router(moods.router)  # Mood settings, staff page
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)

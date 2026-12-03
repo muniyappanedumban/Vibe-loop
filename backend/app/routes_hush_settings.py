@@ -22,6 +22,7 @@ HUSH_DEFAULTS = {
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
+    "mood": {"post": True, "audience": "friends", "hours": 0, "glow": False, "city": False, "seen": True, "react": "everyone", "reply": "everyone"},   # moods.py; hours 0 = as long as allowed
 }
 QUIET_DEFAULT = {"on": False, "from": 22, "to": 7, "tzOffsetMin": 330}
 
@@ -57,7 +58,11 @@ class NightIn(BaseModel):
     off: bool = False; from_: int = Field(default=22, alias="from", ge=0, le=23); to: int = Field(default=7, ge=0, le=23)
     model_config = {"populate_by_name": True}
 QuietIn.model_rebuild()
+class MoodIn(BaseModel):
+    post: bool | None = None; audience: Literal["friends", "close", "public", "selected"] | None = None; hours: int | None = Field(default=None, ge=0, le=72)
+    glow: bool | None = None; city: bool | None = None; seen: bool | None = None; react: Who | None = None; reply: Who | None = None
 class HushPatch(BaseModel):
+    mood: MoodIn | None = None
     typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
@@ -75,6 +80,9 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     if d.get("blockScreenshots"):
         from .screen_protect import offered
         if not offered(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't offered right now")
+    if b.mood and (b.mood.glow or b.mood.city):      # turning them off always works
+        from .realtime import feature
+        if b.mood.glow and not feature(db, u, "moodGlow") or b.mood.city and not feature(db, u, "moodCity"): raise HTTPException(403, "Not enabled")
     nights = b.quietHours.days if b.quietHours else None
     if nights and any(nights.values()):      # taking one's own times back always works
         from .realtime import feature

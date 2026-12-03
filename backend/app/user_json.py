@@ -87,7 +87,9 @@ ANY = D()
 WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
-    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
+    "hush": D({"mood": D({"post": B, "audience": E("friends", "close", "public", "selected"), "hours": I(0, 72), "glow": B, "city": B, "seen": B, "react": WHO, "reply": WHO},
+                         closed={"audience": "close", "glow": False, "city": False, "seen": False, "react": "nobody", "reply": "nobody"}),
+               "photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
                "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
               closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody"}),
     "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ, "days": D(every=D({"off": B, "from": HOUR, "to": HOUR}))}),

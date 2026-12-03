@@ -29,13 +29,16 @@ class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 def react_status(sid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_chat import status_visible, mood_ttl, open_dm, check_can_send, add_message, publish_msg, conv_json, msg_json, my_state, set_state
     s = db.get(M.Status, sid)
-    if not s or s.at <= M.now_ms() - mood_ttl(db, u) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
+    if not s or s.at <= M.now_ms() - __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
     if s.user_id == u.id: raise HTTPException(400, "That's your own Vibe")
+    from .moods import need
+    need(db, s, u, "react")
     c = open_dm(db, u, db.get(M.User, s.user_id)); check_can_send(db, c, u)
     done = list(my_state(c, u.id).get("vibeReacts") or [])
     if sid in done: raise HTTPException(409, "You already reacted to this Vibe")
     set_state(c, u.id, vibeReacts=(done + [sid])[-50:])
     snippet = s.text[:60] if s.text else {"photo": "photo", "video": "video"}.get(s.kind, "mood")
     m = add_message(db, c, u, "text", f"Reacted to your Vibe “{snippet}”"); m.reactions = [{"moji": b.moji, "by": u.id}]  # shown with the normal reaction chip
+    v = db.get(M.StatusView, (s.id, u.id)) or M.StatusView(status_id=s.id, viewer_id=u.id, at=M.now_ms()); v.moji = b.moji; db.add(v)   # and beside who viewed it
     db.commit(); publish_msg(db, c, m)
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}

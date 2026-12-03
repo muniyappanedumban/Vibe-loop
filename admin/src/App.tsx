@@ -18,6 +18,7 @@ import { AcademyLessons } from './pages/AcademyLessons';
 import { EarnSwitches } from './pages/EarnSwitches';
 import { FeatureSchedules } from './pages/FeatureSchedules';
 import { GlowDiscovery } from './pages/GlowDiscovery';
+import { Moods } from './pages/Moods';
 import { WorkDesk } from './pages/WorkDesk';
 import { StaffAccess } from './pages/StaffAccess';
 import { TrustDesk } from './pages/TrustDesk';
@@ -135,6 +136,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['switches', 'All Switches'],
   ['schedules', 'Scheduled Switches'],
   ['discovery', 'Glow Discovery Limits'],
+  ['moods', 'Moods'],
   ['workdesk', 'Work Desk'],
   ['trustdesk', 'Trust & Seals'],
   ['emergency', 'Emergency Info Access'],
@@ -267,6 +269,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   switches: 'config.read',
   schedules: 'config.read',
   discovery: 'config.read',
+  moods: 'config.read',
   workdesk: 'moderation.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
@@ -2987,6 +2990,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   gamerewards: GameRewards,
   schedules: FeatureSchedules,
   discovery: GlowDiscovery,
+  moods: Moods,
   workdesk: WorkDesk,
   staffaccess: StaffAccess,
   trustdesk: TrustDesk,
@@ -3437,4 +3441,4 @@ GUIDES.push(
 );
 
 /** Shared editor kit for pages in ./pages (read at render time, so the circular import is safe). */
-export const KIT = { useLayerEditor, LayerBar, Gate, ApiErr, Card, Kpi, Bar, Pill, Toggle, Search, cfgMerge, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC };
+export const KIT = { useLayerEditor, LayerBar, Gate, ApiErr, Card, Kpi, Bar, Pill, Toggle, Search, cfgMerge, useSettings, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC };
