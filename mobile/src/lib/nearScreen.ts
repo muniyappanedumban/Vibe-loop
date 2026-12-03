@@ -6,6 +6,8 @@ export function placeOf(b: Box | undefined, y: number, vh: number): Place {
   if (b.y < y + vh && b.y + b.h > y) return 'here';
   return b.y < y + 2 * vh && b.y + b.h > y - vh ? 'near' : 'far';
 }
+/** Chat rows keep more room than feed cards: people fling through a chat. */
+export const close = (b: Box | undefined, y: number, vh: number) => !b || (b.y < y + 4 * vh && b.y + b.h > y - 3 * vh);
 /** One per feed. Only the cards whose place changed are drawn again. */
 export function nearScreen(vh: number) {
   let y = 0, looking = true; const subs = new Set<() => void>(); const tell = () => subs.forEach(f => f());
@@ -15,6 +17,7 @@ export function nearScreen(vh: number) {
     scroll(to: number, h: number) { y = to; vh = h || vh; tell(); },
     look(on: boolean) { if (looking !== on) { looking = on; tell(); } },
     of(id: string): Place { const p = placeOf(this.boxes[id], y, vh); return p === 'here' && !looking ? 'near' : p; },
+    close(id: string) { return close(this.boxes[id], y, vh); },
     sub: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
   };
 }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { placeOf, nearScreen, atMost } from '../src/lib/nearScreen';
+import { placeOf, nearScreen, atMost, close } from '../src/lib/nearScreen';
 test('on screen, close to it, far away', () => {
   assert.equal(placeOf(undefined, 0, 800), 'far');
   assert.equal(placeOf({ y: 700, h: 500 }, 0, 800), 'here');
@@ -18,4 +18,8 @@ test('a feed follows scrolling, and pauses behind another screen', () => {
 test('many asks become two', async () => {
   let n = 0; const f = atMost(() => n++, 20); for (let i = 0; i < 50; i++) f(); assert.equal(n, 1);
   await new Promise(r => setTimeout(r, 70)); assert.equal(n, 2); f(); assert.equal(n, 3);
+});
+test('a message is drawn until it is measured and well off the screen', () => {
+  assert.equal(close(undefined, 0, 800), true); assert.equal(close({ y: 3000, h: 60 }, 0, 800), true);
+  assert.equal(close({ y: 3300, h: 60 }, 0, 800), false); assert.equal(close({ y: 0, h: 60 }, 2000, 800), true); assert.equal(close({ y: 0, h: 60 }, 2600, 800), false);
 });
