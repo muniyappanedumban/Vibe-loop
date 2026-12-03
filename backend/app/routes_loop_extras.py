@@ -25,7 +25,7 @@ Switch features.loopExtras (OFF by default). No migration: everything lives in K
 import csv, io, time
 from fastapi import APIRouter, Depends, HTTPException, Body, Query
 from fastapi.responses import PlainTextResponse
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
@@ -255,16 +255,12 @@ def set_join(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 def open_loops(theme: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .leaving import gone_for
     _gate(db, u); out = []
-    rows = {r.key[5:]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("join:%"), M.KV.value["open"].as_boolean().is_(True)))
-            if not theme or theme.lower() in (r.value.get("theme") or "").lower()}
-    loops = {l.id: l for l in db.scalars(select(M.Loop).where(M.Loop.id.in_(rows), M.Loop.status == "testing"))} if rows else {}
-    _owners = db.scalars(select(M.User).where(M.User.id.in_({l.owner_id for l in loops.values()}))).all() if loops else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
-    for lid, v in rows.items():
+    rows = db.execute(select(M.KV.value, M.Loop, M.User).join(M.Loop, M.Loop.id == func.substr(M.KV.key, 6)).outerjoin(M.User, M.User.id == M.Loop.owner_id)
+                      .where(M.KV.ns == "loopx", M.KV.key.like("join:%"), M.KV.value["open"].as_string().in_(("true", "1")), M.Loop.status == "testing"))      # "1": SQLite's true
+    for v, l, o in rows:
         if len(out) == 100: break
-        l = loops.get(lid)
-        if not l or l.status != "testing" or len(live_members(l)) >= l.size_limit: continue
-        o = db.get(M.User, l.owner_id)
-        if gone_for(u, o): continue
+        if theme and theme.lower() not in (v.get("theme") or "").lower(): continue
+        if len(live_members(l)) >= l.size_limit or gone_for(u, o): continue
         out.append({"id": l.id, "title": l.title, "theme": v.get("theme"), "owner": o.handle if o else None, "room": l.size_limit - len(live_members(l))})
     return {"items": out}
 

@@ -6,7 +6,7 @@ so people can find communities near them. No migration: KV "town_region"/<town i
 Switch features.regionalCommunities, off by default."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, or_
+from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -63,11 +63,9 @@ def regional(state: str | None = Query(None, max_length=3), district: str | None
     code = (state or u.state or "").upper()
     if not code: return {"state": None, "towns": []}
     same = codes(code)   # TG/TS and OR/OD are one state
-    reg = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string().in_(same)))}
-    ids = [k for k, v in reg.items() if (not district or (v.get("district") or "").lower() == district.strip().lower())]
-    if not ids: return {"state": code, "towns": []}
-    mine = set(db.scalars(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id, M.TownMember.town_id.in_(ids))))
+    where = [M.KV.ns == NS, M.KV.value["state"].as_string().in_(same), M.Town.suspended == False,  # noqa: E712
+             or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id)))]  # noqa: E712
+    if district: where.append(func.lower(M.KV.value["district"].as_string()) == district.strip().lower())
+    rows = db.execute(select(M.Town, M.KV.value).join(M.KV, M.KV.key == M.Town.id).where(*where).order_by(M.Town.at).limit(100)).all()
     from .routes_chat import towns_json
-    ts = db.scalars(select(M.Town).where(M.Town.id.in_(ids), M.Town.suspended == False,  # noqa: E712
-                                              or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at).limit(100)).all()  # noqa: E712
-    return {"state": code, "towns": [{**d, "region": reg[d["id"]]} for d in towns_json(db, ts, u)]}
+    return {"state": code, "towns": [{**d, "region": v} for d, (_, v) in zip(towns_json(db, [t for t, _ in rows], u), rows)]}
