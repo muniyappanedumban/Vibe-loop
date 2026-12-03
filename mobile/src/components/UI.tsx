@@ -3,8 +3,8 @@ import { remarkFor } from '../lib/remarks';
 import { oneTimer } from '../lib/smallRules';
 import { pullScreen } from '../lib/pulled';
 import { useScreenKey } from '../lib/usePulled';
-import { cardLook, ambientFor, headerLook, avatarLook } from '../theme/designLook';
-import { design } from '../theme/designs';
+import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
+import { design, partOf } from '../theme/designs';
 import { isDark } from '../theme/appearance';
 import { t as $t } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from './ScrollHost';
@@ -45,8 +45,8 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
     if (onEndReached && contentOffset.y + layoutMeasurement.height > contentSize.height - layoutMeasurement.height * 1.5 && Date.now() - lastEnd.current > 800) { lastEnd.current = Date.now(); onEndReached(); }
   } : undefined;
   const sh = useScrollHost(extra);
-  const dsg = design(); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, dsg === 'tiles' && inTabs && { paddingRight: (pad ? S.lg + 4 : 0) + 64 }, style]}>{children}</View>;
+  const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
@@ -88,8 +88,10 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
   return onPress ? <PressScale {...(holds ? HOLDS : null)} onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
+/** The design's own buttons and chips (the eleven); null = as before. */
+export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small }: { title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
-  const h = small ? 42 : 54;
+  const h = small ? 42 : 54; const k = ctl();
   const fg = kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
@@ -99,17 +101,18 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
+    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
     </PressScale>
   );
 }
 
 export function Chip({ label, active, onPress, color = C.violet, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
+  const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, active && { backgroundColor: C.pink, borderColor: C.pink }]}>
-      {icon ? <Icon name={icon} size={14} color={active ? inkOn(C.pink) : color} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? inkOn(C.pink) : C.ink }}><Lx s={label} /></Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink })]}>
+      {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
+      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
     </Pressable>
   );
 }
@@ -222,7 +225,7 @@ export function Field(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ marginBottom: S.md }}>
       {p.label ? <Text style={[T.tiny, { marginBottom: 6 }]}>{p.label.toUpperCase()}</Text> : null}
-      <TextInput placeholderTextColor="#A6A2BC" accessibilityLabel={p.label ?? p.placeholder} {...p} style={[st.input, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
+      <TextInput placeholderTextColor="#A6A2BC" accessibilityLabel={p.label ?? p.placeholder} {...p} style={[st.input, ctl() && { borderRadius: Math.min(24, ctl()!.r) }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
     </View>
   );
 }
@@ -272,9 +275,9 @@ export function LoadState({ loading, err, onRetry, empty, offline }: { loading?:
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */
 export function Segmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
   return (
-    <View style={[seg.track, style]} accessibilityRole="tablist">
+    <View style={[seg.track, ctl() && { borderRadius: ctl()!.r }, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; return (
-        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={[seg.item, on && seg.on, on && shadow]}>
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={[seg.item, on && seg.on, on && shadow, ctl() && { borderRadius: Math.max(0, ctl()!.r - 3) }]}>
           <Text style={[seg.t, on && seg.tOn]} numberOfLines={1}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>
         </Pressable>); })}
     </View>
@@ -284,7 +287,7 @@ export function Segmented<K extends string>({ options, value, onChange, style }:
 export function StatStrip({ items, style, motionKey }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string }) {
   // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
   return (
-    <View style={[seg.strip, shadow, style]}>
+    <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={seg.statL} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{lexText(it.label)}</Text>

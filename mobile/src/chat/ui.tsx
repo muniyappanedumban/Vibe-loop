@@ -5,7 +5,9 @@ import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from '../components/
 import { useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { design } from '../theme/designs';
+import { design, partOf } from '../theme/designs';
+import { controls, sideRoom, headerLook } from '../theme/designLook';
+import { ELEVEN, headFont, isEleven } from '../theme/eleven';
 import React from 'react';
 import { HOLDS } from '../lib/holds';
 import { PressScale } from '../lib/motion';
@@ -28,15 +30,18 @@ export const ct = {
 };
 export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 
+const ctl = () => controls(design(), { main: CC.teal, ink: CC.ink, line: CC.line, surface: CC.surface });
+const eleven = () => { const d = design(); return isEleven(d) ? ELEVEN[d] : null; };
 /** R110 Tiles: room for its side bar, only on screens that have the bar. */
 export const useSideRoom = () => (React.useContext(BottomTabBarHeightContext) !== undefined && design() === 'tiles' ? 64 : 0);
+const useLeftRoom = () => (React.useContext(BottomTabBarHeightContext) !== undefined ? sideRoom(partOf('bar')).left : 0);
 export function CScreen({ children, scroll = true, bottom = 120, onRefresh, ground = CC.bg }: { children: React.ReactNode; scroll?: boolean; bottom?: number; onRefresh?: () => Promise<any> | void; /** page colour; 'transparent' shows the screen's own */ ground?: string }) {
   const ins = useSafeAreaInsets(); const sh = useScrollHost(); const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
   const key = useScreenKey();
   const doRefresh = onRefresh ?? (online() ? () => Promise.all([require('./useChat').chat.refreshConvs(), pullScreen(key)]) : undefined);   // as Glow's Screen
   const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
-  const side = useSideRoom();
-  const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingLeft: 18, paddingRight: 18 + side, paddingBottom: bottom }}>{children}</View>;
+  const side = useSideRoom(); const left = useLeftRoom();
+  const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingLeft: 18 + left, paddingRight: 18 + side, paddingBottom: bottom }}>{children}</View>;
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: ground }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : undefined} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={ground} /><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.chat.ui.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
@@ -46,13 +51,13 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
   return (
     <View style={{ marginBottom: 14 }}>
-      <View style={[s.topCard, { marginRight: -useSideRoom() }]}>
+      <View style={[s.topCard, { marginRight: -useSideRoom() }, ctl()?.bar]}>
         <Pressable onPress={() => nav.navigate(tabAlias('ChatMe'))} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.your_hush_profile", "Your Hush profile")}><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
       </View>
-      <Text style={[ct.h1, { marginTop: 16 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
-      {sub ? <Text style={[ct.small, { marginTop: 2 }]}>{sub}</Text> : null}
+      <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 40 }]} numberOfLines={1} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
+      {sub ? <Text style={[ct.small, { marginTop: 2 }, eleven() && { textAlign: headerLook(design(), false)!.align ?? undefined }]}>{sub}</Text> : null}
     </View>
   );
 }
@@ -68,17 +73,20 @@ export function CHeader({ title, sub, right, mark }: { title: string; sub?: stri
 }
 export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size = 42 }: { name: ChatIconName; onPress?: () => void; label: string; badge?: number; tint?: string; size?: number }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ width: size, height: size, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }]}>
       <ChatIcon name={name} size={20} color={tint} />
       {badge ? <View style={s.badge}><Text style={s.badgeT}>{badge}</Text></View> : null}
     </Pressable>
   );
 }
+/** The corner of a person's picture in this design. */
+export const faceR = (size: number) => size * (eleven()?.face ?? (eleven() ? 0.5 : 0.36));
 export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { name: string; h?: number; size?: number; ring?: boolean; online?: boolean; uri?: string | null }) {
-  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: size * 0.36, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
+  const r = faceR(size);
+  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: r, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <View style={s.dot} /> : null}</View>;
   return (
     <View style={{ width: size, height: size }}>
-      <LinearGradient colors={[hue(h, 40, 58), hue(h + 30, 36, 42)]} style={{ flex: 1, borderRadius: size * 0.36, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }}>
+      <LinearGradient colors={[hue(h, 40, 58), hue(h + 30, 36, 42)]} style={{ flex: 1, borderRadius: r, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }}>
         <Text aria-hidden style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.4 }}>{(name || '?').replace('@', '').slice(0, 1).toUpperCase()}</Text>
       </LinearGradient>
       {on ? <View style={s.dot} /> : null}
@@ -94,16 +102,17 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
   const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}><Lx s={title} /></Text></View>;
   return (
-    <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: 16, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
+    <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: ctl()?.r ?? 16, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
       {kind === 'aqua' ? <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{inner}</LinearGradient> : inner}
     </PressScale>
   );
 }
 export function CChip({ label, active, onPress, icon, count }: { label: string; active?: boolean; onPress?: () => void; icon?: ChatIconName; count?: number }) {
+  const k = ctl(); const onC = k?.onInk ? CC.ink : inkOn(CC.teal);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, active && { backgroundColor: CC.teal, borderColor: CC.teal }]}>
-      {icon ? <ChatIcon name={icon} size={14} color={active ? inkOn(CC.teal) : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? inkOn(CC.teal) : CC.ink }}><Lx s={label} /></Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, k?.chip, active && (k?.on ?? { backgroundColor: CC.teal, borderColor: CC.teal })]}>
+      {icon ? <ChatIcon name={icon} size={14} color={active ? onC : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
+      <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? onC : CC.ink }}><Lx s={label} /></Text>
       {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(active ? CC.teal : CC.coral), fontSize: 10, fontWeight: '700' }}>{count}</Text></View> : null}
     </Pressable>
   );

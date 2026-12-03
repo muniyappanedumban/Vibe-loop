@@ -7,7 +7,7 @@ import { same, scope } from '../../lib/accountScope';
 import { AddToPlans, EventPick } from '../EventShare';
 import { Seals } from '../../components/Seals';
 import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
-import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
+import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design, partOf } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
 import { PlannedStrip } from '../PlannedStrip';
 import { useScreenGuard } from '../../lib/useScreenGuard';
 import { gamesOn } from '../../lib/games';
@@ -75,7 +75,7 @@ import { INK_ON_LIGHT } from '../../theme/tokens';
 import { suggest as hinglish, apply as applyHinglish } from '../../lib/hinglish';
 import * as Location from 'expo-location';
 import { Share } from 'react-native';
-import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
+import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';
 import { BackupNudge } from './ChatBackup';
 import { GifPicker } from '../GifPicker';
@@ -114,7 +114,7 @@ export function SignInNeeded({ navigation }: any) {
 }
 
 const FOLDERS = [['all', 'All'], ['unread', 'Unread'], ['pinnedf', 'Pinned'], ['mutedf', 'Muted'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
-const NOTE_RING = 48 * 0.36 + 4.5;   // the note picture's own corner (CAvatar) plus the ring around it, so it fits in every design
+const noteRing = () => faceR(48) + (faceR(48) > 4 ? 4.5 : 0);   // the note picture's own corner plus the ring around it, so it fits in every design
 export function ChatList({ navigation }: any) {
   const sideRoom = useSideRoom();
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
@@ -127,7 +127,7 @@ export function ChatList({ navigation }: any) {
   const auto = smart ? autoFolders(st.convs.filter(c => shown(c.id)), prefs.noSort) : {};
   const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f || auto[c.id] === f) || (f === 'groups' && c.group) || (f === 'unread' && (c.unread > 0 || prefs.unread.includes(c.id))) || (f === 'pinnedf' && c.pinned) || (f === 'mutedf' && c.muted)))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (sortBy === 'name' ? a.title.localeCompare(b.title) : sortBy === 'unread' ? b.unread - a.unread : 0) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
-  const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(design(), isDark('chat'));   // R110: how rows are drawn; the list above decides which
+  const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(partOf('chats'), isDark('chat'));   // R110: how rows are drawn; the list above decides which
   return (
     <View style={{ flex: 1 }}>
       <CScreen onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
@@ -144,13 +144,13 @@ export function ChatList({ navigation }: any) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 6 }} style={{ marginBottom: 14 }}>
               <Pressable onPress={() => (mine ? navigation.navigate('StatusView', { id: mine.id }) : navigation.navigate('StatusCompose'))} style={st2.noteCell} accessibilityRole="button" accessibilityLabel={note(mine) ? `Your note: ${note(mine)}` : 'Leave a note'}>
                 <View style={[st2.bubble, !note(mine) && { backgroundColor: CC.tealSoft }]}><Text style={[st2.bubbleT, !note(mine) && { color: CC.teal }]} numberOfLines={2}>{note(mine) ?? '+ Note'}</Text></View>
-                <View style={{ padding: 2.5, borderRadius: NOTE_RING, borderWidth: 2, borderColor: mine ? CC.teal : CC.line }}><CAvatar name={meAcct?.name ?? 'You'} h={meAcct?.hue ?? 180} size={48} /></View>
+                <View style={{ padding: 2.5, borderRadius: noteRing(), borderWidth: 2, borderColor: mine ? CC.teal : CC.line }}><CAvatar name={meAcct?.name ?? 'You'} h={meAcct?.hue ?? 180} size={48} /></View>
                 <Text style={[ct.small, { fontSize: 11, marginTop: S.xs }]} numberOfLines={1}>{$t("app.chat.screens.Chats.your_note", "Your note")}</Text>
               </Pressable>
               {others.map(s => { const by = s.by as Exclude<Status['by'], string>; const t = note(s); return (
                 <Pressable key={s.id} onPress={() => navigation.navigate('StatusView', { id: s.id })} style={st2.noteCell} accessibilityRole="button" accessibilityLabel={t ? `${by.name}'s note: ${t}` : `${by.name}'s Mood`}>
                   {t ? <View style={st2.bubble}><Text style={st2.bubbleT} numberOfLines={2}>{t}</Text></View> : <View style={{ height: 34 }} />}
-                  <LinearGradient colors={AQUA as any} style={{ padding: 2.5, borderRadius: NOTE_RING }}><View style={{ backgroundColor: CC.bg, borderRadius: 20, padding: 2 }}><CAvatar name={by.name} h={by.hue} size={46} /></View></LinearGradient>
+                  <LinearGradient colors={AQUA as any} style={{ padding: 2.5, borderRadius: noteRing() }}><View style={{ backgroundColor: CC.bg, borderRadius: Math.max(0, noteRing() - 2.5), padding: 2 }}><CAvatar name={by.name} h={by.hue} size={46} /></View></LinearGradient>
                   <Text style={[ct.small, { fontSize: 11, marginTop: S.xs }]} numberOfLines={1}>{by.name.split(' ')[0]}</Text>
                 </Pressable>); })}
             </ScrollView>);
@@ -188,7 +188,7 @@ export function ChatList({ navigation }: any) {
 }
 function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void; marked?: boolean; onLong?: () => void }) {
   const moUnread = useMotion('hush.unread_badge'); const moPin = useMotion('hush.pin_chat'); const moMute = useMotion('hush.mute');
-  const other = c.members[0]; const look = chatRowLook(design(), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const av = look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
+  const other = c.members[0]; const look = chatRowLook(partOf('chats'), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const av = look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
   return (
     <CCard onPress={onPress} onLongPress={onLong} hint={onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: 10, flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: av, height: av, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={av} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}

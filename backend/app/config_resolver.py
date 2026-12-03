@@ -252,7 +252,7 @@ R112_ON = ("tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp
            "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn")
 R112_MOTION_ON = json.load(open(__import__("os").path.join(__import__("os").path.dirname(__file__), "data", "r112_motion_on.json")))   # vibeloop3's 199 proven web places
 BASE["motion"] = copy.deepcopy(BASE["motion"]); BASE["motion"]["places"].update(dict.fromkeys(R112_MOTION_ON, True))   # the other places keep their catalogue default
-BASE["designs"].update(dict.fromkeys(_DES.NAMES, True))   # R112: every look can be picked; default stays "current" and userChoice True, so nobody's look changes
+BASE["designs"].update(dict.fromkeys(_DES.SIX, True))   # R112: every look can be picked; default stays "current" and userChoice True, so nobody's look changes
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
 THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}}
 COLOR_KEYS = {"social": ["primary", "secondary", "tertiary", "accent", "bg", "surface", "ink"], "chat": ["primary", "secondary", "accent", "bg", "surface", "ink"]}

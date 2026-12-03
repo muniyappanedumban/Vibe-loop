@@ -13,7 +13,7 @@ def _theme(layer, campaign=None):
 
 def test_r112_every_design_can_be_picked_but_todays_look_stays():
     d = R.resolve_with({}, "IN", "GLOBAL", "starter", "en")["theme"]["designs"]
-    assert list(d["looks"]) == list(D.NAMES) and d["default"] == "current" and d["userChoice"] is True
+    assert list(d["looks"]) == list(D.SIX) and d["default"] == "current" and d["userChoice"] is True
 
 
 def test_off_by_default_and_the_theme_is_unchanged():
@@ -23,11 +23,11 @@ def test_off_by_default_and_the_theme_is_unchanged():
 
 def test_every_combination_of_switches():
     import itertools
-    for flags in itertools.product((True, False), repeat=len(D.NAMES)):
-        for df in (*D.NAMES, "current"):
+    for flags in itertools.product((True, False), repeat=len(D.SIX)):
+        for df in (*D.SIX, "current"):
             for uc in (True, False):
-                d = _theme({"designs": {**dict(zip(D.NAMES, flags)), "default": df, "userChoice": uc}})["theme"].get("designs")
-                on = [n for n, x in zip(D.NAMES, flags) if x]
+                d = _theme({"designs": {**dict(zip(D.SIX, flags)), "default": df, "userChoice": uc}})["theme"].get("designs")
+                on = [n for n, x in zip(D.SIX, flags) if x]
                 if not on: assert d is None; continue
                 assert list(d["looks"]) == on and d["default"] == (df if df in (*on, "current") else on[0])
                 assert d["userChoice"] == (uc and (len(on) > 1 or df == "current"))
@@ -99,7 +99,8 @@ def test_resolved_looks_never_share_dicts_with_LOOKS():   # vibeloop2 read
 
 
 def test_four_designs_tiles_and_current():   # owner 2 Dec: today's look + Stage, Tiles, Aura, each on/off
-    assert D.NAMES == ("stage", "tiles", "aura", "saffron", "clean", "midnight") and D.DEFAULT["tiles"] is False and D.DEFAULT["saffron"] is False
+    assert D.NAMES[:6] == D.SIX == ("stage", "tiles", "aura", "saffron", "clean", "midnight") and D.DEFAULT["tiles"] is False and D.DEFAULT["saffron"] is False
+    assert len(D.NAMES) == 17 and not any(D.DEFAULT[n] for n in D.NAMES[6:])   # the eleven of 3 Dec start off
     d = _theme({"designs": {"tiles": True, "default": "current"}})["theme"]["designs"]
     assert list(d["looks"]) == ["tiles"] and d["default"] == "current" and d["userChoice"] is True
     assert D.validate({"default": "current"}) is None and D.validate({"default": "nope"})
@@ -148,3 +149,34 @@ def test_admin_can_preview_every_design_without_changing_anything(client, admin)
     d = r.json(); assert list(d) == list(D.NAMES) and all({"social", "chat"} <= set(d[n]) and d[n]["social"]["dark"]["bg"] for n in d)
     assert client.get("/app-config").json()["theme"] == before   # nothing changed for people
     assert client.get("/admin/designs/looks").status_code in (401, 403)   # signed out: no
+
+
+def test_the_eleven_are_off_until_switched_on_and_each_works():
+    from app.designs_eleven import NAMES
+    assert len(NAMES) == 11 and not [n for n in NAMES if R.BASE["designs"][n]]
+    for n in NAMES:
+        d = _theme({"designs": {n: True, "default": n}})["theme"]["designs"]; assert list(d["looks"]) == [n] == [d["default"]]
+
+
+def test_a_place_can_have_its_own_design():
+    ls = {"base": {"designs": {**OFF, "still": True, "raga": True, "default": "still"}}, "country:IN": {"designs": {"default": "raga"}}, "zone:IN-SOUTH": {"designs": {"raga": False}}}
+    d = lambda *where: R.resolve_with(ls, *where, "starter", "en")["theme"]["designs"]
+    assert d("US", "GLOBAL")["default"] == "still" and d("IN", "IN-NORTH")["default"] == "raga" and d("IN", "IN-SOUTH")["default"] == "still" and list(d("IN", "IN-SOUTH")["looks"]) == ["still"]
+
+
+def test_staff_change_a_design_and_unreadable_changes_are_refused():
+    ok = {"edit": {"still": {"social": {"accent": "#7A1F4B", "radius": "round"}, "parts": {"bar": "orbit"}}}}
+    assert D.validate(ok) is None
+    d = _theme({"designs": {"still": True, **ok}})["theme"]["designs"]["looks"]["still"]
+    assert d["social"]["accent"] == "#7A1F4B" and d["social"]["radius"] == "round" and d["parts"] == {"bar": "orbit"} and D.LOOKS["still"]["social"]["accent"] != "#7A1F4B"
+    for bad in ({"comic": {}}, {"still": {"social": {"ink": "#EEEEEE"}}}, {"still": {"social": {"primary": "#FFEE88"}}}, {"still": {"social": {"primary": "red"}}}, {"still": {"social": {"logo": "/media/x"}}},
+                {"still": {"parts": {"bar": "stage"}}}, {"stage": {"parts": {"bar": "still"}}}, {"still": {"parts": {"menu": "orbit"}}}, {"still": []}, []): assert D.validate({"edit": bad}), bad
+
+
+def test_edited_text_must_be_readable_on_the_designs_own_fixed_colours():
+    """vibeloop5: a dark surface with light text passed, and then stood on a white card."""
+    assert set(D.X.GROUNDS) <= set(D.NAMES)
+    for n in D.X.GROUNDS:      # as they come, all can be edited
+        assert D.validate({"edit": {n: {"social": {"radius": "soft"}, "chat": {"radius": "soft"}}}}) is None, n
+    bad = D.validate({"edit": {"yours": {"social": {"bg": "#000000", "surface": "#000000", "primary": "#767676", "ink": "#FFFFFF"}}}})
+    assert bad and "this design's own cards" in bad

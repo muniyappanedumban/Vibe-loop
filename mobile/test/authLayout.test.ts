@@ -6,9 +6,9 @@ test('no design: no panel, no lift, no tab shape, art first, left words', () => 
   assert.deepEqual(authLayout(null), { panel: null, lift: 0, seg: null, copyFirst: false, center: false, points: null });
   assert.equal(authPanel(null, false, '#fff'), undefined); assert.equal(authPanel(null, true, '#000'), undefined);
 });
-test('all six designs are laid out differently from today and from each other', () => {
+test('all the designs are laid out differently from today and from each other', () => {
   const all = DESIGN_NAMES.map(d => JSON.stringify([authLayout(d), authPanel(d, false, '#fff')]));
-  assert.equal(new Set(all).size, 6); assert.ok(!all.includes(JSON.stringify([authLayout(null), undefined])));
+  assert.equal(new Set(all).size, DESIGN_NAMES.length); assert.ok(!all.includes(JSON.stringify([authLayout(null), undefined])));
 });
 test('tabs stay at least 44 high, and code boxes may shrink inside a panel (320 dp phones)', () => {
   for (const d of DESIGN_NAMES) assert.ok(Number(authLayout(d).seg?.height) >= 44, d);

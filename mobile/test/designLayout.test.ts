@@ -16,8 +16,8 @@ test('design off = today exactly: no bar, no backdrop, no card shape, today\'s m
   assert.equal(motionStyle(null).ms, null); assert.equal(authLook(null).heroRadius, 30);
 });
 test('the tab bar and the screen read the design', () => {
-  assert.match(readFileSync(new URL('../src/navigation/TabBar.tsx', import.meta.url), 'utf8'), /const bar = barFor\(design\(\)\)/);
-  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /dsg === 'tiles' && inTabs && \{ paddingRight: \(pad \? S\.lg \+ 4 : 0\) \+ 64 \}/);
+  assert.match(readFileSync(new URL('../src/navigation/TabBar.tsx', import.meta.url), 'utf8'), /const bar = barFor\(partOf\('bar'\)\)/);
+  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /inTabs && room\.right > 0 && \{ paddingRight: \(pad \? S\.lg \+ 4 : 0\) \+ room\.right \}/);
 });
 
 test('Hush bubbles: Saffron, Clean light and Midnight shape them; today and the other designs are unchanged', () => {
@@ -42,7 +42,7 @@ test('dark mode takes the design\'s lighter brand tint (R110 bucket: dark-mode t
 });
 test('Hush tab bar follows the same design key (vibeloop1 R110); no design = today\'s Hush bar', () => {
   const s = readFileSync(new URL('../src/chat/ChatTabBar.tsx', import.meta.url), 'utf8');
-  assert.match(s, /const bar = barFor\(design\(\)\);\n  if \(bar\) return <DesignTabBar kind=\{bar\} accent=\{CC\.teal\}/);
+  assert.match(s, /const bar = barFor\(partOf\('bar'\)\);\n  if \(bar\) return <DesignTabBar kind=\{bar\} accent=\{CC\.teal\}/);
   assert.match(s, /iconEl: \(color: string, size: number\) => <ChatIcon/); assert.match(s, /badge: \(r\.name === 'Chats'/);
   assert.match(s, /focused: on/); assert.match(s, /const on = state\.routes\[state\.index\]\?\.key === r\.key/);
 });
