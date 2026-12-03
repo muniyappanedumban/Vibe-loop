@@ -1,12 +1,12 @@
 """An erased person's name and @ID don't stay as copies in other people's rows; ids that only look alike, and odd rows, are untouched."""
 from app import models as M, routes_trust as T
-from app.db import SessionLocal as S
+from app.db import SessionLocal
 
 U, LIKE, OWN = "en_u", "en_u2", "usr_riya"
 ODD = ["en_u", 5, ["en_u"], {}, {"partner": {"x": "en_u"}}, {"data": 5}, {"data": {"friends": ["@en_u"]}}, {"data": {"friends": {"newest": "@en_u"}}}]
 
 def test_copies_go(client):
-    with S() as db:
+    with SessionLocal() as db:
         for x in (U, LIKE): db.add(M.User(id=x, email=f"{x}@example.com", handle="@" + x, name="N " + x, role="creator", hue=1, password_hash="x"))
         db.flush()
         for i, w in (("en_p1", U), ("en_p2", LIKE), ("en_p3", U)): db.add(M.Post(id=i, author_id=OWN, kind="thought", text="t", hue=1, collab="@" + w))      # en_p3: from before there were requests
@@ -18,8 +18,8 @@ def test_copies_go(client):
             for ns, pre in (("collab", ""), ("creator", "credits:"), ("lifereel", "")): db.add(M.KV(ns=ns, key=f"{pre}en_odd{n}", value=o))
         db.commit()
     odd = lambda db: [db.get(M.KV, (ns, f"{pre}en_odd{n}")).value for n in range(len(ODD)) for ns, pre in (("collab", ""), ("creator", "credits:"), ("lifereel", ""))]  # noqa: E731
-    with S() as db: before = odd(db); T.purge_user(db, db.get(M.User, U), "system"); db.commit()
-    with S() as db:
+    with SessionLocal() as db: before = odd(db); T.purge_user(db, db.get(M.User, U), "system"); db.commit()
+    with SessionLocal() as db:
         assert [db.get(M.Post, i).collab for i in ("en_p1", "en_p2", "en_p3")] == [None, "@en_u2", None]
         assert db.get(M.KV, ("collab", "en_p1")) is None and db.get(M.KV, ("collab", "en_p2")).value["partner"] == LIKE
         assert db.get(M.Post, "en_p2").tags == ["food", "@en_u2", "en_u"] and db.get(M.KV, ("creator", "credits:" + OWN)).value == {LIKE: "N en_u2"}
