@@ -46,7 +46,7 @@ export function JoinLoop({ navigation }: any) {
   const go = async (path: 'look' | 'join') => {
     const mine = scope(); setBusy(true);
     try {
-      const r = await call<any>('POST', `/loop-invites/${path}`, { code }); if (!same(mine)) return;
+      const r = await call<any>('POST', path === 'look' ? '/loop-invites/look' : '/loop-invites/join', { code }); if (!same(mine)) return;
       if (path === 'look') setLook(r); else navigation.replace('LoopDetail', { id: r.loopId });
     } catch (e: any) { if (same(mine)) { setLook(null); show(e?.message ?? $t("app.screens.LoopInvite.failed", "That didn't work. Try again."), 'err'); } } finally { setBusy(false); }
   };
