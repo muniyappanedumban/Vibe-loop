@@ -567,10 +567,11 @@ def sponsorable(p, owner_id) -> bool:
     """The one rule for a sponsored post, when the campaign is made AND every time it is shown: the owner's own, public, live and not removed."""
     return bool(p and owner_id and p.author_id == owner_id and not p.hidden and p.audience == "public" and p.publish_at is None)
 
+NOT_A_LINK = ("Call now", "Message us", "Join group")      # apps open `url` with the `cta` button; what these do is in `creative`
 def _words(c: A.Campaign, cr) -> dict:
     """What the ad says: the reviewed creative's own words and link; what it leaves empty comes from the campaign (reviewed too)."""
-    k = c.creative or {}
-    return {"title": (cr and cr.title) or k.get("title"), "body": (cr and cr.body) or k.get("body"), "cta": (cr.cta if cr else k.get("cta")) or "Learn more", "url": (cr and cr.url) or k.get("url")}
+    k = c.creative or {}; cta = next((x for x in (cr and cr.cta, k.get("cta")) if x and x not in NOT_A_LINK), "Learn more")
+    return {"title": (cr and cr.title) or k.get("title"), "body": (cr and cr.body) or k.get("body"), "cta": cta, "url": (cr and cr.url) or k.get("url")}
 
 def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float] | None = None) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""

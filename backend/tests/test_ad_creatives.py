@@ -124,6 +124,7 @@ def test_click_to_chat_opens_dm_with_business(client, admin, riya):
     client.post(f"/admin/ads/creatives/{cr['id']}/review", json={"action": "approve"}, headers=admin)
     v = login(client, "u5@demo.vibeloop.app")
     s = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+    assert (s["title"], s["cta"], s["creative"]["cta"]) == ("Order on chat", "Learn more", "Message us") and not s["url"]      # `cta` only names what a link can do
     client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": s["token"]}, headers=v)
     r = client.post(f"/ads/creatives/{cr['id']}/chat", headers=v)
     assert r.status_code in (200, 403), r.text  # 403 only if the business owner accepts friends-only messages
