@@ -73,6 +73,17 @@ def test_money_and_the_switch_itself_need_finance(client, admin, on):
     assert client.put(LAYER, headers=admin, json={"features": {"blog": False}}).status_code == 200
 
 
+def test_schedules_wait_and_permissions_are_asked_again(client, admin, on):
+    cfg = as_role(client, "config_manager"); url = "/admin/feature-schedules"; one = {"key": "party", "feature": "blog", "on": True, "startAt": M.now_ms()}
+    was = client.get(url, headers=admin).json(); r = client.put(url, headers=admin, json=[*was, one]); assert r.status_code == 202 and client.get(url, headers=admin).json() == was
+    assert ok(client, cfg, r.json()["request"]["id"]).json()["status"] == "executed" and client.get(url, headers=admin).json() == [*was, one]
+    r = client.put(url, headers=admin, json=was); ok(client, cfg, r.json()["request"]["id"]); assert client.get(url, headers=admin).json() == was
+    from tests.conftest import login
+    with SessionLocal() as db: x = db.get(M.User, "u3"); x.role = "ops_admin"; mail = x.email; db.commit()
+    rid = ask(client, login(client, mail), {"blog": False})
+    with SessionLocal() as db: db.get(M.User, "u3").role = "moderator"; db.commit()
+    assert ok(client, cfg, rid).json()["status"] == "failed" and layer(client, admin) is None      # who asked may not change settings any more
+
 def test_never_without_anybody_else(client, admin):
     with SessionLocal() as db:
         me = client.get("/me", headers=admin).json()["id"]; was = {u.id: u.role for u in db.query(M.User).filter(M.User.id != me)}
