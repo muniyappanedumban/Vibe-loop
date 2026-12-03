@@ -1,3 +1,4 @@
+import { HolidayNote } from './holidays';
 import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
 import { GoogleSignIn } from './googleSignIn';
 import { Icon } from './icons';
@@ -379,6 +380,7 @@ function Packages() {
       <Field label="Campaign name" hint="Optional; the package name is used if you leave it empty"><input value={name} onChange={e => setName(e.target.value)} maxLength={120} /></Field>
       <Field label="Post ID *" hint="A package sponsors one of your own live Glow posts. Open the post in Glow → Share → Copy ID."><input value={postId} onChange={e => setPostId(e.target.value)} required maxLength={40} /></Field>
       <Field label="Starts (IST)" hint={`Runs ${pick.days} ${pick.days === 1 ? 'day' : 'days'} from the start`}><input type="datetime-local" value={start} onChange={e => setStart(e.target.value)} required /></Field>
+      <HolidayNote start={start} days={pick.days} />
       <FormError err={a.err} />
       <div className="row"><button className="btn btn--primary" disabled={a.busy || !postId.trim()}>Create draft</button><button type="button" className="btn btn--link" onClick={() => setPick(null)}>Cancel</button></div>
     </form>}
@@ -516,6 +518,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <Field label="Starts (IST)"><input type="datetime-local" value={d.start} onChange={e => set('start', e.target.value)} required /></Field>
             <Field label="Ends (IST)" hint="At most 90 days"><input type="datetime-local" value={d.end} onChange={e => set('end', e.target.value)} required /></Field>
           </div>
+          <HolidayNote start={d.start} end={d.end} />
           <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null)} />
         </>}
         {step === 3 && <div>
