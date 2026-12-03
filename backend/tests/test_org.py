@@ -72,3 +72,14 @@ def test_parallel_invites_respect_seat_limit(client, admin, riya):
     with cf.ThreadPoolExecutor(6) as ex:
         codes = list(ex.map(lambda h: client.post("/org/members", headers=riya, json={"handle": h, "role": "member"}).status_code, hs))
     assert codes.count(200) == 2 and set(codes) <= {200, 409}, codes     # owner + 2 invites = 3 seats
+
+
+def test_default_seats_from_setting(client, admin):
+    from app.db import SessionLocal
+    from app.routes_org import default_seats
+    from tests.test_trust_safety import cfg
+    with SessionLocal() as db: assert default_seats(db) == 5
+    try:
+        cfg(client, admin, {"limits": {"orgDefaultSeats": 12}})
+        with SessionLocal() as db: assert default_seats(db) == 12
+    finally: cfg(client, admin, {"limits": {"orgDefaultSeats": 5}})

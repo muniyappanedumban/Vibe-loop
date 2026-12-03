@@ -169,10 +169,19 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     return {"id": c.id, "title": title, "group": c.group, "members": seals_on([user_json(x) for x in others]), "folder": st.get("folder"), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
-            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
+            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre)}
+
+def parent_id(c: M.Conv) -> str | None: return ((c.state or {}).get("_g") or {}).get("parent")
+
+def room_parent(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> str | None:
+    """The group a room belongs to, only for someone who is in that group (the app hides a hidden group's rooms with it)."""
+    pid = parent_id(c)
+    if not pid or me.id not in c.members: return None
+    if pre is not None: return pid if pid in pre["parents"] else None
+    p = db.get(M.Conv, pid); return pid if p and me.id in p.members else None
 
 def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
-    """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders."""
+    """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders; one more when there are rooms."""
     from sqlalchemy import values, String as S_, BigInteger as B_, column
     now = M.now_ms(); ids = [c.id for c in convs]
     member_ids = {i for c in convs for i in c.members}
@@ -191,7 +200,9 @@ def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
     pair_members = {i for c in convs if not c.group and len(c.members) == 2 for i in c.members}
     keys = e2ee_ready(db, pair_members)
     from .trust import seals_for
-    return {"users": users, "last": last, "unread": unread, "keys": keys, "seals": seals_for(db, member_ids - {me.id}, "hush")}
+    pids = {p for c in convs if (p := parent_id(c))}
+    parents = set(db.scalars(select(M.Conv.id).where(M.Conv.id.in_(pids), M.has_member(M.Conv.members, me.id)))) if pids else set()
+    return {"users": users, "last": last, "unread": unread, "keys": keys, "parents": parents, "seals": seals_for(db, member_ids - {me.id}, "hush")}
 
 def conv_e2ee(db: Session, c: M.Conv) -> bool:
     return not c.group and pair_ready(c.members, e2ee_ready(db, set(c.members)))
