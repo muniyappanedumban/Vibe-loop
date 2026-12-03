@@ -6,7 +6,7 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
-import { Screen, Btn } from '../../components/UI';
+import { Screen, Header, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
@@ -45,7 +45,7 @@ export function GameFootball({ route, navigation }: any = {}) {
     seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
   const canAim = !matchId ? s.winner == null : myTurn;
   const moShot = useMotion('glow.game_football_shot'); const moGoal = useMotion('glow.game_football_goal'); const moSave = useMotion('glow.game_football_save'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Football.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Football.title", "Football")} /><Text style={T.small}>{$t("app.screens.games16.Football.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
   // Goal in perspective: posts at gx0..gx1, crossbar gy0, goal line gy1.
   const gx0 = W * 0.16, gx1 = W * 0.84, gy0 = H * 0.22, gy1 = H * 0.52; const gw = gx1 - gx0, gh = gy1 - gy0;
@@ -62,7 +62,7 @@ export function GameFootball({ route, navigation }: any = {}) {
   const kp = { x: W / 2 + (dive.x - W / 2) * f, y: (gy1 - gh * 0.3) + (dive.y - (gy1 - gh * 0.3)) * f }; const lean = (dive.x - W / 2) / (gw / 3) * 40 * f;
   const word = phase === 'done' && last ? ({ goal: 'GOAL!', saved: 'Saved!', over: 'Over the bar!', post: 'Off the post!' } as const)[last.result] : '';
   const shooter = s.turn; const dots = (i: 0 | 1) => [...s.kicks[i], ...Array(Math.max(0, 5 - s.kicks[i].length)).fill(null)];
-  return <Screen><View testID="game-football">
+  return <Screen><Header title={$t("app.screens.games16.Football.title", "Football")} /><View testID="game-football">
     {!matchId && navigation ? <FindPlayer game="football" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={match.g} other={other} navigation={navigation} route={route} /> : null}

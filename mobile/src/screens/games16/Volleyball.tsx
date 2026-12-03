@@ -7,7 +7,7 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Line, G, Circle, Ellipse, Path, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
-import { Screen, Btn } from '../../components/UI';
+import { Screen, Header, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -56,14 +56,14 @@ export function GameVolleyball({ route, navigation }: any = {}) {
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on, playing]);
   const moServe = useMotion('glow.game_volleyball_serve'); const moSpike = useMotion('glow.game_volleyball_spike'); const moPoint = useMotion('glow.game_volleyball_point'); const moWin = useMotion('glow.game_volleyball_win');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const p = ballAt(s); const mine = canTouch(s, 0); const serving = !s.ball && s.server === 0 && s.winner == null;
   const doShot = (k: Shot) => { const aim = s.pl[2].x + s.pl[3].x > 1 ? 0.12 : 0.88; put.current(play(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
   const lift = p ? p.z * H * 0.05 : 0;
   const notice = live.notice(other);
-  if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
-  return <Screen><View testID="game-volleyball">
+  if (notice) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
+  return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><View testID="game-volleyball">
     {!matchId && navigation ? <FindPlayer game="volleyball" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}

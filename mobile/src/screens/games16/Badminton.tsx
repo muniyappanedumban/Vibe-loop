@@ -6,7 +6,7 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Line, G, Circle, Ellipse, Path, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
-import { Screen, Btn } from '../../components/UI';
+import { Screen, Header, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -55,7 +55,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on, playing]);
   const moSmash = useMotion('glow.game_badminton_smash'); const moPoint = useMotion('glow.game_badminton_point'); const moWin = useMotion('glow.game_badminton_win'); const moServe = useMotion('glow.game_badminton_serve');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const p = shuttle(s); const canHit = reach(s, 0); const serving = myServe(s);
   const shoot = (k: Shot) => { const aim = s.pair ? openX(cur.current, 0) : s.cpu.x < 0.5 ? 0.9 : 0.1; put.current(hit(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
@@ -64,8 +64,8 @@ export function GameBadminton({ route, navigation }: any = {}) {
   const four = mine < 0 ? undefined : [mine ^ 1, mine < 2 ? 2 : 0, mine < 2 ? 3 : 1].map((q, i) => known[seats[q]] ?? { name: i ? $t("app.screens.games16.Badminton.opponent", "Opponent") : $t("app.screens.games16.Badminton.partner", "Partner") });   // found players are strangers: no names
   const other = four ? `${four[1].name} & ${four[2].name}` : single, us = four ? `${myName} & ${four[0].name}` : myName;
   const notice = live.notice(four ? $t("app.screens.games16.Badminton.other_side", "The other side") : other);
-  if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={four ? $t("app.screens.games16.Badminton.somebody", "Somebody") : other} navigation={navigation} route={route} /></Screen>;
-  return <Screen><View testID="game-badminton">
+  if (notice) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={four ? $t("app.screens.games16.Badminton.somebody", "Somebody") : other} navigation={navigation} route={route} /></Screen>;
+  return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><View testID="game-badminton">
     {matchId || !navigation ? null : s.pair ? <FindPlayer game="badminton4" key="4" navigation={navigation} /> : <FindPlayer game="badminton" key="2" navigation={navigation} />}
     {!matchId ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={s.pair ? 'ghost' : 'prism'} title={$t("app.screens.games16.Badminton.singles", "Singles")} onPress={() => { if (s.pair) fresh(false); }} />
