@@ -7,9 +7,12 @@ pytestmark = pytest.mark.usefixtures("dated")
 MIN = 60_000
 
 def base(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text
+def put_rule(client, admin, key, rule):
+    was = next(i["rule"] for i in client.get("/admin/features/center", headers=admin).json()["items"] if i["id"] == key)
+    return client.put(f"/admin/features/center/{key}", headers=admin, json={"rule": rule, "was": was, "reason": "test rule"})
 def on(client, admin, *functions, rule=None, **more):
     base(client, admin, {"features": {"skillSwap": True}, **({"addons": {"glow": {f"skillSwapSession{k}": v for k, v in more.items()}}} if more else {})})
-    r = client.put("/admin/features/center/skillSwap", headers=admin, json={"rule": {"functions": {k: True for k in ("video", *functions)}, **(rule or {})}, "reason": "test rule"}); assert r.status_code == 200, r.text
+    r = put_rule(client, admin, "skillSwap", {"functions": {k: True for k in ("video", *functions)}, **(rule or {})}); assert r.status_code == 200, r.text
 def handle(c, h): return c.get("/me", headers=h).json()["handle"]
 def body(**kw): return {"module": "skillSwap", "side": "glow", "title": "Guitar for beginners", "how": "video", "startsAt": M.now_ms() + 10 * MIN, "minutes": 60, "seats": 1, **kw}
 @pytest.fixture()
@@ -130,7 +133,7 @@ def test_location_account_plan_and_user_switches_are_enforced_by_the_server(clie
 
 def rule(client, admin, module, *functions):
     base(client, admin, {"features": {module: True}})
-    assert client.put(f"/admin/features/center/{module}", headers=admin, json={"rule": {"functions": {k: True for k in functions}}, "reason": "test rule"}).status_code == 200
+    assert put_rule(client, admin, module, {"functions": {k: True for k in functions}}).status_code == 200
 
 def test_kinds_are_opened_one_by_one_and_tasks_attendance_and_news_work(client, riya, admin, u1, u3):
     rule(client, admin, "companionMatch", "inPerson", "anyHost", "noReview", "tasks", "kind_trek")
