@@ -13,11 +13,13 @@ import { useConfig } from '../lib/config';
 import { useReduceMotion } from '../lib/motion';
 import { ScrollHostCtx } from './ScrollHost';
 import { Icon } from './Icon';
+import { useLexLabel } from '../lib/lexicon';
 import { C, T } from '../theme/tokens';
 import { CC } from '../chat/theme';
 if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
 type P = { screen: string; id: string; index: number; title: string; summary?: string | number; hush?: boolean; children?: React.ReactNode };
-export function CollapsibleSection({ screen, id, index, title, summary, hush, children }: P) {
+export function CollapsibleSection({ screen, id, index, title: given, summary, hush, children }: P) {
+  const title = useLexLabel(given);   // the same name as the page it leads to
   const account = useSession(s => s.activeId); const m = useSectionsOpen(s => s.m); const set = useSectionsOpen(s => s.set); const see = useSectionsOpen(s => s.see);
   const cfg = useConfig(s => (s.cfg as any).sections as SectionCfg | undefined);
   const rm = useReduceMotion(); const host = React.useContext(ScrollHostCtx); const box = React.useRef<any>(null);
