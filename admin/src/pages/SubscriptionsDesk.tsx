@@ -1,0 +1,52 @@
+/* R132 screen 40: subscriptions, over the existing routes_subs.py. Cancelling needs a reason the person sees. No totals: the server has no count route. */
+import { useCallback, useEffect, useState } from 'react';
+import { KIT } from '../App';
+import { api } from '../api';
+
+type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
+type Rules = { graceDays: number; renewalNoticeDays: number; allowPlanChange: boolean; advanceEverySec: number };
+const STATUS: [string, string][] = [['active', 'Active'], ['past_due', 'Payment late'], ['cancelled', 'Cancelled'], ['expired', 'Ended']];
+const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+const PAGE = 100;
+
+export function SubscriptionsDesk() {
+  const { Card, Pill, Toggle } = KIT;
+  const [status, setStatus] = useState('active'); const [from, setFrom] = useState(0); const [rows, setRows] = useState<Sub[] | null>(null);
+  const [r, setR] = useState<Rules | null>(null); const [days, setDays] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    setRows(null);
+    try { setRows(await api<Sub[]>(`/admin/subscriptions?status=${status}&limit=${PAGE}&offset=${from}`)); } catch (e) { setRows([]); setMsg((e as Error).message); }
+  }, [status, from]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { api<Rules>('/admin/subscriptions/settings').then(setR).catch(e => setMsg((e as Error).message)); }, []);
+  const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const put = (body: object) => run(async () => { setR(await api<Rules>('/admin/subscriptions/settings', { method: 'PUT', body })); setDays({}); }, 'Saved');
+  const act = (s: Sub, action: 'cancel_now' | 'extend' | 'reactivate') => {
+    const n = action === 'extend' ? Number(prompt('How many days to add, free of charge? (1 to 365)') ?? '') : 0;
+    if (action === 'extend' && !(Number.isInteger(n) && n >= 1 && n <= 365)) return;
+    const reason = (prompt(action === 'reactivate' ? 'Why? (kept in the audit log)' : 'Why? The person sees this.') ?? '').trim(); if (reason.length < 3) return;
+    run(async () => { await api(`/admin/subscriptions/${encodeURIComponent(s.id)}/action`, { method: 'POST', body: { action, days: n, reason } }); await load(); }, 'Saved');
+  };
+  const num = (k: 'graceDays' | 'renewalNoticeDays', label: string) => { const v = days[k] ?? String(r?.[k] ?? ''); const ok = /^\d+$/.test(v) && Number(v) <= 30;
+    return <div className="frow"><div className="grow">{label}</div><input aria-label={label} inputMode="numeric" style={{ width: 70 }} value={v} onChange={e => setDays({ ...days, [k]: e.target.value })} />
+      <button className="btn sm" disabled={busy || !ok || Number(v) === r?.[k]} onClick={() => put({ [k]: Number(v) })}>Save</button></div>; };
+  return <div className="grid">
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    <Card title="Renewal rules">{r ? <>
+      {num('renewalNoticeDays', 'Remind people this many days before renewal (0 to 30)')}{num('graceDays', 'Days to pay after a missed renewal (0 to 30)')}
+      <div className="frow"><div className="grow">People can change plan</div><Toggle label="People can change plan" on={r.allowPlanChange} disabled={busy} onClick={() => put({ allowPlanChange: !r.allowPlanChange })} /></div>
+    </> : <p className="muted small">Not available.</p>}</Card>
+    <Card title="Subscriptions">
+      <select aria-label="Status" value={status} onChange={e => { setFrom(0); setStatus(e.target.value); }}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Person</th><th>Plan</th><th>Renews or ends</th><th>Notes</th><th /></tr></thead><tbody>
+        {(rows ?? []).map(s => <tr key={s.id}><td>{s.handle ? `@${s.handle}` : <code>{s.userId}</code>}</td><td>{s.planName}</td><td>{day(s.renewsAt)}</td>
+          <td>{s.cancelAtPeriodEnd ? <Pill tone="gray">won't renew</Pill> : null} {s.graceUntil ? <Pill tone="amber">{`can pay until ${day(s.graceUntil)}`}</Pill> : null} {s.failedRenewals ? `${s.failedRenewals} failed` : ''}</td>
+          <td><span className="row"><button className="btn sm ghost" disabled={busy} onClick={() => act(s, 'extend')}>Add days</button>
+            {s.status === 'active' || s.status === 'past_due' ? <button className="btn sm danger" disabled={busy} onClick={() => act(s, 'cancel_now')}>Cancel now</button>
+              : s.renewsAt > Date.now() ? <button className="btn sm ghost" disabled={busy} onClick={() => act(s, 'reactivate')}>Turn back on</button> : null}</span></td></tr>)}
+        {rows && !rows.length ? <tr><td colSpan={5} className="muted small">None.</td></tr> : null}</tbody></table></div>
+      <div className="row"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(from - PAGE)}>Newer</button><button className="btn sm ghost" disabled={(rows?.length ?? 0) < PAGE} onClick={() => setFrom(from + PAGE)}>Older</button></div>
+    </Card>
+  </div>;
+}

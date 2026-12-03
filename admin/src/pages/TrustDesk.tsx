@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError, postDownload } from '../api';
+import { TrustRules } from './TrustRules';
 import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type Doc } from '../trustDesk';
 
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '-');
@@ -64,13 +65,13 @@ export function TrustDesk() {
         {!docs.length ? <tr><td colSpan={4} className="muted small">No documents.</td></tr> : null}
       </tbody></table> : null}
     </Card>
-    <Card title="Rules and retention">
+    {rules ? <TrustRules cfg={rules} busy={busy} save={f => run(async () => api('/admin/trust/rules', { method: 'PUT', body: await f() }), 'Saved', load)} /> : null}
+    <Card title="Retention">
       {rules ? <>
         <p className="small">ID pictures kept <b>{String(rules.docFileKeepDays ?? '-')}</b> days after a decision · consent proof kept <b>{String(rules.consentKeepDays ?? '-')}</b> days · alarm after <b>{String(rules.viewAlarmPerDay ?? '-')}</b> picture views a day per staff member.</p>
         <div className="row"><input aria-label="ID picture days" placeholder="ID picture days (1–90)" value={keep.docFileKeepDays ?? ''} onChange={e => setKeep({ ...keep, docFileKeepDays: e.target.value })} />
           <input aria-label="Consent proof days" placeholder="Consent proof days (365–2555)" value={keep.consentKeepDays ?? ''} onChange={e => setKeep({ ...keep, consentKeepDays: e.target.value })} />
           <button className="btn sm" disabled={busy} onClick={saveKeep}>Ask to change</button></div>
-        <p className="muted small">Changing which documents each purpose needs has no editor here yet; "just me" can never need anything and a paid item can never be Needed (the server refuses).</p>
       </> : <p className="muted small">Not available (Trust & Seals is switched off, or you lack the permission).</p>}
     </Card>
   </div>;
