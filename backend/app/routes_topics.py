@@ -3,7 +3,7 @@ GET /feed?mode=topics (routes_feed) shows visible Drops carrying any followed ta
 features.topicFollow (default OFF, like every new feature). Same visibility rules as every feed: blocks both ways, private profiles, circles,
 scheduled and hidden posts never show."""
 import unicodedata
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -47,6 +47,35 @@ def unfollow_topic(tag: str, u: M.User = Depends(current_user), db: Session = De
     e = db.get(M.Edge, (u.id, "topic", t))
     if e: db.delete(e); db.commit()
     return {"topic": t, "following": False}
+
+# ---------- topic pages (audit A/G19; features.topicPages, OFF) ----------
+from .config_resolver import BASE  # noqa: E402
+from .feature_registry import META  # noqa: E402
+BASE["features"].setdefault("topicPages", False); META["topicPages"] = ("glow", "vibeloop2", "normal", [])
+PAGE, READ = 20, 100      # posts on a page; rows one request may read
+
+@router.get("/topics/{tag}")
+def topic_page(tag: str, cursor: str | None = Query(None, max_length=70), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The newest posts with this tag that the viewer may see. The same rules as search: blocked words, safe search, mutes."""
+    from .realtime import feature
+    from .post_tags import MAX_TAG
+    from .routes_search2 import tag_keep, tag_norm, tag_rows
+    from .safe_search import apply
+    from .search_v3 import n3, restricted
+    from .serial import posts_json
+    if feature(db, u, "topicPages") is not True: raise HTTPException(404, "Not found")
+    t = norm_tag(tag); out = {"topic": t, "following": db.get(M.Edge, (u.id, "topic", t)) is not None, "items": [], "next": None}
+    if any(w and w in n3(t) for w in restricted(db, "glow")): return out
+    after = None
+    if cursor:
+        at, _, pid = cursor.partition("."); after = (int(at), pid) if at.isdecimal() and len(at) < 16 and pid else None
+        if not after: raise HTTPException(400, "Invalid cursor")
+    key = tag_norm(t)[:MAX_TAG]; rows = tag_rows(db, u, key, READ, after); kept = tag_keep(db, u, key, [p for _, p in rows])
+    safe = apply(db, u, {"normalized": n3(t), "results": [{"type": "posts", "id": p.id} for p in kept], "related": []}); ok = {x["id"] for x in safe["results"]}
+    kept = [p for p in kept if p.id in ok]; page = kept[:PAGE]; at_of = {p.id: at for at, p in rows}
+    last = page[-1] if len(kept) > PAGE else rows[-1][1] if len(rows) == READ else None      # more on the next page: where this one ended
+    return {**out, "items": posts_json(db, page, u), "next": f"{at_of[last.id]}.{last.id}" if last else None}
+
 
 def post_has_topic(p: M.Post, topics: set[str]) -> bool:
     return any(unicodedata.normalize("NFC", str(x).strip().lstrip("#").lower()) in topics for x in (p.tags or []))
