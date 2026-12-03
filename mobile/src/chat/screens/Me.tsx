@@ -49,7 +49,7 @@ export function ChatMe({ navigation }: any) {
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel={$t("app.chat.screens.Me.edit_profile", "Edit profile")}><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>{$t("app.chat.screens.Me.no_phone_number_linked_ever", "No phone number linked · ever")}</Text></View>
-        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color={CC.ink} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color="#0B1F24" /></Pressable>
       </LinearGradient>
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatMe" id="accounts" index={1} title={$t("app.chat.screens.Me.accounts", "Accounts")} summary={`${sess.accounts.length}/${maxAcc}`}>

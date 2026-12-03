@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/contrast';
 import { t as $t, useConfig } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from '../components/ScrollHost';
@@ -97,9 +98,9 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
 export function CChip({ label, active, onPress, icon, count }: { label: string; active?: boolean; onPress?: () => void; icon?: ChatIconName; count?: number }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, active && { backgroundColor: CC.teal, borderColor: CC.teal }]}>
-      {icon ? <ChatIcon name={icon} size={14} color={active ? '#fff' : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? '#fff' : CC.ink }}><Lx s={label} /></Text>
-      {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text maxFontSizeMultiplier={1.4} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count}</Text></View> : null}
+      {icon ? <ChatIcon name={icon} size={14} color={active ? inkOn(CC.teal) : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
+      <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? inkOn(CC.teal) : CC.ink }}><Lx s={label} /></Text>
+      {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(active ? CC.teal : CC.coral), fontSize: 10, fontWeight: '700' }}>{count}</Text></View> : null}
     </Pressable>
   );
 }

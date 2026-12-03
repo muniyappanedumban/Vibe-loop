@@ -1,3 +1,4 @@
+import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
 import { ListSkeleton, Fx, useMotion } from '../../lib/motion';
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
@@ -21,7 +22,7 @@ function Off() { return <CScreen><CTop title={$t("app.chat.screens.Channels.chan
 function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: React.ReactNode }) {
   return (
     <CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color="#fff" /></View>
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color={inkOn(CC.teal)} /></View>
       <View style={{ flex: 1 }}>
         <Text style={ct.h3} numberOfLines={1}>{c.name}{c.public ? '' : ' · private'}</Text>
         <Text style={ct.small} numberOfLines={1}>{c.owner?.handle} · {c.subscribers} {$t("app.chat.screens.Channels.subscriber", "subscriber")}{c.subscribers === 1 ? '' : 's'}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>

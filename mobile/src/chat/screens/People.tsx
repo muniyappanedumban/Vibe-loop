@@ -1,3 +1,4 @@
+import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
 import { useConfig } from '../../lib/config';
 import { publicGroupsOn, LABEL_HOOD } from '../../lib/publicGroups';
@@ -83,7 +84,7 @@ export function MyCode() {
         <CAvatar name={me?.name ?? 'You'} h={me?.hue ?? 180} size={64} />
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
         <Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>{handle}</Text>
-        <View style={s.qr}><QRCode value={link} size={180} color={CC.ink} backgroundColor="#fff" /></View>
+        <View style={s.qr}><QRCode value={link} size={180} color="#0B1F24" backgroundColor="#fff" /></View>
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
       <CBtn title={$t("app.chat.screens.People.share_my_id_link", "Share my ID link")} icon="share" style={{ marginTop: S.lg }} onPress={() => Share.share({ message: `Find me on VibeLoop: ${link}` }).catch(() => {})} />
@@ -118,15 +119,15 @@ export function Vibes({ navigation }: any) {
 }
 function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
   const by = typeof v.by === 'string' ? { name: 'You', hue: 180 } : v.by;
-  const left = Math.max(0, Math.round((v.expiresAt - Date.now()) / 3600_000));
+  const fg = v.media ? '#FFFFFF' : inkOn(v.bg ?? CC.teal); const left = Math.max(0, Math.round((v.expiresAt - Date.now()) / 3600_000));
   return (
     // A Mood still in the outbox isn't tappable (nothing to open yet); its banner says it's sending or failed.
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={v.pending ? (v.failed ? 'Mood failed to send' : 'Mood sending when online') : undefined} style={{ width: '48%' }}>
       <View style={[s.tile, { backgroundColor: v.bg ?? CC.teal }]}>
         {v.media ? <MoodThumb uri={v.media.url} kind={v.media.kind} /> : null}
         {v.pending ? <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: R.sm, padding: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{v.failed ? `Failed · ${v.failed}` : v.progress ? `Uploading ${Math.round(v.progress * 100)}%` : 'Waiting to post…'}</Text></View> : null}
-        {v.media ? (v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, position: 'absolute', left: 10, right: 10, bottom: 40, textShadowColor: '#000', textShadowRadius: 6 }} numberOfLines={2}>{v.text}</Text> : null) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={70} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }} numberOfLines={5}>{v.text}</Text>}
-        <View style={{ position: 'absolute', left: 10, bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}><CAvatar name={by.name} h={by.hue} size={24} /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, flex: 1 }} numberOfLines={1}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 10, fontWeight: '700' }}>{left}h · {v.audience}</Text></View>
+        {v.media ? (v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, position: 'absolute', left: 10, right: 10, bottom: 40, textShadowColor: '#000', textShadowRadius: 6 }} numberOfLines={2}>{v.text}</Text> : null) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={70} /> : <Text style={{ color: fg, fontWeight: '700', fontSize: 17 }} numberOfLines={5}>{v.text}</Text>}
+        <View style={{ position: 'absolute', left: 10, bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}><CAvatar name={by.name} h={by.hue} size={24} /><Text style={{ color: fg, fontWeight: '700', fontSize: 12, flex: 1 }} numberOfLines={1}>{by.name}</Text><Text style={{ color: fg, fontSize: 10, fontWeight: '700' }}>{left}h · {v.audience}</Text></View>
       </View>
     </Pressable>
   );
@@ -154,7 +155,7 @@ export function StatusCompose({ navigation }: any) {
         </View>
         <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.add_a_caption_optional", "Add a caption (optional)")} maxLength={300} />
       </>) : (<>
-      <View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || 'Type your Vibe…'}</Text>}</View>
+      <View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: inkOn(bg), fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || 'Type your Vibe…'}</Text>}</View>
       <View style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.md }}>{BGS.map(b => <Pressable key={b} accessibilityRole="button" accessibilityState={{ selected: bg === b }} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: b, borderWidth: bg === b ? 3 : 0, borderColor: CC.sun }} />)}</View>
       {kind === 'text' ? <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.what_s_the_vibe", "What's the vibe?")} multiline maxLength={200} /> : (<>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{BUBBLE_CATEGORIES.map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
@@ -169,7 +170,7 @@ export function StatusCompose({ navigation }: any) {
         {squad.length ? squad.map(f => { const list = picker === 'only' ? pickedIds : hideIds; const on = list.includes(f.id); const set = picker === 'only' ? setPickedIds : setHideIds;
           return <Pressable key={f.id} onPress={() => set(on ? list.filter(x => x !== f.id) : [...list, f.id])} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: S.sm }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
             <CAvatar name={f.name} h={f.hue ?? 190} size={32} /><Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{f.name}</Text>
-            <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? CC.teal : CC.line, backgroundColor: on ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <ChatIcon name="check" size={14} color="#fff" /> : null}</View>
+            <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? CC.teal : CC.line, backgroundColor: on ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <ChatIcon name="check" size={14} color={inkOn(CC.teal)} /> : null}</View>
           </Pressable>; }) : <Text style={ct.small}>{$t("app.chat.screens.People.add_friends_to_your_squad_first", "Add friends to your Squad first.")}</Text>}
         <CBtn small kind="ghost" title={$t("app.chat.screens.People.done", "Done")} style={{ marginTop: S.sm }} onPress={() => setPicker(null)} />
       </CCard> : null}
@@ -192,19 +193,19 @@ export function StatusView({ navigation, route }: any) {
   useEffect(() => { if (pct < 1 || !v) return; const same = st.statuses.filter(x => JSON.stringify(x.by) === JSON.stringify(v.by)); const i = same.findIndex(x => x.id === v.id);
     if (same[i + 1]) navigation.setParams({ id: same[i + 1].id }); else navigation.goBack(); }, [pct]);
   if (!v) return <CScreen><CHeader title={$t("app.chat.screens.People.vibe", "Vibe")} /><Text style={ct.small}>{$t("app.chat.screens.People.this_mood_has_expired", "This Mood has expired.")}</Text></CScreen>;
-  const mine = mineV; const by = mine ? { name: 'You', hue: 180 } : (v.by as any);
+  const mine = mineV; const fg = v.media ? '#FFFFFF' : inkOn(v.bg ?? CC.teal); const by = mine ? { name: 'You', hue: 180 } : (v.by as any);
   const react = (m: number) => call('POST', `/status/${v.id}/view`, { moji: m }).then(() => { setReacted(m); show('Reaction sent'); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1, backgroundColor: v.media ? '#000' : v.bg ?? CC.teal }}>
-      <CScreen ground="transparent"><StatusBar style="light" />
-        {!isVideo ? <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.3)', marginBottom: 10, overflow: 'hidden' }} accessibilityLabel={paused ? 'Paused' : 'Playing'}><View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: '#fff' }} /></View> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CIconBtn name="back" label={$t("app.chat.screens.People.back", "Back")} onPress={() => navigation.goBack()} /><CAvatar name={by.name} h={by.hue} size={38} /><View style={{ flex: 1 }}><Text style={[ct.h3, { color: '#fff' }]}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, fontWeight: '700' }}>{when(v.at)} · {v.audience}</Text></View></View>
+      <CScreen ground="transparent"><StatusBar style={fg === '#FFFFFF' ? 'light' : 'dark'} />
+        {!isVideo ? <View style={{ height: 3, borderRadius: 2, backgroundColor: `${fg}4D`, marginBottom: 10, overflow: 'hidden' }} accessibilityLabel={paused ? 'Paused' : 'Playing'}><View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: fg }} /></View> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CIconBtn name="back" label={$t("app.chat.screens.People.back", "Back")} onPress={() => navigation.goBack()} /><CAvatar name={by.name} h={by.hue} size={38} /><View style={{ flex: 1 }}><Text style={[ct.h3, { color: fg }]}>{by.name}</Text><Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{when(v.at)} · {v.audience}</Text></View></View>
         <Pressable onPressIn={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={200} accessibilityHint={$t("app.chat.screens.People.hold_to_pause", "Hold to pause")} style={{ alignItems: 'center', justifyContent: 'center', minHeight: 420 }}>{v.media ? (<View style={{ width: '100%' }}>
           {v.media.kind === 'image' ? <Pressable accessibilityRole="button" onPress={() => setFull(!full)} accessibilityLabel={$t("app.chat.screens.People.photo_mood", "Photo Mood")}><Image source={{ uri: absUrl(v.media.url) }} style={{ width: '100%', height: full ? 560 : 440, borderRadius: R.lg }} resizeMode="contain" /></Pressable> : (v.media.kind as string) === 'audio' || /^audio\//.test(v.media.mime ?? '') ? <View style={{ width: '90%', padding: 20, borderRadius: R.lg, backgroundColor: 'rgba(255,255,255,.12)' }} accessibilityLabel={$t("app.chat.screens.People.voice_mood", "Voice Mood")}><VoicePlayer uri={absUrl(v.media.url)} me durationSec={v.media.durationSec ?? undefined} /></View> : <MoodVideo uri={v.media.url} h={440} />}
           {v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, textAlign: 'center', marginTop: 10 }}>{v.text}</Text> : null}
-        </View>) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={180} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, textAlign: 'center' }}>{v.text}</Text>}</Pressable>
+        </View>) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={180} /> : <Text style={{ color: fg, fontWeight: '700', fontSize: 30, textAlign: 'center' }}>{v.text}</Text>}</Pressable>
         {mine && viewers ? <Pressable onPress={() => setShowViewers(!showViewers)} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: 10 }} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.People.viewers", "Viewers")}>
-          <ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{viewers.count} {$t("app.chat.screens.People.viewed", "viewed ·")} {viewers.reactions} {$t("app.chat.screens.People.reacted", "reacted")}</Text></Pressable> : null}
+          <ChatIcon name="eye" size={18} color={fg} /><Text style={{ color: fg, fontWeight: '700' }}>{viewers.count} {$t("app.chat.screens.People.viewed", "viewed ·")} {viewers.reactions} {$t("app.chat.screens.People.reacted", "reacted")}</Text></Pressable> : null}
         {mine && showViewers && viewers ? <CCard style={{ marginBottom: 10 }}>{viewers.items.length ? viewers.items.map((x, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
           <CAvatar name={x.user.name} h={x.user.hue ?? 190} size={30} /><Text style={[ct.h3, { flex: 1, fontSize: 14 }]} numberOfLines={1}>{x.user.name}</Text>{x.moji ? <BubbleMoji id={x.moji} size={26} /> : null}<Text style={ct.small}>{when(x.at)}</Text></View>) : <Text style={ct.small}>{$t("app.chat.screens.People.no_views_yet", "No views yet.")}</Text>}</CCard> : null}
         {!mine && circleOnV ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: 10 }}>
