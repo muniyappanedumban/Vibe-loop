@@ -346,6 +346,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .blink_rule import Viewer
     _v = Viewer(db, u); _v.load(s.author_id for s in sparks)
     sparks = [s for s in sparks if _v.in_tray(s)]   # blocks, close friends, private accounts, removed people, muted and hidden: one rule
+    from . import blink_order; sparks = blink_order.tray(db, u, sparks, _v)      # people you know first (OFF: as it was)
     from .routes_media import blink_url as _blink_url
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
@@ -1106,6 +1107,7 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
+from . import blink_order; app.include_router(blink_order.router)
 from . import ideas; app.include_router(ideas.router)
 from . import flashcards; app.include_router(flashcards.router)
 from . import notif_reset; app.include_router(notif_reset.router)
