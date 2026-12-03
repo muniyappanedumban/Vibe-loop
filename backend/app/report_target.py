@@ -44,7 +44,7 @@ def of_person(uid: str) -> list:
     from sqlalchemy import literal, select
     from .models_ads import Advertiser
     k = _kinds(); C, S = k["campaign"], k["sticker"]
-    out = [select(literal(uid)), select(literal("user:" + uid)), select(M.Post.id).where(M.Post.author_id == uid),
+    out = [select(literal(uid)), select(literal("user:" + uid)), select(M.Post.id).where(M.Post.author_id == uid), select(M.Spark.id).where(M.Spark.author_id == uid), select(M.Comment.id).where(M.Comment.by == uid),
            select("campaign:" + C.id).join(Advertiser, Advertiser.id == C.advertiser_id).where(Advertiser.owner_id == uid), select("sticker:" + S.id).join(M.Spark, M.Spark.id == S.spark_id).where(M.Spark.author_id == uid)]
     for name, m in k.items():
         col = next((getattr(m, c) for c in ("author_id", "owner_id", "user_id", "by") if c in m.__table__.c), None)
@@ -52,9 +52,13 @@ def of_person(uid: str) -> list:
     return out
 
 def owner(db: Session, target: str) -> str | None:
-    """Whose it is: a bare id is a person's or a post's."""
+    """Whose it is: a bare id is a person's, a post's, a Blink's or a comment's, as in states()."""
     kind, sep, i = target.partition(":")
-    if not sep: return target if db.get(M.User, target) else getattr(db.get(M.Post, target), "author_id", None)
+    if not sep:
+        if db.get(M.User, target): return target
+        x = db.get(M.Post, target) or db.get(M.Spark, target) or db.get(M.Comment, target)
+        return getattr(x, "author_id", None) or getattr(x, "by", None)
+    if kind in ("idea", "biz_update"): return ((x := db.get(M.KV, (kind, i[:80]))) and x.value or {}).get("by")
     m = _kinds().get(kind); r = db.get(m, i) if m and (m.__table__.c.id.type.python_type is str) else None
     if kind == "user": return r and r.id
     if kind == "campaign" and r:
