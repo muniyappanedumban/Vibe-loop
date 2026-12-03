@@ -8,7 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Chip, Field, StatStrip, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { call, online } from '../lib/api';
-import { boostCount } from '../lib/boostRules';
+import { boostCount, boostViews } from '../lib/boostRules';
 import { SandboxBadge } from './Business';
 
 const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -90,7 +90,7 @@ export function BoostDetail({ route }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !b ? <SkeletonCard media={false} /> : (<>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
         <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.Boost.paid_because_of_the_boost", "PAID (BECAUSE OF THE BOOST)")}</Text>
-        <StatStrip items={[{ label: 'Boosted views', value: boostCount(b.paid?.impressions) }, { label: 'People reached', value: boostCount(b.paid?.reach) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
+        <StatStrip items={[{ label: 'Boosted views', value: boostViews(b.paid?.impressions) }, { label: 'People reached', value: boostCount(b.paid?.reach) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
         <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Boost.organic_would_have_seen_it_anyway", "ORGANIC (WOULD HAVE SEEN IT ANYWAY)")}</Text>
         <StatStrip items={[{ label: 'People reached', value: boostCount(b.organic?.reach) }, { label: 'Extra reach', value: `${b.multiplier}×` }]} />
         {b.reason ? <Card style={{ marginTop: S.md }}><Row icon="gift" title={$t("app.screens.Boost.awarded_by_vibeloop", "Awarded by VibeLoop")} sub={b.reason} /></Card> : null}

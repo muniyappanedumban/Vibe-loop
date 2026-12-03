@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { boostCount, makeBoostSeen, type SeenEvent } from '../src/lib/boostRules.ts';
+import { boostCount, boostViews, makeBoostSeen, type SeenEvent } from '../src/lib/boostRules.ts';
 const P = { id: 'p1', boostToken: 'tok1', boostSeen: 'drop' };
 function rig(reply: () => Promise<unknown> = async () => ({})) {
   let now = 0, n = 0, page = 'Home', clear = true; const jobs: { at: number; f: () => void; id: number }[] = []; const sent: SeenEvent[][] = [];
@@ -53,5 +53,6 @@ test('every list with tokens remembers them under its own name, and forgets them
 });
 test('a hidden boost count says "fewer than 50", never 0; a real or missing count is a number', () => {
   assert.equal(boostCount(null), 'fewer than 50'); assert.equal(boostCount(0), '0'); assert.equal(boostCount(73), '73'); assert.equal(boostCount(undefined), '0');
+  assert.equal(boostViews(null), 'Hidden'); assert.equal(boostViews(120), '120'); assert.match(readFileSync('src/screens/Boost.tsx', 'utf8'), /boostViews\(b\.paid\?\.impressions\)/);
   assert.doesNotMatch(readFileSync('src/screens/Boost.tsx', 'utf8'), /(reach|impressions) \?\? 0/);
 });
