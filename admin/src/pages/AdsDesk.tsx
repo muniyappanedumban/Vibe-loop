@@ -6,7 +6,7 @@ import { api, useApi, API_URL } from '../api';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget: number; spent: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string;
-  seen?: string | null; post?: { text: string; media: string | null } | null; assignee?: string | null; firstApproval?: string | null };
+  seen?: string | null; post?: { text: string; media: string[] } | null; assignee?: string | null; firstApproval?: string | null };
 type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { url: string; kind: string }[]; status?: string; targeting: Record<string, unknown> };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
@@ -56,7 +56,7 @@ export function AdsDesk() {
               <tbody>{cmps.data.map(c => (
                 <tr key={c.id}>
                   <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.assignee ? <div className="small">Assigned to {c.assignee}</div> : null}{c.firstApproval ? <div className="small">First approval: {c.firstApproval}. A second person is needed.</div> : null}</td>
-                  <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div>{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}{c.post ? <div className="small muted">Post: {c.post.text}</div> : null}</td>
+                  <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div>{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}{c.post ? <div className="small muted">Post: {c.post.text}{c.post.media.map(u => { const src = u.startsWith('/') ? API_URL + u : u, kind = /\.(mp4|mov|webm)(\?|$)/i.test(u) ? 'video' : /\.(jpe?g|png|gif|webp)(\?|$)/i.test(u) ? 'photo' : 'file'; return <div key={u}>{kind === 'video' ? <video src={src} controls preload="metadata" style={{ maxWidth: 240, maxHeight: 240 }} /> : kind === 'photo' ? <img src={src} alt="The post's photo" style={{ maxWidth: 240, maxHeight: 240 }} /> : null} <a href={src} target="_blank" rel="noreferrer">Open the {kind}</a></div>; })}</div> : null}</td>
                   <td className="small">{JSON.stringify(c.targeting ?? {})}<br />{(c.placements ?? []).join(', ')}</td>
                   <td>{inr(c.spent)} / {inr(c.budget)}</td>
                   <td className="small">{c.impressions} imp · {c.clicks} clicks{c.ctr != null ? ` · ${(c.ctr * 100).toFixed(2)}%` : ''}</td>

@@ -196,6 +196,12 @@ def call_phone(db: Session, a: A.Advertiser | None) -> str:
     return a.phone if a and a.phone and feature(db, None, "adCallButton") else ""
 
 
+def erase(db: Session, uid: str) -> None:
+    """The number copied into a "Call now" creative goes with its owner. The ad stops with it (_still_valid)."""
+    ids = select(A.Advertiser.id).where(A.Advertiser.owner_id == uid)
+    for cr in db.scalars(select(AdCreative).where(AdCreative.advertiser_id.in_(ids), AdCreative.cta == "Call now")): cr.lead_form = {k: v for k, v in (cr.lead_form or {}).items() if k != "phone"}
+
+
 def _still_valid(db: Session, cr) -> bool:
     """Served only while it still holds: an event that has started, or a group that went private, stops showing."""
     lf = cr.lead_form or {}

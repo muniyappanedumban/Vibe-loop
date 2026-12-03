@@ -17,4 +17,7 @@ def test_call_button(client, admin, riya, monkeypatch):
     client.post(f"/business/creatives/{r.json()['id']}/submit", headers=riya); assert client.post(f"/admin/ads/creatives/{r.json()['id']}/review", json={"action": "approve"}, headers=admin).status_code == 200
     go_live(client, admin, riya, cp); assert slot() == "+919876543210"
     phone("+919876543211"); assert slot() is None      # changed since the review
-    phone("+919876543210"); assert slot(); switch(False); assert slot() is None
+    phone("+919876543210"); assert slot()
+    from app.routes_ad_creatives import AdCreative, erase
+    with SessionLocal() as db: erase(db, "usr_arjun"); assert db.get(AdCreative, r.json()["id"]).lead_form["phone"]; erase(db, "usr_riya"); assert "phone" not in db.get(AdCreative, r.json()["id"]).lead_form; db.rollback()
+    switch(False); assert slot() is None

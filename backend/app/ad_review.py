@@ -99,7 +99,9 @@ def _apply(db: Session, p: dict, ap: M.User):
 
 @router.get("/admin/ad-review/queue")
 def queue(view: Literal[VIEWS] = Query("pending"), a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):  # type: ignore[valid-type]
+    from .media_links import link
     from .routes_advertisers import cmp_json
+    files = lambda p: [link(db, x, p.author_id) for x in dict.fromkeys([p.media_url, *((m or {}).get("url") for m in p.media or [] if isinstance(m, dict))]) if x]  # noqa: E731  everything the approval covers
     q = select(A.Campaign).order_by(A.Campaign.at.desc()); K = lambda *path: select(M.KV.key).where(M.KV.ns == NS, M.KV.value[path].as_string().is_not(None))  # noqa: E731
     gone = A.Campaign.id.in_(K("archived", "code")) & A.Campaign.status.in_(ENDED)
     if view == "held": q = q.where(A.Campaign.status == "paused", A.Campaign.id.in_(K("hold", "code")))
@@ -112,7 +114,7 @@ def queue(view: Literal[VIEWS] = Query("pending"), a: M.User = Depends(REVIEW), 
     posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_({c.post_id for c in rows if c.post_id})))}; out = []
     for c in rows:
         n = kept.get(c.id) or {}; f = n.get("first") or {}; p = posts.get(c.post_id); s = seen(db, c) if c.status == "pending" else None
-        out.append({**cmp_json(c, True), "advertiser": advs.get(c.advertiser_id, ""), "seen": s, "post": {"text": p.text, "media": p.media_url} if p else None, "assignee": who.get(n.get("assignee")),
+        out.append({**cmp_json(c, True), "advertiser": advs.get(c.advertiser_id, ""), "seen": s, "post": {"text": p.text, "media": files(p)} if p else None, "assignee": who.get(n.get("assignee")),
                     "hold": n.get("hold") if c.status == "paused" else None, "firstApproval": who.get(f.get("by")) if s and f.get("seen") == s else None})
     return out
 
