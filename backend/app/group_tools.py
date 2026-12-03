@@ -4,7 +4,7 @@ and curated slow mode + group reports (PR #428). Nothing here repeats those. Add
 keyword filter, timed mute, temporary restriction,
 private moderator notes and a moderation log. Extras live in kv ns "group_meta" (no migration)."""
 import copy, re, time
-from fastapi import APIRouter, Depends, HTTPException, Body
+from fastapi import APIRouter, Depends, HTTPException, Body, Header
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -83,9 +83,10 @@ def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
     save(db, cid, d); db.commit(); return extras(cid, u, db)
 
 @router.get("/conv/{cid}/group/files")
-def files(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def files(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     c = _g().group(db, cid, u); need(db, 29, G["files"])
     from .routes_chat import live_filter
+    from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)
     from .routes_media import signed_attachment
     # As the chat's own media list: nothing that is opened once (Zaps too), has faded, isn't sent yet, is encrypted, or was hidden by this person. Each of these links opens the file.
     hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])

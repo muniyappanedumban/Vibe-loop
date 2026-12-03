@@ -10,7 +10,7 @@
 import os, sys, threading, logging
 from datetime import datetime, timezone, timedelta
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
@@ -269,8 +269,9 @@ def jar_json(db: Session, j: JarItem, me: M.User) -> dict:
     return {"id": j.id, "msgId": j.msg_id, "text": j.text, "msgAt": j.msg_at, "at": j.at, "sender": who(db, j.sender_id), "savedBy": who(db, j.saved_by), "mine": j.saved_by == me.id}
 
 @router.get("/addons/b8/convs/{cid}/jar")
-def jar_list(cid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def jar_list(cid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     need(db, u, "addons.hush.memoryJar", "Memory Jar"); conv_of(db, cid, u)
+    from ..private_chats import guard; guard(db, u, db.get(M.Conv, cid), x_private_unlock)      # the chat's own words
     from ..routes_chat import live_filter
     # Unsent, removed or faded in the chat: out of the jar as well (its words are a copy).
     if db.execute(delete(JarItem).where(JarItem.conv_id == cid, JarItem.msg_id.not_in(select(M.ChatMsg.id).where(M.ChatMsg.conv_id == cid, M.ChatMsg.deleted.is_(False), live_filter(now_ms()))))).rowcount: db.commit()
@@ -279,9 +280,10 @@ def jar_list(cid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current
     return {"items": [jar_json(db, j, u) for j in rows], "total": total, "nextCursor": cursor + 30 if len(rows) == 30 else None}
 
 @router.get("/addons/b8/convs/{cid}/jar/candidates")
-def jar_candidates(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def jar_candidates(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     """Recent text messages you can drop into the jar."""
     need(db, u, "addons.hush.memoryJar", "Memory Jar"); conv_of(db, cid, u)
+    from ..private_chats import guard; guard(db, u, db.get(M.Conv, cid), x_private_unlock)      # the chat's own words
     from ..routes_chat import visible
     now = now_ms(); saved = set(db.scalars(select(JarItem.msg_id).where(JarItem.conv_id == cid)))
     msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid, M.ChatMsg.deleted == False, M.ChatMsg.kind == "text", M.ChatMsg.at <= now).order_by(M.ChatMsg.at.desc()).limit(40)).all()  # noqa: E712

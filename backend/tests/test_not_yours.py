@@ -134,3 +134,14 @@ def test_a_split_is_between_its_people(client, riya):
     try: assert [client.get(url, headers=h).status_code for h in (riya, u(client, "u4"), u(client, "u3"))] == [200, 200, 404]
     finally:
         with SessionLocal() as db: db.query(M.KV).filter(M.KV.key == f"split:usr_riya:{pid}").delete(); db.delete(db.get(M.Product, pid)); db.commit()
+
+
+def test_a_shared_collection_stops_at_a_block(client, riya):
+    from app.routes_micro import _set_members
+    u3 = u(client, "u3"); cid = M.nid("col")
+    with SessionLocal() as db: db.add(M.Collection(id=cid, owner_id="usr_riya", name="Nymine list")); db.flush(); _set_members(db, cid, ["u3"]); db.commit()
+    there = lambda: (cid in client.get("/collections", headers=u3).text, client.delete(f"/collections/{cid}/items/none", headers=u3).status_code)   # noqa: E731
+    assert there() == (True, 200); edge("usr_riya", "block", "u3", True)
+    try: assert there() == (False, 404)
+    finally: edge("usr_riya", "block", "u3", False)
+    assert there() == (True, 200) and client.delete(f"/collections/{cid}/members/u3", headers=u3).json() == {"left": True} and there() == (False, 404)
