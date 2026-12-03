@@ -24,6 +24,7 @@ import { QuickTapEditor } from '../components/QuickTaps';
 import { DesignPicker } from '../components/DesignPicker';
 import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
+import { ComfortToggles } from '../components/ComfortToggles';
 import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
@@ -275,6 +276,7 @@ function AccessibilityCard() {
       <Segmented options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
         onChange={(v: string) => save({ ...a, text: v as any })} />
       <View style={{ marginTop: 10 }}><Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
+      <ComfortToggles />
     </Card>
   );
 }

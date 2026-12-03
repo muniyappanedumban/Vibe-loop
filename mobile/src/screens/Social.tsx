@@ -25,6 +25,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
+import { usePlain } from '../lib/comfort';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
@@ -408,6 +409,7 @@ export function Home({ navigation }: any) {
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const unread = useStore(x => glowUnread(x.notices as any));
+  const plain = usePlain();   // curated #048: no stat strip or Daily Spark card on the home page (both stay in Control Room and Extras)
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
@@ -423,7 +425,7 @@ export function Home({ navigation }: any) {
       <QuickTapBar navigation={navigation} />
       <Text style={s.hello} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
       <Text style={[T.small, { marginBottom: S.md }]}>{unread ? `${unread} new Ping${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your Drops this week` : 'Share a Drop, Blink or Flick today'}</Text>
-      {week ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_creator_insights", "Open creator insights")}>
+      {week && !plain ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_creator_insights", "Open creator insights")}>
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
       </Pressable> : null}
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
@@ -435,7 +437,7 @@ export function Home({ navigation }: any) {
       {feed === 'Topics' ? <TopicsBar onChange={() => setTopicsRev(n => n + 1)} onError={m => show(m, 'err')} /> : null}
       {feed === 'Topics' && srv.key === key && !srv.loading && offerMore(srv.items.length, srv.next, autoTries.current) ? <Btn kind="ghost" title={$t("app.screens.Social.look_further_back", "Look further back")} icon="clock" onPress={() => fetchTab(srv.next)} style={{ marginTop: S.sm }} /> : null}
       {feed === 'Interests' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{['Food', 'Travel', 'Finance', 'Art', 'Sports'].map(m => <Chip key={m} label={m} icon="hash" active={interest === m} onPress={() => setInterest(m)} />)}</ScrollView> : null}
-      {sparkOn ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_daily_spark", "Open Daily Spark")}>
+      {sparkOn && !plain ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_daily_spark", "Open Daily Spark")}>
         <LinearGradient colors={[C.violetSoft, C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.oneQ}>
           <VibeMoji id={311} size={44} />
           <View style={{ flex: 1 }}><Text style={T.tiny}>{$t("app.screens.Social.daily_spark", "DAILY SPARK ·")} {spark?.answered ? `${spark.total} ANSWERS` : 'ANSWER TO SEE OTHERS'}</Text><Text style={[T.h3, { marginTop: 2 }]}>{spark?.question ?? "What's a small habit that changed your year?"}</Text></View>

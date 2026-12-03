@@ -8,14 +8,17 @@ import { DUR, SPRING } from '../theme/motionTokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { C } from '../theme/tokens';
+import { buzz, isPlain, onPlainChange } from './comfort';
 
-let reduce = false; const subs = new Set<(v: boolean) => void>();
+let reduce = false; let osReduce = false; const subs = new Set<(v: boolean) => void>();
 // EM-04 #360 motion token: an admin can switch app animations off (motion.enabled=false); the device's Reduce Motion
 // setting still always wins. Theme tokens are applied before the app loads, so reading them once here is enough.
 const adminOff = () => { try { return require('../theme/applyTheme').TOKENS.social?.motion?.enabled === false; } catch { return false; } };
-reduce = adminOff();
-AccessibilityInfo.isReduceMotionEnabled?.().then(v => { reduce = !!v || adminOff(); subs.forEach(f => f(reduce)); }).catch(() => {});
-AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { reduce = !!v || adminOff(); subs.forEach(f => f(reduce)); });
+// Curated #048: the person's plain mode stops animations too.
+const recount = () => { const v = osReduce || adminOff() || isPlain(); if (v === reduce) return; reduce = v; subs.forEach(f => f(v)); };
+recount(); onPlainChange(recount);
+AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });
 export const reduceMotion = () => reduce;
 export function useReduceMotion() {
   const [v, setV] = useState(reduce);
@@ -33,7 +36,7 @@ export function PressScale({ children, style, scaleTo = 0.96, ...p }: Omit<Press
   const s = useRef(new Animated.Value(1)).current; const rm = useReduceMotion();
   const to = (v: number) => { if (rm) return; Animated.spring(s, { toValue: v, useNativeDriver: ND, speed: SPRING.press.speed, bounciness: v === 1 ? SPRING.press.bounciness : 0 }).start(); };
   return (
-    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} style={[style as any, { transform: [{ scale: s }] }]}>
+    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} onPress={p.onPress ? (e: any) => { buzz(); p.onPress?.(e); } : undefined} style={[style as any, { transform: [{ scale: s }] }]}>
       {children}
     </APressable>
   );
