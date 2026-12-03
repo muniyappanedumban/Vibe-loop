@@ -51,3 +51,11 @@ def test_blocked_full_and_revoke(client, admin, riya):
 def test_batch_limit():
     from app import lead_invites as LI
     assert LI.MAX_PER_OP == 1000
+
+
+def test_the_group_is_chosen_from_those_one_runs(client, admin, riya):
+    gid = group(); f, _ = setup(client, admin, riya); url = f"/lead-forms/{f['id']}/join"
+    assert {"kind": "group", "refId": gid, "title": "Chai lovers"} in client.get("/lead-forms/join-targets", headers=riya).json()
+    assert client.put(url, headers=riya, json={"join": {"kind": "group", "refId": gid}}).json()["join"]["refId"] == gid
+    h = person("usr_iv_q"); assert gid not in str(client.get("/lead-forms/join-targets", headers=h).json()) and client.put(url, headers=h, json={"join": None}).status_code == 404
+    assert client.put(url, headers=riya, json={"join": {"kind": "group", "refId": "cnv_other"}}).status_code == 403

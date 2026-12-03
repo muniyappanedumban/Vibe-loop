@@ -5,6 +5,7 @@ Form owner (signed in, owns the form):
   POST   /lead-forms/{fid}/invites {responseIds?: [...], all?: true}   queue invitations, at most 1,000 per operation
          → {queued, skipped: {already_member, blocked, no_account, no_consent, duplicate, over_limit, full}}
   GET    /lead-forms/{fid}/invites                                    counts: pending / accepted / declined / expired / revoked / failed
+  GET    /lead-forms/join-targets   PUT /lead-forms/{fid}/join {join}    the groups and Towns I run; which one this form leads to
   DELETE /lead-forms/{fid}/invites                                    revoke every pending invitation of this form
 Invitee:
   GET    /me/group-invites                                            my pending invitations (who invites, to what, expiry)
@@ -65,6 +66,28 @@ def _room_left(db: Session, j: dict) -> int:
         c = db.get(M.Conv, j["refId"]); n = len(c.members or []) if c else cap
     else: n = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == j["refId"])) or 0
     return max(0, cap - n)
+
+
+@router.get("/lead-forms/join-targets")
+def targets(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What lead_billing.validate_join accepts: only what this person runs."""
+    from .routes_chat import my_convs
+    from .routes_groups import role
+    from .routes_leadforms import _on
+    _on(db, u); out = [{"kind": "group", "refId": c.id, "title": c.title} for c in my_convs(db, u) if c.group and role(c, u.id) in ("owner", "admin")]
+    q = select(M.Town).join(M.TownMember, M.TownMember.town_id == M.Town.id).where(M.TownMember.user_id == u.id, M.TownMember.role.in_(("owner", "admin")), M.Town.suspended.is_(False))
+    return out + [{"kind": "town", "refId": t.id, "title": t.name} for t in db.scalars(q)]
+
+
+class JoinIn(BaseModel): join: dict | None = None
+
+@router.put("/lead-forms/{fid}/join")
+def set_join(fid: str, b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """For people who answer or are invited from now on. Invitations already sent keep the group they named."""
+    from . import lead_billing as LB
+    from .routes_leadforms import _on, _own
+    _on(db, u); f = _own(db, fid, u); f.spec = {**(f.spec or {}), "join": LB.validate_join(db, u, b.join)}
+    audit(db, u.handle, "leadform.join", f"{fid} {f.spec['join']}"); db.commit(); return {"join": f.spec["join"]}
 
 
 class InviteIn(BaseModel):

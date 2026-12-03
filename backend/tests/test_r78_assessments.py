@@ -39,8 +39,10 @@ def test_take_a_test_scored_by_the_server(client, admin, dated):
     on(client, admin, {"assessmentQuestions": 3}); bank(client, admin, 4)
     h = u(client, "u1")
     s = client.post("/assessments/start", headers=h, json={"area": "logic", "level": 1}); assert s.status_code == 200, s.text
-    t = s.json(); assert len(t["items"]) == 3 and all("answer" not in x for x in t["items"]) and t["score"] is None
+    t = s.json(); assert 0 < t["leftMs"] <= 30 * 60_000 and len(t["items"]) == 3 and all("answer" not in x for x in t["items"]) and t["score"] is None
     assert client.post("/assessments/start", headers=h, json={"area": "logic", "level": 1}).status_code == 409      # one open at a time
+    client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": t["items"][0]["id"], "pick": 0})
+    c = client.get("/assessments", headers=h).json()["current"]; assert [x["id"] for x in c["items"]] == [x["id"] for x in t["items"]] and c["items"][0]["pick"] == 0 and "answer" not in str(c)      # the app was closed: it goes on
     for k, x in enumerate(t["items"]): client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": x["id"], "pick": 1 if k < 2 else 0})
     assert client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": "aq_nope", "pick": 1}).status_code == 404
     r = client.post(f"/assessments/{t['id']}/finish", headers=h).json(); assert r["score"] == 67 and r["shown"] is False
@@ -58,9 +60,9 @@ def test_private_until_shown(client, admin, dated):
     assert client.put(f"/me/assessments/{t['id']}/shown", headers=h, json={"shown": True}).status_code == 409        # not finished
     client.post(f"/assessments/{t['id']}/finish", headers=h)
     with SessionLocal() as db: uid = db.scalar(__import__("sqlalchemy").select(M.User.id).where(M.User.email == "u1@demo.vibeloop.app"))
-    with SessionLocal() as db: assert shown_results(db, uid) == []
+    with SessionLocal() as db: assert shown_results(db, uid) == {}
     assert client.put(f"/me/assessments/{t['id']}/shown", headers=h, json={"shown": True}).json()["shown"]
-    with SessionLocal() as db: assert len(shown_results(db, uid)) == 1
+    with SessionLocal() as db: assert len(shown_results(db, uid)[uid]) == 1
 
 
 def test_not_ready_and_expired(client, admin, dated):
@@ -107,3 +109,11 @@ def test_attempts_go_with_the_account():
     from app import erase_extra as E
     from app.routes_trust import _user_fk_columns
     assert ("assessment_attempts", "user_id") in _user_fk_columns() and ("assessment_attempts", "user_id") not in E.TABLES   # the users-FK sweep deletes them; listed twice it ran twice (FULL r213)
+
+
+def test_an_employer_sees_only_what_the_person_shows(client, admin, dated):
+    on(client, admin, {"assessmentQuestions": 3}); bank(client, admin, 3); client.put("/admin/config/base", headers=admin, json={"features": {"assessments": True, "jobs": True}, "defaults": {"glow": {"r78": {"assessments": True}}}, "limits": {"assessmentQuestions": 3}})
+    h, boss = u(client, "u1"), u(client, "u3"); t = client.post("/assessments/start", headers=h, json={"area": "logic", "level": 1}).json(); client.post(f"/assessments/{t['id']}/finish", headers=h)
+    j = client.post("/jobs", headers=boss, json={"title": "Shop helper", "open": True}).json()["id"]; client.post(f"/jobs/{j}/apply", headers=h, json={})
+    tests = lambda: client.get(f"/jobs/{j}/applications", headers=boss).json()["items"][0]["tests"]  # noqa: E731
+    assert tests() == []; client.put(f"/me/assessments/{t['id']}/shown", headers=h, json={"shown": True}); assert [x["area"] for x in tests()] == ["logic"]

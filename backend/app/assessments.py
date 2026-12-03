@@ -1,5 +1,5 @@
 """R78 Knowledge and Skills Assessment Centre (vibeloop8). features.assessments (r78_rewards.KEYS, OFF): every route 404 before the body is read.
-Spec §8: separate tests of knowledge, logic, language and job skills, harder at each level; results go to the Professional Passport only if the person
+Spec §8: separate tests of knowledge, logic, language and job skills, harder at each level; results are shown to the employers a person applies to only if the person
 chooses (private by default). No "verified professional" label ever comes from a score: verification is done by people.
 
   GET  /assessments                         areas × levels that have enough published questions, my best score in each, cooldowns
@@ -7,7 +7,7 @@ chooses (private by default). No "verified professional" label ever comes from a
   POST /assessments/{id}/answer {itemId, pick}
   POST /assessments/{id}/finish             server scores (also done for an expired open attempt on the next start/list)
   GET  /me/assessments                      my results
-  PUT  /me/assessments/{id}/shown {shown}   show one finished result on my Professional Passport (or hide it again)
+  PUT  /me/assessments/{id}/shown {shown}   show one finished result to the employers I apply to (or hide it again)
   Staff (perm "content"): GET/POST /admin/assessments/items, PATCH /admin/assessments/items/{id} {active}
 Age: need_adult today (MIN_AGE 18); limits.assessmentsMinAge (default 18) follows the platform if the owner lowers it.
 Answers: stored only encrypted (crypto_store "enc:", MASTER_KEY, rotated by the R97 job like every other secret); never sent, never in an export."""
@@ -104,6 +104,16 @@ def _result(a: AssessmentAttempt) -> dict:
             "startedAt": a.started_at, "finishedAt": a.finished_at, "expiresAt": a.expires_at, "label": "Scored by an automatic test, not a verification"}
 
 
+def _sheet(db: Session, a: AssessmentAttempt) -> dict:
+    """The questions in the order shown, with what was picked: never the answer."""
+    rows = {x.id: x for x in db.scalars(select(AssessmentItem).where(AssessmentItem.id.in_([i["id"] for i in a.items])))}
+    return {**_result(a), "leftMs": max(0, a.expires_at - M.now_ms()), "items": [{"id": i["id"], "question": rows[i["id"]].body["question"], "options": rows[i["id"]].body["options"], "pick": i.get("pick")} for i in a.items if i["id"] in rows]}
+
+def _current(db: Session, u: M.User) -> dict | None:
+    """The test that is open: the app may have been closed in the middle."""
+    a = db.scalar(select(AssessmentAttempt).where(AssessmentAttempt.user_id == u.id, AssessmentAttempt.finished_at.is_(None))); return _sheet(db, a) if a else None
+
+
 @router.get("/assessments")
 def overview(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _old_enough(db, u); now = M.now_ms(); _close_expired(db, u, now); db.commit()
@@ -115,7 +125,7 @@ def overview(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                                                          .group_by(AssessmentAttempt.area, AssessmentAttempt.level)).all()}
     return {"areas": [{"area": a, "levels": [{"level": l, "open": have.get((a, l), 0) >= q, "best": (best.get((a, l)) or (None,))[0],
                                               "nextAt": (best[(a, l)][1] + cool) if (a, l) in best and best[(a, l)][1] + cool > now else None}
-                                             for l in range(1, LEVELS + 1)]} for a in AREAS], "questions": q, "minutes": _limit(db, u, "limits.assessmentMinutes", MINUTES, 5, 180)}
+                                             for l in range(1, LEVELS + 1)]} for a in AREAS], "current": _current(db, u), "questions": q, "minutes": _limit(db, u, "limits.assessmentMinutes", MINUTES, 5, 180)}
 
 
 class StartIn(BaseModel): area: Literal[AREAS]; level: int = Field(ge=1, le=LEVELS)  # type: ignore[valid-type]
@@ -137,8 +147,7 @@ def start(b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(g
     pick = secrets.SystemRandom().sample(ids, n)
     a = AssessmentAttempt(user_id=u.id, area=b.area, level=b.level, items=[{"id": i, "pick": None} for i in pick], started_at=now, expires_at=now + _limit(db, u, "limits.assessmentMinutes", MINUTES, 5, 180) * 60_000)
     db.add(a); db.commit()
-    rows = {x.id: x for x in db.scalars(select(AssessmentItem).where(AssessmentItem.id.in_(pick)))}
-    return {**_result(a), "items": [{"id": i, "question": rows[i].body["question"], "options": rows[i].body["options"]} for i in pick]}
+    return _sheet(db, a)
 
 
 def _mine(db: Session, u: M.User, aid: str, lock: bool = True) -> AssessmentAttempt:
@@ -188,11 +197,13 @@ def set_shown(aid: str, b: ShownIn, u: M.User = Depends(current_user), db: Sessi
     a.shown = b.shown; db.commit(); return _result(a)
 
 
-def shown_results(db: Session, uid: str) -> list[dict]:
-    """For the Professional Passport: only what the person chose to show."""
-    rows = db.scalars(select(AssessmentAttempt).where(AssessmentAttempt.user_id == uid, AssessmentAttempt.shown.is_(True), AssessmentAttempt.finished_at.is_not(None))
-                      .order_by(AssessmentAttempt.finished_at.desc()).limit(50)).all()
-    return [{"area": a.area, "level": a.level, "score": a.score, "at": a.finished_at, "label": "Scored by an automatic test, not a verification"} for a in rows]
+def shown_results(db: Session, *uids: str) -> dict[str, list[dict]]:
+    """For the employer a person applies to (job_board.py): only what they chose to show."""
+    out: dict[str, list[dict]] = {}
+    rows = db.scalars(select(AssessmentAttempt).where(AssessmentAttempt.user_id.in_(uids), AssessmentAttempt.shown.is_(True), AssessmentAttempt.finished_at.is_not(None))
+                      .order_by(AssessmentAttempt.finished_at.desc()).limit(2000)).all() if uids else []
+    for a in rows: out.setdefault(a.user_id, []).append({"area": a.area, "level": a.level, "score": a.score, "at": a.finished_at, "label": "Scored by an automatic test, not a verification"})
+    return out
 
 
 # ---------- staff ----------
