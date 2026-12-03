@@ -111,7 +111,8 @@ def test_an_application_that_is_over_cancels_the_next_interview(client, admin, r
     a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=c, json={"answers": ["3"], "consent": True}).json()
     status = lambda s: client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": s}); status("shortlisted")      # noqa: E731
     body = {"kind": "interview", "title": "Android interview", "startsAt": later(), "mode": "video", "applicationId": a["id"]}
-    held, next_ = (client.post("/meetings", headers=riya, json=body).json()["id"] for _ in range(2)); set_start(held, M.now_ms() - 60_000)
+    held = client.post("/meetings", headers=riya, json=body).json()["id"]; set_start(held, M.now_ms() - 60_000)      # one open interview at a time: the next is set once this one took place
+    next_ = client.post("/meetings", headers=riya, json=body).json()["id"]
     assert (status("rejected") if over == "rejected" else client.post(f"/hiring/applications/{a['id']}/withdraw", headers=c)).status_code == 200
     assert [client.get(f"/meetings/{x}", headers=riya).json()["status"] for x in (held, next_)] == ["scheduled", "cancelled"]
 
@@ -144,3 +145,57 @@ def test_words_are_checked(client, riya):
     assert put(title="Double your money") == put(agenda="Prices. " * 200 + "Join t.me/x") == put(mode="in_person", place="Ask at wa.me/123") == 422 and put() == 200
     mid = invite(client, riya, a).json()["id"]; set_start(mid, M.now_ms() - 60_000)
     assert [client.post(f"/meetings/{mid}/minutes", headers=riya, json={"minutes": t}).status_code for t in ("Notes. " * 200 + "kill yourself", "Notes: https://meet.example/x")] == [422, 200]
+
+
+# ---------- what the meeting pages need (features.meetingPages) ----------
+def said(uid, part):
+    with SessionLocal() as db: return [n.title + " | " + n.body for n in db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.kind == "meeting") if part in n.title]
+
+def test_a_recording_is_agreed_to_alone_and_taken_back(client, riya):
+    (a, b), host = host_and(client, riya, "u1", "u2"), me(client, riya)["id"]
+    m = client.post("/meetings", headers=riya, json={"kind": "business", "title": "Vendor sync", "startsAt": later(), "mode": "video", "invite": [me(client, w)["handle"] for w in (a, b)], "recording": True}).json()
+    answer = lambda h, **x: client.post(f"/meetings/{m['id']}/respond", headers=h, json=x)  # noqa: E731
+    assert answer(a).status_code == 400
+    assert answer(a, recordingConsent=True).json()["myResponse"] == "pending" and not answer(a, recordingConsent=True).json()["recordingAllowed"]
+    r = answer(b, recordingConsent=True).json(); assert r["recordingAllowed"] and r["myRecordingConsent"] and all("recordingConsent" not in p for p in r["participants"])
+    assert not answer(b, recordingConsent=False).json()["recordingAllowed"] and len(said(host, "doesn't agree to a recording any more")) == 1
+    answer(a, response="accept"); answer(a, response="accept"); got = said(host, "accepted"); assert len(got) == 1 and "IST" in got[0]      # the same answer again tells nobody
+    at = later(30); answer(b, response="propose", proposeAt=at); from app.routes_meetings import ist; assert ist(at) in said(host, "proposed")[0]      # the time they ask for, not the old one
+    set_start(m["id"], M.now_ms() - HOUR); assert answer(b, recordingConsent=True).status_code == 409 and answer(b, response="accept").status_code == 409
+    assert answer(a, recordingConsent=False).json()["myRecordingConsent"] is False      # over: an agreement can still be taken back
+
+def test_a_booking_declined_and_moved_can_be_confirmed(client, riya):
+    (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json()["id"]
+    with SessionLocal() as db: db.get(H.MeetingParticipant, (m, me(client, riya)["id"])).response = "pending"; db.commit()      # as a booking starts (routes_services.py)
+    assert client.post(f"/meetings/{m}/respond", headers=riya, json={"response": "decline"}).json()["myResponse"] == "declined"
+    assert client.post(f"/meetings/{m}/reschedule", headers=riya, json={"startsAt": later(48)}).json()["myResponse"] == "accepted"
+    assert client.post(f"/meetings/{m}/respond", headers=a, json={"response": "accept"}).json()["status"] == "confirmed"
+
+def test_times_the_list_and_reminders(client, riya):
+    a, b = host_and(client, riya, "u1", "u2"); ids = [me(client, w)["id"] for w in (a, b)]
+    assert client.post("/meetings", headers=riya, json={"kind": "business", "title": "Far away", "startsAt": later(24 * 366), "mode": "video"}).status_code == 400
+    m = invite(client, riya, a, b).json(); assert "IST" in said(ids[0], "Meeting invite")[0]
+    client.post(f"/meetings/{m['id']}/respond", headers=a, json={"response": "accept"}); set_start(m["id"], M.now_ms() + HOUR // 2)
+    with SessionLocal() as db: assert remind_meetings(db) == 1
+    assert said(ids[0], "Starting within an hour") and not said(ids[1], "Starting within an hour")      # u2 hasn't answered, u1 is still reminded
+    ids_in = lambda when: [x["id"] for x in client.get(f"/meetings?when={when}", headers=riya).json()["items"]]  # noqa: E731
+    set_start(m["id"], M.now_ms() - 60_000); assert m["id"] in ids_in("upcoming") and m["id"] not in ids_in("past")      # running
+    set_start(m["id"], M.now_ms() - HOUR); assert m["id"] in ids_in("past") and m["id"] not in ids_in("upcoming")
+    assert client.get("/meetings", headers=riya).json()["canHost"] is True and client.get("/meetings", headers=a).json()["canHost"] is False
+    with SessionLocal() as db: db.get(H.Meeting, m["id"]).pruned = True; db.commit()
+    assert client.post(f"/meetings/{m['id']}/minutes", headers=riya, json={"minutes": "Late"}).status_code == 409
+
+def test_one_open_interview_per_application(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); u1 = candidate(client)
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True}).json()
+    client.post(f"/hiring/applications/{a['id']}/status", headers=riya, json={"status": "shortlisted"})
+    set_one = lambda: client.post("/meetings", headers=riya, json={"kind": "interview", "title": "Android interview", "startsAt": later(), "mode": "phone", "applicationId": a["id"]})  # noqa: E731
+    m = set_one(); assert m.status_code == 200 and set_one().status_code == 409
+    set_start(m.json()["id"], M.now_ms() - 60_000); assert set_one().status_code == 200      # the first one took place: a second round is fine
+
+@pytest.mark.parametrize("on", [False, True])
+def test_a_cancelled_meeting_opens_its_page_only_when_there_is_one(client, riya, monkeypatch, on):
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "meetingPages", on); (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json(); uid = me(client, a)["id"]
+    assert client.post(f"/meetings/{m['id']}/cancel", headers=riya).status_code == 200
+    with SessionLocal() as db: n = db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("Cancelled%")).one(); assert (n.route == "Meeting") is on

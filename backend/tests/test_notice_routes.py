@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
     "AccountActivity", "AccountMode", "AccountRecovery", "AccountStanding", "Accounts", "AdPreferences", "AddPhone", "Archive", "AskBox", "AskOrShare", "Asks",
     "AudienceGrowth", "Audio", "BackstagePass", "Badges", "BirthdayBuddy", "BlinkArchive", "BlinkChain", "BlinkStickersEdit", "Blog", "BookNook",
     "BoostCreate", "BoostDetail", "Boosts", "BrandEnquiries", "BubbleMojiGallery", "BucketBoard", "BucketBoardPerson", "Business", "BusinessBilling",
@@ -54,7 +55,6 @@ KNOWN_MISSING = {
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "Notes", "Planner",                  # opened as MyPlans
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
-    "JobApplication",   # job_board.py push
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
     "Meetings", "HiringNewJob",      # routes_pro_hub.py next steps: Pro.tsx opens MyMeetings and PostJob for them
     "Marketplace",      # marketplace.py notices about briefs: the app has no briefs screen

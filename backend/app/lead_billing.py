@@ -120,9 +120,9 @@ def validate_join(db: Session, owner: M.User, join: dict | None) -> dict | None:
     else: raise HTTPException(422, "join.kind must be group or town")
     return {"kind": kind, "refId": ref}
 
-def do_join(db: Session, f, u: M.User | None, want: bool) -> str | None:
-    """Returns 'joined' | 'already' | 'full' | 'blocked' | None (no join on this form / not asked)."""
-    j = (f.spec or {}).get("join")
+def do_join(db: Session, f, u: M.User | None, want: bool, join: dict | None = None) -> str | None:
+    """Returns 'joined' | 'already' | 'full' | 'blocked' | None (no join on this form / not asked). join: the group an invitation named, whatever the form leads to now."""
+    j = join or (f.spec or {}).get("join")
     if not j or not want or not u: return None
     cap = int(settings(db)["joinCaps"][j["kind"]])
     if j["kind"] == "group":

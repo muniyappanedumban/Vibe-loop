@@ -80,6 +80,8 @@ import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
 import { PromoLinks } from './pages/PromoLinks';
+import { MarketingPlans } from './pages/MarketingPlans';
+import { AssessmentItems } from './pages/AssessmentItems';
 import { ReachOverview } from './pages/ReachOverview';
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
@@ -226,6 +228,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
   ['promolinks', 'Short links'],
+  ['mktplans', 'Marketing Plans'],
+  ['assessq', 'Assessment Questions'],
   ['reach', 'Vibe Reach'],
   ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
@@ -287,6 +291,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   taxdesk: 'finance.read',
   adsdesk: 'finance.read|adreview.read',      // either one
   promolinks: 'marketing.read',
+  mktplans: 'marketing.read',
+  assessq: 'content.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
@@ -2898,6 +2904,8 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   abuse: Abuse,
   adsdesk: AdsDesk,
   promolinks: PromoLinks,
+  mktplans: MarketingPlans,
+  assessq: AssessmentItems,
   reach: ReachOverview,
   monetization: MonetizationEligibility,
   allkeys: AllKeys,

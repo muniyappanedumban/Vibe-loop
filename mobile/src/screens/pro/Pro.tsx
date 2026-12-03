@@ -12,8 +12,10 @@ import { T } from '../../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, Toggle, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
 import { SkeletonCard } from '../../lib/motion';
 import { call } from '../../lib/api';
+import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { CompanyUpdates } from '../BusinessBuzz';
+import { testName } from '../Assessments';
 
 const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -169,8 +171,9 @@ export function PostJob({ navigation }: any) {
 
 const NEXT: Record<string, string[]> = { applied: ['shortlisted', 'rejected'], shortlisted: ['interview', 'offer', 'rejected'], interview: ['offer', 'rejected'], offer: ['hired', 'rejected'] };
 /** Employer: applicants for one job */
-export function Applicants({ route }: any) {
-  const id = route?.params?.id; const { toast, show } = useToast(); const { data, err, load } = useLoad<any>(`/hiring/jobs/${id}/applications`, [id]);
+export function Applicants({ route, navigation }: any) {
+  const pages = useConfig(x => (x.cfg.features as any).meetingPages === true);
+  const id = route?.params?.id ?? route?.params?.jobId; const { toast, show } = useToast(); const { data, err, load } = useLoad<any>(`/hiring/jobs/${id}/applications`, [id]);
   const move = (aid: string, status: string) => call('POST', `/hiring/applications/${aid}/status`, { status }).then(() => { show(`Moved to ${status}`); load(); }).catch(e => show(e.message, 'err'));
   return <Screen>
     <Header title={data?.job?.title ?? 'Applicants'} />
@@ -179,7 +182,9 @@ export function Applicants({ route }: any) {
         <Text style={T.h3}>{a.applicant?.name} <Text style={T.small}>{a.applicant?.handle}</Text></Text>
         <Text style={T.small}>{a.applicant?.profile?.headline ?? ''} · {a.status}</Text>
         {a.coverNote ? <Text style={[T.body, { marginTop: 4 }]}>{a.coverNote}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(NEXT[a.status] ?? []).map(s => <Btn key={s} small kind={s === 'rejected' ? 'ghost' : 'prism'} title={s} onPress={() => move(a.id, s)} />)}</View>
+        {a.tests?.length ? <Text style={[T.small, { marginTop: 4 }]}>{`${$t("app.screens.Meetings.tests", "Automatic tests, not a verification:")} ${a.tests.map((x: any) => `${testName(x)} ${x.score}%`).join(' · ')}`}</Text> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(NEXT[a.status] ?? []).map(s => <Btn key={s} small kind={s === 'rejected' ? 'ghost' : 'prism'} title={s} onPress={() => move(a.id, s)} />)}
+          {pages && ['shortlisted', 'interview'].includes(a.status) ? <Btn small kind="ghost" title={$t("app.screens.Meetings.set_interview", "Set up an interview")} onPress={() => navigation.navigate('MeetingNew', { applicationId: a.id })} /> : null}</View>
       </Card>)}
     {toast}
   </Screen>;

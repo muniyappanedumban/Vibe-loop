@@ -71,6 +71,10 @@ import * as PRO from '../pro/Pro';
 Object.assign(ADDON_SCREENS, { ProHome: PRO.ProHome, ProProfile: PRO.ProProfile, ProVerify: PRO.ProVerify, BusinessRegister: PRO.BusinessRegister,
   EmployerJobs: PRO.EmployerJobs, PostJob: PRO.PostJob, Applicants: PRO.Applicants, LocalJobs: PRO.LocalJobs, Companies: PRO.Companies,
   CompanyPage: PRO.CompanyPage, CompanyEnquiry: PRO.CompanyEnquiry, OrgEnquiries: PRO.OrgEnquiries, ProServices: PRO.ProServices, BookService: PRO.BookService });
+// The names the server's notices use for these screens (also in notices people already have).
+import { MeetingNew, MeetingView, MeetingNotice } from '../Meetings';
+Object.assign(ADDON_SCREENS, { MeetingNew, MeetingView });
+Object.assign(ADDON_SCREENS, { Meeting: MeetingNotice, MyMeetings: MeetingNotice, Meetings: MyMeetings, HiringApplication: MyApplications, HiringJob: PRO.Applicants, HiringNewJob: PRO.PostJob });
 ADDON_ENTRIES.push({ route: 'ProHome', title: 'Vibe Work', sub: 'Professional profile, jobs, companies, meetings', icon: 'user', module: 'glow', flag: 'glow.jobs' });
 // Local Business Buzz (SOC-125, API vibeloop4 routes_business_buzz.py)
 import { LocalBuzz, OrgUpdates } from '../BusinessBuzz';
@@ -232,6 +236,8 @@ import { FindByNumber } from '../FindByNumber';   // O3, strict OFF
 Object.assign(ADDON_SCREENS, { FindByNumber });
 import { Compare, CompareProduct } from '../Compare';   // R143, strict OFF
 Object.assign(ADDON_SCREENS, { Compare, CompareProduct });
+import { Assessments } from '../Assessments';   // R78, strict OFF
+Object.assign(ADDON_SCREENS, { Assessments });
 // CAT10K M086 wellbeing extras: focus streak, weekly balance, mindful pause (R114 port)
 import { Balance } from '../Balance';
 Object.assign(ADDON_SCREENS, { Balance });
