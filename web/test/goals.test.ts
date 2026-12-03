@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { GOALS, isGoalResults, goalLabel, resultView, canArchive, pkgSummary } from '../src/goals.ts';
+import { GOALS, goalsOffered, isGoalResults, goalLabel, resultView, canArchive, pkgSummary } from '../src/goals.ts';
 
 const rs = (p: number) => `₹${(p / 100).toFixed(2)}`;
 
@@ -35,4 +35,9 @@ test('an unexpected /results answer is not shown and never breaks the page (e2e 
   for (const r of [[], {}, null, 'x', { objective: 'reach' }]) assert.equal(isGoalResults(r), false);
   assert.equal(isGoalResults({ objective: 'leads', label: 'Leads', measured: true, count: 1, costPer: null, note: null }), true);
   assert.equal(goalLabel(undefined as unknown as string), '');
+});
+
+test('a goal the admin switched off is not offered; one already chosen stays, marked', () => {
+  assert.equal(goalsOffered(undefined, 'reach').length, GOALS.length); assert.ok(!goalsOffered(['leads'], 'reach').some(g => g[0] === 'leads'));
+  assert.deepEqual(goalsOffered(['reach'], 'reach')[0], ['reach', 'Reach (not offered now)']);
 });

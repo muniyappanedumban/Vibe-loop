@@ -16,7 +16,7 @@ import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
-import { GOALS, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
+import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
@@ -473,12 +473,12 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
       <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
-          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
+          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.filter(t => !adv.policy?.goalsOff?.includes(t.objective)).map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
           {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
-          <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{GOALS.map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
+          <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{goalsOffered(adv.policy?.goalsOff, d.objective).map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
           {d.objective === 'app_installs' && <div className="grid2">
             <Field label="Google Play link" hint="https://play.google.com/store/apps/details?id=…"><input type="url" value={d.androidUrl} onChange={e => set('androidUrl', e.target.value)} pattern="https://play\.google\.com/.*" /></Field>
