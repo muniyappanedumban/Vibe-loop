@@ -174,7 +174,14 @@ def test_many_accounts_at_once(client, admin, riya):
     put = lambda on, h=admin, **k: client.post("/admin/users/suspend", headers=h, json={"ids": ids, "suspended": on, "reason": "bot accounts", **k})  # noqa: E731
     assert put(True, riya).status_code == 403 and put(True, reason="x").status_code == 422 and put(True, ids=["u2"] * 51).status_code == 422
     r = put(True).json(); assert r["done"] == ["u2"] and set(r["failed"]) == {ids[0], ids[3]}
-    assert put(True).json()["done"] == [] and put(False).json()["done"] == ["u2"]
+    assert put(True).json()["done"] == []
+    from app import models as M
+    from app.child_safety import KINDS
+    from app.db import SessionLocal
+    with SessionLocal() as db: db.add_all([M.Incident(id="inc_bulk", kind=list(KINDS)[0], title="t", user_id="u2"), M.KV(ns="childsafety", key="case:inc_bulk", value={"reports": [{"agency": "x"}]})]); db.commit()
+    r = put(False).json(); assert r["done"] == [] and r["failed"]["u2"] == "Restore one by one"      # reported to the authority: never by a list
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("childsafety", "case:inc_bulk"))); db.commit()
+    assert put(False).json()["done"] == ["u2"]
 
 def test_an_appeal_has_a_due_date(client, admin):
     from app import models as M

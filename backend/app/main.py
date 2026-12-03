@@ -951,11 +951,13 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
     from .staff_security import staff_zones
     if staff_zones(db, a): raise HTTPException(403, "Your admin access covers some states only: change accounts one by one")
     audit(db, a.handle, "admin.users_bulk", f"{'suspend' if b.suspended else 'restore'} {len(set(b.ids))}: {b.reason}"); db.commit()
-    done, failed = [], {}
+    from .child_safety import reported
+    done, failed, kept = [], {}, set() if b.suspended else reported(db, b.ids)
     for uid in dict.fromkeys(b.ids):
         x = db.get(M.User, uid)
         if not x or x.id == a.id or x.role in STAFF_ROLES: failed[uid] = "Staff accounts are changed one by one" if x else "Not found"; continue
         if x.suspended == b.suspended: continue
+        if uid in kept: failed[uid] = "Restore one by one"; continue      # a child-safety report is on record
         try: admin_user(uid, {"suspended": b.suspended}, a, db, None); done.append(uid)
         except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
     return {"done": done, "failed": failed}
