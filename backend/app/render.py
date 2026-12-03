@@ -118,13 +118,23 @@ JOB_SEC = int(os.environ.get("RENDER_JOB_SEC", "600"))        # one job, every f
 THREADS = os.environ.get("RENDER_THREADS", "2")                # per ffmpeg: one job never takes every core
 _job = __import__("threading").local()
 
+class FFmpegError(RuntimeError): pass
+
+
+def say(e: Exception) -> str:
+    """What a person reads when their video couldn't be made. FFmpeg's own words, and a timeout's, name the server's files: they go to the log only."""
+    if type(e) is RuntimeError: return str(e)[:200]      # our own sentence
+    log.warning("a video couldn't be made: %s", str(e)[:400])
+    return "This took too long. Try a shorter video." if isinstance(e, subprocess.TimeoutExpired) else "It couldn't be made. Please try again."
+
+
 def run(cmd: list[str]):
     import time
     left = TIMEOUT_SEC
     if getattr(_job, "deadline", None): left = min(left, max(1.0, _job.deadline - time.monotonic()))
     if cmd and cmd[0] == FFMPEG and "-threads" not in cmd: cmd = [cmd[0], "-threads", THREADS, *cmd[1:]]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=left)
-    if r.returncode != 0: raise RuntimeError((r.stderr or "ffmpeg failed").strip()[-400:])
+    if r.returncode != 0: raise FFmpegError((r.stderr or "ffmpeg failed").strip()[-400:])
 
 def shift_captions(edit: dict | None) -> list:
     from .caption_range import keep
@@ -192,7 +202,7 @@ def _process(db: Session, job_row: M.KV) -> str:
             except FileNotFoundError: pass
         job["attempts"] = int(job.get("attempts", 0)) + 1
         log.warning("render failed for %s (attempt %s): %s", p.id, job["attempts"], e)
-        return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", str(e)[:300])
+        return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", say(e))
     finally:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
