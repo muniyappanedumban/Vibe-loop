@@ -58,6 +58,7 @@ def viewable_posts(db: Session, ids, me: M.User) -> set[str]:
     if not posts: return set()
     from .private_account import is_private
     by = {p.author_id for p in posts}; authors = list(db.scalars(select(M.User).where(M.User.id.in_(by))))
+    from .v2common import pending; pending(db).load(by)   # scale: can_see asks pending per author; one keyed load for the page, not one per Drop
     followed = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(by))))
     closed = (by - {a.id for a in authors}) | {a.id for a in authors if is_private(a) and a.id not in followed}; circles, blocked = my_circles(db, me), __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, me.id).load(by)
     return {p.id for p in posts if not p.hidden and can_see(db, p, me, circles, closed) and (p.author_id == me.id or p.author_id not in blocked)}
@@ -257,7 +258,8 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in users])).group_by(M.Edge.target)).all()) if users else {}
     posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id),  # noqa: E712
         func.lower(M.Post.text).like(like, escape="\\") | func.lower(M.Post.mood).like(like, escape="\\") | func.lower(M.Post.interest).like(like, escape="\\") | func.lower(func.coalesce(M.Post.place, "")).like(like, escape="\\")).order_by(M.Post.at.desc()).limit(40)).all()
-    posts = [p for p in __import__("app.leaving", fromlist=["pre"]).pre(hide, posts, "author_id") if can_see(db, p, u)][:20]   # pending() warmed for these authors
+    posts = __import__("app.leaving", fromlist=["pre"]).pre(hide, posts, "author_id"); _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in posts)   # scale: authors + pending in bounded queries
+    posts = [p for p in posts if can_see(db, p, u, None, _hid)][:20]
     from .v2common import photo_friends
     pf = photo_friends(db, users)
     return {"q": q, "people": [{**creator_json(x, fol.get(x.id, 0), pf), "followState": _follow_state(db, u, x)} for x in users], "posts": posts_json(db, posts, u)}

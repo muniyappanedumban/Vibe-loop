@@ -147,7 +147,8 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
     box = and_(M.Post.lat.between(la0, la1), M.Post.lng.between(ln0, ln1))
     rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", box, func.trim(func.coalesce(M.Post.place, "")) != "",  # noqa: E712  (no place: its stored position is nobody's to find)
                                            __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id)).order_by(M.Post.at.desc()).offset(cursor).limit(60)).all()
-    out = [(p, _km(la, ln, *at)) for p in rows if (at := area(p)) and can_see(db, p, u)]
+    _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in rows)   # scale: authors and pending once per page
+    out = [(p, _km(la, ln, *at)) for p in rows if (at := area(p)) and can_see(db, p, u, None, _hid)]
     out = [(p, k) for p, k in out if k <= radiusKm][:30]
     items = posts_json(db, [p for p, _ in out], u)
     for it, (_, k) in zip(items, out):
