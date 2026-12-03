@@ -53,3 +53,15 @@ def test_an_enquiry(client, riya, shop, on):
     assert client.post(f"/org/enquiries/{i}", headers=owner(client), json={"status": "replied"}).status_code == 200 and ask(contact=True).status_code == 200
     assert "email" in client.get("/org/enquiries", headers=owner(client)).json()["items"][0]["from"]
     with SessionLocal() as db: assert db.query(M.Notice).filter(M.Notice.title.like("%answered your enquiry")).count() == 1
+
+def test_after_90_days_both_are_gone(client, riya, shop, on):
+    update(client); client.post(f"/companies/{shop}/enquiries", headers=riya, json={"subject": "Wedding order", "message": "Coffee for 200 people?"})
+    with SessionLocal() as db:
+        assert B.sweep(db) == 0
+        for r in db.query(M.KV).filter(M.KV.ns.in_((B.UPD, B.ENQ))): r.value = {**r.value, "at": M.now_ms() - B.KEEP - 1}
+        db.commit(); assert B.sweep(db) == 2
+
+def test_a_restricted_account_writes_nothing(client, riya, shop, on):
+    def limit(h):
+        with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "restrictedUntil": h and M.now_ms() + h}; db.commit()
+    limit(3_600_000); r = client.post(f"/companies/{shop}/enquiries", headers=riya, json={"subject": "Wedding order", "message": "Coffee for 200 people?"}); limit(None); assert r.status_code == 403

@@ -40,7 +40,7 @@ class IdeaIn(BaseModel):
 
 @router.post("/ideas")
 def add(b: IdeaIn, u: M.User = Depends(on), db: Session = Depends(get_db)):
-    _clean(f"{b.title}\n{b.body}"); db.get(M.User, u.id, with_for_update=True)      # two at once: one after the other
+    from .routes_trust import assert_not_restricted; assert_not_restricted(u); _clean(f"{b.title}\n{b.body}"); db.get(M.User, u.id, with_for_update=True)      # two at once: one after the other
     if (db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == NS, M.KV.value["by"].as_string() == u.id, kv_ms("at") > M.now_ms() - DAY)) or 0) >= PER_DAY: raise HTTPException(429, f"Up to {PER_DAY} ideas a day")
     r = M.KV(ns=NS, key="idea_" + secrets.token_hex(6), value={"by": u.id, "title": " ".join(b.title.split()), "body": b.body.strip(), "app": b.app, "status": "open", "note": "", "at": M.now_ms(), "votes": 0})
     db.add(r); db.commit(); return cards(db, u, [r])[0]

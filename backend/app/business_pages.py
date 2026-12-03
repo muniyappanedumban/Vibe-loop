@@ -14,10 +14,11 @@ from .feature_registry import META
 from .geo_india import STATES
 from .job_board import _clean
 from .kvutil import kv_ms
-from .leaving import away_sql, blocked_sql
+from .leaving import away_sql
 from .perms import perm
 from .realtime import feature
 from .routes_org import _need, my_org
+from .routes_trust import assert_not_restricted
 from .security import audit, current_user
 
 router = APIRouter(tags=["business"])
@@ -33,7 +34,7 @@ def on(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.Us
 def businesses(u: M.User):
     """Verified, not stopped, the owner's account is there, and no block between us."""
     return (select(A.Advertiser, GSTIN).join(ORG, and_(ORG.ns == "org", ORG.key == A.Advertiser.id)).join(M.User, M.User.id == A.Advertiser.owner_id)
-            .where(ORG.value[("verification", "status")].as_string() == "verified", A.Advertiser.status.not_in(("suspended", "rejected")), M.User.suspended == False, away_sql(A.Advertiser.owner_id, u.id), blocked_sql(A.Advertiser.owner_id, u.id)))  # noqa: E712
+            .where(ORG.value[("verification", "status")].as_string() == "verified", A.Advertiser.status.not_in(("suspended", "rejected")), M.User.suspended == False, away_sql(A.Advertiser.owner_id, u.id)))  # noqa: E712
 
 def in_state(code: str):
     if code.upper() not in GST: raise HTTPException(400, "Unknown state")
@@ -55,6 +56,10 @@ def directory(state: str = Query("", max_length=2), category: str = Query("", ma
     rows = db.execute(s.order_by(func.lower(A.Advertiser.business_name), A.Advertiser.id).offset(offset).limit(limit + 1)).all()
     return {"items": [card(*r) for r in rows[:limit]], "next": offset + limit if len(rows) > limit else None}
 
+def sweep(db: Session) -> int:
+    """Hourly (routes_org.expiry_loop): after 90 days both are gone, whether anybody looks or not."""
+    n = db.execute(delete(M.KV).where(M.KV.ns.in_((UPD, ENQ)), kv_ms("at") < M.now_ms() - KEEP).execution_options(synchronize_session=False)).rowcount; db.commit(); return n
+
 # ---- updates ----
 def live(now: int): return and_(M.KV.ns == UPD, kv_ms("at") > now - KEEP, or_(M.KV.value["until"].as_string().is_(None), kv_ms("until") > now))
 def update_json(r: M.KV) -> dict: return {"id": r.key, **{k: r.value.get(k) for k in ("kind", "text", "until", "at")}}
@@ -64,11 +69,10 @@ class UpdateIn(BaseModel):
 
 @router.post("/org/updates")
 def post_update(b: UpdateIn, u: M.User = Depends(on), db: Session = Depends(get_db)):
-    adv, _, role = my_org(db, u, write=True); _need(role); one(db, u, adv.id); _clean(b.text); now = M.now_ms()      # write=True: two at once, one after the other
+    assert_not_restricted(u); adv, _, role = my_org(db, u, write=True); _need(role); one(db, u, adv.id); _clean(b.text); now = M.now_ms()      # write=True: two at once, one after the other
     if b.until is None and b.kind != "news": raise HTTPException(400, "An offer or an event needs its last day")
     if b.until is not None and not now < b.until <= now + KEEP: raise HTTPException(400, "The last day is within 90 days")
     mine = [M.KV.ns == UPD, M.KV.key.startswith(adv.id + ":", autoescape=True)]
-    db.execute(delete(M.KV).where(*mine, kv_ms("at") < now - KEEP).execution_options(synchronize_session=False))
     if db.scalar(select(func.count()).select_from(M.KV).where(*mine, kv_ms("at") > now - DAY)) >= 5: raise HTTPException(429, "Up to 5 updates a day")
     r = M.KV(ns=UPD, key=f"{adv.id}:{secrets.token_hex(5)}", value={"org": adv.id, "by": u.id, "kind": b.kind, "text": b.text.strip(), "until": b.until, "at": now})
     db.add(r); audit(db, u.handle, "org.update", r.key); db.commit(); return update_json(r)
@@ -106,7 +110,7 @@ class EnquiryIn(BaseModel):
 
 @router.post("/companies/{oid}/enquiries")
 def enquire(oid: str, b: EnquiryIn, u: M.User = Depends(on), db: Session = Depends(get_db)):
-    from .adult import need_adult; need_adult(u, "Business enquiries are for adult accounts")
+    assert_not_restricted(u); from .adult import need_adult; need_adult(u, "Business enquiries are for adult accounts")
     a, _ = one(db, u, oid); org = db.get(M.KV, ("org", oid)).value; team = org.get("members") or {}
     if u.id == a.owner_id or u.id in team: raise HTTPException(400, "You're part of this business")
     _clean(f"{b.subject}\n{b.message}"); db.get(M.User, u.id, with_for_update=True); now = M.now_ms(); mine = [M.KV.ns == ENQ, M.KV.value["from"].as_string() == u.id, kv_ms("at") > now - DAY]
@@ -120,8 +124,8 @@ def enquire(oid: str, b: EnquiryIn, u: M.User = Depends(on), db: Session = Depen
 @router.get("/org/enquiries")
 def inbox(status: Literal["open", "replied", "closed"] = "open", u: M.User = Depends(on), db: Session = Depends(get_db)):
     adv, _, role = my_org(db, u); _need(role); mine = [M.KV.ns == ENQ, M.KV.key.startswith(adv.id + ":", autoescape=True)]
-    db.execute(delete(M.KV).where(*mine, kv_ms("at") < M.now_ms() - KEEP).execution_options(synchronize_session=False)); db.commit()
-    rows = db.execute(select(M.KV, M.User).join(M.User, M.User.id == M.KV.value["from"].as_string()).where(*mine, M.KV.value["status"].as_string() == status, M.User.suspended == False, away_sql(M.User.id, u.id), blocked_sql(M.User.id, u.id)).order_by(kv_ms("at").desc()).limit(100)).all()  # noqa: E712
+    mine.append(kv_ms("at") > M.now_ms() - KEEP)
+    rows = db.execute(select(M.KV, M.User).join(M.User, M.User.id == M.KV.value["from"].as_string()).where(*mine, M.KV.value["status"].as_string() == status, M.User.suspended == False, away_sql(M.User.id, u.id)).order_by(kv_ms("at").desc()).limit(100)).all()  # noqa: E712
     return {"items": [{"id": r.key, **{k: r.value[k] for k in ("subject", "message", "topic", "status", "at")}, "from": {"handle": p.handle, "name": p.name, **({"email": p.email} if r.value["contact"] else {})}} for r, p in rows]}
 
 class StatusIn(BaseModel): status: Literal["open", "replied", "closed"]
