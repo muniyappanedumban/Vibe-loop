@@ -7,7 +7,7 @@ def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def fan(c, i): return login(c, f"fan{i}@demo.vibeloop.app")
 
 def set_features(c, admin, **flags):
-    base = c.get("/admin/config/layers", headers=admin).json().get("base") or {}
+    base = c.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
     base["features"] = {**(base.get("features") or {}), **flags}
     r = c.put("/admin/config/base", json=base, headers=admin); assert r.status_code == 200, r.text
 
