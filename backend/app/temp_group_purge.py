@@ -10,10 +10,10 @@ G = "_g"; DAY = 86400_000; PER_RUN = 500   # the retention job runs again; a bac
 
 def due(db: Session, now: int) -> list[M.Conv]:
     from .chat_privacy import HOLD_NS
-    from .routes_retention import days
-    d = days(db, "tempGroupsDays")
-    if d <= 0: return []
-    cut = now - d * DAY; out = []; held = set(db.scalars(select(M.KV.key).where(M.KV.ns == HOLD_NS)))
+    from .routes_retention import policy
+    p = policy(db); d = p["tempGroupsDays"]; cut = now - d * DAY
+    if d <= 0 or p["tempGroupsSet"] > cut: return []      # counted from when staff set the period, or from the end if that is later
+    out = []; held = set(db.scalars(select(M.KV.key).where(M.KV.ns == HOLD_NS)))
     for c in db.scalars(select(M.Conv).where(M.Conv.group.is_(True)).order_by(M.Conv.id).execution_options(yield_per=1000)):
         g = (c.state or {}).get(G) or {}
         if g.get("purgedAt") or c.id in held: continue

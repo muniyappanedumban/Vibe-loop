@@ -79,8 +79,8 @@ def put_policy(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)
             p[k] = v; continue
         if not isinstance(v, int) or isinstance(v, bool) or not LIMITS[0] <= v <= LIMITS[1]: raise HTTPException(400, f"{k} is days, 0 (keep) to 3650")
         if 0 < v < 30: raise HTTPException(400, f"{k}: at least 30 days, or 0 to keep")
+        if k == "tempGroupsDays" and v != p[k]: p["tempGroupsSet"] = M.now_ms()      # people get the whole period from now on, also for groups that ended long ago
         p[k] = v
-        if k == "tempGroupsDays": p["tempGroupsSet"] = True
     db.merge(M.KV(ns="privacy", key="retention", value=p)); audit(db, a.handle, "retention.policy", str(b)); db.commit(); return p
 
 def _targets(db: Session, p: dict, now: int):
