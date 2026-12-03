@@ -1,3 +1,4 @@
+import { SponsoredCard } from '../components/Sponsored';
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
 import { MyPlansRow } from './MyPlans';
 import { Ev } from '../lib/motionEvent';
@@ -367,6 +368,7 @@ export function SettingsHub({ navigation }: any) {
       </Card>
       </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
+      <SponsoredCard place="settings" />
     </Screen>
   );
 }

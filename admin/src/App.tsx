@@ -2070,15 +2070,15 @@ function CountriesPage() {
   }}</Gate>;
 }
 
-const PLACES = ['feed', 'explore', 'chat_list'];
+const PLACES = ['feed', 'explore', 'settings'];      // the server refuses any other, e.g. the old chat_list
 function BoostsPage() {
   const ads = useApi<AdRow[]>('/admin/ads');
   const sl = useApi<AdSlabs>('/admin/ads/slabs');
   const slabs = useApi<Slab[]>('/admin/slabs');
   const { run, busy } = useAct();
   const [d, setD] = useState<AdRow[] | null>(null); const [ds, setDs] = useState<AdSlabs | null>(null);
-  useEffect(() => { if (ads.data) setD(clone2(ads.data)); }, [ads.data]);
-  useEffect(() => { if (sl.data && slabs.data) setDs(Object.fromEntries(slabs.data.map(s => [s.key, sl.data![s.key] ?? { enabled: false, places: [], frequency: 8 }]))); }, [sl.data, slabs.data]);
+  useEffect(() => { if (ads.data) setD(clone2(ads.data).map(a => ({ ...a, places: a.places.filter(p => PLACES.includes(p)) }))); }, [ads.data]);
+  useEffect(() => { if (sl.data && slabs.data) setDs(Object.fromEntries(slabs.data.map(s => [s.key, sl.data![s.key] ? { ...sl.data![s.key], places: sl.data![s.key].places.filter(p => PLACES.includes(p)) } : { enabled: false, places: [], frequency: 8 }]))); }, [sl.data, slabs.data]);
   return <Gate rs={[ads, sl, slabs]}>{() => {
     if (!d || !ds) return null;
     const dirty = JSON.stringify(d) !== JSON.stringify(ads.data); const sdirty = JSON.stringify(ds) !== JSON.stringify(sl.data);
