@@ -8,7 +8,7 @@
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -275,13 +275,20 @@ def list_refunds(status: str | None = None, orderId: str | None = None, limit: i
 def _issue(kind: str, severity: str, order_id: str | None, detail: str) -> dict:
     return {"kind": kind, "severity": severity, "orderId": order_id, "detail": detail}
 
+MOST = 2000      # issues kept per run
+
 def ledger_check(db: Session) -> tuple[dict, list]:
     now = M.now_ms(); issues: list[dict] = []
-    orders = db.scalars(select(M.Order).where(~M.Order.note.startswith("demo"))).all()
-    processed: dict[str, int] = dict(db.execute(select(R.Refund.order_id, func.sum(R.Refund.amount)).where(R.Refund.status == "processed").group_by(R.Refund.order_id)).all())
-    subs = set(db.scalars(select(M.Subscription.order_id).where(M.Subscription.order_id.is_not(None))))
-    for o in orders:
-        ref = processed.get(o.id, 0)
+    # Only orders with something to say are read, the serious ones first; the database adds up the rest (there can be millions).
+    O = M.Order; back = select(R.Refund.order_id, func.sum(R.Refund.amount).label("n")).where(R.Refund.status == "processed").group_by(R.Refund.order_id).subquery()
+    rf = func.coalesce(back.c.n, 0); done = O.status.in_(("paid", "refunded")); no_sub = and_(O.kind == "subscription", ~exists().where(M.Subscription.order_id == O.id))
+    stale = and_(O.status == "created", O.at < now - STALE_MS); serious = or_(
+        and_(O.status.in_(("creating", "unknown")), O.at < now - 3_600_000), and_(done, or_(O.paid_at.is_(None), O.fee < 0, O.fee > O.amount, no_sub)),
+        rf > O.amount, and_(O.status == "refunded", rf < O.amount), and_(O.status == "paid", O.amount > 0, rf >= O.amount))
+    look = select(O, rf, no_sub).outerjoin(back, back.c.order_id == O.id).where(~O.note.startswith("demo"))
+    rows = db.execute(look.where(serious).order_by(O.at.desc()).limit(MOST)).all()
+    rows += db.execute(look.where(~serious, or_(stale, and_(done, O.test_mode.is_(True)))).order_by(O.at.desc()).limit(MOST - len(rows))).all() if len(rows) < MOST else []
+    for o, ref, lost in rows:
         if o.status in ("creating", "unknown") and o.at < now - 3_600_000:
             issues.append(_issue("payment_unknown", "error", o.id, "The gateway never gave a clear answer: check it and use Recheck. The customer may have paid"))
         if o.status == "created" and o.at < now - STALE_MS:
@@ -289,7 +296,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
         if o.status in ("paid", "refunded"):
             if not o.paid_at: issues.append(_issue("paid_without_time", "warn", o.id, "Paid order has no paid_at"))
             if o.fee < 0 or o.fee > o.amount: issues.append(_issue("bad_fee", "error", o.id, f"Fee {o.fee} outside 0..{o.amount}"))
-            if o.kind == "subscription" and o.id not in subs: issues.append(_issue("subscription_missing", "error", o.id, "Paid subscription order has no subscription row"))
+            if lost: issues.append(_issue("subscription_missing", "error", o.id, "Paid subscription order has no subscription row"))
             if o.test_mode: issues.append(_issue("test_mode_paid", "info", o.id, "Paid in provider test mode — no real money"))
         if ref > o.amount: issues.append(_issue("over_refunded", "error", o.id, f"Refunded {ref} > amount {o.amount}"))
         if o.status == "refunded" and ref < o.amount: issues.append(_issue("refund_status_mismatch", "error", o.id, f"Marked refunded but only {ref} of {o.amount} processed"))
@@ -299,12 +306,13 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     from . import journal
     issues += journal.integrity_issues(db)  # double-entry book: unbalanced entries, creator_payable vs sub-ledger
     tb = journal.trial_balance(db, include_test=True)
-    real = [o for o in orders if o.status in ("paid", "refunded") and not o.test_mode]
-    gross = sum(o.amount for o in real); refunds = sum(processed.get(o.id, 0) for o in real)
-    summary = {"orders": len(orders), "paidOrders": len(real), "gross": gross, "fees": sum(o.fee for o in real), "refunded": refunds,
+    count = db.scalar(select(func.count()).select_from(O).where(~O.note.startswith("demo"))) or 0
+    real, gross, fees, refunds = (int(x or 0) for x in db.execute(select(func.count(), func.sum(O.amount), func.sum(O.fee), func.sum(rf)).select_from(O).outerjoin(back, back.c.order_id == O.id)
+                                                                  .where(~O.note.startswith("demo"), done, O.test_mode.is_(False))).one())
+    summary = {"orders": count, "paidOrders": real, "gross": gross, "fees": fees, "refunded": refunds, "more": len(rows) >= MOST,
                "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.status == "requested")) or 0,
                "issues": len(issues), "errors": sum(1 for i in issues if i["severity"] == "error"), "currency": "INR",
-               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded."}
+               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded." + (f" Only the first {MOST} issues are listed." if len(rows) >= MOST else "")}
     return summary, issues
 
 def _save(db: Session, a: M.User, kind: str, summary: dict, issues: list) -> dict:

@@ -535,18 +535,17 @@ def put_countries(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session =
 @router.get("/admin/money/income")
 def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Real paid orders only (verified webhooks). Demo data is never counted."""
-    paid = db.scalars(select(M.Order).where(M.Order.status == "paid", ~M.Order.note.startswith("demo")).order_by(M.Order.paid_at)).all()  # v5: labelled demo orders never count
-    by_day: dict[str, dict] = {}
     import datetime as dt
-    for o in paid:
-        d = dt.datetime.fromtimestamp((o.paid_at or o.at) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
-        x = by_day.setdefault(d, {"day": d, "fees": 0, "subs": 0, "store": 0, "tips": 0, "adTopups": 0, "orders": 0})
-        x["fees"] += o.fee; x["orders"] += 1
-        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(o.kind, "store")] += o.amount
-    tot = {"fees": sum(o.fee for o in paid), "subs": sum(o.amount for o in paid if o.kind == "subscription"),
-           "store": sum(o.amount for o in paid if o.kind == "product"), "tips": sum(o.amount for o in paid if o.kind == "tip"), "ads": ad_revenue(db)}
+    day = ((func.coalesce(M.Order.paid_at, M.Order.at) + 19_800_000) // 86_400_000).label("day")      # India's day; added up by the database: there can be millions of orders
+    o = select(M.Order.kind, M.Order.amount, M.Order.fee, day).where(M.Order.status == "paid", ~M.Order.note.startswith("demo")).subquery()  # v5: labelled demo orders never count
+    by_day: dict[int, dict] = {}; sums: dict[str, int] = {}; fees = count = 0
+    for n, kind, orders, amount, fee in db.execute(select(o.c.day, o.c.kind, func.count(), func.sum(o.c.amount), func.sum(o.c.fee)).group_by(o.c.day, o.c.kind).order_by(o.c.day)):
+        x = by_day.setdefault(int(n), {"day": (dt.date(1970, 1, 1) + dt.timedelta(days=int(n))).isoformat(), "fees": 0, "subs": 0, "store": 0, "tips": 0, "adTopups": 0, "orders": 0})
+        x["fees"] += int(fee); x["orders"] += orders; fees += int(fee); count += orders; sums[kind] = sums.get(kind, 0) + int(amount)
+        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(kind, "store")] += int(amount)
+    tot = {"fees": fees, "subs": sums.get("subscription", 0), "store": sums.get("product", 0), "tips": sums.get("tip", 0), "ads": ad_revenue(db)}
     tot["platform"] = tot["fees"] + tot["subs"] + tot["ads"]
-    return {"currency": "INR", "paidOrders": len(paid), "totals": tot, "byDay": list(by_day.values()),
+    return {"currency": "INR", "paidOrders": count, "totals": tot, "byDay": list(by_day.values()),
             "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")))) or 0,
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,
