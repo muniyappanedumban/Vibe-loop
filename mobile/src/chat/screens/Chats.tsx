@@ -823,7 +823,9 @@ const s = StyleSheet.create({
 });
 
 function LiveFooter() {
-  const st = useRealtime(s => s.status); const e2ee = useFlag('e2ee'); const w = deviceWords(e2ee, useMyKey(e2ee)); const nav = useNavigation<any>(); const moLock = useMotion('hush.encrypted_lock');
+  const now = useRealtime(s => s.status); const [st, setSt] = useState(now); const e2ee = useFlag('e2ee');
+  useEffect(() => { if (now === 'live') return setSt(now); const t = setTimeout(() => setSt(now), 2500); return () => clearTimeout(t); }, [now]);   // back from the photo picker: connected again before anyone reads this
+  const w = deviceWords(e2ee, useMyKey(e2ee)); const nav = useNavigation<any>(); const moLock = useMotion('hush.encrypted_lock');
   // v7 §13/§30.2: say exactly what the encryption does today — no stronger claim than the code (chat/e2ee.ts).
   return (
     <View style={{ alignItems: 'center', marginTop: S.lg, gap: S.xs, paddingBottom: 72 /* the list scrolls clear of the new chat button */ }}>
