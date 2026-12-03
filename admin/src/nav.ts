@@ -162,6 +162,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   motion: 'Design Studio',
   childsafety: 'Security & Staff',
   safetytools: 'Security & Staff',
+  wordrules: 'Security & Staff',
   breaches: 'Security & Staff',
 };
 
@@ -304,6 +305,7 @@ export const HELP: Record<string, string> = {  // one page per line
   motion: 'Motion places: per-area and per-place switches and artwork slots. Master switch and speed are in Theme Studio.',
   childsafety: 'Launch gate, cases, evidence hold and authority report records. Reports are filed by staff on the authority site.',
   safetytools: 'Stop a live room, look at new accounts, and list dangerous web addresses.',
+  wordrules: 'Blocked links and words, the help assistant’s answers, support reasons, and limits for premieres and trails.',
   breaches: 'Personal-data breaches: tell the Data Protection Board within 72 hours and tell the affected people.',
 };
 
