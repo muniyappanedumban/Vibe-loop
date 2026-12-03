@@ -39,3 +39,5 @@ mobile/GoogleService-Info*.plist
 /backend/trust_blobs/
 deploy/production/web-app*
 deploy/production/ads-portal*
+deploy/staging/web-app*
+deploy/staging/ads-portal*
