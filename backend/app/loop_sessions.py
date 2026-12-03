@@ -138,16 +138,16 @@ def tell(db: Session, s: LoopSession, uid: str, title: str, body: str = ""):
     if not u or (uid != s.host_id and hidden(db, u, [s.host_id])): return
     p = {"id": s.id}
     db.add(M.Notice(user_id=uid, kind="addon", title=title[:200], body=(body or s.title)[:500], route="LoopSession", params=p))
-    db.info.setdefault("ls_out", []).append((uid, title, body or s.title, p, s.status, "LoopSession"))
+    db.info.setdefault("ls_out", []).append((uid, title, body or s.title, p, s.status, "LoopSession", s.module))
 
 def done(db: Session):
     """Commit first, then what others hear: nobody is told about something that was rolled back."""
     out = db.info.pop("ls_out", []); db.commit()
     from .push import queue
     from .realtime import publish
-    for uid, title, body, p, status, route in out:      # also loop_posts.py
+    for uid, title, body, p, status, route, module in out:      # also loop_posts.py
         publish([uid], {"type": "loop.session" if route == "LoopSession" else "loop.post", "id": p["id"], "status": status})
-        queue(uid, "addon", title, body, {"route": route, "params": p})
+        queue(uid, "addon", title, body, {"route": route, "params": p, "feature": module})
 
 def chat_members(db: Session, s: LoopSession):
     """The group chat holds the host and whoever is accepted now. Who left the chat itself is not put back; who left the session and is accepted again is."""

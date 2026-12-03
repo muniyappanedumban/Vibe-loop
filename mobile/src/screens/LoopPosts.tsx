@@ -1,16 +1,17 @@
 // R155: posts people answer (HelpLoop, LoopMarket, FindBack, ReuseLoop). Server: loop_posts.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen, Segmented, useToast } from '../components/UI';
-import { Photo } from '../components/Photo';
 import { pickMedia } from '../chat/media';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { onEvent } from '../lib/realtime';
 import { uploadMedia } from '../lib/uploads';
+import { SESSION_MODULES } from './LoopSessions';
+import { mediaUri } from './Studio';
 
 type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };
@@ -19,15 +20,17 @@ type Options = { name: string; sides: Side[]; types: Record<string, string>; kin
 type List = { items: Line[]; next: string | null };
 
 const K = 'app.screens.LoopPosts.';
+const Photo = ({ url, h = 220, label }: { url: string; h?: number; label: string }) => <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line, marginBottom: 10 }} resizeMode="cover" accessibilityLabel={label} />;
 export const POST_MODULES: Record<string, string> = { helpLoop: 'HelpLoop', loopMarket: 'LoopMarket', findBack: 'FindBack', reuseLoop: 'ReuseLoop' };
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const statusName = (s: Line['status']) => ({ review: $t(K + 'review', 'Waiting for approval'), open: $t(K + 'open', 'Open'), agreed: $t(K + 'agreed', 'Agreed'), done: $t(K + 'done', 'Done'), closed: $t(K + 'closed', 'Closed') })[s];
 const line = (p: Line) => [p.typeName, p.kind, p.area, p.price ? inr(p.price) : '', p.status === 'open' ? '' : statusName(p.status)].filter(Boolean).join(' · ');
 
-/** The ways in that the admin has switched on; nothing at all otherwise. */
-export function PostsLinks({ navigation, only }: { navigation: any; only?: string[] }) {
-  const f = useConfig(s => s.cfg.features); const on = Object.keys(POST_MODULES).filter(m => (!only || only.includes(m)) && f[m] === true && (f[`glow.${m}`] === true || f[`hush.${m}`] === true));
-  return on.length ? <Card style={{ marginBottom: S.md }}>{on.map(m => <Row key={m} icon="bulb" title={POST_MODULES[m]} onPress={() => navigation.navigate('LoopPosts', { module: m })} />)}</Card> : null;
+/** The modules the admin has switched on in this section, for Glow Extras and Hush Extras; nothing at all otherwise. */
+export function ModuleLinks({ navigation, side }: { navigation: any; side: Side }) {
+  const f = useConfig(s => s.cfg.features); const on = (m: string) => f[m] === true && f[`${side}.${m}`] === true;
+  const rows = [...Object.entries(SESSION_MODULES).map(([m, n]) => [m, n, 'LoopSessions'] as const), ...Object.entries(POST_MODULES).map(([m, n]) => [m, n, 'LoopPosts'] as const)].filter(([m]) => on(m));
+  return rows.length ? <Card style={{ marginBottom: S.md }}>{rows.map(([m, n, r]) => <Row key={m} icon={r === 'LoopPosts' ? 'bulb' : 'calendar'} title={n} onPress={() => navigation.navigate(r, { module: m })} />)}</Card> : null;
 }
 
 function useRun(after: () => void) {

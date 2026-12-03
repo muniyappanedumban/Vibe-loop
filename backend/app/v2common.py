@@ -50,6 +50,7 @@ def prof(u: M.User) -> dict:
 from contextvars import ContextVar
 METHOD: ContextVar[str] = ContextVar("vl_method", default="GET")  # of the request being answered
 VIEWER: ContextVar[dict | None] = ContextVar("vl_viewer", default=None)  # {"id", "lsv"} of the signed-in caller
+ASKED: ContextVar[str | None] = ContextVar("vl_asked", default=None)  # the add-on whose switch this request asked last (user_app.setting)
 MODULE: ContextVar[str] = ContextVar("vl_module", default="social")
 
 def avatar_for(u: M.User, module: str | None = None) -> str | None:

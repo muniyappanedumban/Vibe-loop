@@ -307,7 +307,11 @@ def limit(db, path: str, default: int, lo: int, hi: int, user=None) -> int:
 def setting(db, path: str, user=None, mode: str | None = None):
     """Resolved value for this user (layers: see config_resolver.scope_keys). mode: "hush" | "glow" when the asking surface is known (R96 mode layer)."""
     from .config_resolver import resolve
-    return get(resolve(db, user, client={"mode": mode} if mode in ("hush", "glow") else None), path)
+    v = get(resolve(db, user, client={"mode": mode} if mode in ("hush", "glow") else None), path)
+    if path.startswith("addons.") and isinstance(v, bool):
+        from .v2common import ASKED
+        ASKED.set(path)
+    return v
 
 def deny(code: int, msg: str): raise HTTPException(code, msg)
 

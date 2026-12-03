@@ -249,3 +249,5 @@ Object.assign(ADDON_SCREENS, { RetentionView });
 // R155 shared sessions (SkillSwap first; OFF)
 import { LoopSessions, LoopSession } from '../LoopSessions';
 Object.assign(ADDON_SCREENS, { LoopSessions, LoopSession });
+import { LoopPosts, LoopPost } from '../LoopPosts';
+Object.assign(ADDON_SCREENS, { LoopPosts, LoopPost });

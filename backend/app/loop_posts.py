@@ -101,7 +101,7 @@ def tell(db: Session, p: LoopPost, uid: str, title: str, body: str = "", by: str
     u = db.get(M.User, uid)
     if not u or (by and hidden(db, u, [by])): return
     d = {"id": p.id}; db.add(M.Notice(user_id=uid, kind="addon", title=title[:200], body=(body or p.title)[:500], route="LoopPost", params=d))
-    db.info.setdefault("ls_out", []).append((uid, title, body or p.title, d, p.status, "LoopPost"))
+    db.info.setdefault("ls_out", []).append((uid, title, body or p.title, d, p.status, "LoopPost", p.module))
 
 def end(db: Session, p: LoopPost, status: str, title: str):
     for r in replies(db, p.id, "sent", "chosen"): tell(db, p, r.user_id, title, by=p.owner_id)

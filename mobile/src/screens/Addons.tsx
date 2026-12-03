@@ -1,3 +1,4 @@
+import { ModuleLinks } from './LoopPosts';
 import { t as $t } from '../lib/config';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -39,12 +40,14 @@ export function GlowExtras({ navigation }: any) {
     ...ADDON_ENTRIES.filter(e => e.module === 'glow').map(e => ({ k: e.flag, route: e.route, icon: e.icon, title: e.title, sub: e.sub })),
   ].filter(i => addon(i.k));
   return <Screen><Header title={$t("app.screens.Addons.glow_extras", "Glow Extras")} sub={`${items.length} extras · little rituals that make Glow yours`} />
+    <ModuleLinks side="glow" navigation={navigation} />
     <Card>{items.map(i => <Row key={i.route} icon={i.icon as any} title={i.title} sub={i.sub} onPress={() => navigation.navigate(i.route)} />)}
       {!items.length ? <Text style={T.small}>{$t("app.screens.Addons.extras_are_switched_off_right_now", "Extras are switched off right now.")}</Text> : null}</Card></Screen>;
 }
 export function HushExtras({ navigation }: any) {
   const sa = addon('hush.safeArrival');
   return <Screen><Header title={$t("app.screens.Addons.hush_extras", "Hush Extras")} sub={$t("app.screens.Addons.practical_tools_for_your_people", "Practical tools for your people")} />
+    <ModuleLinks side="hush" navigation={navigation} />
     <Card>
       {sa ? <Row icon="clock" title={$t("app.screens.Addons.safe_arrival", "Safe Arrival")} sub={$t("app.screens.Addons.check_in_when_you_get_there_or_your_peop", "Check in when you get there — or your people get a nudge")} onPress={() => navigation.navigate('SafeArrival')} /> : null}
       {addon('hush.pacts') ? <Row icon="check" title={$t("app.screens.Addons.pacts", "Pacts")} sub={$t("app.screens.Addons.shared_checklists_open_any_chat_pacts", "Shared checklists — open any chat › ⋯ › Pacts")} /> : null}
