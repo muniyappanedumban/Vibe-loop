@@ -108,6 +108,8 @@ class NewIn(BaseModel): module: Literal["glow", "hush"] = "glow"; lang: str = Fi
 def start(b: NewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
+    from .ai_stop import refuse, refuse_own
+    refuse_own(u); refuse(db)
     purge(db)
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
     from .config_resolver import english_only_now
@@ -120,8 +122,10 @@ class MsgIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 
 @router.post("/assistant/conversations/{cid}/messages")
 def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .ratelimit import enforce_write, client_ip
+    from .ratelimit import write_limit, enforce_write, client_ip
     _on(db, u); enforce_write("assistant", u.id, client_ip(req))
+    from .ai_stop import refuse, refuse_own   # R114 port: the AI emergency stop and the person's own AI switch
+    refuse_own(u); refuse(db)
     r, v = _conv(db, u, cid); lang = v["lang"]; v.pop("last", None)   # a "this helped" only ever credits the latest suggestion
     text, had_secret = mask(b.text.strip())
     v["messages"].append({"from": "user", "text": text, "at": M.now_ms()})

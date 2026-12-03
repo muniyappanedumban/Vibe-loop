@@ -532,3 +532,12 @@ def test_an_erasure_holds_the_one_who_is_named(client):
     with S() as o:
         o.get(M.User, A, with_for_update=True); assert stored(S) == []
         assert stored(S, kind="addon", title=f"{A} hasn't checked in", data=SA.data_of("ag_h", "watcher", "g"), force=True) == [("A friend needs you", None)]; o.rollback()
+
+def test_an_alarm_is_loud_and_says_no_more_than_its_words(client):
+    """R125: whose arrival it is, and which call for help, stay on our server; the push is still an alarm."""
+    from app.db import SessionLocal as S
+    for t, b, d in ALARMS.values():
+        world(S)
+        with net(S) as n: push.queue(U, "addon", t, b, dict(d), force=True)
+        assert [m["priority"] for m in n.got] == ["high"]
+        assert not {"arrivalId", "as", "gen", "help"} & set((n.got[0]["data"].get("params") or {}))

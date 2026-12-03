@@ -33,6 +33,9 @@ services:
       AI_HASH_KEY: ${AI_HASH_KEY:-}   # staging runs ENV=dev (dev fallback); set it to test prod-like behaviour
       TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
       PII_INDEX_KEY: ${PII_INDEX_KEY:-}   # R113: same as above
+      MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:-}   # staging ENV=dev uses the dev fallback
+      HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:-}   # staging ENV=dev uses the dev fallback
+      HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}
       CORS_ORIGINS: https://${ADMIN_HOST}
       PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
       MARKETING_URL: ${MARKETING_URL:-}   # landing/ site (e.g. https://${WEB_HOST}); /_site marketing pages 301 there when set

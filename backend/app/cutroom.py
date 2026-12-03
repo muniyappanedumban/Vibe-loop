@@ -75,6 +75,8 @@ def _job(db: Session, jid: str) -> M.KV | None: return db.get(M.KV, (NS, jid))
 def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
+    from .ai_stop import refuse
+    refuse(db)
     total = 0.0
     for c in b.clips:
         mf = db.get(M.MediaFile, c.mediaUrl.split("/")[-1].split(".")[0])
@@ -190,6 +192,8 @@ def _run(jid: str):
             r = _job(db, jid); v = dict(r.value) if r else {}
         finally: db.close()
         if not v: return
+        from .ai_stop import hold, now_stopped
+        if now_stopped(): hold(NS, jid); return
         if not render.FFMPEG: _set(jid, status="skipped", error="Video editing isn't installed on this server"); return
         _set(jid, status="running")
         paths, tmp = [], None

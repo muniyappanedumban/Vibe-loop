@@ -47,6 +47,15 @@ class RefundIn(BaseModel):
     orderId: str = Field(max_length=40)
     amount: int | None = Field(default=None, gt=0)  # None = full remaining amount
     reason: str = Field(default="", max_length=200)
+    line: str | None = Field(default=None, max_length=120)  # "<sku code> <postId>:<item>": which media unlock this pays back
+
+@router.get("/admin/money/orders/{oid}/media-lines")
+def order_media_lines(oid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """What a part refund of this order can name (empty: no media unlocks, nothing to choose)."""
+    from . import price_book as PB
+    o = db.get(M.Order, oid)
+    if not o: raise HTTPException(404, "Order not found")
+    return [{"line": PB.line_id(x), "name": x["name"], "amount": x["amount"]} for x in PB.media_lines(db, o)]
 
 @router.post("/admin/money/refunds")
 def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
@@ -58,10 +67,16 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     amount = b.amount or remaining
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
     if amount > remaining: raise HTTPException(400, f"Refund exceeds refundable amount ({remaining})")
+    from . import price_book as PB
+    ids = [PB.line_id(x) for x in PB.media_lines(db, o)]
+    if b.line and b.line != "other" and b.line not in ids: raise HTTPException(400, "That line isn't on this order")
+    if ids and not b.line and amount < remaining:   # a part refund never guesses which unlock it pays back
+        raise HTTPException(400, {"message": "Say which line this refund pays back", "lines": [*ids, "other"]})
     from . import makerchecker as MC  # threshold is on the order's total refunded incl. this one, so splitting a refund doesn't dodge it
     if (g := MC.gate(db, a, "refund", "refund.create", {**b.model_dump(), "amount": amount}, o.amount - remaining + amount, f"refund {amount} on order {o.id} — {b.reason}")): return g
     r = R.Refund(order_id=o.id, amount=amount, reason=b.reason.strip(), requested_by=a.handle)
     db.add(r); db.flush()
+    if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
             "message": "Recorded. Return the money in the provider dashboard, then mark this refund processed with the provider refund id."}
@@ -91,6 +106,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             o.status = "refunded"
             if o.kind == "subscription":
                 for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
+        if o.kind == "service":
+            from . import price_book as PB; PB.on_refunded(db, o, r, o.status == "refunded")
     audit(db, by, f"refund.{status}", f"{r.id} order {r.order_id} ref {r.provider_ref or '-'}")
     return o
 

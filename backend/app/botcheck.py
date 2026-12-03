@@ -22,9 +22,10 @@ DISPOSABLE = {"mailinator.com", "guerrillamail.com", "10minutemail.com", "tempma
               "sharklasers.com", "getnada.com", "dispostable.com", "maildrop.cc", "throwawaymail.com", "fakeinbox.com", "mintemail.com"}
 
 
-def _sig(cid: str, salt: str, bits: int, exp: int) -> str:
-    from .config import JWT_SECRET
-    return hmac.new(JWT_SECRET.encode(), f"pow:{cid}:{salt}:{bits}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+def _sig(cid: str, salt: str, bits: int, exp: int, legacy: bool = False) -> str:
+    from .hmac_keys import mac, legacy_secret
+    msg = f"pow:{cid}:{salt}:{bits}:{exp}".encode()
+    return hmac.new(legacy_secret(), msg, hashlib.sha256).hexdigest()[:32] if legacy else mac("botcheck", msg, 32)
 
 def _on(db: Session) -> tuple[bool, int]:
     from .user_app import setting
@@ -58,7 +59,7 @@ def check(db: Session, req: Request, bot: dict | None, website: str | None, emai
         try: cid, salt, bits, exp, sig, nonce = str(b["id"]), str(b["salt"]), int(b["bits"]), int(b["exp"]), str(b["sig"]), str(b["nonce"])[:64]
         except (KeyError, TypeError, ValueError): cid = None
         if not cid: why = "no challenge"
-        elif exp < time.time() or not hmac.compare_digest(sig.encode(), _sig(cid, salt, bits, exp).encode()) or bits < min_bits: why = "bad or expired challenge"
+        elif exp < time.time() or not (hmac.compare_digest(sig.encode(), _sig(cid, salt, bits, exp).encode()) or (__import__('app.hmac_keys', fromlist=['legacy_ok']).legacy_ok() and hmac.compare_digest(sig.encode(), _sig(cid, salt, bits, exp, legacy=True).encode()))) or bits < min_bits: why = "bad or expired challenge"
         elif leading_zero_bits(hashlib.sha256(f"{salt}:{nonce}".encode()).digest()) < bits: why = "work not done"
         elif db.get(M.KV, (NS, cid)): why = "challenge reused"
         else:

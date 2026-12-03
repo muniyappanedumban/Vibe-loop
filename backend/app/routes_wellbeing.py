@@ -14,7 +14,7 @@ from . import models as M
 from .security import current_user
 
 router = APIRouter()
-DEFAULTS = {"dailyLimitMin": 0, "breakReminderMin": 0, "bedtime": None, "quietMode": False, "digest": "off", "tzOffset": 330}
+DEFAULTS = {"dailyLimitMin": 0, "breakReminderMin": 0, "bedtime": None, "quietMode": False, "digest": "off", "tzOffset": 330, "mindfulPause": False}
 
 
 class WellbeingPrefs(Base):
@@ -42,6 +42,7 @@ class PrefsIn(BaseModel):
     quietMode: bool | None = None
     digest: str | None = Field(default=None, pattern=r"^(off|daily)$")
     tzOffset: int | None = Field(default=None, ge=-720, le=840)  # minutes east of UTC
+    mindfulPause: bool | None = None   # CAT10K M086.A07: a short breathing pause when the app opens
 
 class UsageIn(BaseModel):
     minutes: int = Field(ge=1, le=60)  # report in small increments (the app sends every few minutes)
@@ -78,7 +79,10 @@ def get_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.put("/me/wellbeing")
 def put_prefs(b: PrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = prefs_of(db, u.id)
-    for k in ("dailyLimitMin", "breakReminderMin", "quietMode", "digest", "tzOffset"):
+    if b.mindfulPause is not None:
+        from . import catalog10k as K
+        K.require_on(db, K.item_id(86, 7, 2), "glow")
+    for k in ("dailyLimitMin", "breakReminderMin", "quietMode", "digest", "tzOffset", "mindfulPause"):
         if (v := getattr(b, k)) is not None: p[k] = v
     if b.bedtime is not None: p["bedtime"] = b.bedtime.model_dump()
     if b.clearBedtime: p["bedtime"] = None
@@ -115,8 +119,32 @@ def status(days: int = Query(7, ge=1, le=30), u: M.User = Depends(current_user),
     keys = [(now - dt.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days - 1, -1, -1)]
     split = {r.key.split(":", 1)[1]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "usage_split", M.KV.key.in_([f"{u.id}:{d}" for d in keys])))}
     week = [{"day": d, "minutes": used.get(d, 0), "glow": (split.get(d) or {}).get("glow", 0), "hush": (split.get(d) or {}).get("hush", 0)} for d in keys]
+    extra = _streak_and_balance(db, u, p, now)
     return {"today": today, "minutesToday": t, "dailyLimitMin": limit, "limitReached": bool(limit) and t >= limit,
             "bedtimeNow": bed, "quietNow": bool(p["quietMode"]) or bed, "breakReminderMin": p["breakReminderMin"],
             "digest": p["digest"], "days": week, "averageMin": round(sum(x["minutes"] for x in week) / len(week)), "nudges": nudges,
             "split": {"glow": sum(x["glow"] for x in week), "hush": sum(x["hush"] for x in week)},
-            "busiestDay": max(week, key=lambda x: x["minutes"])["day"] if any(x["minutes"] for x in week) else None}
+            "busiestDay": max(week, key=lambda x: x["minutes"])["day"] if any(x["minutes"] for x in week) else None,
+            "mindfulPause": bool(p.get("mindfulPause")), **extra}
+
+
+def _streak_and_balance(db: Session, u: M.User, p: dict, now: dt.datetime) -> dict:
+    """CAT10K M086.A04 focus streak: days in a row (before today) the person used the app and stayed within their own daily
+    limit; only counts when a limit is set. M086.A08 balance report: this week vs last week, in minutes."""
+    from . import catalog10k as K
+    st = K.state(db); out = {}
+    since = (now - dt.timedelta(days=60)).strftime("%Y-%m-%d")
+    used = dict(db.execute(select(UsageDay.day, UsageDay.minutes).where(UsageDay.user_id == u.id, UsageDay.day >= since)).all())
+    if K.enabled(st, K.item_id(86, 4, 1), "glow"):
+        limit, n = p["dailyLimitMin"], 0
+        if limit:
+            for i in range(1, 61):
+                m = used.get((now - dt.timedelta(days=i)).strftime("%Y-%m-%d"))
+                if m is None or m > limit: break
+                n += 1
+        out["focusStreak"] = {"days": n, "needsLimit": not limit}
+    if K.enabled(st, K.item_id(86, 8, 1), "glow"):
+        tw = sum(used.get((now - dt.timedelta(days=i)).strftime("%Y-%m-%d"), 0) for i in range(0, 7))
+        lw = sum(used.get((now - dt.timedelta(days=i)).strftime("%Y-%m-%d"), 0) for i in range(7, 14))
+        out["balance"] = {"thisWeekMin": tw, "lastWeekMin": lw, "changePct": round((tw - lw) * 100 / lw) if lw else None}
+    return out

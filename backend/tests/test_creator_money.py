@@ -119,7 +119,7 @@ def test_collaborator_split_ledger_and_refund(client, admin, riya):
             o = M.Order(id=M.nid("ord"), user_id="u5", kind="product", ref_id=p["id"], creator_id="usr_riya", amount=10000, provider="razorpay"); db.add(o); db.commit(); return o.id
     first = sale(); _pay(first)   # not accepted yet: creator keeps all
     with SessionLocal() as db: assert db.query(L.LedgerEntry).filter_by(order_id=first, creator_id="u4").count() == 0
-    assert client.post(f"/store/products/{p['id']}/split/accept", headers=u4).json()["accepted"]
+    assert client.post(f"/store/products/{p['id']}/split/accept", headers=u4, json={"bps": 2500}).json()["accepted"]
     assert client.get(f"/store/products/{p['id']}/split", headers=riya).json()["creatorKeepsBps"] == 7500
     oid = sale(); _pay(oid)
     with SessionLocal() as db:

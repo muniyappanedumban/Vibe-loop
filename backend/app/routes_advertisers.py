@@ -427,6 +427,10 @@ def _csv(r: dict):
 
 
 # ================= delivery =================
+def spent_on(db: Session, cid: str, d) -> int:
+    """Charged to this campaign on that day, in paise."""
+    return int(db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == d)) or 0)
+
 def _no_sale(db: Session, c: A.Campaign) -> bool:
     from .leaving import no_sale
     adv = db.get(A.Advertiser, c.advertiser_id); return no_sale(db, adv.owner_id if adv else None)
@@ -458,7 +462,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.spent >= c.budget: return False
-    if c.daily_cap and (db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0) >= c.daily_cap: return False
+    if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
     if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1: return False  # no wallet + credit left, or monthly spend limit reached
     return True
 
@@ -473,14 +477,28 @@ def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
     return False
 
+def _hold_start(db: Session, c: A.Campaign) -> bool:
+    """The campaign's row, then its advertiser's, waiting at most 2 s for each: somebody's page is loading. False: held by others, nothing is locked."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+    pg = db.get_bind().dialect.name == "postgresql"
+    try:
+        with db.begin_nested():
+            if pg: old = db.scalar(text("select current_setting('lock_timeout')")); db.execute(text("SET LOCAL lock_timeout = '2s'"))
+            db.refresh(c, with_for_update=True); db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
+            if pg: db.execute(text("select set_config('lock_timeout', :o, true)"), {"o": old})
+        return True
+    except OperationalError as e:
+        if getattr(e.orig, "sqlstate", None) != "55P03": raise      # lock_not_available
+        return False
+
 def _start_fixed(db: Session, c: A.Campaign, now: int) -> None:
     """A fixed-price start: the campaign and its advertiser are locked in ad_event's order (campaign, then advertiser), so two starts of one
     advertiser can't both pass the balance check (HANDOVER_vibeloop3 LOW). The CALLER commits (one start, one transaction): the serving loops
     below commit after every campaign, so they never hold one advertiser's lock while waiting for another campaign (vibeloop2: serve +
     ad_event deadlock); a caller that rolls back undoes the start, charge and all."""
-    db.refresh(c, with_for_update=True)
-    if c.status != "approved" or now < c.start_at: return      # another request started (or paused) it meanwhile
-    db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
+    if not _hold_start(db, c): return      # it starts at a later request
+    if c.status != "approved" or c.pricing != "fixed" or now < c.start_at: return      # another request started, paused or changed it meanwhile
     if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget:
         c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
     if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
@@ -558,7 +576,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}.get(billing):   # cpl/cpi/cpd: billed per outcome only
         cost = tok["p"]
         if c.daily_cap:   # ONE LIST 1479: the daily cap is checked again when the event is charged, not only when the slot was served
-            spent_today = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == day(now))) or 0
+            spent_today = spent_on(db, cid, day(now))
             if spent_today >= c.daily_cap: CR.record_invalid(db, cid, u.id, "daily_cap", now); db.commit(); return {"counted": False, "reason": "daily cap reached"}
             cost = min(cost, c.daily_cap - spent_today)
         cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now)  # wallet + credit line, monthly spend limit

@@ -17,3 +17,10 @@ def kv_lock(db: Session, ns: str, key: str, default: dict | None = None) -> M.KV
     """The (ns, key) row locked for update, inserted with `default` if missing (never raises on a concurrent insert)."""
     db.execute(insert(M.KV).values(ns=ns, key=key, value=default or {}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
     return db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.key == key).with_for_update().execution_options(populate_existing=True)).one()
+
+
+def kv_ms(field: str):
+    """A millisecond time inside KV.value, for SQL. Never as_integer(): that is 32 bits on Postgres and fails on every real time (SQLite hides it)."""
+    from sqlalchemy import BigInteger, cast
+    from . import models as M
+    return cast(M.KV.value[field].as_string(), BigInteger)

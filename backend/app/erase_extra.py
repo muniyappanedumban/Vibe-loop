@@ -23,14 +23,16 @@ BY_PERSON = {"trust_profession": "R129 the profession a person chose", "trust_su
              "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
              "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on", "audienceReview": "their own request for a follower review (R54)",
              "thumbs": "cover suggestions of their videos (R71)", "thumbs_busy": "", "signupReview": "a staff review of their new account (R71)", "gmatchq": "waiting for a game partner (R77)", "feedlog": "a sample of feed items shown to them (R71, 7 days)", "suggestlog": "people suggested to them (R71, 14 days)",
+             "ent": "one-time unlocks (the orders stay as money records)", "access_pref": "their own on/off choices", "access_groups": "groups staff put them in", "short_id_reissue": "a waiting request for a new ID",
              "acadone": "Admin Academy lessons a staff member passed (R90)", "r78prof": "winner details (name, location, skills, address, contact)", "r78winner": "verified winner records", "r78grant": "rewards given", "quiet_held": "titles of pushes held during their quiet hours", "themereport": "which shared themes they reported", "hoodrules": "which Hood rules they accepted", "hoodrsvp": "their answers to Hood events", "intapp": "their internship applications (R78)"}
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
 BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)", "membersPost": "a members-only Drop's lowest tier (R105)", "worth_post": "the product named on a post"}
 # KV rows of these namespaces go when value[field] is the person's id.
 BY_OWNER = {"worth_post": "owner", "worth_review": "by", "sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user", "intcert": "uid"}
 # Tables that name a person without a foreign key: rows that are only about this person.
-TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("post_tags", "author_id")]   # media_uses: where their files were used; the files themselves go
+TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("post_tags", "author_id"), ("wallet_entries", "user_id"), ("access_grants", "subject_id"), ("emergency_info", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
+    "emergency_requests, retired_short_ids": "R138: a staff opening of someone's emergency info is a legal record of who looked and why (the info itself is deleted); a retired ID is never given again",
     "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events, service_quotes": "money records (tax and accounting law; a quote is the price an order was made at)",
     "payout_transfers, refunds, tax_snapshots, approval_requests, recon_runs, webhook_events, audit, KV disputes": "money and decision records, kept on purpose; how long is a question for the owner, a CA and a lawyer",
     "orders.note, gifts.note": "the person's own words on a money record: OPEN, emptying them is proposed (vibeloop3), not decided",
@@ -184,11 +186,20 @@ def _games(db: Session, uid: str):
         if g.turn == uid: g.turn = g.players[0] if g.players else None
 
 
+def _earlier_texts(db: Session, uid: str):
+    """P18: what they wrote before an edit."""
+    from sqlalchemy import update
+    db.execute(update(M.ChatMsg).where(M.ChatMsg.sender == uid, M.ChatMsg.meta.is_not(None)).values(meta=None).execution_options(synchronize_session=False))
+
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
-    bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
+    bad, mine = [], set(); steps = [("earlier texts", lambda: _earlier_texts(db, uid)), ("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
+    steps.append(("ads location", lambda: __import__("app.ad_location", fromlist=["erase"]).erase(db, uid)))   # R144
+    steps.append(("emergency info", lambda: __import__("app.emergency", fromlist=["erase"]).erase(db, uid)))   # R138 B: hard delete
+    steps.append(("studio jobs", lambda: __import__("app.studio_jobs", fromlist=["erase"]).erase(db, uid)))   # R132
+    steps.append(("safety warnings", lambda: __import__("app.safety_rules", fromlist=["erase"]).erase(db, uid)))   # R132: the count; alerts stay as moderation records
     steps.append(("competition teams", lambda: __import__("app.competitions", fromlist=["erase"]).erase(db, uid)))   # R78: off every team; empty teams → walkovers
     steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
     steps.append(("copied names", lambda: _copied_names(db, uid)))
@@ -199,6 +210,9 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
     steps.append(("user themes", lambda: __import__("app.user_themes", fromlist=["erase"]).erase(db, uid)))      # APPEAR-3: personal colours + published themes
     for ns, f in BY_OWNER.items():
+        if ns == "lifereel":      # its cards are emptied in the same step as the shares go: a failure keeps both, and the list, for the retry
+            from .routes_lifereel import erase_cards
+            steps.append(("kv lifereel", lambda: erase_cards(db, uid))); continue
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:
         tab = Base.metadata.tables[t]; steps.append((f"{t}.{c}", lambda tab=tab, c=c: db.execute(tab.delete().where(tab.c[c] == uid))))

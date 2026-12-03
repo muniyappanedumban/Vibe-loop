@@ -29,3 +29,36 @@ def test_reoffer_reanswer_and_state(client, riya, admin):
         ws.send_json({"type": "call.answer", "callId": "call_v2b", "sdp": "ans"}); recv_until(rws, "call.answer")
         rws.send_json({"type": "call.reoffer", "callId": "call_v2b", "sdp": "x"}); assert recv_until(rws, "error")["code"] == "disabled"
         rws.send_json({"type": "call.state", "callId": "call_v2b", "state": {"reconnecting": True}}); assert recv_until(ws, "call.state")["state"] == {"reconnecting": True}
+
+
+def test_admin_switches_calls_per_app_account_type_and_plan(client, riya, admin, monkeypatch):
+    """R132 screen 54: ordinary config layers; a call that is on can always be hung up."""
+    from app import config, models as M
+    from app.cache import cache
+    from app.calls import may_start
+    from app.db import SessionLocal
+    from app.config_resolver import forget_plan
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    def layer(key, on):
+        r = client.put(f"/admin/config/{key}", headers=admin, json={"features": {"calls": on}}); assert r.status_code == 200, r.text
+        cache.clear()
+    def ok(uid="usr_riya", **m):
+        with SessionLocal() as db: return may_start(db, db.get(M.User, uid), m, "calls")
+    assert ok() and ok(app="glow")
+    layer("mode:glow", False); assert ok() and ok(app="hush") and not ok(app="glow"); layer("mode:glow", True)
+    layer("acct:professional", False); assert ok()
+    with SessionLocal() as db: db.merge(M.KV(ns="acct_mode", key="u1", value={"mode": "professional"})); db.commit()
+    assert not ok("u1", app="hush") and ok()
+    a1 = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws, client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
+        recv_until(rws, "hello"); recv_until(ws, "hello")
+        rws.send_json({"type": "call.invite", "callId": "call_off1", "to": "u1", "media": "audio", "sdp": "v=0"}); assert recv_until(rws, "error")["code"] == "call_not_allowed"
+        layer("acct:professional", True)
+        rws.send_json({"type": "call.invite", "callId": "call_off2", "to": "u1", "media": "audio", "sdp": "v=0"}); recv_until(rws, "call.ringing"); recv_until(ws, "call.invite")
+        layer("acct:professional", False)
+        ws.send_json({"type": "call.reject", "callId": "call_off2"}); assert recv_until(rws, "call.reject")["status"] == "rejected"
+    layer("acct:professional", True); layer("plan:pro_c", False)
+    with SessionLocal() as db:
+        db.add(M.Subscription(user_id="usr_riya", plan_id="pro_c", status="active", renews_at=M.now_ms() + 86_400_000, order_id="t_calls")); db.commit(); forget_plan("usr_riya")
+    assert not ok()
+    assert client.put("/admin/config/acct:other", headers=admin, json={"features": {"calls": False}}).status_code == 400

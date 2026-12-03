@@ -153,6 +153,26 @@ def current_sub(db: Session, uid: str) -> M.Subscription | None:
     return db.scalar(select(M.Subscription).where(M.Subscription.user_id == uid, M.Subscription.status.in_(("active", "past_due")))
                      .order_by(M.Subscription.at.desc()))
 
+def held(db: Session, uid: str, wait: bool = False) -> M.Subscription | None:
+    """The person's subscription, its row held and read again under the lock: what is written to it must never come from an old read (a payment may renew it meanwhile).
+    Order < subscription; nothing here waits for another lock while holding it. wait=False: somebody else has it, None."""
+    s = current_sub(db, uid)
+    if not s: return None
+    s = db.scalar(select(M.Subscription).where(M.Subscription.id == s.id).with_for_update(skip_locked=not wait).execution_options(populate_existing=True))
+    if s and (lc := db.get(SubLifecycle, s.id)): db.refresh(lc)
+    return s if s and s.status in ("active", "past_due") else None
+
+def due(db: Session, s: M.Subscription) -> bool:
+    """Would advance() write something now? Asked first, so a plain read (has_feature inside other work) holds no row."""
+    now = M.now_ms(); lc = life(db, s)
+    if s.status == "past_due": return bool(lc.grace_until and now >= lc.grace_until)
+    return now >= s.renews_at or (not lc.cancel_at_period_end and not lc.notified_at and now >= s.renews_at - sub_settings(db)["renewalNoticeDays"] * DAY)
+
+def settle_time(db: Session, uid: str) -> None:
+    """Time-based transitions on a read; held by somebody else right now: their turn, the next read does it."""
+    s = current_sub(db, uid)
+    if s and due(db, s) and (s := held(db, uid)): advance(db, s)
+
 def entitled(s: M.Subscription | None) -> bool:
     return bool(s) and s.status in ("active", "past_due")  # past_due keeps access during grace
 
@@ -166,10 +186,27 @@ def sub_json(db: Session, s: M.Subscription | None) -> dict | None:
 
 
 # ---------------- subscriber ----------------
+def renewal(db: Session, s: M.Subscription, u: M.User) -> dict | None:
+    """What the next period costs THIS person, and from when it can be paid: shown before anything is opened. A link that is open already keeps the price it was made with. None: can't be renewed."""
+    from .routes_money import country_of, inr, price_for
+    lc = life(db, s); cur = db.get(M.Plan, s.plan_id); p = db.get(M.Plan, lc.pending_plan_id or s.plan_id)
+    if lc.cancel_at_period_end or (cur and cur.period == "once" and not lc.pending_plan_id) or not p or not p.active: return None
+    o = db.get(M.Order, lc.renewal_order_id) if lc.renewal_order_id else None; open_ = bool(o and o.status == "created" and o.pay_url)
+    if open_: pr = {"amount": o.amount, "currency": o.currency}
+    else:
+        from .plan_extras import area_price   # the same price renew() charges (R54 area / offer)
+        try: pr = area_price(db, u, p.id, price_for(db, p.prices or {}, country_of(u)), renewal=(p.id == s.plan_id))
+        except HTTPException: return None
+    if not pr: return None
+    opens = None if s.status == "past_due" else s.renews_at - sub_settings(db)["renewalNoticeDays"] * DAY
+    return {"planName": p.name, "period": p.period, "amount": pr["amount"], "currency": pr["currency"], "display": inr(pr["amount"], pr["currency"])["display"], "opensAt": opens}
+
 @router.get("/me/subscription")
 def my_subscription(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    for s in db.scalars(select(M.Subscription).where(M.Subscription.user_id == u.id, M.Subscription.status.in_(("active", "past_due")))): advance(db, s)
-    s = current_sub(db, u.id); out = sub_json(db, s); db.commit()
+    settle_time(db, u.id)
+    s = current_sub(db, u.id); out = sub_json(db, s)
+    if out: out["renewal"] = renewal(db, s, u)
+    db.commit()
     return {"subscription": out, "history": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in db.scalars(
         select(SubEvent).where(SubEvent.sub_id == s.id).order_by(SubEvent.at.desc()).limit(30))] if s else []}
 
@@ -188,8 +225,7 @@ def my_history(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 
 @router.get("/me/entitlements")
 def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = current_sub(db, u.id)
-    if s: advance(db, s); db.commit()
+    settle_time(db, u.id); db.commit()
     s = current_sub(db, u.id)
     if not s:  # #175 team seats: someone else's plan may cover this account
         from .plan_extras import seat_sub
@@ -201,7 +237,7 @@ def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get
             "features": plan_features(db, p.id) if p and entitled(s) else []}
 
 def _mine(db: Session, u: M.User) -> M.Subscription:
-    s = current_sub(db, u.id)
+    s = held(db, u.id, wait=True)
     if not s: raise HTTPException(404, "No active subscription")
     return advance(db, s)
 
@@ -234,7 +270,9 @@ def change_plan(b: ChangeIn, u: M.User = Depends(current_user), db: Session = De
     life(db, s).pending_plan_id = p.id; event(db, s, "plan_change", f"{s.plan_id} -> {p.id} at renewal", u.handle); db.commit()
     return sub_json(db, s)
 
-class RenewIn(BaseModel): provider: Literal["razorpay", "cashfree"] | None = None
+class RenewIn(BaseModel):
+    provider: Literal["razorpay", "cashfree"] | None = None
+    amount: int | None = Field(default=None, ge=0)   # what the person was shown and said yes to (older apps send none)
 
 @router.post("/me/subscription/renew")
 def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -247,7 +285,10 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if s.status == "active" and M.now_ms() < s.renews_at - cfg["renewalNoticeDays"] * DAY: raise HTTPException(409, f"Renewal opens {fmt(s.renews_at - cfg['renewalNoticeDays'] * DAY)}")
     if lc.cancel_at_period_end: raise HTTPException(409, "Resume the subscription first")
     from .first_release import payments_closed; payments_closed()   # also before the page of an earlier renewal is given out again
+    def agreed(amount: int):
+        if b.amount is not None and b.amount != amount: raise HTTPException(409, "The price has changed since you saw it. Nothing was ordered. Look at the new price and confirm it")
     if lc.renewal_order_id and (o := db.get(M.Order, lc.renewal_order_id)) and o.status == "created" and o.pay_url:
+        agreed(o.amount)
         return {"orderId": o.id, "payUrl": o.pay_url, "status": o.status, "reused": True}
     if lc.renewal_order_id and o and o.status in ("creating", "unknown"):
         from .routes_money import UNSURE
@@ -257,6 +298,7 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr, renewal=(p.id == s.plan_id))   # R54: someone who has THIS plan keeps it (base price) even if their area isn't offered now
+    agreed(pr["amount"])
     def link(o):  # same transaction as the order, so a lost gateway answer can't detach the renewal
         life(db, s).renewal_order_id = o.id; event(db, s, "renewal_link", o.id, u.handle)
     out = create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider,
@@ -342,13 +384,11 @@ def plan_features(db: Session, plan_id: str) -> list[str]:
 
 def has_feature(db: Session, u: M.User | None, key: str) -> bool:
     if not u or key not in FEATURE_KEYS: return False
-    s = current_sub(db, u.id)
-    if s: advance(db, s)
+    settle_time(db, u.id); s = current_sub(db, u.id)
     return bool(s) and entitled(s) and key in plan_features(db, s.plan_id)
 
 @router.get("/me/features")
 def my_features(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = current_sub(db, u.id)
-    if s: advance(db, s); db.commit()
+    settle_time(db, u.id); db.commit(); s = current_sub(db, u.id)
     keys = plan_features(db, s.plan_id) if s and entitled(s) else []
     return {"features": {k: k in keys for k in FEATURE_KEYS}}

@@ -80,9 +80,12 @@ BASE = {
 BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (owner, 30 Nov); each person can also hide it (settings.showSettingsSearch)
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
+BASE["features"].setdefault("editHistory", False)  # P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
+BASE["features"].setdefault("forwardLabel", False)  # P02: "Forwarded" on a passed-on Hush message (a count, never from whom)
 BASE["features"].setdefault("silentMessages", False)  # audit-A H8: silent send (no notice, no push), per section
 BASE["features"].setdefault("languagePacks", False)  # R100: other languages only after a native-speaker review (admin turns it on)
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
+BASE["features"]["groupMediaLinks"] = False  # R23 (c): group files open only for current members, by a 5-minute member link (vibeloop2); OFF until proven on devices
 BASE["features"]["tabEditor"] = False  # audit 5C: people reorder / hide optional Glow tabs (vibeloop4); OFF until the admin turns it on
 BASE["features"].setdefault("membersPosts", False)  # R105: members-only posts (with Earn memberships and the creator's own tiers)
 BASE["features"]["languagePacks"] = False  # R100 (owner, 2 Dec): English only until a native reviewer signs off each language; ON = the 18 packs apply
@@ -165,6 +168,41 @@ THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
 from . import designs as _DES  # Stage / Aura, admin on/off
 BASE["designs"] = dict(_DES.DEFAULT)
+from . import safety_rules as _SAF  # R132: locked safety rules (stricter only)
+BASE["contentRules"] = {k: (v if not isinstance(v, dict) else {c: dict(a) for c, a in v.items()}) for k, v in _SAF.DEFAULT.items()}
+from . import entitlements as _ENT  # R135 §4-6: free/emergency-off keys, watermark policy, paid HD exports
+BASE["entitlements"] = dict(_ENT.DEFAULT); BASE["watermark"] = dict(_ENT.WATERMARK); BASE["exports"] = dict(_ENT.EXPORTS)
+from . import studio_jobs as _STJ  # R132 Studio tools: per-tool admin switches and limits
+BASE["studioTools"] = {k: dict(v) for k, v in _STJ.DEFAULT.items()}
+from . import remarks as _REM  # R114 Remarks: admin notes per screen / feature (features.remarks OFF)
+BASE["remarks"] = {k: dict(v) for k, v in _REM.DEFAULT.items()}
+BASE["features"]["location_consent"] = False  # R144: place at sign-in / switch for ads, opt-in (ad_location.py)
+BASE["features"]["location_precise"] = False  # R144: keep a precise point when the person chose precise
+BASE["features"]["short_id"] = False  # R138 A: 5-character public IDs (short_id.py)
+BASE["features"]["short_id_search"] = False  # R138 A: search by ID
+BASE["features"]["emergency_info"] = False  # R138 B: emergency info + break-glass (emergency.py)
+BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (access.py), OFF = today
+BASE["features"]["wallet"] = False  # R136: wallet credits, not cash (wallet.py), OFF
+BASE["wallet"] = {"eligible": []}  # R136: categories credits may pay for (empty = none)
+BASE["features"]["teamSpaces"] = False  # R132 screen 55: a group as a team space (only captains share media, downloads off)
+BASE["features"]["groupOwnerAccept"] = False  # audit B/16: a new group owner accepts, the old one re-confirms identity
+BASE["features"]["commentFilters"] = False  # audit C4: hold comments of non-followers and new accounts
+BASE["features"]["roomTemplates"] = False  # audit B/13: several group rooms from a template
+BASE["features"]["boostSeen"] = False  # owner decision 51: boosts are charged when seen; ON only once the app reports it
+BASE["features"]["soundClips"] = False  # Soundlab: crop a song, take the audio out of a video (sound_clip.py)
+BASE["features"]["studioJobs"] = False  # R132 Studio job queue: exports up to 4K, converters, cutters, import (studio_jobs.py); engines are downloads (owner yes)
+BASE["features"].setdefault("adworks.studioCreatives", False)  # R132: Studio-made creatives in the Ads Manager library (vibeloop3 web)
+BASE["features"]["safetyRules"] = False  # R132 safety rules, alerts, actions (safety_rules.py); OFF until a detector and the staff screens exist
+BASE["features"]["sealedGroups"] = False  # R23: Sealed (Megolm) in GROUP chats, on top of features.sealed; OFF until the legal r.4(2) sign-off and the app half are proven
+BASE["features"]["messageInfo"] = False  # R114 port: message info (who got / read my message), OFF until an admin turns it on
+BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
+# R112 (owner, 4 Dec: "switch on what's ready"; list from vibeloop1): ON in the code defaults; staff can still turn each one OFF.
+# Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21).
+R112_ON = ("tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
+           "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn", "gameRewards", "rewardBadge", "rewardSkin")
+R112_MOTION_ON = json.load(open(__import__("os").path.join(__import__("os").path.dirname(__file__), "data", "r112_motion_on.json")))   # vibeloop3's 199 proven web places
+BASE["motion"] = copy.deepcopy(BASE["motion"]); BASE["motion"]["places"].update(dict.fromkeys(R112_MOTION_ON, True))   # the other places keep their catalogue default
+BASE["designs"].update(dict.fromkeys(_DES.NAMES, True))   # R112: every look can be picked; default stays "current" and userChoice True, so nobody's look changes
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
 THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}}
 COLOR_KEYS = {"social": ["primary", "secondary", "tertiary", "accent", "bg", "surface", "ink"], "chat": ["primary", "secondary", "accent", "bg", "surface", "ink"]}
@@ -264,20 +302,21 @@ DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFo
 ALL_LANGS = ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"]   # every code an admin may turn on (R100)
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
 LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3}"
-                      r"|role:[a-z_]{2,30}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|plan:[a-z0-9_-]{1,40}|mode:(hush|glow)|user:[A-Za-z0-9_]{2,40})$")
+                      r"|role:[a-z_]{2,30}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|plan:[a-z0-9_-]{1,40}|acct:(general|professional|organisation)|mode:(hush|glow)|user:[A-Za-z0-9_]{2,40})$")
 # R67 scopes, most general first; a later layer wins: base → country → zone → slab → role → city → device → appver (every one at or below
 # the app's version, lowest first) → plan (the person's active subscription plan, R96) → mode (hush | glow: the surface asking, R96) → lang.
+# acct (between plan and mode, R132 screen 54): the person's account type, kept by the server (routes_account_mode).
 # A user layer is applied last, per person, and can only turn things OFF (master OFF wins). Nobody without a plan/mode value sees any change.
 # mode comes from the client (vibeloop5 LOW-2): put only comfort limits in a mode: layer, never a security or abuse ceiling. Uploads are
 # held to the section a file is really used in anyway (transfer_limits.upload_cap / fits_section).
-SCOPED = ("role:", "city:", "device:", "appver:", "plan:", "mode:")
+SCOPED = ("role:", "city:", "device:", "appver:", "plan:", "acct:", "mode:")
 APPVER_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){0,2}$")
 USER_NS = "config_user"   # a person's layer: its own namespace, read by key; saving one never bumps the global version or flushes caches
 
 
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
-TOP_KEYS = {"designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 
 def deep_merge(a, b):
@@ -343,19 +382,19 @@ def active_campaign(camps: list, zone: str, now: int | None = None) -> dict | No
     return next((c for c in camps or [] if c.get("enabled", True) and c["startAt"] <= now < c["endAt"] and (not c.get("zones") or zone in c["zones"])), None)
 
 def scope_keys(ls: dict, country: str, zone: str, slab: str, lang: str, role: str = "", city: str = "", device: str = "", appver: str = "",
-               plan: str = "", mode: str = "") -> list[str]:
+               plan: str = "", mode: str = "", acct: str = "") -> list[str]:
     """The layer keys that apply, in order (R67)."""
     from .feature_registry import version_lt
     vers = sorted((k for k in ls if k.startswith("appver:") and appver and not version_lt(appver, k[7:])),
                   key=lambda k: [int(x) for x in k[7:].split(".")])
     return [k for k in (f"country:{country}", f"zone:{zone}", f"slab:{slab}", f"role:{role}" if role else "", f"city:{city}" if city else "",
-                        f"device:{device}" if device else "", *vers, f"plan:{plan}" if plan else "", f"mode:{mode}" if mode else "", f"lang:{lang}") if k]
+                        f"device:{device}" if device else "", *vers, f"plan:{plan}" if plan else "", f"acct:{acct}" if acct else "", f"mode:{mode}" if mode else "", f"lang:{lang}") if k]
 
 
 def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: int = 1, langs: dict | None = None, campaign: dict | None = None,
-                 role: str = "", city: str = "", device: str = "", appver: str = "", plan: str = "", mode: str = "") -> dict:
+                 role: str = "", city: str = "", device: str = "", appver: str = "", plan: str = "", mode: str = "", acct: str = "") -> dict:
     cfg = deep_merge(copy.deepcopy(BASE), copy.deepcopy(_expand(ls.get("base") or {})))  # never mutate the shared BASE
-    for key in scope_keys(ls, country, zone, slab, lang, role, city, device, appver, plan, mode):
+    for key in scope_keys(ls, country, zone, slab, lang, role, city, device, appver, plan, mode, acct):
         if key in ls and not (key.startswith("lang:") and "theme" in ls[key]): cfg = deep_merge(cfg, _expand(ls[key]))
     if campaign:  # a live festival theme sits on top of the layers until its end time, then the normal theme returns
         cfg["theme"] = deep_merge(cfg["theme"], expand_theme_layer(campaign["theme"])); cfg["themeCampaign"] = {"key": campaign["key"], "name": campaign.get("name"), "endAt": campaign["endAt"]}
@@ -454,8 +493,12 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     appver = cver if cver and any(k.startswith("appver:") for k in ls) else ""
     plan = plan_of(db, user) if user and any(k.startswith("plan:") for k in ls) else ""          # only when an admin made a plan layer: no cost otherwise
     mode = c.get("mode") if c.get("mode") in ("hush", "glow") and any(k.startswith("mode:") for k in ls) else ""
-    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}", ttl,
-                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode))
+    acct = ""
+    if user and any(k.startswith("acct:") for k in ls):
+        from .routes_account_mode import account_mode
+        acct = account_mode(db, user)
+    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}", ttl,
+                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct))
     if user and (ul := user_layer(db, user.id)): cfg = user_overlay(cfg, ul)
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
@@ -468,7 +511,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client)
     cfg = overlay({**cfg, "features": feats})
-    return nav_tabs({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"])})
+    return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"])}))
 
 PLAN_TTL = 60   # seconds a person's plan is cached (a new or ended subscription shows within a minute; forget_plan() clears it at once)
 
@@ -514,7 +557,7 @@ _sa_event.listen(_SASession, "after_rollback", lambda db: db.info.pop("vl_plan_f
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
-    if not LAYER_RE.match(key): return "Layer key must be base | country:XX | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | plan:id | mode:hush|glow | user:id"
+    if not LAYER_RE.match(key): return "Layer key must be base | country:XX | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | plan:id | acct:general|professional|organisation | mode:hush|glow | user:id"
     if not isinstance(override, dict): return "Layer must be a JSON object"
     if key.startswith("user:") and set(override) - {"features", "modules", "screens"}: return "A person's layer may only turn features, modules or screens off"
     if not isinstance(override, dict): return "Layer must be a JSON object"
@@ -537,6 +580,13 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         from .motion_cfg import validate as _mv
         if (err := _mv(override["motion"])): return err
     if err := _DES.validate(override.get("designs")): return err
+    if err := _REM.validate(key, override, BASE["screens"], BASE["features"]): return err
+    if err := _SAF.validate(override): return err
+    if err := _STJ.validate(override): return err
+    if err := _ENT.validate(override): return err
+    wv = override.get("wallet")
+    if wv is not None and (not isinstance(wv, dict) or set(wv) - {"eligible"} or not isinstance(wv.get("eligible", []), list) or any(not isinstance(x, str) or len(x) > 40 for x in wv.get("eligible", []))):
+        return "wallet has eligible (a list of price-book categories)"
     if err := validate_menus(override.get("menus")): return err
     if err := _sections.validate(override.get("sections")): return err
     if err := _UA.validate(override): return err
@@ -658,3 +708,5 @@ def user_overlay(cfg: dict, ul: dict) -> dict:
                 if v is False and k in cur: cur[k] = False
             out[part] = cur
     return out      # no limits: for some a lower value is looser (cooldowns, minimum ages), so a person's layer never touches them
+
+BASE["features"].update(dict.fromkeys(R112_ON, True))   # R112, last so no earlier default line puts them back OFF

@@ -18,6 +18,9 @@ x-api-env: &api-env
   AI_HASH_KEY: ${AI_HASH_KEY:?set AI_HASH_KEY}   # >=32 chars, distinct from every other secret; prod refuses to start otherwise
   TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
   PII_INDEX_KEY: ${PII_INDEX_KEY:?set PII_INDEX_KEY}   # R113 email/phone blind index: >=32 chars, distinct, set once, never rotated
+  MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:?set MEDIA_LINK_KEY}   # >=32 chars, distinct from every other secret; signs media links
+  HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:?set HMAC_ROOT_KEY}   # >=32 chars, distinct; root of per-purpose HMAC subkeys (HKDF)
+  HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}   # unix seconds; on the first deploy with HMAC_ROOT_KEY set to deploy time + 7 days (max 31 days ahead). A past value is harmless (warning only)
   CORS_ORIGINS: https://${ADMIN_HOST}
   PUBLIC_API_URL: https://${API_HOST}
   SITE_URL: https://${WEB_HOST}

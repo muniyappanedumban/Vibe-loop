@@ -52,9 +52,18 @@ def end_between(db: Session, a: str, b: str) -> int:
     for (cid,) in rows: publish([a, b], {"type": "call.end", "callId": cid, "status": "ended"})   # no "by": the app shows an ordinary hang-up
     return len(rows)
 
+ENDS = {"call.end", "call.reject", "call.group.leave"}      # never switched off: a call that is on can always be hung up
+
+def may_start(db: Session, u: M.User, msg: dict, *flags: str) -> bool:
+    """R132 screen 54: the admin switches calls per app, account type and plan with ordinary config layers (mode:, acct:, plan:). The app
+    says where the call starts (frame "app": hush | glow; older apps only call from Hush). That is a product choice, not a safety rule."""
+    from .config_resolver import resolve
+    f = resolve(db, u, client={"mode": "glow" if msg.get("app") == "glow" else "hush"})["features"]
+    return all(f.get(k) is True for k in flags)
+
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, publish, err, hub
-    if not feature(db, u, "calls"): return err("disabled", "Not enabled", t)
+    if t not in ENDS and not (may_start(db, u, msg, "calls") if t == "call.invite" else feature(db, u, "calls")): return err("disabled", "Not enabled", t)
     if t.startswith("call.group."):
         from . import group_calls
         return group_calls.handle(db, u, t, msg)   # mesh group calls in Hush groups (features.groupCalls)
@@ -63,7 +72,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
         from .user_app import setting as ua_setting
         if media not in ua_setting(db, "defaults.hush.callTypes", u): return err("disabled", f"{media.capitalize()} calls are turned off", t)
-        if not to or not can_call(db, u, to): return err("call_not_allowed", "You can't call this person", t)
+        if not to or not can_call(db, u, to) or not feature(db, to, "calls"): return err("call_not_allowed", "You can't call this person", t)   # nor is anybody rung who couldn't answer
         cid = str(msg.get("callId") or M.nid("call"))
         if not CALL_ID.match(cid) or db.get(M.Call, cid): return err("bad_request", "callId invalid or in use", t)
         sdp = msg.get("sdp")

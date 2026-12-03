@@ -3,6 +3,7 @@ was committed must put nothing of it back. Every writer asks private_account.fre
 import ast
 import pathlib
 import pytest
+from app import ai_stop as A_stop
 from app import main, models as M, private_account as PA, push, focus_modes as FM, notif_rules as NR, privacy_rules as PR, routes_duet as D, routes_hush_settings as HS, routes_onboarding as N, routes_ranking as RR, routes_signals as SG, routes_trust as T, safe_search as SS, storage_tools as ST
 
 U, STAFF = "sl_u", "usr_admin"
@@ -15,6 +16,7 @@ R = {   # route → (call, the keys it may change)
     "push": (lambda u, db: push.put_push_prefs(push.PushPrefs(social=False), u, db), {"push"}), "duets": (lambda u, db: D.account_setting(D.AllowIn(allow=True), u, db), {"allowDuets"}), "preset": (lambda u, db: N.privacy_preset(N.PresetIn(preset="open"), u, db), {"hush"}),
     "personalization": (lambda u, db: RR.put_personalization(RR.PersonalizationIn(crossModule=True), u, db), {"personalization"}), "reset": (lambda u, db: RR.reset_recommendations(u, db), {"personalization"}), "recent": (lambda u, db: SG.clear_recently_viewed(u, db), {"recallClearedAt"}),
     "safe search": (lambda u, db: SS.put_mine(SS.MineIn(on=False), u, db), {"safeSearch"}), "rules": (lambda u, db: NR.put_rules({"priority": []}, u, db), {"notifRules"}), "exceptions": (lambda u, db: PR.put_exceptions({"hideLastSeenFrom": []}, u, db), {"privacyRules"}),
+    "ai": (lambda u, db: A_stop.put_own(A_stop.OwnIn(on=False), u, db), {"aiEnabled"}),
     "storage": (lambda u, db: ST.put_prefs({"warnBytes": None}, u, db), {"storageTools"}), "nominee": (lambda u, db: T.set_nominee(T.NomineeIn(name="Amma", relationship="mother", contact="a@b.co"), u, db), {"nominee"}), "no nominee": (lambda u, db: T.clear_nominee(u, db), {"nominee"}),
     "focus on": (lambda u, db: FM.activate({"mode": "work", "minutes": 5}, u, db), {"focus"}), "focus mode": (lambda u, db: FM.put_mode("work", {"mute": {"glow": True}}, u, db), {"focus"}), "focus reset": (lambda u, db: FM.reset_mode("work", u, db), {"focus"}),
     "flag": (lambda u, db: (T.flag(db, u, "bulk_same_text", "x"), db.commit()), {"restrictedUntil"}),

@@ -69,6 +69,7 @@ def _start(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User):
     now, days = M.now_ms(), max(1, int(ua(db, "privacy.deletionGraceDays") or 0))   # never at once: the person didn't confirm it in the app
     u.settings = {**s, "deleteRequestedAt": now, "deleteAt": now + days * 86_400_000}; r.status = "scheduled"
     from .v2common import forget_pending_deletion; forget_pending_deletion(db)   # hidden from now on
+    from .routes_orbit import end_for; end_for(db, u.id)
     k = db.get(M.KV, (NS_START, r.id)); k.value = {"started": now, "by": b.id, "and": a.id}
     for x in db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(OPEN), M.PrivacyRequest.id != r.id)): x.status = "merged"
     from .erasure_hold import held      # ERASURE_HOLD: no date is promised while erasing waits for a review

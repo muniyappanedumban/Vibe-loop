@@ -50,7 +50,7 @@ def _retry_push(p: dict) -> bool:
     from .safe_arrival import came_through, still_true
     with SessionLocal() as db:
         if not still_true(db, p["uid"], p.get("data") or {}): return "over" if isinstance(p.get("data"), dict) and p["data"].get("route") == "SilentCheck" else True   # nothing to say any more; a call for help that wasn't sent never counts as taken
-    ok = push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), force=p.get("force") is True)   # rows stored before have no "force": not forced, as they were
+    ok = push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), force=p.get("force") is True, **({"only": p.get("tokenKey"), "row": p.get("row")} if p["kind"] == "campaign" else {}))   # rows stored before have no "force": not forced, as they were
     if ok:
         with SessionLocal() as db: came_through(db, p["uid"], p.get("data") or {})
     return ok

@@ -83,6 +83,7 @@ import { CanvasText } from '../components/CanvasText';
 import { Carousel } from './PostMedia';
 import { glowUnread } from '../lib/counts';
 import { OurApps, OurAppsTopButton } from '../components/OurApps';
+import { MindfulPause } from '../components/MindfulPause';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -414,6 +415,7 @@ export function Home({ navigation }: any) {
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
     <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} background={<HomeBg />} onRefresh={online() ? () => fetchTab(null) : undefined}>
+      <MindfulPause />
       <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow, narrow && { gap: 3, paddingHorizontal: 5 }]}>

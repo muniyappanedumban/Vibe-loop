@@ -407,6 +407,7 @@ def the_live_position_ends(S):
                 db.add(OrbitShare(id="os_" + o, owner_id=o, viewer_id=ME, precision="approx", started_at=1, expires_at=2**45)); db.add(OrbitPosition(owner_id=o, lat=1.0, lng=2.0))
                 for a, b in ((o, ME), (ME, o)):
                     if not db.get(M.Friend, (a, b)): db.add(M.Friend(user_id=a, friend_id=b))
+            for x in (U, OK, ME): get(db, x).profile = {"birthDate": "1990-01-01"}      # live positions are for known adults
             db.commit()
     state = lambda o: q(S, lambda db: (db.get(OrbitShare, "os_" + o).ended_at is not None, db.get(OrbitPosition, o) is None))
     with_me = lambda: q(S, lambda db: {x["owner"]["id"] for x in RO.status(get(db, ME), db)["withMe"]})
@@ -414,7 +415,7 @@ def the_live_position_ends(S):
     try:
         shares(); assert with_me() == {U, OK}
         with S() as db: get(db, U).settings = {"deleteAt": 2**45, "deleteRequestedAt": 1}; db.commit()
-        assert with_me() == {OK} and state(U) == (False, False)      # the reader asks, the hook holds no share row
+        assert with_me() == {OK} and state(U) == (True, True)      # ended at the next read already (939ff7204), not only at the hourly run
         with S() as db: assert refused(lambda: RO.update_location(RO.LocIn(lat=1, lng=1), get(db, U), db)) == 403
         with S() as db: LV.repair(db)
         assert state(U) == (True, True) and state(OK) == (False, False)      # hourly: for good

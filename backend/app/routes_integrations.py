@@ -165,6 +165,9 @@ def test_scanner(cfg: dict) -> dict:
 @router.post("/admin/integrations/{name}/test")
 def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if name not in SPEC: raise HTTPException(404, "Unknown integration")
+    if name == "ai":
+        from .ai_stop import refuse
+        refuse(db)      # R114 ai_stop port: the emergency stop also stops the admin's key test (an outside AI call), configured or not
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts

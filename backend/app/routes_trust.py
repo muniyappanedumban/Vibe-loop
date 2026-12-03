@@ -76,6 +76,7 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     from .erasure_hold import held
     if grace or held(): sec_event(db, u, "deletion_scheduled", f"in {grace} days" if grace else "waits: erasing is on hold", req)
+    from .routes_orbit import end_for; end_for(db, u.id)
     audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
     from . import leaving as LV
     db.flush()
@@ -208,8 +209,11 @@ def purge_user(db: Session, u: M.User, by: str):
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
 
     names = []
+    from .child_safety import media_on_hold
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
-        names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+        mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+        if media_on_hold(db, mf.id): mf.scan_note = "child-safety evidence hold"; continue   # kept for the authority (vlq #355)
+        names.append(media_name(mf))
     from . import storage
     storage.erase(names, db)   # local files, and in s3 mode the objects; an S3 delete that fails is queued and retried
     left += erase_extra.files_left(db, uid)
@@ -271,6 +275,8 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             from .routes_chat import purge_moods
             m = purge_moods(db)
             if m: log.info("purged %d expired Moods", m)
+            from . import routes_orbit   # location shares that have to end although nobody calls
+            if (o := routes_orbit.sweep(db)): log.info("ended %d location shares", o)
         except Exception: log.exception("purge loop failed"); db.rollback()
         try: from .trust import sweep_all; sweep_all(db)      # R123: ID pictures, unused uploads, old consents, ended seals. On its own: never skipped because something above failed
         except Exception: log.exception("the Trust & Seals clean-up failed"); db.rollback()
@@ -546,7 +552,7 @@ def admin_spam_act(fid: int, b: SpamActIn, a: M.User = Depends(STAFF), db: Sessi
     if b.action == "clear": f.status = "cleared"; s.pop("restrictedUntil", None)
     elif b.action == "unrestrict": s.pop("restrictedUntil", None); f.status = "cleared"
     elif b.action == "restrict": s["restrictedUntil"] = M.now_ms() + 7 * DAY; f.status = "actioned"
-    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, u.id)
+    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, u.id); from .routes_orbit import end_for; end_for(db, u.id)
     u.settings = s; audit(db, a.handle, f"spam.{b.action}", f"{u.handle} flag={fid}"); db.commit()
     return {"ok": True, "status": f.status}
 
@@ -788,7 +794,8 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
         res = msg91.send_email_otp(cfg, to=b.email.lower(), name=b.name, code=code)
         if not res["ok"]: log.warning("guardian code delivery failed: %s", res["message"])
     out = {**gc_json(db, u), "expiresIn": GC_CODE_TTL // 1000}
-    if DEMO_OTP: out["demoCode"] = code
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
 class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")

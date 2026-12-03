@@ -1,0 +1,39 @@
+"""R112 (owner, 4 Dec: "switch on what's ready"): exactly this set is ON in the code defaults, staff can still switch each OFF,
+the designs can be picked but nobody's look changes, and the money / legal / consent / data-out keys stay OFF."""
+from app import config_resolver as CR, designs as DES
+from app.main import app  # noqa: F401  (every module's defaults loaded)
+from app.user_app import SETTINGS
+
+ON = {"tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
+      "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn", "gameRewards", "rewardBadge", "rewardSkin"}
+STAY_OFF = {"chatExport", "scheduledLive", "rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport",
+            "proPassport", "membersPosts", "competitions", "adsManager"}
+
+
+def test_r112_on_set_is_pinned():
+    f = CR.BASE["features"]
+    assert set(CR.R112_ON) == ON
+    assert all(f.get(k) is True for k in ON), [k for k in ON if f.get(k) is not True]
+    assert all(f.get(k) is not True for k in STAY_OFF), [k for k in STAY_OFF if f.get(k) is True]
+    import json, os
+    from app import motion_cfg as MC
+    want = set(json.load(open(os.path.join(os.path.dirname(MC.__file__), "data", "r112_motion_on.json"))))
+    assert len(want) == 199 and want <= set(MC.KEYS)
+    assert {k for k, v in CR.BASE["motion"]["places"].items() if v} == want | {k for k, v in MC.DEFAULT["places"].items() if v}
+    assert not (want & {k for k, v in MC.DEFAULT["places"].items() if v})   # the catalogue itself is unchanged
+    d = CR.BASE["designs"]
+    assert all(d[n] is True for n in DES.NAMES) and d["default"] == "current" and d["userChoice"] is True
+    r78 = {s["path"]: s["default"] for s in SETTINGS if ".r78." in s["path"]}
+    for m in ("hush", "glow"):
+        for k in ("gameRewards", "rewardBadge", "rewardSkin"): assert r78[f"defaults.{m}.r78.{k}"] is True
+        for k in ("rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport", "proPassport", "competitions"):
+            assert r78[f"defaults.{m}.r78.{k}"] is False
+
+
+def test_r112_staff_can_still_switch_off(client, admin, riya):
+    r = client.put("/admin/config/base", headers=admin, json={"features": {"tabEditor": False}})
+    assert r.status_code in (200, 202), r.text
+    from app.db import SessionLocal
+    from app import models as M
+    from app.realtime import feature
+    with SessionLocal() as db: assert feature(db, db.get(M.User, "usr_riya"), "tabEditor") is False

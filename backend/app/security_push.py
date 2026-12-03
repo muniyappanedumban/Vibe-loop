@@ -18,6 +18,8 @@ EVENTS = {  # SecurityEvent.kind -> (title, body)
     "refresh_token_reuse": ("We signed out a device to protect you", NOT_YOU), "deletion_scheduled": ("Your account is scheduled to be deleted", "Sign in to cancel. " + NOT_YOU),
     "data_exported": ("A copy of your data was downloaded", NOT_YOU), "account_recovered": ("Your account was recovered", NOT_YOU),
     "suspicious_sign_in": ("Someone signed in after several wrong passwords", NOT_YOU),
+    "device_trusted": ("A device is now trusted", "If this wasn't you, sign out your other devices in Settings → Security."),   # R114 trusted devices: a stolen sign-in marking itself trusted is told
+    "device_untrusted": ("A device is no longer trusted", "If this wasn't you, sign out your other devices in Settings → Security."),
     "sessions_revoked_by_staff": ("VibeLoop signed you out everywhere", "Sign in again. If you need help, contact support."),
 }
 

@@ -12,6 +12,7 @@ def _ask(db: Session, path: str):
 
 def apply_defaults(db: Session, u: M.User) -> None:
     """After apply_age: what protects a teen is never made wider here."""
+    from .short_id import on_new_account; on_new_account(db, u)      # R138 A: an ID from the start while features.short_id is ON
     p, hush = dict(u.profile or {}), {}
     if _ask(db, "defaults.glow.privateProfile") is True: p["social_private"] = True
     who = _ask(db, "defaults.hush.whoCanMessage")

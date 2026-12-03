@@ -101,6 +101,12 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
+def meta_json(db: Session, m: M.ChatMsg, me: M.User) -> dict:
+    """"Forwarded" and "edited n times" (P02/P18): no such fields while their switches are OFF."""
+    from .realtime import feature
+    x = m.meta or {}; n = x.get("fwd") or 0
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if feature(db, me, "forwardLabel") else {}), **({"editCount": len(x.get("hist") or [])} if feature(db, me, "editHistory") else {})}
+
 def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None) -> dict:
     rep = None
     if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)):
@@ -119,7 +125,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
     opened = (len(m.opened_by or []) > 0) if mine else (seen >= limit or bool(until and M.now_ms() > until))
     text = "" if m.deleted or (m.kind == "viewonce" and not mine) else m.text
     from .routes_media import signed_attachment, own_snap_link
-    att = None if m.deleted else signed_attachment(m.attachment)
+    att = None if m.deleted else signed_attachment(m.attachment, db=db, viewer=me.id, conv=db.get(M.Conv, m.conv_id))   # R23 (c): a member link in a group
     if m.kind == "snap" and att and mine and (own := own_snap_link((m.attachment or {}).get("url", ""))): att = {**att, "url": own}   # the sender keeps seeing it, without a sign-in header
     if m.kind == "snap" and att and not mine:  # receivers open snaps via POST /messages/{id}/open (60 s link, once)
         att = {"kind": att.get("kind"), "mime": att.get("mime"), "locked": True, "url": None}
@@ -131,7 +137,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
-            "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
+            "pinned": m.pinned, "edited": m.edited, **meta_json(db, m, me), "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
             "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "silent": isinstance(m.ref, dict) and m.ref.get("silent") is True, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
@@ -290,7 +296,7 @@ def del_list(lid: str, u: M.User = Depends(current_user), db: Session = Depends(
 class ConvPatch(BaseModel):
     folder: str | None = Field(default=None, max_length=24); muted: bool | None = None; pinned: bool | None = None
     muteForMin: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # curated #033: mute until now + N minutes (≤ 7 days)
-    locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
+    locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None; vault: bool | None = None
     wallpaper: str | None = Field(default=None, max_length=120)  # APPEAR-2: none | preset:<id> | color:#RRGGBB | personal:/media/… (only you see it)
 @router.post("/me/appearance/reset")
 def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -326,6 +332,9 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         if w == "none": d["wallpaper"] = None
     upd = {k: v for k, v in d.items() if k in ("folder", "theme", "wallpaper") or v is not None}
     if upd: set_state(c, u.id, **upd)
+    if upd.get("vault"):
+        from .vault_privacy import moved_in
+        moved_in(db, u.id, c.id)
     db.commit()
     if "locked" in upd:
         from .duress import relock; relock(db, u.id)     # open decoy sockets get the new hidden set
@@ -409,6 +418,7 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
+    if c.group and kw.get("attachment"): from .routes_groups import need_media; need_media(db, c, u, kw["attachment"])
     urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
     held = kw.get("send_at")   # chat_due.hold(): waits, nobody else sees it; the rules are asked again at its time
     base = held or M.now_ms(); exp = kw.pop("expires_at", None)
@@ -445,8 +455,12 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
-            for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
-                if not quiet and not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
+            hit = [t for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))) if not t.suspended]
+            # R114 port of e082dfaee: a block either way (and leaving / deactivated) stops the mention notice, as it stops a direct message; one query for all.
+            from .leaving import Away
+            away = Away(db, u).among({t.id for t in hit}) if hit else set()
+            for t in hit:
+                if t.id not in away and not quiet and not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
 class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
@@ -517,6 +531,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
     if b.sealed:
         if not feature(db, u, "sealed"): raise HTTPException(403, "Sealed encryption is turned off")
+        if c.group and not feature(db, u, "sealedGroups"): raise HTTPException(403, "Sealed encryption in groups is turned off")   # R23: groups have their own switch (waits on the r.4(2) legal sign-off)
         if b.enc or kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
         enc = {"v": 3, "megolm": b.sealed.model_dump(exclude_none=True)}; extra_kw["enc"] = enc   # works in 1:1 and group chats
     if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "sendAt must be in the future (max 30 days)")
@@ -634,6 +649,9 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
         from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.editWindowMin", u)) * 60_000: raise HTTPException(409, f"Edit window ({w} min) has passed")
+    from .realtime import feature
+    if feature(db, u, "editHistory") and m.text != b.text.strip():
+        m.meta = {**(m.meta or {}), "hist": [*((m.meta or {}).get("hist") or []), {"t": m.text, "at": M.now_ms()}][-5:]}
     m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 @router.delete("/messages/{mid}")
@@ -699,7 +717,18 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     else:
         n = add_message(db, c, u, m.kind, m.text, ref=m.ref, attachment=m.attachment)
         if m.attachment and (url := m.attachment.get("url", "")).startswith("/media/"): grant_media(db, url.split("/")[-1].split(".")[0], c.id)
+    from .realtime import feature
+    if feature(db, u, "forwardLabel"): n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}      # a count only, never whose it was or from which chat
     db.commit(); publish_msg(db, c, n); return msg_json(db, n, u)
+
+@router.get("/messages/{mid}/edits")
+def edit_history(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """P18: the earlier texts of a message, for whoever may read the message itself."""
+    from .realtime import feature
+    if not feature(db, u, "editHistory"): raise HTTPException(404, "Not found")
+    m, _ = get_msg(db, mid, u)
+    if m.deleted or m.enc: return {"versions": [], "current": ""}
+    return {"versions": [{"text": h["t"], "at": h["at"]} for h in (m.meta or {}).get("hist") or []], "current": m.text}
 
 class VoteIn(BaseModel): option: int = Field(ge=0, le=9)
 @router.post("/messages/{mid}/vote")
@@ -761,10 +790,15 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     m, c = get_msg(db, mid, u)
     if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only snaps and view-once messages")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
-    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Zap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
+    # Once per person per message (the call is client-reported and can be repeated), and never across a block.
+    import hashlib
+    from .search_v3 import _insert_ignore
+    first = _insert_ignore(db, "shot_notice", hashlib.sha256(f"{mid}:{u.id}".encode()).hexdigest(), {"at": M.now_ms()})
+    tell = first and not blocked_between(db, u.id, m.sender)
+    if tell: chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Zap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
     db.commit()
     from .realtime import publish
-    publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
+    if tell: publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
     return {"ok": True}
 
 @router.get("/search/messages")

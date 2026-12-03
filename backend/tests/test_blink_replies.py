@@ -7,7 +7,8 @@ from app import models as M
 
 def _blink(client, riya): return client.post("/sparks", headers=riya, json={"text": "blink for replies"}).json()
 
-def test_rich_reply_kinds(client, riya, admin):
+def test_rich_reply_kinds(client, riya, admin, monkeypatch):
+    import app.config_resolver as _CR; [monkeypatch.setitem(_CR.BASE["features"], _k, False) for _k in ("blinkRichReplies",)]   # R112 put these ON in BASE; this test checks the switch when OFF
     a1 = u(client, "u1"); s = _blink(client, riya); url = f"/sparks/{s['id']}/reply"
     img = upload_png(client, a1)
     assert client.post(url, headers=a1, json={"kind": "file", "attachment": {"url": img}}).status_code == 403   # switch OFF by default
