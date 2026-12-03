@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 
 /** A small flag beside what somebody else wrote: opens Speak Up about exactly that. `id` is "<key>:<id>" (backend report_items.py); a question of the Ask Box has its own type.
  *  With children (a row's button) it stands beside them. Nothing on one's own. */
-export function ReportFlag({ id, type = 'item', mine, children }: { id: string; type?: 'item' | 'ask'; mine?: boolean; children?: React.ReactNode }) {
+export function ReportFlag({ id, type = 'item', mine, children }: { id: string; type?: 'item' | 'ask' | 'service'; mine?: boolean; children?: React.ReactNode }) {
   const nav = useNavigation<any>();
   if (mine) return <>{children}</>;
   const flag = <Pressable accessibilityRole="button" accessibilityLabel={$t("app.components.ReportFlag.report", "Report")} hitSlop={14} onPress={() => nav.navigate('SpeakUp', { target: { type, id } })} style={{ padding: 4, alignSelf: 'center' }}>

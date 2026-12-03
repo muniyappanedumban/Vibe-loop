@@ -362,6 +362,9 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         if not force:
             from .realtime import feature
             from .v2common import prof
+            if by and kind in GLOW_WORDS and module in (None, "social"):      # somebody this person muted in Glow (the notice in the app stays; Hush has its own mutes)
+                from .content_prefs import active, muted_author
+                if muted_author(active(db, u), by, "notifications"): return no("off")
             if not feature(db, u, "push"): return no("push_off")
             if module == "social" and prof(u)["focus_social_muted"]: return no("focus")  # Focus Switch
             from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest

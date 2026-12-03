@@ -67,3 +67,21 @@ def test_a_nameless_question_stays_nameless_for_who_got_it(client, admin, say):
     assert say("u4", "ri_k", "ask") == 404 and say("u2", "ri_k", "ask") == 404
     r = say("u3", "ri_k", "ask"); assert "u2" not in r.text.replace(r.json()["id"], "") and target(client, admin, r)["userId"] == "u2"
     take_away(client, admin, r); assert get(B3.AskQuestion, "ri_k") is None
+
+
+def test_a_service_of_a_profile(client, admin, say):
+    with SessionLocal() as db: h = db.get(M.User, "u2").handle.lstrip("@")
+    put(M.KV(ns="pro_services", key="u2", value={"items": [{"id": "svc_1", "title": "Coaching", "description": "mean words", "active": True}, {"id": "svc_2", "title": "Other", "active": True}]}))
+    assert say("u2", f"{h}:svc_1", "service") == 404 and say("u3", f"{h}:svc_9", "service") == 404
+    take_away(client, admin, say("u3", f"{h}:svc_1", "service")); assert [x["id"] for x in get(M.KV, ("pro_services", "u2")).value["items"]] == ["svc_2"]
+
+
+def test_no_push_from_somebody_muted(client, monkeypatch):
+    from app import push
+    from app.content_prefs import ContentPref
+    put(M.PushToken(token="t_mute", user_id="u3", platform="android", provider="expo"), ContentPref(user_id="u3", module="glow", kind="mute", target_type="author", target="u2", scope="notifications"))
+    from app import content_prefs
+    asked = []; real = content_prefs.muted_author; monkeypatch.setattr(content_prefs, "muted_author", lambda p, a, s: asked.append((a, r := real(p, a, s))) or r)
+    from app import session_end; monkeypatch.setattr(session_end, "live", lambda db, u: [db.get(M.PushToken, "t_mute")])
+    monkeypatch.setattr(push, "SessionLocal", SessionLocal)
+    assert push._send("u3", "comment", "New comment", "hi", {}, by="u2") == "none" and asked == [("u2", True)]

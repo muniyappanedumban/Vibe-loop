@@ -100,3 +100,19 @@ def _ask_gone(db, i):
     if not (q := _ask(db, i)): return None
     db.delete(q); return f"removed ask:{i}"
 register_target("ask", info=_ask_info, visible=_ask_seen, remove=_ask_gone, others_only=True, keep=True, insiders=lambda db, i: {q.owner_id} if (q := _ask(db, i)) else set())
+
+# A service of a profile lives in its owner's one document: "<@ID without @>:<service id>"
+def _service(db: Session, i: str):
+    from .routes_services import _list
+    from .v2common import find_by_handle
+    h, _, sid = (i or "").rpartition(":"); t = find_by_handle(db, h) if h else None
+    return t, next((s for s in _list(db, t.id) if s["id"] == sid), None) if t else None
+def _service_info(db, i): t, s = _service(db, i); return {"label": f"Service: {s['title']}, {s.get('description') or ''}"[:700], "userId": t.id} if s else None
+def _service_seen(db, u, i): t, s = _service(db, i); return bool(s and s.get("active")) and t.id != u.id and not blocked_between(db, u.id, t.id)
+def _service_gone(db, i):
+    from .routes_services import NS
+    t, s = _service(db, i)
+    if not s: return None
+    r = db.get(M.KV, (NS, t.id), with_for_update=True, populate_existing=True)
+    r.value = {**r.value, "items": [x for x in r.value.get("items") or [] if x["id"] != s["id"]]}; return f"removed service:{i}"
+register_target("service", info=_service_info, visible=_service_seen, remove=_service_gone, others_only=True, keep=True)
