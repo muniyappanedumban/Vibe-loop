@@ -43,6 +43,8 @@ def test_one_use_each_and_the_last_place(client, admin, riya, shop):
     assert buy(riya, coupon="ONLY1").json()["orderId"] == o.id and buy(u4, coupon="ONLY1").status_code == 409      # the same link again; nobody else's place
     ask = lambda h: client.post("/money/coupon", headers=h, json={"code": "only1", "planId": pid})  # noqa: E731
     assert ask(riya).json()["amount"] == full - 300 and ask(u4).status_code == 409      # back from the payment page: still theirs
+    with SessionLocal() as db: db.get(M.Order, o.id).at -= 2 * DAY; db.commit()
+    assert "has closed" in ask(riya).text and "has closed" in buy(riya, coupon="ONLY1").text      # never sent to a dead page
     with SessionLocal() as db: db.get(M.Order, o.id).status = "expired"; db.commit()      # never paid: the place is free again
     b = buy(u4, coupon="ONLY1"); assert b.status_code == 200
     with SessionLocal() as db: db.get(M.Order, b.json()["orderId"]).status = "paid"; db.commit()

@@ -35,7 +35,7 @@ export function Coupons() {
         <div className="row"><input className="grow" aria-label="Reason" placeholder="Reason" minLength={5} maxLength={300} value={f.reason} onChange={e => setF({ ...f, reason: e.target.value })} required /><button className="btn sm prism" disabled={busy}>Send for approval</button></div>
       </form>
     </Card>
-    <Card title="Coupon codes">{!rows.length ? <p className="muted">No codes yet.</p> : <div style={{ overflowX: 'auto' }}><table>
+    <Card title="Coupon codes"><p className="small">Ending a code stops new uses at once. Someone who has already opened a payment page with it can still pay at that price for up to a day.</p>{!rows.length ? <p className="muted">No codes yet.</p> : <div style={{ overflowX: 'auto' }}><table>
       <thead><tr><th>Code</th><th>Off</th><th>Plans</th><th>When</th><th className="num">Paid</th><th className="num">In checkout</th><th>State</th><th></th></tr></thead>
       <tbody>{rows.map(c => <tr key={c.code}><td className="mono">{c.code}</td><td>{c.percent ? `${c.percent}%` : `₹${c.amount / 100}`}</td><td>{c.plans.map(i => plans.find(p => p.id === i)?.name ?? i).join(', ') || 'All'}</td><td>{day(c.startAt)} to {day(c.endAt - 1)}</td>
         <td className="num">{c.paid}{c.max ? ` of ${c.max}` : ''}</td><td className="num">{c.opened}</td><td><Pill tone={state(c) === 'Live' ? 'green' : 'gray'}>{state(c)}</Pill></td>
