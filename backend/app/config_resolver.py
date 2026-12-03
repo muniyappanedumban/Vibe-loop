@@ -198,6 +198,7 @@ BASE["features"]["short_id"] = False  # R138 A: 5-character public IDs (short_id
 BASE["features"]["short_id_search"] = False  # R138 A: search by ID
 BASE["features"]["emergency_info"] = False  # R138 B: emergency info + break-glass (emergency.py)
 BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (access.py), OFF = today
+BASE["features"]["billPreview"] = False  # R136 item 4: what a saved campaign can cost (ads_quote.py), OFF
 BASE["features"]["accessRequests"] = False  # R136 item 3: asking staff for a feature (access_requests.py), OFF
 BASE["features"]["wallet"] = False  # R136: wallet credits, not cash (wallet.py), OFF
 BASE["wallet"] = {"eligible": []}  # R136: categories credits may pay for (empty = none)
