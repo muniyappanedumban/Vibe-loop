@@ -77,6 +77,7 @@ META.update({"groupMediaLinks": ("hush", "vibeloop2", "normal", [])})   # R23 (c
 META.update({"location_consent": ("glow", "vibeloop2", "normal", []), "location_precise": ("glow", "vibeloop2", "normal", ["location_consent"])})   # R144
 META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
 META.update({"access_v2": ("core", "vibeloop2", "normal", []), "wallet": ("money", "vibeloop2", "normal", [])})   # R136
+META.update({"soundClips": ("glow", "vibeloop2", "normal", [])})   # Soundlab (ONE LIST 639)
 META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
 META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules
 META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too

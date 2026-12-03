@@ -4,7 +4,7 @@ What it can make comes from the binary itself (`ffmpeg -encoders`): with the LGP
 Vorbis audio; no H.264 or MP3 on a Linux server without a separate owner decision. A format the binary can't make is refused when the job is
 asked for, never failed later. Every run has a time limit, works on a private temp copy, and the result is a new private file of the owner,
 scanned like any upload."""
-import os, re, secrets, subprocess, tempfile, functools
+import os, re, secrets, shutil, subprocess, tempfile, functools
 from . import models as M
 
 HEIGHT = {"480p": 480, "720p": 720, "1080p": 1080, "2k": 1440, "4k": 2160}
@@ -67,7 +67,7 @@ def run(job: dict) -> dict:
         out = os.path.join(tmp, f"{mid}.{ext}")
         try: subprocess.run(_cmd(b, src, out, job), capture_output=True, timeout=TIMEOUT, check=True)
         finally: release(src)
-        final = os.path.join(media_dir(), f"{mid}.{ext}"); os.replace(out, final)
+        final = os.path.join(media_dir(), f"{mid}.{ext}"); shutil.move(out, final)
     size = os.path.getsize(final)
     with SessionLocal() as db:
         u = db.get(M.User, job["owner"])

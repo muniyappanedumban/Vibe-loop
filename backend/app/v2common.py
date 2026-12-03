@@ -11,7 +11,7 @@ EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$")
 MAX_ACCOUNTS_PER_EMAIL = 5
 DAY = 86_400_000
 PROFILE_DEFAULTS = {"chat_bio": "", "hidden": False, "who_can_message": "everyone", "ghost_hours": False, "focus_social_muted": False,
-                    "social_private": False, "chat_read_receipts": True, "mood": None, "country": None, "lang": None}
+                    "social_private": False, "chat_read_receipts": True, "sound_clips": True, "mood": None, "country": None, "lang": None}
 
 def bare_handle(raw: str) -> str: return (raw or "").strip().lstrip("@").lower()
 
