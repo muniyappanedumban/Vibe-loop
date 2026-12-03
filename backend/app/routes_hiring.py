@@ -410,7 +410,9 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
             db.commit(); prune_closed(db)
             from . import loop_alerts, loop_chat, loop_posts, loop_queue, loop_sessions
             from .routes_meetings import remind_meetings, prune_meetings
-            each(db, remind_meetings, prune_meetings, loop_sessions.tidy, loop_posts.tidy, loop_chat.tidy, loop_alerts.tidy, loop_queue.tidy)
+            from .routes_creator_money import remind_sessions
+            from .addons.routes_addons_b5 import remind_office
+            each(db, remind_meetings, prune_meetings, remind_sessions, remind_office, loop_sessions.tidy, loop_posts.tidy, loop_chat.tidy, loop_alerts.tidy, loop_queue.tidy)
         except Exception: db.rollback()
         finally: db.close()
 

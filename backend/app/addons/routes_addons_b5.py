@@ -249,7 +249,7 @@ def office_book(sid: str, u: M.User = Depends(current_user), db: Session = Depen
 @router.post("/addons/b5/office/{sid}/release")
 def office_release(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_OFFICE, "Creator Office Hours")
-    s = db.get(OfficeSlot, sid)
+    s = db.get(OfficeSlot, sid, with_for_update=True, populate_existing=True)
     if not s or s.booked_by != u.id or s.status != "booked": raise HTTPException(404, "Booking not found")
     s.booked_by = None; s.status = "open"; db.commit()
     push_always(s.creator_id, "Office hours slot freed", "A booking was given up: the slot is open again", "OfficeHours")
@@ -258,11 +258,22 @@ def office_release(sid: str, u: M.User = Depends(current_user), db: Session = De
 @router.post("/addons/b5/office/{sid}/cancel")
 def office_cancel(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_OFFICE, "Creator Office Hours")
-    s = db.get(OfficeSlot, sid)
+    s = db.get(OfficeSlot, sid, with_for_update=True, populate_existing=True)
     if not s or s.creator_id != u.id: raise HTTPException(404, "Slot not found")
     if s.status == "cancelled": raise HTTPException(409, "Already cancelled")
     if s.booked_by: push_always(s.booked_by, "Office hours cancelled", "A slot you booked was cancelled", "OfficeHours")
     s.status = "cancelled"; db.commit(); return slot_json(db, s, u)
+
+def remind_office(db: Session) -> int:
+    """Within the hour before a booked slot: both hear it, once. From the hiring loop."""
+    from sqlalchemy.dialects.postgresql import insert
+    from ..kvutil import kv_ms
+    now, n = now_ms(), 0
+    for s in db.scalars(select(OfficeSlot).where(OfficeSlot.status == "booked", OfficeSlot.booked_by.is_not(None), OfficeSlot.starts_at.between(now, now + 3_600_000))).all():
+        if not db.execute(insert(M.KV).values(ns="office_told", key=f"{s.id}:{s.booked_by}", value={"at": now}).on_conflict_do_nothing()).rowcount: continue
+        db.commit(); n += 1
+        for uid in (s.creator_id, s.booked_by): push_always(uid, "Office hours within an hour", s.topic or "Your slot is about to begin", "OfficeHours")
+    db.execute(M.KV.__table__.delete().where(M.KV.ns == "office_told", kv_ms("at") < now - 2 * DAY)); db.commit(); return n
 
 # ============================== Fan Missions ==============================
 F_MISSION = "addons.glow.fanMissions"

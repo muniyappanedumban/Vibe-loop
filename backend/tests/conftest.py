@@ -49,7 +49,7 @@ def _ads_manager_on(request, monkeypatch):
         _ADS_MODULES[f] = (not f.endswith("test_r67_ads_master.py")) and ("/business/" in src or any(h in src for h in helpers))
     if _ADS_MODULES[f]:
         from app.config_resolver import BASE
-        monkeypatch.setitem(BASE["features"], "adsManager", True); monkeypatch.setitem(BASE["features"], "adworks.measure", True)      # test_ads_parts_closed proves it OFF
+        monkeypatch.setitem(BASE["features"], "adsManager", True); monkeypatch.setitem(BASE["features"], "partnerships", True); monkeypatch.setitem(BASE["features"], "adworks.measure", True)      # test_ads_parts_closed proves it OFF
 
 @pytest.fixture(autouse=True)
 def _no_expo(monkeypatch):

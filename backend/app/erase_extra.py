@@ -85,6 +85,14 @@ def _loop_offers(db: Session, uid: str):
             new = {f: [x for x in xs if not (isinstance(x, dict) and x.get("uid") == uid)] if isinstance(xs, list) else xs for f, xs in v.items() if f != uid}
             if new != v: k.value = new
 
+def _sessions(db: Session, uid: str):
+    """Coaches' slots this person booked: a time still to come is free again, a past one keeps no name."""
+    from sqlalchemy import String, cast
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "creator", M.KV.key.startswith("slots:", autoescape=True), cast(M.KV.value, String).contains(uid, autoescape=True)))):
+        k = db.get(M.KV, ("creator", key), with_for_update=True, populate_existing=True)
+        if not k or not isinstance(k.value, list): continue
+        k.value = [x if x.get("by") != uid else {f: v for f, v in x.items() if f != "by" and (x["startAt"] < M.now_ms() or f not in ("orderId", "heldAt", "movedAt", "reminded"))} for x in k.value]
+
 def _copied_names(db: Session, uid: str):
     """Other people's rows that hold a COPY of the name: a Loop's members (the seat goes) and a mention sticker (the words go). Loops in one order, each taken and read again."""
     from sqlalchemy import String, cast
@@ -237,6 +245,7 @@ def run(db: Session, uid: str) -> list[str]:
     from .db import Base
     bad, mine = [], set(); steps = [("earlier texts", lambda: _earlier_texts(db, uid)), ("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
+    steps.append(("booked sessions", lambda: _sessions(db, uid)))
     steps.append(("ads location", lambda: __import__("app.ad_location", fromlist=["erase"]).erase(db, uid)))   # R144
     steps.append(("emergency info", lambda: __import__("app.emergency", fromlist=["erase"]).erase(db, uid)))   # R138 B: hard delete
     steps.append(("studio jobs", lambda: __import__("app.studio_jobs", fromlist=["erase"]).erase(db, uid)))   # R132

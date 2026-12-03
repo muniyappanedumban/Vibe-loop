@@ -150,7 +150,7 @@ def plan_create(cid: str, b: PlanIn, u: M.User = Depends(current_user), db: Sess
 
 @router.post("/addons/b6/plans/{pid}/rsvp")
 def plan_rsvp(pid: str, b: Rsvp, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_PL, "Plan Board"); p = gone(db.get(B6Plan, pid), "Plan"); conv_for(db, p.conv_id, u)
+    need(db, u, F_PL, "Plan Board"); p = gone(db.get(B6Plan, pid, with_for_update=True), "Plan"); conv_for(db, p.conv_id, u)
     if p.starts_at < now_ms(): raise HTTPException(400, "This plan has already started")
     p.rsvps = {**(p.rsvps or {}), u.id: b.answer}; db.commit(); return plan_json(db, p, u)
 

@@ -346,38 +346,34 @@ def _slot_state(db: Session, s: dict) -> str:
 @router.post("/me/coaching/slots", dependencies=SALES)
 def add_slot(b: SlotIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.startAt < M.now_ms() + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")
-    k = kv_lock(db, NS, f"slots:{u.id}")       # a booking writes the same row
-    slots = [s for s in (k.value or []) if s["startAt"] > M.now_ms() - 90 * 86_400_000]    # an old session is no use here: its order keeps the record
-    if len(slots) >= 100: raise HTTPException(400, "Up to 100 slots")
+    r = kv_lock(db, NS, f"slots:{u.id}", []); now = M.now_ms()      # a booking holds its slot in the same list
+    slots = [s for s in (r.value or []) if s["startAt"] > now or s.get("orderId")]      # a past one nobody booked doesn't count
+    if sum(s["startAt"] > now for s in slots) >= 100: raise HTTPException(400, "Up to 100 slots")
     end = b.startAt + b.minutes * 60_000
     if any(s["startAt"] < end and b.startAt < s["startAt"] + s["minutes"] * 60_000 for s in slots): raise HTTPException(409, "Overlaps another slot")
-    s = {"id": M.nid("slot"), **b.model_dump()}; k.value = [*slots, s]; db.commit()
+    s = {"id": M.nid("slot"), **b.model_dump()}; r.value = [*slots, s]; db.commit()
     return s
 
 
-@router.delete("/me/coaching/slots/{sid}")
-def remove_slot(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Only a time nobody has taken. A paid one is refunded first (the order), a held one may be paid any minute."""
-    slots = _locked(db, f"slots:{u.id}") or []; s = next((x for x in slots if x["id"] == sid), None)
-    if not s: raise HTTPException(404, "Slot not found")
-    if _slot_state(db, s) != "open": raise HTTPException(409, "Somebody has taken this time")
-    _put(db, f"slots:{u.id}", [x for x in slots if x["id"] != sid]); db.commit()
-    return {"ok": True}
-
-
 def on_coaching_paid(db: Session, o: M.Order):
-    """From mark_paid, once per order: both are told. Paid after the time went to somebody else or was taken away: staff decide about a refund."""
+    """From mark_paid, once per order: both are told. Paid after the time went to somebody else or was taken away: the refund is asked for, staff decide."""
     from .leaving import gone_for
     from .routes_loop_extras import people_first
     people_first(db, o.user_id, o.creator_id)       # who gets a notice, before the row that names them (an erasure takes them in that order)
-    s = next((x for x in _locked(db, f"slots:{o.creator_id}") or [] if x["id"] == o.ref_id), None)
-    if not s or s.get("orderId") != o.id:
+    db.flush(); r = _slots(db, o.creator_id); now = M.now_ms()      # _slot_state reads this order as paid
+    s = next((x for x in r.value or [] if x["id"] == o.ref_id), None)
+    if s and s.get("orderId") != o.id and s["startAt"] > now and o.id not in s.get("gaveUp", []) and o.at > s.get("changedAt", 0) and _slot_state(db, s) == "open":      # the payment page outlives the hold: still free, so theirs
+        s = {**_free(s), "orderId": o.id, "heldAt": now, "by": o.user_id}; _save(r, s["id"], s)
+    if not s or s.get("orderId") != o.id or s["startAt"] <= now:
         from .pay_orders import alert
+        from .refund_requests import open_for
+        open_for(db, o, "Paid after the session was taken, removed or given back")
+        _say(db, o.user_id, "This session isn't free any more", "Your payment arrived after it was taken or removed. Your money was asked back for you.")
         return alert(db, o, "paid, but this session time is no longer theirs: refund it")
     who, c = db.get(M.User, o.user_id), db.get(M.User, o.creator_id); shown = lambda to, x, other: other if not x or (to and gone_for(to, x)) else x.name or x.handle    # a leaving person is named to nobody
     at = dt.datetime.fromtimestamp(s["startAt"] / 1000, dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%d-%m-%Y %H:%M")
     if c: db.add(M.Notice(user_id=c.id, kind="system", title=f"{shown(c, who, 'Someone')} booked {s['title']}", body=f"{at} (India time), {s['minutes']} minutes", route="CreatorSales", params={"tab": "sessions"}))
-    if who: db.add(M.Notice(user_id=who.id, kind="system", title=f"Booked: {s['title']}", body=f"With {shown(who, c, 'the creator')}, {at} (India time), {s['minutes']} minutes", route="CreatorProfile", params={"id": o.creator_id}))
+    if who: db.add(M.Notice(user_id=who.id, kind="system", title=f"Booked: {s['title']}", body=f"With {shown(who, c, 'the creator')}, {at} (India time), {s['minutes']} minutes", route="Coaching"))
 
 
 @router.get("/creators/{cid}/coaching", dependencies=SALES)
@@ -407,6 +403,8 @@ def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: S
     if paused(db, cid): raise HTTPException(409, "This creator has paused paid features")
     from . import monetize_eligibility as _ME  # EM-13-115: a coach must be allowed to earn (teen / suspended → never)
     if not _ME.eligible(db, c): raise HTTPException(409, "This creator can't take paid bookings yet")
+    from .routes_loop_extras import people_first
+    people_first(db, u.id, cid)      # before the slots: an erasure takes the person first
     r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)
     slots = list(r.value) if r else []
     s = next((x for x in slots if x["id"] == sid), None)
@@ -419,6 +417,118 @@ def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: S
     res = create_order(db, u, kind="coaching", ref_id=sid, creator_id=cid, amount=s["price"], currency="INR", provider=b.provider,
                        description=f"{s['title']} with {c.handle}", note=s["title"], on_created=hold)
     return res
+
+
+# What happens to a session after it was put up: change, removal, cancelling, payment that arrives late, reminder. The list of slots is always locked first.
+def _slots(db: Session, cid: str) -> M.KV:
+    from .routes_loop_extras import people_first
+    people_first(db, cid, *(s.get("by") for s in _get(db, f"slots:{cid}") or []))      # whoever may get a notice, before the row that names them (as an erasure takes them)
+    return kv_lock(db, NS, f"slots:{cid}", [])
+
+def _one(r: M.KV, sid: str) -> dict:
+    s = next((x for x in (r.value or []) if x["id"] == sid), None)
+    if not s: raise HTTPException(404, "Slot not found")
+    return s
+
+def _save(r: M.KV, sid: str, s: dict | None): r.value = [y for y in (s if x["id"] == sid else x for x in r.value) if y]
+
+def _say(db: Session, uid: str | None, title: str, body: str, coach: bool = False):
+    if uid and db.get(M.User, uid): db.add(M.Notice(user_id=uid, kind="coaching", title=title, body=body, **({"route": "CreatorSales", "params": {"tab": "sessions"}} if coach else {"route": "Coaching"})))
+
+def _free(s: dict) -> dict: return {k: v for k, v in s.items() if k not in ("orderId", "heldAt", "by", "movedAt", "reminded")}
+
+
+class SlotPatch(BaseModel):
+    startAt: int | None = Field(default=None, gt=0); minutes: int | None = Field(default=None, ge=15, le=180); price: int | None = Field(default=None, ge=100, le=10_000_000); title: str | None = Field(default=None, min_length=1, max_length=60)
+
+
+@router.patch("/me/coaching/slots/{sid}", dependencies=SALES)
+def change_slot(sid: str, b: SlotPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _slots(db, u.id); s = _one(r, sid); st = _slot_state(db, s); new = {**s, **b.model_dump(exclude_none=True)}; now = M.now_ms()
+    if s["startAt"] <= now: raise HTTPException(409, "This session has started")
+    if st == "held": raise HTTPException(409, "Somebody is paying for this session right now. Try again in half an hour")
+    if st == "booked" and (new["price"], new["title"]) != (s["price"], s["title"]): raise HTTPException(409, "This session is paid for: only its time can change")
+    moved = (new["startAt"], new["minutes"]) != (s["startAt"], s["minutes"])
+    if moved:
+        if new["startAt"] < now + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")
+        end = new["startAt"] + new["minutes"] * 60_000
+        if any(x["id"] != sid and x["startAt"] < end and new["startAt"] < x["startAt"] + x["minutes"] * 60_000 for x in r.value): raise HTTPException(409, "Overlaps another slot")
+    if st != "booked": new = {**_free(new), "changedAt": now}      # a payment begun before this was for something else
+    elif moved:
+        new = {**new, "movedAt": now, "reminded": False}
+        _say(db, s.get("by"), f"New time: {s['title']}", "Your session was moved. If the new time doesn't suit you, cancel it and your money is asked back for you.")
+    _save(r, sid, new); audit(db, u.handle, "coaching.change", f"{sid} {st}"); db.commit(); return {k: v for k, v in new.items() if k in ("id", "startAt", "minutes", "price", "title")}
+
+
+@router.delete("/me/coaching/slots/{sid}")
+def remove_slot(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _slots(db, u.id); s = _one(r, sid); st = _slot_state(db, s)
+    if st == "held": raise HTTPException(409, "Somebody is paying for this session right now. Try again in half an hour")
+    if st == "booked":
+        if s["startAt"] <= M.now_ms(): raise HTTPException(409, "This session has started")
+        from .refund_requests import open_for
+        open_for(db, db.get(M.Order, s["orderId"]), "The coach cancelled the session")
+        _say(db, s.get("by"), f"Cancelled: {s['title']}", "Your coach cancelled this session. Your money was asked back for you.")
+    _save(r, sid, None); audit(db, u.handle, "coaching.remove", f"{sid} {st}"); db.commit(); return {"ok": True, "state": st}
+
+
+@router.post("/creators/{cid}/coaching/{sid}/cancel")
+def cancel_booking(cid: str, sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """By whoever booked it; also across a block. Paid: the slot is free again, and the refund goes by the coach's policy, except when the coach had moved it."""
+    r = _slots(db, cid); s = _one(r, sid); st = _slot_state(db, s)
+    if s.get("by") != u.id or st == "open": raise HTTPException(404, "Booking not found")
+    if s["startAt"] <= M.now_ms(): raise HTTPException(409, "This session has started")
+    o = db.get(M.Order, s["orderId"]); asked = False
+    if st == "held" and o.status != "created": raise HTTPException(409, "We are checking with the bank whether this was paid. Try again in a few minutes")
+    if st == "booked":
+        if s.get("movedAt"):
+            from .refund_requests import open_for
+            asked = open_for(db, o, "The coach moved the session and the new time didn't suit") is not None
+        _say(db, cid, f"Cancelled: {s['title']}", "The person who booked this session cancelled it. The time is free again.", True)
+    _save(r, sid, {**_free(s), "gaveUp": [*s.get("gaveUp", []), o.id][-20:]}); audit(db, u.handle, "coaching.cancel", f"{sid} {st}"); db.commit()
+    return {"ok": True, "paid": st == "booked", "orderId": o.id, "refundAsked": asked}
+
+
+@router.get("/me/coaching")
+def my_coaching(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """My slots, the sessions I booked, and who of the people I follow has free ones."""
+    from .leaving import Away
+    from .routes_money import feature_on
+    from .v2common import followed_by
+    now, since, show = M.now_ms(), M.now_ms() - 86_400_000, ("id", "startAt", "minutes", "price", "title")
+    name = lambda i: (lambda x: {"id": x.id, "name": x.name, "handle": x.handle} if x else None)(db.get(M.User, i)) if i else None
+    mine = []
+    for s in sorted(_get(db, f"slots:{u.id}") or [], key=lambda s: s["startAt"]):
+        st = _slot_state(db, s)
+        if s["startAt"] > since and (s["startAt"] > now or st == "booked"): mine.append({k: s[k] for k in show} | {"state": st, "bookedBy": name(s.get("by")) if st == "booked" else None})
+    coaches = set(db.scalars(select(M.Order.creator_id).where(M.Order.user_id == u.id, M.Order.kind == "coaching", M.Order.creator_id.is_not(None))))
+    follows = set(followed_by(db, u.id)) - {u.id}; booked, hosts, away = [], [], Away(db, u.id).load(follows)
+    keys = [f"slots:{i}" for i in coaches | follows]
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_(keys))) if keys else ():
+        cid = r.key.split(":", 1)[1]; free = 0
+        for s in r.value or []:
+            if s["startAt"] <= since: continue
+            st = _slot_state(db, s)
+            if s.get("by") == u.id and st in ("booked", "held"): booked.append({k: s[k] for k in show} | {"state": st, "coach": name(cid), "moved": bool(s.get("movedAt"))})
+            elif st == "open" and s["startAt"] > now: free += 1
+        if free and cid in follows and cid not in away and not paused(db, cid): hosts.append({"coach": name(cid), "free": free})
+    return {"mine": mine, "booked": sorted(booked, key=lambda s: s["startAt"]), "hosts": hosts, "paymentsOpen": feature_on(db, u, "tips")}
+
+
+def remind_sessions(db: Session) -> int:
+    """Within the hour before a paid session: both hear it, once. From the hiring loop."""
+    now, n = M.now_ms(), 0
+    from sqlalchemy import String, cast
+    for key, value in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS, M.KV.key.startswith("slots:", autoescape=True), cast(M.KV.value, String).contains('"orderId"', autoescape=True))).all():
+        if not any(now < s["startAt"] <= now + 3_600_000 and s.get("orderId") and not s.get("reminded") for s in value or []): continue
+        r = _slots(db, key.split(":", 1)[1]); out = []
+        for s in r.value:
+            if now < s["startAt"] <= now + 3_600_000 and not s.get("reminded") and _slot_state(db, s) == "booked":
+                for who, coach in ((key.split(":", 1)[1], True), (s.get("by"), False)): _say(db, who, f"Starting within an hour: {s['title']}", "Your coaching session is about to begin.", coach)
+                s = {**s, "reminded": True}; n += 1
+            out.append(s)
+        r.value = out; db.commit()
+    return n
 
 
 

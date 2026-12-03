@@ -58,7 +58,7 @@ function Dashboard({ navigation }: any) {
 
 function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: Status | null; navigation: any; reload: () => void; show: (m: string, k?: 'ok' | 'err') => void }) {
   const kinds = Object.entries(bal.byKind || {}).filter(([k]) => k !== 'payout').sort((a, b) => b[1] - a[1]);
-  const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks'), sales = useMoney('creatorSales');
+  const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks'), sales = useMoney('creatorSales'); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
   const apply = async () => {
     setApplying(true);
     try { await call('POST', '/me/earn/apply', { features: ['tips', 'gifts', 'memberships'] }); show('Application sent — the team will review it'); reload(); }
@@ -82,6 +82,8 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <Row icon="gift" title={$t("app.screens.Earn.support", "Support")} sub={$t("app.screens.Earn.tip_jar_pausing_tips_refund_policy_gifts", "Tip jar, pausing tips, refund policy, gifts")} onPress={() => navigation.navigate('EarnTools')} />
       {books ? <Row icon="chart" title={$t("app.screens.Earn.costs_and_profit", "Costs and profit")} sub={$t("app.screens.Earn.costs_and_profit_sub", "Your costs, supporters and an estimate")} onPress={() => navigation.navigate('CreatorBooks')} /> : null}
       {sales ? <Row icon="shop" title={$t("app.screens.Earn.shop_links_sessions", "Shop links and sessions")} sub={$t("app.screens.Earn.shop_links_sessions_sub", "Links, booked sessions, shared sales")} onPress={() => navigation.navigate('CreatorSales')} /> : null}
+      {ads ? <Row icon="shop" title={$t("app.screens.Earn.partnerships", "Partnerships")} sub={$t("app.screens.Earn.paid_work_with_businesses", "Paid work with businesses")} onPress={() => navigation.navigate('Marketplace')} /> : null}
+      {sales ? <Row icon="calendar" title={$t("app.screens.Earn.my_sessions", "My sessions")} sub={$t("app.screens.Earn.one_to_one", "1:1 time you booked")} onPress={() => navigation.navigate('Coaching')} /> : null}
       <LoopMetrics />
       <FeesCard navigation={navigation} />
       <Section title={$t("app.screens.Earn.by_stream", "By stream")}>

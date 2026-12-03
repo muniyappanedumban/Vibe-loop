@@ -42,4 +42,6 @@ export function shareReady(text: string, others: Part[]): Said<number> {
   return others.reduce((a, x) => a + x.bps, bps) > 9000 ? no('You keep at least 10 percent yourself') : { ok: true, body: bps };
 }
 export const pct = (bps: number): string => `${bps / 100}%`;
+/** A time as it is typed. */
+export const whenText = (ms: number): string => { const d = new Date(ms), p = (n: number) => String(n).padStart(2, '0'); return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 export const slotWhen = (s: Pick<Slot, 'startAt' | 'minutes'>): string => `${new Date(s.startAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })} (India time), ${s.minutes} minutes`;
