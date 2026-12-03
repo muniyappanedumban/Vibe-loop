@@ -10,7 +10,7 @@ Settings (env):
   SITE_INDEX   "1" lets search engines index; anything else is noindex (robots Disallow + X-Robots-Tag). Staging = off
   AI_TRAINING  "allow" lets AI *training* crawlers (GPTBot, Google-Extended, CCBot…) in. Default "block". AI *search*
                crawlers (OAI-SearchBot, ChatGPT-User, PerplexityBot, Bingbot, Googlebot) are always allowed when indexable
-  PLAY_URL     Play Store link (default: none, shows "coming soon")
+  PLAY_URL     Play Store link (default: none, no button)
   ANDROID_SHA256  release-key fingerprint(s) for /.well-known/assetlinks.json (comma-separated)
 
 Privacy (v7 §2.2 "SEO-safe public pages without leaking private or unlisted content"):
@@ -58,6 +58,8 @@ def site_gate(req: Request, db: Session = Depends(get_db)):
     path = route_path(req.scope)[len("/_site"):] or "/"; sec = section_of(path)
     if path in ALWAYS: return      # before any read: these work while the database is down
     s = req.state.site = SS.current(db)
+    kinds = set(db.scalars(select(M.Page.kind).where(M.Page.published == True, M.Page.kind.in_(("faq", "guide", "blog", "news"))).distinct()))  # noqa: E712
+    req.state.empty = {k for k, has in (("help", {"faq", "guide"}), ("blog", {"blog", "news"})) if not kinds & has}      # nothing published: no links there
     if sec == "legal": return
     if not s["enabled"]:
         raise _Stop(HTMLResponse(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VibeLoop</title></head>'
@@ -78,7 +80,8 @@ class GateRoute(APIRoute):
 
 
 def off_sections(req: Request) -> set:
-    return {k for k, on in (getattr(req.state, "site", None) or {"sections": {}})["sections"].items() if not on}
+    """Sections without links: switched off, or nothing published in them yet."""
+    return {k for k, on in (getattr(req.state, "site", None) or {"sections": {}})["sections"].items() if not on} | getattr(req.state, "empty", set())
 
 
 def without_off(req: Request, base: str, markup: str, whole: bool = False) -> str:
@@ -108,7 +111,6 @@ FEATURES = [  # only what exists in the app today
     ("Flicks", "glow", "Short vertical videos with sounds from the VibeLoop Sound Library."),
     ("Moods", "hush", "Share how you feel with the friends you choose, with an emoji, a line of text, a photo or a short video."),
     ("Orbit Map", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
-    ("Nearby", "glow", "See public Drops tagged near you within 1 to 25 km. Your own location is rounded to about 1 km and never stored."),
     ("LifeReel", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as an animated reel or a PDF you can share."),
     ("Feed Dial", "glow", "Choose how your feed is ordered (friends first, fresh, trending or calm) instead of a hidden algorithm."),
     ("Wellbeing", "glow", "Daily time limits, break reminders, bedtime quiet hours and a calm mode."),
@@ -120,9 +122,11 @@ FAQ = [
     ("What is the difference between Glow and Hush?", "Glow is for sharing with followers and discovering creators. Hush is for private conversations with friends: chats, groups and calls. One account, one tap to switch."),
     ("Does VibeLoop need my phone number?", "No. You sign in with a VibeLoop @ID and a one-time code sent to your email."),
     ("Are Hush messages encrypted?", "All messages are protected on the way (HTTPS). Don't count on end-to-end encryption unless the message itself shows a lock: it covers only 1:1 text, and only when both people's devices have keys. Group chats, media and calls are not end-to-end encrypted, and no independent security review has been done yet."),
-    ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, Nearby uses an approximate area, and Orbit Map sharing is with friends you pick, for a limited time."),
-    ("Where can I get VibeLoop?", "VibeLoop is available for Android. An iOS app is planned."),
+    ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, and Orbit Map sharing is with friends you pick, for a limited time."),
+    ("Where can I get VibeLoop?", "VibeLoop is available for Android."),
 ]
+
+def _faq(c: dict) -> list: return [x for x in FAQ if c["play"] or x[0] != "Where can I get VibeLoop?"]      # only with a store link
 
 
 MARKETING_MAP = {"/": "/", "/glow": "/features", "/hush": "/features", "/features": "/features", "/safety": "/safety", "/about": "/about"}
@@ -174,7 +178,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
     people = path.startswith(("/p/", "/@", "/search", "/watch", "/trending", "/c/", "/categories", "/communities"))   # someone who goes private is not kept on show for an hour
     hdr = {"Cache-Control": "public, max-age=60" if people else "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
-    return HTMLResponse(head + without_off(req, c["base"], nav, True) + without_off(req, c["base"], body) + without_off(req, c["base"], foot, True), status_code=status, headers=hdr)
+    return HTMLResponse(head + without_off(req, c["base"], nav, True) + without_off(req, c["base"], body) + re.sub(r"·(\s*·)+", "·", without_off(req, c["base"], foot, True)), status_code=status, headers=hdr)
 
 
 CSS = f"""*{{box-sizing:border-box}}body{{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#0E1838;background:{BG}}}
@@ -234,8 +238,9 @@ def home(req: Request):
     if (r := marketing("/")): return r
     c = cfg(req)
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
-    faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
-    get = f'<a class="cta" href="{E(c["play"])}" rel="noopener">Get it on Google Play</a>' if c["play"] else '<span class="cta">Android app: coming soon</span>'
+    asked = _faq(c)
+    faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in asked)
+    get = f'<a class="cta" href="{E(c["play"])}" rel="noopener">Get it on Google Play</a>' if c["play"] else ""
     body = f"""<section class="hero"><h1>Share your world. Talk in private.</h1><p>{E(DESC)}</p>{get}</section>
 <h2>Everything in one app</h2><div class="grid">{cards}</div><h2 id="faq">Questions</h2>{faq}
 <p class="muted">Last updated {datetime.now(timezone.utc).strftime('%d %B %Y')}.</p>"""
@@ -244,7 +249,7 @@ def home(req: Request):
            "potentialAction": {"@type": "SearchAction", "target": c["base"] + "/search?q={search_term_string}", "query-input": "required name=search_term_string"}},
           {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "VibeLoop", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#org"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
-          {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}]
+          {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in asked]}]
     return page(req, "VibeLoop: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)
 
 
@@ -277,11 +282,11 @@ def features(req: Request):
 @router.get("/safety", response_class=HTMLResponse)
 def safety(req: Request):
     if (r := marketing("/safety")): return r
-    pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "Teen accounts get private defaults and never see personalised ads.",
-           "No ads in Hush, calls or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
+    pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "VibeLoop is for adults: you must be 18 or older to have an account.",
+           "No ads inside a conversation, a call or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
            "Grievance officer and Speak Up help desk with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
     body = "<h1>Safety and privacy</h1><div class='grid'>" + "".join(f"<article class='card'><p>{E(p)}</p></article>" for p in pts) + "</div>"
-    return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, teen protections, no ads in private chats, optional approximate location.", body, "/safety")
+    return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, adults only, no ads in private chats, optional approximate location.", body, "/safety")
 
 
 @router.get("/delete-account", response_class=HTMLResponse)
@@ -493,13 +498,13 @@ def llms(req: Request):
     """GEO: a short, factual summary for AI answer engines (llmstxt.org format)."""
     c = cfg(req)
     feats = "\n".join(f"- [{n}]({c['base']}/{m}): {d}" for n, m, d in FEATURES)
-    faq = "\n".join(f"- **{q}** {a}" for q, a in FAQ)
+    faq = "\n".join(f"- **{q}** {a}" for q, a in _faq(c))
     off = off_sections(req); keep = lambda t: "\n".join(l for l in t.split("\n") if not (m := re.search(r"\]\(" + re.escape(c["base"]) + r"(/[^)]*)\)", l)) or section_of(m[1]) not in off)
     return PlainTextResponse(keep(f"""# VibeLoop
 
 > {DESC}
 
-VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Android (iOS planned). Languages: English. Indian languages come later, each after a native-speaker review.
+VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Android. Languages: English. Indian languages come later, each after a native-speaker review.
 
 ## Features
 {feats}
