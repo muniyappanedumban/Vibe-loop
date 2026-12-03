@@ -27,7 +27,7 @@ export const FEATURES: Feature[] = [
     summary: 'Glow is the public side of VibeLoop. Post Drops — photos, short videos, thoughts and polls — give Glows to what you love, become a Fan of the people you like, and browse Roam to discover new creators, #tags and Hoods.',
     whoFor: 'Anyone who wants to share with friends, Fans or the wider community.',
     steps: ['Make a Drop: a photo, short video, thought or poll.', 'Choose who can see it and who can comment.', 'Add #tags, @mentions or a place if you want to.', 'Explore Roam to find people, tags and Hoods.'],
-    controls: ['Private profile with Knocks (follow requests)', 'Choose who can comment on your Drops', 'Save Drops to your Stash', 'Give Glows and VibeMoji reactions', 'Pin Drops to your profile', 'Share a Drop into a Hush chat', 'Report or block from any Drop or profile'],
+    controls: ['Private profile with Knocks (follow requests)', 'Choose who can comment on your Drops', 'Save Drops for later', 'Give Glows and VibeMoji reactions', 'Pin Drops to your profile', 'Share a Drop into a Hush chat', 'Report or block from any Drop or profile'],
     safety: 'Blocked accounts are filtered out of your Stream and search. Private profiles only show Drops to approved Fans, and reported Drops go to VibeLoop\'s moderation team.',
     visuals: [S('drift', 'The Roam discovery grid in VibeLoop, with search and #tag filters'), S('onboarding', 'The Glow welcome screen in VibeLoop: Share your world. Let it glow.')],
     related: ['blinks', 'loops', 'feed-dial', 'echo'],

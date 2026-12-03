@@ -67,13 +67,13 @@ def capabilities():
 def say(b: SayIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
     _on(db, u, "speechOutput")
     v, exe = voice(b.lang), piper_bin()
-    if not (v and exe): raise HTTPException(503, "Read aloud isn't available in this language on this server yet.")
+    if not (v and exe): raise HTTPException(503, "Read aloud isn't available in this language yet.")
     from .render import media_dir
     from .routes_media import signed_attachment
     mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.wav")
     try: subprocess.run([exe, "--model", v, "--output_file", out], input=b.text, text=True, check=True, timeout=60, capture_output=True)
     except subprocess.TimeoutExpired: raise HTTPException(503, "That took too long — try a shorter piece.")
-    except (subprocess.CalledProcessError, OSError): raise HTTPException(503, "Read aloud failed on this server.")
+    except (subprocess.CalledProcessError, OSError): raise HTTPException(503, "Read aloud didn't work. Please try again.")
     mf = M.MediaFile(id=mid, owner_id=u.id, mime="audio/wav", size=os.path.getsize(out), kind="audio", scan_status="clean", name="read-aloud.wav"); db.add(mf)
     db.add(M.KV(ns=SAY_NS, key=f"{M.now_ms():015d}-{mid}", value={})); db.commit()
     # never public and never shared with someone else: the text can be a followers-only Drop or a private answer
@@ -88,7 +88,7 @@ class TrIn(BaseModel):
 def translate(b: TrIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
     _on(db, u, "translation")
     base = lt_url()
-    if not base: raise HTTPException(503, "Translation isn't available on this server yet.")
+    if not base: raise HTTPException(503, "Translation isn't available yet.")
     try:
         r = httpx.post(f"{base}/translate", json={"q": b.text, "source": b.source, "target": b.target, "format": "text"}, timeout=30)
         r.raise_for_status(); j = r.json()

@@ -49,7 +49,7 @@ def apply_v4_profile(db: Session, u: M.User, d: dict):
     if "pronouns" in d: u.pronouns = (d.pop("pronouns") or "").strip()
     if "links" in d:
         links = [x.strip() for x in (d.pop("links") or []) if x and x.strip()]
-        if any(not URL_RE.match(x) for x in links): raise HTTPException(400, "Links must be http(s) URLs")
+        if any(not URL_RE.match(x) for x in links): raise HTTPException(400, "Links must start with http:// or https://")
         u.links = links[:3]
     if "profile_video" in d: d["profile_video"] = own_video(db, u, d["profile_video"])  # stays in u.profile JSON
     if "last_seen_visible" in d:

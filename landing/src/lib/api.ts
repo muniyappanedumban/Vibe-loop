@@ -23,7 +23,7 @@ function friendly(status: number, detail?: string): string {
 
 export async function post<T>(path: string, body: unknown, opts: { base?: string; token?: string; fetchImpl?: typeof fetch } = {}): Promise<T> {
   const base = opts.base ?? config.apiBaseUrl;
-  if (!base) throw new ApiError('This service is not connected yet.', 0, 'not-configured');
+  if (!base) throw new ApiError('This isn\'t available right now. Please try again later.', 0, 'not-configured');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   let res: Response;
@@ -61,7 +61,7 @@ export const isMfa = (r: LoginResult): r is MfaChallenge => (r as MfaChallenge).
 export type ContactPayload = { name: string; email: string; topic: string; message: string; company: string; page: string };
 /** POSTs JSON to VITE_CONTACT_ENDPOINT. Success only on a 2xx response. */
 export async function sendContact(p: ContactPayload, fetchImpl: typeof fetch = fetch): Promise<void> {
-  if (!config.contactEndpoint) throw new ApiError('The contact form isn\'t connected yet, so your message was not sent.', 0, 'not-configured');
+  if (!config.contactEndpoint) throw new ApiError('The contact form isn\'t available right now, so your message was not sent.', 0, 'not-configured');
   const url = new URL(config.contactEndpoint, typeof location !== 'undefined' ? location.href : 'http://localhost');
   const path = url.pathname + url.search;
   await post<unknown>(path, p, { base: url.origin, fetchImpl });

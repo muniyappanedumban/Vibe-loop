@@ -7,6 +7,7 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { useStore } from '../store/useStore';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { Ev } from '../lib/motionEvent';
@@ -63,8 +64,8 @@ export function Duet({ navigation, route }: any) {
 
 /** Settings → who can duet my videos (account-wide; teens are always off on the server). */
 export function DuetSettings() {
-  const [allow, setAllow] = useState(true); const { toast, show } = useToast();
-  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => show(v ? 'Pairclips allowed' : 'Pairclips turned off')).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
+  const saved = useStore(s => (s.settings as any).allowDuets !== false); const [allow, setAllow] = useState(saved); const { toast, show } = useToast();
+  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => { useStore.setState(s => ({ settings: { ...s.settings, allowDuets: v } as any })); show(v ? 'Pairclips allowed' : 'Pairclips turned off'); }).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Duet.duets", "Pairclips")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} />

@@ -18,6 +18,8 @@ export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
 import { AddPhone } from '../AddPhone';
 Object.assign(ADDON_SCREENS, { AddPhone });
+import { PhoneAccounts } from '../PhoneAccounts';
+Object.assign(ADDON_SCREENS, { PhoneAccounts });
 
 // device sign-in (Security â†’ Sign in another device; notices route to DeviceApprovals)
 import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
@@ -84,6 +86,9 @@ ADDON_ENTRIES.push({ route: 'ProHome', title: 'Vibe Work', sub: 'Professional pr
 import { LocalBuzz, OrgUpdates } from '../BusinessBuzz';
 Object.assign(ADDON_SCREENS, { LocalBuzz, OrgUpdates });
 ADDON_ENTRIES.push({ route: 'LocalBuzz', title: 'Local business', sub: 'News, offers and events from verified businesses near you', icon: 'shop', module: 'glow', flag: 'glow.businessBuzz' });
+// R153 business profile (business_page.py)
+import { BusinessHome, BusinessPageEdit } from '../BusinessPage';
+Object.assign(ADDON_SCREENS, { BusinessHome, BusinessPageEdit });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
@@ -113,6 +118,11 @@ ADDON_ENTRIES.push({ route: 'BrandEnquiries', title: 'Brand enquiries', sub: 'â€
 import { AskOrShare } from '../AskOrShare';
 Object.assign(ADDON_SCREENS, { AskOrShare });
 ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Question posts and link posts', icon: 'bulb', module: 'glow', flag: 'glow.askOrShare' });
+// Screens nothing opened before (shown only while their own section switch is on: lib/sectionSwitches.ts)
+ADDON_ENTRIES.push({ route: 'ColorDay', title: 'Color Day', sub: 'One colour a day to post in', icon: 'palette', module: 'glow' },
+  { route: 'First100', title: 'First 100 Club', sub: 'Your earliest supporters', icon: 'star', module: 'glow' },
+  { route: 'Fame', title: '60-Second Fame', sub: 'A new emerging creator every minute', icon: 'clock', module: 'glow' },
+  { route: 'GroupInvites', title: 'Group invitations', sub: 'Groups you were invited to', icon: 'towns', module: 'hush' });
 // Regional Hoods (EM-13-120)
 import { RegionalHoods } from '../../chat/screens/RegionalHoods';
 Object.assign(ADDON_SCREENS, { RegionalHoods });

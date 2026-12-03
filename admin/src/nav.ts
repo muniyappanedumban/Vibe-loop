@@ -199,8 +199,8 @@ export const HELP: Record<string, string> = {  // one page per line
   switches: 'Every on/off switch in one list.',
   onetap: 'OneTap orders and rides through partner apps: partner status, counts, masked orders; reading an order needs a reason and is audited.',
   themesmod: 'Shared themes people published: hide or show one (audited). A theme is only colours, a preset wallpaper and a font.',
-  staffaccess: 'Per-staff limits (R136): Hush/Glow, zones, campaigns, read-only, prepare-only, approve, money, export and an end date. Unset = as today; the owner is never limited; nobody sets their own; saving is confirmed and audited.',
-  emergency: 'Break-glass for emergency info (R138): one person asks with a listed reason and proof, a Super admin who is not them approves, the asker reads it for 15 minutes; every view is logged and the person is told.',
+  staffaccess: 'Per-staff limits: Hush/Glow, zones, campaigns, read-only, prepare-only, approve, money, export and an end date. Unset = as today; the owner is never limited; nobody sets their own; saving is confirmed and audited.',
+  emergency: 'Break-glass for emergency info: one person asks with a listed reason and proof, a Super admin who is not them approves, the asker reads it for 15 minutes; every view is logged and the person is told.',
   festivals: 'Festival colours by date and region. New ones start off.',
   noticewords: 'The words of the in-app notices about plans, payouts and ads.',
   aimodels: 'Versions of our own AI models: train one, put it live or go back.',
@@ -210,12 +210,12 @@ export const HELP: Record<string, string> = {  // one page per line
   callsdesk: 'Calls and group calls per app, account type and plan.',
   safetyrules: 'What is never allowed, and what the server really checks now. Read only.',
   subsdesk: 'Subscriptions and renewal rules. Finance staff only; each action needs a reason.',
-  accessdesk: 'Who may use which feature, and why someone can or cannot (R136). Wallet credits need the finance permission; larger changes wait for a second person.',
+  accessdesk: 'Who may use which feature, and why someone can or cannot. Wallet credits need the finance permission; larger changes wait for a second person.',
   publicwebsite: 'Switches for the public website. Looking needs settings access; saving needs permission to change settings.',
-  professioncerts: 'Which certificates each profession is asked for (R129): Needed, Optional or Off. GST and Udyam can never be Needed. Changing them needs the settings permission too.',
-  safetydesk: 'Safety alerts (R132): decide on an account with a reason; opening the details is audited. Rules for content that is never allowed can only be made stricter.',
-  studioadmin: 'Studio tools (R132): each tool on or off for Glow and Hush, best quality and daily limit, plus how rendering is doing. Says plainly when no engine is installed.',
-  trustdesk: 'Trust & Seals (R123): checks waiting, the Document centre (masked values; opening an ID picture needs a reason, confirming it is you, and is audited) and retention (a second person approves). Only staff the owner names.',
+  professioncerts: 'Which certificates each profession is asked for: Needed, Optional or Off. GST and Udyam can never be Needed. Changing them needs the settings permission too.',
+  safetydesk: 'Safety alerts: decide on an account with a reason; opening the details is audited. Rules for content that is never allowed can only be made stricter.',
+  studioadmin: 'Studio tools: each tool on or off for Glow and Hush, best quality and daily limit, plus how rendering is doing. Says plainly when no engine is installed.',
+  trustdesk: 'Trust & Seals: checks waiting, the Document centre (masked values; opening an ID picture needs a reason, confirming it is you, and is audited) and retention (a second person approves). Only staff the owner names.',
   leads: 'What a business pays for each valid lead, the limits of lead forms, and leads a business disputes: refund it or keep the charge.',
   workdesk: 'Review queues: job posts (waiting or reported), organisations (verify, seats), professional profiles (verify the badge) and held lead forms (approve or refuse, while Lead form review is ON). Every decision needs a note, is audited and tells the person; nobody decides their own.',
   moods: 'What people can do with Moods in Hush and Glow, file and time limits, reported Moods, and stopping one account. Every change needs a reason.',
@@ -225,7 +225,7 @@ export const HELP: Record<string, string> = {  // one page per line
   smartfilters: 'Smart text, time, location, mood, weather, date and festival overlays: switches per mode, templates, versions.',
   competitions: 'Chess and carrom competitions: make one, open entries, start it, cancel it, and decide a match that is stuck. Every step needs a reason.',
   internships: 'Internships for verified winners: programmes, applications and each step. Reading contact details needs a reason and is recorded.',
-  gamerewards: 'R78 game rewards: switches, rewards catalogue, cash locked until the owner records the legal check, verified winners and giving rewards.',
+  gamerewards: 'Game rewards: switches, rewards catalogue, cash locked until the owner records the legal check, verified winners and giving rewards.',
   switchdesk: 'One switch at a time: master, Hush/Glow sides, platforms, hold, people\'s own switch, history and put back.',
   privacyctl: 'Screenshot protection and chat privacy mode: master, Hush and Glow switches, time bounds, held chats, history.',
   userapp: 'Default settings and limits for Glow, Hush and global, per layer.',
@@ -348,5 +348,5 @@ const FAV = 'vl.admin.favs';
 export const loadFavs = (): string[] => { try { return JSON.parse(localStorage.getItem(FAV) || '[]'); } catch { return []; } };
 export const saveFavs = (f: string[]) => localStorage.setItem(FAV, JSON.stringify(f.slice(0, 20)));
 
-/** Not in the menu, the guides or the search, and not opened by their address: nothing on the server reads what this page saves (R151). The code stays. */
+/** Not in the menu, the guides or the search, and not opened by their address: nothing on the server reads what this page saves. The code stays. */
 export const HIDDEN_PAGES: readonly string[] = ['features'];

@@ -1,3 +1,5 @@
+import { useMyBusiness } from '../../screens/BusinessPage';
+import { dropPhoneKey } from '../../lib/phoneKeys';
 import { t as $t } from '../../lib/config';
 import { linkKey } from '../../lib/linkKey';
 import { date } from '../../lib/locale';
@@ -58,7 +60,7 @@ export function ChatMe({ navigation }: any) {
           <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
-              <Pressable accessibilityRole="button" onPress={() => forgetAccount(a.id).then(() => forgetSealed(a.id)).then(() => show('Account removed from this device'))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Account removed from this device'))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} /></Fx>))}
         <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= maxAcc ? `Account limit reached (${maxAcc})` : 'Add another account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
@@ -162,7 +164,7 @@ export function LanguageRegion() {
       <CCard style={{ marginTop: S.md }}>
         <CRow icon="globe" title={`Zone: ${cfg.resolvedFor.zone}`} sub={$t("app.chat.screens.Me.set_by_vibeloop_from_your_country", "Set by VibeLoop from your country")} />
         <CRow icon="crown" title={`Plan slab: ${cfg.resolvedFor.slab}`} sub={$t("app.chat.screens.Me.based_on_your_audience_size_affects_limi", "Based on your audience size; affects limits and fees")} />
-        <CRow icon="spark" title={`Config v${cfg.version}`} sub={`Platform fee ${(cfg.fees.platformFee * 100).toFixed(0)}% · max group ${cfg.limits.maxGroupSize ?? '—'}`} />
+        <CRow icon="spark" title={'Fees and group size'} sub={`Platform fee ${(cfg.fees.platformFee * 100).toFixed(0)}% · max group ${cfg.limits.maxGroupSize ?? '—'}`} />
       </CCard>
       {cfg.banner ? <CCard style={{ marginTop: S.md, backgroundColor: CC.tealSoft }}><Text style={{ fontWeight: '700', color: CC.ink }}>{typeof cfg.banner === 'string' ? cfg.banner : cfg.banner.text}</Text></CCard> : null}
     </CScreen>{toast}</View>
@@ -191,6 +193,12 @@ const s = StyleSheet.create({
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: CC.surface, borderRadius: 24, padding: S.lg, borderWidth: 1, borderColor: CC.line },
 });
 
+/** R153: the business this account works for, next to the accounts it can switch to. */
+function BusinessRow({ navigation }: any) {
+  const b = useMyBusiness(); if (!b) return null;
+  return <CCard style={{ marginBottom: S.sm }}><CRow icon="user" title={b.name} sub={$t("app.screens.BusinessPage.your_business", "Your business")} onPress={() => navigation.navigate('BusinessHome')} /></CCard>;
+}
+
 /** Shared account switcher (reachable from both modules). Max 5 accounts per device. */
 export function Accounts({ navigation }: any) {
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96
@@ -201,9 +209,10 @@ export function Accounts({ navigation }: any) {
       {sess.accounts.map(a => (
         <CCard key={a.id} style={{ marginBottom: S.sm }}>
           <CRow title={a.name} sub={a.handle} right={a.id === sess.activeId ? <ChatIcon name="check" size={22} color={CC.teal} /> : <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); loadConfig(); navigation.reset({ index: 0, routes: [{ name: sess.module === 'chat' ? 'ChatMain' : 'Main' }] }); }).catch(e => show(e.message, true))} />} />
-          {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => forgetAccount(a.id).then(() => forgetSealed(a.id)).then(() => show('Removed'))} /> : null}
+          {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Removed'))} /> : null}
         </CCard>))}
       {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts", "No signed-in accounts.")}</Text> : null}
+      <BusinessRow navigation={navigation} />
       <CBtn icon="plus" title={sess.accounts.length >= maxAcc ? 'Limit reached — remove one to add' : 'Add account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} style={{ marginTop: S.sm }} />
       <Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.Me.each_account_signs_in_with_its_own_id_an", "Each account signs in with its own @ID and one-time code. Up to 5 accounts can share one email.")}</Text>
     </CScreen>{toast}</View>

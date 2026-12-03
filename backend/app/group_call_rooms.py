@@ -186,7 +186,7 @@ def token(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     if u.id not in [p["id"] for p in _live(c)]: raise HTTPException(403, "Join the call first")
     if u.id in d["removed"]: raise HTTPException(403, "The host removed you from this call")
     if d["lobby"] and not is_host(db, c, u.id) and u.id not in d["admitted"]: raise HTTPException(403, "Wait for the host to let you in")
-    if not sfu_ready(db): raise HTTPException(503, "Big calls need the media server, which isn't set up yet")
+    if not sfu_ready(db): raise HTTPException(503, "Calls with this many people aren't available yet")
     from .routes_live import room_token, _server
     cfg = _server(db); p = perms(d, u.id)
     src = [s for k, v in SOURCES.items() if p[k] for s in v]

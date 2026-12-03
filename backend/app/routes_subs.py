@@ -405,7 +405,7 @@ _MC.register("subs.extend")(lambda db, p, ap: admin_action(p["sid"], AdminActIn(
 # A plan unlocks only the features listed for it (kv plan_features[plan_id] = [keys]); an empty list unlocks nothing.
 # Server code asks has_feature(db, user, key) — never "has any subscription".
 FEATURE_KEYS = ("auto_edits", "hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
-                "story_analytics", "longer_moments", "custom_moment_labels", "priority_support", "creator_tools_pro", "ad_free_glow")
+                "story_analytics", "longer_moments", "custom_moment_labels", "priority_support", "creator_tools_pro", "ad_free_glow", "business_team", "business_updates")
 
 def plan_features(db: Session, plan_id: str) -> list[str]:
     r = db.get(M.KV, ("plan_features", plan_id)); return list((r.value or {}).get("keys", [])) if r else []

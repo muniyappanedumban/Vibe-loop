@@ -54,7 +54,7 @@ def for_guest(e, u, owner):
 def _id(p): return f"{p}_{uuid.uuid4().hex[:10]}"
 def _str(v, n, req=False):
     if v is None and not req: return None
-    if not isinstance(v, str) or not v.strip() or len(v) > n: raise HTTPException(400, f"text up to {n} chars")
+    if not isinstance(v, str) or not v.strip() or len(v) > n: raise HTTPException(400, f"Text can be up to {n} chars")
     return v.strip()
 def _ms(v, name):
     if v is None: return None
@@ -79,12 +79,12 @@ def add_event(b: dict = Body(...), req: Request = None, u: M.User = Depends(curr
     if kind != "event": need(db, kind)
     e = {"id": _id("ev"), "kind": kind, "title": _str(b.get("title"), 120, True), "at": _ms(b.get("at"), "at"), "yearly": kind != "event",
          "countdown": bool(b.get("countdown")), "alertMin": None, "location": None, "guests": [], "rsvp": {}, "alerted": None}
-    if e["at"] is None: raise HTTPException(400, "at required")
+    if e["at"] is None: raise HTTPException(400, "Choose a date and time")
     if e["countdown"]: need(db, "countdown")
     if b.get("location") is not None: need(db, "location"); e["location"] = _str(b["location"], 200)
     if b.get("alertMin") is not None:
         need(db, "alert")
-        if not isinstance(b["alertMin"], int) or not 0 <= b["alertMin"] <= 10080: raise HTTPException(400, "alertMin 0-10080")
+        if not isinstance(b["alertMin"], int) or not 0 <= b["alertMin"] <= 10080: raise HTTPException(400, "An alert can be at most 7 days before")
         e["alertMin"] = b["alertMin"]
     if b.get("guests"):
         need(db, "group_event"); e["guests"] = SI.names(b["guests"], u.id); SI.limit(u, req)
@@ -194,7 +194,7 @@ def _apply_task(db, u, t, b):
         if b["repeat"] not in (None, "daily", "weekly", "monthly"): raise HTTPException(400, "repeat daily|weekly|monthly|null")
         t["repeat"] = b["repeat"]
     if "checklist" in b:
-        if not isinstance(b["checklist"], list) or len(b["checklist"]) > 50: raise HTTPException(400, "checklist up to 50")
+        if not isinstance(b["checklist"], list) or len(b["checklist"]) > 50: raise HTTPException(400, "A checklist can have up to 50 items")
         t["checklist"] = [{"text": _str(c.get("text") if isinstance(c, dict) else c, 120, True), "done": bool(c.get("done")) if isinstance(c, dict) else False} for c in b["checklist"]]
     if "remindAt" in b: need(db, "reminder"); t["remindAt"] = _ms(b["remindAt"], "remindAt"); t["reminded"] = None
     if "note" in b: need(db, "completion"); t["note"] = _str(b["note"], 500)
@@ -236,7 +236,7 @@ def del_task(tid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.post("/me/planner/templates")
 def add_template(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, "template"); items = b.get("items")
-    if not isinstance(items, list) or not 1 <= len(items) <= 50: raise HTTPException(400, "items: 1-50 strings")
+    if not isinstance(items, list) or not 1 <= len(items) <= 50: raise HTTPException(400, "Add 1 to 50 items")
     SI.writer(db, u); h = held(db, u.id); d = h.d
     if len(d["templates"]) >= 200: raise HTTPException(400, "Template limit reached")
     tp = {"id": _id("tp"), "name": _str(b.get("name"), 60, True), "items": [_str(x, 120, True) for x in items]}
@@ -253,7 +253,7 @@ def log_timer(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessio
     kind = b.get("kind")
     if kind not in KINDS: raise HTTPException(400, "kind focus|study|break|custom")
     need(db, kind, "history"); mins = b.get("minutes")
-    if not isinstance(mins, int) or not 1 <= mins <= 600: raise HTTPException(400, "minutes 1-600")
+    if not isinstance(mins, int) or not 1 <= mins <= 600: raise HTTPException(400, "Choose 1 to 600 minutes")
     if b.get("sound") is not None:
         need(db, "ambient")
         if b["sound"] not in ("rain", "cafe", "waves", "forest", "white"): raise HTTPException(400, "sound rain|cafe|waves|forest|white")
@@ -268,11 +268,11 @@ def timer_history(u: M.User = Depends(current_user), db: Session = Depends(get_d
 @router.put("/me/planner/goal")
 def set_goal(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, "goal"); g = b.get("dailyMin")
-    if not isinstance(g, int) or not 0 <= g <= 720: raise HTTPException(400, "dailyMin 0-720")
+    if not isinstance(g, int) or not 0 <= g <= 720: raise HTTPException(400, "Choose 0 to 720 minutes a day")
     rem = b.get("reminderHour")
     if rem is not None:
         need(db, "focus_reminder")
-        if not isinstance(rem, int) or not 0 <= rem <= 23: raise HTTPException(400, "reminderHour 0-23")
+        if not isinstance(rem, int) or not 0 <= rem <= 23: raise HTTPException(400, "Choose an hour from 0 to 23")
     SI.writer(db, u); h = held(db, u.id); d = h.d; d["goal"] = {"dailyMin": g, "reminderHour": rem, "tzOffsetMin": int(b.get("tzOffsetMin", 330))}; h.save(); db.commit(); return d["goal"]
 
 @router.get("/me/planner/weekly")

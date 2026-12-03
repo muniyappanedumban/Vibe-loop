@@ -56,7 +56,7 @@ test('J3v2: no admin page reads an unset feature as ON', () => {
 
 test('R114: switches nothing reads are marked and locked on All Switches', async () => {
   const { DEAD } = await import('../src/switchState.ts');
-  assert.ok(DEAD.size > 0 && DEAD.has('chatBubble') && !DEAD.has('worthit'));
+  assert.ok(DEAD.size > 0 && DEAD.has('swipeWorlds') && !DEAD.has('chatBubble') && !DEAD.has('worthit'));
   const page = readFileSync('src/pages/UserAppSettings.tsx', 'utf8');
   assert.ok(page.includes("DEAD.has(r.k)") && page.includes('not connected'));
 });

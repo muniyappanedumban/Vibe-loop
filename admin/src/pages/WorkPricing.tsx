@@ -56,7 +56,7 @@ export function WorkPricing() {
   const bad = rows.filter(i => eff(i).active && outOfRange(i.section, eff(i).price));
   const draft = (code: string, body: object) => run(() => api(`/admin/prices/${encodeURIComponent(code)}`, { method: 'PUT', body }), 'Draft saved — publish to apply');
 
-  if (missing) return <Card title="Work pricing"><p className="muted">The price book (#278) isn't on this server yet, so there is nothing to edit. Candidate fees are always ₹0.</p></Card>;
+  if (missing) return <Card title="Work pricing"><p className="muted">The price book isn't on this server yet, so there is nothing to edit. Candidate fees are always ₹0.</p></Card>;
   if (!book) return <Card title="Work pricing"><p className="muted">{err ?? 'Loading…'}</p></Card>;
   return (
     <div className="grid">

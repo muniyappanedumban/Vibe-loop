@@ -46,10 +46,10 @@ export function ReleaseGate({ navigation, route }: any) {
   const synth = l.drafts.some(d => d.synthetic);
   const allChecked = checks.rights && checks.music && checks.consent && (!synth || checks.synthetic);
   const sign = async () => {
-    if (online()) { try { const p = await publishOnline(l.id, RELEASE_AS, checks); show(`Released · server token ${p.tokenId.slice(0, 12)}… consumed`); } catch (e: any) { show(e.message, 'err'); } return; }
+    if (online()) { try { await publishOnline(l.id, RELEASE_AS, checks); show('Released'); } catch (e: any) { show(e.message, 'err'); } return; }
     const tok = st.issueToken('publish', `publish:${l.id}:${RELEASE_AS}`);
     const r = st.publish(l.id, RELEASE_AS, tok.id);
-    r.ok ? show(`Released · token ${tok.id.slice(0, 12)}… consumed`) : show(r.reason!, 'err');
+    r.ok ? show('Released') : show(r.reason!, 'err');
   };
   const items: [keyof typeof checks, string][] = [['rights', 'I own or have rights to all footage'], ['music', 'Music & sounds are licensed'], ['consent', 'Everyone shown has consented'], ['synthetic', 'AI-generated parts are labelled']];
   return (

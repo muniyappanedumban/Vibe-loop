@@ -26,7 +26,7 @@ const SPACES: (E & { icon: IconName })[] = [
   { route: 'Channels', title: 'Channels', sub: 'Follow updates from creators and groups', icon: 'wave' },
   { route: 'Loops', title: 'Loops', sub: 'Releases you joined or tested', icon: 'loops' },
   { route: 'Library', title: 'Library', sub: 'Your saved sounds and media', icon: 'library' },
-  { route: 'Vault', title: 'Saved', sub: 'Drops you kept', icon: 'bookmark' },
+  { route: 'Saved', title: 'Saved', sub: 'Drops you kept', icon: 'bookmark' },
 ];
 export function SpacesHub({ navigation }: any) {
   const xs = useAvailable(navigation, SPACES) as typeof SPACES;

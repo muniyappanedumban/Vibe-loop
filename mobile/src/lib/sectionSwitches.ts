@@ -17,7 +17,7 @@ export const SECTION_SWITCH: Record<string, string> = {
 export const SWITCH_NOT_WIRED: string[] = [];  // Explore tab: navItems in lib/config.ts reads features.discover
 export const NEVER_SWITCHED = ['SignIn', 'Onboarding', 'Account', 'Security', 'Privacy', 'MutedAndBlocked', 'Payments', 'Payouts', 'PayoutDetails', 'SupportTickets', 'MeSections', 'FollowList', 'PrivacyDashboard', 'Copyright', 'CopyrightReport', 'Wellbeing', 'Payments', 'PaymentResult'];
 /** Off unless the admin turns them on (owner: location is admin-only), also with an old or missing config. */
-export const DEFAULT_OFF = ['nearby', 'hoodPlus', 'assessments'];
+export const DEFAULT_OFF = ['nearby', 'hoodPlus', 'assessments', 'socOriginals'];
 /** First release (owner 30 Nov): 18+, NO ads, NO payments. Ads and money screens are opt-in: unreachable unless the
  *  server explicitly sends every listed feature as true (same rule as useMoney). Own payment history (Payments) and
  *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. So do statements and bought

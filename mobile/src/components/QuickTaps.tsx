@@ -14,7 +14,7 @@ export const TAPS: { key: string; label: string; icon: any; route: string; param
   { key: 'photo', label: 'Quick photo', icon: 'camera', route: 'NewPost', params: { camera: true } },
   { key: 'voice', label: 'Quick voice', icon: 'mic', route: 'Audio' },
   { key: 'search', label: 'Seek', icon: 'search', route: 'Search' },
-  { key: 'saved', label: 'Save Stack', icon: 'bookmark', route: 'SaveStack' },
+  { key: 'saved', label: 'Save Stack', icon: 'bookmark', route: 'Saved' },
   { key: 'recall', label: 'Recall', icon: 'clock', route: 'Recall' },
   { key: 'studio', label: 'Studio', icon: 'palette', route: 'StudioHub' },
   { key: 'live', label: 'Live', icon: 'live', route: 'Live' },

@@ -1,6 +1,6 @@
 // Product-page content for the other apps the VibeLoop team publishes. Every feature below comes from the app's live Google Play
 // listing, fetched 2026-11-26. R111: the three food-delivery app pages are in landing/archive/r111/products.before-r111.ts. Stories are written from those facts — nothing is invented.
-export type Graphic = 'order-flow' | 'kitchen' | 'rider' | 'route' | 'driver';
+export type Graphic = 'people' | 'kitchen' | 'rider' | 'route' | 'driver';
 export type ProductPage = {
   id: string;
   title: string;

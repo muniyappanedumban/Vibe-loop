@@ -9,6 +9,7 @@ import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
 import './outbox';
 import { rememberTicket, forgetTicket, withTicket } from './signupTicket';  // registers the outbox purge used by forgetAccount
+import { phoneKeys, keyFor, renewPhoneKey, dropPhoneKey } from './phoneKeys';
 import './sectionsOpenStore';  // registers its forget hook at start-up, before any sign-out or expired refresh (vibeloop5)
 
 let refreshing: Promise<void> | null = null; let turn = 0;
@@ -22,7 +23,7 @@ export async function bootstrap() {
   const u = O(d?.user);
   useStore.setState(s => ({
     ...s, onboarded: true, user: { name: u.name ?? '', handle: u.handle ?? '', role: u.role ?? 'fan' }, loops: L(d?.loops), txns: L(d?.txns), payouts: L(d?.payouts),
-    notices: L(d?.notices), audit: L(d?.audit), assets: L(d?.assets), insights: L(d?.insights), published: L(d?.published), settings: { ...s.settings, ...O(d?.settings) },
+    notices: L(d?.notices), audit: L(d?.audit), assets: L(d?.assets), insights: L(d?.insights), published: L(d?.published), settings: { ...s.settings, ...O(d?.settings), ...(typeof d?.duetsAllowed === 'boolean' ? { allowDuets: d.duetsAllowed } : {}) },
   }));
   const so = O(d?.social);
   useSocial.setState(s => ({
@@ -55,7 +56,7 @@ const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.ha
 async function finishLogin(r: any) {
   forgetTicket();   // signed in: the sign-up ticket has done its job
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await require('./appPin').signedInAgain(r.user.id); await bootstrap(); return r.user;
+  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await require('./appPin').signedInAgain(r.user.id); await bootstrap(); void renewPhoneKey(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
@@ -76,7 +77,15 @@ export const resendSignupCode = (email: string, channel: 'email' | 'sms') => cal
 /** Result of a sign-in step: signed in, or the account has two-factor on and needs a second code. */
 export type LoginStep = { user: any; mfaTicket?: undefined; needsPhone?: boolean; requirePhone?: boolean } | { user?: undefined; mfaTicket: string };
 async function loginStep(r: any): Promise<LoginStep> { return r.mfaRequired ? { mfaTicket: r.mfaTicket } : { user: await finishLogin(r), needsPhone: !!r.needsPhone, requirePhone: !!r.requirePhone }; }
-export async function verifyOtp(identifier: string, code: string) { return loginStep(await call<any>('POST', '/auth/otp/verify', withTicket({ identifier: identifier.trim(), code }))); }
+export async function verifyOtp(identifier: string, code: string): Promise<LoginStep | { user?: undefined; mfaTicket?: undefined; phoneTicket: string }> {
+  const r = await call<any>('POST', '/auth/otp/verify', withTicket({ identifier: identifier.trim(), code })); return r.chooseAccount ? { phoneTicket: r.phoneTicket } : loginStep(r);
+}
+/** R153: the number has several accounts (phone_accounts.py). The ticket from the SMS code opens one of them. */
+export type PhoneKnown = { id: string; handle: string; name: string; hue: number };
+export const phoneKnown = async (ticket: string): Promise<PhoneKnown[]> => { const keys = await phoneKeys(); return keys.length ? (await call<{ accounts: PhoneKnown[] }>('POST', '/auth/phone/known', { ticket, keys })).accounts : []; };
+export const phoneOpen = async (ticket: string, id: string) => loginStep(await call<any>('POST', '/auth/phone/open', { ticket, key: await keyFor(id) }));
+export const phoneAsk = (ticket: string, account: string) => call<{ message: string; demoCode?: string }>('POST', '/auth/phone/ask', { ticket, account: account.trim() });
+export const phoneProve = async (ticket: string, account: string, code: string) => loginStep(await call<any>('POST', '/auth/phone/prove', { ticket, account: account.trim(), code: code.trim() }));
 /** Second step for accounts with two-factor: authenticator code or a recovery code. */
 export async function verifyMfa(ticket: string, code: string) { return finishLogin(await call<any>('POST', '/auth/mfa/verify', { ticket, code: code.trim() })); }
 /** Password login (staff / seeded test users). */
@@ -92,7 +101,7 @@ export async function signOut() { const id = useSession.getState().activeId; awa
 export async function signOutEverywhere() { const id = useSession.getState().activeId; await call('POST', '/auth/logout-all'); await leave(id); }
 /** `id`: the account they asked for. Somebody may have switched while the server was asked: the account on screen then stays as it is. */
 async function leave(id: string | null) {
-  if (id) await forgetAccount(id);      // forgetAccount drops the account's local lists too
+  if (id) { await dropPhoneKey(s.activeId); await forgetAccount(id); }      // forgetAccount drops the account's local lists too
   if (useSession.getState().activeId) return;
   if (useGate.getState().kind === 'session') useGate.setState({ kind: null, message: '' });      // they asked to sign out: no "You were signed out" over the next account
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.

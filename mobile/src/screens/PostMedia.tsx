@@ -160,7 +160,7 @@ function CaptionsCard({ postId }: { postId: string }) {
       {made ? <Btn small kind="ghost" title="Use the captions made for you" style={{ marginTop: 8 }} onPress={() => { edited.current = false; setRows(made); setMade(null); }} /> : null}
       {rows.map((r, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
-          <View style={{ width: 64 }}><Field label={$t("app.screens.PostMedia.at_s", "At (s)")} value={r.at} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
+          <View style={{ width: 64 }}><Field label={$t("app.screens.PostMedia.at_s", "At (sec)")} value={r.at} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
           <View style={{ flex: 1 }}><Field label={`Line ${i + 1}`} value={r.text} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} maxLength={80} /></View>
           <Btn small kind="ghost" title="✕" onPress={() => edit(x => x.filter((_, j) => j !== i))} />
         </View>))}

@@ -51,7 +51,7 @@ def put_prefs(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessio
     p = prefs(u)
     if "warnBytes" in b:
         need(db, "warning", 2); w = b["warnBytes"]
-        if w is not None and (not isinstance(w, int) or not 50 * 1048576 <= w <= 100 * 1073741824): raise HTTPException(400, "warnBytes 50 MB–100 GB")
+        if w is not None and (not isinstance(w, int) or not 50 * 1048576 <= w <= 100 * 1073741824): raise HTTPException(400, "Choose a size from 50 MB to 100 GB")
         p["warnBytes"] = w
     if "override" in b:  # {"scope": "chat"|"contact"|"group", "id": "...", "photos": bool, "videos": bool} or {"scope","id","clear":true}
         o = b["override"] or {}; scope = o.get("scope"); pat = {"chat": 3, "contact": 4, "group": 5}.get(scope)

@@ -310,7 +310,7 @@ export function HushChats({ navigation }: any) {
       <Sec t="HISTORY" />
       <CCard>
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archived_chats", "Archived chats")} sub={`${st.archived} archived`} onPress={() => navigation.navigate('HushArchive')} />
-        {fExport ? <CRow icon="share" title={$t("app.chat.screens.HushSettings.export_all_chats", "Export all chats")} sub={$t("app.chat.screens.HushSettings.json_file_encrypted_messages_stay_sealed", "JSON file · encrypted messages stay sealed")} onPress={exportAll} /> : null}
+        {fExport ? <CRow icon="share" title={$t("app.chat.screens.HushSettings.export_all_chats", "Export all chats")} sub={$t("app.chat.screens.HushSettings.json_file_encrypted_messages_stay_sealed", "A file for your own records. Encrypted messages stay sealed")} onPress={exportAll} /> : null}
         <Ev motionKey="both.storage_cleanup" kind="pop" trigger={cleared}><CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_saved_copies", "Clear saved copies")} sub={`${$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")}${cacheKB != null && catalogOn(itemId(46, 7, 1), 'hush') ? ` · using ${cacheKB >= 1024 ? (cacheKB / 1024).toFixed(1) + ' MB' : cacheKB + ' KB'}` : ''}`} onPress={clearCache} /></Ev>
       </CCard>
     </CScreen>{toast}</View>
@@ -441,7 +441,7 @@ export function E2eeFacts() {
     ['No forward secrecy yet', "Messages use your long-term keys. If a device key leaked, older messages could be read. Rotating session keys are planned."],
     ['Groups are not end-to-end yet', 'Group chats, photos, videos, voice notes and calls are protected in transit (HTTPS) and stored on our server.'],
     ['Independent review pending', "The encryption hasn't been audited by an outside security firm yet. We'll publish the result when it is."],
-    ['Metadata is visible to the server', 'Who you message and when (not what) is known to VibeLoop so messages can be delivered.'],
+    ['VibeLoop can see who you message', 'Who you message and when (not what) is known to VibeLoop so messages can be delivered.'],
   ];
   return (
     <CCard style={{ marginTop: 12 }}>

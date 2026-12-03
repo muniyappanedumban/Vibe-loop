@@ -45,7 +45,7 @@ def _on(db: Session, u: M.User):
 def _server(db: Session) -> dict:
     from .routes_integrations import get_config
     cfg = get_config(db, "livekit")
-    if not cfg: raise HTTPException(503, "Live needs the media server, which isn't set up yet")
+    if not cfg: raise HTTPException(503, "Live isn't available yet")
     return cfg
 
 AUDIO_PREFIX = "liveaudio_"   # SOC-098: an audio room is a live whose room name has this prefix (no new column)

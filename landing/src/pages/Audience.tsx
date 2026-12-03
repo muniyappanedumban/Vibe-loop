@@ -166,7 +166,7 @@ export function Advertisers() {
                 <figcaption className="muted" style={{ padding: 'var(--s-3) var(--s-4)' }}>{cap}</figcaption>
               </figure>))}
           </div>
-          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from the staging build of Adforge on the web. Payments there run in test mode until VibeLoop switches on live payments.</p>
+          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Adforge on the web. Payments there run in test mode until VibeLoop switches on live payments.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="arules">
@@ -177,7 +177,7 @@ export function Advertisers() {
               ['No ads in private spaces', 'No ads inside Hush conversations or calls, and none in Hideaway.'],
               ['No targeting of minors', 'Ads are never targeted at people under 18.'],
               ['No sensitive-category targeting', 'No targeting by health, religion, caste, sexuality, political views or other sensitive traits.'],
-              ['Every campaign reviewed', 'Ads and creatives are reviewed before they run, and removed if they break the rules.'],
+              ['Every campaign reviewed', 'Campaigns are reviewed before they run, and any ad that breaks the rules is removed.'],
               ['Clearly labelled', 'Ads are always marked as ads.'],
               ['Honest reporting', 'You pay only for what you approve, and reports are based on real delivery data.'],
             ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="shield" size={18} /> {h}</h3><p>{p}</p></article>)}

@@ -35,7 +35,7 @@ APP_ROUTES = {
     "MeetingNotes", "MeetupBoard", "Memberships", "MemeMaker", "Memory", "MemoryJar", "MemoryLane", "MentorMatch", "MentorNotes", "MicroChallenge",
     "MicroChallenges", "MoodDrop", "MoodWeather", "MoodboardPins", "Motion", "MutedAndBlocked", "MyCode", "MyData", "MyReceipt", "MyReceipts", "Nearby",
     "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "OrgInvites", "Outbox",
-    "PackingKits", "Pacts", "PageView", "PaymentResult", "Payments", "Payout", "PayoutDetails", "Personas", "PetCorner", "PetCornerPet", "PhotoPrompt",
+    "PackingKits", "Pacts", "PageView", "PaymentResult", "Payments", "Payout", "PayoutDetails", "Personas", "PetCorner", "PetCornerPet", "PhoneAccounts", "PhotoPrompt",
     "PlaceNoteDrop", "PlanBoard", "PlaylistPins", "PollOfPlans", "PostArchive", "PostDetail", "PosterMaker", "PrivacyCheckup", "PrivacyDashboard",
     "ProductView", "Profile", "Props", "PublicGroups", "Purchases", "QrJoin", "QuietReply", "ReachWindows", "ReadLaterShelf", "Recall", "RecipeBox",
     "RecipeDetail", "RecipeSwap", "RefundRequests", "RegionalHoods", "ReleaseGate", "RemindThem", "RemixRelayChain", "RemixRelays", "RemovalRequests",

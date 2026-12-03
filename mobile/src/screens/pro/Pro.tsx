@@ -16,6 +16,7 @@ import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { CompanyUpdates } from '../BusinessBuzz';
 import { testName } from '../Assessments';
+import { CompanyPageCard, usePages } from '../BusinessPage';
 
 const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -34,6 +35,7 @@ async function pickEvidence(): Promise<string | null> {
 
 /** EM-17-098 professional dashboard */
 export function ProHome({ navigation }: any) {
+  const pages = usePages();
   const { data: h, err, load } = useLoad<any>('/pro/home');
   if (err || !h) return <Screen><Header title="Vibe Work" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const s = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -50,6 +52,7 @@ export function ProHome({ navigation }: any) {
       <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} />
       {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={s(h.hiring.employer.jobs, 'job')} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
+      {pages && h.organisation.orgId ? <Row icon="shop" title={$t('app.screens.BusinessPage.my_business', 'My business')} sub={$t('app.screens.BusinessPage.my_business_sub', 'Page, customers, team and ads in one place')} onPress={() => navigation.navigate('BusinessHome')} /> : null}
       <Row icon="user" title="Business account" sub={h.organisation.orgId ? (h.organisation.verified ? 'Verified organisation' : 'Organisation workspace') : 'Register your business'} onPress={() => navigation.navigate(h.organisation.orgId ? 'OrgEnquiries' : 'BusinessRegister')} />
       {h.organisation.verified ? <Row icon="user" title="Local updates" sub="Post news, offers and events" onPress={() => navigation.navigate('OrgUpdates')} /> : null}
     </> : <Text style={T.small}>Jobs, professional profiles and business tools are for adults (18+).</Text>}
@@ -223,13 +226,16 @@ export function CompanyPage({ route, navigation }: any) {
   const id = route?.params?.id; const { data: c, err, load } = useLoad<any>(`/companies/${id}`, [id]);
   if (err || !c) return <Screen><Header title="Company" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   return <Screen>
-    <Header title={c.name} sub={`Verified${c.category ? ` · ${c.category}` : ''}`} />
+    <Header title={c.name} sub={[c.page?.handle, c.verified ? 'Verified' : $t('app.screens.BusinessPage.not_verified', 'Not verified'), c.category].filter(Boolean).join(' · ')} />
+    {c.page ? <CompanyPageCard id={c.id} page={c.page} name={c.name} navigation={navigation} onChanged={load} /> : null}
     {c.legalName ? <Text style={T.small}>{c.legalName}</Text> : null}
     <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>{Object.entries(c.registrations).filter(([, v]) => v).map(([k]) => <Tag key={k} label={`${k.toUpperCase()} verified`} />)}</View>
-    <Btn title="Send an enquiry" onPress={() => navigation.navigate('CompanyEnquiry', { id, name: c.name })} style={{ marginVertical: 8 }} />
-    <CompanyUpdates companyId={id} />
-    <Text style={[T.h3, { marginTop: 8 }]}>Open jobs</Text>
-    {!c.openJobs.length ? <Text style={T.small}>No open jobs right now.</Text> : c.openJobs.map((j: any) => <Row key={j.id} title={j.title} sub={j.location || j.workMode} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
+    {c.verified ? <>
+      <Btn title="Send an enquiry" onPress={() => navigation.navigate('CompanyEnquiry', { id: c.id, name: c.name })} style={{ marginVertical: 8 }} />
+      <CompanyUpdates companyId={c.id} />
+      <Text style={[T.h3, { marginTop: 8 }]}>Open jobs</Text>
+      {!c.openJobs.length ? <Text style={T.small}>No open jobs right now.</Text> : c.openJobs.map((j: any) => <Row key={j.id} title={j.title} sub={j.location || j.workMode} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
+    </> : null}
   </Screen>;
 }
 

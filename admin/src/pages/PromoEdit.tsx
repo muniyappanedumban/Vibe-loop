@@ -1,13 +1,14 @@
 /* Change a saved promotion: PUT /admin/promotions/{id}. Part of Promotion Centre, Promotions. */
 import { useState } from 'react';
 import { api, uploadFile } from '../api';
+import { sure } from '../Ask';
 import { promoBody, promoForm, type PromoFull } from '../promoEdit';
 
 export function PromoEdit({ p, go, reload }: { p: PromoFull & { id: string; status: string }; go: (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promise<void>; reload: () => void }) {
   const [f, setF] = useState(() => promoForm(p)); const [busy, setBusy] = useState(false); const draft = p.status === 'draft' || p.status === 'changes_requested';
   const run = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { setBusy(true); try { await go(fn, ok, after); } finally { setBusy(false); } };
   const pick = (x: File) => run(async () => { const u = await uploadFile(x); setF(v => ({ ...v, media: { url: u.url, kind: x.type.startsWith('video/') ? 'video' : 'image' } })); }, 'Uploaded. Save to use it.');
-  const save = () => { if (draft || confirm('Save? It isn’t shown to anyone until it is approved again.')) void run(() => api(`/admin/promotions/${p.id}`, { method: 'PUT', body: promoBody(p, f) }), draft ? 'Saved' : 'Saved. It is in review now.', reload); };
+  const save = async () => { if (draft || await sure('Save? It isn’t shown to anyone until it is approved again.')) void run(() => api(`/admin/promotions/${p.id}`, { method: 'PUT', body: promoBody(p, f) }), draft ? 'Saved' : 'Saved. It is in review now.', reload); };
   return <div className="mb"><b className="small">Edit</b><div className="row wrap">
     <input aria-label="Title" placeholder="Title" maxLength={120} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
     <input aria-label="Text" placeholder="Text" maxLength={1000} value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />

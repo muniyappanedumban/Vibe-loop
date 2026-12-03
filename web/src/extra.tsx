@@ -68,7 +68,7 @@ export function OrgPage() {
       <div className="card"><h2>Members</h2>
         <table className="table"><thead><tr><th>Name</th><th>Role</th><th>Department</th></tr></thead>
           <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td><MemberDepartment mine={o.myRole} m={m} list={o.departments ?? []} done={q.reload} /></td></tr>)}</tbody></table>
-        {o.invites.length ? <p className="muted small">{o.invites.length} invite(s) waiting for an answer.</p> : null}
+        {o.invites.length ? <p className="muted small">{o.invites.length === 1 ? '1 invitation is' : `${o.invites.length} invitations are`} waiting for an answer.</p> : null}
       </div>
       {canManage && <Departments list={o.departments ?? []} done={q.reload} />}
       {canManage && <form className="card" onSubmit={invite}><h2>Invite someone</h2>

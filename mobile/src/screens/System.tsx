@@ -12,12 +12,11 @@ import { inTurn, saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
 import { KycStatusCard } from './PayoutDetails';
-import { confirmsHandle } from '../lib/confirmHandle';
 import { useUploadQuality, UPLOAD_QUALITY, qualitySub, qualityNote } from '../lib/uploadQuality';
 import { useConfig } from '../lib/config';
 import { mayChange } from '../lib/askPerson';
@@ -139,6 +138,7 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
 }
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
+  const duetsOn = useConfig(c => (c.cfg.features as any).duets === true);
   const trustOn = useConfig(c => { const f = c.cfg.features as any; return f.trust === true && (f.trustVault === true || f.realmark === true); });   // R123
   const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
   useEffect(() => { setEmergencyKept(false); if (emergencyOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/emergency-info').then(r => { if (live && Array.isArray(r?.contacts)) setEmergencyKept(true); }).catch(() => {}); return () => { live = false; }; }, [emergencyOn, meNow]);
@@ -146,8 +146,6 @@ export function Settings({ route, navigation }: any) {
   useEffect(() => { setNumberKept(false); if (numberFindOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/contacts/findable').then(r => { if (live && r?.on === true) setNumberKept(true); }).catch(() => {}); return () => { live = false; }; }, [numberFindOn, meNow]);
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality(); const cfgLimits = useConfig(c => c.cfg.limits);
   const { toast, show } = useToast();
-  const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
-  const [ask, setAsk] = useState(false); const [typed, setTyped] = useState(''); const [sending, setSending] = useState(false);
   const ai = useAi(); const aiSays = ai.ai.state === 'on' ? 'Captions made for you. Off: you type them yourself. Trimming, joining and effects aren’t AI.' : ai.ai.state === 'off' ? 'Off: you type captions yourself. Trimming, joining and effects aren’t AI.' : ai.ai.state === 'loading' ? 'Reading…' : ai.ai.say;
   const setAi = async (v: boolean) => { const no = await ai.set(v); if (no) show(no, 'err'); };
   const asks = s.biometric !== false; const [busyAsk, setBusyAsk] = useState(false);   // R114 port (owner's question 56)
@@ -155,11 +153,6 @@ export function Settings({ route, navigation }: any) {
     if (busyAsk) return; setBusyAsk(true); const who = useSession.getState().activeId;
     try { const r = await mayChange(thisPhone, v); if (!r.ok) return show(r.say!, 'err'); if (useSession.getState().activeId !== who) return; if (online()) await call('PUT', '/settings', { biometric: v }); if (useSession.getState().activeId === who) useStore.setState(x => ({ settings: { ...x.settings, biometric: v } })); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusyAsk(false); }
-  };
-  const requestDeletion = () => {
-    if (sending || !confirmsHandle(typed, handle)) return; st.log('privacy.deletion_request', st.user.handle);
-    if (!online()) return show('You’re signed out. Sign in to ask for your account to be deleted.', 'err');
-    setSending(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAsk(false); setTyped(''); }).catch(e => show(e.message, 'err')).finally(() => setSending(false));
   };
   return (
     <View style={{ flex: 1 }}>
@@ -200,12 +193,7 @@ export function Settings({ route, navigation }: any) {
             {catalogOn(itemId(44, 8, 1), 'glow') ? <Row icon="clock" title="How long we keep things" sub="Read notifications, search history and more" onPress={() => navigation.navigate('RetentionView')} /> : null}
             <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
             <Row icon="check" title={$t("app.screens.System.consent_records", "Consent records")} sub={$t("app.screens.System.what_you_agreed_to_and_when", "What you agreed to, and when")} onPress={() => navigation.navigate('Consents')} />
-            <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => { setAsk(x => !x); setTyped(''); }} />
-            {ask ? <>
-              <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The VibeLoop team deletes your account after checking the request. This can’t be undone by you.")}</Text>
-              <Field label={`Type your @ID (${handle}) to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="none" placeholder={handle} />
-              <Btn small kind="danger" title={sending ? 'Sending…' : 'Send deletion request'} disabled={sending || !confirmsHandle(typed, handle)} onPress={requestDeletion} />
-            </> : null}
+            <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => navigation.navigate('DeleteAccount')} />
           </Card>
         </Grp> : null}
         {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
@@ -218,6 +206,7 @@ export function Settings({ route, navigation }: any) {
             <Text style={T.tiny}>{$t("app.screens.System.upload_quality", "UPLOAD QUALITY")}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
             <Text style={[T.small, { marginBottom: 10 }]}>{qualitySub(uq.q, cfgLimits)}. {qualityNote(cfgLimits)}</Text>
+            {duetsOn ? <Row icon="play" title={$t("app.screens.Duet.duets", "Pairclips")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} onPress={() => navigation.navigate('DuetSettings')} /> : null}
           </Card>
         </Grp> : null}
         {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title={$t("app.screens.System.monetisation", "Monetisation")}>

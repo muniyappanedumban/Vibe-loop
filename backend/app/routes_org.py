@@ -97,6 +97,10 @@ def member_of(db: Session, uid: str) -> A.Advertiser | None:
     seat = _kv(db, "org_seat", uid); oid = (seat.value or {}).get("orgId") if seat else None
     return db.get(A.Advertiser, oid) if oid and uid in _org(db, oid)["members"] else None
 
+def seats(db: Session, adv: A.Advertiser, org: dict) -> int:
+    from .business_plans import limit
+    return limit(db, adv, "business_team", org["seats"])
+
 def _need(role: str, allowed=MANAGE):
     if role not in allowed: raise HTTPException(403, "Only the workspace owner or an admin can do that")
 
@@ -107,7 +111,7 @@ def _view(db: Session, adv: A.Advertiser, org: dict, role: str) -> dict:
     members += [{"userId": k, "handle": users[k].handle if k in users else None, "name": users[k].name if k in users else None, **v} for k, v in org["members"].items()]
     pending = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.startswith(f"{adv.id}:", autoescape=True)))] if role in MANAGE else []
     return {"orgId": adv.id, "name": adv.business_name, "businessStatus": adv.status, "myRole": role, "legal": org["legal"], "departments": org["departments"],
-            "seats": org["seats"], "seatsUsed": 1 + len(org["members"]) + len(pending), "members": members, "invites": pending,
+            "seats": seats(db, adv, org), "seatsUsed": 1 + len(org["members"]) + len(pending), "members": members, "invites": pending,
             "verification": {k: v for k, v in org["verification"].items() if k != "evidence" or role in MANAGE}}
 
 
@@ -247,7 +251,7 @@ def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends
     if not is_known_adult(t): raise HTTPException(400, "Organisation seats are for adults (this account has no confirmed age of 18 or more)")
     if b.department and b.department not in org["departments"]: raise HTTPException(400, "Unknown department")
     pending = db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.startswith(f"{adv.id}:", autoescape=True))).all()
-    if 1 + len(org["members"]) + len(pending) >= org["seats"]: raise HTTPException(409, f"All {org['seats']} seats are used — remove someone or ask for more seats")
+    if 1 + len(org["members"]) + len(pending) >= (n := seats(db, adv, org)): raise HTTPException(409, f"All {n} seats are used — remove someone or ask for more seats")
     key = f"{adv.id}:{t.id}"
     if _kv(db, "org_invite", key): raise HTTPException(409, "Already invited")
     db.add(M.KV(ns="org_invite", key=key, value={"orgId": adv.id, "orgName": adv.business_name, "userId": t.id, "handle": t.handle, "role": b.role,
@@ -320,13 +324,16 @@ STAFF = perm("finance")
 
 @router.get("/admin/orgs")
 def admin_orgs(status: str = "pending", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .business_page import page, taken
     out = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "org")):
-        org = r.value or {}; v = org.get("verification") or {}
+    rows = [(r.key, r.value or {}) for r in db.scalars(select(M.KV).where(M.KV.ns == "org"))]
+    if status == "all": rows += [(k, {}) for k in set(db.scalars(select(M.KV.key).where(M.KV.ns == "biz_prof"))) - {k for k, _ in rows}]      # a page needs no papers, so no workspace record either
+    for key, org in rows:
+        v = org.get("verification") or {}
         if status != "all" and v.get("status") != status: continue
-        adv = db.get(A.Advertiser, r.key)
+        adv = db.get(A.Advertiser, key)
         if adv: out.append({"orgId": adv.id, "name": adv.business_name, "businessStatus": adv.status, "legal": org.get("legal"), "seats": org.get("seats"),
-                            "members": len(org.get("members") or {}), "verification": v})
+                            "members": len(org.get("members") or {}), "verification": v, "page": {k: pg.get(k) for k in ("handle", "about", "live", "removed")} | {"taken": taken(db, adv.id)} if (pg := page(db, adv.id)) else None})
     return {"items": sorted(out, key=lambda x: x["verification"].get("at") or 0)}
 
 class DecideIn(BaseModel):
@@ -361,3 +368,6 @@ def admin_seats(oid: str, b: SeatsIn, a: M.User = Depends(STAFF), db: Session = 
     org["seats"] = b.seats; _save(db, oid, org)
     audit(db, a.handle, "admin.org_seats", f"{oid} {b.seats} · {b.reason[:120]}"); db.commit()
     return {"orgId": oid, "seats": b.seats}
+
+from .business_page import router as _pages  # noqa: E402
+router.include_router(_pages)      # R153 business profile

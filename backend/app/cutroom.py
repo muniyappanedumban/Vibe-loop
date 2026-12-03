@@ -83,7 +83,7 @@ def _job(db: Session, jid: str) -> M.KV | None: return db.get(M.KV, (NS, jid))
 @router.post("/cutroom/jobs")
 def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
-    if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
+    if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing is switched off right now")
     from .ai_stop import refuse
     refuse(db)
     if (b.transition != "none" or b.shape != "9:16") and not feature(db, u, "cutroomLooks"): raise HTTPException(403, "Transitions and video shapes are switched off")

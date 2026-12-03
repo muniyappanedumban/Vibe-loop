@@ -85,7 +85,7 @@ def activate(b: dict = Body(...), u: M.User = Depends(current_user), db: Session
         if mode not in MODES: raise HTTPException(400, "unknown mode")
         guard(db, mode, "toggle")
         mins = b.get("minutes")
-        if mins is not None and not (isinstance(mins, int) and 1 <= mins <= 24 * 60): raise HTTPException(400, "minutes 1-1440")
+        if mins is not None and not (isinstance(mins, int) and 1 <= mins <= 24 * 60): raise HTTPException(400, "Choose 1 to 1440 minutes")
         f["active"], f["until"] = mode, (int(datetime.now(timezone.utc).timestamp() * 1000) + mins * 60000 if mins else None)
     save(u, f); db.commit(); return view(db, u)
 

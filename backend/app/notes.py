@@ -39,7 +39,7 @@ def got(db, u, wait=False):
 
 def _text(v, n, req=False):
     if v is None and not req: return None
-    if not isinstance(v, str) or (req and not v.strip()) or len(v) > n: raise HTTPException(400, f"text up to {n} chars")
+    if not isinstance(v, str) or (req and not v.strip()) or len(v) > n: raise HTTPException(400, f"Text can be up to {n} chars")
     return v
 def out(n):  # private notes are encrypted at rest; decrypt for the owner
     return {**n, "body": dec(n["body"]) if n.get("private") and n.get("body") else n.get("body")}
@@ -53,7 +53,7 @@ def _apply(db, u, n, b, d):
         need(db, "link"); url = b["url"]
         if url is not None:
             p = urlparse(str(url))
-            if p.scheme not in ("http", "https") or not p.netloc or len(url) > 2000: raise HTTPException(400, "url must be http(s)")
+            if p.scheme not in ("http", "https") or not p.netloc or len(url) > 2000: raise HTTPException(400, "The link must start with http:// or https://")
         n["url"] = url
     if "folder" in b:
         need(db, "folder")
@@ -66,7 +66,7 @@ def _apply(db, u, n, b, d):
     if "pinned" in b: need(db, "pin"); n["pinned"] = bool(b["pinned"])
     if "remindAt" in b:
         need(db, "reminder"); r = b["remindAt"]
-        if r is not None and (not isinstance(r, int) or r < 0): raise HTTPException(400, "remindAt epoch ms")
+        if r is not None and (not isinstance(r, int) or r < 0): raise HTTPException(400, "Choose a date and time for the reminder")
         n["remindAt"], n["reminded"] = r, None
     if "shared" in b:
         need(db, "shared")

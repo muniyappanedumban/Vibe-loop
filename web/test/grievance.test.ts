@@ -18,7 +18,7 @@ test('R125 J10: published officer shows name, contacts and the committed times',
 });
 test('R125 J10: every page footer and Help & support carry the block, read from /speakup/grievance-officer', () => {
   const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-  assert.match(src('App.tsx'), /<main id="main"[^>]*>\{body\}<Grievance \/><\/main>/);
+  assert.match(src('App.tsx'), /<main id="main"[^>]*>(?:<Keeping\.Provider [^\n]*?>)?\{body\}(?:<\/Keeping\.Provider>)?<Grievance \/><\/main>/);
   assert.match(src('support.tsx'), /<Grievance full \/>/);
   assert.match(src('App.tsx'), /<SignIn \/><div className="page narrow"><Grievance signedOut \/><\/div>/);   // signed out too (vibeloop5)
   assert.match(src('grievance.tsx'), /'\/speakup\/grievance-officer'/);

@@ -21,11 +21,11 @@ export function ProductGraphic({ kind, label }: { kind: Graphic; label: string }
         <defs>
           <linearGradient id="pg-line" x1="0" x2="1"><stop offset="0" stopColor="#5b4cf5" /><stop offset="1" stopColor="#2bd9a8" /></linearGradient>
         </defs>
-        {kind === 'order-flow' && <>
+        {kind === 'people' && <>
           <path d="M60 130 C 120 40, 180 40, 180 130 S 240 220, 300 130" className="pg-path" />
-          <Node x={60} y={130} icon="store" label="Restaurant" tone="#5b4cf5" />
-          <Node x={180} y={130} icon="pin" label="Rider" tone="#0f5f6e" />
-          <Node x={300} y={130} icon="user" label="You" tone="#2bd9a8" />
+          <Node x={60} y={130} icon="user" label="Friends" tone="#5b4cf5" />
+          <Node x={180} y={130} icon="user" label="You" tone="#0f5f6e" />
+          <Node x={300} y={130} icon="user" label="Everyone" tone="#2bd9a8" />
           <circle r="7" fill="#d4ff3f" className="pg-runner" style={{ offsetPath: `path('M60 130 C 120 40, 180 40, 180 130 S 240 220, 300 130')`, animationDuration: '4s' }} />
         </>}
         {kind === 'route' && <>

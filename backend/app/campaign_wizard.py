@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from . import models_ads as A
+from .kvutil import kv_lock
 from .security import audit, current_user
 from .perms import perm
 
@@ -63,18 +64,18 @@ def list_presets(u: M.User = Depends(current_user), db: Session = Depends(get_db
 @router.post("/business/audiences")
 def add_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv, validate_targeting
-    a = my_adv(db, u); cur = _presets(db, a.id)
+    a = my_adv(db, u); r = kv_lock(db, "adAudiences", a.id); cur = list(r.value or [])      # the whole team saves in one list
     if len(cur) >= MAX_PRESETS: raise HTTPException(400, f"At most {MAX_PRESETS} saved audiences")
     t = validate_targeting(dict(b.targeting), db)
     row = {"id": "aud_" + uuid.uuid4().hex[:12], "name": b.name.strip(), "targeting": t, "at": M.now_ms()}
-    db.merge(M.KV(ns="adAudiences", key=a.id, value=[*cur, row])); audit(db, u.handle, "ads.audience_save", row["id"]); db.commit(); return row
+    r.value = [*cur, row]; audit(db, u.handle, "ads.audience_save", row["id"]); db.commit(); return row
 
 @router.delete("/business/audiences/{pid}")
 def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv
-    a = my_adv(db, u); cur = _presets(db, a.id); new = [x for x in cur if x["id"] != pid]
+    a = my_adv(db, u); r = kv_lock(db, "adAudiences", a.id); cur = list(r.value or []); new = [x for x in cur if x["id"] != pid]
     if len(new) == len(cur): raise HTTPException(404, "Not found")
-    db.merge(M.KV(ns="adAudiences", key=a.id, value=new)); db.commit(); return {"ok": True}
+    r.value = new; audit(db, u.handle, "ads.audience_delete", pid); db.commit(); return {"ok": True}
 
 # ---------------- creative library ----------------
 @router.get("/business/creatives")

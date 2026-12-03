@@ -9,6 +9,7 @@ import { View, Text, ActivityIndicator, Share, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { confirmsHandle } from '../lib/confirmHandle';
 import { call, useSession, useGate } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { forgetSealed } from '../chat/sealGate';
@@ -28,7 +29,7 @@ const when = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'nume
 export function DeleteAccount({ navigation }: any) {
   const canDeactivate = useConfig(c => canServer(c.cfg, 'deactivate'));
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ scheduled: boolean; deleteAt: number | null; waits?: string; graceDays?: number; erasureHeld?: boolean }>('/me/deletion');
-  const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false); const [askTeam, setAskTeam] = useState(false);
   const handle = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle) ?? '';
   const del = async () => {
     setBusy(true);
@@ -36,7 +37,12 @@ export function DeleteAccount({ navigation }: any) {
       const r = await call<any>('POST', '/me/delete', { confirm });
       const me = useSession.getState().activeId; await signOut(); await forgetSealed(me); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
       if (r.deleted) return;
-    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+    } catch (e: any) { if (e?.status === 403 || e?.status === 409) setAskTeam(true); show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  // The server may not let people delete it themselves (admin switch, staff accounts): then the VibeLoop team does it.
+  const requestDeletion = () => {
+    if (busy || !confirmsHandle(confirm, handle)) return;
+    setBusy(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAskTeam(false); setConfirm(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false));
   };
   const cancel = async () => { setBusy(true); try { await call('POST', '/me/deletion/cancel'); show('Deletion cancelled — welcome back'); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
@@ -58,6 +64,10 @@ export function DeleteAccount({ navigation }: any) {
             <Btn small kind="ghost" title={$t("app.screens.Privacy.download_my_data_first", "Download my data first")} icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
             <Btn kind="danger" title={busy ? 'Deleting…' : 'Delete my account'} disabled={busy || confirm.trim().length < 2} onPress={del} />
+            {askTeam ? <>
+              <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The VibeLoop team deletes your account after checking the request. This can’t be undone by you.")}</Text>
+              <Btn small kind="danger" title={busy ? 'Sending…' : 'Send deletion request'} disabled={busy || !confirmsHandle(confirm, handle)} onPress={requestDeletion} />
+            </> : null}
           </Card>
         )}
       </Screen>

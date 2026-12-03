@@ -87,7 +87,7 @@ def transcript(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     row = db.get(M.KV, ("transcript", mid))
     if row: return row.value
     from .ai_stop import refuse; refuse(db)      # one that is made already can still be read
-    if not (FFMPEG and captions.capable()): raise HTTPException(503, "Transcripts aren't available on this server yet.")
+    if not (FFMPEG and captions.capable()): raise HTTPException(503, "Transcripts aren't available yet.")
     src = path_of(m.attachment.get("url", "")); base = os.path.join(media_dir(), f"vt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
         if not src: raise HTTPException(404, "Voice file is missing")

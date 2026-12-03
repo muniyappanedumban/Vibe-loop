@@ -65,7 +65,7 @@ def missing(db: Session, u: M.User, feature: str) -> list[str]:
     from .adult import is_known_adult
     p = policy(db, feature); now = M.now_ms(); out = []
     if feature in ADULT_ONLY and not is_known_adult(u): out.append("adult")
-    if p.mobile and not u.phone_verified: out.append("mobile")
+    if p.mobile and not __import__("app.phone_accounts", fromlist=["has_mobile"]).has_mobile(db, u): out.append("mobile")
     if p.verification and not db.scalar(select(TrustSeal.user_id).where(TrustSeal.user_id == u.id, TrustSeal.type == "realmark", TrustSeal.status == "active",
                                                                        (TrustSeal.until.is_(None)) | (TrustSeal.until > now))): out.append("verification")
     if p.documents:

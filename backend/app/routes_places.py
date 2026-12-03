@@ -120,7 +120,7 @@ def preview(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     key = _key(db)
-    if not key: raise HTTPException(404, "Map previews need the Maps key (Admin → Plugs → Maps)")
+    if not key: raise HTTPException(404, "Map previews aren't available right now")
     la, ln = coarse(lat), coarse(lng); ck = (la, ln, zoom)
     if ck not in _preview_cache:
         try:
