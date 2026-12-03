@@ -327,7 +327,7 @@ def _register_report_targets():
         j = db.get(H.Job, i); return j and {"label": j.title, "userId": j.poster_id, "status": j.status}
     def job_remove(db, i):
         j = db.get(H.Job, i)
-        if j: j.status, j.updated_at = "removed", M.now_ms(); return f"removed job:{i}"      # the 180 days for its CVs start now
+        if j: j.status = "removed"; return f"removed job:{i}"
     register_target("job", info=job_info, visible=lambda db, u, i: (j := db.get(H.Job, i)) is not None and j.status in ("open", "paused"), remove=job_remove)
     def mtg_info(db, i):
         m = db.get(H.Meeting, i); return m and {"label": f"{m.title} ({m.code})", "userId": m.host_id, "status": m.status}

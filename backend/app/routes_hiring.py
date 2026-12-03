@@ -130,8 +130,9 @@ def _my_job(db: Session, u: M.User, jid: str, lock: bool = False) -> H.Job:
 
 @router.put("/hiring/jobs/{jid}")
 def edit_job(jid: str, b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db); j = _my_job(db, u, jid)
+    _on(db); j = _my_job(db, u, jid, lock=True)
     if j.status in ("closed", "removed"): raise HTTPException(409, "This job is closed")
+    if j.status == "held": raise HTTPException(409, "This job is on hold while we check it")
     _check(b)
     j.title, j.category, j.description, j.skills = b.title.strip(), b.category, b.description.strip(), [s.strip()[:40] for s in b.skills if s.strip()]
     j.salary_min, j.salary_max, j.exp_min, j.exp_max, j.vacancies = b.salaryMin, b.salaryMax, b.expMin, b.expMax, b.vacancies
@@ -359,7 +360,7 @@ def admin_review(jid: str, b: ReviewIn, a: M.User = Depends(ADMIN), db: Session 
     if b.decision == "hold" and j.status != "open" and not waits(j): raise HTTPException(409, f"This job is {j.status}: there is nothing to hold")      # hidden while staff look into it; its employer can't reopen it
     j.status = {"approve": "open", "reject": "rejected", "remove": "removed", "hold": "held"}[b.decision]
     j.review_note, j.reviewed_by, j.updated_at = b.note, a.handle, M.now_ms()
-    if b.decision == "approve": j.reports = []
+    if b.decision == "approve": j.reports, j.closed_at = [], None      # open again: the 180 days for its CVs start at the next closing
     said = {"approve": "is live", "reject": "was rejected", "remove": "was removed", "hold": "is on hold while we check it"}[b.decision]
     db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"'{j.title}' {said}", body=b.note))
     if b.decision == "remove":
@@ -372,7 +373,7 @@ def admin_review(jid: str, b: ReviewIn, a: M.User = Depends(ADMIN), db: Session 
 # ---------- retention (owner decision: resumes 180 days after the job closes) ----------
 def prune_closed(db: Session) -> int:
     cut = M.now_ms() - RESUME_KEEP_MS; n = 0
-    for j in db.scalars(select(H.Job).where(H.Job.status.in_(("closed", "removed", "rejected")), func.coalesce(H.Job.closed_at, H.Job.updated_at) < cut)):
+    for j in db.scalars(select(H.Job).where(H.Job.status.in_(("closed", "removed", "rejected")), H.Job.closed_at.is_not(None), H.Job.closed_at < cut)):
         for a in db.scalars(select(H.Application).where(H.Application.job_id == j.id, H.Application.pruned == False)):  # noqa: E712
             a.resume_url, a.answers, a.cover_note, a.pruned = None, [], "", True; n += 1
     db.commit(); return n
