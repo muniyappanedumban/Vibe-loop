@@ -39,6 +39,7 @@ Don't go back to code without the email index (before migration b7c9e1f3a5d2) wh
 
 **Forward again:** after the next normal deploy run `docker compose ... exec -T api python -m app.refill`. The old code didn't keep the newest message of
 each chat, the hashtag rows, and the email and phone indexes; a changed email would keep its old index.
+It also fills the email and phone indexes of people who never had them: the same as the owner's backfill in the admin panel.
 
 The version of 27 Nov 2026 has its own way back: `rollback/`. If an upgrade stops halfway, start it again: it goes on where it stopped.
 

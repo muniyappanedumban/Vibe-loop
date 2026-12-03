@@ -22,9 +22,9 @@ def run() -> dict:
     out = {"chats": 0, "posts": 0, "people": 0}
     for ids in _ids(M.Conv):
         with SessionLocal() as db:
-            # only forward: a chat whose newest message was deleted keeps its place
-            out["chats"] += db.execute(text("UPDATE convs c SET last_at = x.at FROM (SELECT conv_id, max(at) AS at FROM chat_messages WHERE conv_id = ANY(:ids) GROUP BY conv_id) x "
-                                            "WHERE c.id = x.conv_id AND (c.last_at IS NULL OR c.last_at < x.at)"), {"ids": ids}).rowcount; db.commit()
+            # messages that wait for their time have an "at" far ahead (chat_due.py): they don't count, and don't keep a chat on top
+            out["chats"] += db.execute(text("UPDATE convs c SET last_at = x.at FROM (SELECT i AS id, (SELECT max(at) FROM chat_messages WHERE conv_id = i AND at <= :now) AS at FROM unnest(CAST(:ids AS text[])) i) x "
+                                            "WHERE c.id = x.id AND ((x.at IS NOT NULL AND (c.last_at IS NULL OR c.last_at < x.at)) OR c.last_at > :now)"), {"ids": ids, "now": M.now_ms()}).rowcount; db.commit()
     for ids in _ids(M.Post):
         with SessionLocal() as db:
             have: dict[str, set] = {}
@@ -34,15 +34,15 @@ def run() -> dict:
                 db.execute(delete(PostTag).where(PostTag.post_id == p.id)); db.add_all(rows_for(p)); out["posts"] += 1
             db.commit()
     wrong = lambda u: (u.email_bidx, u.phone_bidx) != (bidx("email", u.email), bidx("phone", u.phone))
-    for ids in _ids(M.User):
-        with SessionLocal() as db:
-            bad = [u.id for u in db.scalars(select(M.User).where(M.User.id.in_(ids))) if wrong(u)]
-            # first emptied: two people can have swapped a phone number, and the index is unique
-            rows = db.scalars(select(M.User).where(M.User.id.in_(bad)).order_by(M.User.id).with_for_update().execution_options(populate_existing=True)).all()
-            for u in rows: u.email_bidx = u.phone_bidx = None
-            db.flush()
-            for u in rows: fill(u); out["people"] += 1
-            db.commit()
+    # All wrong ones are emptied before the first is filled: a phone number can have moved between people, and the index is unique.
+    for clear in (True, False):
+        for ids in _ids(M.User):
+            with SessionLocal() as db:
+                bad = [u.id for u in db.scalars(select(M.User).where(M.User.id.in_(ids))) if wrong(u)]
+                for u in db.scalars(select(M.User).where(M.User.id.in_(bad)).order_by(M.User.id).with_for_update().execution_options(populate_existing=True)).all():
+                    if clear: u.email_bidx = u.phone_bidx = None
+                    else: fill(u); out["people"] += 1
+                db.commit()
     return out
 
 

@@ -44,6 +44,7 @@ jobs:
             cd ~/vibeloop
             git fetch origin develop
             git reset --hard origin/develop
+            test -z "$(docker ps -q --filter name=vibeloop-staging-api-run)" || { echo An earlier upgrade is still running: wait for it; exit 1; }
             sh deploy/keep-previous.sh vibeloop-staging api
             export GIT_SHA=$(git rev-parse HEAD)
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env build
