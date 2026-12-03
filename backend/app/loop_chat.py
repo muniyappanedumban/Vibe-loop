@@ -56,6 +56,8 @@ def file_of(db: Session, u: M.User, c: M.Conv, mid: str | None) -> dict | None:
     from .routes_media import signed_attachment
     m = db.get(M.ChatMsg, mid) if mid else None; a = (m.attachment or {}) if m else {}
     if not m or m.conv_id != c.id or m.deleted or m.enc is not None or m.at > M.now_ms() or (m.send_at or 0) > M.now_ms() or not visible(m, u, M.now_ms()) or m.kind in ("snap", "viewonce") or a.get("viewOnce") or not a.get("url") or m.id in (my_state(c, u.id).get("hidden") or []): return None
+    from .routes_groups import settings
+    if not settings(c)["allowDownload"]: return {"name": a.get("name"), "url": None}      # this group doesn't let files be saved: they open in the chat's own page
     return signed_attachment({k: a.get(k) for k in ("url", "name", "size", "mime", "kind")}, db=db, viewer=u.id, conv=c)
 
 def show(db: Session, r: LoopRecord, me: M.User, c: M.Conv) -> dict:

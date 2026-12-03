@@ -38,7 +38,7 @@ def upgrade() -> None:
     op.create_table('loop_alerts',
         sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True), sa.Column('module', s(20), primary_key=True),
         sa.Column('area', s(60), nullable=False), sa.Column('last_at', sa.BigInteger(), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
-    op.create_index('ix_loop_alerts_due', 'loop_alerts', ['module', 'last_at'])
+    op.create_index('ix_loop_alerts_due', 'loop_alerts', ['module', 'last_at']); op.create_index('ix_loop_alerts_area', 'loop_alerts', ['module', sa.text('lower(area)'), 'last_at'])
     op.create_table('loop_quizzes',
         sa.Column('id', s(40), primary_key=True), sa.Column('session_id', s(40), sa.ForeignKey('loop_sessions.id', ondelete='CASCADE'), nullable=False), sa.Column('host_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), nullable=False),
         sa.Column('q', s(200), nullable=False), sa.Column('options', sa.JSON(), nullable=False), sa.Column('correct', sa.Integer(), nullable=False), sa.Column('status', s(8), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))

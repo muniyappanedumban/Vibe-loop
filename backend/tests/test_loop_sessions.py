@@ -64,7 +64,7 @@ def test_public_session_from_asking_to_feedback(client, riya, admin, u1, u3):
     with SessionLocal() as db:
         got = {(n.user_id, n.title) for n in db.query(M.Notice).filter(M.Notice.route == "LoopSession")}
         assert ("u1", "Session finished. How was it?") in got and ("u3", "Session finished. How was it?") not in got
-    n = client.get("/admin/loop-modules/stats", headers=admin).json()["skillSwap"]["glow"]; assert n["made"] == n["done"] == 1 and n["active"] == 0 and n["people"] == n["today"] >= 2
+    n = fresh_stats(client, admin).json()["skillSwap"]["glow"]; assert n["made"] == n["done"] == 1 and n["active"] == 0 and n["people"] == n["today"] >= 2
 
 def test_private_session_is_only_for_who_is_invited(client, riya, admin, u1, u3):
     on(client, admin)
@@ -131,6 +131,9 @@ def test_location_account_plan_and_user_switches_are_enforced_by_the_server(clie
     item = next(i for i in client.get("/admin/features/center", headers=admin).json()["items"] if i["id"] == "skillSwap")
     assert item["name"] == "SkillSwap" and item["built"] and "video" in item["functions"]
 
+def fresh_stats(client, admin):
+    from app.cache import cache
+    cache.delete("loop_stats"); return client.get("/admin/loop-modules/stats", headers=admin)
 def rule(client, admin, module, *functions):
     base(client, admin, {"features": {module: True}})
     assert put_rule(client, admin, module, {"functions": {k: True for k in functions}}).status_code == 200

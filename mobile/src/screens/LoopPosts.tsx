@@ -129,6 +129,7 @@ export function LoopPost({ navigation, route }: any) {
   const chat = (uid: string) => run(async () => { const c = await call<{ id: string }>('POST', '/convs', { members: [uid] }); navigation.navigate('ChatRoom', { id: c.id }); });
   if (!p) return <Screen><Header title="" />{err ? <Failed err={err} retry={load} /> : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />}</Screen>;
   const active = p.status === 'open' || p.status === 'agreed'; const replied = p.my && p.my.status !== 'shared';
+  const vouch = p.isOwner ? p.replies?.find(r => r.status === 'chosen' && r.confirmed)?.user : p.my?.status === 'chosen' && p.my.confirmed ? p.owner : undefined;      // both said it's done
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={p.title} sub={statusName(p.status)} />
     <Card>{p.photo ? <Photo url={p.photo} h={280} label={p.title} /> : null}
@@ -155,6 +156,7 @@ export function LoopPost({ navigation, route }: any) {
         {p.my!.status === 'chosen' ? <><Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(p.owner.id)} />
           {p.my!.confirmed ? null : <Btn small kind="ghost" title={$t(K + 'confirm', 'It’s done')} disabled={busy} onPress={() => run(() => post('confirm'))} />}</> : null}
         <Btn small kind="ghost" title={$t(K + 'take_back', 'Take back')} disabled={busy} onPress={() => sure($t(K + 'take_back_q', 'Take back your reply?'), async () => { await call('DELETE', `/loop-posts/${encodeURIComponent(id)}/reply`); navigation.goBack(); }, $t(K + 'taken_back', 'Taken back'))} /></View></Card> : null}
+    {p.status === 'done' && vouch ? <Card style={{ marginTop: S.md }}><Row icon="users" title={$t(K + 'vouch', 'Say how it went')} sub={`${vouch.name} (${vouch.handle})`} onPress={() => navigation.navigate('CreatorProfile', { id: vouch.id })} /></Card> : null}
     {p.replies?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'replies', 'Replies')}</Text>{p.replies.map(r => <View key={r.user.id} style={{ marginBottom: 12 }}>
       <Text style={T.body}>{r.user.name} ({r.user.handle}){r.amount ? ` · ${inr(r.amount)}` : ''}</Text><Text style={T.small}>{r.text}</Text>
       {r.status === 'chosen' && r.confirmed ? <Text style={T.small}>{$t(K + 'says_done', 'Says it’s done')}</Text> : null}

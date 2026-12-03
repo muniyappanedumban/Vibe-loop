@@ -11,7 +11,7 @@ import { absUrl } from '../chat/media';
 import { confirm } from '../lib/dialog';
 
 type U = { id: string; name: string } | null;
-type Rec = { id: string; title: string; about: string; status: 'open' | 'doing' | 'done' | 'waiting' | 'approved' | 'rejected'; dueAt: number | null; mine: boolean; myTurn: boolean; hasFile?: boolean; file?: { url: string; name?: string | null } | null; by: U; people: { user: U; status: 'waiting' | 'yes' | 'no'; text: string }[] };
+type Rec = { id: string; title: string; about: string; status: 'open' | 'doing' | 'done' | 'waiting' | 'approved' | 'rejected'; dueAt: number | null; mine: boolean; myTurn: boolean; hasFile?: boolean; file?: { url: string | null; name?: string | null } | null; by: U; people: { user: U; status: 'waiting' | 'yes' | 'no'; text: string }[] };
 type List = { items: Rec[]; members: { id: string; name: string }[] };
 const K = 'app.screens.LoopChat.';
 const DAY = 86_400_000;
@@ -75,7 +75,7 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
         <Text style={T.h3}>{r.title}</Text>
         <Text style={T.small}>{[statusName(r.status), r.dueAt ? new Date(r.dueAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '', left(r.by)].filter(Boolean).join(' · ')}</Text>
         {r.about ? <Text style={[T.body, { marginTop: 6 }]}>{r.about}</Text> : null}
-        {r.file ? <Btn small kind="ghost" title={r.file.name || $t(K + 'open_file', 'Open the file')} onPress={() => { Linking.openURL(absUrl(r.file!.url)!).catch(() => show($t(K + 'file_bad', 'The file could not be opened'), 'err')); }} style={{ marginTop: 6 }} />
+        {r.file ? <Btn small kind="ghost" title={r.file.name || $t(K + 'open_file', 'Open the file')} onPress={() => { if (!r.file!.url) return navigation?.navigate('ChatMedia', { id: chat }); Linking.openURL(absUrl(r.file!.url)!).catch(() => show($t(K + 'file_bad', 'The file could not be opened'), 'err')); }} style={{ marginTop: 6 }} />
           : r.hasFile ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'file_gone', 'The file isn’t available to you any more.')}</Text> : null}
         {r.people.map((p, i) => <Text key={i} style={[T.small, { marginTop: 4 }]}>{tasks ? `${$t(K + 'does', 'Does it')}: ${left(p.user)}` : `${i + 1}. ${left(p.user)}: ${p.status === 'yes' ? statusName('approved') : p.status === 'no' ? statusName('rejected') : statusName('waiting')}${p.text ? ` · ${p.text}` : ''}`}</Text>)}
         {!tasks && r.myTurn ? <Field label={$t(K + 'why', 'Comment (needed to say no)')} value={why[r.id] ?? ''} onChangeText={v => setWhy({ ...why, [r.id]: v })} maxLength={300} /> : null}
@@ -91,5 +91,5 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
 }
 function ChatTasksScreen({ route, navigation }: any) { return <ChatRecords chat={String(route?.params?.convId ?? '')} kind="tasks" navigation={navigation} />; }
 export const ChatTasks = withVault('ChatTasks', ChatTasksScreen);
-function ChatApprovalsScreen({ route }: any) { return <ChatRecords chat={String(route?.params?.convId ?? '')} kind="requests" />; }
+function ChatApprovalsScreen({ route, navigation }: any) { return <ChatRecords chat={String(route?.params?.convId ?? '')} kind="requests" navigation={navigation} />; }
 export const ChatApprovals = withVault('ChatApprovals', ChatApprovalsScreen);

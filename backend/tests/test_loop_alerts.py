@@ -5,7 +5,7 @@ from app import loop_alerts as A, models as M
 from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_loop_posts import body
-from tests.test_loop_sessions import base, rule
+from tests.test_loop_sessions import base, fresh_stats, rule
 pytestmark = pytest.mark.usefixtures("dated")
 
 @pytest.fixture()
@@ -41,6 +41,17 @@ def test_a_post_waiting_for_approval_or_by_somebody_blocked_tells_nobody(client,
 
 def test_the_numbers_are_counts_and_for_staff_only(client, riya, admin, u1):
     rule(client, admin, "loopMarket", "anyHost", "noReview", "kind_books")
-    client.post("/loop-posts", headers=riya, json=body()); n = client.get("/admin/loop-modules/stats", headers=admin).json()
+    client.post("/loop-posts", headers=riya, json=body()); n = fresh_stats(client, admin).json()
     assert n["loopMarket"]["glow"] == {"people": 1, "today": 1, "made": 1, "active": 1, "waiting": 0, "done": 0, "ended": 0, "reports": 0} and "safeCircle" not in n
     assert client.get("/admin/loop-modules/stats", headers=u1).status_code == 403
+
+def test_people_may_vouch_once_both_say_it_is_done(client, riya, admin, u1, u3):
+    from app.routes_reviews import helped
+    rule(client, admin, "loopMarket", "anyHost", "noReview", "kind_books")
+    pid = client.post("/loop-posts", headers=riya, json=body()).json()["id"]; url = f"/loop-posts/{pid}"
+    def h(b):
+        with SessionLocal() as db: return helped(db, "usr_riya", b), helped(db, b, "usr_riya")
+    client.post(f"{url}/reply", headers=u1, json={"text": "I'd like them"}); client.post(f"{url}/reply", headers=u3, json={"text": "Me too"})
+    client.post(f"{url}/choose", headers=riya, json={"userId": "u1"}); assert h("u1") == (False, False)
+    client.post(f"{url}/confirm", headers=u1); assert client.post(f"{url}/complete", headers=riya).json()["status"] == "done"
+    assert h("u1") == (True, True) and h("u3") == (False, False)

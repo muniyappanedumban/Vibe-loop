@@ -17,7 +17,7 @@ professional profile (#153). Adults only. Who can apply: adults who opted in on 
 Retention (owner decision): resumes and answers are removed 180 days after the job closes (prune_closed).
 Switch: Admin → User app → hiring.enabled.
 """
-import re, threading
+import logging, re, threading
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_
@@ -383,13 +383,11 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
             # deadline passed → closed (so retention can start counting)
             for j in db.scalars(select(H.Job).where(H.Job.status.in_(("open", "paused")), H.Job.deadline_at < M.now_ms())): j.status, j.closed_at = "closed", M.now_ms()
             db.commit(); prune_closed(db)
+            from . import loop_alerts, loop_chat, loop_posts, loop_queue, loop_sessions
             from .routes_meetings import remind_meetings, prune_meetings
-            remind_meetings(db); prune_meetings(db)
-            from .loop_sessions import tidy; tidy(db)
-            from .loop_posts import tidy as tidy_posts; tidy_posts(db)
-            from .loop_chat import tidy as tidy_chat; tidy_chat(db)
-            from .loop_alerts import tidy as tidy_alerts; tidy_alerts(db)
-            from .loop_queue import tidy as tidy_queues; tidy_queues(db)
+            for f in (remind_meetings, prune_meetings, loop_sessions.tidy, loop_posts.tidy, loop_chat.tidy, loop_alerts.tidy, loop_queue.tidy):
+                try: f(db)      # each on its own: one that fails doesn't stop the rest
+                except Exception: db.rollback(); logging.getLogger("vibeloop").exception("%s.%s", f.__module__, f.__name__)
         except Exception: db.rollback()
         finally: db.close()
 

@@ -5,7 +5,7 @@ At most one alert every 3 hours per person and module. Sent by the clock (routes
   Staff: GET /admin/loop-modules/stats: the last 30 days of every module, counts only."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, ForeignKey, Index, String, func, literal, select, union
+from sqlalchemy import BigInteger, ForeignKey, Index, String, func, literal, select, text, union
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
@@ -26,7 +26,7 @@ class LoopAlert(Base):
     __tablename__ = "loop_alerts"
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True); module: Mapped[str] = mapped_column(String(20), primary_key=True)
     area: Mapped[str] = mapped_column(String(60), default=""); last_at: Mapped[int] = mapped_column(BigInteger, default=0); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
-    __table_args__ = (Index("ix_loop_alerts_due", "module", "last_at"),)
+    __table_args__ = (Index("ix_loop_alerts_due", "module", "last_at"), Index("ix_loop_alerts_area", "module", text("lower(area)"), "last_at"))
 
 
 def on(db: Session, u: M.User, module: str) -> bool:
@@ -72,8 +72,8 @@ def _tell(db: Session, x, owner: str, tell) -> int:
     now, n = M.now_ms(), 0; until = x.starts_at if isinstance(x, LoopSession) else x.expires_at
     if x.at < now - 2 * DAY or until < now: return 0      # waited too long to be news
     q = select(LoopAlert).where(LoopAlert.module == x.module, LoopAlert.last_at <= now - GAP, LoopAlert.user_id != owner, away_sql(LoopAlert.user_id, owner))
-    if x.area: q = q.where(func.lower(LoopAlert.area).in_(("", x.area.strip().lower())))
-    for a in db.scalars(q.order_by(LoopAlert.last_at).limit(PER_ITEM).with_for_update(skip_locked=True)):
+    qs = [q.where(func.lower(LoopAlert.area) == k) for k in (x.area.strip().lower(), "")] if x.area else [q]      # one by one: each is a short walk along the index
+    for a in [a for s in qs for a in db.scalars(s.order_by(LoopAlert.last_at).limit(PER_ITEM).with_for_update(skip_locked=True))][:PER_ITEM]:
         u = db.get(M.User, a.user_id); a.last_at = now
         if not u or not is_known_adult(u) or not on(db, u, x.module): continue
         tell(db, x, u.id, f"New in {MODULES[x.module][0]}", x.title, by=owner); n += 1
@@ -83,6 +83,10 @@ def _tell(db: Session, x, owner: str, tell) -> int:
 # ---------------------------------------------------------------- staff
 @router.get("/admin/loop-modules/stats")
 def stats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .cache import cache
+    return cache.get_or_set("loop_stats", 300, lambda: count(db))      # people over 30 days: counted once in 5 minutes
+
+def count(db: Session) -> dict:
     """Counts only. SafeCircle isn't counted: who asked for help is nobody's number. Money isn't either: none moves here."""
     now = M.now_ms(); since = now - 30 * DAY; S, P, R = LoopSession, LoopPost, LoopRecord
     out = {k: {"name": v[0], **{s: {"people": 0, "today": 0, "made": 0, "active": 0, "waiting": 0, "done": 0, "ended": 0, "reports": 0} for s in ("hush", "glow")}} for k, v in MODULES.items() if k != "safeCircle"}
