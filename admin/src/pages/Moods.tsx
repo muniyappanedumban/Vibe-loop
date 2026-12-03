@@ -34,7 +34,7 @@ export function Moods() {
   const decide = (status: 'approved' | 'removed') => go(async () => { await api(`/admin/reports/${open!.id}`, { method: 'PATCH', body: { status, reasonCode: code } }); setOpen(null); setCode(''); setRmsg(status === 'removed' ? 'Mood removed for everyone.' : 'Report closed. The Mood stays.'); setReps(await api<Rep[]>('/admin/moods/reports')); }, setRmsg);
   const limit = (user: string, on: boolean) => go(async () => { setWho(await api<Who[]>('/admin/moods/limited', { method: 'PUT', body: { user, on, reason: lwhy.trim() } })); setName(''); setLwhy(''); setLmsg(on ? 'They can’t post Moods now, and were told.' : 'They can post Moods again.'); }, setLmsg);
   return <div className="grid">
-    <p className="muted">These set what is possible. They never make someone’s private Mood more public. For one plan, group, city or person, use <a href="#/userapp">User App Settings</a> and <a href="#/flags">Switchboard</a>.</p>
+    <p className="muted">These set what is possible. They never make someone’s private Mood more public. For one plan, group, city or person, use <a href="#/userapp">User App Settings</a> and <a href="#/limits">Feature Dials</a>.</p>
     {!c ? <Card title="Settings"><p className="muted">{msg ?? 'Loading…'}</p></Card> : <>
       {GROUPS.map(([title, rows]) => <Card key={title} title={title}>{rows.map(([k, l, sub]) => <div key={k} className="frow"><div className="grow"><b>{l}</b>{sub ? <small className="muted">{sub}</small> : null}</div>
         {c.ranges[k] ? <input type="number" aria-label={l} min={c.ranges[k]!.min} max={c.ranges[k]!.max} value={Number.isNaN(val(k)) ? '' : Number(val(k))} onChange={e => setD({ ...d, [k]: e.target.valueAsNumber })} style={{ width: 100 }} />
