@@ -343,6 +343,18 @@ def open_stream(name: str):
         finally: body.close()
     return chunks(), int(o.get("ContentLength") or 0)
 
+def open_range(name: str, rng: str):
+    """A part of an object (a player asks for video and sound in parts, and an iPhone plays nothing without): (byte chunks, length, Content-Range). "beyond": it starts after the end. None: not in the bucket."""
+    try: o = client().get_object(Bucket=_bucket(), Key=_key(name), Range=rng)
+    except Exception as e:
+        if str(((getattr(e, "response", None) or {}).get("Error") or {}).get("Code")) == "InvalidRange": return "beyond"
+        log.warning("s3 read %s failed (%s)", name, type(e).__name__); return None
+    body = o["Body"]
+    def chunks():
+        try: yield from body.iter_chunks(1 << 16)
+        finally: body.close()
+    return chunks(), int(o.get("ContentLength") or 0), str(o.get("ContentRange") or "")
+
 
 # ---------- chunks of unfinished uploads (routes_uploads) ----------
 def put_part(name: str, data: bytes) -> None:

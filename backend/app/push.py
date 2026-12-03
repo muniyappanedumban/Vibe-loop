@@ -1,6 +1,6 @@
 """v6 push: device tokens + Expo Push API sends in a background worker (never on the request path).
 FCM tokens are stored but not sent to yet (logged as "skipped"). Every attempt is recorded in push_sends."""
-import logging, time
+import logging, queue as _q, threading, time
 from typing import Annotated
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
@@ -38,6 +38,38 @@ CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting
 ALWAYS = {"security"}  # sent whatever the person or a retry says: quiet hours, focus, category switch, digest
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
 RECEIPT_DELAY_SEC = 20
+RECEIPT_IDS = 300      # asked about in one request (Expo takes 1,000)
+RECEIPT_QUEUE: _q.Queue = _q.Queue(maxsize=20_000)
+_rthread: threading.Thread | None = None
+_rlock = threading.Lock()
+
+def _later(items: list, hdr: dict, uid: str | None = None, data: dict | None = None):
+    """Receipts are asked for after RECEIPT_DELAY_SEC on one thread of their own: waiting on POOL, four sends held up every other push for 20 seconds, calls and safety alarms too.
+    Full: that send stays "sent" (no receipt)."""
+    global _rthread
+    with _rlock:
+        if _rthread is None or not _rthread.is_alive():      # started on first use, so each worker process has its own
+            _rthread = threading.Thread(target=_receipt_loop, daemon=True, name="vl-push-receipts"); _rthread.start()
+    try: RECEIPT_QUEUE.put_nowait((time.monotonic() + RECEIPT_DELAY_SEC, items, hdr, uid, data))
+    except _q.Full: log.warning("push receipts: queue full, receipt skipped")
+
+def _receipt_loop():
+    while True:
+        jobs = [RECEIPT_QUEUE.get()]      # the same delay for all, so first in is first due
+        try:
+            time.sleep(max(0, jobs[0][0] - time.monotonic())); n = len(jobs[0][1])
+            while n < RECEIPT_IDS and RECEIPT_QUEUE.queue and RECEIPT_QUEUE.queue[0][0] <= time.monotonic(): jobs.append(RECEIPT_QUEUE.get_nowait()); n += len(jobs[-1][1])      # this thread is the only one that takes
+            got = _ask_receipts([tid for j in jobs for _, tid, _ in j[1]], jobs[-1][2])
+        except Exception as e: log.warning("push receipts failed (%s)", type(e).__name__); continue
+        for _, items, hdr, uid, data in jobs:
+            try: _receipts(items, hdr, uid, data, got)
+            except Exception as e: log.warning("push receipts failed (%s)", type(e).__name__)
+
+def _ask_receipts(ids: list[str], hdr: dict) -> dict:
+    try:
+        r = httpx.request("POST", RECEIPT_URL, json={"ids": ids}, headers=hdr, timeout=10)
+        return (r.json() or {}).get("data") or {} if r.status_code == 200 else {}
+    except (httpx.HTTPError, ValueError): return {}
 
 def _submit(fn, *a):
     if SYNC: fn(*a)
@@ -463,23 +495,19 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                     if _keep_letter(db, uid, kind, title, body, {**full, "campaign": camp} if camp else full, module, force, errc, by, {"tokenKey": _cap(t.token), "row": row.id} if camp else None) and said == "none": said = "stored"
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
-            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, full)   # tests call _receipts directly
+            if pending and not SYNC: _later([(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, full)   # tests call _receipts directly
         db.commit(); return said
     except Exception as e:
         if strict: db.rollback(); raise
         log.warning("push send failed (%s)", type(e).__name__); db.rollback(); return "none"
     finally: db.close()
 
-def _receipts(items: list, hdr: dict, uid: str | None = None, data: dict | None = None):
+def _receipts(items: list, hdr: dict, uid: str | None = None, data: dict | None = None, got: dict | None = None):
     """Expo receipts ~20 s later: "sent" (accepted by Expo) becomes "delivered" (handed to FCM/APNs) or "failed" with the
     reason (e.g. InvalidCredentials = Firebase key missing in Expo, DeviceNotRegistered = token removed)."""
-    if not SYNC: time.sleep(RECEIPT_DELAY_SEC)   # Expo asks to wait before fetching receipts
+    if got is None: got = _ask_receipts([tid for _, tid, _ in items], hdr)
     db = SessionLocal()
     try:
-        try:
-            r = httpx.request("POST", RECEIPT_URL, json={"ids": [tid for _, tid, _ in items]}, headers=hdr, timeout=10)
-            got = (r.json() or {}).get("data") or {} if r.status_code == 200 else {}
-        except (httpx.HTTPError, ValueError): got = {}
         for rid, tid, tok in items:
             rc = got.get(tid); row = db.get(M.PushSend, rid)
             if not rc or not row: continue

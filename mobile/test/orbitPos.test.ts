@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { allPrecise, coarse, mixed, outgoing } from '../src/lib/orbitPos.ts';
+import { coarse, outgoing } from '../src/lib/orbitPos.ts';
 const P = { lat: 12.127654, lng: 78.158912 }, C = { lat: 12.13, lng: 78.16 }; const s = (...x: any[]) => x.map(precision => ({ precision }));
 test('about 1.1 km', () => assert.deepEqual(coarse(P), C));
 test('southern and western places too', () => assert.deepEqual(coarse({ lat: -12.127654, lng: -78.158912 }), { lat: -12.13, lng: -78.16 }));
-for (const [n, r, w] of [['one approximate', s('approx'), C], ['all precise', s('precise', 'precise'), P], ['one of each', s('precise', 'approx'), C], ['the other order', s('approx', 'precise'), C], ['unreadable', s('precise', undefined), C], ['odd word', s('PRECISE'), C]] as any) test(`sent: ${n}`, () => assert.deepEqual(outgoing(P, r), w));
+for (const [n, r, w] of [['one approximate', s('approx'), C], ['all precise', s('precise', 'precise'), P], ['one of each', s('precise', 'approx'), P], ['the other order', s('approx', 'precise'), P], ['unreadable', s(undefined), C], ['odd word', s('PRECISE'), C]] as any) test(`sent: ${n}`, () => assert.deepEqual(outgoing(P, r), w));
 test('no share: nothing is sent', () => assert.equal(outgoing(P, []), null));
 for (const p of [{ lat: NaN, lng: 1 }, { lat: 1, lng: Infinity }]) test('a place that isn’t one isn’t sent', () => assert.equal(outgoing(p, s('precise')), null));
-test('mixed is only both kinds', () => { assert.equal(mixed(s('precise', 'approx')), true); for (const r of [s('precise'), s('approx'), [], s('precise', 'precise')]) assert.equal(mixed(r as any), false); assert.equal(allPrecise([]), false); });
 const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 /** The calls themselves, run with stand-ins: what is in the body that leaves the phone. */
 test('both places that send ask the rule; the raw coordinates are in no body', () => {

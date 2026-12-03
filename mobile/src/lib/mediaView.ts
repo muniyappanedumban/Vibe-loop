@@ -8,7 +8,8 @@ const plain = (u: unknown): u is string => typeof u === 'string' && u.startsWith
 const ends = (s: string, now: number): number => { const m = /[?&]exp=(\d{9,11})(?:&|$)/.exec(s); return m ? +m[1] * 1000 : now + 300_000; };
 /** The link that is there stays while it is good: another address for the same picture would load it again before the person's eyes. */
 const put = (p: unknown, s: unknown, account: string | null, now: number) => {
-  if (!plain(p) || !plain(s) || s === p) return; const old = links.get(p);
+  if (!plain(p) || typeof s !== 'string' || !s.startsWith(p + '?')) return;   // only a link to the same file: what somebody wrote can't put another picture there
+  const old = links.get(p);
   if (old && old.account === account && old.exp > now + 60_000) return;
   links.delete(p); links.set(p, { signed: s, account, exp: ends(s, now) }); if (links.size > MAX) links.delete(links.keys().next().value as string);
 };

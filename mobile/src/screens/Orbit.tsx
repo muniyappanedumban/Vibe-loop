@@ -14,7 +14,7 @@ import { Screen, Header, Card, Btn, Chip, Avatar, Tag, Toggle, useToast } from '
 import { Icon } from '../components/Icon';
 import { MapPreview } from '../components/LocationPicker';
 import { call, online } from '../lib/api';
-import { mixed, outgoing } from '../lib/orbitPos';
+import { outgoing } from '../lib/orbitPos';
 import { ago } from '../lib/util';
 
 type U = { id: string; handle: string; name: string; hue: number; avatar?: string | null };
@@ -103,7 +103,6 @@ export function Orbit({ navigation }: any) {
         {mine?.active ? (
           <Card style={{ marginTop: S.md, backgroundColor: C.mintSoft }}>
             <Ev motionKey="hush.live_pin" kind="pop"><Text style={T.h3}>{$t("app.screens.Orbit.you_re_sharing_your_location", "You’re sharing your location")}</Text></Ev>
-            {mixed(mine.shares) ? <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.Orbit.mixed_precision", "You share approximately with someone, so everybody gets the approximate area (about 1 km), also those you chose precise for.")}</Text> : null}
             <Text style={[T.small, { marginTop: 2 }]}>{mine.lastUpdate ? `Last sent ${ago(mine.lastUpdate)}` : 'Waiting for your first position'}</Text>
             {mine.shares.map(s => (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginTop: S.md }}>

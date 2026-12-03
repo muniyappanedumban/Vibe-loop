@@ -14,7 +14,7 @@ test('a link that is still good stays, one that ends is replaced by the next ans
   const p = '/media/a.jpg', say = (s: string, now: number) => noteViews({ view: { [p]: s } }, 'A', now * 1000);
   say(link(p, T + 300, '1'), T); say(link(p, T + 600, '2'), T + 200); assert.match(viewOf(p, 'A'), /vsig=1/); say(link(p, T + 600, '2'), T + 250); assert.match(viewOf(p, 'A'), /vsig=2/);
 });
-test('only /media/ addresses and real signed strings are taken', () => { noteViews({ view: { 'https://x/a': 'y', '/media/a.jpg': '', '/media/b.jpg': null, '/media/c.jpg': '/media/c.jpg', '/media/d.jpg': 'https://elsewhere/d.jpg' }, avatar: 'x', avatarView: 5 }, 'A'); noteViews(null, 'A'); noteViews('x', 'A'); assert.equal(_size(), 0); });
+test('only /media/ addresses and real signed strings are taken', () => { noteViews({ view: { 'https://x/a': 'y', '/media/a.jpg': '', '/media/b.jpg': null, '/media/c.jpg': '/media/c.jpg', '/media/d.jpg': 'https://elsewhere/d.jpg', '/media/e.jpg': '/media/other.jpg?s=1' }, avatar: 'x', avatarView: 5 }, 'A'); noteViews(null, 'A'); noteViews('x', 'A'); assert.equal(_size(), 0); });
 test('bounded', () => { for (let i = 0; i < 2100; i++) noteViews({ view: { [`/media/${i}.jpg`]: `/media/${i}.jpg?s` } }, 'A'); assert.equal(_size(), 2000); });
 test('what plays keeps its plain address', () => { for (const u of ['/media/a.mp4', '/media/a.MOV?x=1', '/media/a.m4a']) assert.equal(plays(u), true); for (const u of ['/media/a.jpg', '/media/mp4.png']) assert.equal(plays(u), false); });
 test('wired: every answer of call() for the account that asked, and every player and picture of a person asks', () => {

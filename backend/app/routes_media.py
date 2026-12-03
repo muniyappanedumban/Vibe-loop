@@ -238,7 +238,7 @@ def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str,
 def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
           v: str | None = Query(default=None, max_length=40), vsig: str | None = Query(default=None, max_length=64),
           gc: str | None = Query(default=None, max_length=40), gv: str | None = Query(default=None, max_length=40), gsig: str | None = Query(default=None, max_length=64),
-          authorization: str = Header(default=""), db: Session = Depends(get_db)):
+          authorization: str = Header(default=""), part: str = Header(default="", alias="Range"), db: Session = Depends(get_db)):
     mt = NAME_RE.match(name)
     if not mt: raise HTTPException(404, "Not found")
     mid, ext = mt.groups()
@@ -283,14 +283,19 @@ def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: i
     if not storage.is_s3(): return FileResponse(media_sizes.path(small) if small else path, media_type=m.mime, headers=hdr)   # local mode: exactly as before
     # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
     mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig, db)
-    via_api = scanner or m.scan_status != "clean" or (private and not signed)
+    via_api = scanner or bool(authorization) or m.scan_status != "clean" or (private and not signed)      # with a sign-in never a redirect: a player would carry it to the other host, and S3 refuses a signed link that comes with one
     def from_bucket():
         if via_api:
             # Held media, the scanner, and private reads authorised by a bearer token stream through the API: a fetch() that
             # sends Authorization can't follow a cross-origin redirect to S3, and media under review never gets a shareable URL.
+            if re.fullmatch(r"bytes=(\d+-\d*|-\d+)", part):
+                p = storage.open_range(small or name, part)
+                if p == "beyond": return JSONResponse({"detail": "Not available"}, status_code=416)
+                if not p: return JSONResponse({"detail": "Not found"}, status_code=404)
+                return StreamingResponse(p[0], status_code=206 if p[2] else 200, media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(p[1]), **({"Content-Range": p[2]} if p[2] else {})})
             got = storage.open_stream(small or name)
             if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
-            return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
+            return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(got[1])})
         ttl = max(1, min(3605, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # a Zap/Moment link never outlives its own expiry (≤ 1 h); never longer than the usual presign, never outlives the link it came from
         target = storage.url(small or name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
         age = storage.redirect_max_age(not private)

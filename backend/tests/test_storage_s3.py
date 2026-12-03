@@ -194,6 +194,17 @@ def test_private_media_signed_link_redirects_and_bearer_streams(client, riya, s3
         member = db.scalar(select(M.User.id).where(M.User.email == "u1@demo.vibeloop.app")) in (conv.members or [])
     assert client.get(f"/media/{name}", headers=login(client, "u1@demo.vibeloop.app"), follow_redirects=False).status_code == (200 if member else 404)
 
+def test_with_a_sign_in_a_file_is_never_a_redirect_and_comes_in_parts(client, riya, s3):
+    """A player sends the sign-in with every request: on a redirect it would go to the other host, and S3 refuses a signed link that comes with one. An iPhone plays a video only in parts."""
+    name, _ = photo(client, riya); stored = obj(s3, name)["Body"].read()
+    assert client.get(f"/media/{name}", follow_redirects=False).status_code == 307
+    whole = client.get(f"/media/{name}", headers=riya, follow_redirects=False); assert whole.status_code == 200 and whole.content == stored and whole.headers["accept-ranges"] == "bytes"
+    ask = lambda r: client.get(f"/media/{name}", headers={**riya, "Range": r}, follow_redirects=False)
+    p = ask("bytes=0-1"); assert p.status_code == 206 and p.content == stored[:2] and p.headers["content-range"] == f"bytes 0-1/{len(stored)}"
+    assert ask("bytes=10-").content == stored[10:] and ask("bytes=-5").content == stored[-5:]
+    assert ask(f"bytes={len(stored) + 5}-").status_code == 416
+    for odd in ("bytes=0-1,4-5", "items=0-1", "bytes=-"): x = ask(odd); assert x.status_code == 200 and x.content == stored
+
 def test_view_once_link_never_outlives_its_minute(client, riya, s3):
     name, up = photo(client, riya, public=False); set_media(up["id"], view_once=True)
     g = client.get(routes_media.snap_link(f"/media/{name}"), follow_redirects=False); q = query(g.headers["location"])
