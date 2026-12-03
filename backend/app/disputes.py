@@ -296,6 +296,7 @@ def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(ge
 
 class ResolveIn(BaseModel):
     outcome: Literal["won", "lost"]; note: str = Field(min_length=3, max_length=200); bankSaidLost: bool = False; amount: int | None = Field(default=None, ge=1)   # only where the gateway gave none
+    seenOutcome: Literal["won", "lost"] | None = None   # what the bank had said when a second person was asked
     lines: list[str] | None = Field(default=None, max_length=20)  # lost part of an order: which media lines were charged back
 
 
@@ -327,12 +328,13 @@ def resolve_manual(did: str, b: ResolveIn, a: M.User = Depends(FIN), db: Session
     o = locked(db, r.value["orderId"]) if r.value.get("orderId") else None; db.refresh(r)
     if not o and r.value.get("orderId"): o = locked(db, r.value["orderId"]); db.refresh(r)   # linked between the first read and now
     d = dict(r.value)   # order first, then what is stored now
+    if "seenOutcome" in b.model_fields_set and b.seenOutcome != d.get("outcome"): raise HTTPException(409, "The bank decided meanwhile. Look at the dispute again")
     if d["status"] == "open" and b.outcome == "won" and d.get("outcome") == "lost":
         if not b.bankSaidLost: raise HTTPException(409, "The bank decided this one as lost. Closing it as won needs your explicit confirmation of that")
     _check_lines(db, d, b.lines)
     if d["status"] == "open" and b.outcome != d.get("outcome"):      # a person's word instead of the bank's: won ends the payout hold, lost takes the creator's money back
         from . import makerchecker as MC
-        if (g := MC.gate(db, a, "policy", "disputes.resolve", {"did": did, **b.model_dump()}, d["amount"] or b.amount or 0, f"close dispute {did} as {b.outcome} without the bank's decision: {b.note}")): return g
+        if (g := MC.gate(db, a, "policy", "disputes.resolve", {"did": did, **b.model_dump(), "seenOutcome": d.get("outcome")}, d["amount"] or b.amount or 0, f"close dispute {did} as {b.outcome} without the bank's decision: {b.note}")): return g
     if d["status"] == "open" and b.outcome == "won" and d.get("outcome") == "lost":
         _log(d, a.handle, "closed as won although the bank said lost"); audit(db, a.handle, "dispute.won_against_bank", did)
     if d["status"] == "open" and b.outcome == "lost": _entered(d, b.amount, o, a.handle)

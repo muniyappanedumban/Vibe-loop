@@ -138,3 +138,14 @@ def test_weaker_checks_and_free_plan_days_wait(client, admin):
     with SessionLocal() as db: assert db.get(M.Subscription, "sub_mc").renews_at == now + 1000_000
     q = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", json={}, headers=finance_staff(client)).json(); assert q["status"] == "executed", q
     with SessionLocal() as db: assert db.get(M.Subscription, "sub_mc").renews_at > now + 364 * 86_400_000
+
+
+def test_a_dispute_the_bank_decided_meanwhile_is_not_closed_by_an_old_request(client, admin):
+    from app import disputes as D
+    from sqlalchemy.orm.attributes import flag_modified
+    on(client, admin); o = paid()
+    with SessionLocal() as db: i = D.open_dispute(db, "razorpay", "mc_d1", o, 100, "", "t")["id"]; db.commit()
+    r = client.post(f"/admin/money/disputes/{i}/resolve", json={"outcome": "lost", "note": "bank letter"}, headers=admin); assert r.status_code == 202
+    with SessionLocal() as db: k = D._get(db, i); k.value = {**k.value, "outcome": "won"}; flag_modified(k, "value"); db.commit()
+    q = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", json={}, headers=finance_staff(client)).json(); assert q["status"] == "failed"
+    with SessionLocal() as db: assert D._get(db, i).value["status"] == "open"

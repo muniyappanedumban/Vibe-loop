@@ -129,7 +129,7 @@ def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session
     d = b.model_dump(exclude_unset=True, by_alias=False)
     if d.get("active") or (d.get("active") is None and p.active):
         from . import makerchecker as MC
-        if (g := MC.gate(db, a, "publish", "promos.edit", {"pid": pid, "b": d, "by": a.id}, 0, f"change promo: {b.title or p.title}")): return g
+        if (g := MC.gate(db, a, "publish", "promos.edit", {"pid": pid, "b": d, "by": a.id, "seen": promo_json(p, True)}, 0, f"change promo: {b.title or p.title}")): return g
     m = {"mediaUrl": "media_url", "startAt": "start_at", "endAt": "end_at"}
     for k, v in d.items():
         if k == "target": t = b.target.out(); check_target(t); p.target = t
@@ -144,7 +144,11 @@ def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session
 def _register():
     from . import makerchecker as MC
     MC.register("promos.add")(lambda db, p, ap: admin_create(PromoIn(**p["b"]), MC.asker(db, p, "marketing.write"), db))
-    MC.register("promos.edit")(lambda db, p, ap: admin_patch(p["pid"], PromoPatch(**p["b"]), MC.asker(db, p, "marketing.write"), db))
+    def change(db, p, ap):
+        x = db.get(M.Promo, p["pid"], with_for_update=True, populate_existing=True)
+        if not x or promo_json(x, True) != p["seen"]: raise HTTPException(409, "It was changed meanwhile. Nothing was published")
+        return admin_patch(p["pid"], PromoPatch(**p["b"]), MC.asker(db, p, "marketing.write"), db)
+    MC.register("promos.edit")(change)
 _register()
 
 @router.delete("/admin/promos/{pid}")
