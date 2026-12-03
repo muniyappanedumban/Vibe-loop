@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user
-from .v2common import user_json, are_friends, can_message, prof
+from .v2common import user_json, are_friends, can_message, chat_notice, prof
 from .routes_chat import get_conv, add_message, publish_msg, conv_json
 
 router = APIRouter()
@@ -236,7 +236,7 @@ def transfer(cid: str, b: OwnerIn, u: M.User = Depends(current_user), db: Sessio
         c = _held(db, c); g = {**((c.state or {}).get(G) or {}), **settings(c)}
         if g["owner"] != u.id or b.uid not in c.members: raise HTTPException(409, "The group changed. Please look again")
         g["ownerOffer"] = {"to": b.uid, "by": u.id, "until": M.now_ms() + OFFER_MS}; save(c, g)
-        db.add(M.Notice(user_id=b.uid, kind="system", title="You were asked to own a group", body="Open the group to accept or say no.")); db.commit()
+        chat_notice(db, b.uid, "system", "You were asked to own a group", "Open the group to accept or say no.", "GroupInfo", {"id": c.id}); db.commit()
         return {**out(db, c, u), "pending": True}
     return _hand_over(db, c, u, u.id, b.uid)
 
