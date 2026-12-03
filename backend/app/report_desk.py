@@ -16,10 +16,11 @@ LIVE = ("open", "reviewing", "assigned", "waiting", "internal", "escalated", "re
 
 # ---------- who may decide ----------
 def decider(request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.User:
-    """Speak Up is read and answered by support, and its reports are decided by moderators too."""
+    """Speak Up is read and answered by support, and its reports are decided by moderators too when safety.moderatorsSpeakUp is ON (OFF until the owner says yes)."""
     from .perms import perm, user_perms
+    from .user_app import setting
     key = "support"
-    if u.role != "owner" and (mine := user_perms(db, u)) and "support.write" not in mine and "moderation.write" in mine: key = "moderation"
+    if u.role != "owner" and (mine := user_perms(db, u)) and "support.write" not in mine and "moderation.write" in mine and setting(db, "safety.moderatorsSpeakUp"): key = "moderation"
     a = perm(key)(request, u, db); db.info["speakup_as"] = key; return a
 
 def may_decide(db: Session, a: M.User, t: M.Ticket, about: str | None):

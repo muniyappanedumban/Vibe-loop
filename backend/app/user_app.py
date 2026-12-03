@@ -144,6 +144,7 @@ SETTINGS = [
     _s("safety.minAge", "global", "Minimum age to sign up", "int", 18, True, min=18, max=21),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
+    _s("safety.moderatorsSpeakUp", "global", "Moderators may decide Speak Up reports", "bool", False, True, "Off: only support staff and the owner decide them. On: moderators can also warn, remove and suspend there, but not answer payment or account tickets."),
     _s("safety.appeals", "global", "Users can appeal bans, removed posts and blocked media", "bool", True, True),
     _s("safety.appealWindowDays", "global", "Days to appeal after an action", "int", 30, True, min=1, max=365),
     _s("safety.scanUploads", "global", "Hold new uploads until scanned or reviewed", "bool", False, True, "Uses the Scanner plug when connected; otherwise uploads wait in the admin Scan Queue."),

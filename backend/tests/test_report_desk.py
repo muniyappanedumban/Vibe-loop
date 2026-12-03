@@ -48,6 +48,9 @@ def test_a_moderator_decides_speak_up_reports(client, admin):
     t = lambda i, **k: M.Ticket(id=i, code=i[:12], reporter_id="u3", at=M.now_ms(), history=[], **{"category": "harassment", "target_type": "post", "target_id": "s_p", **k})      # noqa: E731
     add(t("sd_1"), t("sd_2", category="refund", target_type="none", target_id=None), t("sd_3", target_id="s_own"))
     go = lambda i, b: client.patch(f"/admin/speakup/{i}", headers=h, json=b).status_code      # noqa: E731
+    assert go("sd_1", {"action": "remove_content"}) == 403      # OFF until the owner says yes
+    from tests.test_user_app import put
+    put(client, admin, "base", {"safety": {"moderatorsSpeakUp": True}})
     assert go("sd_1", {"action": "remove_content"}) == 200 and got(M.Post, "s_p").hidden and "Something you shared was taken down" in notices("u1")
     assert go("sd_2", {"status": "closed"}) == 403 and go("sd_3", {"status": "closed"}) == 403      # money questions; a report about themselves
     assert client.patch("/admin/speakup/sd_1", headers=login(client, "u3@demo.vibeloop.app"), json={"status": "closed"}).status_code == 403
