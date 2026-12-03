@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, validateContact, rateLimited } from '../../server/index.mjs';
+import { createApp, oneSlash, validateContact, rateLimited } from '../../server/index.mjs';
 
 let server, base, dataDir;
 before(async () => {
@@ -39,6 +39,11 @@ test('a trailing-slash redirect never leaves this site', async () => {
     assert.equal(r.status, 301, p); assert.equal(new URL(r.headers.get('location'), 'https://vibeloop.example').host, 'vibeloop.example', p);
     assert.ok(!r.headers.get('location').endsWith('/') && !/%2f$/i.test(r.headers.get('location')), p);
   }
+});
+test('a trailing-slash redirect is quick on a very long address', () => {
+  const t = performance.now();
+  for (const x of ['/', '%2f']) assert.equal(oneSlash('/a' + x.repeat(50_000) + 'x/'), '/a' + x.repeat(50_000) + 'x');
+  assert.ok(performance.now() - t < 200);
 });
 test('hashed assets are immutable; ETag gives 304', async () => {
   const html = await (await fetch(base + '/')).text();
