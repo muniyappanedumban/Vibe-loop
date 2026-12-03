@@ -125,6 +125,7 @@ META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safet
 META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too
 META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port: message info
 META.update({"pushCounts": ("hush", "vibeloop2", "normal", ["push"])})   # message pushes say how many are waiting
+META.update({"phoneColors": ("core", "vibeloop9", "normal", [])})   # curated 060: own colours kept on the phone only
 META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks in /app-config
 META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
 META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 English only until native review

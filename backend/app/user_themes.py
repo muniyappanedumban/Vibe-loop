@@ -7,6 +7,7 @@ Colour studio (appearance.colorStudio.enabled, off by default)
        ink on bg and on surface ≥ 4.5:1 (text), white on primary ≥ 4.5:1 (button text), accent on bg ≥ 3:1 (icons, UI).
        A failing pair is refused with the reason — or, with adjust=true, fixed (ink → black/white, primary/accent darkened
        or lightened in steps) and the response says what changed.
+       keep=false (features.phoneColors, OFF): check the colours and give them back, keep nothing here; an earlier copy is deleted.
   DELETE /me/theme-colors?module=             back to the admin theme
 Shared themes (appearance.sharedThemes.enabled, off by default; maxPublished per person)
   POST /me/themes {name ≤40, module, colors, wallpaper?: preset id, font?: system|rounded|serif|mono}
@@ -106,7 +107,7 @@ class Colors(BaseModel):
 
 
 class MyColorsIn(BaseModel):
-    module: Module; colors: Colors; adjust: bool = False
+    module: Module; colors: Colors; adjust: bool = False; keep: bool = True
 
 
 @router.get("/me/theme-colors")
@@ -119,7 +120,13 @@ def my_colors(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.put("/me/theme-colors")
 def set_colors(b: MyColorsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u, "colorStudio", "hush" if b.module == "hush" else "glow")
+    if not b.keep:
+        from .realtime import feature
+        if not feature(db, u, "phoneColors"): raise HTTPException(403, "This feature is turned off")
     c, notes = check(b.colors.model_dump(), b.adjust)
+    if not b.keep:
+        clear_colors(b.module, u, db)
+        return {"module": b.module, "colors": c, "adjusted": notes, "kept": False}
     r = _kv(db, "usertheme", u.id); v = dict(r.value) if r else {}
     v[b.module] = c; _put(db, "usertheme", u.id, v); db.commit()
     return {"module": b.module, "colors": c, "adjusted": notes}
