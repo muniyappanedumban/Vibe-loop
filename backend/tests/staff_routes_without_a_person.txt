@@ -158,6 +158,7 @@
 /admin/prices/rule-requests/{rid}/reject
 /admin/prices/{code}
 /admin/prices/{code}/draft
+/admin/prices/{code}/history
 /admin/prices/{code}/rules
 /admin/prices/{code}/rules/{rid}
 /admin/privacy/breaches/{iid}
