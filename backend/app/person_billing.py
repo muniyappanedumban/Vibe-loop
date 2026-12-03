@@ -51,5 +51,5 @@ def person_billing(uid: str, before: str | None = Query(None, max_length=80, pat
                 "refunds": [{"id": r.id, "orderId": r.order_id, "amount": r.amount, "currency": c, "reason": r.reason, "status": r.status, "at": r.at}
                             for r, c in db.execute(select(R.Refund, M.Order.currency).join(M.Order, M.Order.id == R.Refund.order_id).where(M.Order.user_id == uid).order_by(R.Refund.at.desc()).limit(PAGE))],
                 "refundRequests": [rj(db, t, True) for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == uid, M.Ticket.category == "refund").order_by(M.Ticket.at.desc()).limit(PAGE))]}
-        audit(db, a.handle, "billing.view", uid); db.commit()
+    audit(db, a.handle, "billing.view", uid); db.commit()      # every page: a made-up cursor must not read the orders unrecorded
     return out

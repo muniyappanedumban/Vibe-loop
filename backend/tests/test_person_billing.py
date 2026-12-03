@@ -28,4 +28,6 @@ def test_one_persons_billing(client, admin, riya):
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "billing.view", M.Audit.detail == "u4").count() == 1
     o = d["orders"][0]; more = client.get(f"{url}?before={o['at']}:{o['id']}", headers=admin).json()
     assert [x["id"] for x in more["orders"]][:2] == ["ord_pb2", "ord_pb3"] and "subscriptions" not in more
+    assert client.get(f"{url}?before=999999999999999:z", headers=admin).json()["orders"][0]["id"] == "ord_pb1"
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "billing.view", M.Audit.detail == "u4").count() == 3      # later pages are recorded too
     assert client.get("/admin/users/nobody/billing", headers=admin).status_code == 404
