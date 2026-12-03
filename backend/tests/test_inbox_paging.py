@@ -82,7 +82,7 @@ def test_the_upgrade_leaves_out_planned_messages_that_nobody_got():
             for a in (9_000, at): db.add(M.ChatMsg(conv_id=i, sender="usr_riya", kind="text", text="t", at=a, send_at=a if a == at else None))
         db.add(M.ChatMsg(conv_id="cv_up4", sender="usr_riya", kind="text", text="t", at=now + HOLD, send_at=now + HOLD)); db.commit()
         db.execute(text(m.FILL).bindparams(bindparam("ids", expanding=True)), {"ids": [*ids, "cv_up4"], "now": now}); db.commit()
-        got = {i: db.get(M.Conv, i).last_at for i in (*ids, "cv_up4")}
+        got = {i: db.get(M.Conv, i, populate_existing=True).last_at for i in (*ids, "cv_up4")}
         for i in got: db.query(M.ChatMsg).filter_by(conv_id=i).delete(); db.delete(db.get(M.Conv, i))
         db.commit()
     assert got == {"cv_up1": 9_000, "cv_up2": 9_000, "cv_up3": 9_000, "cv_up4": None}
