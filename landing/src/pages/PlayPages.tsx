@@ -63,7 +63,7 @@ export function ChildSafety() {
       </ul>
       <h2>How to report it</h2>
       <ul>
-        <li><strong>In the app:</strong> open the menu on a post and choose <strong>Report post</strong>, or open <strong>Voiceup</strong> in Helpdesk and choose <strong>Child safety</strong> to report a person, a message or anything else. Child safety reports are marked urgent.</li>
+        <li><strong>In the app:</strong> open the menu on a post and choose <strong>Report post</strong>, or open <strong>Helpdesk</strong>, choose <strong>Report something</strong>, then <strong>Child safety</strong>, to report a person, a message or anything else. Child safety reports are marked urgent.</li>
         <li><strong>Without the app:</strong> email <a href={mail('Child safety')}>{COMPANY.email}</a> with the subject "Child safety".</li>
       </ul>
       <p><strong>Please don't download, copy or send us the images or videos.</strong> Tell us the @ID and where you saw it.</p>

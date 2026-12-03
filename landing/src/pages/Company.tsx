@@ -71,7 +71,7 @@ export function Safety() {
             <div><dt>Cyber crime helpline</dt><dd>Call <a href="tel:1930">1930</a></dd></div>
             <div><dt>Women helpline</dt><dd>Call <a href="tel:181">181</a></dd></div>
           </dl>
-          <p className="muted">Inside the app, SOS Lane and Voiceup are in Helpdesk.</p>
+          <p className="muted">Inside the app, SOS Lane and Report something are in Helpdesk.</p>
         </div>
       </section>
       <CtaBand title="Questions about safety?" body="Tell us what you're worried about, or report a problem." primary={{ to: '/contact?topic=safety', label: 'Contact us', id: 'safety_contact' }} secondary={{ to: '/privacy', label: 'Privacy', id: 'safety_privacy' }} />
