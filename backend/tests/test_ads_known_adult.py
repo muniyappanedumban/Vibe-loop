@@ -7,7 +7,7 @@ from app import models as M, ads_auction as A, routes_advertisers as R, promotio
 
 YES, NO = {"adPrefs": {"personalized": True}}, {"adPrefs": {"personalized": False}}
 ADULT = {"birthDate": "1995-01-01", "teen": False}
-def born(years, days=0): t = dt.date.today(); return (t.replace(year=t.year - years, day=min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
+def born(years, days=0): t = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date(); return (t.replace(year=t.year - years, day=min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
 MINORS = [{}, {"teen": False}, {"birthDate": None}, {"birthDate": ""}, {"birthDate": "x"}, {"birthDate": 1995}, {"birthDate": "1995-13-40"}, {"birthDate": "2999-01-01"}, {"birthDate": "1800-01-01"}, {"teen": True}, {"birthDate": "1995-01-01", "teen": True}, {"birthDate": "2012-01-01"}, {"birthDate": "2012-01-01", "teen": False}, {"birthDate": born(18, 40)}]
 def who(profile, social=None): return N(id="x", profile=profile, social=social)
 def who_gets_them(S):
