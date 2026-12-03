@@ -14,7 +14,7 @@ import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession, online } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
-import { useFeature, feature } from '../../lib/config';
+import { useConfig, useFeature, feature } from '../../lib/config';
 import { chat, useChat } from '../useChat';
 import { useSocial } from '../../store/useSocial';
 import * as WebCam from '../webCamera';
@@ -27,6 +27,7 @@ import { lexText } from '../../lib/lexicon';
 import { BlinkReplyBar } from '../BlinkReplyBar';
 import { dmWith, mayGoPlain } from '../sealGate';
 import { uploadMedia } from '../../lib/uploads';
+import { ViewerMark } from '../../components/ViewerMark';
 import { holdUntilAnswered, rtcConfig } from '../../lib/callIce';
 import { LiveShot, handOver, type LiveShotState } from '../../lib/liveShot';
 
@@ -284,7 +285,7 @@ function SnapViewScreen({ navigation, route }: any) {
   // must not close the page: the same link works for at least 60 s, so offer a retry (it spends nothing).
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [go, setGo] = useState(0);
   useEffect(() => { if (!ready) return; const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, [ready]);
-  const full = url?.startsWith('/') ? base + url : url;
+  const full = url?.startsWith('/') ? base + url : url; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
   return (
     <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Zap is no longer available')}</Text>
@@ -292,6 +293,7 @@ function SnapViewScreen({ navigation, route }: any) {
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link", "Couldn't load it. Try again soon: the link closes after about a minute.")}</Text><CBtn title={$t("app.chat.screens.Parity.try_again", "Try again")} onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
       <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
+      {mark && ready && me ? <ViewerMark name={me} /> : null}
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable>
   );
