@@ -44,7 +44,7 @@ def apply_v4_profile(db: Session, u: M.User, d: dict):
         if k in d: setattr(u, k, own_image(db, u, d.pop(k)))
     if "state" in d:
         st = (d.pop("state") or "").upper()
-        if st != (u.state or "") and (u.profile or {}).get("district"): u.profile = {k: v for k, v in u.profile.items() if k not in ("district", "pin")}   # they belong to the old state
+        if st != (u.state or "") and {"district", "pin"} & set(u.profile or {}): u.profile = {k: v for k, v in u.profile.items() if k not in ("district", "pin")}   # they belong to the old state
         u.state = st
     if "pronouns" in d: u.pronouns = (d.pop("pronouns") or "").strip()
     if "links" in d:
