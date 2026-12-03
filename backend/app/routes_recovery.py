@@ -27,6 +27,7 @@ from . import models as M
 from .security import current_user, current_sid, audit, make_access
 from .ratelimit import enforce, client_ip
 from .perms import STAFF_ROLES, perm
+from .stepup import require_step_up
 from .v2common import mask_email
 
 router = APIRouter()
@@ -188,7 +189,7 @@ class RecoverIn(BaseModel):
     note: str = Field(min_length=10, max_length=500)  # how identity was verified
 
 @router.post("/admin/users/{uid}/recover")
-def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
+def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change"))):
     from . import signup_proof as SP
     SP.hold(db, b.newEmail, uid)   # this account and those of the new address, together and by id: two recoveries to one address wait for each other
     u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True); t = db.get(M.Ticket, b.ticketId, with_for_update=True, populate_existing=True)   # the person first
