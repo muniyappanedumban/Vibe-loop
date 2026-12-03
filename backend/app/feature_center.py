@@ -5,7 +5,7 @@ for every viewer, so every server check of a switch follows the rules, not only 
 Order (spec section 6), the first "no" wins: legal, the feature's own switch, disabled, status, denied, audience, region, platform, mode, plan, own choice.
 Allow and block lists are the access_grants rows (access.py, features.access_v2): a block always counts; an allow passes audience, region and plan.
 Rules are one versioned document: KV appcfg/featureRules, the last versions in featureRulesLog."""
-import functools, json, os, re
+import copy, functools, json, os, re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -26,6 +26,8 @@ STATUS = ("planned", "development", "testing", "ready", "approved", "active", "m
 STAFF_ONLY = ("testing", "ready", "approved")
 NEW_DAYS, KEEP_VERSIONS, INFO_TTL, RECENT = 30, 20, 30, 12
 PLATFORM_OK: set[str] = set()      # new modules (feature_registry.NEW_OFF) that guard neither money, privacy nor safety: a platform limit is allowed
+# never remembered as used or pinned: whoever makes a person unlock the phone must not see it
+QUIET = {"hiddenVault", "vaultTap", "duressPin", "chatLock", "emergency_info", "speakUp", "addons.hush.emergencyCard", "addons.hush.safeArrival", "addons.hush.silentCheck"}
 LAYOUT, PREF = "ext_layout", "access_pref"
 ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "access_v2", "extensions", "addons.hush.safeArrival", "addons.hush.emergencyCard",
              "staff_scopes", "adNumbersFloor", "duressPin", "vaultTap", "screenProtection", "chatPrivacyMode", "chatSafety", "sealedGroups", "sealedOnly", "followRequests", "emailOldAddress",
@@ -250,7 +252,7 @@ def _need(db: Session, u: M.User) -> None:
 def _layout(db: Session, uid: str, lock: bool = False) -> dict:
     r = db.get(M.KV, (LAYOUT, uid), with_for_update=True) if lock else db.get(M.KV, (LAYOUT, uid))
     v = r.value if r and isinstance(r.value, dict) else {}
-    return {k: [x for x in v.get(k) or [] if isinstance(x, str)] for k in ("hidden", "pinned", "recent", "muted")}
+    return {k: [x for x in v.get(k) or [] if isinstance(x, str) and (x not in QUIET or k in ("hidden", "muted"))] for k in ("hidden", "pinned", "recent", "muted")}
 
 def _save_layout(db: Session, uid: str, v: dict) -> None:
     from .kvutil import kv_put
@@ -260,13 +262,13 @@ SHOWN = ("ok", "pref_off", "legal", "audience", "region", "platform", "plan")   
 
 @router.get("/me/extensions")
 def extensions(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """What can be switched on and off, for one section. Nothing unfinished, hidden or switched off by the admin is in it."""
+    """What can be switched on and off, for one section. Nothing hidden, not released or switched off by the admin is in it."""
     _need(db, u); client = {"mode": mode}
     on, cfg = _own_switches(db, u, client); v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); rules, lay, out = rules_of(db), _layout(db, u.id), []
     for k in sorted(ids()):
         r = rules.get(k, {}); a = about(k, r if isinstance(r, dict) else None)
-        if not on.get(k) or essential(k) or a["category"] not in ("social", "utility") or side(k) not in (None, mode): continue
-        if not isinstance(r, dict) or r.get("visible") is False or (inventory().get(k) or {}).get("status", "active") != "active": continue
+        if not on.get(k) or side(k) not in (None, mode) or (essential(k) and not k.startswith("addons.") and k != "safeSearch"): continue      # its own switch decides, whatever the list calls it; core ones too: the app shows their entries, but nobody switches them off. Of the essential ones only what has an entry in the app
+        if not isinstance(r, dict) or r.get("visible") is False: continue
         code = why(k, r, v) or "ok"
         if code not in SHOWN: continue
         out.append({**a, "mode": side(k) or "both", "available": code in ("ok", "pref_off"), "why": code, "on": code == "ok", "canSwitchOff": may_switch_off(k, r),
@@ -278,7 +280,7 @@ def extensions(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(curre
 class ExtIn(BaseModel): on: bool | None = None; hidden: bool | None = None; pinned: bool | None = None; notifications: bool | None = None
 
 def _ext(key: str) -> str:
-    if key not in ids() or essential(key): raise HTTPException(404, "Unknown extension")
+    if key not in ids(): raise HTTPException(404, "Unknown extension")
     return key
 
 @router.put("/me/extensions/{key}")
@@ -297,7 +299,7 @@ def set_extension(key: str, b: ExtIn, u: M.User = Depends(current_user), db: Ses
     if b.hidden is not None or b.pinned is not None or b.notifications is not None:
         lay = _layout(db, u.id, lock=True)
         for name, yes in (("hidden", b.hidden), ("pinned", b.pinned), ("muted", None if b.notifications is None else not b.notifications)):
-            if yes is not None: lay[name] = [x for x in lay[name] if x != key] + ([key] if yes else [])
+            if yes is not None and (name != "pinned" or key not in QUIET): lay[name] = [x for x in lay[name] if x != key] + ([key] if yes else [])
         _save_layout(db, u.id, lay)
     db.commit(); return {"ok": True}
 
@@ -306,11 +308,13 @@ class OrderIn(BaseModel): pinned: list[str] = Field(max_length=100)
 @router.put("/me/extensions")
 def order(b: OrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); db.get(M.User, u.id, with_for_update=True); lay = _layout(db, u.id, lock=True)
-    lay["pinned"] = [k for k in dict.fromkeys(b.pinned) if k in ids()]; _save_layout(db, u.id, lay); db.commit(); return {"pinned": lay["pinned"]}
+    lay["pinned"] = [k for k in dict.fromkeys(b.pinned) if k in ids() and k not in QUIET]; _save_layout(db, u.id, lay); db.commit(); return {"pinned": lay["pinned"]}
 
 @router.post("/me/extensions/{key}/opened")
 def opened(key: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u); _ext(key); db.get(M.User, u.id, with_for_update=True); lay = _layout(db, u.id, lock=True)
+    _need(db, u); _ext(key)
+    if key in QUIET: return {"ok": True}
+    db.get(M.User, u.id, with_for_update=True); lay = _layout(db, u.id, lock=True)
     lay["recent"] = [key, *[x for x in lay["recent"] if x != key]][:RECENT]; _save_layout(db, u.id, lay); db.commit(); return {"ok": True}
 
 @router.delete("/me/extensions")
@@ -348,12 +352,14 @@ def _doc(db: Session) -> tuple[int, dict]:
     r = db.get(M.KV, ("appcfg", "featureRules"), populate_existing=True); v = r.value if r and isinstance(r.value, dict) else {}
     return int(v.get("version") or 0), readable(v)
 
+def no_platforms(key: str) -> bool: return (key in NO_CLIENT_LIMIT and not (key in NEW_OFF and key in PLATFORM_OK)) or key in NEVER_LIFTED
+
 def _guard(db: Session, a: M.User, key: str, old, new) -> None:
     """The registry's own guards: what protects people can't be limited, and a limit on money is lifted by finance only."""
     from .settings_guard import money_key, protect_key
     if old == new: return
     if new and essential(key): raise HTTPException(400, f"{key} is essential and can't be limited")
-    if new and new.get("platforms") and ((key in NO_CLIENT_LIMIT and not (key in NEW_OFF and key in PLATFORM_OK)) or key in NEVER_LIFTED): raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform limit")
+    if new and new.get("platforms") and no_platforms(key): raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform limit")
     if old or (new or {}).get("functions") or (new or {}).get("limits"): money_key(db, a, key)
     if new and key in NOBODY and (new.get("status") in STAFF_ONLY or any(new.get(k) for k in ABOUT_PEOPLE)):
         raise HTTPException(422, "The server also uses this without a person, so it can only be on or off for everybody")
@@ -376,7 +382,7 @@ def center(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     for k in sorted(ids()):
         r = rules.get(k) or {}; b = k.split(".")
         on = ((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)
-        items.append({**about(k, r), "module": side(k) or "core", "essential": essential(k), "controls": controls(k), "switchOn": on is True, "rule": r, "hold": hs.get(k), "mode": (md.get(k) or {}).get("mode", "on")})
+        items.append({**about(k, r), "module": side(k) or "core", "essential": essential(k), "controls": [*controls(k), *([] if no_platforms(k) else ["platforms"]), *([] if k in NOBODY else ["people"])], "switchOn": on is True, "rule": r, "hold": hs.get(k), "mode": (md.get(k) or {}).get("mode", "on")})
     return {"version": ver, "supports": sorted(Rule.model_fields), "items": items, "counts": {c: sum(i["category"] == c for i in items) for c in CATEGORIES}}
 
 @router.put("/admin/features/center/{key}")
@@ -394,17 +400,31 @@ def put_rule(key: str, b: RuleIn, a: M.User = Depends(STAFF), db: Session = Depe
     if not new: rules.pop(key)
     return {"version": _save(db, a, rules, b.reason, key), "rule": new}
 
+class SwitchIn(Strict): on: bool; reason: str = REASON
+
+@router.put("/admin/features/center/{key}/switch")
+def own_switch(key: str, b: SwitchIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The feature's own switch in the base layer, and nothing else of it. The guards are those of every settings change (save_layer)."""
+    from .routes_config import save_layer
+    from .settings_guard import hold_settings
+    if key not in ids(): raise HTTPException(404, "Unknown feature")
+    hold_settings(db); r = db.get(M.KV, ("config", "base"), populate_existing=True); base = copy.deepcopy(r.value) if r and isinstance(r.value, dict) else {}
+    box = base
+    for part in key.split(".")[:2] if key.startswith("addons.") else ["features"]: box = box.setdefault(part, {})
+    box[key.split(".")[2] if key.startswith("addons.") else key] = b.on
+    audit(db, a.handle, "feature.switch", f"asked: {key} {'on' if b.on else 'off'}: {b.reason}"[:300]); return save_layer(db, a, "base", base)
+
 @router.post("/admin/features/center/bulk")
 def bulk(b: BulkIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """dryRun: only what would change. Off never touches an essential or a core feature: those are switched one by one."""
-    from .settings_guard import hold_settings
+    """dryRun: only what would change. Off never touches an essential or a core feature, nor money (payouts, cancelling): those are switched one by one."""
+    from .settings_guard import hold_settings, money_switches
     if (b.ids is None) == (b.category is None): raise HTTPException(422, "Give ids or a category")
-    hold_settings(db); _, rules = _doc(db); rules = dict(rules); cat = {k: about(k, rules.get(k))["category"] for k in ids()}
+    hold_settings(db); _, rules = _doc(db); rules = dict(rules); money = {*money_switches(), "payouts", "earn", "subscriptions", "wallet", "credits", "money"}; cat = {k: about(k, rules.get(k))["category"] for k in ids()}
     if bad := [k for k in b.ids or [] if k not in cat]: raise HTTPException(404, f"Unknown feature: {', '.join(bad)[:100]}")
     want = b.ids or [k for k, c in cat.items() if (c != "core" if b.category == "nonessential" else c == b.category)]; changed, skipped = [], []
     for k in sorted(set(want)):
         cur = rules.get(k) or {}
-        if essential(k) or (not b.enabled and cat[k] == "core"): skipped.append(k); continue
+        if essential(k) or (not b.enabled and (cat[k] == "core" or k in money)): skipped.append(k); continue
         if (cur.get("enabled") is not False) == b.enabled: continue
         new = {x: y for x, y in cur.items() if x != "enabled"} | ({} if b.enabled else {"enabled": False}); changed.append(k)
         if new: rules[k] = new
