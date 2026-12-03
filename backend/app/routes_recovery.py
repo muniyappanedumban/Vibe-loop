@@ -78,9 +78,8 @@ def _mail_old(cfg: dict, to: str) -> None:
     if not r.get("ok"): logging.getLogger("vibeloop").warning("old address not warned (%s)", r.get("message"))
 
 def start_cooldown(db: Session, uid: str, why: str):
-    r = _kv(db, "recovery_cooldown", uid); v = {"until": M.now_ms() + COOLDOWN_MS, "why": why}
-    if r: r.value = v
-    else: db.add(M.KV(ns="recovery_cooldown", key=uid, value=v))
+    from .kvutil import kv_put
+    kv_put(db, "recovery_cooldown", uid, {"until": M.now_ms() + COOLDOWN_MS, "why": why})   # race-safe
 
 def payout_cooldown(db: Session, uid: str) -> int | None:
     """Epoch ms until which payouts are paused after an email change / recovery, else None. Used by payout routes."""
@@ -101,13 +100,13 @@ def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db
     new = b.newEmail.strip().lower(); now = M.now_ms()
     if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
     if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has the maximum of 5 accounts")
-    row = _kv(db, "email_change", u.id); st = dict(row.value) if row else {}
+    from .kvutil import kv_lock
+    row = kv_lock(db, "email_change", u.id); st = dict(row.value or {})   # locked: parallel starts can't dodge the daily cap or collide
     starts = [t for t in st.get("starts", []) if t > now - DAY]
     if len(starts) >= STARTS_PER_DAY: raise HTTPException(429, "Too many email changes today — try again tomorrow")
     c1, c2 = f"{secrets.randbelow(10**6):06d}", f"{secrets.randbelow(10**6):06d}"
     st = {"newEmail": new, "cur": _h(u.id, "cur", c1), "new": _h(u.id, "new", c2), "exp": now + CODE_TTL, "tries": 0, "starts": [*starts, now]}
-    if row: row.value = st
-    else: db.add(M.KV(ns="email_change", key=u.id, value=st))
+    row.value = st
     _event(db, u, "email_change_started", f"to {new.split('@')[-1]}", req); audit(db, u.handle, "account.email_change_start", new.split("@")[-1]); db.commit()
     _send(db, u.email, u.name, c1); _send(db, new, u.name, c2)
     from .v2common import mask_email

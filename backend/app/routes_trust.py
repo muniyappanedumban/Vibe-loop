@@ -739,9 +739,8 @@ def _gc(u: M.User, db: Session | None = None) -> dict:
     finally:
         if own: db.close()
 def _gc_save(db: Session, u: M.User, g: dict):
-    r = _gc_row(db, u.id)
-    if r: r.value = g
-    else: db.add(M.KV(ns=GC_NS, key=u.id, value=g))
+    from .kvutil import kv_put
+    kv_put(db, GC_NS, u.id, g)   # race-safe
 def _gc_hash(uid: str, code: str) -> str:
     import hmac
     from .config import OTP_SECRET
@@ -785,7 +784,7 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     import secrets
     from .config import DEMO_OTP
     if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
-    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
+    from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
     if g.get("status") == "granted": raise HTTPException(400, "Already approved")
     if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
     sends = [t for t in g.get("sends", []) if t > now - DAY]
@@ -808,7 +807,7 @@ class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
 @router.post("/me/guardian-consent/verify")
 def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     import hmac
-    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel guesses are serialised
+    from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel guesses are serialised
     if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
     fails = [t for t in g.get("fails", []) if t > now - DAY]
     if len(fails) >= GC_DAILY_FAILS: raise HTTPException(429, "Too many wrong codes today — try again tomorrow")
