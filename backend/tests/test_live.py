@@ -52,6 +52,8 @@ def test_followers_only_blocks_teens_and_emergency_stop(client, admin, riya, mon
     with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", kind="block", target="usr_live_f")); db.commit()
     assert client.post(f"/live/{s['id']}/join", headers=v).status_code == 404
     assert client.post(f"/admin/live/{s['id']}/stop", json={"reason": "unsafe content"}, headers=riya).status_code == 403
+    with SessionLocal() as db: db.add(M.SpamFlag(user_id="usr_riya", kind="test")); db.commit()
+    now = next(x for x in client.get("/admin/live", headers=admin).json() if x["id"] == s["id"]); assert "open spam or fraud flag" in now["reasons"] and now["host"]["handle"]
     st = client.post(f"/admin/live/{s['id']}/stop", json={"reason": "unsafe content"}, headers=admin).json(); assert st["status"] == "stopped"
     assert s["id"] in [x["id"] for x in client.get("/admin/live?status=stopped", headers=admin).json()]
 

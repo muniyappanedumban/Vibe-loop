@@ -15,7 +15,7 @@ from typing import Literal
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, select
+from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, func, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -207,8 +207,21 @@ def emergency_stop(lid: str, b: StopIn, a: M.User = Depends(MOD), db: Session = 
 
 @router.get("/admin/live")
 def admin_live(status: Literal["live", "ended", "stopped"] = "live", a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == status, M.LiveEvent.room.is_not(None)).order_by(M.LiveEvent.at.desc()).limit(200))
-    return [_live_json(v) for v in rows]
+    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == status, M.LiveEvent.room.is_not(None)).order_by(M.LiveEvent.at.desc()).limit(200)).all()
+    ids = [v.author_id for v in rows]; hosts = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
+    if status != "live": return [_live_json(v, hosts.get(v.author_id)) for v in rows]
+    why = _look_first(db, hosts)
+    return sorted(({**_live_json(v, hosts.get(v.author_id)), "reasons": why.get(v.author_id, [])} for v in rows), key=lambda x: (-len(x["reasons"]), -x["peakViewers"]))
+
+def _look_first(db: Session, hosts: dict[str, M.User]) -> dict[str, list[str]]:
+    """R71: why staff should look at somebody's stream before the others. Plain facts, no hidden score, and nothing is stopped by them."""
+    from .routes_trust import st
+    t, ids = now_ms(), list(hosts); week = 7 * 86_400_000
+    def count(col, *where): return dict(db.execute(select(col, func.count()).where(col.in_(ids), *where).group_by(col)).all())
+    reports = count(M.Ticket.target_id, M.Ticket.target_type == "user", M.Ticket.status.not_in(("closed", "actioned")))
+    spam = count(M.SpamFlag.user_id, M.SpamFlag.status == "open"); before = count(M.LiveEvent.author_id, M.LiveEvent.status == "stopped")
+    return {i: [w for w, yes in ((f"{reports.get(i)} open reports about the host", reports.get(i)), (f"stopped by staff before ({before.get(i)})", before.get(i)), ("open spam or fraud flag", spam.get(i)),
+                                 ("account is under 7 days old", t - (u.created_at or 0) < week), ("account is restricted", (st(u).get("restrictedUntil") or 0) > t)) if yes] for i, u in hosts.items()}
 
 
 # ---------- EM-13-078 live reactions ----------
