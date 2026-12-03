@@ -62,6 +62,7 @@ import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { shareOutside } from './Micro';
 import { call as apiCall } from '../lib/api';
+import { SaveMedia } from '../components/SaveMedia';
 import { flash, useFlash, useRemoved } from '../lib/flash';
 import { feedList, makePostActions } from '../lib/postActions';
 import { QuickTapBar } from '../components/QuickTaps';
@@ -161,8 +162,6 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const stageFeed = layoutFor(design()).feed === 'stage';
   const glassFeed = layoutFor(design()).feed === 'glass';   // R110 layouts: Aura = the photo floats inside the glass card, inset with rounded corners   // R110 layouts: Stage = one big photo with a veil (design off = today)
   const dlOn = useConfig(x => x.cfg.features.mediaDownloads === true) && !!(p.mediaUrl || p.media?.length);   // R90/§5: download with or without the label (server media_rights; OFF)
-  const download = (clean: boolean) => { setMenu(false); apiCall<any>('GET', `/posts/${encodeURIComponent(p.id)}/download?item=0&quality=standard&clean=${clean ? 1 : 0}`)
-    .then(r => { const u = mediaUri(r.url); if (u) Linking.openURL(u); }).catch((e: any) => flash(e?.status === 402 ? 'Saving without the VibeLoop label is a separate unlock for this post.' : e?.message ?? 'Not available. Try again later', 'err')); };   // a toast also shows on web (Alert doesn't)
   const statsOn = useConfig(x => sectionOn({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow', 'creatorAnalytics'));   // R62 (OFF)   // R44 #6: author's like/comment switches (OFF by default)
   const setTurnOff = (k: 'likesOff' | 'commentsOff', v: boolean) => apiCall<any>('PATCH', `/posts/${p.id}`, { [k]: v })
     .then(() => useSocial.setState(x => ({ posts: x.posts.map(q => q.id === p.id ? { ...q, [k]: v } : q) })))
@@ -208,8 +207,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.edit_post_caption_photos_videos", "Edit post · caption, photos, videos")}</Text></Pressable>
           {boostOn && (p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openBoost(); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.boost_this_reach_more_people", "Boost this · reach more people")}</Text></Pressable> : null}
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.advertise_this_drop_adforge_campaign", "Advertise this Drop · Adforge campaign")}</Text></Pressable> : null}
-          {dlOn ? <Pressable onPress={() => download(false)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_with_vibeloop_label", "Save (with VibeLoop label)")}</Text></Pressable> : null}
-          {dlOn ? <Pressable onPress={() => download(true)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_without_label", "Save without label")}</Text></Pressable> : null}
+          {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.analytics_reach_over_time", "Analytics · reach over time")}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('likesOff', canLike(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canLike(p) }}><Icon name="heart" size={16} color={C.ink} /><Text style={s.niT}>{canLike(p) ? 'Turn off likes' : 'Turn likes back on'}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('commentsOff', canComment(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canComment(p) }}><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{canComment(p) ? 'Turn off comments' : 'Turn comments back on'}</Text></Pressable> : null}
@@ -219,6 +217,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         </>) : (<>
           {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').feature('duets') ? <Pressable onPress={() => { setMenu(false); navigation.navigate('Duet', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="play" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.duet_with_this_video", "Pairclip with this video")}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.loopBattles === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('LoopBattles', { theirPostId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.loop_battle", "Ask for a Loop Battle")}</Text></Pressable> : null}
+          {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {niOn ? <Pressable onPress={() => setNiAsk(!niAsk)} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.not_interested_in_this_post", "Not interested in this post")}</Text></Pressable> : null}
           {niOn && niAsk ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: S.md, paddingBottom: S.sm }}>{WHY.map(([k, l]) => <Chip key={k} label={l} onPress={() => notInterested('post', k)} />)}<Chip label={$t("app.screens.Social.skip", "Skip")} onPress={() => notInterested('post')} /></View> : null}
           {niOn && (p as any).interest ? <Pressable onPress={() => notInterested('topic', 'topic')} style={s.niRow} accessibilityRole="button"><Icon name="hash" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.fewer_posts_about", "Fewer posts about")} {(p as any).interest}</Text></Pressable> : null}

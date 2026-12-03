@@ -1,5 +1,5 @@
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
-import { MyPlansRow } from './MyPlans';
+import { MyPlansRow } from './MyPlans'; import { CommentReviewRows } from './HeldComments';
 import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
 import { block, restrict } from '../lib/blocked';   // R114 port: wanted state, after the server's yes
@@ -152,6 +152,7 @@ export function Trust({ navigation }: any) {
             <Row icon="shield" title={$t("app.screens.Extras.filter_comments", "Filter comments")} sub={$t("app.screens.Extras.comments_with_these_words_are_hidden", "Comments with these words are hidden")} right={<Toggle value={p.commentGuard} onChange={v => st.setPrivacy('commentGuard', v)} label={$t("app.screens.Extras.comment_guard_2", "Comment guard")} />} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{p.guardWords.map(x => <Chip key={x} label={x} icon="close" onPress={() => st.setPrivacy('guardWords', p.guardWords.filter(y => y !== x))} />)}</View>
             <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Extras.add_a_word", "Add a word")} value={w} onChangeText={setW} /></View><Btn small kind="ink" title={$t("app.screens.Extras.add", "Add")} style={{ marginTop: 6 }} onPress={() => { if (w.trim()) { st.setPrivacy('guardWords', [...p.guardWords, w.trim()]); setW(''); } }} /></View>
+            <CommentReviewRows navigation={navigation} show={show} />
           </Card>
         </CollapsibleSection>
         <CollapsibleSection screen="Trust" id="accounts" index={1} title={$t("app.screens.Extras.accounts", "Accounts")}>
