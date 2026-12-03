@@ -57,7 +57,7 @@ def test_zap_look_is_given_only_by_opening(client, riya, monkeypatch):
     a1 = u(client, "u1"); look = {"lens": "warm", "layers": [{"kind": "text", "value": "Window seat", "x": 0.5, "y": 0.8}]}
     send = lambda k=look: client.post("/conv/cv_u1/messages", headers=riya, json={"kind": "snap", "attachment": {"url": upload_png(client, riya)}, "look": k})
     assert BASE["features"]["snapLooks"] is False and send().status_code == 403
-    monkeypatch.setitem(BASE["features"], "snapLooks", True)
+    monkeypatch.setitem(BASE["features"], "snapLooks", True); from app.cache import cache; cache.clear()   # the send above kept the OFF answer for a few seconds
     assert send({"lens": "warm", "layers": [{"kind": "art", "value": "cat", "x": 0, "y": 0}]}).status_code == 400   # drawings need lookRecipes
     r = send(); assert r.status_code == 200, r.text
     assert "Window seat" not in client.get("/conv/cv_u1/messages", headers=a1).text and "Window seat" not in r.text
