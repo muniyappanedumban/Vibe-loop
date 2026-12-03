@@ -22,16 +22,20 @@ def phrases(q: str) -> set[str]:
     """Every run of words in it: a name is found also inside a longer search ("priya sharma class 10")."""
     w = q.split(); return {" ".join(w[i:j]) for i in range(len(w)) for j in range(i + 1, len(w) + 1)}
 
-def _top(db: Session, days: int) -> list[dict]:
-    from .routes_search2 import SearchHistory as H
-    n = func.count(H.user_id); rows = db.execute(select(H.q, n).where(H.module == "glow", H.at >= M.now_ms() - days * 86_400_000).group_by(H.q).having(n >= PEOPLE).order_by(n.desc(), H.q).limit(300)).all()
+def no_names(db: Session, rows: list) -> list:
+    """[(words, people)] without what could point at one person."""
     rows = [(q, c) for q, c in rows if "@" not in q and sum(x.isdigit() for x in q) < 5]
     words = sorted(set().union(*(phrases(q) for q, _ in rows))); private: set[str] = set(); U = M.User
     for i in range(0, len(words), 500):      # names, handles and short IDs of accounts that aren't verified
         part = words[i:i + 500]
         for c, vals in ((U.name, part), (U.handle, part + ["@" + x for x in part]), (U.short_id, part)):
             private |= {str(x).lstrip("@") for x in db.scalars(select(func.lower(c)).where(func.lower(c).in_(vals), U.verified.is_not(True)))}
-    return [{"q": q, "people": c} for q, c in rows if not phrases(q) & private][:100]
+    return [(q, c) for q, c in rows if not phrases(q) & private]
+
+def _top(db: Session, days: int) -> list[dict]:
+    from .routes_search2 import SearchHistory as H
+    n = func.count(H.user_id); rows = db.execute(select(H.q, n).where(H.module == "glow", H.at >= M.now_ms() - days * 86_400_000).group_by(H.q).having(n >= PEOPLE).order_by(n.desc(), H.q).limit(300)).all()
+    return [{"q": q, "people": c} for q, c in no_names(db, rows)][:100]
 
 @router.get("/admin/search/top")
 def top(days: int = Query(7, ge=1, le=90), a: M.User = Depends(perm("analytics")), db: Session = Depends(get_db)):
