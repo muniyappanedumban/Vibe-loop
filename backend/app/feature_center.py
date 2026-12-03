@@ -5,7 +5,7 @@ for every viewer, so every server check of a switch follows the rules, not only 
 Order (spec section 6), the first "no" wins: legal, the feature's own switch, disabled, status, denied, audience, region, platform, mode, plan, own choice.
 Allow and block lists are the access_grants rows (access.py, features.access_v2): a block always counts; an allow passes audience, region and plan.
 Rules are one versioned document: KV appcfg/featureRules, the last versions in featureRulesLog."""
-import functools, json, os, re
+import copy, functools, json, os, re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -345,12 +345,14 @@ def _doc(db: Session) -> tuple[int, dict]:
     r = db.get(M.KV, ("appcfg", "featureRules"), populate_existing=True); v = r.value if r and isinstance(r.value, dict) else {}
     return int(v.get("version") or 0), readable(v)
 
+def no_platforms(key: str) -> bool: return (key in NO_CLIENT_LIMIT and not (key in NEW_OFF and key in PLATFORM_OK)) or key in NEVER_LIFTED
+
 def _guard(db: Session, a: M.User, key: str, old, new) -> None:
     """The registry's own guards: what protects people can't be limited, and a limit on money is lifted by finance only."""
     from .settings_guard import money_key, protect_key
     if old == new: return
     if new and essential(key): raise HTTPException(400, f"{key} is essential and can't be limited")
-    if new and new.get("platforms") and ((key in NO_CLIENT_LIMIT and not (key in NEW_OFF and key in PLATFORM_OK)) or key in NEVER_LIFTED): raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform limit")
+    if new and new.get("platforms") and no_platforms(key): raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform limit")
     if old or (new or {}).get("functions") or (new or {}).get("limits"): money_key(db, a, key)
     if new and key in NOBODY and (new.get("status") in STAFF_ONLY or any(new.get(k) for k in ABOUT_PEOPLE)):
         raise HTTPException(422, "The server also uses this without a person, so it can only be on or off for everybody")
@@ -373,7 +375,7 @@ def center(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     for k in sorted(ids()):
         r = rules.get(k) or {}; b = k.split(".")
         on = ((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)
-        items.append({**about(k, r), "module": side(k) or "core", "essential": essential(k), "controls": controls(k), "switchOn": on is True, "rule": r, "hold": hs.get(k), "mode": (md.get(k) or {}).get("mode", "on")})
+        items.append({**about(k, r), "module": side(k) or "core", "essential": essential(k), "controls": [*controls(k), *([] if no_platforms(k) else ["platforms"]), *([] if k in NOBODY else ["people"])], "switchOn": on is True, "rule": r, "hold": hs.get(k), "mode": (md.get(k) or {}).get("mode", "on")})
     return {"version": ver, "supports": sorted(Rule.model_fields), "items": items, "counts": {c: sum(i["category"] == c for i in items) for c in CATEGORIES}}
 
 @router.put("/admin/features/center/{key}")
@@ -390,6 +392,20 @@ def put_rule(key: str, b: RuleIn, a: M.User = Depends(STAFF), db: Session = Depe
     _, rules = _doc(db); rules = {**rules, key: new}
     if not new: rules.pop(key)
     return {"version": _save(db, a, rules, b.reason, key), "rule": new}
+
+class SwitchIn(Strict): on: bool; reason: str = REASON
+
+@router.put("/admin/features/center/{key}/switch")
+def own_switch(key: str, b: SwitchIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The feature's own switch in the base layer, and nothing else of it. The guards are those of every settings change (save_layer)."""
+    from .routes_config import save_layer
+    from .settings_guard import hold_settings
+    if key not in ids(): raise HTTPException(404, "Unknown feature")
+    hold_settings(db); r = db.get(M.KV, ("config", "base"), populate_existing=True); base = copy.deepcopy(r.value) if r and isinstance(r.value, dict) else {}
+    box = base
+    for part in key.split(".")[:2] if key.startswith("addons.") else ["features"]: box = box.setdefault(part, {})
+    box[key.split(".")[2] if key.startswith("addons.") else key] = b.on
+    audit(db, a.handle, "feature.switch", f"{key} {'on' if b.on else 'off'}: {b.reason}"[:300]); return save_layer(db, a, "base", base)
 
 @router.post("/admin/features/center/bulk")
 def bulk(b: BulkIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

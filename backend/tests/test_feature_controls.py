@@ -95,3 +95,26 @@ def test_what_must_arrive_is_marked(monkeypatch):
     sent = []; monkeypatch.setattr(P, "queue", lambda *a, **k: sent.append(a[4]))
     R.push("x", "t", "b", "OfficeHours"); R.push_always("x", "t", "b", "OfficeHours", {"id": "1"})
     assert [d.get("must") for d in sent] == [None, True]
+
+def test_a_chat_route_asks_its_own_switch_first_and_only_that():
+    """conv_for closes one kind of chat for the add-on that was asked last. A route that only deletes isn't limited."""
+    known, bad, seen = F.addons(), [], 0
+    for name, _, tree in trees():
+        if not name.startswith("routes_addons"): continue
+        const = constants(tree); fn = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+        def walk(n, done=()):
+            for c in sorted((x for x in ast.walk(n) if isinstance(x, ast.Call)), key=lambda x: (x.lineno, x.col_offset)):
+                f = getattr(c.func, "id", "")
+                if f in ("need", "on") and len(c.args) > 2:
+                    a = c.args[2].value if isinstance(c.args[2], ast.Starred) else c.args[2]; k = a.value if isinstance(a, ast.Constant) else const.get(getattr(a, "id", ""))
+                    if k in known: yield k
+                elif f == "conv_for": yield "CHAT"
+                if f in fn and f not in done and len(done) < 4: yield from walk(fn[f], (*done, f))
+        for n in fn.values():
+            how = {getattr(d.func, "attr", "") for d in n.decorator_list if isinstance(d, ast.Call)} & {"get", "post", "put", "patch"}
+            if not how: continue
+            ev = list(walk(n))
+            if "CHAT" in ev:
+                seen += 1
+                if len(set(ev[:ev.index("CHAT")])) != 1: bad.append((name, n.name, ev[:4]))
+    assert seen > 90 and not bad, bad

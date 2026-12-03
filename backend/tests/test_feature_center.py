@@ -49,3 +49,11 @@ def test_a_paid_plan_gives_access(monkeypatch):      # it crashed: the answer ha
     monkeypatch.setattr(A, "_switch", lambda *a: True); monkeypatch.setattr(A, "_subjects", lambda *a: [("user", "x")]); monkeypatch.setattr(E, "has", lambda *a: True)
     db = NS(scalars=lambda q: NS(all=list), get=lambda *a: None)
     r = A.access(db, NS(id="x", suspended=False, settings={}), "hd_export"); assert r["allowed"] and r["why"] == "plan"
+
+def test_one_switch_changes_nothing_else(client, admin):      # needs a database
+    body = {"limits": {"postVideoMaxSec": 45}, "features": {"relatedPosts": False}}
+    assert client.put("/admin/config/base", headers=admin, json=body).status_code == 200
+    for k in ("relatedPosts", "addons.glow.kudos"): assert client.put(f"/admin/features/center/{k}/switch", headers=admin, json={"on": True, "reason": "a test of one switch"}).status_code == 200
+    now = client.get("/admin/config", headers=admin).json(); text = str(now)
+    assert "'postVideoMaxSec': 45" in text and "'relatedPosts': True" in text
+    assert client.put("/admin/features/center/nothing/switch", headers=admin, json={"on": True, "reason": "a test of one switch"}).status_code == 404
