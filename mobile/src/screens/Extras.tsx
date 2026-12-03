@@ -24,6 +24,7 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { DesignPicker } from '../components/DesignPicker';
+import { TypingThemePick } from '../components/TypingThemePick';
 import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
@@ -263,6 +264,7 @@ function AppearanceCard() {
         <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Extras.keyboard", "Keyboard")}</Text>
         <Ev motionKey="both.keyboard_look" kind="pop" trigger={kb}><Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} /></Ev>
       </> : null}
+      <TypingThemePick />
       {a?.wallpapers?.enabled === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
       <ThemeStudio />
       {splitOn || a?.keyboard?.enabled === true || a?.wallpapers?.enabled === true || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}

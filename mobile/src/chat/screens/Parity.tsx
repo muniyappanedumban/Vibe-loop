@@ -16,12 +16,16 @@ import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession, online } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
-import { useFeature, feature } from '../../lib/config';
+import { useConfig, useFeature, useLooksOn, feature } from '../../lib/config';
 import { chat, useChat } from '../useChat';
 import { useSocial } from '../../store/useSocial';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
 import { snapOptions } from '../snapOptions';
+import { MagicPick } from '../../components/MagicPick';
+import { CanvasText } from '../../components/CanvasText';
+import { snapLayers, snapLook, townOnly } from '../../lib/magicLooks';
+import { MAX_BLINK, MAX_TEXT, type Layer } from '../../lib/layers';
 import { VideoClip } from '../../components/VideoClip';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
@@ -225,6 +229,9 @@ function LiveCameraScreen({ navigation, route }: any) {
     } catch (e: any) { if (live.endMagic(t, null)) show(e?.message ?? 'Filter failed', true); }
   };
   const mc = useMomentsConfig(); const [showSec, setShowSec] = useState<number | null>(null); const [replay, setReplay] = useState<'once' | 'one' | 'many'>('once');
+  // R150: the look, words and town go with the Zap (features.snapLooks) and are drawn when it is opened
+  const looks = useLooksOn(); const lookOn = useConfig(s => (s.cfg.features as any).snapLooks === true) && looks && !!convId && feature('snaps'); const [picked, setPicked] = useState<Layer[]>([]); const before = useRef<Layer[]>([]); const [words, setWords] = useState(''); const [town, setTown] = useState('');
+  const onIt = lookOn ? snapLayers(picked, words, town) : []; const look = lookOn ? snapLook(lens, onIt) : {};
   if (!Cam) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Live Lens")} /><CNotReady what="Camera works in the mobile app" why="This browser has no camera access. Open VibeLoop on Android or iOS, or use a browser that allows the camera (https)." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Live Lens")} /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>{$t("app.chat.screens.Parity.allow_the_camera", "Allow the camera")}</Text><CBtn title={$t("app.chat.screens.Parity.allow_camera", "Allow camera")} onPress={ask} /></CCard></CScreen>;
   // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
@@ -235,21 +242,26 @@ function LiveCameraScreen({ navigation, route }: any) {
   const send = async () => {
     const on = live.startSend(cam.shot); if (!on) return;
     try {
-      if (convId && on.magicUrl) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', attachment: { url: on.magicUrl }, ...snapOptions(feature('snaps'), showSec, replay) } as any); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(leave, 600); }
-      else if (convId) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', ...snapOptions(feature('snaps'), showSec, replay) } as any, { uri: on.uri, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(leave, 600); }
+      if (convId && on.magicUrl) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', attachment: { url: on.magicUrl }, ...snapOptions(feature('snaps'), showSec, replay), ...look } as any); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(leave, 600); }
+      else if (convId) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', ...snapOptions(feature('snaps'), showSec, replay), ...look } as any, { uri: on.uri, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(leave, 600); }
       else { handOver({ uri: on.uri, magicUrl: on.magicUrl, lens }); navigation.navigate('NewPost', { mode: 'post', fromLens: Date.now() }); live.endSend(); }
     } catch (e: any) { live.endSend(); show(e?.message ?? 'Failed', true); }
   };
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       {shot ? <Image source={{ uri: magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} />}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} />{shot ? <CanvasText stickers={onIt} /> : null}</View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `${mc.labelHush.replace(/s$/, "")} to ${route?.params?.title ?? "chat"}` : 'Live Lens'}</Text>
         <Pressable accessibilityRole="button" onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel={$t("app.chat.screens.Parity.flip_camera", "Flip camera")} style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
+      {lookOn && shot ? <View style={{ position: 'absolute', top: 104, left: 16, right: 16, flexDirection: 'row', gap: 8 }}>
+        <TextInput value={words} onChangeText={setWords} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} accessibilityLabel={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 3 }]} />
+        <TextInput value={town} onChangeText={v => setTown(townOnly(v))} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.town", "Town")} accessibilityLabel={$t("app.chat.screens.Parity.town", "Town")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 2 }]} />
+      </View> : null}
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0 }}>
+        {lookOn && shot ? <View style={{ paddingHorizontal: 16 }}><MagicPick dark mode="hush" list={picked} onChange={setPicked} before={before} max={MAX_BLINK - 2} teenPublic={false} place="" onLens={setLens} onError={m => show(m, true)} /></View> : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, marginBottom: 18 }}>
           {LENSES.map(l => <Pressable key={l.key} accessibilityRole="button" accessibilityState={{ selected: lens === l.key }} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable>)}
         </ScrollView>
@@ -274,13 +286,13 @@ function LiveCameraScreen({ navigation, route }: any) {
   );
 }
 export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
-const lc = StyleSheet.create({ round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
+const lc = StyleSheet.create({ field: { minHeight: 44, borderRadius: 12, paddingHorizontal: 12, color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
 function SnapViewScreen({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
   const winH = useWindowDimensions().height;
-  const { url, kind, msgId, showSec, replaysLeft } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
+  const { url, kind, msgId, showSec, replaysLeft, look } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
   // The countdown starts when the photo or the video's first frame is on screen. The server already spent this view when it gave us the link, so a failed load
   // must not close the page: the same link works for at least 60 s, so offer a retry (it spends nothing).
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [go, setGo] = useState(0);
@@ -291,6 +303,7 @@ function SnapViewScreen({ navigation, route }: any) {
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Zap is no longer available')}</Text>
         : kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
+      {ready && look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look.lens} /><CanvasText stickers={look.layers} /></View> : null}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link", "Couldn't load it. Try again soon: the link closes after about a minute.")}</Text><CBtn title={$t("app.chat.screens.Parity.try_again", "Try again")} onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
       <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}

@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from . import models as M
+from . import layers, models as M
 from .db import get_db
 from .perms import perm
 from .security import audit
@@ -48,6 +48,17 @@ def moment_ref(db: Session, show_sec: int | None, replay: str | None) -> dict:
     rp = replay or "once"
     if rp not in c["replays"]: raise HTTPException(400, "That replay option is turned off")
     return {"type": "moment", "showSec": sec, "replay": rp}
+
+class SnapLook(BaseModel):
+    """R150 (features.snapLooks, off): the lens, words, drawings and town over a Zap. Kept with the message, given out only when it is opened."""
+    lens: str | None = Field(default=None, pattern=r"^[a-z]{1,20}$"); layers: list[layers.Sticker] = Field(default_factory=list, max_length=layers.BLINK_MAX)
+    def words(self) -> str: return layers.words([s.model_dump() for s in self.layers])
+
+def snap_look(db: Session, u: M.User, look: SnapLook | None) -> dict:
+    if not look or not (look.lens or look.layers): return {}
+    from .realtime import feature
+    if not feature(db, u, "snapLooks"): raise HTTPException(403, "Not enabled")
+    return {"look": {"lens": look.lens, "layers": layers.check(look.layers, feature(db, u, "lookRecipes") is True)}}
 
 def open_limit(db: Session, ref: dict | None) -> int:
     rp = (ref or {}).get("replay", "once")
