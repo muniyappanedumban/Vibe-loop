@@ -4,7 +4,7 @@
 // plays at the hardest setting; there is no level to pick. Switch: chatGames AND game_badminton (OFF).
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import Svg, { Rect, Line, G, Circle, Ellipse, Path, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
 import { Screen, Header, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
@@ -18,6 +18,7 @@ import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { fourOf } from '../../lib/phoneGames';
 import { useComputer } from '../../lib/useComputer';
+import { useBoard } from '../../lib/useBoard';
 import { useLiveGame } from '../../lib/useGameLink';
 import { BAD_LIVE, BAD_LIVE4, badDoubles, badNew, myServe, openX, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
 
@@ -42,7 +43,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
   const matchId: string | undefined = route?.params?.gameId; const single: string = matchId ? route?.params?.other || 'Opponent' : 'Computer';
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_badminton === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
-  const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.55;
+  const fit = useBoard(360, 1.55), { W, H } = fit;
   const [s, setS] = useState<Bad>(() => badNew(Math.floor(Math.random() * 1e6)));
   const ease = useComputer('badminton', on && !matchId); const [party, setParty] = useState(false);
   const fresh = (doubles: boolean) => { const seed = Math.floor(Math.random() * 1e6); const n = doubles ? badDoubles(seed) : badNew(seed); cur.current = n; setS(n); };
@@ -65,8 +66,8 @@ export function GameBadminton({ route, navigation }: any = {}) {
   const four = fourOf(live.g, me?.id, route?.params?.people, $t("app.screens.games16.Badminton.partner", "Partner"), $t("app.screens.games16.Badminton.opponent", "Opponent"));
   const other = four ? `${four[1].name} & ${four[2].name}` : single, us = four ? `${myName} & ${four[0].name}` : myName;
   const notice = live.notice(four ? $t("app.screens.games16.Badminton.other_side", "The other side") : other);
-  if (notice) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={four ? $t("app.screens.games16.Badminton.somebody", "Somebody") : other} navigation={navigation} route={route} /></Screen>;
-  return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><View testID="game-badminton">
+  if (notice) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} />{matchId && s.winner != null ? <Text style={T.h2}>{`${s.score[0]} : ${s.score[1]}`}</Text> : null}<Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={four ? $t("app.screens.games16.Badminton.somebody", "Somebody") : other} navigation={navigation} route={route} /></Screen>;
+  return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><View testID="game-badminton" onLayout={fit.top}>
     {matchId || !navigation ? null : s.pair ? <FindPlayer game="badminton4" key="4" navigation={navigation} /> : <FindPlayer game="badminton" key="2" navigation={navigation} />}
     {!matchId ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={s.pair ? 'ghost' : 'prism'} title={$t("app.screens.games16.Badminton.singles", "Singles")} onPress={() => { if (s.pair) fresh(false); }} />
@@ -78,7 +79,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
       <View key={String(i)} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: col as string }} /><View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{s.score[i as 0 | 1]}</Text></View></View>)}</View>
-    <View testID="game-badminton-board" style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden' }}>
+    <View testID="game-badminton-board" onLayout={fit.board} style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden' }}>
       <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
         <Defs><LinearGradient id="ct" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={COURT2} /><Stop offset="0.5" stopColor={COURT} /><Stop offset="1" stopColor={COURT2} /></LinearGradient></Defs>
         <Rect width={W} height={H} fill="url(#ct)" />
@@ -101,6 +102,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
         <SText x={8} y={H - 10} fill="#FFFFFFAA" fontSize={11} fontFamily="sans-serif">{s.last ? `Last: ${s.last}` : ''}</SText>
       </Svg>
     </View>
+    <View onLayout={fit.under}>
     <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Drop (low).' : canHit ? 'In reach: hit now!' : s.msg || (s.pair && s.sh?.by === 1 && s.sh.to === 1 ? 'Your partner has this one.' : 'Move under the shuttle.')}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
@@ -109,10 +111,11 @@ export function GameBadminton({ route, navigation }: any = {}) {
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_back", "Move back")} {...hold(0, 1)} style={pad}><Text style={padT}>▼</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>→</Text></Pressable>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
-        {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn key={k} title={k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: S.sm }}>
+        {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn small key={k} title={k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
       </View>
     </> : matchId ? null : <Btn title={$t("app.screens.games16.Badminton.play_again", "Play again")} onPress={() => fresh(!!s.pair)} style={{ marginTop: S.sm }} />}
+    </View>
     <GameSound key={live.g?.id} cues={[['hit', s.sh?.t0 ?? 0], ['point', s.score[0] + s.score[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;

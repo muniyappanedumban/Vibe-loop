@@ -5,7 +5,7 @@
 // the hardest setting; there is no level to pick. Switch: chatGames AND game_volleyball (OFF).
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import Svg, { Rect, Line, G, Circle, Ellipse, Path, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
 import { Screen, Header, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
@@ -19,6 +19,7 @@ import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { fourOf, phonesFor } from '../../lib/phoneGames';
 import { useComputer } from '../../lib/useComputer';
+import { useBoard } from '../../lib/useBoard';
 import { useLiveGame } from '../../lib/useGameLink';
 import { VB_LIVE, VB_LIVE4, vbNew, play, jump, high, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
 
@@ -45,7 +46,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
   const matchId: string | undefined = route?.params?.gameId; const single: string = matchId ? route?.params?.other || 'Opponent' : 'Computer team';
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_volleyball === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
-  const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.5;
+  const fit = useBoard(360, 1.5), { W, H } = fit;
   const [s, setS] = useState<VB>(() => vbNew(Math.floor(Math.random() * 1e6)));
   const ease = useComputer('volleyball', on && !matchId); const [party, setParty] = useState(false); const [quad, setQuad] = useState(false); const finding = useConfig(x => (x.cfg.features as any).gameMatch === true);
   const cur = useRef(s); cur.current = s; const dir = useRef({ move: 0, fwd: 0 }); const raf = useRef<number | null>(null); const last = useRef(Date.now());
@@ -67,8 +68,8 @@ export function GameVolleyball({ route, navigation }: any = {}) {
   const four = fourOf(live.g, me?.id, route?.params?.people, $t("app.screens.games16.Volleyball.partner", "Partner"), $t("app.screens.games16.Volleyball.opponent", "Opponent"));
   const other = four ? `${four[1].name} & ${four[2].name}` : single, somebody = four ? $t("app.screens.games16.Volleyball.somebody", "Somebody") : other;
   const notice = live.notice(four ? $t("app.screens.games16.Volleyball.other_side", "The other side") : other);
-  if (notice) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={somebody} navigation={navigation} route={route} /></Screen>;
-  return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><View testID="game-volleyball">
+  if (notice) return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} />{matchId && s.winner != null ? <Text style={T.h2}>{`${s.score[0]} : ${s.score[1]}`}</Text> : null}<Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={somebody} navigation={navigation} route={route} /></Screen>;
+  return <Screen><Header title={$t("app.screens.games16.Volleyball.title", "Volleyball")} /><View testID="game-volleyball" onLayout={fit.top}>
     {!matchId && navigation && finding ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={quad ? 'ghost' : 'prism'} title={$t("app.screens.games16.Volleyball.two_phones", "2 phones")} onPress={() => setQuad(false)} /><Btn small kind={quad ? 'prism' : 'ghost'} title={$t("app.screens.games16.Volleyball.four_phones", "4 phones")} onPress={() => setQuad(true)} />
     </View> : null}
@@ -79,7 +80,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
       <View key={String(i)} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: col as string }} /><View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{s.score[i as 0 | 1]}</Text></View></View>)}</View>
-    <View testID="game-volleyball-board" style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden' }}>
+    <View testID="game-volleyball-board" onLayout={fit.board} style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden' }}>
       <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
         <Defs><LinearGradient id="sd" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={SAND} /><Stop offset="1" stopColor={SAND2} /></LinearGradient></Defs>
         <Rect width={W} height={H} fill="url(#sd)" />
@@ -103,6 +104,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
         <SText x={10} y={H - 12} fill="#5A4420" fontSize={11} fontFamily="sans-serif">{s.ball && s.ball.side === 0 ? `Touches: ${s.touches} of 3` : ''}</SText>
       </Svg>
     </View>
+    <View onLayout={fit.under}>
     <Fx on={moServe && s.ball?.kind === 'serve'} kind="slide" changesOnly trigger={s.ball?.t0}><Fx on={moSpike && s.ball?.kind === 'spike'} kind="wobble" changesOnly trigger={s.ball?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || (s.ball?.side === 1 && s.ball.kind !== 'serve' ? $t("app.screens.games16.Volleyball.jump_to_block", "Jump at the net to block their spike.") : s.four && s.ball?.side === 0 && s.ball.to === 1 ? $t("app.screens.games16.Volleyball.partner_has_it", "Your partner has this one.") : 'Move to the ball.')}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
@@ -111,12 +113,13 @@ export function GameVolleyball({ route, navigation }: any = {}) {
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_back", "Move back")} {...hold(0, 1)} style={pad}><Text style={padT}>▼</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>→</Text></Pressable>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
-        {serving ? <Btn title={$t("app.screens.games16.Volleyball.serve", "Serve")} kind="prism" onPress={() => doShot('serve')} /> :
-          (['bump', 'set', 'spike', 'tip'] as Shot[]).map(k => <Btn key={k} title={k[0].toUpperCase() + k.slice(1)} kind={mine ? 'prism' : 'ghost'} onPress={() => doShot(k)} />)}
-        {serving ? null : <Btn title={$t("app.screens.games16.Volleyball.jump", "Jump")} kind="ghost" onPress={() => put.current(jump(cur.current))} />}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: S.sm }}>
+        {serving ? <Btn small title={$t("app.screens.games16.Volleyball.serve", "Serve")} kind="prism" onPress={() => doShot('serve')} /> :
+          (['bump', 'set', 'spike', 'tip'] as Shot[]).map(k => <Btn small key={k} title={k[0].toUpperCase() + k.slice(1)} kind={mine ? 'prism' : 'ghost'} onPress={() => doShot(k)} />)}
+        {serving ? null : <Btn small title={$t("app.screens.games16.Volleyball.jump", "Jump")} kind="ghost" onPress={() => put.current(jump(cur.current))} />}
       </View>
     </> : matchId ? null : <Btn title={$t("app.screens.games16.Volleyball.play_again", "Play again")} onPress={() => { const n = vbNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
+    </View>
     <GameSound key={live.g?.id} cues={[['hit', s.ball?.t0 ?? 0], ['point', s.score[0] + s.score[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
