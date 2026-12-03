@@ -1,8 +1,8 @@
 // Games people play on different phones, and the screen each opens in with { gameId }. Pure (tested).
 import { GAME, GAME_SCREEN } from './competitions';
 import type { ChatGame } from './chatGames';
-export const PHONE_SCREEN: Record<string, string> = { ...GAME_SCREEN, mokshapatam: 'GameSnakes', football: 'GameFootball', cricket: 'GameCricket', badminton: 'GameBadminton', badminton4: 'GameBadminton', volleyball: 'GameVolleyball' };
-const NAME: Record<string, string> = { ...GAME, mokshapatam: 'Snakes & Ladders', football: 'Football', cricket: 'Cricket', badminton: 'Badminton', badminton4: 'Badminton doubles', volleyball: 'Volleyball' };
+export const PHONE_SCREEN: Record<string, string> = { ...GAME_SCREEN, mokshapatam: 'GameSnakes', football: 'GameFootball', footballmatch: 'GameFootballMatch', cricket: 'GameCricket', badminton: 'GameBadminton', badminton4: 'GameBadminton', volleyball: 'GameVolleyball' };
+const NAME: Record<string, string> = { ...GAME, mokshapatam: 'Snakes & Ladders', football: 'Football', footballmatch: 'Football match', cricket: 'Cricket', badminton: 'Badminton', badminton4: 'Badminton doubles', volleyball: 'Volleyball' };
 /** Badminton doubles is the same game, behind the same switch, for four phones. */
 export const switchOf = (game: string) => (game === 'badminton4' ? 'badminton' : game);
 export const phonesFor = (game: string) => (game === 'badminton4' ? 4 : 2);
