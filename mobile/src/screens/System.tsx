@@ -130,6 +130,7 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
 }
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
+  const trustOn = useConfig(c => { const f = c.cfg.features as any; return f.trust === true && (f.trustVault === true || f.realmark === true); });   // R123
   const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
   useEffect(() => { setEmergencyKept(false); if (emergencyOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/emergency-info').then(r => { if (live && Array.isArray(r?.contacts)) setEmergencyKept(true); }).catch(() => {}); return () => { live = false; }; }, [emergencyOn, meNow]);
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality(); const cfgLimits = useConfig(c => c.cfg.limits);
@@ -178,6 +179,7 @@ export function Settings({ route, navigation }: any) {
             {emergencyOn || emergencyKept ? <Row icon="heart" title="Emergency info" sub="Optional contacts and medical notes for a real emergency" onPress={() => navigation.navigate('EmergencyInfo')} /> : null}
           </Card>
           <Card>
+            {trustOn ? <Row icon="shield" title="Trust & seals" sub="Optional. Your seals, checks and documents" onPress={() => navigation.navigate('MyTrust')} /> : null}
             <Row icon="eye" title={$t("app.screens.System.muted_blocked", "Muted & blocked")} sub={$t("app.screens.System.accounts_words_and_posts_you_ve_muted_hi", "Accounts, words and posts you've muted, hidden, restricted or blocked")} onPress={() => navigation.navigate('MutedAndBlocked')} />
             <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
             <Row icon="check" title={$t("app.screens.System.consent_records", "Consent records")} sub={$t("app.screens.System.what_you_agreed_to_and_when", "What you agreed to, and when")} onPress={() => navigation.navigate('Consents')} />

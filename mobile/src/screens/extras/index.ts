@@ -188,6 +188,8 @@ Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, 
 // R67: the person's own receipts (/me/invoices)
 import { MyReceipts, MyReceipt } from '../MyReceipts';
 Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
+import { MyTrust, MyTrustAsk, MyTrustDoc } from '../MyTrust';   // R123, strict OFF
+Object.assign(ADDON_SCREENS, { MyTrust, MyTrustAsk, MyTrustDoc });
 import { MyAccess, Wallet } from '../MyAccess';   // R136 app half, strict OFF
 Object.assign(ADDON_SCREENS, { MyAccess, Wallet });
 import { EmergencyInfo } from '../EmergencyInfo';   // R138, strict OFF
