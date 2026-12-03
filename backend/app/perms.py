@@ -106,7 +106,7 @@ def user_perms(db: Session, u) -> set[str]:
     if u.role == "owner": return (ALL - set(LIMITED)) | {OWNER_ONLY}
     if u.role not in STAFF_ROLES or not granular_on(db, u): return set()
     from .staff_security import break_glass_active
-    if break_glass_active(db, u): return set(PERMISSIONS) | set(ACTION_PERMS)   # time-boxed emergency access (audited, owner notified)
+    if break_glass_active(db, u): return {p for p in {*PERMISSIONS, *ACTION_PERMS} if not p.startswith("trust_docs")} | role_perms(db, u.role)   # not ID documents (R123: people the owner names) · time-boxed emergency access (audited, owner notified)
     if u.role == "custom": return custom_perms(db, u.id)
     return role_perms(db, u.role)
 

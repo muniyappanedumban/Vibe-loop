@@ -91,7 +91,8 @@ def req_json(r: ApprovalRequest) -> dict:
 
 
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
-LOOK = {"store_access": "Store: can the buyer still open the item? Then nothing was taken back.", "earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
+LOOK = {"connect.emergency": "Connect: is the emergency stop off?", "feature.hold_release": "Feature switches: is the hold gone?",
+        "store_access": "Store: can the buyer still open the item? Then nothing was taken back.", "earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
         "payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
         "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
         "refund.fail_unclear": "Refund Desk: is this refund failed? If not, what does the gateway list for it?", "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
@@ -198,7 +199,7 @@ class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 def approver_perm(r: "ApprovalRequest") -> str:
     """Who may decide a request: finance for money; resuming publishing or AI generation is an ops/safety call (vibeloop2)."""
     if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
-    return "finance.write"
+    return "ops.write" if r.target == "feature.hold_release" else "finance.write"
 
 def _may_decide(db: Session, rid: str, a: M.User, request: Request):
     from .perms import user_perms, money_step_up
@@ -211,6 +212,8 @@ def _may_decide(db: Session, rid: str, a: M.User, request: Request):
 @router.post("/admin/approvals/requests/{rid}/approve")
 def approve(rid: str, request: Request, b: DecideIn | None = None, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
     _may_decide(db, rid, a, request)
+    from .settings_guard import need
+    if approver_perm(db.get(ApprovalRequest, rid)) == "finance.write": need(db, a, "finance.approve", "Approving")      # a role can have it taken away
     return req_json(decide(db, rid, a, True, (b.note if b else "")))
 
 @router.post("/admin/approvals/requests/{rid}/reject")
