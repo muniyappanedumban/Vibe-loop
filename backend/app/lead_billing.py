@@ -10,7 +10,7 @@
   * Consented join: a form may name ONE Hush group or Town the owner runs; a signed-in adult who ticks the separate
     join box is added, up to the admin cap (default 1000, set separately for groups and Towns). Bans and suspension win.
   * Limits (admin): forms per owner, responses per form. Retention purge runs in the background loop "leadforms";
-    closing a form sets every response's purge date to close + leadFormsDays (retention policy, default 90).
+    after a form closes, a response is kept at most leadFormsDays (retention policy, default 90), and never longer than its person was told.
 Settings: KV leads/settings, staff with finance (billing) or config (limits) permission, reason required, audited.
 """
 import io, json, time, zipfile
@@ -152,8 +152,10 @@ def retention_days(db: Session) -> int:
     except Exception: return 90
 
 def on_close(db: Session, f) -> None:
+    """Only ever sooner: who answered was told how long it is kept (the receipt), and closing again and again must not add time."""
     from .routes_leadforms import LeadResponse, DAY
-    db.execute(update(LeadResponse).where(LeadResponse.form_id == f.id).values(purge_at=M.now_ms() + retention_days(db) * DAY))
+    at = M.now_ms() + retention_days(db) * DAY
+    db.execute(update(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > at).values(purge_at=at))
 
 def leads_loop(stop):
     from .db import SessionLocal

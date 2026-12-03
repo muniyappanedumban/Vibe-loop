@@ -119,10 +119,11 @@ def test_form_and_response_caps(client, admin, riya):
     assert answer(client, code["web"], 1).json()["submitted"] and answer(client, code["web"], 2).status_code == 409
 
 
-def test_close_sets_retention_from_close(client, admin, riya):
-    f, code = setup(client, admin, riya, retentionDays=7); rid = answer(client, code["web"], 1).json()["id"]
-    client.post(f"/lead-forms/{f['id']}/close", headers=riya)
-    with SessionLocal() as db: r = db.get(LeadResponse, rid); assert r.purge_at - M.now_ms() > 80 * 86_400_000   # 90 days from close
+@pytest.mark.parametrize("told,kept", [(7, 7), (365, 90)])
+def test_closing_a_form_never_keeps_answers_longer_than_people_were_told(client, admin, riya, told, kept):
+    f, code = setup(client, admin, riya, retentionDays=told); rid = answer(client, code["web"], 1).json()["id"]
+    for _ in range(2): client.post(f"/lead-forms/{f['id']}/close", headers=riya)
+    with SessionLocal() as db: left = (db.get(LeadResponse, rid).purge_at - M.now_ms()) / 86_400_000; assert kept - 1 < left <= kept
 
 
 def test_concurrent_leads_never_overspend(client, admin, riya):

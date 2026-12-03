@@ -165,7 +165,7 @@ def edit_form(fid: str, b: FormIn, u: M.User = Depends(current_user), db: Sessio
 @router.post("/lead-forms/{fid}/close")
 def close_form(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); f = _own(db, fid, u); f.status = "closed"   # held or refused forms can be closed too
-    from . import lead_billing as LB; LB.on_close(db, f)  # responses are kept leadFormsDays from the close (retention policy)
+    from . import lead_billing as LB; LB.on_close(db, f)  # responses are kept at most leadFormsDays from the close, never longer than people were told
     audit(db, u.handle, "leadform.close", f.id); db.commit(); return form_json(f)
 
 class PlaceIn(BaseModel): kind: Literal[PLACES]; refId: str | None = Field(default=None, max_length=40)  # type: ignore[valid-type]
