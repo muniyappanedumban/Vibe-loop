@@ -32,7 +32,7 @@ export type UserAppDefaults = {
 };
 export type UserAppAccess = { signupOpen: boolean; maintenance: boolean; maintenanceMessage: string; minAppVersion: string; forceUpdate: boolean; latestAppVersion?: string; updateMessage?: string };
 /** Numeric keys in cfg.limits (all optional on the client; server defaults in backend/app/user_app.py). */
-export type LimitKey = 'shortVideoMaxSec' | 'videoMinSec' | 'postExpiryMinMin' | 'postExpiryMaxDays' | 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
+export type LimitKey = 'configRefreshMin' | 'shortVideoMaxSec' | 'videoMinSec' | 'postExpiryMinMin' | 'postExpiryMaxDays' | 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
   | 'maxPhotosPerPost' | 'uploadMaxMB' | 'uploadMaxBytes' | 'photoUploadMaxMB' | 'videoUploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays';
 const nav = (keys: [string, string, string][]) => keys.map(([key, label, icon], i) => ({ key, label, icon, enabled: true, order: i + 1 }));
 export const DEFAULT_CONFIG: AppConfig = {
