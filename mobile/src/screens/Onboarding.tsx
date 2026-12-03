@@ -94,13 +94,13 @@ export default function Onboarding({ navigation }: any) {
         {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button"><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.skip", "Skip")}</Text></Pressable> : null}
       </View>
       <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} style={{ flex: 1 }}>
-        {SLIDES.map((sl, n) => { const art = <Ev motionKey="both.intro_tiles_fan" kind="fan" when={n === i && sl.key === 'glow'}><Ev motionKey="both.intro_bubbles" kind="pop" when={n === i && sl.key === 'hush'}><Art k={sl.key} on={n === i} /></Ev></Ev>; return (
+        {SLIDES.map((sl, n) => { const art = <Ev motionKey="both.intro_tiles_fan" kind="pop" when={n === i && sl.key === 'glow'}><Ev motionKey="both.intro_bubbles" kind="pop" when={n === i && sl.key === 'hush'}><Art k={sl.key} on={n === i} /></Ev></Ev>; return (
           <ScrollView key={sl.key} style={{ width }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 20 }}>
             <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
             {lay.copyFirst ? null : art}
             <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>
-            <Ev motionKey="both.intro_title_wipe" kind="slide" when={n === i}><Text style={[s.h, mid]}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : bright }}>{sl.accent}</Text></Text></Ev>
-            <Ev motionKey="both.intro_text_rise" kind="rise" when={n === i}><Text style={[s.p, mid]}>{sl.body}</Text></Ev>
+            <Ev motionKey="both.intro_title_wipe" kind="pop" when={n === i}><Text style={[s.h, mid]}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : bright }}>{sl.accent}</Text></Text></Ev>
+            <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid]}>{sl.body}</Text></Ev>
             {lay.copyFirst ? art : null}
             {sl.points.map(([ic, t]) => (
               <View key={t} style={[s.point, lay.points]}><View style={s.pointIcon}><Icon name={ic as any} size={18} color={bright} /></View><Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{t}</Text></View>))}

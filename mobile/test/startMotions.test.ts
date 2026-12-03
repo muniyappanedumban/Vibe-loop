@@ -12,3 +12,10 @@ for (const [file, keys] of [['SignIn', SIGN], ['Onboarding', WELCOME]] as const)
 test('a slide\'s motions play when that slide comes into view, not while it is off screen', () => {
   const s = at('../src/screens/Onboarding.tsx'); for (const k of ['intro_tiles_fan', 'intro_bubbles', 'intro_title_wipe', 'intro_text_rise']) assert.match(s, new RegExp(`both\\.${k}"[^>]*when=\\{n === i`));
 });
+test('Memberships: a joinable tier and the locked-posts title play theirs, OFF by default', () => {
+  const s = at('../src/screens/Memberships.tsx'); for (const k of ['glow.r132_creators_membership_tier', 'glow.r132_creators_exclusive_lock']) { assert.equal(s.split(`<Ev motionKey="${k}"`).length + s.split(`key={t.id} motionKey="${k}"`).length, 3, k); assert.equal(ROWS[k].default, false); }
+});
+test('what is already on screen never fades out to play: welcome slides and the Snakes & Ladders line', () => {
+  const s = at('../src/screens/Onboarding.tsx'); for (const m of s.matchAll(/both\.intro_\w+" kind="(\w+)" when=\{n === i/g)) assert.equal(m[1], 'pop');
+  assert.match(at('../src/screens/MokshaPatam.tsx'), /<Fx on=\{moHop && busy\} kind="pop" changesOnly trigger=\{busy\}>/);
+});

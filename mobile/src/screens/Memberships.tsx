@@ -7,6 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadError, Screen, Section, Segmented, Tag, useToast, Remark } from '../components/UI';
 import { call } from '../lib/api';
 import { Fx, useMotion } from '../lib/motion';
+import { Ev } from '../lib/motionEvent';
 import { checkout, useMoney } from './Money2';
 import { RefundRule } from '../components/RefundRule';
 import { canCancel, day, mayMake, offWords, priceWords, ready, rupees, says, type Draft, type Member, type Mine, type Tier } from '../lib/members';
@@ -56,7 +57,7 @@ export function JoinTiers({ creatorId, show }: { creatorId: string; show: any })
   const on = useMoney(); const [xs, setXs] = useState<Tier[]>([]);
   useEffect(() => { let live = true; setXs([]); if (on) call<Tier[]>('GET', `/creators/${creatorId}/tiers`).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   if (!on || !xs.length) return null;
-  return <Section title={$t("app.screens.Memberships.memberships", "Memberships")}>{xs.map(t => <Card key={t.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} {$t("app.screens.Memberships.for_30_days_paid_once_it_isn_t_renewed_b", "for 30 days, paid once. It isn’t renewed by itself.")}</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t("app.screens.Memberships.you_have_this_one", "You have this one.")}</Text> : <><RefundRule creatorId={creatorId} /><Btn small title={`Join for ${rupees(t.price)}`} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></>}</Card>)}</Section>;
+  return <Section title={$t("app.screens.Memberships.memberships", "Memberships")}>{xs.map(t => <Ev key={t.id} motionKey="glow.r132_creators_membership_tier" kind="rise"><Card style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} {$t("app.screens.Memberships.for_30_days_paid_once_it_isn_t_renewed_b", "for 30 days, paid once. It isn’t renewed by itself.")}</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t("app.screens.Memberships.you_have_this_one", "You have this one.")}</Text> : <><RefundRule creatorId={creatorId} /><Btn small title={`Join for ${rupees(t.price)}`} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></>}</Card></Ev>)}</Section>;
 }
 
 /** R105 "Join to see": on a creator's profile when they have members-only posts this person can't see (the server omits them).
@@ -67,7 +68,7 @@ export function MembersJoinCard({ creatorId, show }: { creatorId: string; show: 
   useEffect(() => { let live = true; setXs(null); if (on) call<TierRow[]>('GET', `/creators/${creatorId}/tiers`).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   const j = on ? joinToSee(features, xs) : null; if (!j) return null;
   return <Card style={{ marginBottom: S.sm }}>
-    <Text style={T.h3}>{$t("app.r105.locked_title", "Members-only posts")}</Text>
+    <Ev motionKey="glow.r132_creators_exclusive_lock" kind="wobble"><Text style={T.h3}>{$t("app.r105.locked_title", "Members-only posts")}</Text></Ev>
     <Text style={[T.small, { marginBottom: 8 }]}>{`${j.count} ${j.count === 1 ? $t("app.r105.post", "post") : $t("app.r105.posts", "posts")} · ${j.upgrade ? $t("app.r105.upgrade_to_see", "upgrade to see them") : $t("app.r105.join_to_see", "join to see them")}`}</Text>
     {j.offer.map(t => <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{t.name} · {rupees(t.price)}</Text>
       {money ? <><RefundRule creatorId={creatorId} /><Btn small title={j.upgrade ? $t("app.r105.upgrade", "Upgrade") : $t("app.r105.join", "Join")} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></> : null}</View>)}
