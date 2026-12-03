@@ -2,6 +2,7 @@ import { shortWords } from '../shortWords';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo } from '../../lib/motionKit';
+import { Ev } from '../../lib/motionEvent';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
@@ -253,6 +254,7 @@ export function HushNotifications() {
 
 // ---------------- chats ----------------
 export function HushChats({ navigation }: any) {
+  const [cleared, setCleared] = useState(0);
   const { st, err, patch, toast, show, reload } = useHush(); const fFade = useFeature('fadeChat'); const fExport = useFeature('chatExport');
   const smartAdmin = useConfig(x => (x.cfg.features as any).smartFolders === true); const smartUser = useChatPrefs(x => x.smartFolders);   // audit-A H11
   const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest);   // curated 089
@@ -266,7 +268,7 @@ export function HushChats({ navigation }: any) {
       show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
-  const clearCache = async () => { const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
+  const clearCache = async () => { const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); setCleared(n => n + 1); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.how_hush_looks_behaves", "How Hush looks & behaves")} />
@@ -293,7 +295,7 @@ export function HushChats({ navigation }: any) {
       <CCard>
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archived_chats", "Archived chats")} sub={`${st.archived} archived`} onPress={() => navigation.navigate('HushArchive')} />
         {fExport ? <CRow icon="share" title={$t("app.chat.screens.HushSettings.export_all_chats", "Export all chats")} sub={$t("app.chat.screens.HushSettings.json_file_encrypted_messages_stay_sealed", "JSON file · encrypted messages stay sealed")} onPress={exportAll} /> : null}
-        <CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_offline_cache", "Clear offline cache")} sub={$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")} onPress={clearCache} />
+        <Ev motionKey="both.storage_cleanup" kind="pop" trigger={cleared}><CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_offline_cache", "Clear offline cache")} sub={$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")} onPress={clearCache} /></Ev>
       </CCard>
     </CScreen>{toast}</View>
   );

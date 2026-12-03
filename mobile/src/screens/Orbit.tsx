@@ -109,7 +109,7 @@ export function Orbit({ navigation }: any) {
 
         {st.enabled ? (
           <Card style={{ marginTop: S.md }}>
-            <Text style={T.h3}>{mine?.active ? 'Add friends' : 'Share my location'}</Text>
+            <Ev motionKey="hush.stop_sharing" kind="pop" when={!mine?.active} trigger={!!mine?.active}><Text style={T.h3}>{mine?.active ? 'Add friends' : 'Share my location'}</Text></Ev>
             {friendsErr && !friends.length ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.danger }]}>{friendsErr}</Text><Btn small kind="ghost" title={$t("app.screens.Orbit.try_again", "Try again")} onPress={load} style={{ marginTop: 6 }} /></View>
               : !friends.length ? (friendsDone ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Orbit.orbit_works_with_hush_friends_add_friend", "Orbit works with Hush friends. Add friends first.")}</Text> : <ActivityIndicator color={C.violet} style={{ marginTop: S.sm }} />) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
