@@ -98,7 +98,7 @@ LOOK = {"earn.tierLimits": "Creator earning: are the membership price limits the
         "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "wallet.adjust": "Wallet: is the credit, debit or correction there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.", "pay.methods": "Payment methods: are they as this request asked?",
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
         "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "kill.off": "Kill switches: is it off?", "reach.resume": "Vibe Reach: is it running again?", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings.",
-        "ads.policy": "Ads Pricing: is 'Ads Manager uses the price book' ON?", "kill.switch": "Kill switches: is the fee switch running again?",
+        "ads.policy": "Ads Pricing: is 'Ads Manager uses the price book' ON?", "kill.switch": "Kill switches: is the fee switch running again?", "adreview.settings": "Ads Desk: is the limit for two approvals the one asked for?",
         "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?",
         "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",

@@ -75,17 +75,17 @@ def _what(db: Session, c: A.Campaign) -> str:
                                      sort_keys=True, default=str).encode()).hexdigest()
 
 def start_over(db: Session, c: A.Campaign) -> None:
-    if (st := _kv(db, c.id)).get("approvals"): st.pop("approvals"); st.pop("what", None); _save(db, c.id, st)
+    if (st := _kv(db, c.id)).get("approvals"): [st.pop(k, None) for k in ("approvals", "approvedBy", "what")]; _save(db, c.id, st)
 
 def second_approval(db: Session, c: A.Campaign, who: M.User) -> dict | None:
     """Called by review() before an approve. None = go ahead. A dict = first approval recorded, waiting for a second admin."""
     lim = settings(db)["secondApprovalAbove"]
     if lim is None or (c.budget or 0) < int(lim): return None
-    st = _kv(db, c.id); what = _what(db, c); appr = list(st.get("approvals") or []) if st.get("what") == what else []
-    if who.handle in appr: raise HTTPException(409, "You already approved this one — a different admin has to give the second approval")
+    st = _kv(db, c.id); what = _what(db, c); appr = list(st.get("approvedBy") or []) if st.get("what") == what else []      # user ids: a handle can be changed
+    if who.id in appr: raise HTTPException(409, "You already approved this one — a different admin has to give the second approval")
     if appr:                                     # this is the second, different admin
         start_over(db, c); return None      # the next review needs two people again; the versions and the audit keep both names
-    st["approvals"] = [who.handle]; st["what"] = what; _save(db, c.id, st)
+    st["approvals"] = [who.handle]; st["approvedBy"] = [who.id]; st["what"] = what; _save(db, c.id, st)
     _log(db, c, who, "approve_first", f"first approval; needs a second admin (budget ≥ ₹{int(lim) / 100:,.0f})")
     db.commit()
     return {"status": c.status, "awaitingSecondApproval": True, "approvals": [who.handle]}
@@ -100,8 +100,16 @@ class SettingsIn(BaseModel): secondApprovalAbove: int | None = Field(default=Non
 
 @router.put("/admin/ad-review/settings")
 def put_settings(b: SettingsIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    old = settings(db)["secondApprovalAbove"]; _save(db, "_settings", {"secondApprovalAbove": b.secondApprovalAbove})
+    from . import makerchecker as MC
+    old, new = settings(db)["secondApprovalAbove"], b.secondApprovalAbove
+    if old is not None and (new is None or new > old):      # looser: the people it is for can't do that alone (vibeloop5)
+        if (g := MC.gate(db, a, "policy", "adreview.settings", b.model_dump(), 0, f"Ads need two approvals from ₹{old / 100:,.0f} → {'never' if new is None else f'₹{new / 100:,.0f}'}", always=True)): return g
+    _save(db, "_settings", {"secondApprovalAbove": b.secondApprovalAbove})
     audit(db, a.handle, "adreview.settings", f"secondApprovalAbove {old} → {b.secondApprovalAbove}"); db.commit(); return settings(db)
+
+from . import makerchecker as _MC  # noqa: E402
+@_MC.register("adreview.settings")
+def _exec_settings(db, payload, approver): return put_settings(SettingsIn(**payload), approver, db)
 
 @router.get("/admin/ad-review/queue")
 def queue(view: str = Query("pending"), a: M.User = Depends(MOD), db: Session = Depends(get_db)):

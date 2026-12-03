@@ -13,6 +13,11 @@ def pending(client, admin, riya, budget=100000):
     assert client.post(f"/business/campaigns/{c['id']}/submit", headers=riya).json()["status"] == "pending"
     return c
 
+def no_limit():
+    """As before the test. Through the admin panel it would wait for a second person."""
+    with SessionLocal() as db:
+        if (r := db.get(M.KV, ("adreview", "_settings"))): db.delete(r); db.commit()
+
 def sees(client, cid):
     v = login(client, "u4@demo.vibeloop.app")
     return ((client.get("/ads/slot?place=feed", headers=v).json()["ad"]) or {}).get("campaignId") == cid
@@ -68,7 +73,7 @@ def test_two_person_approval_above_threshold(client, admin, riya):
     small = campaign(client, riya, post(client, riya), budget=100000)
     client.post(f"/business/campaigns/{small['id']}/submit", headers=riya)
     assert client.post(f"/admin/campaigns/{small['id']}/review", headers=admin, json={"action": "approve"}).json()["status"] == "approved"   # under threshold: one admin
-    client.put("/admin/ad-review/settings", headers=admin, json={"secondApprovalAbove": None})
+    no_limit()
 
 
 def test_staff_modify_sends_live_campaign_back_to_review(client, admin, riya):
@@ -93,6 +98,11 @@ def test_both_people_approve_the_same_thing(client, admin, riya):
     edit = lambda name: client.put(f"/admin/campaigns/{cid}/modify", headers=admin, json={"name": name, "code": "policy", "reason": "Unverified claim"}).json()   # noqa: E731
     try:
         assert ok(admin)["awaitingSecondApproval"]
+        with SessionLocal() as db:      # another handle is still the same person
+            me = db.query(M.User).filter(M.User.id == client.get("/me", headers=admin).json()["id"]).one(); was, me.handle = me.handle, "@somebody.else"; db.commit()
+        try: assert client.post(f"/admin/campaigns/{cid}/review", headers=admin, json={"action": "approve"}).status_code == 409
+        finally:
+            with SessionLocal() as db: db.query(M.User).filter(M.User.handle == "@somebody.else").one().handle = was; db.commit()
         assert edit("Chai week 2")["status"] == "pending"
         assert ok(m2)["awaitingSecondApproval"]            # changed since the first approval: that one is gone
         assert ok(admin)["status"] == "approved"
@@ -101,4 +111,4 @@ def test_both_people_approve_the_same_thing(client, admin, riya):
         client.post(f"/admin/campaigns/{cid}/review", headers=m2, json={"action": "request_changes", "note": "Shorter title"})
         assert client.post(f"/business/campaigns/{cid}/submit", headers=riya).json()["status"] == "pending"
         assert ok(m2)["awaitingSecondApproval"]            # sent back in between: from the start
-    finally: client.put("/admin/ad-review/settings", headers=admin, json={"secondApprovalAbove": None})
+    finally: no_limit()
