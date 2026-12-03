@@ -1,6 +1,6 @@
 """LS-4 finance dashboard data (one endpoint for the Mission Control finance page), read from the LS-1 journal.
 
-For a period (whole months, UTC):
+For a period (whole months in India, as on invoices and GST):
   billings      gross money collected through the gateway (creator sales, platform sales, ad wallet top-ups)
   refunds       money returned to buyers through the gateway
   settled       cash that reached our bank from the gateway, net of gateway fees (MDR, booked to gateway_fees,
@@ -20,7 +20,7 @@ import datetime as dt
 from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import case, literal_column, select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -39,9 +39,8 @@ COLLECT_KINDS = ("sale", "platform_sale", "ad_topup")
 
 
 def month_start(m: str) -> int:
-    try: d = dt.datetime.strptime(m, "%Y-%m").replace(tzinfo=dt.timezone.utc)
-    except ValueError: raise HTTPException(400, "Months are YYYY-MM")  # noqa: B904
-    return int(d.timestamp() * 1000)
+    from .routes_advertisers import month_range
+    return month_range(m)[0]
 
 def next_month(m: str) -> str:
     y, mo = map(int, m.split("-")); return f"{y + (mo == 12)}-{mo % 12 + 1:02d}"
@@ -55,15 +54,17 @@ def months(frm: str, to: str) -> list[str]:
     return out
 
 def _lines(db: Session, start: int | None, end: int, include_test: bool):
-    q = select(J.JournalEntry.kind, J.JournalLine.account, J.JournalLine.party_id, J.JournalLine.amount, J.JournalEntry.at).join(
-        J.JournalEntry, J.JournalEntry.id == J.JournalLine.entry_id).where(J.JournalEntry.at < end)
+    """Added up by the database (the journal can hold millions of lines): kind, account, whose ad wallet, amount. Money in and money out stay apart."""
+    party = case((J.JournalLine.account == literal_column("'advertiser_wallet'"), J.JournalLine.party_id)); way = J.JournalLine.amount > 0
+    q = select(J.JournalEntry.kind, J.JournalLine.account, party, func.sum(J.JournalLine.amount)).join(
+        J.JournalEntry, J.JournalEntry.id == J.JournalLine.entry_id).where(J.JournalEntry.at < end).group_by(J.JournalEntry.kind, J.JournalLine.account, party, way)
     if start is not None: q = q.where(J.JournalEntry.at >= start)
     if not include_test: q = q.where(J.JournalEntry.test_mode == False)  # noqa: E712
-    return db.execute(q).all()
+    return [(k, acct, p, int(n)) for k, acct, p, n in db.execute(q)]
 
 def flows(db: Session, start: int, end: int, include_test: bool) -> dict:
     f = defaultdict(int)
-    for kind, acct, _, amt, _ in _lines(db, start, end, include_test):
+    for kind, acct, _, amt in _lines(db, start, end, include_test):
         if acct == "gateway_clearing":
             if kind in COLLECT_KINDS and amt > 0: f["billings"] += amt
             elif kind == "refund": f["refunds"] += -amt
@@ -82,7 +83,7 @@ def flows(db: Session, start: int, end: int, include_test: bool) -> dict:
 
 def balances_at(db: Session, end: int, include_test: bool) -> dict:
     b = defaultdict(int); wallets = defaultdict(int)
-    for _, acct, party, amt, _ in _lines(db, None, end, include_test):
+    for _, acct, party, amt in _lines(db, None, end, include_test):
         b[acct] += amt
         if acct == "advertiser_wallet": wallets[party] += amt
     prepaid = sum(-v for v in wallets.values() if v < 0)          # credit balance = we owe ad time
