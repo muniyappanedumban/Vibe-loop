@@ -187,7 +187,10 @@ def vs_computer(b: SoloIn, req: Request, u: M.User = Depends(current_user), db: 
     open_ = db.scalar(select(M.GameSession).where(M.GameSession.created_by == u.id, M.GameSession.conv_id.like(f"{G.SOLO}%"),
                                                   M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms()).order_by(M.GameSession.at.desc()).limit(1))
     if open_ is not None and open_.game != b.game: raise HTTPException(409, "Finish your other game against the computer first")   # never hand back a different game (vibeloop5)
-    if open_ is not None: db.commit(); return G.game_json(open_, u)   # vibeloop7: an app that lost the id resumes its open game (was 409 for up to 24 h)
+    if open_ is not None:
+        db.commit()
+        if open_.turn == G.CPU.rstrip(":"): G.cpu_reply(open_.id); db.refresh(open_)      # the server stopped while the computer was thinking
+        return G.game_json(open_, u)   # vibeloop7: an app that lost the id resumes its open game (was 409 for up to 24 h)
     players = [u.id, G.CPU.rstrip(":")]
     g = M.GameSession(conv_id=f"{G.SOLO}{M.nid('sq')}"[:40], game=b.game, players=players, state=G.new_state(b.game, players), turn=u.id,
                       created_by=u.id, expires_at=M.now_ms() + 24 * 3600_000)

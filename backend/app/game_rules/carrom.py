@@ -107,6 +107,7 @@ def check(state: dict, by: str, move: dict, rng=None):
     need_turn(state, by)
     if state.get("v") != V: raise Illegal("This game began on an older version. Please start a new one")
     m = move or {}
+    if "pocketed" in m: raise Illegal("Please update VibeLoop to play Carrom")      # an old app says which coins went in; that is never taken
     if set(m) != {"x", "angle", "power"} or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v) for v in m.values()): raise Illegal("Send the shot as place, direction and power")
     if not 0.2 <= m["x"] <= 0.8 or not 0 <= m["power"] <= 1 or abs(m["angle"]) > 10: raise Illegal("That shot isn't possible")
     seat = state["players"].index(by); y = BASE[seat]; sp = 0.4 + m["power"] * 2.2; vx, vy = cos(m["angle"]) * sp, sin(m["angle"]) * sp

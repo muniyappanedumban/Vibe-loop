@@ -24,7 +24,7 @@ const FILL: Record<Disc['kind'], string> = { white: '#FFF8EC', black: '#2B2B2B',
 /** route.params.gameId = a game with somebody on another phone: the server plays each shot (game_rules/carrom.py). Otherwise one phone is passed round. */
 export function GameCarrom({ route, navigation }: any = {}) {
   const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
-  const { g, msg, busy: sending, load, send } = useMatch<CarromServer>(matchId, navigation); const v = g?.state?.players ? g.state : null;
+  const { g, msg, busy: sending, load, send } = useMatch<CarromServer>(matchId, navigation); const v = g?.state?.discs ? g.state : null;
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_carrom === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You'; const names = v ? v.players.map(id => (id === myId ? myName : other)) : [myName, 'Friend'];
   const turned = !!v && v.players[1] === myId; const flip = useRef(1); flip.current = turned ? -1 : 1;   // my own line is always at the bottom
@@ -53,7 +53,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
     if (one && l && before && !rm) run(replay(before, v.players.indexOf(l.by) as 0 | 1, l), end); else end();
   }, [g?.version]);
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Carrom.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
-  if (matchId && !v) return <Screen><Text style={T.small}>{msg ?? (g ? 'Waiting for the other player.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Carrom.try_again", "Try again")} onPress={load} /> : null}</Screen>;
+  if (matchId && !v) return <Screen><Text style={T.small}>{msg ?? (g?.state?.players ? $t("app.screens.games16.Carrom.older_version", "This game began on an older version. Please start a new one.") : g ? 'Waiting for the other player.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Carrom.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const mine = !matchId || (g?.status === 'open' && v?.turn === myId && !sending); const over = s.winner != null || (!!matchId && g?.status !== 'open');
   const fire = () => {
     const shot = shoot(s, angle, power); if (shot === s) return;

@@ -28,7 +28,7 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["competitions"])
 STAFF = perm("config")
-GAMES = {"chess", "carrom"}     # games of skill only. Ludo and Moksha Patam use dice: not for competitions until the owner's lawyer has answered
+GAMES = {"chess", "carrom"}     # games of skill only, where the server checks or plays every move. Ludo and Moksha Patam use dice: not for competitions until the owner's lawyer has answered
 BASE["features"].setdefault("competitions", False)
 BASE["features"].setdefault("gamingPassport", False)   # one name with vibeloop5's r78_rewards KEYS
 PREFIX = "comp:"
@@ -152,6 +152,7 @@ def act(cid: str, action: str, b: dict = Body(default={}), a: M.User = Depends(S
     if not c: raise HTTPException(404, "Competition not found")
     allowed = {"open": ("draft",), "start": ("open",), "cancel": ("draft", "open", "running")}[action]
     if c.status not in allowed: raise HTTPException(409, f"Can't {action} a competition that is {c.status}")
+    if action != "cancel" and c.game not in GAMES: raise HTTPException(409, "This game can't be played as a competition any more: cancel it")
     if action == "start": _seed(db, c)
     else: c.status = "open" if action == "open" else "cancelled"
     audit(db, a.handle, f"competition.{action}", f"{c.id} {reason}"[:300]); db.commit(); return comp_json(db, c)
@@ -375,9 +376,17 @@ def enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db: Session =
     if db.scalar(select(func.count()).select_from(CompetitionEntry).where(CompetitionEntry.competition_id == c.id, CompetitionEntry.status == "in")) >= c.entry_max:
         raise HTTPException(409, "This competition is full")
     if _member_of(db, c.id, u.id): raise HTTPException(409, "You're already in this competition")
+    _one_each(db, c.id, u)
     name = " ".join((b.name or u.handle).split()) if c.kind == "team" else u.handle
     e = CompetitionEntry(competition_id=c.id, name=name[:60], captain_id=u.id, members=[u.id]); db.add(e); db.commit()
     return {"id": e.id, "name": e.name, "members": len(e.members)}
+
+
+def _one_each(db: Session, cid: str, u: M.User) -> None:
+    """One place per person, also with two accounts. Only accounts that proved the address count: nobody is kept out by a stranger who typed theirs."""
+    from .signup_proof import theirs
+    mine = {a.id for a in theirs(db, u.email)} if u.email else set()
+    if u.id in mine and any(_member_of(db, cid, x) for x in mine - {u.id}): raise HTTPException(409, "Another account of yours is already in this competition")
 
 
 def _member_of(db: Session, cid: str, uid: str) -> CompetitionEntry | None:
@@ -395,6 +404,7 @@ def join(cid: str, eid: str, u: M.User = Depends(current_user), db: Session = De
     c = db.get(Competition, cid, with_for_update=True); e = db.get(CompetitionEntry, eid, with_for_update=True)   # the competition row: one team per person
     if not c or c.status != "open" or c.kind != "team" or not e or e.competition_id != c.id or not _band_ok(c, u): raise HTTPException(404, "Team not found")
     if _member_of(db, c.id, u.id): raise HTTPException(409, "You're already in this competition")
+    _one_each(db, c.id, u)
     if len(e.members or []) >= c.team_max: raise HTTPException(409, "This team is full")
     if any(blocked_between(db, u.id, x) for x in e.members or []): raise HTTPException(404, "Team not found")
     e.members = [*(e.members or []), u.id]; db.commit(); return {"id": e.id, "members": len(e.members)}
