@@ -20,6 +20,9 @@ L = "leavers-t.json"
 def back(db, at=1): R.kv_put(db, "ops", "leavers", {"list": L, "at": at}); db.commit()      # the database is as it was then
 
 
+def go(**k): return R.run(accounts=R.run(check=True, **k).get("accountsInAll"), **k)      # as it is done: look, then say the number
+
+
 def test_the_list_holds_ids_and_is_never_written_from_an_older_copy(db):
     later = M.now_ms() + 5 * R.DAY; person(db, "ar_go", deleteAt=later)
     assert R.older(db) is None and R.save(db) and R.older(db) is None      # a new database starts, whatever lies there
@@ -34,7 +37,7 @@ def test_a_damaged_or_unusual_list_erases_nobody(db, monkeypatch):
         f.write_text(bad)
         with pytest.raises(ValueError): R.run()
     R._write(L, M.now_ms(), {}, {})      # empty, while somebody is leaving
-    out = R.run(); assert out["askFirst"] and not out["done"]; db.expire_all(); assert "deleteAt" in db.get(M.User, "ar_x").settings
+    out = R.run(); assert not out["done"]; db.expire_all(); assert "deleteAt" in db.get(M.User, "ar_x").settings
     assert not R.run(accounts=out["accountsInAll"] + 1)["done"] and R.run(accounts=out["accountsInAll"])["done"]
 
 
@@ -42,14 +45,14 @@ def test_what_was_done_after_the_restore_stands(db):
     from app.campaigns import Campaign
     now = M.now_ms(); then = now - R.DAY; person(db, "ar_new", deleteAt=now + R.DAY, deleteRequestedAt=now - 5); person(db, "ar_old")
     db.add(Campaign(id="ar_cmp2", title="t", body="b", status="scheduled", send_at=now - 1000, created_by="x", created_handle="x")); db.commit()
-    R._write(L, then, {"ar_old": then - 5}, {}); back(db); out = R.run(); assert out["done"], out
+    R._write(L, then, {"ar_old": then - 5}, {}); back(db); out = go(sign_out=True); assert out["done"] and "signInsEnded" in out, out
     db.expire_all(); assert db.get(M.User, "ar_new").settings["deleteAt"] and db.get(Campaign, "ar_cmp2").status == "scheduled"
     k = R._known(db); assert k["list"] != L and R.read(k["list"])["erased"] == {"ar_old": then - 5}      # the copied database keeps its own list
 
 
 def test_a_backup_from_before_the_list(db):
     person(db, "ar_b"); R._write(L, M.now_ms(), {"ar_b": M.now_ms()}, {}); assert "--list" in R.run()["note"]
-    assert R.run(name=L)["done"]; db.expire_all(); assert db.get(M.User, "ar_b").name == "Deleted account"
+    assert not R.run(name=L)["done"] and go(name=L)["done"]; db.expire_all(); assert db.get(M.User, "ar_b").name == "Deleted account"
 
 
 def test_after_a_restore(db):
@@ -65,16 +68,17 @@ def test_after_a_restore(db):
     R._write(L, now, {"ar_erased": now - 5}, {"ar_asked": later}); back(db)
     see = R.run(check=True); assert see["accounts"] == {"erased": 1, "erasedLater": 0, "leaving": 1, "kept": 1, "failed": 0} and not see["done"]
     db.expire_all(); assert db.get(M.User, "ar_erased").name == "Name ar_erased"      # only looked
-    out = R.run(); assert out["done"] and out["plannedMessagesNotSent"] == 1 and out["campaignsStopped"] == 1 and out["oldPushesDropped"] == 1, out
+    assert not R.run()["done"]; db.expire_all(); assert db.get(M.User, "ar_erased").name == "Name ar_erased"      # one account is enough to ask
+    out = go(); assert out["done"] and out["plannedMessagesNotSent"] == 1 and out["campaignsStopped"] == 1 and out["oldPushesDropped"] == 1, out
     db.expire_all()
     assert db.get(M.User, "ar_erased").name == "Deleted account" and db.get(M.User, "ar_asked").settings["deleteAt"] == later and "deleteAt" not in db.get(M.User, "ar_stays").settings
     assert not_sent(db.get(M.ChatMsg, "ar_m")) and db.get(M.KV, ("money", "livePayouts")).value == {"on": False}
-    assert R.run()["note"] and R.older(db) is None
+    k = R._known(db); assert R.run()["note"] and R.older(db) is None and R._known(db)["list"] != k["list"]      # a copy gets a list of its own
 
 
 def test_with_erasing_on_hold_they_are_hidden_at_once(db, monkeypatch):
     monkeypatch.setenv("ERASURE_HOLD", "1"); person(db, "ar_h"); R._write(L, M.now_ms(), {"ar_h": 5}, {}); back(db)
-    assert R.run()["accounts"]["erasedLater"] == 1
+    assert go()["accounts"]["erasedLater"] == 1
     from app.leaving import leaving
     db.expire_all(); assert leaving(db.get(M.User, "ar_h"))
 
@@ -104,3 +108,8 @@ def test_a_real_backup_comes_back_with_the_script(db, tmp_path):
     e.dispose()
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as c: c.execute(text(f'DROP DATABASE "{name}"'))
     assert tuple(got) == (rows, "Name ar_real")
+
+
+def test_taken_back_after_the_restore(db):
+    person(db, "ar_back"); R._write(L, M.now_ms(), {}, {"ar_back": M.now_ms() - 5}); back(db); assert go()["done"]
+    db.expire_all(); assert db.get(M.User, "ar_back").settings["deleteAt"] > M.now_ms() + 6 * R.DAY      # time to take it back again

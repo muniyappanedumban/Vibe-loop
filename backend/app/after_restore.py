@@ -4,14 +4,13 @@ Outside the database (the private media bucket, or MEDIA_DIR) lies one small lis
 It belongs to one database, by a random number kept in both. A list newer than its database knows = the database is an older copy: no background job starts until this has run:
 
     python -m app.after_restore --check        what it would do
-    python -m app.after_restore                does it (safe to run again)
-    ... --accounts N                           needed when the list would erase or change unusually many accounts, or is empty: N is the number --check shows
+    python -m app.after_restore --accounts N   does it (safe to run again). N is the number of accounts --check shows: an erasure can't be undone, so somebody must have seen it
     ... --list FILE                            a backup from before this existed knows no list: the name of the newest leavers-….json in the bucket
     ... --sign-out                             also ends every sign-in: one that was ended after the backup is valid again otherwise
 
 A restore to a point in time (RDS) loses minutes; a nightly dump loses up to a day of everything, also blocks and privacy settings: take the dump only when the other isn't possible."""
 import argparse, json, logging, os, re, secrets, threading
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import SessionLocal
@@ -169,8 +168,9 @@ def _settle(db: Session, v: dict, check: bool) -> dict:
                         purge_user(db, u, "after a restore")
                     n["erased"] += 1
                 elif what in ("erase", "leaving"):      # hidden at once; erased on its day, or when ERASURE_HOLD ends
-                    at = (away.get(uid) or now + 30 * DAY) if what == "leaving" else gone[uid]
-                    if leaving(u) and s.get("deleteAt") == at: db.rollback(); continue
+                    listed = (away.get(uid) or 0) if what == "leaving" else gone[uid]
+                    if leaving(u) and (s.get("deleteAt") or 0) >= listed: db.rollback(); continue
+                    at = max(listed, now + 7 * DAY) if what == "leaving" else listed      # somebody who took it back after the restore can do so again
                     u.settings = {**s, "deleteRequestedAt": s.get("deleteRequestedAt") or now, "deleteAt": at}; u.token_version = (u.token_version or 0) + 1
                     n["erasedLater" if what == "erase" else "leaving"] += 1
                 else:      # they took their deletion back after the backup
@@ -182,6 +182,12 @@ def _settle(db: Session, v: dict, check: bool) -> dict:
     return n
 
 
+def _own(db: Session, v: dict) -> None:
+    """A list of its own from here on: the database this one was copied from may still be in use, and keeps the old one."""
+    name, at = new_name(), max(M.now_ms(), v.get("at", 0) + 1, _known(db).get("at", 0) + 1)
+    _write(name, at, v.get("erased") or {}, v.get("leaving") or {}); kv_put(db, "ops", "leavers", {"list": name, "at": at}); db.commit()
+
+
 def run(check: bool = False, sign_out: bool = False, accounts: int | None = None, name: str | None = None) -> dict:
     from .campaigns import Campaign
     from .chat_due import HOLD, NOT_SENT, hold
@@ -191,15 +197,19 @@ def run(check: bool = False, sign_out: bool = False, accounts: int | None = None
         if name and not _known(db).get("list"): v = read(name)      # a backup from before the list existed; never the list of another database
         else: v = older(db)
         out["olderCopy"] = v is not None; out["keysDontFit"] = _keys_fit(db)
-        if v is None: out["note"] = "Nothing to do: this database is as new as its list." if _known(db).get("list") else "This database knows no list. If it is a restored backup, name the list: --list"; return out
+        if v is None:
+            k = _known(db)
+            if not k.get("list"): out["note"] = "This database knows no list. If it is a restored backup, name the list: --list"; return out
+            out["note"] = "Nothing to do: this database is as new as its list."
+            if not check: _own(db, read(k["list"]) or {}); out["note"] += " It has a list of its own now."      # a copy made while the other one stood still
+            return out
         since = _known(db).get("at"); n = _settle(db, v, True); total = sum(n.values()); out["accounts"] = n; out["accountsInAll"] = total
-        people = db.scalar(select(func.count()).select_from(M.User)) or 0; db.rollback()
-        out["askFirst"] = total > max(50, people // 100) or (total > 0 and not v["erased"] and not v["leaving"])
+        db.rollback()
         if not check:
-            if accounts != total and (out["askFirst"] or accounts is not None):
+            if accounts != total and (total or accounts is not None):
                 out["note"] = f"Nothing was changed. Look at --check; if {total} accounts is right, add --accounts {total}"; out["done"] = False; return out
             out["accounts"] = n = _settle(db, v, False)
-        till = min(M.now_ms(), v["at"] + EVERY * 1000)      # the old server was still at work until about then; what was due or made later hasn't happened yet
+        now = M.now_ms(); till = min(now, v["at"] + EVERY * 1000)      # the old server was still at work until about then; what was due or made later hasn't happened yet
         # what the clock did after the backup is not done a second time
         bulk = lambda q: db.execute(q.execution_options(synchronize_session=False)).rowcount      # noqa: E731
         out["plannedMessagesNotSent"] = bulk(update(M.ChatMsg).where(M.ChatMsg.send_at >= HOLD, M.ChatMsg.send_at <= hold(till)).values(send_at=M.ChatMsg.send_at - HOLD + NOT_SENT, at=M.ChatMsg.send_at - HOLD + NOT_SENT))
@@ -213,9 +223,7 @@ def run(check: bool = False, sign_out: bool = False, accounts: int | None = None
         out["backupFrom"] = since
         if check or n["failed"]:
             db.rollback(); out["done"] = False; return out      # an account that failed: run it again, the jobs keep waiting
-        # a list of its own from here on: the database it was copied from may still be in use, and keeps the old one
-        own, at = new_name(), max(M.now_ms(), v["at"] + 1); _write(own, at, v["erased"], v["leaving"])
-        kv_put(db, "ops", "leavers", {"list": own, "at": at}); db.commit(); out["done"] = True
+        _own(db, v); out["done"] = True
     return out
 
 
