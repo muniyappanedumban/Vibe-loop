@@ -73,6 +73,9 @@ META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone 
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks")})   # R132/R114 web, OFF
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
+META["leadFormWords"] = ("core", "vibeloop3", "normal", ["leadForms"])   # R114 port
+META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.discover", "publicSite.embed")})     # owner docs B 58 + 61
+META["adsDelivery"] = ("glow", "vibeloop3", "normal", ["adsManager"])     # R114 port
 META["leadFormReview"] = ("core", "vibeloop8", "normal", ["leadForms"])
 META["adsOutcomeBilling"] = ("core", "vibeloop8", "normal", ["adsManager"])   # R135 §8
 META.update({"trust": ("core", "vibeloop8", "normal", []), **{k: ("core", "vibeloop8", "normal", ["trust"]) for k in ("trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans")}})   # R123   # R114: new/edited lead forms wait for staff review

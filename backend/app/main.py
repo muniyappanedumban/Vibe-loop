@@ -68,6 +68,7 @@ def start_loops(stop):
         jobs.start(name, fn, stop)
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
+    from .ads_delivery import flush_loop as _addeliv; jobs.start("addeliv", _addeliv, stop, leader=False)   # each process writes its own counts
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
@@ -1109,6 +1110,7 @@ from . import follow_lists; app.include_router(follow_lists.router)  # followers
 from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
 from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
+from . import ads_delivery; app.include_router(ads_delivery.router)   # R114 port: why an ad did or did not show
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import media_scope  # noqa: F401  piece two: its before_flush listener narrows in the same transaction
 from . import media_cases; app.include_router(media_cases.router)  # evidence and proofs: each through its own case, never by a link

@@ -23,16 +23,74 @@ import html, json, os, re
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response, JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user
+from . import site_settings as SS
 
-router = APIRouter(prefix="/_site", include_in_schema=False)
-me_router = APIRouter()
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
+
+
+# ---------------------------------------------------------------- admin switches (site_settings.py)
+ALWAYS = ("/manifest.webmanifest", "/og.png", "/.well-known/assetlinks.json", "/.well-known/apple-app-site-association")   # installed apps and share previews keep working
+
+
+def section_of(path: str) -> str | None:
+    """Which switch owns this /_site path. "legal" has none: it is always up. None = home and machine files."""
+    if path.startswith("/@"): return "profiles"
+    if path.startswith(("/p/", "/embed/p/")): return "posts"
+    if path == "/delete-account" or path.startswith("/legal/"): return "legal"
+    head = path.strip("/").split("/")[0].split("?")[0]
+    return head if head in SS.SECTIONS else None
+
+
+class _Stop(Exception):
+    def __init__(self, response): self.response = response
+
+
+def site_gate(req: Request, db: Session = Depends(get_db)):
+    """Runs before every public page, in the worker threads like the page itself (never on the event loop)."""
+    path = req.url.path[len("/_site"):] or "/"; sec = section_of(path)
+    if path in ALWAYS: return      # before any read: these work while the database is down
+    s = req.state.site = SS.current(db)
+    if sec == "legal": return
+    if not s["enabled"]:
+        raise _Stop(HTMLResponse(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VibeLoop</title></head>'
+                                 f'<body style="font:18px/1.6 system-ui,sans-serif;max-width:520px;margin:20vh auto;padding:0 20px;text-align:center"><h1>VibeLoop</h1><p>{E(s["message"])}</p></body></html>',
+                                 status_code=503, headers={"Cache-Control": "no-store", "Retry-After": "3600"}))
+    if sec and not s["sections"][sec]: raise _Stop(not_found(req))
+    from .public_discover import discover_on; req.state.discover = discover_on(db)      # the menu shows Watch only then
+
+
+class GateRoute(APIRoute):
+    def get_route_handler(self):
+        inner = super().get_route_handler()
+        async def handler(req: Request):
+            try: return await inner(req)
+            except _Stop as x: return x.response
+        return handler
+
+
+def off_sections(req: Request) -> set:
+    return {k for k, on in (getattr(req.state, "site", None) or {"sections": {}})["sections"].items() if not on}
+
+
+def without_off(req: Request, base: str, markup: str, whole: bool = False) -> str:
+    """Links to a switched-off section go: menu entries and cards whole, a link inside a sentence keeps its words."""
+    off = off_sections(req)
+    if not off: return markup
+    def one(m): return m[0] if section_of(m[2]) not in off else "" if whole or "card" in m[1] else m[3]
+    out = re.sub(r'<a\b([^>]*?)href="' + re.escape(E(base)) + r'(/[^"]*)"[^>]*>(.*?)</a>', one, markup, flags=re.S)
+    return re.sub(r'<form action="' + re.escape(E(base)) + r'/search".*?</form>', "", out, flags=re.S) if "search" in off else out
+
+
+router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute, dependencies=[Depends(site_gate)])
+me_router = APIRouter()
+me_router.include_router(SS.router)   # /admin/site/*
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
 DESC = ("VibeLoop is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
@@ -100,14 +158,16 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta property="og:description" content="{E(desc[:300])}"><meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(img)}"><meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
 <style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>"""
+    watch = f'<a href="{E(c["base"])}/watch">Watch</a>' if getattr(req.state, "discover", False) else ""
     nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">vibe<b>loop</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
-<a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a></nav>
+<a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a>{watch}</nav>
 <form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form></header><main>"""
     foot = f"""</main><footer><div><b>VibeLoop</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a> ·
 <a href="{E(c['base'])}/legal/privacy">Privacy</a> · <a href="{E(c['base'])}/legal/terms">Terms</a></div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
-    hdr = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
+    people = path.startswith(("/p/", "/@", "/search", "/watch", "/trending", "/c/", "/categories", "/communities"))   # someone who goes private is not kept on show for an hour
+    hdr = {"Cache-Control": "public, max-age=60" if people else "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
-    return HTMLResponse(head + nav + body + foot, status_code=status, headers=hdr)
+    return HTMLResponse(head + without_off(req, c["base"], nav, True) + without_off(req, c["base"], body) + without_off(req, c["base"], foot, True), status_code=status, headers=hdr)
 
 
 CSS = f"""*{{box-sizing:border-box}}body{{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#0E1838;background:{BG}}}
@@ -129,7 +189,14 @@ def _visible_user(u: M.User | None) -> bool:
     if not u or u.suspended or not u.verified or leaving(u): return False
     p = u.profile or {}
     from .private_account import is_private
-    return not (is_private(u) or p.get("hidden") or p.get("teen"))
+    from .adult import is_minor
+    return not (is_private(u) or p.get("hidden") or is_minor(u))   # a teen mark, or young by the date of birth
+
+
+def chose_search():
+    """The same choice as indexable_user, for a query: the database leaves out everybody who never made it."""
+    from sqlalchemy import JSON, cast
+    return cast(M.User.social, JSON)["privacy"]["searchEngines"].as_string().in_(("true", "1"))
 
 
 def indexable_user(u: M.User | None) -> bool:
@@ -321,6 +388,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     u = db.get(M.User, p.author_id)
     if not _visible_user(u): return not_found(req)
     from .serial import counts_hidden
+    from .public_discover import snippet
     c = cfg(req); reacts = None if counts_hidden(u.social) else db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
     comments = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == p.id, M.Comment.held == False)) or 0  # noqa: E712
     when = datetime.fromtimestamp(p.at / 1000, timezone.utc)
@@ -335,7 +403,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><p><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}"><b>{E(u.name)}</b></a> <span class="muted">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></p>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>"""
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>{snippet(req, db, p, u)}"""
     return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
 
@@ -387,12 +455,13 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         for p in _pages(db, ("faq", "guide", "blog", "news", "page")):
             base = "blog" if p.kind in ("blog", "news") else "legal" if p.kind == "page" else "help"
             urls.append((f"{c['base']}/{base}/{p.slug}", p.updated_at, "monthly"))
-        users = [u for u in db.scalars(select(M.User).where(M.User.suspended == False).limit(20000)) if indexable_user(u)]  # noqa: E712
+        users = [u for u in db.scalars(select(M.User).where(M.User.suspended == False, chose_search()).order_by(M.User.id).limit(20000)) if indexable_user(u)]  # noqa: E712
         for u in users[:5000]: urls.append((f"{c['base']}/@{u.handle.lstrip('@')}", None, "daily"))
         ids = [u.id for u in users] or [""]
         for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
+    off = off_sections(req); urls = [x for x in urls if section_of(x[0][len(c["base"]):]) not in off]
     iso = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")
     body = "".join(f"<url><loc>{E(u)}</loc>{f'<lastmod>{iso(m)}</lastmod>' if m else ''}<changefreq>{f}</changefreq></url>" for u, m, f in urls[:45000])
     return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>', media_type="application/xml",
@@ -405,7 +474,8 @@ def llms(req: Request):
     c = cfg(req)
     feats = "\n".join(f"- [{n}]({c['base']}/{m}): {d}" for n, m, d in FEATURES)
     faq = "\n".join(f"- **{q}** {a}" for q, a in FAQ)
-    return PlainTextResponse(f"""# VibeLoop
+    off = off_sections(req); keep = lambda t: "\n".join(l for l in t.split("\n") if not (m := re.search(r"\]\(" + re.escape(c["base"]) + r"(/[^)]*)\)", l)) or section_of(m[1]) not in off)
+    return PlainTextResponse(keep(f"""# VibeLoop
 
 > {DESC}
 
@@ -423,7 +493,7 @@ VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Androi
 - [Safety]({c['base']}/safety): privacy and safety controls
 - [Help]({c['base']}/help): help centre and FAQs
 - [About]({c['base']}/about): who makes VibeLoop
-""")
+"""))
 
 
 @router.get("/manifest.webmanifest")
@@ -449,13 +519,21 @@ def assetlinks():
     return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": p, "sha256_cert_fingerprints": fps}} for p in pkgs] if fps else [])
 
 
+@router.get("/.well-known/apple-app-site-association")
+def aasa():
+    """iOS universal links, the partner of assetlinks.json. Empty until IOS_APP_IDS (TEAMID.bundle, comma-separated) is set."""
+    ids = [x.strip() for x in os.environ.get("IOS_APP_IDS", "").split(",") if x.strip()]
+    return JSONResponse({"applinks": {"details": [{"appIDs": ids, "components": [{"/": "/p/*"}, {"/": "/@*"}]}] if ids else []}})
+
+
 # ---------------------------------------------------------------- member setting
 class SeoIn(BaseModel): indexProfile: bool
 
 
 @me_router.get("/me/seo")
 def get_seo(u: M.User = Depends(current_user)):
-    teen = bool((u.profile or {}).get("teen"))
+    from .adult import is_minor
+    teen = is_minor(u)
     return {"indexProfile": indexable_user(u), "canIndex": _visible_user(u), "why": None if _visible_user(u) else
             ("Teen accounts are never shown to search engines" if teen else "Your profile is private or hidden")}
 
@@ -466,3 +544,6 @@ def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if b.indexProfile and not _visible_user(u): raise HTTPException(403, "Only public adult profiles can appear in search engines")
     s = dict(u.social or {}); pv = dict(s.get("privacy") or {}); pv["searchEngines"] = b.indexProfile; s["privacy"] = pv; u.social = s; db.commit()
     return get_seo(u)
+
+
+from . import public_discover  # noqa: E402,F401  Watch, Trending, Categories, Communities, embeds: adds its pages to `router`

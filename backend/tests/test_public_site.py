@@ -91,3 +91,10 @@ def test_row1797_a_public_video_shows_its_first_frame(client, riya, monkeypatch)
     p.media_url, p.media_kind, p.media = "/media/vid1.mp4", "video", [{"url": "/media/vid1.mp4", "kind": "video", "poster": "/media/vid1_poster.jpg"}]; db.commit(); db.close()
     h = client.get(f"/_site/p/{pid}").text
     assert 'poster="/media/vid1_poster.jpg"' in h and '"image": "/media/vid1_poster.jpg"' in h
+
+
+def test_ios_universal_links_file_is_empty_until_configured(client, monkeypatch):
+    monkeypatch.delenv("IOS_APP_IDS", raising=False)
+    assert client.get("/_site/.well-known/apple-app-site-association").json() == {"applinks": {"details": []}}
+    monkeypatch.setenv("IOS_APP_IDS", "ABCDE12345.app.vibeloop.mobile")
+    assert client.get("/_site/.well-known/apple-app-site-association").json()["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.app.vibeloop.mobile"]

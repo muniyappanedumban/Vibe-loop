@@ -103,6 +103,14 @@ def _review_on(db: Session, u: M.User | None = None) -> bool:
     from .config_resolver import BASE, layers
     return bool(((layers(db).get("base") or {}).get("features") or {}).get("leadFormReview", BASE["features"].get("leadFormReview", False)))
 
+def _words(db: Session, b: FormIn) -> None:
+    """features.leadFormWords (OFF): a form's own questions may not ask for Aadhaar, PAN, bank or card details, passwords, caste, religion or health (lead_words.py)."""
+    from .config_resolver import BASE, layers
+    if not ((layers(db).get("base") or {}).get("features") or {}).get("leadFormWords", BASE["features"].get("leadFormWords", False)): return
+    from . import lead_words as LW
+    v, why = LW.check([q.model_dump() for q in b.questions], [])
+    if v == "block": raise HTTPException(400, f"A form can't ask for {why}. Change or remove that question.")
+
 def _spec(b: FormIn) -> dict:
     ids = [q.id for q in b.questions]
     if len(set(ids)) != len(ids): raise HTTPException(400, "Question ids must be unique")
@@ -111,7 +119,7 @@ def _spec(b: FormIn) -> dict:
 
 @router.post("/lead-forms")
 def create_form(b: FormIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    _on(db, u); _adult(u)
+    _on(db, u); _adult(u); _words(db, b)
     from . import lead_billing as LB
     LB.check_new_form(db, u.id); spec = {**_spec(b), "join": LB.validate_join(db, u, b.join)}
     f = LeadForm(owner_id=u.id, name=b.name.strip(), purpose=b.purpose.strip(), template=b.template, spec=spec, retention_days=b.retentionDays,
@@ -146,7 +154,7 @@ def my_forms(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.put("/lead-forms/{fid}")
 def edit_form(fid: str, b: FormIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A material edit makes a new version; earlier responses keep the version they answered."""
-    _on(db, u); f = _own(db, fid, u)
+    _on(db, u); f = _own(db, fid, u); _words(db, b)
     from . import lead_billing as LB
     f.name, f.purpose, f.template, f.spec, f.retention_days = b.name.strip(), b.purpose.strip(), b.template, {**_spec(b), "join": LB.validate_join(db, u, b.join)}, b.retentionDays
     f.expires_at = now_ms() + b.expiresInDays * DAY if b.expiresInDays else None; f.target_count = b.targetCount; f.version += 1
