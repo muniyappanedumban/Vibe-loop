@@ -63,14 +63,14 @@ function Queue() {
   return <Card title="Monetization applications" extra={<select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}>
     {['pending', 'approved', 'rejected', 'suspended', ''].map(x => <option key={x || 'all'} value={x}>{x || 'all'}</option>)}</select>}>
     <p className="note">Creators apply from the app (Earn → Monetization). Nothing is switched on from follower counts alone. Teens can't be approved, and the server refuses it.</p>
-    {sum.data ? <p className="note">{sum.data.members} running memberships at {sum.data.creators} creators. New members are paused for {sum.data.paused}.</p> : null}
+    {sum.data ? <p className="note">{sum.data.members.toLocaleString('en-IN')} running memberships at {sum.data.creators.toLocaleString('en-IN')} creators. {sum.data.paused.toLocaleString('en-IN')} can’t take new members now (paused).</p> : null}
     {msg && <p className="note" role="status">{msg}</p>}
-    <Gate rs={[r]}>{() => <table><thead><tr><th>Creator</th><th>Asked for</th><th>Checks</th><th>Followers</th><th>Status</th><th>Applied</th><th /></tr></thead><tbody>
+    <Gate rs={[r]}>{() => <table className="stack"><thead><tr><th>Creator</th><th>Asked for</th><th>Checks</th><th>Followers</th><th>Status</th><th>Applied</th><th /></tr></thead><tbody>
       {r.data!.map(c => <tr key={c.creatorId}><td className="mono">{c.handle}</td>
-        <td>{Object.entries(c.features || {}).filter(([, v]) => v).map(([k]) => k).join(', ') || '—'}</td>
+        <td data-l="Asked for">{Object.entries(c.features || {}).filter(([, v]) => v).map(([k]) => k).join(', ') || '—'}</td>
         <td>{c.adult ? <Pill tone="mint">18+</Pill> : <Pill tone="red">age?</Pill>} {c.twoFactor ? <Pill tone="mint">2FA</Pill> : <Pill tone="amber">no 2FA</Pill>} {c.accountAgeDays != null && <small className="muted">{c.accountAgeDays} d old</small>}</td>
-        <td className="num">{c.followers}{c.members ? <small className="muted"> · {c.members} members</small> : null}</td><td><Pill tone={c.status === 'approved' ? 'mint' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.reviewedBy && <small className="muted"> by {c.reviewedBy}</small>}</td>
-        <td className="muted">{when(c.at)}</td>
+        <td className="num" data-l="Followers">{c.followers}{c.members ? <small className="muted"> · {c.members} members</small> : null}</td><td><Pill tone={c.status === 'approved' ? 'mint' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.reviewedBy && <small className="muted"> by {c.reviewedBy}</small>}</td>
+        <td className="muted" data-l="Applied">{when(c.at)}</td>
         <td className="r"><div className="row end">
           {c.status !== 'approved' && <button className="btn sm prism" disabled={!!busy || !c.adult} onClick={() => decide(c, 'approved')}>Approve</button>}
           {c.status === 'pending' && <button className="btn sm ghost" disabled={!!busy} onClick={() => decide(c, 'rejected')}>Reject</button>}
