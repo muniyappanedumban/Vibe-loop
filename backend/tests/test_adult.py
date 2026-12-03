@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app import adult as A, main, models as M
 
 Y = dt.date.today().year
-def birthday(age, days=0): t = dt.date.today(); return (dt.date(t.year - age, t.month, min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
+def birthday(age, days=0): t = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date(); return (dt.date(t.year - age, t.month, min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
 ADULT = [{"birthDate": "1995-01-01"}, {"birthDate": "1995-01-01", "teen": False}, {"birthDate": birthday(18, -3)}]
 NOT = [{}, None, {"teen": False}, {"birthDate": None}, {"birthDate": ""}, {"birthDate": "x"}, {"birthDate": 1995}, {"birthDate": "1995-13-01"}, {"birthDate": f"{Y + 1}-01-01"}, {"birthDate": "1800-01-01"}, {"teen": True}, {"birthDate": "1995-01-01", "teen": True}, {"birthDate": birthday(18, 5)}, {"birthDate": birthday(15), "teen": True}, {"birthDate": birthday(15)}]
 def put(S, uid, profile):
