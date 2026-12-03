@@ -72,7 +72,7 @@ def test_the_sweep_removes_old_points_of_inactive_people(client, riya, monkeypat
     with SessionLocal() as db: assert AL.sweep(db) == 1 and db.get(M.KV, ("ad_loc", "usr_riya")) is None
 
 
-def test_a_yes_can_be_taken_back_after_the_feature_is_switched_off(client, riya, monkeypatch):
+def test_a_yes_can_be_removed_content_after_the_feature_is_switched_off(client, riya, monkeypatch):
     on(monkeypatch, "location_consent")
     yes = {"choice": "approx", "noticeVersion": AL.NOTICE_VERSION}; assert client.put("/me/location-consent", headers=riya, json=yes).status_code == 200
     assert point(client, riya).status_code == 200

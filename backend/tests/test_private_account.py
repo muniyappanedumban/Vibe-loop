@@ -179,7 +179,7 @@ def an_open_account_is_followed_either_way(S):
     for on in (True, False):
         people(S)
         with requests_switch(on): assert follow(S) == "following" and edge(S) and follow(S) == "none" and not edge(S)
-def a_waiting_request_stays_and_can_be_taken_back(S):
+def a_waiting_request_stays_and_can_be_removed_content(S):
     people(S, 0, *HUSH)
     with requests_switch(True): assert follow(S) == "requested" and pending(S) == 1
     with requests_switch(False):
@@ -265,7 +265,7 @@ def the_words_of_an_echo(S):
     for pv, stored, want in ((DEMO, {}, DEMO["guardWords"]), (DEMO, {"guardWords": None}, DEMO["guardWords"]), (DEMO, {"guardWords": ["a"]}, ["a"]), (DEMO, {"guardWords": []}, []), ({**DEMO, "hideLikes": True}, {}, DEMO["guardWords"]), ({**DEMO, "hideLikes": True}, {"guardWords": ["a"]}, ["a"]), ({**DEMO, "guardWords": ["b"]}, {"guardWords": ["a"]}, ["b"])):
         people(S, 0, {}, {"privacy": stored}); put(S, {"privacy": pv}); assert row(S)[1]["privacy"]["guardWords"] == want, (pv, stored)      # what was held before this branch is held after it
 
-CASES = [the_words_of_an_echo, no_switch_opens_a_private_account, nobody_follows_a_private_account_without_being_accepted, an_open_account_is_followed_either_way, a_waiting_request_stays_and_can_be_taken_back,
+CASES = [the_words_of_an_echo, no_switch_opens_a_private_account, nobody_follows_a_private_account_without_being_accepted, an_open_account_is_followed_either_way, a_waiting_request_stays_and_can_be_removed_content,
          a_follower_goes_and_does_not_come_back_unasked, color_day_and_fame_and_trends_name_nobody_private, color_day_shows_nobody_blocked, the_first_hundred_are_named_only_to_those_who_may_see_them,
          either_switch_hides_from_a_stranger, an_open_account_is_read_by_everybody, the_list_for_sql_says_the_same_person_by_person, what_cannot_be_read_counts_as_private, the_glow_switch_sets_the_one_truth,
          an_echo_never_loosens, an_echo_leaves_an_open_account_open, only_the_person_turns_it_off, on_again_in_the_profile, the_profile_route_told_nothing_changes_nothing, a_preset_is_the_persons_own_word,

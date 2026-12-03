@@ -887,9 +887,10 @@ def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = De
     r = M.Report(reporter_id=u.id, target=target, reason=str(b.get("reason", ""))[:120]); db.add(r)
     audit(db, u.handle, "report.create", f"{r.target} · {r.reason}"); db.flush()
     from .user_app import setting as ua_setting
-    if (n := ua_setting(db, "limits.autoHideReports")) > 0 and (p := db.get(M.Post, r.target)) and not p.hidden:
-        if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target)) >= n:
-            p.hidden = True; audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
+    from .report_desk import hidden_by_reports, kept_at, kept_lately
+    if (n := ua_setting(db, "limits.autoHideReports")) > 0 and (p := db.get(M.Post, r.target)) and not p.hidden and not kept_lately(db, p.id):
+        if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target, M.Report.at > kept_at(db, p.id))) >= n:
+            hidden_by_reports(db, p); audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
     db.commit(); return {"id": r.id, "status": r.status, **({"ticket": ticket.code} if ticket else {})}
 def _legacy_can_contact(db: Session, c: M.Chat, u: M.User):
     """The old 1:1 chats follow the same rule as Hush (routes_chat.one_to_one_ok: block, gone or leaving, "nobody"). Groups are unchanged."""
@@ -995,7 +996,7 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     from .report_target import states
     from .staff_security import report_in_zones, staff_zones
-    s = select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit))
+    s = select(M.Report).order_by(*__import__("app.report_desk", fromlist=["x"]).report_order()).offset(offset).limit(page(limit))
     if (z := staff_zones(db, a)): s = s.where(report_in_zones(z))
     if a.role != "owner":
         from .report_target import of_person
@@ -1010,11 +1011,16 @@ def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db:
     if (z := staff_zones(db, a)) and not db.scalar(select(M.Report.id).where(M.Report.id == rid, report_in_zones(z))): raise HTTPException(403, "Your admin access doesn't cover this report")
     if b.get("status") not in ("approved", "removed", "escalated"): raise HTTPException(400, "Status must be approved/removed/escalated")
     if not b.get("reasonCode") or not isinstance(b["reasonCode"], str) or len(b["reasonCode"]) > 20: raise HTTPException(400, "Reason code required (≤20 chars)")
-    r.status, r.reason_code = b["status"], b["reasonCode"]
-    if r.status == "removed" and (p := db.get(M.Post, r.target)): p.hidden = True
-    from .moods import decided; decided(db, r, a.handle)
-    if r.status == "removed" and (cm := db.get(M.Comment, r.target.removeprefix("comment:"))): cm.held = True      # only its writer still sees it
-    audit(db, a.handle, f"moderation.{r.status}", f"{r.id} {r.reason_code}"); db.commit(); return {"ok": True}
+    from .report_desk import decide; note = decide(db, a, r, b["status"], b["reasonCode"])
+    db.commit(); return {"ok": True, "note": note}
+@app.get("/admin/reports/{rid}")
+def admin_report_content(rid: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    from .staff_security import report_in_zones, staff_zones
+    q = select(M.Report).where(M.Report.id == rid)
+    if (z := staff_zones(db, a)): q = q.where(report_in_zones(z))
+    if not (r := db.scalar(q)): raise HTTPException(404, "Not found")
+    from .report_desk import content
+    d = content(db, r.target); audit(db, a.handle, "moderation.view", f"{r.id}"); db.commit(); return d
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()

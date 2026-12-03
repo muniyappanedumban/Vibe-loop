@@ -45,14 +45,14 @@ def test_who(client, admin, pid, role, on, code):
 def test_it_is_audited(client, admin, pid):
     allow(client, admin); allow(client, admin, False)
     with SessionLocal() as db: assert [x.detail for x in db.query(M.Audit).filter_by(action="payout.live").order_by(M.Audit.id)] == ["True", "False"]
-@pytest.mark.parametrize("taken_back", [True, False])
-def test_taken_back_between_the_request_and_the_approval(client, admin, pid, sent, taken_back):
+@pytest.mark.parametrize("removed_content", [True, False])
+def test_removed_content_between_the_request_and_the_approval(client, admin, pid, sent, removed_content):
     config(client, admin, "razorpayx", True); allow(client, admin); client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin)
     r = send(client, admin, pid); assert r.status_code == 202
-    if taken_back: allow(client, admin, False)
+    if removed_content: allow(client, admin, False)
     q = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=as_role(client, "finance_admin")).json()
-    assert q["status"] == ("failed" if taken_back else "executed") and len(sent) == int(not taken_back)
-def test_taken_back_while_the_send_waits_for_the_row(client, admin, pid, sent):
+    assert q["status"] == ("failed" if removed_content else "executed") and len(sent) == int(not removed_content)
+def test_removed_content_while_the_send_waits_for_the_row(client, admin, pid, sent):
     config(client, admin, "razorpayx", True); allow(client, admin); a, out = SessionLocal(), []; a.get(M.Payout, pid, with_for_update=True)
     t = threading.Thread(target=lambda: out.append(send(client, admin, pid).status_code)); t.start(); t.join(0.8); assert t.is_alive()
     with SessionLocal() as db: db.merge(M.KV(ns="money", key="livePayouts", value={"on": False})); db.commit()

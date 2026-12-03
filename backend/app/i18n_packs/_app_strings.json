@@ -3047,6 +3047,7 @@
  "app.screens.Privacy.leave_vibeloop_for_good": "Leave VibeLoop for good",
  "app.screens.Privacy.one_json_file_with_your_account_profile_": "One JSON file with your account, profile, settings, posts, comments, Hush chats (encrypted messages stay encrypted), uploads list, devices, security events and appeals. You can download it 3 times per hour.",
  "app.screens.Privacy.password_or_6_digit_authenticator_code": "Password or 6-digit authenticator code",
+ "app.screens.Privacy.removed_items": "Also taken down",
  "app.screens.Privacy.removed_posts": "Removed posts",
  "app.screens.Privacy.sign_in_with_a_code": "Sign in with a code to appeal",
  "app.screens.Privacy.sign_out": "Sign out",
