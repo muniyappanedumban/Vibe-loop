@@ -37,5 +37,11 @@ function Encryption() { const { Card } = KIT; const r = useApi<Pii>('/admin/secu
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>; }
 const OwnerOnly = () => (getUser()?.role === 'owner' ? <Encryption /> : null);
 
-const CARDS: [string, () => ReactNode][] = [['ops', Crashes], ['ops', Answers], ['config', Inspector], ['security', OwnerOnly]];
+type Devices = { activeDevices: Record<'day' | 'week' | 'month', number>; pushDevices: Record<string, number>; newDevicesByDay: { day: string; count: number }[]; accounts: { total: number; new7d: number }; note: string };
+function Phones() { const { Card, Kpi } = KIT; const r = useApi<Devices>('/admin/installs'); const d = r.data;
+  return <Card title="Devices">{r.error ? <p role="alert">{r.error}</p> : !d ? <p className="muted">Loading…</p> : <><div className="kpis"><Kpi label="Active today" value={d.activeDevices.day.toLocaleString('en-IN')} /><Kpi label="Active in 7 days" value={d.activeDevices.week.toLocaleString('en-IN')} /><Kpi label="Active in 30 days" value={d.activeDevices.month.toLocaleString('en-IN')} /><Kpi label="Accounts" value={d.accounts.total.toLocaleString('en-IN')} sub={`${d.accounts.new7d.toLocaleString('en-IN')} new in 7 days`} /></div>
+    <p className="small">Get notifications: {Object.entries(d.pushDevices).map(([k, n]) => `${k} ${n.toLocaleString('en-IN')}`).join(', ')}.</p>
+    <details><summary>New devices by day</summary><table className="tbl"><tbody>{[...d.newDevicesByDay].reverse().map(x => <tr key={x.day}><td>{x.day}</td><td>{x.count.toLocaleString('en-IN')}</td></tr>)}</tbody></table></details><p className="note">{d.note}</p></>}</Card>; }
+
+const CARDS: [string, () => ReactNode][] = [['analytics', Phones], ['ops', Crashes], ['ops', Answers], ['config', Inspector], ['security', OwnerOnly]];
 export const SystemCheck = () => <Allowed cards={CARDS} />;

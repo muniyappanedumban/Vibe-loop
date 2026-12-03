@@ -8,6 +8,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { BrandTools } from './BrandTools';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number;
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[] };
@@ -94,7 +95,7 @@ function SettingsTab({ go }: { go: Go }) {
 const EMPTY_BRAND = { name: '', ownership: 'own', advertiserId: '', website: '', verified: false };
 function BrandsTab({ go }: { go: Go }) {
   const { Card, Gate, Pill } = KIT;
-  const [status, setStatus] = useState<'active' | 'archived'>('active'); const [f, setF] = useState(EMPTY_BRAND);
+  const [status, setStatus] = useState<'active' | 'archived'>('active'); const [f, setF] = useState(EMPTY_BRAND); const [open, setOpen] = useState('');
   const b = useApi<Brand[]>(`/admin/brands?status=${status}`);
   const body = { ...f, advertiserId: f.ownership === 'external' ? f.advertiserId || null : null };
   return <>
@@ -114,9 +115,10 @@ function BrandsTab({ go }: { go: Go }) {
           {b.data!.map(x => <tr key={x.id}><td>{x.name} {x.verified && <Pill tone="blue">verified</Pill>}<div className="muted small">{x.slug}</div></td>
             <td>{x.ownership}{x.advertiserId && <div className="muted small">{x.advertiserId}</div>}</td><td>{x.admins.length || 'any marketing staff'}</td>
             <td><button className="btn sm ghost" onClick={() => go(() => api(`/admin/brands/${x.id}/${x.status === 'active' ? 'archive' : 'restore'}`, { method: 'POST' }), 'Done', b.reload)}>
-              {x.status === 'active' ? 'Archive' : 'Restore'}</button></td></tr>)}
+              {x.status === 'active' ? 'Archive' : 'Restore'}</button> <button className="btn sm ghost" onClick={() => setOpen(open === x.id ? '' : x.id)}>Staff and drops</button></td></tr>)}
         </tbody></table>}</Gate>
-    </Card></>;
+    </Card>
+    {b.data?.filter(x => x.id === open).map(x => <BrandTools key={x.id + x.admins.join()} id={x.id} name={x.name} admins={x.admins} active={x.status === 'active'} reload={b.reload} />)}</>;
 }
 
 const EMPTY_PROMO = { brandId: '', channel: 'card', klass: 'official', title: '', text: '', format: 'card', modules: ['glow'], surfaces: ['home'] };

@@ -11,6 +11,16 @@ import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type 
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '-');
 const nFiles = (d: Doc) => (Array.isArray(d.files) ? d.files.length : Number(d.files) || 0);
 
+const SEALS = [['realmark', 'RealMark'], ['maker', 'Maker'], ['inner_circle', 'Inner Circle'], ['trusted_business', 'Trusted Business'], ['seva', 'Seva'], ['pro', 'Pro']];
+function TakeSeal() {
+  const { Card } = KIT; const [v, setV] = useState({ id: '', seal: 'realmark', why: '' }); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const take = async () => { setBusy(true); setMsg(''); try { await api(`/admin/trust/seals/${encodeURIComponent(v.id.trim())}/${v.seal}/revoke`, { method: 'POST', body: { reason: v.why.trim() } }); setV({ ...v, why: '' }); setMsg('Taken away. The person was told why.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Take a seal away"><div className="row"><input aria-label="Id of the person with the seal" placeholder="Person id" maxLength={40} value={v.id} onChange={e => setV({ ...v, id: e.target.value })} />
+    <select aria-label="Seal" value={v.seal} onChange={e => setV({ ...v, seal: e.target.value })}>{SEALS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+    <input aria-label="Why the seal is taken away" placeholder="Why (the person sees this)" maxLength={300} value={v.why} onChange={e => setV({ ...v, why: e.target.value })} /><button className="btn sm danger" disabled={busy || !v.id.trim() || v.why.trim().length < 10} onClick={take}>Take away</button></div>
+    {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}
+
 export function TrustDesk() {
   const { Card, Pill } = KIT;
   const [q, setQ] = useState<Check[] | null>(null); const [user, setUser] = useState(''); const [docs, setDocs] = useState<Doc[] | null>(null);
@@ -50,6 +60,7 @@ export function TrustDesk() {
         {q && !q.length ? <tr><td colSpan={5} className="muted small">Nothing waiting.</td></tr> : null}
       </tbody></table>
     </Card>
+    <TakeSeal />
     <Card title="Document centre">
       <p className="muted small">Masked values only (kind and last 4). Opening a picture needs a reason (10–300 characters) and confirming it's you; it is audited and downloads as a file. An Aadhaar picture showing the full number: use "Unmasked Aadhaar" (refused and deleted now).</p>
       <div className="row"><input aria-label="Person id" placeholder="Person id" value={user} onChange={e => setUser(e.target.value)} /><button className="btn sm" disabled={!user.trim()} onClick={() => findDocs()}>Show documents</button></div>

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Allowed } from './Allowed';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 type Live = { id: string; title: string; hostId: string; audience: string; mode: string; startedAt: number | null; at: number };
@@ -37,4 +38,16 @@ function BadLinks() {
       <div className="row"><input aria-label="Reason for the change" placeholder="Reason (needed)" maxLength={200} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm" disabled={busy || !text || why.trim().length < 3} onClick={save}>Save</button>{text ? <button className="btn sm ghost" disabled={busy} onClick={() => { setText(null); r.reload(); }}>Discard and reload</button> : null}</div></> : <p className="muted">Loading…</p>}
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
-export const SafetyTools = () => <div className="grid"><LiveRooms /><Signups /><BadLinks /></div>;
+
+function Mark({ title, note, hint, acts }: { title: string; note: string; hint: string; acts: [string, (id: string) => Promise<string>][] }) {
+  const { Card } = KIT; const [id, setId] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  return <Card title={title}><p className="note">{note}</p><div className="row"><input aria-label={hint} placeholder={hint} maxLength={40} value={id} onChange={e => { setId(e.target.value); setMsg(''); }} />
+    {acts.map(([l, fn]) => <button key={l} className="btn sm" disabled={busy || !id.trim()} onClick={async () => { setBusy(true); setMsg(''); try { setMsg(await fn(encodeURIComponent(id.trim()))); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } }}>{l}</button>)}</div>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}
+const sensitive = (kind: string, on: boolean) => async (id: string) => { await api(`/admin/labels/${kind}/${id}`, { method: 'PUT', body: { sensitive: on } }); return on ? 'Marked as sensitive' : 'No longer marked'; };
+const ai = (on: boolean) => async (id: string) => { await api(`/admin/posts/${id}/ai-label`, { method: 'POST', body: { on } }); return on ? 'Labelled. The author can’t take it off.' : 'Label taken off'; };
+const SensitivePost = () => <Mark title="Sensitive post" note="Safe search leaves it out." hint="Post id" acts={[['Mark', sensitive('post', true)], ['Take the mark off', sensitive('post', false)]]} />;
+const SensitivePerson = () => <Mark title="Sensitive profile" note="Safe search leaves the person out." hint="Person’s id" acts={[['Mark', sensitive('user', true)], ['Take the mark off', sensitive('user', false)]]} />;
+const AiLabel = () => <Mark title="Made with AI" note="Adds the label to a post whose author left it out." hint="Post id" acts={[['Add the label', ai(true)], ['Take it off', ai(false)]]} />;
+const Rescan = () => <Mark title="Check a file again" note="The file is hidden until the check is done." hint="File id" acts={[['Check again', async id => { const x = await api<{ status: string; scanner: boolean }>(`/admin/media/${id}/rescan`, { method: 'POST' }); return x.scanner ? `Result: ${x.status}` : 'No scanner is connected, so the file waits for a person.'; }]]} />;
+export const SafetyTools = () => <Allowed cards={[['moderation', LiveRooms], ['moderation', Signups], ['moderation', BadLinks], ['moderation', AiLabel], ['moderation', Rescan], ['content', SensitivePost], ['content', SensitivePerson]]} />;

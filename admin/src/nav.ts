@@ -308,7 +308,7 @@ export const HELP: Record<string, string> = {  // one page per line
   monetization: 'Criteria a creator must meet before earning on Glow. 18+ is fixed; every change needs a reason.',
   motion: 'Motion places: per-area and per-place switches and artwork slots. Master switch and speed are in Theme Studio.',
   childsafety: 'Launch gate, cases, evidence hold and authority report records. Reports are filed by staff on the authority site.',
-  safetytools: 'Stop a live room, look at new accounts, and list dangerous web addresses.',
+  safetytools: 'Stop a live room, look at new accounts, list dangerous web addresses, and label posts and people.',
   wordrules: 'Blocked links and words, the help assistant’s answers, support reasons, and limits for premieres and trails.',
   openwork: 'Money problems, disputed ad charges, gifts, balance corrections, follower reviews, questions and undelivered messages.',
   accounttools: 'Agreed documents, nominee, one-time password code, chats to keep, and the location gate.',
