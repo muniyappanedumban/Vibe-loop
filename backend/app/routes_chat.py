@@ -451,6 +451,8 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
                 body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if enc: body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
+    if c.group and not quiet:
+        from . import group_notices; group_notices.track(db, u, m)
     if c.group and "@" in (text or "") and not enc:
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}

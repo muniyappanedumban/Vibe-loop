@@ -158,6 +158,7 @@ SETTINGS = [
     _s("limits.blinkStickersMax", "glow", "Stickers per Blink", "int", 3, True, "R96: was MAX_PER_BLINK", min=0, max=10),
     _s("limits.mentionsNotifyMax", "glow", "@mentions in one post/comment that notify", "int", 10, True, "R96: was MAX_MENTIONS (extra mentions stay as text, unnotified)", min=0, max=50),
     _s("limits.postColoursPerMin", "glow", "Photos given a search colour per minute", "int", 20, True, "G16 colour search; raise it if new photos take long to appear", min=1, max=600),
+    _s("limits.groupNotifyWindowMin", "hush", "Minutes between two pushes of one unopened group", "int", 10, True, "Group message push (features.groupMessagePush)", min=1, max=1440),
     _s("limits.messageTextMax", "hush", "Chat message length (characters; at most 4000)", "int", 4000, True, "R96: admins may lower it; 4000 stays the hard ceiling", min=100, max=4000),
     _s("limits.nameMax", "global", "Display name length (at most 60)", "int", 60, True, "R96: admins may lower it under the 60 ceiling", min=10, max=60),
     _s("limits.bioMax", "glow", "Glow bio length (at most 300)", "int", 300, True, "R96", min=20, max=300),
