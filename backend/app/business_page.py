@@ -60,9 +60,8 @@ def visible(db: Session, adv: A.Advertiser | None, u: M.User) -> dict | None:
     if not adv or adv.status in CLOSED or not on(db, u): return None
     p = page(db, adv.id)
     if not p.get("live"): return None
-    owner = db.get(M.User, adv.owner_id)
-    from .routes_feed import blocked_ids
-    if not owner or owner.suspended or owner.id in blocked_ids(db, u): return None
+    from .leaving import blocked_between
+    if adv.owner_id != u.id and blocked_between(db, u.id, adv.owner_id): return None      # also when the owner is suspended or leaving
     return p
 
 def public_json(db: Session, adv: A.Advertiser, p: dict, u: M.User, verified: bool) -> dict:

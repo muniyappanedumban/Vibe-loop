@@ -424,16 +424,17 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
 @router.get("/companies/{oid}")
 def company_page(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A verified organisation's public page: name, verified legal identity, departments, open jobs. Unverified → 404."""
-    from . import models_ads as A
+    from .business_site import one
     from .routes_org import _org
     from . import business_page as BP
-    oid = BP.resolve(db, oid, u)
-    adv = db.get(A.Advertiser, oid); org = _org(db, oid) if adv else None
-    page = BP.visible(db, adv, u); ok = bool(adv) and org["verification"].get("status") == "verified"
-    if not adv or not (ok or page) or adv.status == "suspended": raise HTTPException(404, "Company not found")
-    if not ok:      # R153: no papers needed for a page; nothing nobody checked is shown as if it were
+    oid = BP.resolve(db, oid, u); adv = db.get(A.Advertiser, oid); page = BP.visible(db, adv, u)
+    try: adv = one(db, u, oid)
+    except HTTPException:
+        if not page: raise
+        # R153: no papers needed for a page; nothing nobody checked is shown as if it were
         return {"id": oid, "name": adv.business_name, "legalName": None, "verified": False, "category": adv.category, "website": None, "departments": [],
                 "registrations": {}, "openJobs": [], "page": BP.public_json(db, adv, page, u, False)}
+    org = _org(db, oid)
     legal = org.get("legal") or {}
     jobs = db.scalars(select(H.Job).where(H.Job.org_id == oid, H.Job.status == "open", H.Job.platform.in_(("glow", "both")),
                                           H.Job.deadline_at > M.now_ms()).order_by(H.Job.at.desc()).limit(50)).all()

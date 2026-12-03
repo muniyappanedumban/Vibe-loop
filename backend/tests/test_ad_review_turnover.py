@@ -15,14 +15,15 @@ def test_holds_archives_and_assignees(client, admin):
     with SessionLocal() as db:
         db.add(a := A.Advertiser(owner_id="u3", business_name="Turn", email="t@x.in", category="food", status="verified")); db.flush(); ids = {}
         for k, st, n in (("live", "on_hold", {"hold": {"prev": "active", "code": "policy"}, "assignee": db.get(M.User, "usr_riya").handle, "approvals": ["@x"]}), ("new", "on_hold", {"hold": {"prev": "pending", "code": "policy"}}),
-                         ("old", "archived", {"archived": {"prev": "completed", "code": "other"}}), ("bare", "archived", None)):
+                         ("old", "archived", {"archived": {"prev": "completed", "code": "other"}}), ("bare", "archived", None), ("theirs", "archived", None)):
             c = A.Campaign(advertiser_id=a.id, name=k, type="feed", objective="traffic", status=st, budget=1000, start_at=0, end_at=1); db.add(c); db.flush(); ids[k] = c.id
+            if k == "theirs": db.add(M.KV(ns="adarch", key=c.id, value={"was": "completed", "at": 1}))      # archived by the business itself
             if n: db.add(M.KV(ns="adreview", key=c.id, value=n))
         db.commit()
     upgrade(); upgrade()      # again changes nothing
     with SessionLocal() as db:
         st = {k: db.get(A.Campaign, i).status for k, i in ids.items()}; kv = lambda ns, k: db.get(M.KV, (ns, ids[k])).value      # noqa: E731
-        assert st == {"live": "paused", "new": "paused", "old": "completed", "bare": "cancelled"}
+        assert st == {"live": "paused", "new": "paused", "old": "completed", "bare": "cancelled", "theirs": "archived"}
         assert kv("ad_hold", "live") == {"by": "staff", "from": "approved"} and kv("ad_hold", "new")["from"] == "pending"
         assert kv("adreview", "live")["assignee"] == "usr_riya" and "approvals" not in kv("adreview", "live")
     held = {x["id"] for x in client.get("/admin/ad-review/queue?view=held", headers=admin).json()}; gone = {x["id"] for x in client.get("/admin/ad-review/queue?view=archived", headers=admin).json()}

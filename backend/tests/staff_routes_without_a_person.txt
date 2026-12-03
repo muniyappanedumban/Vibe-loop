@@ -175,7 +175,11 @@
 /admin/prices/{code}/rules/{rid}
 /admin/privacy/breaches/{iid}
 /admin/privacy/breaches/{iid}/notify-users
-/admin/promo-links/{code}
+/admin/features/center/{key}
+/admin/features/center/{key}/switch
+/admin/interests/{iid}
+/admin/interests/{iid}/merge
+/admin/promo-links/{lid}/{action}
 /admin/promos/{pid}
 /admin/promotions/{pid}
 /admin/promotions/{pid}/reach

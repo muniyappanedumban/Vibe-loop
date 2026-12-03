@@ -5,6 +5,7 @@ from app.routes_company_enquiry import prune, KEEP_MS, NS
 from tests.conftest import login
 from tests.test_hiring import verified_employer
 import pytest
+from tests.test_v5 import set_features
 pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 E = {"subject": "Bulk order", "message": "We'd like 200 units next month.", "topic": "sales"}
@@ -31,3 +32,20 @@ def test_enquiry_retention(client, admin, riya):
         assert prune(db, oid) == 0
         r = db.get(M.KV, (NS, f"{oid}:{a['id']}")); r.value = {**r.value, "at": M.now_ms() - KEEP_MS - 1}; db.commit()
     assert client.get("/org/enquiries?status=all", headers=riya).json()["items"] == []
+
+
+def test_who_may_ask_and_who_is_shown(client, admin, riya):
+    """Lost when two versions were joined: adults only, no links or phone numbers, not across a block, and nobody who is leaving or suspended."""
+    oid = verified_employer(client, admin, riya); u1, u3 = login(client, "u1@demo.vibeloop.app"), login(client, "u3@demo.vibeloop.app"); ask = lambda h, **k: client.post(f"/companies/{oid}/enquiries", headers=h, json={**E, **k}).status_code  # noqa: E731
+    assert ask(u1, message="Call me on 98765 43210 today please") == 422 and ask(u1) == 200
+    with SessionLocal() as db: p = db.get(M.User, "u3"); was = p.profile; p.profile = {**(was or {}), "teen": True}; db.commit()
+    assert ask(u3) == 403
+    with SessionLocal() as db: db.get(M.User, "u3").profile = was; db.commit()
+    assert ask(u3) == 200 and len(client.get("/org/enquiries", headers=riya).json()["items"]) == 2
+    with SessionLocal() as db: db.add(M.Edge(user_id=client.get("/me", headers=riya).json()["id"], target="u3", kind="block")); db.commit()
+    assert ask(u3) == 404 and client.get(f"/companies/{oid}", headers=u3).status_code == 404 and client.get("/companies", headers=u3).json()["total"] == 0
+    assert client.get("/companies", headers=u1).json()["total"] == 1 and len(client.get("/org/enquiries", headers=riya).json()["items"]) == 1
+    with SessionLocal() as db: db.get(M.User, "u1").suspended = True; db.commit()
+    assert client.get("/org/enquiries", headers=riya).json()["items"] == []
+    set_features(client, admin, businessPages=False); h = login(client, "u4@demo.vibeloop.app")      # staff can close it
+    assert [client.get(p, headers=h).status_code for p in ("/companies", f"/companies/{oid}")] == [404, 404] and ask(h) == 404

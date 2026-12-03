@@ -38,7 +38,7 @@ export function Campaigns() {
             <label><input type="checkbox" checked={f.includeTeens} onChange={e => setF({ ...f, includeTeens: e.target.checked })} /> Include teens</label>
           </div>
           <div className="row">
-            <button className="btn sm ghost" onClick={() => go(async () => `Would reach ${(await api<{ audience: number }>('/admin/campaigns/preview', { method: 'POST', body: seg() })).audience} people`)}>Preview audience</button>
+            <button className="btn sm ghost" onClick={() => go(async () => { const r = await api<{ audience: number; orMore?: boolean }>('/admin/campaigns/preview', { method: 'POST', body: seg() }); return `Would reach ${r.orMore ? 'at least ' : ''}${r.audience} people`; })}>Preview audience</button>
             <button className="btn sm prism" disabled={f.title.trim().length < 3 || f.body.trim().length < 3} onClick={() => go(async () => {
               await api('/admin/campaigns', { method: 'POST', body: { title: f.title, body: f.body, route: f.route.trim() || null, segment: seg(), push: f.push, sendAt: istToMs(f.sendAt) } });
               return 'Draft saved — another marketing staff member must approve it'; })}>Save draft</button>
@@ -52,9 +52,9 @@ export function Campaigns() {
               <tr key={c.id}><td><b>{c.title}</b>{c.push ? <Pill tone="amber">push</Pill> : null}<div className="small muted">{c.body}</div><div className="small muted">by {c.createdBy}{c.mine ? ' (you)' : ''}</div></td>
                 <td className="small">{[c.segment.countries.join(' '), c.segment.states.join(' '), c.segment.audience === 'creators' ? 'creators' : '', c.segment.includeTeens ? '+teens' : ''].filter(Boolean).join(' · ') || 'everyone'}</td>
                 <td><Pill tone={c.status === 'sent' ? 'green' : c.status === 'cancelled' ? 'red' : 'amber'}>{c.status}</Pill><div className="small muted">{c.sentAt ? when(c.sentAt) : c.sendAt ? `at ${when(c.sendAt)}` : ''}{c.approvedBy ? ` · ok ${c.approvedBy}` : ''}</div></td>
-                <td>{c.status === 'sent' ? `${c.targeted} · ${c.opened} opened` : '—'}</td>
+                <td>{c.status === 'sent' ? `${c.targeted} · ${c.opened} opened` : c.targeted ? `${c.targeted} so far` : '—'}</td>
                 <td>{c.status === 'draft' && !c.mine ? <button className="btn sm prism" onClick={async () => await sure(`Approve “${c.title}”? It is sent ${c.sendAt ? `at ${when(c.sendAt)}` : 'now'}${c.push ? ', also as a phone notification' : ''}. A sent message can’t be taken back.`) && go(async () => { await api(`/admin/campaigns/${c.id}/approve`, { method: 'POST' }); return 'Approved'; })}>Approve</button> : null}
-                  {['draft', 'scheduled'].includes(c.status) ? <button className="btn sm ghost" onClick={async () => await sure(`Cancel “${c.title}”? It can’t be started again.`) && go(async () => { await api(`/admin/campaigns/${c.id}/cancel`, { method: 'POST' }); return 'Cancelled'; })}>Cancel</button> : null}</td></tr>))}</tbody></table>)}
+                  {['draft', 'scheduled', 'sending'].includes(c.status) ? <button className="btn sm ghost" onClick={async () => await sure(`${c.status === 'sending' ? 'Stop sending' : 'Cancel'} “${c.title}”? It can’t be started again.`) && go(async () => { await api(`/admin/campaigns/${c.id}/cancel`, { method: 'POST' }); return 'Cancelled'; })}>{c.status === 'sending' ? 'Stop sending' : 'Cancel'}</button> : null}</td></tr>))}</tbody></table>)}
       </Card>
     </div>
   );

@@ -15,7 +15,7 @@ import re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -37,14 +37,6 @@ def _on(db: Session, u: M.User):
 
 def _live(v: dict) -> bool:
     now = M.now_ms(); return v.get("at", 0) > now - KEEP and (not v.get("validUntil") or v["validUntil"] > now)
-
-def _org_live(db: Session, oid: str):
-    from . import models_ads as A
-    from .routes_org import _org
-    adv = db.get(A.Advertiser, oid)
-    if not adv or adv.status == "suspended": return None, None
-    org = _org(db, oid)
-    return (adv, org) if org["verification"].get("status") == "verified" else (None, None)
 
 def _json(db: Session, v: dict, adv=None) -> dict:
     out = {k: v.get(k) for k in ("id", "kind", "text", "validUntil", "imageUrl", "link", "at")}
@@ -81,7 +73,7 @@ def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = De
         mf = db.get(M.MediaFile, b.imageUrl.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Use an image you uploaded")
         mark_public(db, b.imageUrl, u)
-    mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{adv.id}:%")))]
+    mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{adv.id}:", autoescape=True)))]
     if sum(1 for v in mine if v.get("at", 0) > now - DAY) >= (n := __import__("app.business_plans", fromlist=["limit"]).limit(db, adv, "business_updates", 5)): raise HTTPException(429, f"Up to {n} updates a day")
     uid = "bu_" + secrets.token_hex(5)
     v = {"id": uid, "orgId": adv.id, "by": u.id, "kind": b.kind, "text": " ".join(b.text.split()), "validUntil": b.validUntil,
@@ -94,7 +86,7 @@ def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = De
 def my_updates(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_org import my_org
     adv, _, _ = my_org(db, u)
-    rows = sorted((r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{adv.id}:%")))), key=lambda v: -v["at"])
+    rows = sorted((r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{adv.id}:", autoescape=True)))), key=lambda v: -v["at"])
     return {"items": [{**_json(db, v), "live": _live(v)} for v in rows]}
 
 @router.delete("/org/updates/{uid}")
@@ -109,33 +101,26 @@ def delete_update(uid: str, u: M.User = Depends(current_user), db: Session = Dep
 @router.get("/companies/{oid}/updates")
 def company_updates(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    adv, _ = _org_live(db, oid)
-    if not adv: raise HTTPException(404, "Company not found")
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{oid}:%"))) if _live(r.value or {})]
+    from .business_site import one
+    adv = one(db, u, oid)
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{oid}:", autoescape=True))) if _live(r.value or {})]
     return {"items": [_json(db, v, adv) for v in sorted(rows, key=lambda v: -v["at"])]}
 
 @router.get("/local/business-updates")
 def local_updates(state: str | None = None, following: bool = False, limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .routes_hiring import state_code
-    from .routes_directory import org_state
-    from .routes_feed import blocked_ids
+    from . import models_ads as A
+    from .business_site import GST, GSTIN, businesses, live
+    from .kvutil import kv_ms
     st = state_code(state) if state else (u.state or "").upper()
     from .business_page import followed, on as pages_on
     mine = followed(db, u) if following and pages_on(db, u) else None      # R153: the businesses I follow, wherever they are
     if mine is None and not st: return {"needsRegion": True, "state": None, "items": []}
-    blocked = blocked_ids(db, u); cache: dict = {}; out = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS)):
-        v = r.value or {}
-        if not _live(v): continue
-        oid = v.get("orgId")
-        if mine is not None and oid not in mine: continue
-        if oid not in cache:
-            adv, org = _org_live(db, oid)
-            cache[oid] = adv if adv and adv.owner_id not in blocked and (mine is not None or org_state(org.get("legal")) == st) else None
-        if cache[oid]: out.append(_json(db, v, cache[oid]))
-    out.sort(key=lambda x: -x["at"])
-    return {"needsRegion": False, "state": st, "items": out[:limit]}
+    if mine is None and st not in GST: return {"needsRegion": False, "state": st, "items": []}
+    which = A.Advertiser.id.in_(mine) if mine is not None else and_(func.length(GSTIN) == 15, func.substr(GSTIN, 1, 2) == GST[st])
+    rows = db.execute(businesses(u.id).add_columns(M.KV).join(M.KV, M.KV.value["orgId"].as_string() == A.Advertiser.id).where(live(M.now_ms()), which).order_by(kv_ms("at").desc()).limit(limit)).all()
+    return {"needsRegion": False, "state": st, "items": [_json(db, r.value, a) for a, _, r in rows]}
 
 @router.post("/admin/business-updates/{bid}/remove")
 def staff_remove(bid: str, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):

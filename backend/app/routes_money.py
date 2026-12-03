@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .db import get_db

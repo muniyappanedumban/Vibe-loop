@@ -433,10 +433,6 @@ def recon_loop(stop: threading.Event, every_sec: int = 600):
             from . import settlements
             if _settle_due(db): settlements.sync(db); db.commit()  # LS-7: gateway settlements, once a day
         except Exception: log.exception("gateway settlements failed"); db.rollback()
-        try:
-            from . import campaigns
-            campaigns.send_due(db)  # ADMIN-7: scheduled notification campaigns
-        except Exception: log.exception("campaign send failed"); db.rollback()
         try: scheduled_run(db)
         except Exception: log.exception("scheduled reconciliation failed"); db.rollback()
         finally: db.close()
