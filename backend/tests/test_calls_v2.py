@@ -31,6 +31,20 @@ def test_reoffer_reanswer_and_state(client, riya, admin):
         rws.send_json({"type": "call.state", "callId": "call_v2b", "state": {"reconnecting": True}}); assert recv_until(ws, "call.state")["state"] == {"reconnecting": True}
 
 
+def test_hold_follows_its_switch_and_can_always_be_let_go(client, riya, admin):
+    a1 = u(client, "u1")
+    for on in (False, True):
+        set_features(client, admin, callsV2=True, callHold=on); cid = f"call_hold{int(on)}"
+        with client.websocket_connect(f"/ws?token={tok(riya)}") as rws, client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
+            _answered(rws, ws, cid)
+            ws.send_json({"type": "call.answer", "callId": cid, "sdp": "ans"}); recv_until(rws, "call.answer")
+            rws.send_json({"type": "call.state", "callId": cid, "state": {"held": True}})
+            if on: assert recv_until(ws, "call.state")["state"] == {"held": True}
+            else: assert recv_until(rws, "error")["code"] == "disabled"
+            rws.send_json({"type": "call.state", "callId": cid, "state": {"held": False}}); assert recv_until(ws, "call.state")["state"] == {"held": False}
+            rws.send_json({"type": "call.end", "callId": cid}); recv_until(ws, "call.end")
+
+
 def test_admin_switches_calls_per_app_account_type_and_plan(client, riya, admin, monkeypatch):
     """R132 screen 54: ordinary config layers; a call that is on can always be hung up."""
     from app import config, models as M
