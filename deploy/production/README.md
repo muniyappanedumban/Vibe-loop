@@ -33,6 +33,13 @@ upgrade: `SKIP_MIGRATE=1`. From the host's checkout, as it is:
 for s in api worker; do docker tag vibeloop-prod-$s:previous vibeloop-prod-$s:latest; done
 SKIP_MIGRATE=1 docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env up -d --no-build api worker
 ```
+`:previous` is the version before the last deploy; `docker images` shows the older ones as `kept-<date>`.
+Use this at once too if a deploy stopped after the database upgrade and the old API doesn't come back (possible on the first deploy with these steps).
+Don't go back to code without the email index (before migration b7c9e1f3a5d2) while `features.piiEncrypted` is ON.
+
+**Forward again:** after the next normal deploy run `docker compose ... exec -T api python -m app.refill`. The old code didn't keep the newest message of
+each chat, the hashtag rows, and the email and phone indexes; a changed email would keep its old index.
+
 The version of 27 Nov 2026 has its own way back: `rollback/`. If an upgrade stops halfway, start it again: it goes on where it stopped.
 
 ## Depends on

@@ -48,6 +48,8 @@ jobs:
             export GIT_SHA=$(git rev-parse HEAD)
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env build
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --wait db redis
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps -e ONCE=1 backup
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env exec -T api touch /tmp/no-upgrade || true   # the old container restarts without trying the upgrade
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps api alembic upgrade head   # the old version keeps running; if this fails, nothing is replaced
             docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d
             docker image prune -f'
