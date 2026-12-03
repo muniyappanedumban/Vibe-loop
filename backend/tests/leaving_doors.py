@@ -257,7 +257,6 @@ KEPT = {
     "OPEN (owner review): routes of develop's features merged with the Mac line on 2 Dec 2026 (hiring, marketplace briefs, company enquiries, campaign archive/packages, services, competitions, R78). Not yet checked against the leaving rule; listed so it is visible, not approved": [
         "GET /briefs/mine",
         "GET /briefs/{bid}",
-        "GET /business/campaigns/archived",
         "GET /companies/{oid}",
         "GET /hiring/employer/dashboard",
         "GET /hiring/employer/jobs",
@@ -274,11 +273,6 @@ KEPT = {
         "POST /applications/{aid}/withdraw",
         "POST /applications/{aid}/{action}",
         "POST /briefs/{bid}/apply",
-        "POST /business/audiences",
-        "POST /business/campaigns/from-package",
-        "POST /business/campaigns/{cid}/archive",
-        "POST /business/campaigns/{cid}/unarchive",
-        "POST /competitions/{cid}/entries",
         "POST /hiring/applications/{aid}/status",
         "POST /hiring/applications/{aid}/withdraw",
         "POST /hiring/jobs",
@@ -288,6 +282,5 @@ KEPT = {
         "POST /org/enquiries/{eid}",
         "POST /pricing/quotes/{qid}/pay-credits",
         "PUT /hiring/jobs/{jid}",
-        "PUT /me/r78/details",
     ],
 }

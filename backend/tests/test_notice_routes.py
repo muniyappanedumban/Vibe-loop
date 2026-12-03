@@ -33,9 +33,9 @@ APP_ROUTES = {
     "LiveCamera", "LiveRoom", "LocalDealsBoard", "LocalPulse", "LoopDetail", "Loops", "LostFoundBoard", "LoveTrail", "Main", "Me", "MeSection",
     "MeetingNotes", "MeetupBoard", "Memberships", "MemeMaker", "Memory", "MemoryJar", "MemoryLane", "MentorMatch", "MentorNotes", "MicroChallenge",
     "MicroChallenges", "MoodDrop", "MoodWeather", "MoodboardPins", "Motion", "MutedAndBlocked", "MyCode", "MyData", "MyReceipt", "MyReceipts", "Nearby",
-    "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "Outbox",
+    "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "OrgEnquiries", "Outbox",
     "PackingKits", "Pacts", "PageView", "PaymentResult", "Payments", "Payout", "PayoutDetails", "Personas", "PetCorner", "PetCornerPet", "PhotoPrompt",
-    "PlaceNoteDrop", "PlanBoard", "PlaylistPins", "PollOfPlans", "PostArchive", "PostDetail", "PosterMaker", "PrivacyCheckup", "PrivacyDashboard",
+    "PlaceNoteDrop", "PlanBoard", "PlaylistPins", "PollOfPlans", "PostArchive", "PostDetail", "PosterMaker", "PrivacyCheckup", "PrivacyDashboard", "ProProfile", "ProVerify",
     "ProductView", "Profile", "Props", "PublicGroups", "Purchases", "QrJoin", "QuietReply", "ReachWindows", "ReadLaterShelf", "Recall", "RecipeBox",
     "RecipeDetail", "RecipeSwap", "RefundRequests", "RegionalHoods", "ReleaseGate", "RemindThem", "RemixRelayChain", "RemixRelays", "RemovalRequests",
     "ResearchNotes", "RideRota", "Rooms", "Saathi", "SafeArrival", "SafeSearch", "SaveStack", "Saved", "Scheduled", "ScreenProtection", "Search",
@@ -57,6 +57,8 @@ KNOWN_MISSING = {
     "OrgInvites",       # routes_org.py invitation notice
     "JobApplication",   # job_board.py push
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
+    "Meetings", "HiringNewJob",                                  # routes_pro_hub.py next steps: Pro.tsx maps them to MyMeetings and PostJob
+    "Marketplace", "HiringJob", "HiringApplication", "Meeting",   # develop features merged 3 Dec: the app has no screen of that name yet
 }
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
