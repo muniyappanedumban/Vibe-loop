@@ -47,8 +47,10 @@ def sweep(db: Session, batch: int = 500) -> int:
     return n
 
 def _on(db: Session, u: M.User, flag: str):
+    from .ai_stop import refuse
     from .realtime import feature
     if not feature(db, u, flag): raise HTTPException(404, "Not available")
+    refuse(db)      # the emergency stop
 
 class SayIn(BaseModel):
     text: str = Field(min_length=1, max_length=1500)

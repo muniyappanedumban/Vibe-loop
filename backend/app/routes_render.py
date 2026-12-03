@@ -48,6 +48,7 @@ def set_cover(pid: str, b: CoverIn, u: M.User = Depends(current_user), db: Sessi
     catalog10k.require_on(db, catalog10k.item_id(51, 2, 1), "glow")
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.media_kind != "video" or not p.media_url: raise HTTPException(404, "Video Drop not found")
+    from .ai_stop import refuse; refuse(db)
     if not render.FFMPEG: raise HTTPException(503, "Video tools aren't available on this server")
     src = render.path_of(p.media_url)
     if not src: raise HTTPException(404, "Video file is missing")

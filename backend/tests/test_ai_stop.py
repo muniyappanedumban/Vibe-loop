@@ -131,10 +131,18 @@ def test_what_was_made_stays_readable(client, riya):
     put(cutroom.NS, "j3", status="done", mediaUrl="/media/x.mp4"); stop(True)
     assert client.get("/cutroom/jobs/j3", headers=riya).json()["status"] == "done"
 
+def test_speech_and_translation_stop_too(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    for f in ("speechOutput", "speechInput", "translation", "voiceTranscripts"): monkeypatch.setitem(BASE["features"], f, True)
+    stop(True)
+    for path, b in (("/speech/say", {"text": "hello"}), ("/translate", {"text": "hello", "target": "hi"}), ("/speech/transcribe", {"url": "/media/x.m4a"})):
+        r = client.post(path, headers=riya, json=b); assert r.status_code == 503 and A.WORDS in r.text, path
+    stop(False); r = client.post("/speech/transcribe", headers=riya, json={"url": "/media/x.m4a"}); assert r.status_code == 404
+
 # ---- complete: whoever starts a program or an outside AI call has a row ----
 KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
          "media_privacy.py": "never stopped: location data", "routes_uploads.py": "never stopped: reads a file's length",
-         "magic_filters.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks",
+         "magic_filters.py": "asks", "local_ai.py": "asks", "speech.py": "asks", "routes_render.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks",
          "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
          "colour_search.py": "never stopped: the main colours of a photo, no AI",
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters"}

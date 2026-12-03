@@ -40,6 +40,7 @@ def transcribe(b: SpeechIn, u: M.User = Depends(current_user), db: Session = Dep
     from .realtime import feature
     from .render import FFMPEG, path_of, media_dir
     if not feature(db, u, "speechInput"): raise HTTPException(404, "Not available")
+    from .ai_stop import refuse; refuse(db)      # the emergency stop
     mid = b.url.split("/")[-1].split("?")[0].split(".")[0]
     m = db.get(M.MediaFile, mid) if mid.isalnum() else None
     if not m or m.owner_id != u.id or m.kind not in ("audio", "video"): raise HTTPException(404, "Voice clip not found")
@@ -84,6 +85,7 @@ def transcript(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     get_conv(db, m.conv_id, u)   # 404 unless you're in this chat
     row = db.get(M.KV, ("transcript", mid))
     if row: return row.value
+    from .ai_stop import refuse; refuse(db)      # one that is made already can still be read
     if not (FFMPEG and captions.capable()): raise HTTPException(503, "Transcripts aren't available on this server yet.")
     src = path_of(m.attachment.get("url", "")); base = os.path.join(media_dir(), f"vt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
