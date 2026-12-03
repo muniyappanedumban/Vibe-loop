@@ -116,7 +116,7 @@ export function Kudos() {
     <Header title={$t("app.screens.Addons.kudos", "Kudos")} sub={d ? `${d.left} left to give today` : 'Thank someone'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Field label={$t("app.screens.Addons.to_id", "To (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@aanya.eats" />
+        <Field label={$t("app.screens.Addons.to_id", "To (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@name" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{Object.entries(d.kinds).map(([k, l]) => <Chip key={k} label={l} active={kind === k} onPress={() => setKind(k)} />)}</View>
         <Field label={$t("app.screens.Addons.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.Addons.your_tips_saved_my_trip", "Your tips saved my trip")} />
         <Btn title={busy ? 'Sending…' : 'Send kudos'} icon="heart" disabled={busy || to.trim().length < 2 || d.left < 1} onPress={give} />

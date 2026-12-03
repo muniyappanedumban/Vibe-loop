@@ -15,7 +15,7 @@ import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, 
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI } from '../lib/vibemoji';
-import { useSocial, creator, CREATORS, TRIBES, LIVES, compact, followLabel } from '../store/useSocial';
+import { useSocial, creator, compact, followLabel } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { MoodSearch, ColourSearch } from '../components/MoodSearch';
 import { MineSearch } from '../components/MineSearch';

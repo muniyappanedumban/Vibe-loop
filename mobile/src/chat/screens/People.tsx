@@ -86,7 +86,6 @@ export function MyCode() {
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
       <CBtn title={$t("app.chat.screens.People.share_my_id_link", "Share my ID link")} icon="share" style={{ marginTop: S.lg }} onPress={() => Share.share({ message: `Find me on VibeLoop: ${link}` }).catch(() => {})} />
-      <CNotReady what="ScanMe (scan a code)" why="Camera scanning isn't connected yet — use Find by exact @ID instead." />
     </CScreen>
   );
 }

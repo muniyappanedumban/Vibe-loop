@@ -267,7 +267,7 @@ function LiveCameraScreen({ navigation, route }: any) {
             : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
               <Pressable onPress={shoot} disabled={count > 0 || cam.capturing} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.take_photo", "Take photo")} style={lc.shutter} /></>}
         </View>
-        <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>{$t("app.chat.screens.Parity.lenses_are_colour_frame_overlays_face_tr", "Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).")}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>{$t("app.chat.screens.Parity.lenses_are_colour_and_frame_overlays", "Lenses are colour and frame overlays.")}</Text>
       </View>
       {toast}
     </View>

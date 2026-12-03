@@ -27,7 +27,7 @@ export function GamesHub({ navigation }: any) {
   if (!on) return <Screen><Header title={$t("app.screens.GamesHub.games", "Games")} /><Text style={T.small}>{$t("app.screens.GamesHub.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></Screen>;
   const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => { const mine = r?.mine ?? v; tookOne(g.id, mine); setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine, open: r?.open === true && mine } : x))); setErr(null); }).catch(e => setErr(e?.message ?? 'Not changed'));
   // Only what the admin allows is listed (the server's `open` already includes the person's own switch; their switch stays visible to turn back on).
-  const list = (reg ?? []).filter(g => g.open || (g.mine === false && g.admin)).filter(g => group === 'all' || g.group === group);
+  const list = (reg ?? []).filter(g => g.built !== false).filter(g => g.open || (g.mine === false && g.admin)).filter(g => group === 'all' || g.group === group);
   return <Screen><View testID="games-hub">
     <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} /></Fx>
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
@@ -39,7 +39,7 @@ export function GamesHub({ navigation }: any) {
     {list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>
-          <Text style={T.small}>{[...regModes(g).map(m => (MODE_NAMES as Record<string, string>)[m]).filter(Boolean), ''].join(' · ')}{g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}{g.built ? '' : ' · coming soon'}</Text></View>
+          <Text style={T.small}>{[...regModes(g).map(m => (MODE_NAMES as Record<string, string>)[m]).filter(Boolean), ''].join(' · ')}{g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}</Text></View>
         <Toggle label={`Show ${g.name}`} value={g.mine !== false} onChange={v => toggle(g, v)} />
       </View>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>

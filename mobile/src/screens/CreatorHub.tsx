@@ -1,6 +1,6 @@
 import { t as $t } from '../lib/config';
 import { routeFor } from '../lib/pushOpen';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -8,13 +8,14 @@ import { Screen, IconBtn, Card, ScoreRing, Avatar, Thumb, Section, Tag, DemoTag,
 import { Icon, IconName } from '../components/Icon';
 import { Vibe } from '../components/Vibe';
 import { Fx, useMotion } from '../lib/motion';
-import { useStore, balanceOf } from '../store/useStore';
+import { useStore } from '../store/useStore';
 import { loopScore, breakdown } from '../lib/score';
 import { ago, money } from '../lib/util';
 import { DSwitch, switchModule } from '../components/ModuleSwitch';
 import { useFeature, useT, useConfig, loadConfig, langPacksOn, useShownLang } from '../lib/config';
 import { Header } from '../components/UI';
 import { call, online } from '../lib/api';
+import { scope, same } from '../lib/accountScope';
 import { glowUnread } from '../lib/counts';
 
 /** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
@@ -28,7 +29,8 @@ export default function CreatorHub({ navigation }: any) {
   const sc = hero ? loopScore(hero) : null;
   const b = hero ? breakdown(hero) : null;
   const ready = st.loops.filter(l => l.status === 'testing' && (loopScore(l) ?? 0) >= l.minScore);
-  const bal = balanceOf(st);
+  const [bal, setBal] = useState<number | null>(null);   // the server's ledger, in rupees; hidden until it answers
+  useEffect(() => { if (!online()) return; let alive = true; const who = scope(); call<any>('GET', '/me/earnings').then(r => { if (alive && same(who) && typeof r?.available === 'number') setBal(r.available / 100); }).catch(() => {}); return () => { alive = false; }; }, []);
   const hr = new Date().getHours();
   const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const quick0: { icon: IconName; label: string; route: string; colors: [string, string] }[] = [
@@ -83,7 +85,7 @@ export default function CreatorHub({ navigation }: any) {
               <ScoreRing score={sc} size={112} dark target={hero.minScore} />
             </View>
             <View style={{ marginTop: 16 }}>
-              <Bar pct={((b?.total ?? 0) / hero.members.length) * 100} color={C.lime} bg="rgba(255,255,255,0.12)" />
+              <Bar pct={((b?.total ?? 0) / Math.max(1, hero.members.length)) * 100} color={C.lime} bg="rgba(255,255,255,0.12)" />
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{b?.total ?? 0} {$t("app.screens.CreatorHub.of", "of")} {hero.members.length} {$t("app.screens.CreatorHub.members_reacted_target", "members reacted · target")} {hero.minScore}</Text>
             </View>
           </LinearGradient>
@@ -108,7 +110,7 @@ export default function CreatorHub({ navigation }: any) {
           </Pressable>))}
       </View>
 
-      <Section title={$t("app.screens.CreatorHub.on_your_plate", "On your plate")} action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
+      {ready.length || st.notices.some(n => n.kind === 'approval' && !n.read) ? <Section title={$t("app.screens.CreatorHub.on_your_plate", "On your plate")} action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
         {ready.map(l => (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => navigation.navigate('ReleaseGate', { id: l.id })}>
             <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color="#0D795C" /></View>
@@ -123,9 +125,9 @@ export default function CreatorHub({ navigation }: any) {
             <Icon name="chevron" color={C.inkSoft} />
           </Card>
         ))}
-      </Section>
+      </Section> : null}
 
-      <Section title={$t("app.screens.CreatorHub.drafts_in_the_lab", "Drafts in the Lab")} action="Loop Lab" onAction={() => navigation.navigate('Loops')}>
+      {st.loops.length ? <Section title={$t("app.screens.CreatorHub.drafts_in_the_lab", "Drafts in the Lab")} action="Loop Lab" onAction={() => navigation.navigate('Loops')}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }} style={{ marginHorizontal: -20 }}>
           <View style={{ width: 8 }} />
           {st.loops.flatMap(l => l.drafts.map(d => ({ l, d }))).slice(0, 6).map(({ l, d }) => {
@@ -141,9 +143,9 @@ export default function CreatorHub({ navigation }: any) {
           })}
           <View style={{ width: 8 }} />
         </ScrollView>
-      </Section>
+      </Section> : null}
 
-      <Section title={$t("app.screens.CreatorHub.brain_map_nudge", "Brain Map nudge")}>
+      {st.insights.length ? <Section title={$t("app.screens.CreatorHub.brain_map_nudge", "Brain Map nudge")}>
         <Card style={{ flexDirection: 'row', gap: 12 }} onPress={() => navigation.navigate('Memory')}>
           <LinearGradient colors={PRISM as any} style={s.ai}><Icon name="spark" size={20} color="#fff" /></LinearGradient>
           <View style={{ flex: 1 }}>
@@ -151,14 +153,13 @@ export default function CreatorHub({ navigation }: any) {
             <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorHub.from_your_own_loop_history", "From your own Loop history ·")} {st.insights[0]?.source}</Text>
           </View>
         </Card>
-      </Section>
+      </Section> : null}
 
-      <Section title={$t("app.screens.CreatorHub.bag_check", "Bag Check")} action="Open" onAction={() => navigation.navigate('Earnings')}>
+      {bal !== null ? <Section title={$t("app.screens.CreatorHub.bag_check", "Bag Check")} action="Open" onAction={() => navigation.navigate('Earnings')}>
         <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Text style={[T.h1, { marginTop: 2 }]}>{money(bal)}</Text></View>
-          <DemoTag />
+          <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Text style={[T.h1, { marginTop: 2 }]}>{money(bal!)}</Text></View>
         </Card>
-      </Section>
+      </Section> : null}
     </Screen>
   );
 }

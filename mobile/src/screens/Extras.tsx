@@ -33,9 +33,10 @@ import { design } from '../theme/designs';
 import { settingsTiles } from '../theme/designLook';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
-import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
+import { useSocial, creator, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { useSession, online, call } from '../lib/api';
+import { scope, same } from '../lib/accountScope';
 import { readPrivate, savePrivate } from '../lib/privateAccount';
 import { REPORT_CHIPS } from '../lib/report';
 import { privateDeps } from '../lib/privateDeps';
@@ -77,29 +78,33 @@ export function Emoji({ route }: any) {
   );
 }
 
-export function Growth() {
-  const st = useSocial(); const mine = st.posts.filter(p => p.mine); const all = st.posts;
-  const sum = (ps: typeof all, f: (p: any) => number) => ps.reduce((a, p) => a + f(p), 0);
-  const base = mine.length ? mine : all;
-  const hearts = sum(base, p => Object.values(p.reactions as Record<string, number>).reduce((a, b) => a + b, 0)); const views = sum(base, p => p.views); const shares = sum(base, p => p.shares);
-  const hours = [2, 3, 1, 1, 2, 4, 7, 9, 8, 6, 5, 6, 7, 6, 5, 6, 8, 10, 12, 14, 13, 10, 7, 4];
-  const top = [...base].sort((a, b) => b.shares - a.shares).slice(0, 3);
+type BestTimes = { drops: number; slots: { day: string; hour: number; drops: number; avgEngagement: number }[]; caveat?: string };
+export function Growth({ navigation }: any) {
+  const st = useSocial(); const mine = st.posts.filter(p => p.mine);
+  const [best, setBest] = useState<BestTimes | null>(null); const timesOn = useConfig(c => (c.cfg.features as any)?.creatorTools === true);
+  useEffect(() => { if (!timesOn || !online()) return; let on = true; const who = scope(); call<BestTimes>('GET', '/me/best-times').then(r => { if (on && same(who)) setBest(r); }).catch(() => {}); return () => { on = false; }; }, [timesOn]);
+  const sum = (f: (p: any) => number) => mine.reduce((a, p) => a + f(p), 0);
+  const reactions = sum(p => Object.values(p.reactions as Record<string, number>).reduce((a, b) => a + b, 0)); const views = sum(p => p.views); const shares = sum(p => p.shares);
+  const top = [...mine].sort((a, b) => b.shares - a.shares).slice(0, 3); const slots = best?.slots ?? [];
   return (
     <Screen>
-      <Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} sub={mine.length ? 'Your posts' : 'Sample posts — you haven’t posted yet'} />
+      <Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} sub={$t("app.screens.Extras.your_posts", "Your posts")} />
+      {!mine.length ? (
+        <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}><Icon name="chart" size={28} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Extras.nothing_to_measure_yet", "Nothing to measure yet")}</Text>
+          <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Extras.views_and_reactions_show_here_after_you_post", "Views and reactions show here after you post.")}</Text>
+          <Btn small icon="plus" title={$t("app.screens.Extras.make_a_drop", "Make a Drop")} onPress={() => navigation.navigate('NewPost')} /></Card>) : (<>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {[['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(hearts)], ['send', 'Shares', compact(shares)], ['users', 'Circle', String(st.following.length)]].map(([i, l, v]) => (
-          <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text><Text style={[T.small, { fontSize: 10, marginTop: 4 }]}>{$t("app.screens.Extras.confidence", "Confidence:")} {base.length < 5 ? 'low' : 'medium'} · updated now</Text></Card>))}
+        {([['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(reactions)], ['send', 'Shares', compact(shares)], ['users', 'Following', String(st.following.length)]] as const).map(([i, l, v]) => (
+          <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text></Card>))}
       </View>
-      <CollapsibleSection screen="Growth" id="active-hours" index={0} title={$t("app.screens.Extras.active_hours", "Active hours")}>
-        <Card><Svg width="100%" height={110} viewBox="0 0 288 110">{hours.map((h, i) => <Rect key={i} x={i * 12 + 1} y={100 - h * 6.5} width={9} height={h * 6.5} rx={4} fill={h > 11 ? C.pink : C.violet} opacity={h > 11 ? 1 : 0.55} />)}</Svg>
-          <Text style={T.small}>{$t("app.screens.Extras.your_audience_peaks_around_7_9_pm_sample", "Your audience peaks around 7–9 pm (sample distribution).")}</Text></Card>
-      </CollapsibleSection>
-      <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title={$t("app.screens.Extras.engagement_rate", "Engagement rate")}>
-        <Card><Text style={T.h1}>{views ? ((hearts + shares) / views * 100).toFixed(1) : '—'}%</Text><Bar pct={views ? (hearts + shares) / views * 100 * 4 : 0} /><Text style={[T.small, { marginTop: 6 }]}>(reactions + shares) ÷ views — real counts only, no estimated reach</Text></Card>
-      </CollapsibleSection>
-      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{top.map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
-      <NotReady feature="Audience map" why="Aggregated geography needs server analytics." />
+      {slots.length ? <CollapsibleSection screen="Growth" id="active-hours" index={0} title={$t("app.screens.Extras.when_your_drops_do_best", "When your Drops do best")}>
+        <Card>{slots.map(x => <Row key={x.day + x.hour} icon="clock" title={`${x.day} ${String(x.hour).padStart(2, '0')}:00 IST`} sub={x.drops === 1 ? '1 Drop' : `${x.drops} Drops`} />)}{best?.caveat ? <Text style={T.small}>{best.caveat}</Text> : null}</Card>
+      </CollapsibleSection> : null}
+      {views ? <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title={$t("app.screens.Extras.engagement_rate", "Engagement rate")}>
+        <Card><Text style={T.h1}>{((reactions + shares) / views * 100).toFixed(1)}%</Text><Bar pct={(reactions + shares) / views * 100} /><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.reactions_and_shares_out_of_views", "Reactions and shares out of views")}</Text></Card>
+      </CollapsibleSection> : null}
+      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{top.map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text || 'Photo or video'}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
+      </>)}
     </Screen>
   );
 }
@@ -368,7 +373,7 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Offline demo mode'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
         <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />

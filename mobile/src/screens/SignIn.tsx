@@ -167,7 +167,7 @@ export default function SignIn({ navigation, route }: any) {
           ) : (<>
             <Field label={$t("app.screens.SignIn.your_id_public_username", "Your @ID (public username)")} value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
             <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `${profileLink(handle).replace(/^https?:\/\//, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
-            <Field label={$t("app.screens.SignIn.display_name", "Display name")} value={name} onChangeText={setName} placeholder={$t("app.screens.SignIn.riya_kapoor", "Riya Kapoor")} />
+            <Field label={$t("app.screens.SignIn.display_name", "Display name")} value={name} onChangeText={setName} placeholder={$t("app.screens.SignIn.your_name", "Your name")} />
             <Field label={`Date of birth (DD-MM-YYYY) — you must be ${Math.max(18, safety?.minAge ?? 18)}+`} value={dob} onChangeText={t => setDob(maskBirth(t))} keyboardType="number-pad" placeholder="21-08-2004" />
             <Field label={$t("app.screens.SignIn.email_for_codes_recovery_never_shown", "Email (for codes & recovery — never shown)")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder={$t("app.screens.SignIn.you_example_com", "you@example.com")} />
             <PhoneField value={phone} onChange={setPhone} label={$t("app.screens.SignIn.mobile_number_verified_by_sms_never_show", "Mobile number (verified by SMS — never shown)")} />
@@ -187,7 +187,7 @@ export default function SignIn({ navigation, route }: any) {
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
             {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, authLayout(design()).seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
           </View>
-          <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@riya.makes" />
+          <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@name" />
           {dMode === 'code' ? (<>
             <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.on_a_phone_where_you_re_signed_in_securi", "On a phone where you're signed in: Security → Sign in another device. Type the 6-digit code shown there (it changes every minute).")}</Text>
             <TextInput value={dCode} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setDCode(c); }} keyboardType="number-pad" maxLength={6} accessibilityLabel={$t("app.screens.SignIn.code_from_your_other_device", "Code from your other device")} placeholder="••••••" placeholderTextColor={C.inkSoft}
@@ -252,7 +252,6 @@ export default function SignIn({ navigation, route }: any) {
             <Field label={$t("app.screens.SignIn.api_server_url", "API server URL")} value={url} onChangeText={setUrl} autoCapitalize="none" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title={$t("app.screens.SignIn.test_connection", "Test connection")} onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#0D795C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
           </Card>) : null}
-      {!adding && useConfig.getState().cfg.features.demoMode !== false ? <Btn kind="ghost" title={$t("app.screens.SignIn.peek_offline_with_demo_data", "Peek offline with demo data")} icon="eye" style={{ marginTop: 20 }} onPress={() => { sess.setMode('demo'); sess.setModule('social'); useStore.getState().finishOnboarding('', ''); navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); }} /> : null}
         <MadeBy style={{ marginTop: 8 }} />
       </Screen>
       {toast}

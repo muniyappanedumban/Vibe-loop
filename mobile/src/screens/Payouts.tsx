@@ -161,8 +161,7 @@ export function Payout({ navigation }: any) {
             const who = useSession.getState().activeId; const may = await mayCashOut(thisPhone, st.settings.biometric !== false); if (!may.ok) return show(may.say!, 'err');
             if (useSession.getState().activeId !== who) return show('The account was changed. Nothing was sent.', 'err');
             if (online()) { try { await payoutOnline(n); show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } catch (e: any) { show(e.message, 'err'); } return; }
-            const tok = st.issueToken('payout', `payout:${n}`); const r = st.requestPayout(n, tok.id);
-            if (r.ok) { show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } else show(r.reason!, 'err');
+            show('You’re signed out. Sign in to cash out.', 'err');
           }} />
         </View>
         <NotReady feature="Bank transfer" why="The payment rail isn't connected, so approved payouts won't move money yet." featureKey="payouts" />
