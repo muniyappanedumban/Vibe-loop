@@ -28,6 +28,7 @@ import { online, useSession, call } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
 import { useSocial } from '../store/useSocial';
 import { switchModule, ROUTE_ALIAS } from '../components/ModuleSwitch';
+import { canOpen } from '../lib/pushOpen';
 import { unreadNotices, visibleNotices } from '../lib/counts';
 import { useVaultForCounts } from '../chat/vault';
 
@@ -58,6 +59,7 @@ export function Notifications({ navigation }: any) {
   // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
   const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
+  const names: string[] = navigation.getState?.()?.routeNames ?? []; const opens = (n: any) => (n.route ? canOpen(n.route, names) && !REMOVED.has(n.route) : n.module === 'chat');
   const gone = (id: string) => { useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
   const remove = (id: string) => { if (!online()) return gone(id); call('DELETE', `/notices/${id}`).then(() => gone(id)).catch(e => (e?.status === 404 ? gone(id) : show(`Not removed. ${e.message}`, 'err'))); };
   const clearRead = () => { const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read pings'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
@@ -76,7 +78,7 @@ export function Notifications({ navigation }: any) {
           <Card style={{ padding: 6, paddingHorizontal: 12, borderColor: g.some(n => !n.read) ? C.violet : C.line }}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={(KIND[g[0].kind] ?? KIND.system).tint} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
         </Pressable></Fx>
       ) : g.map(n => (
-        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
+        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (!opens(n)) return; const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
           <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{n.kind === 'follow' && (n.params as any)?.id && !soc.following.includes((n.params as any).id) && !soc.requested.includes((n.params as any).id) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
         </Card></Fx>
       )))}
