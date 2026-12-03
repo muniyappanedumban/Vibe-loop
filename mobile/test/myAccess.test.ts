@@ -48,4 +48,5 @@ test('campaign cost words: GST inside the price, and what an app campaign is bil
   const b: any = { type: 'cpi', days: 1, lines: [], taxPct: 18, tax: 27000, totalMax: 177000, paymentNeeded: 0, refundTerms: null, taxIncluded: true };
   assert.equal(isBill(b), true); assert.equal(taxWords(b), 'Includes ₹270 GST (18%)'); assert.equal(taxWords({ ...b, tax: 0 }), ''); assert.match(countWords({ clicks: 9, downloads: 4, verifiedInstalls: 2, billedOn: 'verifiedInstalls' }), /2 verified installs\. You pay for verified installs\.$/);
   assert.equal(countWords({ clicks: null, downloads: 0, verifiedInstalls: 60, billedOn: 'verifiedInstalls' }), 'So far: clicks hidden, 0 downloads, 60 verified installs. You pay for verified installs.');
+  assert.equal(countWords({ clicks: null, downloads: null, verifiedInstalls: null, billedOn: null }), '');
 });

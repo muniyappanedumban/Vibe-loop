@@ -11,4 +11,4 @@ export const taxWords = (b: Bill) => (b.tax > 0 ? (b.taxIncluded ? `Includes ${r
 const COUNTED = { clicks: 'clicks', downloads: 'downloads', verifiedInstalls: 'verified installs' } as const;
 /** null: hidden, because too few people were reached. Never 0. */
 const some = (n: number | null | undefined, what: string) => (typeof n === 'number' ? `${n} ${what}` : `${what} hidden`);
-export const countWords = (c: NonNullable<Bill['counts']>) => `So far: ${some(c.clicks, 'clicks')}, ${some(c.downloads, 'downloads')}, ${some(c.verifiedInstalls, 'verified installs')}.${c.billedOn ? ` You pay for ${COUNTED[c.billedOn]}.` : ''}`;
+export const countWords = (c: NonNullable<Bill['counts']>) => ([c.clicks, c.downloads, c.verifiedInstalls].every(x => x == null) ? '' : `So far: ${some(c.clicks, 'clicks')}, ${some(c.downloads, 'downloads')}, ${some(c.verifiedInstalls, 'verified installs')}.`) + (c.billedOn ? ` You pay for ${COUNTED[c.billedOn]}.` : '');
