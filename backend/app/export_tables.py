@@ -16,6 +16,8 @@ OWN = {t: cols.split() for t, cols in {
     "loop_post_comments": "id post_id user_id text at",
     "loop_session_people": "session_id user_id status swap note rating feedback attended at",
     "loop_session_items": "id session_id user_id done at",
+    "loop_quizzes": "id session_id host_id q options correct status at",
+    "loop_quiz_answers": "quiz_id user_id choice at",
     "loop_battle_votes": "battle_id user_id choice at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "b10_countdowns": "id owner_id title event_at reminded at",

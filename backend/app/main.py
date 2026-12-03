@@ -1182,6 +1182,7 @@ from . import models_hiring  # noqa: E402,F401  hiring tables
 from . import routes_hiring; app.include_router(routes_hiring.router)  # HGV2-19/20 hiring: jobs, applications, pipeline, reports
 from . import routes_meetings; app.include_router(routes_meetings.router)  # HGV2-21 official meetings + interviews
 from . import loop_sessions; app.include_router(loop_sessions.router)  # R155 shared sessions (OFF)
+from . import loop_quiz; app.include_router(loop_quiz.router)  # R155 LearnLive quizzes (OFF)
 from . import loop_posts; app.include_router(loop_posts.router)  # R155 shared posts (OFF)
 from . import loop_help, loop_queue; app.include_router(loop_help.router); app.include_router(loop_queue.router)  # R155 SafeCircle, QueueLive (OFF)
 from . import loop_chat; app.include_router(loop_chat.router)  # R155 tasks, approvals and expense reminders in a chat (OFF)

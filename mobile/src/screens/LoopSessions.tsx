@@ -14,7 +14,7 @@ type Side = 'hush' | 'glow'; type How = 'video' | 'audio' | 'in_person';
 type U = { id: string; name: string; handle: string };
 type Status = 'review' | 'open' | 'live' | 'done' | 'cancelled';
 type Session = { id: string; module: string; side: Side; title: string; about: string; kind: string | null; how: How; area: string; place?: string; startsAt: number; minutes: number; seats: number; taken: number; status: Status;
-  blockedComing?: boolean; products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; mySwap?: boolean; swapOpen?: boolean; swaps?: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
+  blockedComing?: boolean; products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; mySwap?: boolean; swapOpen?: boolean; swaps?: boolean; quizzes?: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
 type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; maxPeople: number; adult: boolean; reviewed: boolean; mayPublish: boolean; orgOnly: boolean; tasks: boolean; kinds: Record<string, string>; hasKinds: boolean };
 
 const K = 'app.screens.LoopSessions.';
@@ -116,6 +116,39 @@ function SellerOrders({ product }: { product: { id: string; title: string } }) {
     {more ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy2} onPress={next} /> : null}{toast}{toast2}</View>;
 }
 
+type Question = { id: string; q: string; options: string[]; status: 'draft' | 'open' | 'closed'; my: number | null; answered: number; correct: number | null; counts: number[] | null };
+type Quiz = { items: Question[]; score?: { right: number; of: number }; scores?: { userId: string; right: number; of: number }[] };
+/** LearnLive: the host asks, everyone inside answers once. Server: loop_quiz.py. Loads again whenever the session does. */
+function QuizCard({ s }: { s: Session }) {
+  const url = `/loop-sessions/${encodeURIComponent(s.id)}/quiz`; const [d, setD] = useState<Quiz | null>(null); const [err, setErr] = useState(''); const [q, setQ] = useState(''); const [opts, setOpts] = useState(['', '', '', '']); const [right, setRight] = useState(0);
+  const load = useCallback(() => { setErr(''); call<Quiz>('GET', url).then(setD).catch(e => setErr(e.message)); }, [url]);
+  useEffect(load, [load, s]); const { toast, busy, run } = useRun(load);
+  const filled = opts.filter(o => o.trim()); const live = s.status === 'live'; const name = (id: string) => s.people?.find(p => p.user.id === id)?.user.handle;
+  const add = () => run(async () => { await call('POST', url, { q: q.trim(), options: filled.map(o => o.trim()), correct: filled.indexOf(opts[right]) }); setQ(''); setOpts(['', '', '', '']); setRight(0); });
+  if (d && !d.items.length && !s.isHost) return null;
+  return <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'quiz', 'Quiz')}</Text>
+    {err ? <><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></> : !d ? <ActivityIndicator color={C.violet} /> : <>
+      {!s.isHost ? <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'quiz_seen', 'The host sees your result.')}</Text> : null}
+      {d.items.map(i => <View key={i.id} style={{ marginBottom: S.md }}>
+        <Text style={[T.body, { marginBottom: 6 }]}>{i.q}</Text>
+        {i.options.map((o, n) => i.status === 'open' && !s.isHost && i.my === null
+          ? <Btn key={n} small kind="ghost" title={o} disabled={busy} onPress={() => run(() => call('POST', `${url}/${i.id}/answer`, { choice: n }))} style={{ marginBottom: 6 }} />
+          : <Text key={n} style={[T.body, { marginBottom: 4 }]}>{[o, i.counts && i.status !== 'draft' ? String(i.counts[n]) : '', i.correct === n ? $t(K + 'quiz_right', 'Right answer') : '', i.my === n ? $t(K + 'quiz_mine', 'Your answer') : ''].filter(Boolean).join(' · ')}</Text>)}
+        <Text style={T.small}>{i.status === 'draft' ? $t(K + 'quiz_draft', 'Not asked yet') : `${$t(K + 'quiz_answered', 'Answered')}: ${i.answered}`}</Text>
+        {s.isHost ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+          {live && i.status === 'draft' ? <Btn small title={$t(K + 'quiz_ask', 'Ask now')} disabled={busy} onPress={() => run(() => call('POST', `${url}/${i.id}`, { action: 'ask' }))} /> : null}
+          {live && i.status === 'open' ? <Btn small title={$t(K + 'quiz_close', 'Show the answer')} disabled={busy} onPress={() => run(() => call('POST', `${url}/${i.id}`, { action: 'close' }))} /> : null}
+          <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => run(() => call('DELETE', `${url}/${i.id}`))} /></View> : null}</View>)}
+      {d.score ? <Text style={T.body}>{$t(K + 'quiz_score', 'Your score')}: {d.score.right}/{d.score.of}</Text> : null}
+      {d.scores?.map(x => <Text key={x.userId} style={T.body}>{name(x.userId)}: {x.right}/{x.of}</Text>)}
+      {s.isHost && (live || s.status === 'open') ? <View style={{ marginTop: S.md }}>
+        <Field label={$t(K + 'quiz_new', 'New question')} value={q} onChangeText={setQ} maxLength={200} />
+        {opts.map((o, n) => <Field key={n} label={`${$t(K + 'quiz_option', 'Answer')} ${n + 1}${n > 1 ? ` ${$t(K + 'quiz_opt', '(optional)')}` : ''}`} value={o} onChangeText={v => setOpts(opts.map((x, j) => j === n ? v : x))} maxLength={80} />)}
+        <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'quiz_right', 'Right answer')}</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{opts.map((o, n) => o.trim() ? <Chip key={n} label={String(n + 1)} active={right === n} onPress={() => setRight(n)} /> : null)}</View>
+        <Btn small title={$t(K + 'quiz_add', 'Add question')} disabled={busy || q.trim().length < 3 || filled.length < 2 || !opts[right].trim()} onPress={add} /></View> : null}</>}{toast}</Card>;
+}
+
 export function LoopSession({ navigation, route }: any) {
   const id: string = String(route?.params?.id ?? ''); const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [stars, setStars] = useState(0); const [text, setText] = useState(''); const [task, setTask] = useState(''); const [who, setWho] = useState<string | null>(null); const [news, setNews] = useState(''); const [orders, setOrders] = useState<string | null>(null);
   const load = useCallback(() => { setErr(''); call<Session>('GET', `/loop-sessions/${encodeURIComponent(id)}`).then(setS).catch(e => { setS(null); setErr(e.message); }); }, [id]);
@@ -169,6 +202,7 @@ export function LoopSession({ navigation, route }: any) {
       sub={[`₹${(p.price / 100).toLocaleString('en-IN')}`, p.stock == null ? '' : p.stock > 0 ? `${$t(K + 'stock', 'In stock')}: ${p.stock}` : $t(K + 'sold_out', 'Sold out')].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('ProductView', { id: p.id })} />)}
       {s.isHost ? <><Text style={[T.small, { marginVertical: 8 }]}>{$t(K + 'orders', 'Orders')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{s.products.map(p => <Chip key={p.id} label={p.title} active={orders === p.id} onPress={() => setOrders(orders === p.id ? null : p.id)} />)}</View>
         {s.products.filter(p => p.id === orders).map(p => <SellerOrders key={p.id} product={p} />)}</> : null}</Card> : null}
+    {s.quizzes && (s.isHost || s.my === 'accepted') ? <QuizCard s={s} /> : null}
     {s.items && (s.items.length || s.isHost) ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'tasks', 'Tasks and materials')}</Text>
       {s.items.map(i => { const p = joined.find(x => x.user.id === i.who); return <Row key={i.id} icon={i.done ? 'check' : 'bulb'} title={i.text} sub={i.mine ? $t(K + 'yours', 'For you') : p ? `${p.user.handle}` : undefined}
         right={<View style={{ flexDirection: 'row', gap: 6 }}>{i.mine || s.isHost ? <Chip label={i.done ? $t(K + 'task_done', 'Done') : $t(K + 'task_do', 'Mark done')} active={i.done} onPress={() => run(() => post(`items/${i.id}`, { done: !i.done }))} /> : null}

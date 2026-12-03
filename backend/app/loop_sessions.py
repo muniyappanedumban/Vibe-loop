@@ -132,6 +132,7 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
     out = {"id": s.id, "module": s.module, "side": s.side, "title": s.title, "about": s.about, "kind": KINDS.get(s.module, {}).get(s.kind), "how": s.how, "area": s.area, "startsAt": s.starts_at,
            "minutes": s.minutes, "seats": s.seats, "taken": taken, "status": s.status, "isHost": host, "my": mine.status if mine else None,
            "mySwap": bool(mine and mine.swap), "swapOpen": any(p.swap and p.status == "accepted" for p in ps),      # that a place can be taken over, never whose
+           "quizzes": full and s.module == "learnLive" and fn(db, me, s.module, s.side, "quizzes"),
            "swaps": full and s.module == "shiftConnect" and fn(db, me, s.module, s.side, "swaps"),
            "myRating": mine.rating if mine else None, "host": user_json(db.get(M.User, s.host_id))}
     if inside:

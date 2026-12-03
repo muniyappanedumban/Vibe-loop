@@ -1,4 +1,4 @@
-"""R155: shared sessions and posts of the Hush & Glow modules (all OFF). Eleven new tables; nothing that exists changes.
+"""R155: shared sessions and posts of the Hush & Glow modules (all OFF). Thirteen new tables; nothing that exists changes.
 
 Revision ID: f0a2b4c6d8e1
 Revises: c7d9e1f3a5b8 (ID from vibeloop1. Goes after e9f1a3b5c7d0 once that one is in the base)
@@ -34,6 +34,14 @@ def upgrade() -> None:
         sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='SET NULL'), nullable=True), sa.Column('text', s(300), nullable=False),
         sa.Column('done', sa.Boolean(), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
     op.create_index('ix_loop_session_items_session_id', 'loop_session_items', ['session_id']); op.create_index('ix_loop_session_items_user_id', 'loop_session_items', ['user_id'])
+    op.create_table('loop_quizzes',
+        sa.Column('id', s(40), primary_key=True), sa.Column('session_id', s(40), sa.ForeignKey('loop_sessions.id', ondelete='CASCADE'), nullable=False), sa.Column('host_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), nullable=False),
+        sa.Column('q', s(200), nullable=False), sa.Column('options', sa.JSON(), nullable=False), sa.Column('correct', sa.Integer(), nullable=False), sa.Column('status', s(8), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
+    op.create_index('ix_loop_quizzes_session_id', 'loop_quizzes', ['session_id']); op.create_index('ix_loop_quizzes_host_id', 'loop_quizzes', ['host_id'])
+    op.create_table('loop_quiz_answers',
+        sa.Column('quiz_id', s(40), sa.ForeignKey('loop_quizzes.id', ondelete='CASCADE'), primary_key=True), sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True),
+        sa.Column('choice', sa.Integer(), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
+    op.create_index('ix_loop_quiz_answers_user_id', 'loop_quiz_answers', ['user_id'])
     op.create_table('loop_posts',
         sa.Column('id', s(40), primary_key=True), sa.Column('module', s(20), nullable=False), sa.Column('side', s(5), nullable=False), sa.Column('type', s(8), nullable=False), sa.Column('kind', s(20), nullable=False),
         sa.Column('owner_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), nullable=False), sa.Column('title', s(80), nullable=False), sa.Column('about', s(600), nullable=False),
@@ -79,4 +87,5 @@ def downgrade() -> None:
     op.drop_table('loop_tickets'); op.drop_table('loop_queues'); op.drop_table('loop_help_answers')
     op.drop_table('loop_record_people'); op.drop_table('loop_records')
     op.drop_table('loop_post_comments'); op.drop_table('loop_post_replies'); op.drop_table('loop_posts')
+    op.drop_table('loop_quiz_answers'); op.drop_table('loop_quizzes')
     op.drop_table('loop_session_items'); op.drop_table('loop_session_people'); op.drop_table('loop_sessions')
