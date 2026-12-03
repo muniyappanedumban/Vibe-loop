@@ -1,4 +1,4 @@
-"""₹49 company review: needed when the fee switch is on; refunded only when no review happens (withdrawn, expired past
+"""(/business/ routes via test_org.) ₹49 company review: needed when the fee switch is on; refunded only when no review happens (withdrawn, expired past
 the SLA, staff unable); never on verified/rejected; one payment = one review."""
 from app import models as M
 from app.db import SessionLocal
@@ -7,6 +7,9 @@ from app.routes_org import expire_unreviewed, FEE_CODE, REVIEW_SLA_DAYS
 from tests.test_org import biz, LEGAL, me
 from tests.test_v4 import upload, PNG
 from tests.test_trust_safety import cfg
+
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")      # a business account is for known adults
 
 def paid_order(client, h) -> str:
     with SessionLocal() as db:
