@@ -6,11 +6,15 @@ hold(ns, key)   a worker meets the stop: the job stays queued and is marked; res
 own_off(u)      the person's switch: captions made by the server, and Saathi. Trimming, joining and effects are not AI and go on.
 A job that already runs is not broken off. The safety check of uploads, reading a file's length and removing its location data are never stopped."""
 import logging
-from fastapi import HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, StrictBool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
+from .db import get_db
+from .security import audit, current_user
 
+router = APIRouter()
 log = logging.getLogger("vibeloop.aistop")
 KEY = "ai_generation"
 WORDS = "Video and AI tools are paused for now. Please try again later"
@@ -33,6 +37,16 @@ def now_stopped() -> bool:
     finally: db.close()
 
 def own_off(u: M.User) -> bool: return (u.settings or {}).get("aiEnabled") is False
+
+class OwnIn(BaseModel): on: StrictBool
+@router.get("/me/ai")
+def get_own(u: M.User = Depends(current_user)): return {"on": not own_off(u)}
+
+@router.put("/me/ai")
+def put_own(b: OwnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The only way to switch it on again. Off also through PUT /settings (older apps)."""
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    u.settings = {**(u.settings or {}), "aiEnabled": b.on}; audit(db, u.handle, "settings.ai", "on" if b.on else "off"); db.commit(); return {"on": b.on}
 
 def refuse_own(u: M.User):
     if own_off(u): raise HTTPException(403, OWN)

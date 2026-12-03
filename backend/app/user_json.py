@@ -91,7 +91,7 @@ SETTINGS = {
                "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
               closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody"}),
     "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ}),
-    "push": D({**{n: B for n in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 1000)}), "pushPausedUntil": N, "digest": ANY, "postDefaults": D({"likesOff": B, "commentsOff": B}), "privateChats": ANY, "gamesOff": L(S), "discovery": D({"useLocation": B, "state": S}),   # CAT10K M028: hashes, audit, unlock (private_chats)
+    "push": D({**{n: B for n in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 1000)}), "pushPausedUntil": N, "aiEnabled": B, "digest": ANY, "postDefaults": D({"likesOff": B, "commentsOff": B}), "privateChats": ANY, "gamesOff": L(S), "discovery": D({"useLocation": B, "state": S}),   # CAT10K M028: hashes, audit, unlock (private_chats)
  "chatLists": L(D({"id": S, "name": S})), "starLabels": D(every=S), "activity": D(every=B),   # activity: kind -> on/off
     "privacyRules": D({k: HIDE for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")},
                       closed={k: HideAll for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")}),
@@ -120,14 +120,14 @@ SOCIAL = {
     "screenProtect": D({"glow": B}),   # R44 item 3 (screen_protect)
     "savedSearches": D({"glow": L(D({"q": S, "at": N})), "hush": L(D({"q": S, "at": N}))}),  # ONE LIST 923 (routes_saved_search)
 }
-SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOCIAL)}
+SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False, "aiEnabled": False}), "social": D(SOCIAL)}
 
 # The registry: every key server code reads or writes is in exactly one of these. Anything else a client sends is stored and echoed, and
 # no server code may use it (tests/test_user_json.py reads the source and fails otherwise).
 # SERVER: kept by the server. Clients can neither write nor see them ("totp…" and "_…" names are always server-only).
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent"}, "social": set()}
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery", "passport"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery", "passport", "aiEnabled"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 
@@ -160,7 +160,8 @@ class Clean(TypeDecorator):
 def accept(kind: str, d: dict) -> dict:
     """What a free-form write may store. Raises 422 for a wrong type."""
     from fastapi import HTTPException
-    d = {k: v for k, v in d.items() if k not in OWN_ROUTE[kind]}
+    # aiEnabled: an old app's echo must not switch AI on again, but a "no" counts from wherever it comes.
+    d = {k: v for k, v in d.items() if k not in OWN_ROUTE[kind] or (kind == "settings" and k == "aiEnabled" and v is False)}
     # Early app builds keep quiet hours as a plain yes/no in their local store; the server keeps {on, from, to}, changed in Hush settings.
     if kind == "settings" and isinstance(d.get("quietHours"), bool): d.pop("quietHours")
     if bad := problem(kind, d): raise HTTPException(422, f"{bad}: wrong type")

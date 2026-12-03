@@ -147,3 +147,21 @@ def test_every_file_that_runs_a_program_is_known():
 def test_nobody_calls_an_ai_provider_unasked():
     app = pathlib.Path(A.__file__).parent
     assert {p.name for p in app.rglob("*.py") if any(h in p.read_text() for h in ("api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com"))} == {"routes_integrations.py"}
+
+
+def test_only_its_own_route_switches_ai_on_again(client, riya):
+    """An app that echoes the whole settings object can say no, never yes."""
+    get = lambda: client.get("/me/ai", headers=riya).json()["on"]
+    assert get() is True
+    for yes in (True, None, "true", 1):
+        assert client.put("/settings", headers=riya, json={"aiEnabled": False, "currency": "INR"}).status_code == 200 and get() is False
+        assert client.put("/settings", headers=riya, json={"aiEnabled": yes, "currency": "INR"}).status_code == 200 and get() is False, yes
+    assert client.put("/me/ai", headers=riya, json={"on": True}).json() == {"on": True} and get() is True
+    assert client.put("/me/ai", headers=riya, json={"on": False}).json() == {"on": False} and get() is False
+    for bad in ({}, {"on": None}, {"on": "true"}, {"on": 1}): assert client.put("/me/ai", headers=riya, json=bad).status_code == 422 and get() is False, bad
+    assert client.get("/me/ai").status_code == 401 and client.put("/me/ai", json={"on": True}).status_code == 401
+
+def test_unit_an_echo_says_no_but_never_yes():
+    from app.user_json import accept
+    assert accept("settings", {"aiEnabled": False, "currency": "INR"}) == {"aiEnabled": False, "currency": "INR"}
+    for v in (True, None, "false", 0, 1, [], {}): assert accept("settings", {"aiEnabled": v, "currency": "INR"}) == {"currency": "INR"}, v
