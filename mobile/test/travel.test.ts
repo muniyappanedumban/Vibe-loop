@@ -29,3 +29,11 @@ test('360 never opens a picture its author changed: what they hid stays hidden',
   // every place that offers it asks first
   for (const f of ['screens/PostMedia.tsx', 'screens/Social.tsx', 'components/VideoClip.tsx', 'components/MediaViewer.tsx', 'chat/media.tsx']) for (const l of fs.readFileSync('src/' + f, 'utf8').split('\n')) if (l.includes('<Look360')) assert.match(l, /untouched\(/, f);
 });
+
+test('trips: a route only between places, costs add up, days follow the first one', () => {
+  const at = (lat: number) => ({ place: { lat, lng: 76 } });
+  assert.equal(T.routeLink([at(1), {}]), null); assert.equal(T.routeLink([at(1), {}, at(2)]), 'https://www.google.com/maps/dir/?api=1&origin=1,76&destination=2,76');
+  assert.match(T.routeLink([at(1), at(2), at(3)]), /waypoints=2%2C76$/);
+  assert.equal(T.tripCost([{ items: [{ cost: 200 }, {}] }, { items: [{ cost: 50 }] }]), 250);
+  assert.match(T.tripDay('2027-01-30', 2), /1 Feb/); assert.equal(T.tripDay(null, 0), '');
+});

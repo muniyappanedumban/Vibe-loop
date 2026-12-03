@@ -82,6 +82,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'LoveTrail', folder: '15c-love-trail' },
   { name: 'TravelList', folder: '15f-travel-list' },
   { name: 'TravelSettings', folder: '15g-travel-settings' },
+  { name: 'Trips', folder: '15h-trips' },
   { name: 'SaveStack', folder: '15d-save-stack' },
   { name: 'MoodDrop', folder: '15e-mood-drop' },
   { name: 'CashFlow', folder: '45-cash-flow' },

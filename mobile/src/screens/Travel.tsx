@@ -27,7 +27,7 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
 }
 
 export function TravelPlace({ navigation, route }: any) {
-  const q = route?.params ?? {}; const side: Side = q.post ? 'glow' : 'hush';
+  const q = route?.params ?? {}; const side: Side = q.post ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow');
   const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast();
   const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? 'Could not load this place')); };
   useEffect(load, [q.post, q.name]);
@@ -40,6 +40,7 @@ export function TravelPlace({ navigation, route }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         {here ? <Chip icon="compass" label={$t("app.screens.Travel.open_map", "Open map")} onPress={() => Linking.openURL(mapLink(here.lat, here.lng))} /> : null}
         {v.street && here ? <Chip icon="eye" label={$t("app.screens.Travel.street_view", "Street view")} onPress={() => Linking.openURL(streetLink(here.lat, here.lng))} /> : null}
+        {trips && q.post && pl?.id ? <Chip icon="calendar" label={$t("app.screens.Travel.add_to_a_trip", "Add to a trip")} onPress={() => navigation.navigate('Trips', { add: { id: pl.id, name: pl.name } })} /> : null}
         {v.canSave ? <Chip icon="bookmark" label={saved ? 'On your travel list' : 'Add to travel list'} active={saved} onPress={() => (saved ? navigation.navigate('TravelList', { side }) : save())} /> : null}
       </View>
       {v.about ? <Card><Text style={{ color: C.ink, lineHeight: 21 }}>{v.about.text}</Text>{v.about.url ? <TextLink on={() => openLinkSafely(v.about!.url)} style={{ color: C.violet, fontWeight: '700', marginTop: S.sm }}>{$t("app.screens.Travel.read_more", "Read more")}</TextLink> : null}</Card> : null}
