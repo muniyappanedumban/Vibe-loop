@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { grievanceView, SUPPORT_EMAIL } from '../src/grievanceModel.ts';
 
-test('R125 J10: never blank: no answer, unpublished or no contacts all say "coming soon" with the support email', () => {
+test('R125 J10: never blank: no answer, unpublished or no contacts all say how to complain, with the support email', () => {
   for (const d of [null, undefined, { configured: false, contacts: [] }, { configured: true, contacts: [{ type: 'email', value: '  ' }] }]) {
     const g = grievanceView(d as never);
-    assert.equal(g.pending, true); assert.match(g.body, /Grievance Officer details coming soon/); assert.deepEqual(g.contacts.map(c => c.href), [`mailto:${SUPPORT_EMAIL}`]);
+    assert.equal(g.pending, true); assert.match(g.body, /complaint.*Help & support or by email/); assert.doesNotMatch(g.title + g.body, /soon/); assert.deepEqual(g.contacts.map(c => c.href), [`mailto:${SUPPORT_EMAIL}`]);
   }
 });
 test('R125 J10: published officer shows name, contacts and the committed times', () => {
