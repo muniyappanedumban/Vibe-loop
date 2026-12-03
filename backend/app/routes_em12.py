@@ -11,7 +11,7 @@ from . import models as M
 from .db import get_db
 from .ratelimit import enforce
 from .security import current_user
-from .v2common import handle_problem, bare_handle
+from .v2common import TAKEN, handle_problem, bare_handle
 
 router = APIRouter()
 
@@ -20,6 +20,7 @@ router = APIRouter()
 def check_handle(req: Request, h: str = Query(min_length=1, max_length=40), db: Session = Depends(get_db)):
     enforce("handle_check", req.client.host if req.client else "")
     p = handle_problem(db, h)
+    if p and p[1] == TAKEN and "handle" in __import__("app.signup_proof", fromlist=["begun_again"]).begun_again(db, req, h): p = None      # their own sign-up, left halfway
     return {"handle": "@" + bare_handle(h), "available": p is None, "reason": p[1] if p else None}
 
 

@@ -10,7 +10,7 @@ from .db import get_db
 from . import models as M
 from .security import make_access, current_user, current_sid, require, audit
 from .ratelimit import enforce, write_limit
-from .v2common import (bare_handle, stored_handle, handle_problem, find_by_handle, mask_email, mask_ip, prof, user_json, are_friends,
+from .v2common import (TAKEN, bare_handle, stored_handle, handle_problem, find_by_handle, mask_email, mask_ip, prof, user_json, are_friends,
                        blocked_between, can_message, chat_notice, mood_drop, EMAIL_RE, MAX_ACCOUNTS_PER_EMAIL, DAY, HANDLE_RE)
 
 import logging
@@ -90,20 +90,22 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     if not ua_setting(db, "access.signupOpen"): raise HTTPException(403, "Sign-ups are closed right now")
     email = b.email.strip().lower()
     if not EMAIL_RE.match(email): raise HTTPException(400, "Enter a valid email")
-    if err := handle_problem(db, b.handle): raise HTTPException(*err)
+    from . import signup_proof as SP
+    err = handle_problem(db, b.handle)
+    if err and not (err[1] == TAKEN and "handle" in SP.begun_again(db, req, b.handle)): raise HTTPException(*err)
     phone = None
     if b.phone:
         from .auth_otp import normalize_phone, free_phone_from_pending
         phone = normalize_phone(b.phone)
         if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
-        if not free_phone_from_pending(db, phone, take=False): raise HTTPException(409, "This number is already used by another account")      # taken below, after the rate limit
-    from . import signup_proof as SP
+        if not free_phone_from_pending(db, phone, take=False) and "phone" not in SP.begun_again(db, req, b.handle, phone): raise HTTPException(409, "This number is already used by another account")      # taken below, after the rate limit
     SP.room(db, email)
     from .routes_trust import check_age, apply_age
     age = check_age(db, b.birthDate)
     ip = client_ip(req)
     try: enforce("register", email, ip)
     except HTTPException: log_limited(db, email, ip); raise
+    SP.begun_again(db, req, b.handle, phone, take=True)
     if phone and not free_phone_from_pending(db, phone, why="freed at a new sign-up, not yet proved"): raise HTTPException(409, "This number is already used by another account")
     u = M.User(email=email, handle=stored_handle(b.handle), name=b.name.strip(), password_hash="!otp-only", role="creator", verified=False,
                hue=secrets.randbelow(360), profile={}, settings={})

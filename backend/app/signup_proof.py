@@ -32,6 +32,25 @@ def begun_here(db: Session, u: M.User, req: Request | None, ticket: str | None =
     if v.get("d"): return "sure" if v["d"] == d else None
     return "loose" if not d else None
 
+def begun_again(db: Session, req: Request | None, handle: str, phone: str | None = None, take: bool = False) -> set[str]:
+    """Somebody closed the app before the codes, or went back to change something, and signs up again: what their own unfinished sign-up on this phone holds ("handle", "phone")
+    isn't taken. Never one that was signed in to, or has a password. take=True: the old one lets go of both; the number is proved again by a new code."""
+    from .auth_otp import phone_taken
+    from .v2common import bare_handle
+    h = "@" + bare_handle(handle); out: set[str] = set()
+    rows = {a.id: a for a in (db.scalar(select(M.User).where(M.User.handle == h)), phone_taken(db, phone) if phone else None) if a}
+    for _, a in sorted(rows.items()):
+        if take: db.refresh(a, with_for_update=True)
+        if a.verified or not (a.password_hash or "").startswith("!") or (a.settings or {}).get("deletedAt") or not device(req) or begun_here(db, a, req) != "sure": continue
+        if db.scalar(select(M.AuthSession.id).where(M.AuthSession.user_id == a.id).limit(1)): continue
+        out |= ({"handle"} if a.handle == h else set()) | ({"phone"} if phone and a.phone == phone else set())
+        if take:
+            audit(db, a.handle, "auth.signup_begun_again", a.id)
+            if a.handle == h: a.handle = f"@left_{secrets.token_hex(6)}"
+            if phone and a.phone == phone: a.phone, a.phone_verified = None, False
+            db.flush()
+    return out
+
 def not_anothers(db: Session, u: M.User, req: Request | None) -> bool:
     """For Google, which proves the address and nothing else: a sign-up that isn't surely this phone's is never chosen, whoever is older and whatever date it has. Its phone may be a
     stranger's, proved, and would sign in to it afterwards; its @ID, name and date of birth would be the stranger's as well. Nobody is left outside: they sign up, and unfinished ones

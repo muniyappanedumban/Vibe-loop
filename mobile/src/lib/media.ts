@@ -6,6 +6,7 @@ import { makeTray, type TraySnapshot } from './tray';
 import * as ImagePicker from 'expo-image-picker';
 import { currentUploadMax, UploadFile, uploadMedia } from './uploads';
 import { limit } from './config';
+import { offInSettings } from './permission';
 import { pickerQuality } from './uploadQuality';
 
 export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number };
@@ -39,8 +40,7 @@ function toPicked(a: ImagePicker.ImagePickerAsset, maxVid: number, maxBytes: num
 export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): Promise<PickedMedia[]> {
   const allow = o.allow ?? 'all'; const max = source === 'camera' ? 1 : Math.max(1, o.max ?? 1);
   const mediaTypes: ImagePicker.MediaType[] = allow === 'all' ? ['images', 'videos'] : [allow];
-  if (source === 'camera') { const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) throw new Error('Camera permission is off — turn it on in Settings'); }
-  else { const p = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!p.granted) throw new Error('Photo access is off — turn it on in Settings'); }
+  if (source === 'camera') { const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) { await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
   const crop = !!o.aspect && max === 1 && allow === 'images';
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...pickerQuality(), videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };

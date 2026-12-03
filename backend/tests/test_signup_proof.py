@@ -412,3 +412,16 @@ def test_resend_is_limited_per_address_and_per_ip(client, monkeypatch):      # s
     out = [client.post("/auth/otp/resend", json={"email": nobody, "channel": "email"}, headers={"x-forwarded-for": f"203.0.113.{i}"}).status_code for i in range(n + 2)]
     assert out[0] == 200 and out[-1] == 429, out      # one address, changing IPs: the per-address limit
     r = client.post("/auth/otp/resend", json={"email": nobody, "channel": "email"}, headers={"x-forwarded-for": "198.51.100.9"}); assert r.status_code == 429 and r.json()["detail"].startswith("Too many attempts") and r.headers.get("retry-after")
+
+
+def test_closing_the_app_before_the_codes_doesnt_cost_the_id_or_the_number(client):
+    """The same phone signs up again: its own unfinished sign-up holds neither. Another phone's does."""
+    mail, n, h = f"half{next(N)}@example.com", "9876501234", f"half{next(N):04d}x"
+    first = register(client, email=mail, phone=n, handle=h); r = verify(client, email=mail, phoneCode=first["phone"]["demoCode"]); assert r.json()["phoneVerified"] is True
+    ok = lambda dev: client.get(f"/handles/check?h={h}", headers=dev).json()["available"]
+    ratelimit.limiter.reset(); assert ok(ME) is True and ok(HIM) is False
+    b = dict(birthDate="1995-01-01", name="N", email=mail, phone=n)
+    assert post(client, "/auth/register", HIM, handle=h, **b).status_code == 409 and post(client, "/auth/register", HIM, handle=h + "2", **b).status_code == 409
+    again = register(client, email=mail, phone=n, handle=h)
+    done = verify(client, email=mail, emailCode=again["email"]["demoCode"], phoneCode=again["phone"]["demoCode"]); assert done.status_code == 200 and done.json()["done"] is True, done.text
+    assert ok(ME) is False and post(client, "/auth/register", handle=h, **b).status_code == 409      # finished: taken, also on the same phone

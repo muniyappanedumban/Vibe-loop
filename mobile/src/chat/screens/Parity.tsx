@@ -360,7 +360,7 @@ export function startParity(nav: { navigate: (r: string, p?: any) => void; isRea
     if (!useSession.getState().token || !online()) return;
     connectRealtime();
     if (feature('e2ee')) { const { ensureKeys } = await import('../e2ee'); ensureKeys().catch(() => {}); }
-    if (feature('push') && Platform.OS !== 'web') { const { registerPush } = await import('../../lib/push'); registerPush().catch(() => {}); }
+    if (feature('push') && Platform.OS !== 'web') { const { registerPushQuietly } = await import('../../lib/push'); registerPushQuietly(); }
   };
   boot(); useSession.subscribe((s, p) => { if (s.token && s.token !== p.token) setTimeout(boot, 500); });
 }
