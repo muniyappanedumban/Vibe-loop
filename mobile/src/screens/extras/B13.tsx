@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { ReportFlag } from '../../components/ReportFlag';
 import { FixedFooter, FooterHost } from '../../components/UI';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 13 (Glow): Curious Corner · Wander Lists · Tongue Swap · Lend-a-Hand.
@@ -91,7 +92,7 @@ export function CuriousQuestion({ route, navigation }: any) {
         <Text style={T.h2}>{d.title}</Text>
         {d.body ? <Text style={[T.body, { marginTop: 6 }]}>{d.body}</Text> : null}
         <Text style={[T.small, { marginTop: 6 }]}>{d.user?.name ?? 'Someone'} · {ago(d.at)}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{d.tags.map(t => <Tag key={t} label={`#${t}`} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{d.tags.map(t => <Tag key={t} label={`#${t}`} />)}<ReportFlag id={`question:${d.id}`} mine={d.mine} /></View>
       </Card>
       {!d.mine ? <Card style={{ marginTop: S.md }}>
         <Field label={d.myAnswer ? 'Edit your answer' : 'Your answer'} value={txt} onChangeText={setTxt} multiline maxLength={1000} placeholder={d.myAnswer?.text ?? 'Share what you know'} />
@@ -108,7 +109,7 @@ export function CuriousQuestion({ route, navigation }: any) {
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             {a.mine ? <Tag label={`▲ ${a.upvotes}`} /> : <Pill label={`${a.upvoted ? '▲' : '△'} ${a.upvotes}`} active={a.upvoted} a11y="Upvote answer" onPress={() => !busy && run(() => call('POST', `/addons/b13/answers/${a.id}/upvote`))} />}
             {d.mine ? <Pill label={a.best ? 'Unmark best' : 'Pick best'} active={a.best} a11y="Mark best answer" onPress={() => !busy && run(() => call('POST', `/addons/b13/answers/${a.id}/best`), a.best ? 'Unmarked' : 'Marked as best')} /> : null}
-            {a.mine ? <Pill label={$t("app.screens.extras.B13.delete", "Delete")} a11y="Delete my answer" onPress={() => !busy && run(() => call('DELETE', `/addons/b13/answers/${a.id}`), 'Answer deleted')} /> : null}
+            {a.mine ? <Pill label={$t("app.screens.extras.B13.delete", "Delete")} a11y="Delete my answer" onPress={() => !busy && run(() => call('DELETE', `/addons/b13/answers/${a.id}`), 'Answer deleted')} /> : null}<ReportFlag id={`answer:${a.id}`} mine={a.mine} />
           </View>
         </View>)}
         {!(d.list ?? []).length ? <Empty text="No answers yet." /> : null}
@@ -151,7 +152,7 @@ export function WanderList({ route, navigation }: any) {
           <Btn small title={$t("app.screens.extras.B13.edit", "Edit")} icon="wand" style={{ flex: 1 }} onPress={() => navigation.navigate('WanderListEdit', { id })} />
           <Btn small kind="danger" title={$t("app.screens.extras.B13.delete", "Delete")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b13/guides/${id}`).then(() => navigation.goBack()), 'List deleted')} />
         </> : <Btn small kind={d.following ? 'ghost' : 'prism'} title={d.following ? `Following · ${d.followers}` : `Follow · ${d.followers}`} style={{ flex: 1 }} disabled={busy}
-          onPress={() => run(() => call('POST', `/addons/b13/guides/${id}/follow`), d.following ? 'Unfollowed' : "Following — we'll tell you when it changes")} />}
+          onPress={() => run(() => call('POST', `/addons/b13/guides/${id}/follow`), d.following ? 'Unfollowed' : "Following — we'll tell you when it changes")} />}<ReportFlag id={`guide:${d.id}`} mine={d.mine} />
       </View>
       <CollapsibleSection screen="WanderList" id="stops" index={0} title={`${d.stops?.length ?? 0} stops`}><Card>
         {(d.stops ?? []).map((s, i) => <Row key={`${i}-${s.name}`} icon={s.gem ? 'star' : 'pin'} title={`${i + 1}. ${s.name}`}
@@ -263,7 +264,7 @@ export function TongueSwap({ navigation }: any) {
         <Row icon="users" title={r.user?.name ?? 'Someone'} sub={`${r.message || 'Wants to swap languages'} · ${ago(r.at)}`} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn small title={$t("app.screens.extras.B13.accept", "Accept")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/lang/requests/${r.id}/respond`, { accept: true }), 'New buddy!')} />
-          <Btn small kind="ghost" title={$t("app.screens.extras.B13.decline", "Decline")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/lang/requests/${r.id}/respond`, { accept: false }), 'Declined')} />
+          <Btn small kind="ghost" title={$t("app.screens.extras.B13.decline", "Decline")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/lang/requests/${r.id}/respond`, { accept: false }), 'Declined')} /><ReportFlag id={`langreq:${r.id}`} />
         </View>
       </View>)}
     </Card></CollapsibleSection> : null}
@@ -341,7 +342,7 @@ export function LendAHandNeed({ route, navigation }: any) {
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Row icon="pin" title={d.place} sub={when(d.startsAt)} />
         <Row icon="users" title={`${d.confirmed} of ${d.slots} slots confirmed`} sub={`${d.pending} waiting for the organiser${d.past ? ' · this date has passed' : d.status === 'closed' ? ' · sign-ups closed' : ''}`} />
-        {d.details ? <Text style={[T.body, { marginTop: 6 }]}>{d.details}</Text> : null}
+        {d.details ? <Text style={[T.body, { marginTop: 6 }]}>{d.details}</Text> : null}<ReportFlag id={`need:${d.id}`} mine={d.mine} />
       </Card>
       {!d.mine ? <Card style={{ marginTop: S.md }}>
         {d.mySignup ? <>
@@ -354,7 +355,7 @@ export function LendAHandNeed({ route, navigation }: any) {
       </Card> : <>
         <CollapsibleSection screen="LendAHandNeed" id="volunteers" index={0} title={`Volunteers (${d.signups?.length ?? 0})`}><Card>
           {(d.signups ?? []).map(s => <View key={s.id} style={{ paddingVertical: 6 }}>
-            <Row icon="user" title={s.user?.name ?? 'Volunteer'} sub={`${s.status}${s.note ? ' · ' + s.note : ''} · ${ago(s.at)}`} />
+            <Row icon="user" title={s.user?.name ?? 'Volunteer'} sub={`${s.status}${s.note ? ' · ' + s.note : ''} · ${ago(s.at)}`} right={s.note ? <ReportFlag id={`signup:${s.id}`} /> : undefined} />
             {s.status !== 'declined' || !d.full ? <View style={{ flexDirection: 'row', gap: 8 }}>
               {s.status !== 'confirmed' ? <Btn small title={$t("app.screens.extras.B13.confirm", "Confirm")} style={{ flex: 1 }} disabled={busy || d.full} onPress={() => run(() => call('POST', `/addons/b13/signups/${s.id}/decide`, { confirm: true }), 'Confirmed')} /> : null}
               {s.status !== 'declined' ? <Btn small kind="ghost" title={$t("app.screens.extras.B13.decline", "Decline")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/signups/${s.id}/decide`, { confirm: false }), 'Declined')} /> : null}

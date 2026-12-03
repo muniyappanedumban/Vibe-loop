@@ -246,9 +246,11 @@ def queue(department: str | None = None, status: str | None = None, limit: int =
              "subject": ms.get(t.id, {}).get("subject"), "department": ms.get(t.id, {}).get("department"), "assignee": assignee(t),
              "possibleDuplicateOf": ms.get(t.id, {}).get("possibleDuplicateOf"), "updatedAt": t.updated_at} for t in rows[:limit]]
 
-def _ticket(db: Session, tid: str) -> M.Ticket:
+def _ticket(db: Session, tid: str, a: M.User | None = None) -> M.Ticket:      # a: who wants to change it
     t = db.get(M.Ticket, tid, with_for_update=True)
     if not t: raise HTTPException(404, "Ticket not found")
+    if a:
+        from .routes_speakup import refuse_sealed; refuse_sealed(db, t, a)
     return t
 
 @router.get("/admin/support/tickets/{tid}/view")
@@ -271,7 +273,7 @@ def fill(text: str, t: M.Ticket, db: Session, a: M.User) -> str:
 
 @router.post("/admin/support/tickets/{tid}/reply")
 def staff_reply(tid: str, b: StaffReplyIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
-    t = _ticket(db, tid); text = (b.text or "").strip()
+    t = _ticket(db, tid, a); text = (b.text or "").strip()
     if b.cannedId:
         from .grievance_desk import get_canned
         c = next((x for x in get_canned(a, db) if x["id"] == b.cannedId), None)
@@ -296,7 +298,7 @@ class SetIn(BaseModel):
 
 @router.post("/admin/support/tickets/{tid}/set")
 def staff_set(tid: str, b: SetIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
-    t = _ticket(db, tid); m = meta(db, t.id); ch = []
+    t = _ticket(db, tid, a); m = meta(db, t.id); ch = []
     if b.department is not None:
         if b.department and b.department not in {d["id"] for d in _settings(db, "departments", {"items": []})["items"]}: raise HTTPException(400, "Unknown department")
         m["department"] = b.department or None; _save_meta(db, t.id, m); ch.append(f"department={b.department}")
@@ -317,7 +319,7 @@ class MergeIn(BaseModel): into: str = Field(max_length=40)
 
 @router.post("/admin/support/tickets/{tid}/merge")
 def merge(tid: str, b: MergeIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
-    src, dst = _ticket(db, tid), _ticket(db, b.into)
+    src, dst = _ticket(db, tid, a), _ticket(db, b.into, a)
     if src.id == dst.id or src.reporter_id != dst.reporter_id: raise HTTPException(400, "Merge only two different tickets from the same person")
     if meta(db, dst.id).get("mergedInto"): raise HTTPException(400, "That ticket was itself merged")
     ms = meta(db, src.id); ms["mergedInto"] = dst.code; _save_meta(db, src.id, ms)

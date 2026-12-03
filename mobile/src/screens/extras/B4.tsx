@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 4 (Glow): Photo Prompt · Mentor Match · Hidden Gems · Recipe Box · Book Nook · Meetup Board.
 // Every screen talks to /addons/b4/* — the server enforces the admin switches (addons.glow.*) and every rule.
@@ -62,8 +63,8 @@ export function PhotoPrompt() {
         {d.entries.map(e => <Card key={e.id} style={{ marginBottom: S.sm }}>
           <Image source={{ uri: mediaUri(e.mediaUrl)! }} style={{ height: 220, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={e.caption || 'Entry photo'} />
           <Row icon="user" title={e.user?.name ?? 'Someone'} sub={[e.caption, ago(e.at)].filter(Boolean).join(' · ')}
-            right={e.mine ? <Tag label={`${e.votes} votes`} /> : <Pressable onPress={() => vote(e)} accessibilityRole="button" accessibilityLabel={e.voted ? 'Remove vote' : 'Vote'}>
-              <Tag label={`${e.voted ? '★' : '☆'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>} />
+            right={<ReportFlag id={`photo:${e.id}`} mine={e.mine}>{e.mine ? <Tag label={`${e.votes} votes`} /> : <Pressable onPress={() => vote(e)} accessibilityRole="button" accessibilityLabel={e.voted ? 'Remove vote' : 'Vote'}>
+              <Tag label={`${e.voted ? '★' : '☆'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>}</ReportFlag>} />
         </Card>)}
         {!d.entries.length ? <Card><Empty text="No entries yet this week." /></Card> : null}
       </CollapsibleSection>
@@ -102,7 +103,7 @@ export function MentorMatch({ navigation }: any) {
       <CollapsibleSection screen="MentorMatch" id="find-a-mentor" index={1} title={$t("app.screens.extras.B4.find_a_mentor", "Find a mentor")}>
         <Chips><Chip label={$t("app.screens.extras.B4.all_topics", "All topics")} active={!topic} onPress={() => setTopic(null)} />{d.topics.map(t => <Chip key={t} label={t} active={topic === t} onPress={() => setTopic(t)} />)}</Chips>
         <Card>{d.mentors.map(m => <Row key={m.id} icon="star" title={`${m.user?.name} · ${m.topic}`} sub={`${m.openSlots} of ${d.capacity} slots open${m.bio ? ' · ' + m.bio : ''}`}
-          right={<Btn small title={$t("app.screens.extras.B4.ask", "Ask")} disabled={busy || !m.openSlots} onPress={() => ask(m.id)} />} />)}
+          right={<ReportFlag id={`mentor:${m.id}`}><Btn small title={$t("app.screens.extras.B4.ask", "Ask")} disabled={busy || !m.openSlots} onPress={() => ask(m.id)} /></ReportFlag>} />)}
           {!d.mentors.length ? <Empty text="No mentors for this topic yet." /> : null}</Card>
       </CollapsibleSection>
     </>}
@@ -119,7 +120,7 @@ export function MentorNotes({ route }: any) {
     {!id ? <Card><Empty text="Open notes from Mentor Match." /></Card> : !d ? <Wait err={err} retry={reload} /> : <>
       {d.mentorship.status === 'active' ? <Card><Field label={$t("app.screens.extras.B4.what_did_you_cover", "What did you cover?")} value={txt} onChangeText={setTxt} multiline maxLength={2000} />
         <Btn title={$t("app.screens.extras.B4.add_note", "Add note")} disabled={busy || !txt.trim()} onPress={add} /></Card> : null}
-      <CollapsibleSection screen="MentorNotes" id="notes" index={0} title={`Notes · ${d.notes.length}`}><Card>{d.notes.map(n => <Row key={n.id} icon="comment" title={n.user?.name ?? ''} sub={`${n.text} · ${ago(n.at)}`} />)}
+      <CollapsibleSection screen="MentorNotes" id="notes" index={0} title={`Notes · ${d.notes.length}`}><Card>{d.notes.map(n => <Row key={n.id} icon="comment" title={n.user?.name ?? ''} sub={`${n.text} · ${ago(n.at)}`} right={<ReportFlag id={`mentornote:${n.id}`} mine={n.mine} />} />)}
         {!d.notes.length ? <Empty text="No notes yet." /> : null}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
@@ -136,8 +137,8 @@ export function HiddenGems() {
   const up = (g: Gem) => run(async () => { await call('POST', `/addons/b4/gems/${g.id}/upvote`); reload(); });
   const del = (g: Gem) => run(async () => { await call('DELETE', `/addons/b4/gems/${g.id}`); reload(); }, 'Removed');
   const G = ({ g }: { g: Gem }) => <Row icon="pin" title={g.name} sub={`${g.categoryLabel} · ${g.area} · ${g.why}`}
-    right={g.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B4.delete", "Delete")} onPress={() => del(g)} /> : <Pressable onPress={() => up(g)} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B4.upvote", "Upvote")}>
-      <Tag label={`▲ ${g.upvotes}`} color={g.upvoted ? C.violet : C.inkSoft} bg={g.upvoted ? C.violetSoft : C.track} /></Pressable>} />;
+    right={<ReportFlag id={`gem:${g.id}`} mine={g.mine}>{g.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B4.delete", "Delete")} onPress={() => del(g)} /> : <Pressable onPress={() => up(g)} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B4.upvote", "Upvote")}>
+      <Tag label={`▲ ${g.upvotes}`} color={g.upvoted ? C.violet : C.inkSoft} bg={g.upvoted ? C.violetSoft : C.track} /></Pressable>}</ReportFlag>} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B4.hidden_gems", "Hidden Gems")} sub={$t("app.screens.extras.B4.places_locals_actually_love", "Places locals actually love")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
@@ -200,7 +201,7 @@ export function RecipeDetail({ route, navigation }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={r?.title ?? 'Recipe'} sub={r ? `${r.minutes} min · serves ${r.servings} · by ${r.user?.name}` : undefined} />
     {!id ? <Card><Empty text="Open a recipe from Recipe Box." /></Card> : !r ? <Wait err={err} retry={reload} /> : <>
-      <Card><Chips><Tag label={`Cooked ${r.cooked}×`} /><Tag label={`${r.saves} saves`} /></Chips>
+      <Card><Chips><Tag label={`Cooked ${r.cooked}×`} /><Tag label={`${r.saves} saves`} /><ReportFlag id={`recipe:${r.id}`} mine={r.mine} /></Chips>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Btn small title={$t("app.screens.extras.B4.i_cooked_it", "I cooked it")} icon="flame" disabled={busy} onPress={cooked} />
           {r.mine ? <Btn small kind="danger" title={$t("app.screens.extras.B4.delete", "Delete")} disabled={busy} onPress={del} /> : <Btn small kind="ghost" title={r.saved ? 'Unsave' : 'Save'} icon="bookmark" disabled={busy} onPress={save} />}
@@ -228,7 +229,7 @@ export function BookNook() {
     <Header title={$t("app.screens.extras.B4.book_nook", "Book Nook")} sub={d ? `${d.counts.reading ?? 0} reading · ${d.counts.done ?? 0} finished` : 'Your reading log'} />
     <Chips><Chip label={$t("app.screens.extras.B4.my_shelf", "My shelf")} active={view === 'mine'} onPress={() => setView('mine')} /><Chip label={$t("app.screens.extras.B4.squad_reading", "Squad reading")} active={view === 'squad'} onPress={() => { setView('squad'); refeed(); }} /></Chips>
     {view === 'squad' ? (!feed ? <Wait err={ferr} retry={refeed} /> : <Card>
-      {feed.map(b => <Row key={b.id} icon="book" title={`${b.user?.name} · ${SHELF[b.status]}`} sub={[`${b.title}${b.author ? ' — ' + b.author : ''}`, stars(b.rating), b.review, ago(b.updatedAt)].filter(Boolean).join(' · ')} />)}
+      {feed.map(b => <Row key={b.id} icon="book" title={`${b.user?.name} · ${SHELF[b.status]}`} sub={[`${b.title}${b.author ? ' — ' + b.author : ''}`, stars(b.rating), b.review, ago(b.updatedAt)].filter(Boolean).join(' · ')} right={<ReportFlag id={`book:${b.id}`} />} />)}
       {!feed.length ? <Empty text="Your Squad hasn’t logged any books lately." /> : null}</Card>) : <>
       <Card>
         <Field label={$t("app.screens.extras.B4.title", "Title")} value={f.title} onChangeText={t => setF({ ...f, title: t })} maxLength={120} />

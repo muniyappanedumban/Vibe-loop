@@ -22,7 +22,7 @@ from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..routes_addons import on, need, push, who, conv_for, DAY
+from ..routes_addons import on, need, push, push_always, who, conv_for, DAY
 
 log = logging.getLogger("vibeloop.addons.b15")
 router = APIRouter()
@@ -145,11 +145,19 @@ def card_create(b: CardIn, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.patch("/addons/b15/cards/{card_id}")
 def card_edit(card_id: str, b: CardPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_CARD, "Expense Cards"); c = my_card(db, card_id, u)
+    need(db, u, F_CARD, "Expense Cards"); restricted(u); c = my_card(db, card_id, u)
     if b.name is not None: c.name = b.name.strip()
-    if b.upi is not None: c.upi = b.upi.strip().lower()
+    was = c.upi
+    if b.upi is not None and b.upi.strip().lower() != was:      # every change tells the whole chat
+        from ..ratelimit import limiter
+        if limiter.hit(f"cardupi:{u.id}", 5, 86_400): db.rollback(); raise HTTPException(429, "You can change a UPI ID 5 times a day")
+        c.upi = b.upi.strip().lower()
     if b.note is not None: c.note = b.note.strip()
-    db.commit(); return card_json(db, c, u)
+    chats = db.scalars(select(B15CardShare.conv_id).where(B15CardShare.card_id == c.id)).all() if c.upi != was else []
+    db.commit()
+    for conv in filter(None, (db.get(M.Conv, x) for x in chats)):      # a card people trust must not quietly lead to another account
+        for m in others(conv, u.id): push_always(m, "A shared payee card changed", f"{c.name} has a new UPI ID. Ask the person before you pay.", "ExpenseCards", {"convId": conv.id})
+    return card_json(db, c, u)
 
 @router.delete("/addons/b15/cards/{card_id}")
 def card_delete(card_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

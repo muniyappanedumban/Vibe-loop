@@ -34,8 +34,8 @@ const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 // ---------------- Check-in Circle ----------------
 const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
 const MOOD_C = ['#E5484D', '#F76B15', '#C9A400', '#30A46C', C.money];
-type Circle = { prompt: string; day: string; days: string[]; answered: boolean; todayCount: number; members: { user: U; strip: { day: string; mood: number | null; note: string }[] }[] };
-function CheckInCircleScreen({ route }: any) {
+type Circle = { prompt: string; day: string; days: string[]; answered: boolean; todayCount: number; members: { user: U; strip: { id?: string | null; day: string; mood: number | null; note: string }[] }[] };
+function CheckInCircleScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Circle>(cid ? `/addons/b6/convs/${cid}/checkins` : null);
   const [mood, setMood] = useState(0); const [note, setNote] = useState(''); const act = useAct(reload, show);
   return <View style={{ flex: 1 }}><Screen>
@@ -51,6 +51,7 @@ function CheckInCircleScreen({ route }: any) {
         <Field value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B6.add_a_note_optional", "Add a note (optional)")} />
         <Btn title={$t("app.screens.extras.B6.check_in", "Check in")} icon="smile" disabled={!mood} onPress={() => act('POST', `/addons/b6/convs/${cid}/checkins`, { mood, note: note.trim() }, 'Checked in').then(() => setNote(''))} />
       </Card>
+      <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.extras.B6.mood_not_medical", "Everybody in this group sees it. This is not medical advice.")}</Text>
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B6.last_7_days", "Last 7 days")}</Text>
       {d.members.map(m => <Card key={m.user?.id} style={{ marginTop: S.sm }}>
         <Text style={T.body}>{m.user?.name ?? 'Member'}</Text>
@@ -58,7 +59,7 @@ function CheckInCircleScreen({ route }: any) {
           {m.strip.map(s => <View key={s.day} style={{ flex: 1, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: s.mood ? MOOD_C[s.mood - 1] : C.line }}>
             <Text style={{ fontSize: 14 }}>{s.mood ? MOODS[s.mood - 1] : ''}</Text></View>)}
         </View>
-        {m.strip[6]?.note ? <Text style={[T.small, { marginTop: 6 }]}>“{m.strip[6].note}”</Text> : null}
+        {m.strip[6]?.note ? <><Text style={[T.small, { marginTop: 6 }]}>“{m.strip[6].note}”</Text>{m.strip[6].id ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B6.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'checkin', id: m.strip[6].id } })} /> : null}</> : null}
       </Card>)}
     </>}
   </Screen>{toast}</View>;
@@ -192,7 +193,7 @@ export const DecisionDice = withVault('DecisionDice', DecisionDiceScreen);
 
 // ---------------- Gift Pool ----------------
 type Gift = { id: string; forName: string; idea: string; target: number; currency: string; purchased: boolean; organiser: U; isOrganiser: boolean; pledged: number; pct: number; myPledge: number; pledges: { user: U; amount: number }[] };
-function GiftPoolScreen({ route }: any) {
+function GiftPoolScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Gift[]>(cid ? `/addons/b6/convs/${cid}/gifts` : null);
   const [who, setWho] = useState(''); const [idea, setIdea] = useState(''); const [target, setTarget] = useState(''); const [pl, setPl] = useState<Record<string, string>>({});
   const act = useAct(reload, show);
@@ -219,6 +220,7 @@ function GiftPoolScreen({ route }: any) {
         <View style={{ flex: 1 }}><Field value={pl[g.id] ?? ''} onChangeText={t => setPl({ ...pl, [g.id]: t })} keyboardType="decimal-pad" placeholder={g.myPledge ? `Yours: ${(g.myPledge / 100).toFixed(0)} — 0 to withdraw` : 'Your pledge'} /></View>
         <Btn small title={$t("app.screens.extras.B6.pledge", "Pledge")} disabled={!(pl[g.id] ?? '').trim()} onPress={() => pledge(g)} style={{ marginBottom: 12 }} />
       </View> : null}
+      {!g.isOrganiser ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B6.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'giftpool', id: g.id } })} /> : null}
       {g.isOrganiser && !g.purchased ? <Btn small kind="ink" title={$t("app.screens.extras.B6.mark_as_bought", "Mark as bought")} onPress={() => act('POST', `/addons/b6/gifts/${g.id}/purchased`, undefined, 'Marked bought')} /> : null}
     </Card>)}
     {d && !d.length ? <Empty text="No gift pools in this chat yet." /> : null}

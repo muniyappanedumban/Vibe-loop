@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 12 (Glow): Fit Check · Study Notes Exchange · Pet Corner · Local Deals Board · Daily Doodle Prompt · Creator Milestones.
 // Every screen talks to /addons/b12/* — the server enforces each switch (addons.glow.*), privacy, blocks and every rule.
@@ -83,7 +84,7 @@ export function FitCheckPost({ route, navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Photo url={d.mediaUrl} h={320} label={d.caption || 'Outfit photo'} />
       <Card style={{ marginTop: S.md }}>{d.caption ? <Text style={T.h2}>{d.caption}</Text> : null}
-        <Text style={T.tiny}>{$t("app.screens.extras.B12.the_fit", "THE FIT")}</Text>{d.items.map((x, i) => <Row key={i} icon="star" title={x} />)}</Card>
+        <Text style={T.tiny}>{$t("app.screens.extras.B12.the_fit", "THE FIT")}</Text>{d.items.map((x, i) => <Row key={i} icon="star" title={x} />)}<ReportFlag id={`fit:${d.id}`} mine={d.mine} /></Card>
       <CollapsibleSection screen="FitCheckPost" id="scores" index={0} title={`Scores · ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}><Card>
         {CATS.map(c => <View key={c.k} style={{ marginBottom: 8 }}><Text style={T.small}>{c.label} {d.averages[c.k] ?? '–'} / 5</Text><Bar pct={((d.averages[c.k] ?? 0) / 5) * 100} /></View>)}
       </Card></CollapsibleSection>
@@ -135,7 +136,7 @@ export function StudyNoteView({ route, navigation }: any) {
       <Card><Text style={T.body} selectable>{d.text}</Text></Card>
       <Chips>
         {d.mine ? <Tag label={`▲ ${d.upvotes}`} /> : <Toggle on={d.upvoted} label={`${d.upvoted ? '▲' : '△'} ${d.upvotes}`} a11y="Upvote" onPress={() => run(() => call('POST', `/addons/b12/notes/${id}/upvote`))} />}
-        <Toggle on={d.saved} label={d.saved ? 'Saved' : 'Save'} a11y="Save notes" onPress={() => run(() => call('POST', `/addons/b12/notes/${id}/save`), d.saved ? 'Removed from saved' : 'Saved')} />
+        <Toggle on={d.saved} label={d.saved ? 'Saved' : 'Save'} a11y="Save notes" onPress={() => run(() => call('POST', `/addons/b12/notes/${id}/save`), d.saved ? 'Removed from saved' : 'Saved')} /><ReportFlag id={`note:${d.id}`} mine={d.mine} />
       </Chips>
       {d.mine ? <Btn kind="danger" title={$t("app.screens.extras.B12.delete_notes", "Delete notes")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/notes/${id}`).then(() => navigation.goBack()), 'Deleted')} /> : null}
     </>}
@@ -201,7 +202,7 @@ export function PetCornerPet({ route, navigation }: any) {
         <Text style={[T.small, { marginTop: 6 }]}>{d.followers} {$t("app.screens.extras.B12.fan", "Fan")}{d.followers === 1 ? "" : "s"} · {d.likes} {$t("app.screens.extras.B12.glow", "Glow")}{d.likes === 1 ? "" : "s"}</Text>
         {!d.mine ? <Chips>
           <Btn small kind={d.following ? 'ghost' : 'prism'} title={d.following ? 'Following' : 'Follow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/follow`), d.following ? 'Unfollowed' : `Following ${d.name}`)} />
-          <Btn small kind="ghost" icon="heart" title={d.liked ? 'Glowed' : 'Glow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} />
+          <Btn small kind="ghost" icon="heart" title={d.liked ? 'Glowed' : 'Glow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} /><ReportFlag id={`pet:${d.id}`} />
         </Chips> : null}
       </Card>
       {d.mine ? <CollapsibleSection screen="PetCornerPet" id="manage" index={0} title={$t("app.screens.extras.B12.manage", "Manage")}><Card>
@@ -288,7 +289,7 @@ export function DailyDoodlePrompt() {
         {d.gallery.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
           <Photo url={x.mediaUrl} label={x.caption || `Doodle of ${d.word}`} />
           <Row icon="user" title={`${x.user?.name ?? 'Someone'}${x.mine ? ' (you)' : ''}`} sub={[x.caption, ago(x.at)].filter(Boolean).join(' · ')}
-            right={x.mine ? <Tag label={`${x.likes} likes`} /> : <Toggle on={x.liked} label={`${x.liked ? 'Liked' : 'Like'} ${x.likes}`} a11y="Glow doodle" onPress={() => run(() => call('POST', `/addons/b12/doodles/${x.id}/like`))} />} />
+            right={<ReportFlag id={`doodle:${x.id}`} mine={x.mine}>{x.mine ? <Tag label={`${x.likes} likes`} /> : <Toggle on={x.liked} label={`${x.liked ? 'Liked' : 'Like'} ${x.likes}`} a11y="Glow doodle" onPress={() => run(() => call('POST', `/addons/b12/doodles/${x.id}/like`))} />}</ReportFlag>} />
         </Card>)}
         {!d.gallery.length ? <Card><Empty text={d.today ? 'No doodles yet today — be the first.' : 'No doodles that day.'} /></Card> : null}
       </CollapsibleSection>

@@ -28,9 +28,11 @@ TARGETS = ("user", "post", "message", "product", "hood", "none")
 #   visible(db, u, id) → bool                                   the reporter may only report what they can see (IDOR)
 #   remove(db, id)     → str | None                             "remove_content" action; None = not removable here
 REPORT_TARGETS: dict = {}
-def register_target(kind: str, info, visible, remove=None, others_only: bool = False):      # others_only: staff can't act on their own report about it
+#   keep               → True: what was reported, and whose it is, is saved with the ticket (staff only), so deleting it doesn't end the case
+#   insiders(db, id)   → set of user ids                        a nameless note: staff among these people (or who reported it) never see who wrote it
+def register_target(kind: str, info, visible, remove=None, others_only: bool = False, keep: bool = False, insiders=None):      # others_only: staff can't act on their own report about it
     assert 1 <= len(kind) <= 10 and kind not in TARGETS
-    REPORT_TARGETS[kind] = {"info": info, "visible": visible, "remove": remove, "others_only": others_only}
+    REPORT_TARGETS[kind] = {"info": info, "visible": visible, "remove": remove, "others_only": others_only, "keep": keep, "insiders": insiders}
 def target_types() -> tuple: return TARGETS + tuple(REPORT_TARGETS)
 ADMIN_CATS = CATEGORIES + ("legal_order", "account_recovery") + ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback") + ("refund",)  # + EM-07 support categories; refund: payer refund requests (refund_requests.py)
 STATUSES = ("open", "reviewing", "actioned", "closed", "assigned", "waiting", "internal", "escalated", "reopened")  # EM-07 adds the last five
@@ -83,7 +85,27 @@ def rating_of(t: M.Ticket) -> dict | None:
     r = next((h for h in reversed(t.history or []) if "rating" in h), None)
     return {"stars": r["rating"], "note": r.get("ratingNote", ""), "at": r["at"]} if r else None
 
-def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
+def saved_target(t: M.Ticket) -> dict:
+    """What a "keep" target looked like when it was reported. In the first history entry, which no export and no reporter gets."""
+    h = t.history[0] if isinstance(t.history, list) and t.history else {}
+    return (h.get("saw") if isinstance(h, dict) else None) or {}
+
+def save_target(db: Session, ty: str, tid: str | None) -> dict:
+    rt = REPORT_TARGETS.get(ty)
+    if not rt or not rt["keep"] or not (info := rt["info"](db, tid)): return {}
+    return {"saw": {**info, **({"insiders": sorted(rt["insiders"](db, tid))} if rt["insiders"] else {})}}
+
+def sealed_for(db: Session, t: M.Ticket, viewer: M.User | None) -> bool:
+    """A nameless note: its writer isn't shown to staff who reported it or who are (or were, when it was reported) in that group. Nobody named = not shown."""
+    rt = REPORT_TARGETS.get(t.target_type)
+    if not rt or not rt["insiders"]: return False
+    return viewer is None or viewer.id == t.reporter_id or viewer.id in (saved_target(t).get("insiders") or []) or viewer.id in rt["insiders"](db, t.target_id)
+
+def refuse_sealed(db: Session, t: M.Ticket, a: M.User):
+    """Closing or merging a report decides it as much as a warning does."""
+    if sealed_for(db, t, a): raise HTTPException(403, "Somebody who isn't in this group, and didn't report it, has to handle this report")
+
+def ticket_json(db: Session, t: M.Ticket, admin: bool = False, viewer: M.User | None = None) -> dict:
     d = {"id": t.id, "ticket": t.code, "category": t.category, "targetType": t.target_type, "targetId": t.target_id, "details": t.details,
          "evidence": t.evidence or [], "priority": t.priority, "status": t.status, "at": t.at, "updatedAt": t.updated_at,
          "updates": [{"at": h["at"], "status": h.get("status"), "message": h.get("public")} for h in (t.history or []) if h.get("public")], "sla": sla(t),
@@ -91,7 +113,10 @@ def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
     if admin:
         r = db.get(M.User, t.reporter_id)
         d["reporter"] = {"id": r.id, "handle": r.handle, "name": r.name} if r else None
-        d["history"] = t.history or []; d["target"] = target_info(db, t)
+        d["history"] = [{k: v for k, v in h.items() if k != "saw"} if isinstance(h, dict) else h for h in t.history or []]; d["target"] = target_info(db, t)
+        if sealed_for(db, t, viewer):
+            d["target"] = {"label": "Not shown: you are in this group or reported it yourself. Somebody else has to decide", "userId": None}
+            d["history"] = [{k: v for k, v in h.items() if k not in ("result", "note")} for h in d["history"]]
         if (z := db.info.get("staff_zones")) and t.target_id and t.target_type != "none":      # staff with a state limit: never the words or name of somebody who lives elsewhere (or whose place isn't known)
             from .staff_security import outside_zones
             who = (d["target"] or {}).get("userId")
@@ -108,7 +133,10 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
     """Who/what the ticket points at, plus the user an action would hit."""
     if not t.target_id or t.target_type == "none": return None
     ty, tid = t.target_type, t.target_id
-    if ty in REPORT_TARGETS: return REPORT_TARGETS[ty]["info"](db, tid)
+    if ty in REPORT_TARGETS:
+        now, was = REPORT_TARGETS[ty]["info"](db, tid), {k: v for k, v in saved_target(t).items() if k != "insiders"}
+        if not was: return now
+        return {**now, "label": was["label"]} if now else {**was, "gone": True}      # the words as they were reported, also after they were changed or deleted
     if ty == "user":
         u = db.get(M.User, tid) or db.scalar(select(M.User).where(M.User.handle == "@" + tid.lstrip("@").lower()))
         return {"label": u.handle, "userId": u.id, "suspended": u.suspended} if u else None
@@ -177,7 +205,7 @@ def speak_up(b: SpeakUpIn, req: Request, u: M.User = Depends(current_user), db: 
     for left in (2, 1, 0):      # a ticket code can be taken by somebody at the same moment
         t = M.Ticket(**({"id": b.id} if b.id else {}), code=new_code(db), reporter_id=u.id, category=b.category, target_type=b.targetType, target_id=b.targetId if b.targetType != "none" else None,
                      details=b.details.strip(), evidence=b.evidence, priority=pr, status="open", at=now, updated_at=now,
-                     history=[{"at": now, "by": u.handle, "status": "open", "public": "We got it. Your ticket is in the queue.", **({"sent": sent_of(b)} if b.id else {})}])
+                     history=[{"at": now, "by": u.handle, "status": "open", "public": "We got it. Your ticket is in the queue.", **({"sent": sent_of(b)} if b.id else {}), **save_target(db, b.targetType, b.targetId)}])
         try:
             with db.begin_nested(): db.add(t); db.flush()
             break
@@ -234,7 +262,7 @@ def admin_list(status: Literal[STATUSES] | None = None, category: Literal[ADMIN_
     live = ("open", "reviewing", "assigned", "waiting", "internal", "escalated", "reopened")
     urgent_open = db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.priority == "urgent", M.Ticket.status.in_(live))) or 0
     open_rows = db.scalars(select(M.Ticket).where(M.Ticket.status.in_(live)).limit(2000))
-    return {"items": [ticket_json(db, t, True) for t in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}, "urgentOpen": urgent_open,
+    return {"items": [ticket_json(db, t, True, a) for t in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}, "urgentOpen": urgent_open,
             "overdue": sum(1 for t in open_rows if overdue(t, now))}
 
 class LegalOrderIn(BaseModel):
@@ -254,13 +282,13 @@ def legal_order(b: LegalOrderIn, a: M.User = Depends(perm("moderation")), db: Se
                  details=f"[{b.authority} · ref {b.reference} · dated {b.orderDate}] {b.details.strip()}"[:2000], evidence=b.evidence, priority="urgent",
                  status="reviewing", at=now, updated_at=now, history=[{"at": now, "by": a.handle, "status": "reviewing", "note": "legal order recorded"}])
     db.add(t); db.flush(); audit(db, a.handle, "speakup.legal_order", f"{t.code} {b.authority} ref {b.reference} {b.targetType}:{b.targetId}"); db.commit()
-    return ticket_json(db, t, True)
+    return ticket_json(db, t, True, a)
 
 @router.get("/admin/speakup/{tid}")
 def admin_get(tid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     t = db.get(M.Ticket, tid)
     if not t: raise HTTPException(404, "Ticket not found")
-    return ticket_json(db, t, True)
+    return ticket_json(db, t, True, a)
 
 class TicketPatch(BaseModel):
     status: Literal[STATUSES] | None = None; note: str = Field(default="", max_length=1000)  # type: ignore[valid-type]
@@ -309,6 +337,7 @@ def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(STAFF), db: Sessio
     t = db.get(M.Ticket, tid)
     if not t: raise HTTPException(404, "Ticket not found")
     if not (b.status or b.note.strip() or b.action): raise HTTPException(400, "Nothing to change")
+    refuse_sealed(db, t, a)
     did = do_action(db, a, t, b.action) if b.action else None
     if did and not b.status: b.status = "actioned"
     now = M.now_ms()
@@ -319,5 +348,5 @@ def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(STAFF), db: Sessio
     t.updated_at = now
     if public:
         db.add(M.Notice(user_id=t.reporter_id, kind="system", title=f"Speak Up {t.code}: {t.status}", body=public, route="SpeakUp", params={"id": t.id}))
-    audit(db, a.handle, "speakup.update", f"{t.code} status={t.status}" + (f" action={b.action} ({did})" if did else "") + (" +note" if b.note.strip() else "")); db.commit()
-    return ticket_json(db, t, True)
+    audit(db, a.handle, "speakup.update", f"{t.code} status={t.status}" + ((f" action={b.action}" if (REPORT_TARGETS.get(t.target_type) or {}).get("insiders") else f" action={b.action} ({did})") if did else "") + (" +note" if b.note.strip() else "")); db.commit()
+    return ticket_json(db, t, True, a)

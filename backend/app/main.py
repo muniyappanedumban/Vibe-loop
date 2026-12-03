@@ -164,6 +164,8 @@ app.include_router(routes_addons.router)
 import importlib as _il
 for _n in range(2, 18):  # add-on batches (models register on import)
     app.include_router(_il.import_module(f".addons.routes_addons_b{_n}", __package__).router)
+from .addons import addon_safety as _addon_safety  # noqa: F401,E402  R152: reports about add-ons go to the Speak Up queue
+from . import report_items as _report_items  # noqa: F401,E402  comments, Hood messages and the other add-ons
 app.include_router(routes_security.router)
 from . import google_signin; app.include_router(google_signin.router)  # #357 Sign in with Google (off until Admin → Integrations → googleSignIn)
 app.include_router(routes_trust.router)
