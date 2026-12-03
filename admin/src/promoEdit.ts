@@ -7,7 +7,7 @@ export type PromoForm = ReturnType<typeof promoForm>;
 
 export function promoBody<P extends PromoFull>(p: P, f: PromoForm): P {
   const was = promoForm(p), link = f.link.trim(), label = f.label.trim();
-  const cta: Cta | null = label === was.label && link === was.link ? p.cta : !label ? null : { label, ...(link ? (link.startsWith('vibeloop://') ? { deepLink: link } : { url: link }) : {}) };
+  const cta: Cta | null = label === was.label && link === was.link ? p.cta : !label ? null : link === was.link ? { ...p.cta, label } : { label, ...(link ? (link.startsWith('vibeloop://') ? { deepLink: link } : { url: link }) : {}) };
   return { ...p, title: f.title.trim(), text: f.text.trim(), media: f.media, cta,
     startAt: f.start === was.start ? p.startAt : istToMs(f.start), endAt: f.end === was.end ? p.endAt : istToMs(f.end) };   // an untouched time keeps its seconds
 }

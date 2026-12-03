@@ -5,5 +5,7 @@ test('an edit sends back everything the form does not show', () => {
   const b = promoBody(p, { ...promoForm(p), title: ' Big sale ', link: 'https://a.in' });
   assert.equal(b.title, 'Big sale'); assert.deepEqual(b.cta, { label: 'Open', url: 'https://a.in' }); assert.deepEqual(b.zone, p.zone); assert.equal(b.startAt, p.startAt);
   assert.equal(promoBody(p, { ...promoForm(p), label: '', link: '' }).cta, null);
+  const both = { ...p, cta: { label: 'Open', url: 'https://a.in', deepLink: 'vibeloop://open/Wallet' } };      // new button text keeps both links
+  assert.deepEqual(promoBody(both, { ...promoForm(both), label: 'Go' }).cta, { ...both.cta, label: 'Go' });
   assert.equal(promoBody(p, { ...promoForm(p), end: '2026-12-05T10:00' }).endAt, Date.UTC(2026, 11, 5, 4, 30));
 });
