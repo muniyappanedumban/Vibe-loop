@@ -1,0 +1,44 @@
+// Curated #082 + #090: what's new in unread chats, and messages that ask you for something. Rules and limits: chat/catchUpRules.ts.
+import { t as $t } from '../../lib/config';
+import React, { useMemo } from 'react';
+import { Text, View } from 'react-native';
+import { CBtn, CCard, CHeader, CRow, CScreen, CToggle, ct } from '../ui';
+import { CC } from '../theme';
+import { S } from '../../theme/tokens';
+import { useConfig } from '../../lib/config';
+import { useChat, uname } from '../useChat';
+import { useShown } from '../vault';
+import { actions, actionsOffered, brief, briefOffered } from '../catchUpRules';
+import { useCatchUp, useMine } from '../catchUpStore';
+
+/** One row for the chat list; nothing unless an admin switch is on. */
+export function CatchUpRow({ navigation }: any) {
+  const on = useConfig(s => briefOffered(s.cfg.features) || actionsOffered(s.cfg.features));
+  return on ? <CRow icon="chats" title={$t("app.chat.screens.HushCatchUp.catch_up", "Catch up")} sub={$t("app.chat.screens.HushCatchUp.unread_chats_and_things_people_asked_you", "Unread chats and things people asked you")} onPress={() => navigation.navigate('HushCatchUp')} /> : null;
+}
+export function HushCatchUp({ navigation }: any) {
+  const f = useConfig(s => s.cfg.features); const mine = useMine(); const set = useCatchUp(s => s.set); const shown = useShown();
+  const convs = useChat(s => s.convs); const msgs = useChat(s => s.msgs); const friends = useChat(s => s.friends); const handle = useChat(s => s.profile?.handle) ?? '';
+  const showBrief = briefOffered(f) && mine.brief; const showActs = actionsOffered(f) && mine.actions;
+  const b = useMemo(() => (showBrief ? brief(convs, msgs, shown, handle, Date.now()) : []), [showBrief, convs, msgs, shown, handle]);
+  const a = useMemo(() => (showActs ? actions(convs, msgs, shown, handle, mine.done, Date.now()) : []), [showActs, convs, msgs, shown, handle, mine.done]);
+  const who = (convId: string, from: string) => convs.find(c => c.id === convId)?.members.find(m => m.id === from)?.name ?? uname(from, friends);
+  const open = (id: string) => navigation.navigate('ChatRoom', { id });
+  return (
+    <CScreen><CHeader title={$t("app.chat.screens.HushCatchUp.catch_up", "Catch up")} sub={$t("app.chat.screens.HushCatchUp.made_on_this_phone_nothing_is_sent", "Made on this phone. Nothing is sent.")} />
+      {briefOffered(f) ? <CRow icon="chats" title={$t("app.chat.screens.HushCatchUp.unread_catch_up", "Unread catch-up")} sub={$t("app.chat.screens.HushCatchUp.up_to_three_messages_from_each_unread_ch", "Up to three messages from each unread chat")} right={<CToggle label={$t("app.chat.screens.HushCatchUp.unread_catch_up", "Unread catch-up")} value={mine.brief} onChange={v => set({ brief: v })} />} /> : null}
+      {actionsOffered(f) ? <CRow icon="poll" title={$t("app.chat.screens.HushCatchUp.asked_of_you", "Asked of you")} sub={$t("app.chat.screens.HushCatchUp.finds_words_like_please_and_can_you_it_ca", "Finds words like “please” and “can you”. It can miss some.")} right={<CToggle label={$t("app.chat.screens.HushCatchUp.asked_of_you", "Asked of you")} value={mine.actions} onChange={v => set({ actions: v })} />} /> : null}
+      {showActs ? <View style={{ marginTop: S.lg }}><Text style={ct.h3}>{$t("app.chat.screens.HushCatchUp.asked_of_you", "Asked of you")}</Text>
+        {a.length ? a.map(x => <CCard key={x.id} style={{ marginTop: S.sm }} onPress={() => open(x.convId)}>
+          <Text style={ct.small}>{who(x.convId, x.from)} · {x.title}</Text><Text style={[ct.small, { color: CC.ink }]} numberOfLines={3}>{x.text}</Text>
+          <CBtn small kind="ghost" title={$t("app.chat.screens.HushCatchUp.done", "Done")} onPress={() => set({ done: [...mine.done, x.id] })} style={{ alignSelf: 'flex-start' }} />
+        </CCard>) : <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.nothing_found_in_the_last_14_days", "Nothing found in the last 14 days.")}</Text>}</View> : null}
+      {showBrief ? <View style={{ marginTop: S.lg }}><Text style={ct.h3}>{$t("app.chat.screens.HushCatchUp.unread_chats", "Unread chats")}</Text>
+        {b.length ? b.map(c => <CCard key={c.id} style={{ marginTop: S.sm }} onPress={() => open(c.id)}>
+          <Text style={ct.h3}>{c.title} · {c.unread}</Text>
+          {c.lines.map(l => <Text key={l.id} style={[ct.small, { color: CC.ink }]} numberOfLines={2}>{who(c.id, l.from)}: {l.text}</Text>)}
+          {c.more ? <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.open_the_chat_to_read_the_rest", "Open the chat to read the rest")}</Text> : null}
+        </CCard>) : <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.you_have_read_everything", "You have read everything.")}</Text>}</View> : null}
+    </CScreen>
+  );
+}
