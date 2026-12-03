@@ -8,6 +8,7 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { useComputer } from '../../lib/useComputer';
 import { GameOpponent } from '../../components/GameOpponent';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
@@ -45,7 +46,7 @@ export function GameLudo({ route, navigation }: any = {}) {
     if (seen.current >= 0 && v.result?.winner && v.result.winner === myId && (v.log_n ?? 0) > seen.current) setParty(true);
     seen.current = v.log_n ?? 0;
   }, [g?.version]);
-  const [vs, setVs] = useState(false); const bot = vs && !matchId && s.turn > 0 && s.winner == null; const turnOf = useRef(() => {});   // against the computer, every colour but mine is played by it
+  const [vs, setVs] = useState(false); const ease = useComputer('ludo', on && vs && !matchId); const bot = vs && !matchId && s.turn > 0 && s.winner == null; const turnOf = useRef(() => {});   // against the computer, every colour but mine is played by it
   useEffect(() => { if (!on || !bot || busy) return; const h = setTimeout(() => turnOf.current(), DUR.emphasis * 2); return () => clearTimeout(h); }, [on, bot, busy, s]);
   if (!on) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><Text style={T.small}>{$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   if (matchId && !v) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Ludo.try_again", "Try again")} onPress={load} /> : null}</Screen>;
@@ -61,7 +62,7 @@ export function GameLudo({ route, navigation }: any = {}) {
     setBusy(true); spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: DUR.wobble, easing: EASE.out, useNativeDriver: true }).start(); tm.current = setTimeout(apply, DUR.wobble);
   };
   const move = (i: number) => { if (matchId) { send({ token: i }); return; } const n = ludoMove(s, i); const e = ludoEvents(s, n, i); setEv(v => ({ out: v.out + e.out, cap: v.cap + e.cap, home: v.home + e.home })); setS(n); setMoves(m => m + 1); if (n.winner != null && (!vs || n.winner === s.players[0])) setParty(true); };
-  turnOf.current = () => { if (s.roll == null) roll(); else { const i = ludoBest(s); if (i != null) move(i); } };
+  turnOf.current = () => { if (s.roll == null) roll(); else { const i = ludoBest(s, ease.current); if (i != null) move(i); } };
   const restart = (f: boolean) => { if (tm.current) clearTimeout(tm.current); setBusy(false); setFour(f); setS(ludoNew(f ? [0, 1, 2, 3] : [0, 2])); setParty(false); };
   const sq = (x: number, y: number, fill: string, k: string) => <Rect key={k} x={x * u} y={y * u} width={u} height={u} fill={fill} stroke="#0001" strokeWidth={0.6} />;
   return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><View testID="game-ludo">

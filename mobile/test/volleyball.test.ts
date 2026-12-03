@@ -65,8 +65,8 @@ test('two phones: the block is made on the phone of whoever blocks, and the othe
   assert.ok(high(L.at(me, L.stand({ ...them, jump: [1.7, -9, -9, -9] })), 2) > 0.5, 'their jump is seen'); assert.equal(high(L.at(me, L.stand(them)), 2), 0);
 });
 test('jumping decides matches: the same player scores far more with jump spikes and blocks, and the computer still scores', () => {
-  const run = (jumps: boolean) => { let mine = 0, theirs = 0; for (let seed = 1; seed <= 12; seed++) {
-    let s = vbNew(seed); for (let k = 0; k < 60 * 3600 && s.winner == null; k++) {
+  const run = (jumps: boolean, ease = 0) => { let mine = 0, theirs = 0; for (let seed = 1; seed <= 12; seed++) {
+    let s: VB = { ...vbNew(seed), ease }; for (let k = 0; k < 60 * 3600 && s.winner == null; k++) {
       const b = s.ball, p = ballAt(s); if (!b) { if (s.server === 0) s = play(s, 'serve', 0.5); s = step(s, 1 / 60); continue; }
       const wall = jumps && b.side === 1 && b.kind === 'set', run = jumps && b.side === 0 && b.by === 0 && s.touches === 1, dt = s.t - b.t0;
       if (canTouch(s, 0) && !(run && high(s, 0))) s = play(s, s.touches >= 2 ? (p!.z > 1 && s.pl[0].y <= 0.66 ? 'spike' : 'tip') : 'bump', s.pl[2].x + s.pl[3].x > 1 ? 0.12 : 0.88);
@@ -74,7 +74,7 @@ test('jumping decides matches: the same player scores far more with jump spikes 
       const ty = wall ? 0.55 : run ? 0.62 : b.side === 0 ? Math.max(NET_Y + 0.05, b.ty) : 0.75; const go = (d: number) => (Math.abs(d) > 0.01 ? Math.sign(d) : 0);
       s = step(s, 1 / 60, go(b.tx - s.pl[0].x), go(ty - s.pl[0].y));
     } assert.notEqual(s.winner, null); mine += s.score[0]; theirs += s.score[1]; } return [mine, theirs]; };
-  const a = run(false), b = run(true); console.log('volleyball points, on the ground / jumping', a, b); assert.ok(b[0] > a[0] + 20 && b[1] > 20);
+  const a = run(false), b = run(true); console.log('volleyball points, on the ground / jumping', a, b); assert.ok(b[0] > a[0] + 20 && b[1] > 20); const c = run(true, 4); console.log('volleyball points, made easier by staff', c); assert.ok(c[0] - c[1] > b[0] - b[1] + 20);
 });
 
 // ---- four phones

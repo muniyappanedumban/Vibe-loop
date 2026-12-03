@@ -19,13 +19,13 @@ export function GamesDesk() {
   const { Card, Pill, Toggle } = KIT;
   const [games, setGames] = useState<Game[] | null>(null); const [base, setBase] = useState<Layer | null>(null); const [modes, setModes] = useState<Record<string, Mode>>({});
   const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [reason, setReason] = useState(''); const [tunes, setTunes] = useState<Record<string, Tune>>({}); const [draft, setDraft] = useState<{ strength: string; time: string }>({ strength: '', time: '' }); const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
+  const [reason, setReason] = useState(''); const [tunes, setTunes] = useState<Record<string, Tune>>({}); const [used, setUsed] = useState<Record<string, string[]>>({}); const [draft, setDraft] = useState<{ strength: string; time: string }>({ strength: '', time: '' }); const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
       setGames(await api<Game[]>('/games/registry'));
       const l = await api<{ layers: Record<string, Layer> }>('/admin/config/layers'); setBase(l.layers.base ?? {});
       setModes(await api<Record<string, Mode>>('/admin/features/modes'));
-      setTunes((await api<{ items: Record<string, Tune> }>('/admin/games/tuning')).items); setErr(null);
+      const t = await api<{ items: Record<string, Tune>; used?: Record<string, string[]> }>('/admin/games/tuning'); setTunes(t.items); setUsed(t.used ?? {}); setErr(null);
     } catch (e) { setErr((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]); useSettingsChanged(load);
@@ -66,17 +66,17 @@ export function GamesDesk() {
                 {MODES.map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></td>
             </tr>, open === g.id ? <tr key={`${g.id}-r`}><td colSpan={7}><ol className="small">{g.rules.map((r, i) => <li key={i}>{r}</li>)}</ol>
               {modes[k]?.reason ? <p className="muted small">Mode reason: {modes[k].reason}</p> : null}
-              <div className="row small" aria-label={`${g.name} difficulty (admin only)`}>
+              {!used[g.id] ? <p className="muted small">This game has no computer strength to set.</p> : <div className="row small" aria-label={`${g.name} difficulty (admin only)`}>
                 <strong>Difficulty (admin only, never shown to people)</strong>
-                <span className="muted">Now: strength {tunes[g.id]?.strength ?? 'default'} · time per move {tunes[g.id]?.timeBudgetMs ? `${tunes[g.id].timeBudgetMs} ms` : 'default'}{tunes[g.id]?.by ? ` · ${tunes[g.id].by}` : ''}</span>
+                <span className="muted">Now: strength {tunes[g.id]?.strength ?? 'default (5, the hardest)'}{used[g.id].includes('timeBudgetMs') ? ` · time per move ${tunes[g.id]?.timeBudgetMs ? `${tunes[g.id].timeBudgetMs} ms` : 'default'}` : ''}{tunes[g.id]?.by ? ` · ${tunes[g.id].by}` : ''}</span>
                 <select aria-label={`${g.name} strength`} value={draft.strength} onChange={e => setDraft({ ...draft, strength: e.target.value })}>
                   <option value="">strength: default</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>strength {n}</option>)}</select>
-                <input aria-label={`${g.name} time budget ms`} type="number" min={200} max={2000} placeholder="ms per move (200–2000)" value={draft.time} onChange={e => setDraft({ ...draft, time: e.target.value })} />
+                {used[g.id].includes('timeBudgetMs') ? <input aria-label={`${g.name} time budget ms`} type="number" min={200} max={2000} placeholder="ms per move (200–2000)" value={draft.time} onChange={e => setDraft({ ...draft, time: e.target.value })} /> : null}
                 <button className="btn sm" disabled={busy || !ok || (!draft.strength && !draft.time)} onClick={() => setTune(g.id)}>Save difficulty</button>
                 <button className="btn sm ghost" disabled={busy || !ok || !tunes[g.id]} onClick={() => resetTune(g.id)}>Back to defaults</button>
-              </div></td></tr> : null];
+              </div>}</td></tr> : null];
           })}</tbody></table>
-        <p className="muted small">Difficulty needs the same reason; it is audited and never sent to the app. Mode needs a reason above. Maintenance shows the game as under maintenance; read only lets running games be seen but not played.
+        <p className="muted small">Difficulty needs the same reason; it is audited, and people never see a level. A game being played takes it up the next time it is opened. Mode needs a reason above. Maintenance shows the game as under maintenance; read only lets running games be seen but not played.
           Each switch's full history (and put back) is on All Switches.</p>
       </Card>
     </div>

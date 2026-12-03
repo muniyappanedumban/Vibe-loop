@@ -10,6 +10,7 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { useComputer } from '../../lib/useComputer';
 import { GameOpponent } from '../../components/GameOpponent';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
@@ -27,7 +28,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
   const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
   const { g, msg, busy: sending, load, send } = useMatch<CarromServer>(matchId, navigation); const v = g?.state?.players ? g.state : null;
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_carrom === true);
-  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You'; const [vs, setVs] = useState(false); const names = v ? v.players.map(id => (id === myId ? myName : other)) : [myName, vs ? 'Computer' : 'Friend'];
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You'; const [vs, setVs] = useState(false); const ease = useComputer('carrom', on && vs && !matchId); const names = v ? v.players.map(id => (id === myId ? myName : other)) : [myName, vs ? 'Computer' : 'Friend'];
   const turned = !!v && v.players[1] === myId; const flip = useRef(1); flip.current = turned ? -1 : 1;   // my own line is always at the bottom
   const { width } = useWindowDimensions(); const size = Math.min(width - 32, 380);
   const [s, setS] = useState<Carrom>(carromNew); const [angle, setAngle] = useState(-Math.PI / 2); const [power, setPower] = useState(0.6); const [party, setParty] = useState(false);
@@ -67,7 +68,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
     const done = (end: Carrom) => { setS(end); if (end.winner != null && (!vs || end.winner === 0)) setParty(true); };
     if (rm) done(playOut(shot)); else run(shot, st => done(settle(st, fell.current)));
   };
-  turnOf.current = async live => { const b = await carromBest(s, () => new Promise(r => setTimeout(() => r(live()), 0))); if (b && live()) play(shoot(placeStriker(s, b.x), b.angle + (Math.random() - 0.5) * 0.02, b.power)); };   // a hand that shakes a little, like anybody's
+  turnOf.current = async live => { const b = await carromBest(s, () => new Promise(r => setTimeout(() => r(live()), 0))); if (b && live()) play(shoot(placeStriker(s, b.x), b.angle + (Math.random() - 0.5) * (0.02 + 0.05 * ease.current), b.power)); };   // a hand that shakes a little, like anybody's
   const restart = () => { if (raf.current != null) cancelAnimationFrame(raf.current); raf.current = null; setS(carromNew()); setParty(false); };
   const L = size; const aimLen = 0.12 + power * 0.25;
   return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><View testID="game-carrom">

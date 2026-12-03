@@ -18,6 +18,7 @@ import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { fourOf, phonesFor } from '../../lib/phoneGames';
+import { useComputer } from '../../lib/useComputer';
 import { useLiveGame } from '../../lib/useGameLink';
 import { VB_LIVE, VB_LIVE4, vbNew, play, jump, high, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
 
@@ -46,12 +47,12 @@ export function GameVolleyball({ route, navigation }: any = {}) {
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.5;
   const [s, setS] = useState<VB>(() => vbNew(Math.floor(Math.random() * 1e6)));
-  const [party, setParty] = useState(false); const [quad, setQuad] = useState(false); const finding = useConfig(x => (x.cfg.features as any).gameMatch === true);
+  const ease = useComputer('volleyball', on && !matchId); const [party, setParty] = useState(false); const [quad, setQuad] = useState(false); const finding = useConfig(x => (x.cfg.features as any).gameMatch === true);
   const cur = useRef(s); cur.current = s; const dir = useRef({ move: 0, fwd: 0 }); const raf = useRef<number | null>(null); const last = useRef(Date.now());
   const live = useLiveGame<VB>(matchId, on, navigation, pick, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
   useEffect(() => {
     if (!on || !playing) return;
-    const tick = () => { const now = Date.now(); const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now;
+    const tick = () => { const now = Date.now(); const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now; if (!matchId) cur.current.ease = ease.current;
       const n = step(cur.current, dt, dir.current.move, dir.current.fwd); if (n !== cur.current) { const won = n.winner === 0 && cur.current.winner == null; put.current(n); if (won) setParty(true); }
       raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);

@@ -13,7 +13,7 @@ export type P = { x: number; y: number };
 export type Ball = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; z0: number; side: Who; by: number; kind: Shot; over?: boolean; dead?: boolean; to?: number; own?: boolean };   // dead: into the net or out, so nobody can play it
 /** Four phones: my seat, who serves, and who served last on each side (0 me, 1 my partner, 2 and 3 the others). */
 export type Four = { seat: number; srv: number; prev: [number, number] };
-export type VB = { four?: Four; jump: [number, number, number, number]; friend?: boolean; t: number; pl: [P, P, P, P]; ball: Ball | null; touches: number; score: [number, number]; server: Who; winner: Who | null;
+export type VB = { ease?: number; four?: Four; jump: [number, number, number, number]; friend?: boolean; t: number; pl: [P, P, P, P]; ball: Ball | null; touches: number; score: [number, number]; server: Who; winner: Who | null;
   msg: string; seed: number; readyAt: number; idleFrom: number; last: string | null };
 // players 0 = you, 1 = teammate (side 0); 2, 3 = computer (side 1)
 export const NET_Y = 0.5, NET_H = 0.55, REACH = 0.12, HIT_Z: [number, number] = [0.2, 2.6];
@@ -21,6 +21,8 @@ export const SPEED = { you: 0.6, mate: 0.6, cpu: 0.78 }, CPU_REACT = 0.18, CPU_E
 const SHOTS: Record<Shot, { T: number; h: number }> = { serve: { T: 1.3, h: 2.6 }, bump: { T: 1.0, h: 2.4 }, set: { T: 0.9, h: 2.2 }, spike: { T: 0.42, h: 0.4 }, tip: { T: 0.9, h: 1.2 }, block: { T: 0.55, h: 0.5 } };
 export const JUMP_T = 0.7, JUMP_Z = 1, BLOCK_Z = 1.7, BLOCK_X = 0.12, BLOCK_Y = 0.12;   // seconds in the air, how high, what a standing player's hands reach, how wide and how near the net
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Staff can make the computer team easier (ease 1 to 4, else 0). */
+const feet = (s: VB) => 1 - 0.14 * (s.ease ?? 0);
 const rnd = (s: VB) => { s.seed = (s.seed * 1103515245 + 12345) % 2147483648; return s.seed / 2147483648; };
 const sideOf = (i: number): Who => (i < 2 ? 0 : 1);
 const HOME: P[] = [{ x: 0.3, y: 0.78 }, { x: 0.7, y: 0.72 }, { x: 0.3, y: 0.22 }, { x: 0.7, y: 0.28 }];
@@ -74,7 +76,7 @@ function launch(s: VB, by: number, kind: Shot, tx: number, ty: number, fromZ: nu
     b.own = true; b.dead = doomed(b); b.to = same ? by ^ 1 : d(them[0]) <= d(them[1]) ? them[0] : them[1];
   }
   s.touches = same ? s.touches + 1 : 0; s.last = kind;
-  if (sideOf(by) === 0 && !same) s.readyAt = s.t + CPU_REACT;
+  if (sideOf(by) === 0 && !same) s.readyAt = s.t + CPU_REACT + 0.08 * (s.ease ?? 0);
 }
 
 /** You (player 0) play a shot. Bump/set keep it on your side (touch count), spike/tip send it over; spike needs a high ball near the net. */
@@ -135,19 +137,19 @@ export function step(s0: VB, dt: number, move = 0, fwd = 0): VB {
   else if (b.side === 1 && s.t >= s.readyAt) {
     const near = Math.hypot(s.pl[2].x - b.tx, s.pl[2].y - b.ty) <= Math.hypot(s.pl[3].x - b.tx, s.pl[3].y - b.ty) ? 2 : 3;
     const i = b.by === near ? (near === 2 ? 3 : 2) : near;
-    moveTo(s, i, b.tx, clamp(b.ty, 0.02, NET_Y - 0.05), SPEED.cpu, dt);
+    moveTo(s, i, b.tx, clamp(b.ty, 0.02, NET_Y - 0.05), SPEED.cpu * feet(s), dt);
     if (canTouch(s, i)) {
       const open = s.pl[0].x < 0.5 ? 0.92 : 0.08;
       if (s.touches === 0) launch(s, i, 'bump', 0.5, 0.36, p.z);
       else if (s.touches === 1) launch(s, i, 'set', i === 2 ? s.pl[3].x : s.pl[2].x, 0.43, p.z);
       else {
         const wall = [0, 1].some(q => aloft(s, q) && Math.abs(s.pl[q].x - s.pl[i].x) <= BLOCK_X * 1.5 && s.pl[q].y - NET_Y <= BLOCK_Y);   // they see a block and sometimes play over it
-        const kind = p.z > 1.0 && !(wall && rnd(s) < 0.5) ? 'spike' : 'tip'; launch(s, i, kind, open + (rnd(s) * 2 - 1) * CPU_ERR, kind === 'spike' ? 0.9 : 0.7, p.z);
+        const kind = p.z > 1.0 && !(wall && rnd(s) < 0.5) ? 'spike' : 'tip'; launch(s, i, kind, open + (rnd(s) * 2 - 1) * (CPU_ERR + 0.05 * (s.ease ?? 0)), kind === 'spike' ? 0.9 : 0.7, p.z);
       }
     }
   } else if (b.side === 0 && b.kind === 'set') {                     // they see your attack coming: one goes to the net and jumps as the ball comes down
     const i = Math.abs(s.pl[2].x - b.tx) <= Math.abs(s.pl[3].x - b.tx) ? 2 : 3, o = 5 - i;
-    moveTo(s, i, b.tx, NET_Y - 0.06, SPEED.cpu, dt); moveTo(s, o, 0.5, 0.2, SPEED.cpu * 0.5, dt);
+    moveTo(s, i, b.tx, NET_Y - 0.06, SPEED.cpu * feet(s), dt); moveTo(s, o, 0.5, 0.2, SPEED.cpu * 0.5, dt);
     if (!aloft(s, i) && s.t - b.t0 > b.T * 0.62 && Math.abs(s.pl[i].x - b.tx) < BLOCK_X) takeOff(s, i);
   } else if (b.side === 0) { moveTo(s, 2, 0.3, 0.22, SPEED.cpu * 0.5, dt); moveTo(s, 3, 0.7, 0.28, SPEED.cpu * 0.5, dt); }
   const g = s.ball!;

@@ -9,7 +9,7 @@ export type Shot = 'clear' | 'drop' | 'smash' | 'drive';
 export type Flight = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; by: Who; kind: Shot; z0: number; cleared?: boolean; dead?: boolean; to?: number; who?: number; serve?: boolean };   // doubles: to = whose shuttle it is, serve = only that player may return it; dead: it will hit the net, so nobody can return it
 /** Doubles. Players: 0 you, 1 your partner, 2 and 3 the other side (me = 0, cpu = 2, a = 1, b = 3). right = who stands in each side's right-hand court. */
 export type Pair = { a: { x: number; y: number }; b: { x: number; y: number }; srv: number; right: [number, number] };
-export type Bad = { seat?: number; pair?: Pair; friend?: boolean; idleFrom?: number; t: number; me: { x: number; y: number }; cpu: { x: number; y: number }; sh: Flight | null; score: [number, number];
+export type Bad = { ease?: number; seat?: number; pair?: Pair; friend?: boolean; idleFrom?: number; t: number; me: { x: number; y: number }; cpu: { x: number; y: number }; sh: Flight | null; score: [number, number];
   server: Who; winner: Who | null; msg: string; seed: number; cpuReadyAt: number; rally: number; last: string | null };
 
 export const NET_Y = 0.5, NET_H = 0.42;              // net height in the same unit as z (shuttle height)
@@ -23,6 +23,8 @@ export const POINTS = 21, CAP = 30;
 const SHOT: Record<Shot, { T: number; h: number; deep: number }> = {
   clear: { T: 1.25, h: 3.2, deep: 0.92 }, drop: { T: 0.95, h: 1.05, deep: 0.62 }, smash: { T: 0.42, h: 0.6, deep: 0.82 }, drive: { T: 0.7, h: 0.75, deep: 0.8 } };
 
+/** Staff can make the computer easier (ease 1 to 4, else 0): slower feet, later reactions, a shakier hand. */
+const feet = (s: Bad) => 1 - 0.14 * (s.ease ?? 0), react = (s: Bad) => CPU_REACT + 0.08 * (s.ease ?? 0), shake = (s: Bad) => CPU_ERR + 0.04 * (s.ease ?? 0);
 const mil = (v: number) => Math.round(v * 1000) / 1000;
 const rnd = (s: Bad) => { s.seed = (s.seed * 1103515245 + 12345) % 2147483648; return s.seed / 2147483648; };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -57,7 +59,7 @@ function launch(s: Bad, by: Who, kind: Shot, aimX: number, fromZ: number) {
   const ty = by === 0 ? NET_Y - depth : NET_Y + depth;
   s.sh = { x0: pl.x, y0: pl.y, tx: mil(clamp(aimX, 0.02, 0.98)), ty, t0: s.t, T: c.T, h: kind === 'smash' ? Math.min(c.h, fromZ) : c.h, by, kind, z0: fromZ };
   s.last = kind; s.rally += 1;
-  if (by === 0) s.cpuReadyAt = s.t + CPU_REACT;
+  if (by === 0) s.cpuReadyAt = s.t + react(s);
 }
 
 /** You hit (or serve). Allowed only when the shuttle is in reach on your side, or to serve. A smash needs the shuttle high. */
@@ -104,12 +106,12 @@ export function step(s0: Bad, dt: number, move = 0, fwd = 0): Bad {
   else if (f && f.by === 0 && s.t >= s.cpuReadyAt) {
     // go to where the shuttle will be hittable on its way down (a point near the landing spot)
     const gx = f.tx, gy = clamp(f.ty - 0.04, 0.04, NET_Y - 0.06);
-    const dx = gx - s.cpu.x, dy = gy - s.cpu.y, d = Math.hypot(dx, dy), m = Math.min(d, SPEED.cpu * dt);
+    const dx = gx - s.cpu.x, dy = gy - s.cpu.y, d = Math.hypot(dx, dy), m = Math.min(d, SPEED.cpu * feet(s) * dt);
     if (d > 1e-6) { s.cpu.x += dx / d * m; s.cpu.y += dy / d * m; }
     if (reach(s, 1)) {
       const p = shuttle(s)!;
       const kind: Shot = p.z > 1.3 && s.cpu.y > 0.22 ? 'smash' : s.me.y > 0.78 ? 'drop' : 'clear';
-      const aim = (s.me.x < 0.5 ? 0.93 : 0.07) + (rnd(s) * 2 - 1) * CPU_ERR;
+      const aim = (s.me.x < 0.5 ? 0.93 : 0.07) + (rnd(s) * 2 - 1) * shake(s);
       launch(s, 1, kind, aim, p.z);
     }
   } else if (f && f.by === 1 && s.t >= s.cpuReadyAt) {
@@ -170,7 +172,7 @@ function pairHit(s: Bad, i: number, kind: Shot, aimX: number, z: number) {
   const by = side(i), m = man(s, i); launch(s, by, kind, 0.5, z);
   const f = s.sh!; f.x0 = mil(m.x); f.y0 = mil(m.y); f.tx = mil(clamp(aimX, -0.1, 1.1));
   const d = (k: number) => Math.hypot(man(s, k).x - f.tx, man(s, k).y - f.ty); const [a, b] = by === 0 ? [2, 3] : [0, 1];
-  f.to = d(a) <= d(b) ? a : b; f.who = i; s.cpuReadyAt = s.t + CPU_REACT;
+  f.to = d(a) <= d(b) ? a : b; f.who = i; s.cpuReadyAt = s.t + (by === 0 ? react(s) : CPU_REACT);
 }
 function pairServe(s: Bad, kind: Shot, aim: number) {
   const i = s.pair!.srv, them = 1 - side(i); const fromRight = s.pair!.right[side(i)] === i; const r = s.pair!.right[them];
@@ -189,11 +191,11 @@ function pairMove(s: Bad, dt: number) {
     const f = s.sh, m = man(s, i), near0 = side(i) === 0, mine = f.by !== side(i) && f.to === i;
     if (mine && s.t < s.cpuReadyAt) continue;
     const gx = mine ? f.tx : courtX(s, i), gy = !mine ? (near0 ? 0.78 : 0.22) : near0 ? clamp(f.ty + 0.04, NET_Y + 0.06, 0.96) : clamp(f.ty - 0.04, 0.04, NET_Y - 0.06);
-    const dx = gx - m.x, dy = gy - m.y, d = Math.hypot(dx, dy), go = Math.min(d, (mine ? PAIR_SPEED : 0.54) * dt);
+    const dx = gx - m.x, dy = gy - m.y, d = Math.hypot(dx, dy), go = Math.min(d, (mine ? PAIR_SPEED : 0.54) * (near0 ? 1 : feet(s)) * dt);
     if (d > 1e-6) { m.x += dx / d * go; m.y += dy / d * go; }
     if (!mine || f.dead || !inCourt(f.tx, f.ty) || !near(s, side(i), m)) continue;      // a shuttle going out is left alone
     const z = shuttle(s)!.z, back = near0 ? 1 - m.y : m.y;
-    const err = CPU_ERR * (1 + (s.rally / PAIR_TIRE) ** 2);                                     // long rallies tire the computer players, on both sides alike
+    const err = (near0 ? CPU_ERR : shake(s)) * (1 + (s.rally / PAIR_TIRE) ** 2);                                     // long rallies tire the computer players, on both sides alike
     pairHit(s, i, z > 1.3 && back > 0.22 ? 'smash' : rnd(s) < 0.5 ? 'drop' : 'clear', openX(s, side(i)) + (rnd(s) * 2 - 1) * err, z);
   }
 }

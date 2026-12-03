@@ -17,6 +17,7 @@ import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { fourOf } from '../../lib/phoneGames';
+import { useComputer } from '../../lib/useComputer';
 import { useLiveGame } from '../../lib/useGameLink';
 import { BAD_LIVE, BAD_LIVE4, badDoubles, badNew, myServe, openX, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
 
@@ -43,13 +44,13 @@ export function GameBadminton({ route, navigation }: any = {}) {
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.55;
   const [s, setS] = useState<Bad>(() => badNew(Math.floor(Math.random() * 1e6)));
-  const [party, setParty] = useState(false);
+  const ease = useComputer('badminton', on && !matchId); const [party, setParty] = useState(false);
   const fresh = (doubles: boolean) => { const seed = Math.floor(Math.random() * 1e6); const n = doubles ? badDoubles(seed) : badNew(seed); cur.current = n; setS(n); };
   const cur = useRef(s); cur.current = s; const dir = useRef({ move: 0, fwd: 0 }); const raf = useRef<number | null>(null); const last = useRef(Date.now());
   const live = useLiveGame<Bad>(matchId, on, navigation, pick, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
   useEffect(() => {
     if (!on || !playing) return;
-    const tick = () => { const now = Date.now(); const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now;
+    const tick = () => { const now = Date.now(); const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now; if (!matchId) cur.current.ease = ease.current;
       const n = step(cur.current, dt, dir.current.move, dir.current.fwd); if (n !== cur.current) { put.current(n); if (n.winner === 0) setParty(true); }
       raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);

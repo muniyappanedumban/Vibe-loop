@@ -20,3 +20,12 @@ test('Carrom: every shot is legal, from both sides, and a whole game ends', asyn
   assert.ok(s.winner != null, `no winner after ${n} shots: ${s.score}`);
   assert.equal(await carromBest(carromNew(), async () => false), null, 'leaving the game stops the search');
 });
+
+import { simulate as badSim, badNew, shuttle, reach as badReach, NET_Y as BN } from '../src/lib/games16/badminton.ts';
+import { ludoBest as lb, ludoNew as ln, movable as lm } from '../src/lib/games16/ludo.ts';
+test('staff can make the computer easier: the same player scores more against it', () => {
+  const run = (ease: number) => { let d = 0; for (let seed = 1; seed <= 8; seed++) { const s = badSim(s => { const p = shuttle(s), f = s.sh; if (!f || f.by === 0 || !p) return { move: 0, fwd: 0, shot: !f && s.server === 0 ? 'clear' : null, aim: 0.1 };
+    const go = (v: number) => (Math.abs(v) > 0.01 ? Math.sign(v) : 0); return { move: go(f.tx - s.me.x), fwd: go(Math.max(BN + 0.07, f.ty) - s.me.y), shot: badReach(s, 0) ? (p.z > 1.3 ? 'smash' : 'clear') : null, aim: s.cpu.x < 0.5 ? 0.93 : 0.07 }; }, seed, 3600, { ...badNew(seed), ease }); d += s.score[0] - s.score[1]; } return d; };
+  const a = run(0), b = run(4); console.log('badminton margin, hardest / easiest', a, b); assert.ok(b > a);
+  const s = { ...ln([0, 2]), roll: 6 }; assert.ok(lm(s, 6).includes(lb(s, 4, 0.1)!)); assert.equal(lb(s, 0, 0), lb(s, 0, 0.99));
+});
