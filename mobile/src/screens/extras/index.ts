@@ -206,7 +206,7 @@ Object.assign(ADDON_SCREENS, { Compare, CompareProduct });
 // CAT10K M086 wellbeing extras: focus streak, weekly balance, mindful pause (R114 port)
 import { Balance } from '../Balance';
 Object.assign(ADDON_SCREENS, { Balance });
-ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' } as any);
+ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' });
 import { ChangePassword } from '../ChangePassword';
 Object.assign(ADDON_SCREENS, { ChangePassword });
 import { LOCAL_ROUTE } from '../GamesHub';
