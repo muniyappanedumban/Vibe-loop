@@ -26,7 +26,7 @@ function Anim({ l, children }: { l: Layer; children: React.ReactNode }) {
 }
 /** The words have a dark shadow; a drawing inside a Text gets none, so a darker pin stands behind it (a white pin on a bright sky). */
 function Pin({ size, color }: { size: number; color: string }) {
-  return <View style={{ width: size, height: size }}><View style={StyleSheet.absoluteFill}><Icon name="pin" size={size} color="#000000" stroke={5} duo={false} /></View><Icon name="pin" size={size} color={color} duo={false} /></View>;
+  return <View style={{ width: size, height: size }}><View style={StyleSheet.absoluteFill}><Icon name="pin" size={size} color="#000000" stroke={5} duo={false} /></View><View style={StyleSheet.absoluteFill}><Icon name="pin" size={size} color={color} duo={false} /></View></View>;
 }
 function Typed({ l, style, lines }: { l: Layer; style: any; lines: number }) {
   const rm = useReduceMotion(); const on = l.anim === 'type' && !rm; const [ms, setMs] = useState(0);
