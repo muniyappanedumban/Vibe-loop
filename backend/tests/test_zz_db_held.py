@@ -2,7 +2,7 @@
 Save first (db.commit()), ask afterwards. KNOWN: why a place may stay."""
 from app.db_held import HELD
 
-KNOWN = {"app.pay_orders:ask": "a signed payment event: its replay mark is saved together with the answer, so a failure is tried again"}
+KNOWN = {"app.pay_orders:ask": "tests call confirm_and_mark without an answer; the webhooks ask first (routes_money.ask_first)"}
 
 
 def test_nothing_slow_ran_with_a_connection_held():
