@@ -55,7 +55,7 @@ const ROUTES = ['/', '/campaigns', '/campaigns/new', '/campaigns/c0', '/campaign
   '/invoices', '/invoices/i1', '/profile', '/settings', '/support', '/support/t1', '/learn', '/learn/a1', '/create', '/audiences', '/forms', '/analytics', '/installs', '/compose', '/team', '/trustcheck'];
 const strip = s => s.replaceAll(':focus-visible', ':is(a[href], button, input, select, textarea)').replace(/:(hover|focus-within|focus-visible|focus|active|checked)\b/g, '').replace(/:not\(:disabled\)/g, '').replace(/^html\.mo-scrolled:has\([^)]*\]\)\s*/, '').replace(/\.copied\b/g, '.copy').replace(/:is\(\.field, label, form\)/, ':is(.field, label, form)').trim();   // shadow → the header; Copied → the copy button it comes from
 const seen = {}, found = {}; let animOn = 0, animReduce = 0, animOff = 0;
-const b = await chromium.launch();
+const b = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
 for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', true, 'reduce'], ['off', false, 'no-preference']]) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: rm });
   const p = await ctx.newPage(); await stub(p, motion); await p.addInitScript(() => sessionStorage.setItem('vibeloop.adworks.token', 'demo-token'));

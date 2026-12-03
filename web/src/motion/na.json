@@ -263,10 +263,6 @@
   "screen": "Preview",
   "reason": "no primary button on this screen"
  },
- "ads.r72_ads_manager_web_profile_copied_chip": {
-  "screen": "Profile",
-  "reason": "no Copy action on this screen"
- },
  "ads.r72_ads_manager_web_profile_hint_bubble": {
   "screen": "Profile",
   "reason": "no field with a hint or help line on this screen"
@@ -394,5 +390,61 @@
  "ads.r132_ads_manager_web_grievance_copied_chip": {
   "screen": "Grievance",
   "reason": "nothing to copy on this screen"
+ },
+ "ads.r72_ads_manager_web_sign_in_hint_bubble": {
+  "screen": "SignIn",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_campaign_table_hint_bubble": {
+  "screen": "CampaignTable",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_campaigns_hint_bubble": {
+  "screen": "Campaigns",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_versions_hint_bubble": {
+  "screen": "Versions",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_versions_focus_ring": {
+  "screen": "Versions",
+  "reason": "nothing on this screen takes keyboard focus"
+ },
+ "ads.r72_ads_manager_web_library_hint_bubble": {
+  "screen": "Library",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_leads_hint_bubble": {
+  "screen": "Leads",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_window_report_hint_bubble": {
+  "screen": "WindowReport",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_account_switcher_panels_rise": {
+  "screen": "AccountSwitcher",
+  "reason": "no card or block on this screen"
+ },
+ "ads.r72_ads_manager_web_account_switcher_hint_bubble": {
+  "screen": "AccountSwitcher",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_polygon_picker_panels_rise": {
+  "screen": "PolygonPicker",
+  "reason": "no card or block on this screen"
+ },
+ "ads.r72_ads_manager_web_form_inbox_hint_bubble": {
+  "screen": "FormInbox",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_ticket_view_hint_bubble": {
+  "screen": "TicketView",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_step_up_sheet_hint_bubble": {
+  "screen": "StepUpSheet",
+  "reason": "no hint text inside a field on this screen"
  }
 }
