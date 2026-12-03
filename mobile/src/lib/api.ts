@@ -103,8 +103,11 @@ export const refreshAccess = (): Promise<string | null> => refreshOutcome().then
 export const ACCOUNT_CHANGED = 'account_changed';
 const changed = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });
 
+/** Set by lib/appPin. While it holds an account, the server must first hide that person's locked chats from this session; nothing else is asked until it has. no: goes up then, and answers asked for before count no more. */
+export const cover = { no: 0, holds: (_: string | null): boolean => false, clear: async (_: string | null): Promise<void> => {} };
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
-  const { apiUrl, token, activeId: callerId } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
+  { const st = useSession.getState(); if (st.token && !/^\/(auth\/|app-config|me\/duress$)/.test(path) && cover.holds(st.activeId)) await cover.clear(st.activeId); }
+  const { apiUrl, token, activeId: callerId } = useSession.getState(); const mine = scope(), part = cover.no; const gone = () => !!token && (!same(mine) || part !== cover.no);   // a sign-in (no token yet) is what changes the account
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, ...(Platform.OS !== 'web' ? { 'x-platform': Platform.OS } : {}), 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });

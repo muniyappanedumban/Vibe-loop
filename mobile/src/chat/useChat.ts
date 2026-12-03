@@ -87,7 +87,7 @@ const sync = gateSync(chatSync<Msg>({
 /** A read whose answer counts only for the account that asked. */
 const take = async <T,>(p: Promise<T>, use: (r: T) => void): Promise<void> => { const mine = scope(); const r = await p; if (same(mine)) use(r); };
 const wrap = async <T,>(p: Promise<T>) => { const mine = scope(); try { const r = await p; if (same(mine)) set({ error: null }); return r; } catch (e: any) { if (same(mine)) set({ error: e.message }); throw e; } };
-const cacheKey = (id: string) => `vibeloop-chat-cache-${id}`; let loads = 0, lists = 0; let saveT: any = null;
+export const cacheKey = (id: string) => `vibeloop-chat-cache-${id}`; let loads = 0, lists = 0; let saveT: any = null;
 
 export const chat = {
   reset: () => { sync.reset(); for (const k of Object.keys(lastRead)) delete lastRead[k]; clearTimeout(saveT); saveT = null; set(init, true); },

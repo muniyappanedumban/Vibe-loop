@@ -137,3 +137,14 @@ def test_an_old_token_without_a_session_is_hidden_while_a_decoy_is_live(client, 
         db.merge(M.KV(ns="duressS", key=sid, value={"at": 1})); db.commit()
         kept = D.push_tokens(db, "usr_riya", [NS(session_id=None), NS(session_id="ses_other")], {"route": "ChatRoom", "params": {"id": "cv_u1"}})
         assert [t.session_id for t in kept] == ["ses_other"]
+
+
+def test_the_phone_checked_the_pin_itself(client, admin):
+    """The app keeps its PINs on the phone: no PIN is sent, and it works while the switch is off, because the phone loads nothing until it did."""
+    lock(); real, _ = signin(client); other, _ = signin(client); assert "cv_u1" in ids(client, other)
+    assert client.post("/me/duress", headers=other, json={"here": True}).json() == {"ok": True}
+    assert "cv_u1" not in ids(client, other) and "cv_u1" in ids(client, real)
+    assert client.post("/me/duress", headers=other, json={"here": True, "signOutOthers": True}).status_code == 200
+    assert client.get("/me", headers=real).status_code == 401 and client.get("/me", headers=other).status_code == 200
+    fresh, _ = signin(client); client.post("/me/duress", headers=other, json={"here": True, "signOutOthers": True}); assert client.get("/me", headers=fresh).status_code == 200
+    set_features(client, admin, duressPin=True); assert client.post("/me/duress", headers=fresh, json={}).status_code == 422

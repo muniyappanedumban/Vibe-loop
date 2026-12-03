@@ -1,0 +1,73 @@
+// App PIN (features.duressPin, OFF): app lock with a PIN of its own instead of the phone's unlock, and a second PIN that opens the app without the chats
+// that have Vibe Lock. The PINs never leave the phone. With the second PIN: 1. it is noted on the phone, 2. the saved chats are removed from the phone
+// (the server has them), 3. nothing of the account is loaded until the server hides those chats from this session (api.cover). So it holds without internet too.
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
+import nacl from 'tweetnacl';
+import { decodeBase64, encodeBase64 } from 'tweetnacl-util';
+import { create } from 'zustand';
+import { ApiError, call, cover, useSession } from './api';
+import { count, NONE, pass, readTries, say, type Tries } from './pinLimit';
+import { changed, lockedIn, readPins, waitsFor, which, type As, type Pins } from './appPinRules';
+
+const PINS = 'vl.appPin', TRIES = 'vl.appPin.tries', HOLD = 'vl.appPin.hold'; const web = Platform.OS === 'web';
+export const useAppPin = create<{ ready: boolean; pins: Pins | null }>(() => ({ ready: web, pins: null }));
+let held: string[] = [], signOut = false, at = 0, tries: Tries = NONE;
+const saveHold = () => (held.length ? SecureStore.setItemAsync(HOLD, JSON.stringify({ held, signOut })) : SecureStore.deleteItemAsync(HOLD));
+const read = web ? Promise.resolve() : (async () => {
+  const [p, t, h] = await Promise.all([PINS, TRIES, HOLD].map(k => SecureStore.getItemAsync(k)));
+  try { const v = JSON.parse(h ?? 'null'); held = v?.held ?? []; signOut = !!v?.signOut; } catch { held = useSession.getState().accounts.map(a => a.id); }
+  tries = t === null ? NONE : readTries(JSON.parse(t)); at = performance.now(); useAppPin.setState({ ready: true, pins: readPins(p) });
+})().catch(() => useAppPin.setState({ ready: true }));
+
+const sending = new Map<string, Promise<void>>();   // by account: one account's answer says nothing about another
+cover.holds = id => !useAppPin.getState().ready || (!!id && held.includes(id));
+cover.clear = async id => {
+  await read; if (!id || !held.includes(id)) return;
+  let p = sending.get(id); if (!p) { p = call('POST', '/me/duress', { here: true, signOutOthers: signOut }).then(() => letGo(id)).finally(() => { sending.delete(id); }); sending.set(id, p); }
+  await p.catch(() => { throw new ApiError(0, "Can't reach the server right now. Try again in a moment."); });
+};
+async function letGo(id?: string) { held = id ? held.filter(x => x !== id) : []; await saveHold(); }
+/** A full sign-in is a new session: it shows everything again. */
+export const signedInAgain = async (id: string) => { await read; if (held.includes(id)) await letGo(id); };
+
+const hash = async (pin: string, p: { salt: string; rounds: number }) => encodeBase64(await require('../chat/backup').deriveKey(pin, decodeBase64(p.salt), p.rounds));
+const now = () => { const n = performance.now(); tries = pass(tries, n - at); at = n; return tries; };
+const saveTries = () => SecureStore.setItemAsync(TRIES, JSON.stringify(tries));
+/** Which PIN is it? Counted before the check, so closing the app saves nothing; a right one is taken off the count again. */
+export async function check(pin: string): Promise<{ as: As } | { error: string }> {
+  const p = useAppPin.getState().pins; if (!p) return { as: 'own' };
+  if (now().wait > 0) return { error: `Too many wrong PINs. Try again in ${say(tries.wait)}.` };
+  const before = tries; tries = count(tries); await saveTries();
+  const as = which(p, await hash(pin, p)); if (!as) return { error: tries.wait > 0 ? `Wrong PIN. Try again in ${say(now().wait)}.` : 'Wrong PIN' };
+  now(); tries = { ...before, run: tries.run }; await saveTries(); return { as };
+}
+export async function save(old: As, pin: string, second: string, out: boolean) {
+  const was = useAppPin.getState().pins; const k = old === 'second' && was ? was : { salt: encodeBase64(nacl.randomBytes(16)), rounds: await require('../chat/vault').rounds() };
+  const n = changed(was, old, { salt: k.salt, rounds: k.rounds, pin: await hash(pin, k), ...(second ? { second: await hash(second, k), signOut: out } : {}) });
+  await SecureStore.setItemAsync(PINS, JSON.stringify(n)); useAppPin.setState({ pins: n });
+}
+export async function remove() { await SecureStore.deleteItemAsync(PINS); await SecureStore.deleteItemAsync(TRIES); tries = NONE; useAppPin.setState({ pins: null }); }
+
+/** Before the lock opens. */
+export async function opened(as: As) {
+  if (as === 'own') { if (held.length) await letGo(); return; }
+  const ids = useSession.getState().accounts.map(a => a.id); held = ids; signOut = !!useAppPin.getState().pins?.signOut; await saveHold(); cover.no++;   // answers still on their way count no more
+  const { chat, useChat, cacheKey } = require('../chat/useChat'); const { useOutbox, discard } = require('./outbox');
+  const saved: (string | null)[] = []; for (const id of ids) saved.push(await AsyncStorage.getItem(cacheKey(id)));
+  const locked = [...saved.flatMap(lockedIn), ...useChat.getState().convs.filter((c: any) => c.locked).map((c: any) => c.id)];
+  chat.reset(); await AsyncStorage.multiRemove(ids.map(cacheKey));
+  for (const i of [...useOutbox.getState().items]) if (waitsFor(i.path, locked)) discard(i.id);
+  require('../store/useStore').useStore.setState({ notices: [] }); require('../store/useSocial').useSocial.setState({ chats: [] });
+  await Notifications.dismissAllNotificationsAsync().catch(() => {});
+  const { navRef } = require('../../App'); if (navRef.isReady()) navRef.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] });
+  setTimeout(() => { require('./sync').refresh(); chat.loadAll().catch(() => {}); }, 0);
+}
+/** Forgotten: every account on this phone is signed out, then the PIN goes. */
+export async function forgot() {
+  const { signOut: out } = require('./sync'); for (let i = 0; i < 10 && useSession.getState().activeId; i++) await out();
+  if (useSession.getState().activeId) throw new Error("Couldn't sign out. Try again.");
+  await remove(); await letGo(); const { navRef } = require('../../App'); if (navRef.isReady()) navRef.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+}

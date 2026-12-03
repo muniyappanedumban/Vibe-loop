@@ -111,7 +111,9 @@ class PinIn(BaseModel):
     pin: str = Field(pattern=r"^\d{4,8}$"); signOutOthers: bool = False
 
 
-class TryIn(BaseModel): pin: str = Field(pattern=r"^\d{4,8}$")
+class TryIn(BaseModel):
+    """here: the phone checked the PIN itself (the app keeps its PINs on the phone and never sends them)."""
+    pin: str | None = Field(default=None, pattern=r"^\d{4,8}$"); here: bool = False; signOutOthers: bool = False
 
 
 def _on(db, u):
@@ -140,10 +142,33 @@ def clear_pin(authorization: str = Header(default=""), u: M.User = Depends(curre
     log(db, u.id, "clear"); db.commit(); return {"ok": True}
 
 
+def _here(db: Session, u: M.User, out: bool) -> dict:
+    """This session asks to be a decoy one. It can only lose sight of chats by it, so no PIN is needed."""
+    sid = sid_of(db)
+    if not sid: raise HTTPException(409, "Sign in again")      # never "ok" when nothing is hidden
+    if not db.get(M.KV, (NS_S, sid)): db.add(M.KV(ns=NS_S, key=sid, value={"at": M.now_ms()}))
+    if out: _sign_out(db, u.id, sid)
+    log(db, u.id, "enter"); db.commit()
+    from .realtime import hub
+    hub.rehide(u.id, sid); return {"ok": True}
+
+
+def _sign_out(db: Session, uid: str, sid: str):
+    """The other sessions end, at most once an hour. The one revoke path; never this session, never the password."""
+    row = db.get(M.KV, (NS, uid)); v = (row.value or {}) if row else {}; now = M.now_ms()
+    if now - int(v.get("outAt") or 0) < SIGN_OUT_EVERY_MS: return
+    from .session_end import end
+    end(db, uid, keep=sid, tell=False)
+    if row: row.value = {**v, "outAt": now}
+    else: db.add(M.KV(ns=NS, key=uid, value={"outAt": now}))
+
+
 @router.post("/me/duress")
 def enter(b: TryIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Called by the app's lock screen with the PIN that was typed. The answer is the same whatever happens."""
+    if b.here: return _here(db, u, b.signOutOthers)      # also while the feature is OFF: it only takes away, and the phone waits for it
     _on(db, u)
+    if not b.pin: raise HTTPException(422, "Type a PIN")
     from .ratelimit import enforce, client_ip
     enforce("mfa_verify", "duress:" + u.id, client_ip(req))
     row = db.get(M.KV, (NS, u.id)); v = (row.value or {}) if row else {}
@@ -153,11 +178,7 @@ def enter(b: TryIn, req: Request, u: M.User = Depends(current_user), db: Session
     sid = sid_of(db)
     if match and sid:
         if not db.get(M.KV, (NS_S, sid)): db.add(M.KV(ns=NS_S, key=sid, value={"at": M.now_ms()}))
-        if v.get("signOutOthers") and M.now_ms() - int(v.get("outAt") or 0) >= SIGN_OUT_EVERY_MS:
-            now = M.now_ms()
-            from .session_end import end
-            end(db, u.id, keep=sid, tell=False)            # the one revoke path; never this session, never the password
-            row.value = {**v, "outAt": now}
+        if v.get("signOutOthers"): _sign_out(db, u.id, sid)
         log(db, u.id, "enter")   # no PIN, no session list; owner-only log (not the admin audit list)
         db.commit()
         from .realtime import hub

@@ -9,6 +9,8 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { C } from '../theme/tokens';
+import { check, forgot, opened, useAppPin } from './appPin';
+import { PinPad } from '../chat/vault';
 
 const KEY = 'vl.appLock';
 type Cfg = { on: boolean; afterSec: number };
@@ -48,8 +50,20 @@ export function AppLockOverlay() {
     });
     return () => sub.remove();
   }, [afterSec]);
-  useEffect(() => { if (on && locked) unlock().then(ok => setMsg(ok ? null : 'Not unlocked')); }, [on, locked]);
+  const { ready, pins } = useAppPin(); const [busy, setBusy] = useState(false); const [ask, setAsk] = useState(false);
+  useEffect(() => { if (on && locked && ready && !pins) unlock().then(ok => setMsg(ok ? null : 'Not unlocked')); }, [on, locked, ready]);
   if (!on || !locked || Platform.OS === 'web') return null;
+  const run = async (fn: () => Promise<string | null>) => { if (busy) return; setBusy(true); setMsg(null); try { const no = await fn(); setMsg(no); if (!no) { setAsk(false); useAppLock.setState({ locked: false }); } } catch { setMsg("That didn't work. Try again."); } finally { setBusy(false); } };
+  const typed = (pin: string) => run(async () => { const r = await check(pin); if ('error' in r) return r.error; await opened(r.as); return null; });
+  if (!ready || pins) return (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, justifyContent: 'center', gap: 14, padding: 24 }} accessibilityViewIsModal>
+      {pins ? <>
+        <PinPad title={$t("app.lib.appLock.vibeloop_is_locked", "VibeLoop is locked")} sub={$t("app.lib.appLock.type_pin", "Type your PIN")} onDone={typed} />
+        <Text style={{ color: C.inkSoft, textAlign: 'center', minHeight: 20 }} accessibilityLiveRegion="polite">{busy ? 'Checking…' : msg}</Text>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => (ask ? run(async () => { await forgot(); return null; }) : setAsk(true))} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ color: C.violet, fontWeight: '700', textAlign: 'center' }}>{ask ? $t("app.lib.appLock.sign_out_all", "Sign out every account on this phone") : $t("app.lib.appLock.forgot_pin", "Forgot your PIN?")}</Text></Pressable>
+      </> : null}
+    </View>);
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 }} accessibilityViewIsModal>
       <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }} accessibilityRole="header">{$t("app.lib.appLock.vibeloop_is_locked", "VibeLoop is locked")}</Text>
