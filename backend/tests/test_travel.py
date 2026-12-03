@@ -124,3 +124,9 @@ def test_partner_keys_are_stored_hidden_and_not_called(client, admin):
     assert any(i["id"] == "trains" and i["section"] == "travel" for i in client.get("/admin/keys", headers=admin).json()["items"])
     client.put("/admin/integrations", headers=admin, json={"livekit": {"url": "wss://x", "apiKey": "k", "apiSecret": "s"}})
     assert client.post("/admin/integrations/livekit/test", headers=admin).status_code == 200   # was a crash
+
+
+def test_the_place_picker_finds_imported_places_only_when_on(client, riya, admin, on):
+    find = lambda: [x["name"] for x in client.get("/places/search?q=sunset v", headers=riya).json()["items"]]
+    assert find() == ["Sunset View"]
+    client.put("/travel/me", headers=riya, json={"side": "glow", "key": "travel", "on": False}); assert "Sunset View" not in find()

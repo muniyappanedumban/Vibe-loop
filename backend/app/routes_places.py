@@ -72,20 +72,27 @@ def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for _, p, (la, ln) in sorted(out, key=lambda o: (-o[0], o[1]))[:limit]]
 
 
+def _found(db: Session, u: M.User, q: str) -> list[dict]:
+    """Without a maps company: the imported places (R154, when on for this person), then labels people use."""
+    from .travel import search as imported
+    out = imported(db, u, q); names = {x["name"].lower() for x in out}
+    return (out + [x for x in _known_places(db, u, q, 10) if x["name"].lower() not in names])[:10]
+
+
 @router.get("/places/search")
 def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None = Query(None, ge=-90, le=90),
            lng: float | None = Query(None, ge=-180, le=180), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     key = _key(db)
-    if not key: return {"items": _known_places(db, u, q, 10), "provider": "vibeloop"}
+    if not key: return {"items": _found(db, u, q), "provider": "vibeloop"}
     params = {"query": q, "key": key, "language": "en", "region": "in"}
     if lat is not None and lng is not None: params |= {"location": f"{coarse(lat)},{coarse(lng)}", "radius": 20000}
     try:
         r = httpx.get(f"{GOOGLE}/place/textsearch/json", params=params, timeout=TIMEOUT); d = r.json()
     except (httpx.HTTPError, ValueError):
-        return {"items": _known_places(db, u, q, 10), "provider": "vibeloop", "degraded": True}
+        return {"items": _found(db, u, q), "provider": "vibeloop", "degraded": True}
     if d.get("status") not in ("OK", "ZERO_RESULTS"):
-        return {"items": _known_places(db, u, q, 10), "provider": "vibeloop", "degraded": True}
+        return {"items": _found(db, u, q), "provider": "vibeloop", "degraded": True}
     items = [{"name": x.get("name", "")[:120], "address": x.get("formatted_address", "")[:200],
               "lat": x["geometry"]["location"]["lat"], "lng": x["geometry"]["location"]["lng"],  # public place, exact is fine
               "placeId": x.get("place_id"), "source": "google"} for x in (d.get("results") or [])[:10]]

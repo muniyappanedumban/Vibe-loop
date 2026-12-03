@@ -7,7 +7,7 @@ import json, math, pathlib
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Boolean, Float, ForeignKey, Index, Integer, String, delete, func, select
+from sqlalchemy import BigInteger, Boolean, Float, ForeignKey, Index, Integer, String, delete, func, select, text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .config_resolver import BASE
@@ -39,7 +39,7 @@ class TravelPlace(Base):
     lat: Mapped[float] = mapped_column(Float); lng: Mapped[float] = mapped_column(Float)
     hours: Mapped[str] = mapped_column(String(120), default=""); phone: Mapped[str] = mapped_column(String(40), default=""); site: Mapped[str] = mapped_column(String(200), default="")
     about: Mapped[str] = mapped_column(String(500), default=""); about_url: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
-    __table_args__ = (Index("ix_travel_places_cell_kind", "cell", "kind"),)
+    __table_args__ = (Index("ix_travel_places_cell_kind", "cell", "kind"), Index("ix_travel_places_begin", text("lower(name) text_pattern_ops")))
 
 class TravelSave(Base):
     """One place on a person's own travel list. Only they see it. The name is kept: the place may leave the next file."""
@@ -95,6 +95,13 @@ def find(db: Session, label: str, at: tuple[float, float] | None) -> TravelPlace
     if at is None: return rows[0] if len(rows) == 1 else None
     best = min(rows, key=lambda p: km(*at, p.lat, p.lng), default=None)
     return best if best and km(*at, best.lat, best.lng) <= 3 else None
+
+def search(db: Session, u: M.User, q: str, n: int = 6) -> list[dict]:
+    """For the place picker: imported places whose name begins like this."""
+    q = " ".join(q.lower().split())
+    if len(q) < 2 or not may(db, u, "travel", "glow"): return []
+    rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind != "area").order_by(TravelPlace.name).limit(n))
+    return [{"name": p.name, "address": p.area, "lat": p.lat, "lng": p.lng, "placeId": None, "source": "vibeloop"} for p in rows]
 
 def details(db: Session, u: M.User, label: str, at: tuple[float, float] | None, side: str) -> dict:
     """Everything this person may see about a place. exact = it is in the list; otherwise distances are from its area (about 1 km)."""

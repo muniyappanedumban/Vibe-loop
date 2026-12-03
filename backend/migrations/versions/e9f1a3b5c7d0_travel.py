@@ -22,6 +22,7 @@ def upgrade() -> None:
     op.create_index("ix_travel_places_area", "travel_places", ["area"])
     op.create_index("ix_travel_places_name", "travel_places", ["name"])
     op.create_index("ix_travel_places_cell_kind", "travel_places", ["cell", "kind"])
+    op.create_index("ix_travel_places_begin", "travel_places", [sa.text("lower(name) text_pattern_ops")])
     op.create_table("travel_saves",
         sa.Column("id", sa.String(40), primary_key=True), sa.Column("user_id", sa.String(40), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
         sa.Column("place", sa.String(120), nullable=False), sa.Column("area", sa.String(60), nullable=False), sa.Column("note", sa.String(300), nullable=False),
