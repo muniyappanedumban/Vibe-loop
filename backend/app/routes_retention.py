@@ -31,7 +31,7 @@ MODULE_KEYS = {  # key → (label, module, a route that exists once the module i
     "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Jobs", "POST /jobs"),
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
 }
-LIMITS = (0, 3650)
+LIMITS, BATCH = (0, 3650), 5000
 
 
 def days(db: Session, key: str) -> int:
@@ -94,21 +94,28 @@ def _targets(db: Session, p: dict, now: int):
     if p["searchHistoryDays"]:
         cut = now - p["searchHistoryDays"] * DAY
         out.append(("searchHistory", text("SELECT count(*) FROM search_history WHERE at < :c").bindparams(c=cut), text("DELETE FROM search_history WHERE at < :c").bindparams(c=cut)))
-    if p["securityLogsDays"]:
-        cut = now - p["securityLogsDays"] * DAY; E, O, A = M.SecurityEvent, M.OtpRequest, M.AuthSession
-        out.append(("securityEvents", select(func.count()).select_from(E).where(E.at < cut), delete(E).where(E.at < cut).execution_options(synchronize_session=False)))
-        old = (O.at < cut, O.verified.is_(False))      # a code that came back stays: it proves whose phone number it is (auth_otp); only its address goes
-        out.append(("signInCodes", select(func.count()).select_from(O).where(*old), delete(O).where(*old).execution_options(synchronize_session=False)))
-        for name, T, w in (("codeAddresses", O, (O.at < cut, O.verified.is_(True), O.ip != "")), ("sessionAddresses", A, (A.last_seen < cut, A.ip != ""))):      # a session stays too: without one, a new phone wouldn't be noticed
-            out.append((name, select(func.count()).select_from(T).where(*w), update(T).where(*w).values(ip="").execution_options(synchronize_session=False)))
     if p["safetyAlertsDays"]:      # whoever they are about, an erased account too; an open one waits for staff
         from .safety_rules import closed_before
         w = closed_before(now - p["safetyAlertsDays"] * DAY)
         out.append(("safetyAlerts", select(func.count()).select_from(M.KV).where(*w), delete(M.KV).where(*w).execution_options(synchronize_session=False)))
     return out
 
+def _security_records(db: Session, cut: int, dry: bool) -> dict:
+    """Sign-in records before `cut`, a few thousand at a time with a commit after each: nobody who signs in meanwhile waits (a row in use is left for the next run).
+    Sessions stay, without their address: without them a new phone wouldn't be noticed."""
+    E, O, A = M.SecurityEvent, M.OtpRequest, M.AuthSession; res = {}
+    for name, T, w in (("securityEvents", E, (E.at < cut,)), ("signInCodes", O, (O.at < cut,)), ("sessionAddresses", A, (A.last_seen < cut, A.ip != ""))):
+        if dry: res[name] = int(db.scalar(select(func.count()).select_from(T).where(*w)) or 0); continue
+        n = 0
+        while ids := list(db.scalars(select(T.id).where(*w).limit(BATCH).with_for_update(skip_locked=True))):
+            q = update(T).values(ip="") if T is A else delete(T)
+            n += db.execute(q.where(T.id.in_(ids)).execution_options(synchronize_session=False)).rowcount or 0; db.commit()
+        res[name] = n
+    return res
+
 def execute(db: Session, dry: bool, by: str) -> dict:
     p = policy(db); now = M.now_ms(); res = {}
+    if p["securityLogsDays"]: res.update(_security_records(db, now - p["securityLogsDays"] * DAY, dry))      # first: it commits as it goes
     if not dry:
         from .search_ux import purge_old
         res["searchLog"] = purge_old(db)  # aggregate search log: always 90 days
@@ -158,7 +165,7 @@ def public_policy(db: Session = Depends(get_db)):
     def line(days: int, what: str) -> dict:
         return {"what": what, "days": days or None, "text": (f"Deleted after {days} days" + ("" if auto else " (when staff run the clean-up)")) if days else "Kept until you delete it"}
     return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history"),
-                      *([{"what": "Sign-in and security records", "days": s, "text": f"Deleted after {s} days" + ("" if auto else " (when staff run the clean-up)")}] if (s := int(p["securityLogsDays"])) else [])],
+                      *([{"what": "Sign-in and security records", "days": s, "text": f"Deleted after {s} days" + ("" if auto else " (when staff run the clean-up)") + ". The list of your devices stays, without the address."}] if (s := int(p["securityLogsDays"])) else [])],
             "always": ["Posts, chats and your files stay until you delete them or delete your account.",
                        "Payment and order records are not removed by this clean-up; they follow VibeLoop's money-records rules."],
             "dataRequestDays": int(p["dsarDueDays"])}

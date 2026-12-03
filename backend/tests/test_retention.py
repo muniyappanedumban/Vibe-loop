@@ -47,7 +47,7 @@ def test_sign_in_records_go_after_their_time(client, admin):
         client.post("/admin/retention/run?dryRun=false", headers=admin)
     finally: client.put(P, headers=admin, json={"securityLogsDays": 0})
     db = SessionLocal()
-    try: assert kinds(db) == {"t_new"} and not db.get(M.OtpRequest, "otp_t_no") and db.get(M.OtpRequest, "otp_t_yes").ip == "" and db.get(M.AuthSession, "ses_t_old").ip == ""
+    try: assert kinds(db) == {"t_new"} and not db.get(M.OtpRequest, "otp_t_no") and not db.get(M.OtpRequest, "otp_t_yes") and db.get(M.AuthSession, "ses_t_old").ip == ""
     finally: db.close()
 
 

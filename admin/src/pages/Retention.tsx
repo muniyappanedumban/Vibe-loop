@@ -22,7 +22,7 @@ export function Retention() {
   const exportUser = async () => {
     try { const d = await api(`/admin/privacy/users/${encodeURIComponent(uid.trim())}/export?reason=${encodeURIComponent(why.trim())}`) as { chatsNote?: string; incomplete?: string[] };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = `export-${uid.trim()}.json`; a.click();
-      setMsg(['Export downloaded (audited).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')} could not be read.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
+      setMsg(['Export downloaded (audited).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')}.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
   };
   return (
     <div className="grid">
