@@ -9,4 +9,25 @@ export const remove = (blocks: Block[], i: number): Block[] => blocks.filter((_,
 export const show = (blocks: Block[], i: number, on: boolean): Block[] => blocks.map((b, k) => (k === i ? { ...b, visible: on } : b));
 /** undefined takes the property out: the app then uses its own. */
 export const setProp = (blocks: Block[], i: number, key: string, v: unknown): Block[] => blocks.map((b, k) => { if (k !== i) return b; const props = { ...b.props }; if (v === undefined) delete props[key]; else props[key] = v; return { ...b, props }; });
-export const words = (s: string) => { const t = s.replace(/([A-Z])/g, ' $1').toLowerCase(); return t[0].toUpperCase() + t.slice(1); };
+export const words = (s: string) => { const t = s.replace(/([A-Z])/g, ' $1').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+export type Field = { type: string; required: boolean; extra: unknown };
+export type Parts = Record<string, { glowOnly: boolean; props: Record<string, Field> }>;
+const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** The layout text as blocks, or null when the editor can't show it safely. Then the text box is the only way to change it. */
+export function readLayout(spec: string, parts: Parts): { doc: Record<string, unknown>; blocks: Block[] } | null {
+  let doc: unknown; try { doc = JSON.parse(spec); } catch { return null; }
+  if (!obj(doc)) return null;
+  const list = doc.sections === undefined ? [] : doc.sections; if (!Array.isArray(list)) return null;
+  const ids = new Set<string>();
+  for (const b of list) {
+    if (!obj(b) || typeof b.id !== 'string' || !b.id || ids.has(b.id) || typeof b.component !== 'string' || !b.component || (b.props !== undefined && !obj(b.props))) return null;
+    ids.add(b.id);
+    for (const [k, f] of Object.entries((Object.hasOwn(parts, b.component) ? parts[b.component] : undefined)?.props ?? {})) {
+      const v = (b.props as Record<string, unknown> | undefined)?.[k]; if (v === undefined) continue;
+      if (f.type === 'labels' && !(Array.isArray(v) && v.every(x => typeof x === 'string'))) return null;
+      if (f.type === 'buttons' && !(Array.isArray(v) && v.every(x => obj(x) && typeof x.label === 'string' && (x.action === undefined || obj(x.action))))) return null;
+      if (f.type === 'action' && !obj(v)) return null;
+    }
+  }
+  return { doc, blocks: list as Block[] };
+}

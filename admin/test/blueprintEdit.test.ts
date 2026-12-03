@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { add, copy, move, remove, setProp, show, words } from '../src/blueprintEdit.ts';
+import { add, copy, move, readLayout, remove, setProp, show, words } from '../src/blueprintEdit.ts';
 
 test('blocks: every change gives unique ids the server accepts and leaves the old list alone', () => {
   let b = add(add([], 'contentCard'), 'contentCard'); const first = b;
@@ -13,3 +13,11 @@ test('blocks: every change gives unique ids the server accepts and leaves the ol
   assert.deepEqual(setProp(b, 0, 'postId', undefined)[0].props, {}); assert.deepEqual(first[0].props, {});
 });
 test('names are words', () => assert.equal(words('contentCard'), 'Content card'));
+test('a layout the editor cannot show safely is refused, never changed', () => {
+  const parts = { tabs: { glowOnly: false, props: { options: { type: 'labels', required: true, extra: 6 } } }, buttons: { glowOnly: false, props: { items: { type: 'buttons', required: true, extra: 4 } } } };
+  const one = (b: unknown) => readLayout(JSON.stringify({ sections: [b] }), parts);
+  for (const bad of ['', 'null', '[]', '{"sections":{"a":1}}', '{"sections":null}']) assert.equal(readLayout(bad, parts), null, bad);
+  for (const bad of [null, 5, { id: 'a', component: '' }, { id: 'a', component: 7 }, { component: 'tabs' }, { id: 'a', component: 'tabs', props: { options: 'x' } }, { id: 'a', component: 'tabs', props: { options: [null] } },
+    { id: 'a', component: 'buttons', props: { items: {} } }, { id: 'a', component: 'buttons', props: { items: [null] } }]) assert.equal(one(bad), null, JSON.stringify(bad));
+  assert.equal(readLayout('{"title":"T"}', parts)?.blocks.length, 0); assert.equal(one({ id: 'a', component: 'constructor' })?.blocks.length, 1); assert.equal(words(''), '');
+});
