@@ -264,9 +264,24 @@ PRIVATE_READS = [(re.compile("/admin/(?:" + p + ")/?"), need) for p, need in (
     (r"cheers/reports|stickers/[^/]+/responses|addons/b15/cards|addons/b9/confessions|addons/b3/(?:ask|pulse/reports)", ("moderation.write",)),      # anonymous people's names, UPI IDs
     (r"case-files/person/.+", ("moderation.write", "users.write")), (r"child-safety/cases", ("moderation.write", "security.write")),
     (r"users/[^/]+/nominee|guardian-consent", ("privacy.write",)),
+    (r"calls", ("ops.write", "moderation.write")), (r"case-files/ticket/.+", ("support.write", "moderation.write")),
     (r"speakup(?:/(?!queue/?$|report/?$|canned/?$)[^/]+)?|support/tickets/[^/]+/view", ("support.write", "moderation.write")))]
 
+# Analysts work with totals (/admin/bi, /admin/finance/overview), not with one person's money.
+PEOPLES_MONEY = re.compile(r"/admin/(?:advertisers(?:/[^/]+/invoice)?|orgs|subscriptions|journal|ledger(?:/.+)?|payouts|kyc|store|books/(?:liability|statements/.+)|money/(?:orders.*|refund-requests)|ads/invoices.*|risk/flags|service-credits/.+)/?")
+CONTACT = ("users.write", "support.write", "privacy.write")
+
+def may_see(db: Session, a: M.User, *need: str) -> bool:
+    from .perms import user_perms
+    return a.role in ("owner", "auditor") or bool(set(need) & user_perms(db, a))
+
+def hide_email(db: Session, a: M.User, rows: list[dict]) -> list[dict]:
+    """The whole address only for staff who answer people or change accounts."""
+    from .v2common import mask_email
+    return rows if may_see(db, a, *CONTACT) else [{**r, "email": mask_email(r["email"])} for r in rows]
+
 def private_read(db: Session, u: M.User, path: str) -> None:
+    if u.role == "analyst" and PEOPLES_MONEY.fullmatch(path): raise HTTPException(403, "Analysts see totals, not one person's money")
     need = next((n for rx, n in PRIVATE_READS if rx.fullmatch(path)), None)
     if not need: return
     from .perms import user_perms

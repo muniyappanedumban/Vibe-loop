@@ -30,6 +30,11 @@ _DUMMY_SALT = os.urandom(16)
 
 def _hash(pin: str, salt: bytes) -> bytes: return hashlib.scrypt(pin.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
 
+def _keyed(h: bytes) -> bytes:
+    """With a secret of the server: 4 to 8 digits can be tried one by one by whoever has the stored row alone, however slow the hash is."""
+    from .hmac_keys import subkey
+    return hmac.new(subkey("duress-pin"), h, hashlib.sha256).digest()
+
 
 def is_decoy_session(db: Session, sid: str | None) -> bool:
     if not sid: return False
@@ -124,7 +129,7 @@ def set_pin(b: PinIn, authorization: str = Header(default=""), u: M.User = Depen
     _on(db, u)
     if decoy(db): return {"ok": True}                 # from a decoy session: answered as if done, nothing changes
     if not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to set this PIN")
-    salt = os.urandom(16); v = {"salt": salt.hex(), "hash": _hash(b.pin, salt).hex(), "signOutOthers": b.signOutOthers, "at": M.now_ms()}
+    salt = os.urandom(16); v = {"salt": salt.hex(), "hash": _keyed(_hash(b.pin, salt)).hex(), "keyed": True, "signOutOthers": b.signOutOthers, "at": M.now_ms()}
     row = db.get(M.KV, (NS, u.id))
     if row: row.value = v
     else: db.add(M.KV(ns=NS, key=u.id, value=v))
@@ -149,7 +154,9 @@ def enter(b: TryIn, req: Request, u: M.User = Depends(current_user), db: Session
     row = db.get(M.KV, (NS, u.id)); v = (row.value or {}) if row else {}
     salt = bytes.fromhex(v["salt"]) if v.get("salt") else _DUMMY_SALT
     want = bytes.fromhex(v["hash"]) if v.get("hash") else b"\0" * 32
-    match = hmac.compare_digest(_hash(b.pin, salt), want) and bool(v.get("hash"))
+    plain = _hash(b.pin, salt); keyed = _keyed(plain)
+    match = hmac.compare_digest(keyed if v.get("keyed") or not row else plain, want) and bool(v.get("hash"))
+    if match and not v.get("keyed"): v = {**v, "hash": keyed.hex(), "keyed": True}; row.value = v      # set before 4 Dec 2026: the same PIN, stored with the secret from now on
     sid = sid_of(db)
     if match and sid:
         if not db.get(M.KV, (NS_S, sid)): db.add(M.KV(ns=NS_S, key=sid, value={"at": M.now_ms()}))
