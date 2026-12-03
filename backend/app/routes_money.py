@@ -331,6 +331,15 @@ def ask_first(db: Session, ref: str | None, provider: str, event_id: str) -> dic
     if not o or o.provider != provider or o.status in PO.FINAL: return None
     return PO.ask(db, o, claimed_paid=True, free=True)
 
+RESEND_SEC = 6 * 3600      # Razorpay sends a refused event again for 24 hours and then switches the webhook off: older ones are accepted, and the re-check or staff find the payment
+def refuse_for_now(db: Session, ref: str | None, ans: dict | None, made_at) -> None:
+    """The gateway couldn't be asked: the order waits as "unknown" (nobody pays twice meanwhile), the event isn't counted as received, and Razorpay sends it again.
+    Not for Cashfree: it sends an event only a few times, and switches the webhook off after six failures in a row."""
+    if not ans or not ans.get("again") or not isinstance(made_at, (int, float)) or time.time() - made_at > RESEND_SEC: return
+    from . import pay_orders as PO
+    PO.apply(db, ref, ans, "webhook:razorpay", claimed_paid=True); db.commit()
+    raise HTTPException(503, "The payment can't be checked right now. Send this event again")
+
 def confirm_and_mark(db: Session, ref: str | None, provider: str, ans: dict | None = None) -> M.Order | None:
     """A signed event is a reason to ask the gateway, never proof by itself (payments spec §4). ans: from ask_first; the order's state is read again here, and once more under its lock."""
     from . import pay_orders as PO
@@ -377,7 +386,7 @@ def _wh_razorpay(db: Session, body: bytes, x_razorpay_signature: str | None):
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
     eid = "sha256:" + hashlib.sha256(body).hexdigest()  # the event-id header isn't signed; the body (with its event id + created_at) is
-    ref = razorpay.paid_reference(ev); ans = ask_first(db, ref, "razorpay", eid)
+    ref = razorpay.paid_reference(ev); ans = ask_first(db, ref, "razorpay", eid); refuse_for_now(db, ref, ans, ev.get("created_at"))
     if not first_time(db, "razorpay", eid): return {"ok": True, "duplicate": True}
     from .disputes import from_webhook
     if (d := from_webhook(db, "razorpay", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}

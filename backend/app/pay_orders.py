@@ -101,7 +101,7 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
         if (cfg.get("mode") != "live") != o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
         links = mod.find_links(cfg, o.id)
     except (ProviderError, KeyError) as e:
-        log.warning("provider re-check failed for %s: %s", o.id, e); return {"state": "down", "why": "gateway gave no clear answer"}
+        log.warning("provider re-check failed for %s: %s", o.id, e); return {"state": "down", "why": "gateway gave no clear answer", "again": True}      # again: worth asking later
     if not links: return {"state": "absent"}
     bad = next((l for l in links if l["amount"] != o.amount or l["currency"] != o.currency), None)
     if bad: return {"state": "mismatch", "why": f"gateway link is {bad['amount']} {bad['currency']}, order is {o.amount} {o.currency}"}

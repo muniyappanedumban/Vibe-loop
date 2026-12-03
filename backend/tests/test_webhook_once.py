@@ -53,3 +53,22 @@ def test_an_order_closed_while_the_gateway_was_asked_stays_closed(rzp, monkeypat
         with SessionLocal() as db: db.get(M.Order, oid).status = "voided"; db.commit()
         return 4900
     monkeypatch.setattr(razorpay, "link_paid", link_paid); assert send(*_signed("razorpay", oid))["status"] == "voided"
+
+
+def test_an_event_is_refused_while_the_gateway_cannot_be_asked_and_counts_when_sent_again(rzp, monkeypatch):
+    import hashlib, hmac, json, time
+    from fastapi import HTTPException
+    from app.providers.common import ProviderError
+    def event(oid, age):
+        b = json.dumps({"event": "payment_link.paid", "created_at": int(time.time()) - age, "payload": {"payment_link": {"entity": {"reference_id": oid}}}}).encode()
+        return b, {"X-Razorpay-Signature": hmac.new(b"whsec_r", b, hashlib.sha256).hexdigest()}
+    def down(c, r): raise ProviderError("down")
+    monkeypatch.setattr(razorpay, "link_paid", down); oid, n = order("created", ref="pl_down"), marks(); new = event(oid, 60)
+    for _ in range(2):
+        with pytest.raises(HTTPException) as e: send(*new)
+        assert e.value.status_code == 503 and marks() == n and get(oid).status == "unknown"
+    monkeypatch.setattr(razorpay, "link_paid", lambda c, r: 4900)
+    assert send(*new)["status"] == "paid" and marks() == n + 1 and send(*new) == {"ok": True, "duplicate": True}
+    # an old one is accepted, so that the webhook isn't switched off; the order waits for the re-check
+    monkeypatch.setattr(razorpay, "link_paid", down); late = order("created", ref="pl_late")
+    assert send(*event(late, RM.RESEND_SEC + 60))["status"] == "unknown" and marks() == n + 2
