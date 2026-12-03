@@ -36,7 +36,7 @@ function BlinkChainScreen({ navigation, route }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={lensOf(f)} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={lensOf(f)} city={f.place} h={2000} />}<CanvasText stickers={f.layers} base={30} play={!held} /></View>
-      <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
+      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.next_blink", "Next Blink")} accessibilityActions={[{ name: 'previous', label: $t("app.screens.Social.previous_blink", "Previous Blink") }]} onAccessibilityAction={() => setI(Math.max(0, i - 1))} style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
         onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < chain.frames.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
         <View style={{ flexDirection: 'row', gap: 3 }}>{chain.frames.map((_, j) => <View key={j} style={st.progBg}><View style={[st.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>

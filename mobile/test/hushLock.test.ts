@@ -8,7 +8,7 @@ test('the setting decides; before it is loaded, what the phone remembers; neithe
   assert.equal(s({ saved: true }), 'ask'); assert.equal(s({ saved: false }), 'open'); assert.equal(s({ saved: undefined, tried: true }), 'wait'); assert.equal(s({}), 'wait'); assert.equal(s({ tried: true }), 'ask'); assert.equal(s({ set: true, unlocked: true }), 'open'); });
 test('every screen with messages is covered, also an add-on opened for a chat; calls and Glow are not', () => {
   for (const x of ['ChatRoom', 'ChatMedia', 'Starred', 'ChatSearch', 'HushCatchUp', 'HushSecurity', 'HushArchive']) assert.equal(lockCovers(x, {}), true, x); assert.equal(lockCovers('TripPlanner', { convId: 'cv_1' }), true);
-  for (const x of ['Call', 'GroupCall']) assert.equal(lockCovers(x, { convId: 'cv_1' }), false, x); for (const x of ['PostDetail', 'Saved', 'Settings']) assert.equal(lockCovers(x, { id: 'p1' }), false, x); });
+  for (const x of ['Call', 'GroupCall', 'EmergencyCard', 'SilentCheck']) assert.equal(lockCovers(x, { convId: 'cv_1' }), false, x); for (const x of ['PostDetail', 'Saved', 'Settings']) assert.equal(lockCovers(x, { id: 'p1' }), false, x); });
 test('wired: the central gate, the Hush tabs and the Messages tab in Saved', () => {
   assert.match(src('src/components/Gate.tsx'), /<HushLock screen=\{key\} params=/); assert.match(src('App.tsx'), /<HushLock><ChatTabsOpen \/><\/HushLock>/); assert.match(src('src/screens/MeSections.tsx'), /<HushLock><Starred/); });
 test('this phone remembers "off", then the server says it is on: it asks', () => {

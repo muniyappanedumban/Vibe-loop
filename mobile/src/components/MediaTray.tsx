@@ -3,6 +3,7 @@
 // Blinks, Flicks), Moods, chat, comments and Edit profile so every surface picks media the same way.
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
+import { HOLDS } from '../lib/holds';
 import { Mo } from '../lib/motionKit';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { C } from '../theme/tokens';
@@ -41,7 +42,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
         {tray.items.map((it, i) => (
           <View key={it.id} style={{ width: size }}>
-            <Pressable disabled={tray.locked} onPress={() => (editable ? setEditId(it.id) : run('gallery', undefined, it.id))} accessibilityRole="button" accessibilityLabel={editable ? `Edit item ${i + 1}: size, crop, filter` : `Replace item ${i + 1}`} style={[st.thumb, { width: size, height: size, borderColor: it.status === 'failed' ? k.bad : k.line }]}>
+            <Pressable {...HOLDS} disabled={tray.locked} onPress={() => (editable ? setEditId(it.id) : run('gallery', undefined, it.id))} accessibilityRole="button" accessibilityLabel={editable ? `Edit item ${i + 1}: size, crop, filter` : `Replace item ${i + 1}`} style={[st.thumb, { width: size, height: size, borderColor: it.status === 'failed' ? k.bad : k.line }]}>
               {it.file.kind === 'image' ? <EditedMedia uri={it.file.uri} edit={toApiEdit(it.edit, it.file.width, it.file.height) ?? { rotate: 0, flip: false, srcAr: rotatedAr(it.file.width, it.file.height) }} width={size - 3} height={size - 3} />
                 : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#101828', alignItems: 'center', justifyContent: 'center' }]}><Icon name="play" size={22} color="#fff" /></View>}
               {!isNoEdit(it.edit) ? <View style={[st.edited, { backgroundColor: k.brand }]}><Icon name="wand" size={11} color="#fff" /></View> : null}

@@ -19,7 +19,7 @@ export function Library({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Library.asset_locker", "Asset Locker")} sub={`${st.assets.length} assets · every version kept`} right={<IconBtn name="graph" label={$t("app.screens.Library.memory_graph", "Memory Graph")} onPress={() => navigation.navigate('Memory')} />} />
-      <Pressable onPress={() => navigation.navigate('Memory')}>
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Memory')}>
         <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
@@ -32,7 +32,7 @@ export function Library({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{(['all', 'video', 'audio', 'image', 'script'] as const).map(x => <Chip key={x} label={x[0].toUpperCase() + x.slice(1)} active={k === x} onPress={() => setK(x)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: S.lg }}>
         {list.map(a => (
-          <Pressable key={a.id} style={{ width: '48%' }} onPress={() => setOpen(open === a.id ? null : a.id)}>
+          <Pressable accessibilityRole="button" key={a.id} style={{ width: '48%' }} onPress={() => setOpen(open === a.id ? null : a.id)}>
             <Thumb hue={a.hue} w="100%" h={150} label={a.title}>
               <View style={s.kind}><Icon name={a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'mic' : a.kind === 'image' ? 'eye' : 'text'} size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>v{a.versions.length}</Text></View>
               {a.coreIdentity ? <View style={s.core}><Icon name="star" size={13} color={C.ink} /></View> : null}
@@ -101,7 +101,7 @@ export function Memory() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
                   <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Library.source", "Source:")} {i.source}</Text>
                   {i.corrected ? <Tag label={$t("app.screens.Library.corrected_by_you", "CORRECTED BY YOU")} color="#0D795C" bg={C.mintSoft} /> : null}
-                  <Pressable onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Library.edit", "Edit")}</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Library.edit", "Edit")}</Text></Pressable>
                 </View>
               </>)}
             </Card>

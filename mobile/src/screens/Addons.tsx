@@ -4,6 +4,7 @@ import { Fx, useMotion } from '../lib/motion';
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
 // Glow: Daily Spark · Time Capsules · Kudos.  Hush: Pacts · Hush Tab · Safe Arrival.  Hubs: GlowExtras · HushExtras.
 import React, { useCallback, useState } from 'react';
+import { HOLDS } from '../lib/holds';
 import { withVault } from '../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -146,7 +147,7 @@ function PactsScreen({ route }: any) {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? C.money : C.violet} /></View>
-      {p.items.map(i => <Pressable key={i.id} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+      {p.items.map(i => <Pressable key={i.id} {...HOLDS} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
         <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.text}</Text>
         <Pressable accessibilityRole="button" onPress={() => act(p, { remove: i.id })} accessibilityLabel={$t("app.screens.Addons.remove_item", "Remove item")}><Text style={{ color: C.inkSoft, fontSize: 18 }}>×</Text></Pressable>

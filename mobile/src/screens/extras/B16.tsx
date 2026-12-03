@@ -2,6 +2,7 @@
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
 import { t as $t } from '../../lib/config';
 import React, { useCallback, useState } from 'react';
+import { HOLDS } from '../../lib/holds';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -50,7 +51,7 @@ function RecipeSwapScreen({ route }: any) {
   const pick = (m: typeof mode) => { setMode(m); if (m === 'box') loadBox(); if (m === 'shelf') loadShelf(); };
   const shareInline = () => act('POST', `/addons/b16/convs/${cid}/recipes`, { title: title.trim(), ingredients: lines(ing), steps: lines(steps), minutes: +mins || 0, servings: +serv || 0, note: note.trim() }, 'Recipe shared')
     .then(r => { if (r) { setTitle(''); setIng(''); setSteps(''); setMins(''); setNote(''); setMode('chat'); } });
-  const card = (r: Card16) => <Card key={r.id} style={{ marginTop: S.md }} onPress={() => setOpen(open === r.id ? null : r.id)}>
+  const card = (r: Card16) => <Card holds key={r.id} style={{ marginTop: S.md }} onPress={() => setOpen(open === r.id ? null : r.id)}>
     <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{r.title}</Text>{r.fromBox ? <Tag label={$t("app.screens.extras.B16.recipe_box", "RECIPE BOX")} /> : null}</View>
     <Text style={[T.small, { marginTop: 2 }]}>{r.minutes} {$t("app.screens.extras.B16.min_serves", "min · serves")} {r.servings} · {r.by?.name ?? 'Member'} · {ago(r.at)}</Text>
     {r.note ? <Text style={[T.body, { marginTop: 6 }]}>“{r.note}”</Text> : null}
@@ -166,7 +167,7 @@ function PackingKitsScreen({ route }: any) {
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? GREEN : C.violet} /></View>
       <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B16.by", "by")} {p.createdBy?.name ?? 'Member'} · {ago(p.at)}</Text>
       <Bar pct={p.total ? (100 * p.done) / p.total : 0} color={p.done === p.total && p.total ? GREEN : C.violet} />
-      {p.items.map(i => <Pressable key={i.id} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
+      {p.items.map(i => <Pressable key={i.id} {...HOLDS} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '✓' : '☐'} {i.text}</Text>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}

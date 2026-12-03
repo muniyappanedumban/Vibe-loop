@@ -147,7 +147,7 @@ export function LoopDetail({ navigation, route }: any) {
             {l.drafts.map(d => {
               const v = loopScore(l, d.version); const on = ver === d.version;
               return (
-                <Pressable key={d.version} onPress={() => setVer(on ? undefined : d.version)} style={{ flex: 1 }}>
+                <Pressable accessibilityRole="button" key={d.version} onPress={() => setVer(on ? undefined : d.version)} style={{ flex: 1 }}>
                   <Thumb hue={d.hue} w="100%" h={150} label={`${d.version} · ${d.title}`}>
                     <View style={[s.vScore, on && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: on ? INK_ON_LIGHT : C.ink }}>{v ?? '—'}</Text></View>
                     {on ? <View style={s.sel} /> : null}
@@ -257,7 +257,7 @@ export function FanReact({ navigation, route }: any) {
           </View>
           <View style={s.playBtn}><Icon name="play" color="#fff" size={26} /></View>
           {l.drafts.length > 1 ? (
-            <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
+            <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable accessibilityRole="button" key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
           ) : null}
         </Thumb>
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 18, marginBottom: 10 }}>{$t("app.screens.Loops.how_does_this_land", "How does this land?")}</Text>

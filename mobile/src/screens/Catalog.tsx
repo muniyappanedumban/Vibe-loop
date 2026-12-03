@@ -43,13 +43,13 @@ export function Features({ navigation, route }: any) {
       <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Catalog.find_a_feature", "Find a feature")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
       {tab === 'prd' ? PRD_GROUPS.map((g, gi) => { const fs = PRD.filter(f => f.group === g && f.name.toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; const isOpen = open === g || !!q; const col = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#2B7BF0', '#C86BFF', '#0E1838'][gi]; return (
         <Card key={g} style={{ marginBottom: 10, padding: 12 }}>
-          <Pressable onPress={() => setOpen(isOpen && !q ? null : g)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable accessibilityRole="button" onPress={() => setOpen(isOpen && !q ? null : g)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={[s.secIcon, { backgroundColor: col }]}><Text style={{ color: '#fff', fontWeight: '700' }}>{gi + 1}</Text></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>{g}</Text><Text style={T.small}>#{fs[0].n}–{fs[fs.length - 1].n} · {fs.filter(f => f.route).length}/{fs.length} {$t("app.screens.Catalog.available", "available")}</Text></View>
             <Icon name={isOpen ? 'close' : 'chevron'} size={18} color={C.inkSoft} />
           </Pressable>
           {isOpen ? fs.map(f => (
-            <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
+            <Pressable accessibilityRole="button" key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{f.n}. {f.name}</Text>{f.route ? <Text style={T.small}>{f.route === 'Admin' ? 'Staff admin panel' : `Screen: ${f.route}`}</Text> : null}</View>
               {f.route === 'Admin' ? <Tag label={$t("app.screens.Catalog.admin", "ADMIN")} color={C.violet} bg={C.violetSoft} /> : f.route ? <Tag label={$t("app.screens.Catalog.preview", "PREVIEW")} color="#0D795C" bg={C.mintSoft} /> : <Tag label={$t("app.screens.Catalog.planned_2", "PLANNED")} color={C.inkSoft} bg="#ECE9F5" />}
             </Pressable>)) : null}
@@ -57,20 +57,20 @@ export function Features({ navigation, route }: any) {
       {tab === 'genz' ? (['Glow', 'Hush', 'Both'] as const).map(m => { const fs = GENZ.filter(f => f.module === m && (f.name + f.desc).toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; return (
         <Card key={m} style={{ marginBottom: 10, padding: 12 }}>
           <Text style={T.h3}>{m === 'Both' ? 'Glow × Hush' : m} · {fs.filter(f => f.route).length}/{fs.length} {$t("app.screens.Catalog.live", "live")}</Text>
-          {fs.map(f => <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
+          {fs.map(f => <Pressable accessibilityRole="button" key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
             <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
             {f.route ? <Tag label={$t("app.screens.Catalog.live_2", "LIVE")} color="#0D795C" bg={C.mintSoft} /> : <Tag label={$t("app.screens.Catalog.planned_2", "PLANNED")} color={C.inkSoft} bg="#ECE9F5" />}
           </Pressable>)}
         </Card>); }) : null}
       {tab === 'social' ? SECTIONS.map(sec => { const fs = sec.features.filter(f => (f.name + f.desc).toLowerCase().includes(q.toLowerCase())); if (!fs.length) return null; const isOpen = open === sec.key || !!q; return (
         <Card key={sec.key} style={{ marginBottom: 10, padding: 12 }}>
-          <Pressable onPress={() => setOpen(isOpen && !q ? null : sec.key)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable accessibilityRole="button" onPress={() => setOpen(isOpen && !q ? null : sec.key)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={[s.secIcon, { backgroundColor: sec.color }]}><Icon name={sec.icon} color="#fff" /></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>{sec.title}</Text><Text style={T.small}>{sec.sub} · {sec.features.filter(f => f.route).length}/10 have a screen</Text></View>
             <Icon name={isOpen ? 'close' : 'chevron'} size={18} color={C.inkSoft} />
           </Pressable>
           {isOpen ? fs.map(f => (
-            <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
+            <Pressable accessibilityRole="button" key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
               <View style={[s.fIcon, { backgroundColor: sec.color + '1A' }]}><Icon name={f.icon} size={18} color={sec.color === '#0E1838' ? C.ink : sec.color} /></View>
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{f.n}. {f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
               {f.same ? <Tag label={`SAME AS #${f.same}`} color={C.pink} bg={C.pinkSoft} /> : f.route ? <Tag label={$t("app.screens.Catalog.preview", "PREVIEW")} color="#0D795C" bg={C.mintSoft} /> : <Tag label={$t("app.screens.Catalog.planned_2", "PLANNED")} color={C.inkSoft} bg="#ECE9F5" />}

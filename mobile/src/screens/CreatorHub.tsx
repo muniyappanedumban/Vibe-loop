@@ -62,7 +62,7 @@ export default function CreatorHub({ navigation }: any) {
       </View>
 
       {hero ? (
-        <Pressable onPress={() => navigation.navigate('LoopDetail', { id: hero.id })} style={{ marginTop: S.xl }}>
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('LoopDetail', { id: hero.id })} style={{ marginTop: S.xl }}>
           <LinearGradient colors={['#1B2F86', '#0E1838']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
             <View style={s.heroGlow} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -130,7 +130,7 @@ export default function CreatorHub({ navigation }: any) {
           {st.loops.flatMap(l => l.drafts.map(d => ({ l, d }))).slice(0, 6).map(({ l, d }) => {
             const v = loopScore(l, d.version);
             return (
-              <Pressable key={l.id + d.version} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
+              <Pressable accessibilityRole="button" key={l.id + d.version} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
                 <Thumb hue={d.hue} w={132} h={196} label={d.title}>
                   <View style={s.thumbTop}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{d.version}</Text></View>
                   <View style={s.thumbScore}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{v ?? '—'}</Text></View>

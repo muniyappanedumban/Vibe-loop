@@ -103,6 +103,7 @@ BASE["features"]["amoledTheme"] = False  # R90: the Black (AMOLED) appearance ch
 BASE["features"]["emojiSections"] = False  # R90: section chips in the reaction picker (vibeloop4), OFF until the admin turns it on
 BASE["features"]["unreadBrief"] = False  # curated 082: unread catch-up in Hush (on the phone only), OFF until the admin turns it on
 BASE["features"]["actionInbox"] = False  # curated 090: messages that ask you for something, across Hush chats (on the phone only), OFF until the admin turns it on
+BASE["features"]["focusRing"] = False  # curated 045: a clear ring on the item the keyboard is on (web app), OFF until the admin turns it on
 BASE["features"]["plainMode"] = False  # curated 048: plain mode in the accessibility settings (app only), OFF until the admin turns it on
 BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, off/light/strong (Android), OFF until the admin turns it on
 BASE["features"]["importantDigest"] = False  # curated 034: daily reminder about unread Hush messages that may need an answer (on the phone only), OFF until the admin turns it on

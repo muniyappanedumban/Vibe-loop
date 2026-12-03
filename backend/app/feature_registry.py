@@ -116,6 +116,7 @@ META.update({k: ("hush", "vibeloop6", "normal", []) for k in ("unreadBrief", "ac
 META.update({k: ("core", "vibeloop6", "normal", []) for k in ("plainMode", "hapticControls")})   # curated 048 / 049
 META.update({"importantDigest": ("hush", "vibeloop6", "normal", [])})   # curated 034
 META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
+META.update({"focusRing": ("core", "vibeloop6", "normal", [])})   # curated 045
 META.update({"comfortSync": ("core", "vibeloop6", "normal", [])})   # curated P19
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
 META.update({"smartReplyChoice": ("hush", "vibeloop6", "normal", [])})   # curated 089

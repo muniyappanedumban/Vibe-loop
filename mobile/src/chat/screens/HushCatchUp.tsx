@@ -38,7 +38,7 @@ export function HushCatchUp({ navigation }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}><CChip label={$t("app.chat.screens.HushCatchUp.off", "Off")} active={mine.digest === undefined} onPress={() => remind(undefined)} />{DIGEST_HOURS.map(h => <CChip key={h} label={`${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`} active={mine.digest === h} onPress={() => remind(h)} />)}</View>
         {no ? <Text accessibilityRole="alert" style={ct.small}>{$t("app.chat.screens.HushCatchUp.reminders_blocked", "This phone doesn’t let VibeLoop show notifications. Turn them on in the phone’s settings first.")}</Text> : null}</View> : null}
       {showActs ? <View style={{ marginTop: S.lg }}><Text style={ct.h3}>{$t("app.chat.screens.HushCatchUp.asked_of_you", "Asked of you")}</Text>
-        {a.length ? a.map(x => <CCard key={x.id} style={{ marginTop: S.sm }} onPress={() => open(x.convId)}>
+        {a.length ? a.map(x => <CCard holds key={x.id} style={{ marginTop: S.sm }} onPress={() => open(x.convId)}>
           <Text style={ct.small}>{who(x.convId, x.from)} · {x.title}</Text><Text style={[ct.small, { color: CC.ink }]} numberOfLines={3}>{x.text}</Text>
           <CBtn small kind="ghost" title={$t("app.chat.screens.HushCatchUp.done", "Done")} onPress={() => set({ done: [...mine.done, x.id] })} style={{ alignSelf: 'flex-start' }} />
         </CCard>) : <Text style={ct.small}>{$t("app.chat.screens.HushCatchUp.nothing_found_in_the_last_14_days", "Nothing found in the last 14 days.")}</Text>}</View> : null}

@@ -14,7 +14,9 @@ export const OPEN_SCREENS: ReadonlySet<string> = new Set(['HushAbout', 'Emergenc
 export const CALLS: ReadonlySet<string> = new Set(['Call', 'GroupCall']);
 /** Named in ASKS, or any Hush… screen that isn't in the open list. */
 export const asksByName = (screen: string): boolean => ASKS.has(screen) || (/^Hush/.test(screen) && !OPEN_SCREENS.has(screen));
-export const lockCovers = (screen: string, params: unknown): boolean => !CALLS.has(screen) && (asksByName(screen) || texts(params).some(t => /^cv_/.test(t)));
+/** Never asks, also when opened for a chat. */
+const HELP: ReadonlySet<string> = new Set(['EmergencyCard', 'SilentCheck']);
+export const lockCovers = (screen: string, params: unknown): boolean => !CALLS.has(screen) && !HELP.has(screen) && (asksByName(screen) || texts(params).some(t => /^cv_/.test(t)));
 /** set: the setting as the server says it, null while it isn't loaded. saved: as this phone remembers it, undefined while that is being read, null: never known.
  *  Not known is never "off": it waits for the server, and asks if that fails. */
 export function lockState(o: { set: boolean | null; saved: boolean | null | undefined; tried: boolean; unlocked: boolean }): 'open' | 'wait' | 'ask' {
