@@ -12,3 +12,7 @@ export function afterAnswer(r: SignInAnswer): { token: string; refreshToken: str
 export const cleanIdentifier = (s: string) => s.trim();
 /** A 6-digit sign-in code (the server checks the same). */
 export const isCode = (s: string) => /^\d{6}$/.test(s.trim());
+/** ONE LIST 874: Google sign-in is offered only when the server says it is on and gives a real web client id. */
+export type GoogleConfig = { enabled?: unknown; clientId?: unknown };
+export const googleOn = (c: GoogleConfig | null | undefined): string | null => (c?.enabled === true && typeof c.clientId === 'string' && /\.apps\.googleusercontent\.com$/.test(c.clientId) ? c.clientId : null);
+export const NO_GOOGLE_ACCOUNT = 'No VibeLoop account uses this Google email yet. Create one in Glow on the web, then sign in here.';

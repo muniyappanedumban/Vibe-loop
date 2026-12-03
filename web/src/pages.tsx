@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { GoogleSignIn } from './googleSignIn';
 import { Icon } from './icons';
 import { defaultName } from './optional';
 import { Tickets } from './support';
@@ -81,6 +82,7 @@ export function SignIn() {
         {step.kind === 'ask'
           ? <button type="button" className="btn btn--link" onClick={() => setStep({ kind: 'ask', method: step.method === 'code' ? 'password' : 'code' })}>{step.method === 'code' ? 'Use a password instead' : 'Email me a code instead'}</button>
           : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
+        {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
         <p className="muted small">New to VibeLoop? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
           Hush stays ad-free — advertising runs on Glow only.</p>
       </form>
