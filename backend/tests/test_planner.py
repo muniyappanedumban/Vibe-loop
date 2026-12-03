@@ -26,3 +26,12 @@ def test_calendar_tasks_timers(client, riya, admin):
     client.put("/admin/catalog10k/switch", json={"changes": [{"key": "M036.A01", "app": "global", "on": False}]}, headers=admin)
     assert client.get("/me/planner/tasks", headers=riya).status_code == 403
     assert client.post("/me/planner/events", json={"title": "x", "at": 1, "kind": "nope"}, headers=riya).status_code == 400
+
+def test_a_task_is_removed_for_everybody_and_only_by_its_owner(client, riya):
+    from tests.conftest import login
+    u1 = login(client, "u1@demo.vibeloop.app"); new = lambda: client.post("/me/planner/tasks", json={"title": "Buy milk", "shared": ["u1"]}, headers=riya).json()["id"]  # noqa: E731
+    t = new(); assert client.post(f"/me/planner/invites/usr_riya/{t}", json={"accept": True}, headers=u1).status_code == 200
+    assert client.delete(f"/me/planner/tasks/{t}", headers=u1).status_code == 404
+    assert client.delete(f"/me/planner/tasks/{t}", headers=riya).status_code == 200 and client.delete(f"/me/planner/tasks/{t}", headers=riya).status_code == 404
+    assert not [x for h in (riya, u1) for x in client.get("/me/planner/tasks", headers=h).json()["items"] if x["title"] == "Buy milk"]
+    with SessionLocal() as db: assert not [x for x in P.SI.refs(db, P.IN, "u1") if x.get("id") == t]
