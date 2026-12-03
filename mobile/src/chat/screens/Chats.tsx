@@ -46,6 +46,7 @@ import { StickerStudio, StickerView, useStickersOn } from '../../components/Stic
 import { customToken, parseCustom } from '../../lib/stickerRules';
 import { shortWords } from '../shortWords';
 import { EditHistory, EditNotice, forwardedWords } from '../EditHistory';
+import { behindLock, starBox } from '../starRules';
 import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, suggestOn, useChatPrefs } from '../smart';
 import { CatchUpRow } from './HushCatchUp';
 import { SMART, isSmart, inSmart, smartOn } from '../smartFolders';
@@ -673,6 +674,7 @@ function ChatSearchScreen({ navigation, route }: any) {
   // curated #026: with route.params.convId it searches one chat — server results plus, for end-to-end encrypted
   // messages the server can't read, a search of the decrypted messages already on this device.
   const convId: string | undefined = route?.params?.convId;
+  const lockOn = useFeature('chatLock');   // a locked chat is searched from inside it
   const [q, setQ] = useState(''); const [res, setRes] = useState<Msg[] | null>(null); const [err, setErr] = useState<string | null>(null); const st = useChat();
   const conv = convId ? st.convs.find(x => x.id === convId) : undefined;
   // curated #022 filters: who sent it, when, what kind. A filter alone (no text) is a valid search.
@@ -702,7 +704,7 @@ function ChatSearchScreen({ navigation, route }: any) {
         {([['', 'All'], ['media', 'Photos & videos'], ['file', 'Files'], ['voice', 'Voice'], ['link', 'Links']] as const).map(([k, l]) => <CChip key={'k' + k} label={l} active={kind === k} onPress={() => setKind(k)} />)}
       </ScrollView>
       {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
-      {res?.filter(m => shown(m.convId)).map(m => { const c = st.convs.find(x => x.id === m.convId); return <CRow key={m.id} icon="chats" title={shortWords(m.plain ?? m.text)} sub={`${conv ? (m.from === 'me' ? 'You' : 'Them') : c?.title ?? 'Chat'} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} />; })}
+      {res?.filter(m => shown(m.convId) && (m.convId === convId || !behindLock(st.convs, lockOn, m.convId))).map(m => { const c = st.convs.find(x => x.id === m.convId); return <CRow key={m.id} icon="chats" title={shortWords(m.plain ?? m.text)} sub={`${conv ? (m.from === 'me' ? 'You' : 'Them') : c?.title ?? 'Chat'} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId })} />; })}
       {res && !res.length ? <Text style={ct.small}>{q.trim() ? `No messages match “${q.trim()}”.` : 'No messages match these filters.'}</Text> : null}
       {kind && kind !== 'link' ? <Text style={[ct.small, { marginTop: 6 }]}>{$t("app.chat.screens.Chats.end_to_end_encrypted_messages_are_search", "End-to-end encrypted messages are searched only by text, on this phone.")}</Text> : null}
     </CScreen>
@@ -727,14 +729,15 @@ export function Starred({ navigation }: any) {
   const inView = useShown();   // vault: starred messages of hidden chats never show here
   const st = useChat(); const [all, setAll] = useState<Msg[]>([]); const [label, setLabel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null); const [draft, setDraft] = useState(''); const { toast, show } = useCToast();
-  const reload = () => setAll(Object.values(useChat.getState().msgs).flat().filter(m => m.starred));
-  useEffect(() => { chat.ensure().then(() => Promise.all(useChat.getState().convs.filter(c => shownChat(vaultNow(), c.id)).map(c => chat.openConv(c.id).catch(() => {}))).then(reload)); }, []);
-  const labels = [...new Set(all.map(m => m.starLabel).filter(Boolean) as string[])].sort();
-  const visible = all.filter(m => inView(m.convId)); const shown = label ? visible.filter(m => m.starLabel === label) : visible;
+  const lockOn = useFeature('chatLock');
+  useEffect(() => { let live = true; chat.ensure().then(() => { const cs = useChat.getState().convs; return chat.starred(cs.filter(c => shownChat(vaultNow(), c.id) && !behindLock(cs, lockOn, c.id)).map(c => c.id)); }).then(r => { if (live) setAll(r); }); return () => { live = false; }; }, [lockOn]);
+  const visible = starBox(all, st.convs, inView, lockOn, Date.now());   // counts and labels too: a hidden chat's label says something
+  const labels = [...new Set(visible.map(m => m.starLabel).filter(Boolean) as string[])].sort();
+  const shown = label ? visible.filter(m => m.starLabel === label) : visible;
   const save = (m: Msg) => call<Msg>('PUT', `/messages/${m.id}/star-label`, { label: draft.trim() || null })  // curated #025: private label
     .then(r => { setAll(xs => xs.map(x => (x.id === m.id ? { ...x, starLabel: r.starLabel } : x))); setEditing(null); }).catch(e => show(e.message, true));
   return (
-    <CScreen><CHeader title={$t("app.chat.screens.Chats.star_box", "Star Box")} sub={`${all.filter(m => inView(m.convId)).length} saved messages`} />
+    <CScreen><CHeader title={$t("app.chat.screens.Chats.star_box", "Star Box")} sub={`${visible.length} saved messages`} />
       {toast}
       {labels.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>
         <CChip label={$t("app.chat.screens.Chats.all", "All")} active={!label} onPress={() => setLabel(null)} />{labels.map(l => <CChip key={l} label={l} active={label === l} onPress={() => setLabel(l)} />)}</View> : null}
@@ -745,7 +748,7 @@ export function Starred({ navigation }: any) {
           <View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Chats.e_g_recipes_work_travel", "e.g. Recipes, Work, Travel")} value={draft} onChangeText={setDraft} maxLength={24} autoFocus /></View>
           <CChip label={$t("app.chat.screens.Chats.save", "Save")} onPress={() => save(m)} /><CChip label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setEditing(null)} /></View> : null}
       </View>)}
-      {!all.length ? <Text style={ct.small}>{$t("app.chat.screens.Chats.long_press_a_message_and_choose_star", "Long-press a message and choose Star.")}</Text> : null}
+      {!visible.length ? <Text style={ct.small}>{$t("app.chat.screens.Chats.long_press_a_message_and_choose_star", "Long-press a message and choose Star.")}</Text> : null}
     </CScreen>
   );
 }

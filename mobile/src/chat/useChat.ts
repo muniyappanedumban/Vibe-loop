@@ -22,9 +22,9 @@ import { onLeave, same, scope, type Scope } from '../lib/accountScope';
 import { openOnce } from './openOnce';
 import { gateSync } from '../lib/gateSync';
 const lastRead: Record<string, string> = {};
-async function decryptAll(convId: string, ms: Msg[]) {
+/** What encrypted messages say, by id. */
+async function openWords(convId: string, todo: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null;
-  const mine = scope(); const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
   const out: Record<string, string> = {}; const unv: Record<string, boolean> = {};
   for (const m of todo) {
     if ((m.enc as any)?.v === 3) {   // R23 Sealed (Megolm): 1:1 and groups; only where the engine runs (web today)
@@ -34,6 +34,11 @@ async function decryptAll(convId: string, ms: Msg[]) {
     }
     if (!peer) continue; out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
   }
+  return { c, out, unv };
+}
+async function decryptAll(convId: string, ms: Msg[]) {
+  const mine = scope(); const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
+  const { c, out, unv } = await openWords(convId, todo);
   if (!same(mine)) return;
   if (Object.values(out).some(x => x !== CANT_OPEN)) noteSealed(useSession.getState().activeId, convId, !!c && chatOf(c).sealed === true).catch(() => {});
   useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (out[m.id] !== undefined ? { ...m, plain: out[m.id], ...(unv[m.id] ? { unverified: true } : {}) } : m)) } }));
@@ -69,8 +74,10 @@ const set = useChat.setState; const get = useChat.getState;
 // Server sends `by`/`from` as "me" | userId plus a `user` object; the UI wants "me" | User.
 const normS = (xs: any[]): Status[] => xs.map(x => ({ ...x, by: x.by === 'me' ? 'me' : x.user ?? x.by }));
 const normT = (xs: any[]): TMsg[] => xs.map(x => ({ ...x, from: x.from === 'me' ? 'me' : x.user ?? x.from }));
+/** peek: the same rows, and nothing is marked read. */
+const page = (id: string, c?: Msg, peek = false) => call<Msg[]>('GET', `/conv/${id}/messages?planned=apart&limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}${peek ? '&peek=1' : ''}`);
 const sync = gateSync(chatSync<Msg>({
-  page: (id, c) => call<Msg[]>('GET', `/conv/${id}/messages?planned=apart&limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}`),
+  page: (id, c) => page(id, c),
   get: id => get().msgs[id] ?? [], older: id => get().older[id], account: () => useSession.getState().activeId,
   set: (id, rows, older) => { set(s => ({ msgs: { ...s.msgs, [id]: rows }, older: { ...s.older, [id]: older } })); decryptAll(id, rows); },
 }), chatMayLoad);
@@ -114,6 +121,15 @@ export const chat = {
   async pulse() { if (!online()) return; const mine = scope(); const pulse = await call<any>('GET', '/pulse'); if (same(mine)) set({ pulse }); },
   async refreshConvs() { if (!online()) return; const mine = scope(), t = ++lists; const convs = await call<Conv[]>('GET', '/conv'); if (same(mine) && t === lists) set({ convs, convsOf: mine }); },
   openConv: (id: string) => wrap(sync.open(id)),
+  /** Starred messages of these chats (the newest page of each). peek: looking here marks nothing read. A chat that can't be loaded is left out. */
+  async starred(ids: string[]): Promise<Msg[]> {
+    const mine = scope(), left = [...ids], out: Msg[] = [];
+    const work = async () => { for (let id = left.shift(); id && same(mine); id = left.shift()) try {
+      const rows = (chatMayLoad(id) ? await page(id, undefined, true) : []).filter(m => m.starred), enc = rows.filter(m => m.enc);
+      const w = enc.length ? (await openWords(id, enc)).out : {}; out.push(...rows.map(m => (w[m.id] === undefined ? m : { ...m, plain: w[m.id] })));
+    } catch { /* left out */ } };
+    await Promise.all(Array.from({ length: 6 }, work)); return same(mine) ? out : [];
+  },
   /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
   loadOlder: (id: string): Promise<void> => (online() ? wrap(sync.loadOlder(id)) : Promise.resolve()),
   /** Reload everything on screen, so deletes and edits made while we weren't listening show. */

@@ -1,0 +1,10 @@
+// Star Box and Find Anything: nothing from a locked, hidden or unknown chat, and looking marks nothing read.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { behindLock, starBox } from '../src/chat/starRules.ts';
+const src = (p: string) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+const convs = [{ id: 'a', locked: false }, { id: 'l', locked: true }, { id: 'v', locked: false }]; const m = (id: string, convId: string, o = {}) => ({ id, convId, starred: true, at: 1, ...o });
+const ids = (xs: any[], lockOn = true) => starBox(xs, convs, id => id !== 'v', lockOn, 100).map(x => x.id);
+test('locked, vault and unknown chats, deleted, faded and unstarred messages are left out; newest first', () => { assert.deepEqual(ids([m('1', 'a'), m('2', 'l'), m('3', 'v'), m('4', 'gone'), m('5', 'a', { deleted: true }), m('6', 'a', { expiresAt: 100 }), m('7', 'a', { starred: false }), m('8', 'a', { at: 9 })]), ['8', '1']); });
+test('chat lock switched off by the admin: nothing is locked, as in the chat itself', () => { assert.deepEqual(ids([m('2', 'l')], false), ['2']); assert.equal(behindLock(convs, true, 'l'), true); });
+test('wired: the screens ask the lock, and Star Box reads without marking anything read', () => {
+  const c = src('chat/screens/Chats.tsx'); assert.match(c, /!behindLock\(st\.convs, lockOn, m\.convId\)/); assert.match(c, /starBox\(all, st\.convs, inView, lockOn/); assert.doesNotMatch(c.slice(c.indexOf('export function Starred')), /openConv/); assert.match(src('chat/useChat.ts'), /chatMayLoad\(id\) \? await page\(id, undefined, true\)/); });
