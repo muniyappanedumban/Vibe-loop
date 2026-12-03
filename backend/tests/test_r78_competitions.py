@@ -303,3 +303,56 @@ def test_a_deleted_player_gives_the_other_the_match_and_no_name_stays(client, ri
     with SessionLocal() as db:
         es = {e.captain_id: e for e in db.query(C.CompetitionEntry).filter_by(competition_id=cid)}; m = db.query(C.CompetitionMatch).filter_by(competition_id=cid).one()
         assert (es[us[0]].name, es[us[0]].status, m.result_sig, m.winner_entry) == ("Player", "gone", "walkover", es[us[1]].id) and h not in {e.name for e in es.values()}; _clean(db)
+
+
+def test_a_badminton_competition_is_decided_by_the_referee(client, riya, admin, monkeypatch):
+    import json, pathlib
+    from tests.conftest import login
+    from app import chat_games as G
+    _on(monkeypatch); monkeypatch.setitem(G.BASE["features"], "game_badminton", True); two = login(client, "u2@demo.vibeloop.app"); who = {}
+    c = client.post("/admin/competitions", headers=admin, json={"game": "badminton", "title": "Shuttle Cup", "entryMax": 4, "reason": "weekly cup"}).json()
+    client.post(f"/admin/competitions/{c['id']}/open", headers=admin, json={"reason": "entries open"})
+    for h in (riya, two): assert client.post(f"/competitions/{c['id']}/entries", headers=h, json={}).status_code == 200
+    assert client.post(f"/admin/competitions/{c['id']}/start", headers=admin, json={"reason": "cup starts now"}).json()["status"] == "running"
+    gid = client.get(f"/competitions/{c['id']}", headers=riya).json()["matches"][0]["sessionId"]; g = client.get(f"/games/{gid}", headers=riya).json()
+    for h in (riya, two): who[client.get("/me", headers=h).json()["id"]] = h
+    ph = [who[p] for p in g["players"]]
+    assert client.post(f"/games/{gid}/move", headers=ph[0], json={"version": g["version"], "move": {"end": True, "winner": g["players"][0]}}).status_code == 409    # nobody just claims it
+    assert client.put(f"/games/{gid}/snapshot", headers=ph[0], json={"version": g["version"], "state": {"ref": 1}}).status_code == 400
+    sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append(evt))
+    tick = lambda i, n, v: client.post(f"/games/{gid}/tick", headers=ph[i], json={"seq": n, "m": {"n": n, "v": v}}).status_code   # noqa: E731
+    clock = [G.M.now_ms()]; monkeypatch.setattr("app.game_rules.badminton_ref.LATE", 60.0); base = clock[0] + 5000; monkeypatch.setattr("app.models.now_ms", lambda: clock[0])
+    rallies = json.loads((pathlib.Path(__file__).parent / "badminton_rallies.json").read_text()); bad = [*rallies[0][2]]; bad[9] = 100
+    clock[0] = base; assert tick(0, 1, bad) == 422 and not sent                                                       # refused, and the other phone never hears of it
+    for n, (t, seat, v) in enumerate(rallies, 1): clock[0] = base + t; assert tick(seat, n, v) == 200, (n, v)
+    end = client.get(f"/games/{gid}", headers=riya).json(); assert end["status"] == "done" and end["state"]["result"]["sig"]
+    m = client.get(f"/competitions/{c['id']}", headers=riya).json(); assert m["status"] == "done" and m["matches"][0]["winner"]
+
+
+def test_a_football_competition_is_played_by_the_server(client, riya, admin, monkeypatch):
+    from tests.conftest import login
+    from tests.test_football_ref import bot
+    from app import chat_games as G
+    _on(monkeypatch); monkeypatch.setitem(G.BASE["features"], "game_footballmatch", True); two = login(client, "u2@demo.vibeloop.app"); who = {}
+    c = client.post("/admin/competitions", headers=admin, json={"game": "footballmatch", "title": "Five-a-side Cup", "entryMax": 4, "reason": "weekly cup"}).json()
+    client.post(f"/admin/competitions/{c['id']}/open", headers=admin, json={"reason": "entries open"})
+    for h in (riya, two): assert client.post(f"/competitions/{c['id']}/entries", headers=h, json={}).status_code == 200
+    assert client.post(f"/admin/competitions/{c['id']}/start", headers=admin, json={"reason": "cup starts now"}).json()["status"] == "running"
+    gid = client.get(f"/competitions/{c['id']}", headers=riya).json()["matches"][0]["sessionId"]; g = client.get(f"/games/{gid}", headers=riya).json()
+    for h in (riya, two): who[client.get("/me", headers=h).json()["id"]] = h
+    ph = [who[p] for p in g["players"]]; sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append((list(uids), evt)))
+    assert client.post(f"/games/{gid}/move", headers=ph[0], json={"version": g["version"], "move": {"end": True, "winner": g["players"][0]}}).status_code == 409
+    tick = lambda i, m: client.post(f"/games/{gid}/tick", headers=ph[i], json={"seq": 1, "m": m})   # noqa: E731
+    assert tick(0, {"v": [5, 0, 2, 0]}).status_code == 422 and tick(0, {"p": [1, 2]}).status_code == 422 and not sent     # no score and no place of a phone's own reaches anybody
+    clock = [G.M.now_ms()]; monkeypatch.setattr("app.models.now_ms", lambda: clock[0])
+    monkeypatch.setattr("app.game_rules.football_ref.HALF", 3.0); monkeypatch.setattr("app.game_rules.football_ref.LAST", 3.0); k = 0; done = False
+    while not done and k < 400:
+        k += 1; clock[0] += 250
+        for i in (0, 1):
+            with SessionLocal() as db: s = db.get(G.M.GameSession, gid); st, done = s.state, s.status == "done"
+            if done: break
+            r = tick(i, {"i": [k, *(bot(st, i) if st["ref"]["on"] else [0, 0, 0]), 0, 0]}); assert r.status_code == 200, r.text
+            if k == 1: assert sent[-1][0] == [g["players"][1 - i]] and sent[-1][1]["m"]["s"] == r.json()["s"]
+    end = client.get(f"/games/{gid}", headers=riya).json(); assert end["status"] == "done" and end["state"]["result"]["sig"]
+    m = client.get(f"/competitions/{c['id']}", headers=riya).json(); assert m["status"] == "done" and m["matches"][0]["winner"]
+    assert tick(0, {"i": [999, 0, 0, 0, 0, 0]}).status_code == 409

@@ -24,6 +24,12 @@ export function placeStriker(s: Carrom, x: number): Carrom {
   const clash = s.discs.some(d => d.kind !== 'striker' && !d.in && Math.hypot(d.x - nx, d.y - y) < d.r + STRIKER);
   return clash ? s : { ...s, discs: s.discs.map(d => (d.kind === 'striker' ? { ...d, x: nx, y, vx: 0, vy: 0, in: false } : d)) };
 }
+/** The next free place that way: at least 0.05 along, and past any coin lying on the line. Nothing free: it stays. */
+export function moveStriker(s: Carrom, dir: 1 | -1): Carrom {
+  const from = s.discs.find(d => d.kind === 'striker')!.x;
+  for (let k = 5; k <= 60; k++) { const x = from + dir * k * 0.01; const n = placeStriker(s, x); if (n !== s) return n; if (x <= 0.2 || x >= 0.8) break; }
+  return s;
+}
 /** Flick: angle in radians, power 0..1 (max speed 2.6 board/s). Shooting backwards off your own line is not allowed. */
 export function shoot(s: Carrom, angle: number, power: number): Carrom {
   const p = Math.max(0, Math.min(1, power)); const sp = 0.4 + p * 2.2; const vy = Math.sin(angle) * sp;

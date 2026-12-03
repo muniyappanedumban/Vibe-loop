@@ -3,9 +3,9 @@ export type Match = { id: string; round: number; slot: number; a: string | null;
 export type Comp = { id: string; game: string; title: string; kind: 'solo' | 'team'; teamMin: number; teamMax: number; entryMax: number; status: 'draft' | 'open' | 'running' | 'done' | 'cancelled'; startsAt: number | null; entries: number };
 export type CompFull = Comp & { in: boolean; myName: string | null; teams: { id: string; name: string; members: number; mine: boolean }[]; matches: Match[] };
 export const COMP_STATUS: Record<string, string> = { open: 'Entries open', running: 'Being played', done: 'Finished', cancelled: 'Cancelled' };
-export const GAME: Record<string, string> = { chess: 'Chess', ludo: 'Ludo', carrom: 'Carrom' };
+export const GAME: Record<string, string> = { chess: 'Chess', ludo: 'Ludo', carrom: 'Carrom', badminton: 'Badminton', footballmatch: 'Football match' };
 /** The screen a competition's match opens in, with { gameId, other }. */
-export const GAME_SCREEN: Record<string, string> = { chess: 'GameChess', ludo: 'GameLudo', carrom: 'GameCarrom' };
+export const GAME_SCREEN: Record<string, string> = { chess: 'GameChess', ludo: 'GameLudo', carrom: 'GameCarrom', badminton: 'GameBadminton', footballmatch: 'GameFootballMatch' };
 /** The last round is the final; before that semi-finals and quarter-finals. */
 export const roundName = (r: number, rounds: number) => (['Final', 'Semi-finals', 'Quarter-finals'] as const)[rounds - r] ?? `Round ${r}`;
 export const byRound = (ms: Match[]) => { const out = new Map<number, Match[]>(); for (const m of ms) out.set(m.round, [...(out.get(m.round) ?? []), m]); return [...out].sort((a, b) => a[0] - b[0]); };

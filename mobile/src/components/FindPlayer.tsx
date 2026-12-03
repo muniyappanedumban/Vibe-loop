@@ -7,11 +7,11 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { onEvent } from '../lib/realtime';
-import { PHONE_SCREEN } from '../lib/phoneGames';
+import { PHONE_SCREEN, switchOf } from '../lib/phoneGames';
 
 type Ans = { status: 'none' | 'waiting' | 'matched'; game?: { id: string } };
 export function FindPlayer({ game, navigation }: { game: string; navigation: any }) {
-  const on = useConfig(s => (s.cfg.features as any).gameMatch === true && (s.cfg.features as any)[`game_${game}`] === true) && online(); const path = `/games/match/${game}`;
+  const on = useConfig(s => (s.cfg.features as any).gameMatch === true && (s.cfg.features as any)[`game_${switchOf(game)}`] === true) && online(); const path = `/games/match/${game}`;
   const [wait, setWait] = useState(false); const [old, setOld] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null); const waiting = useRef(false); waiting.current = wait; const here = useRef(true);
   const stop = () => { if (waiting.current) { waiting.current = false; setWait(false); call('DELETE', path).catch(() => {}); } };
   const open = (id: string) => { stop(); setMsg(null); (navigation.push ?? navigation.navigate)(PHONE_SCREEN[game], { gameId: id }); };   // its own screen: this one may hold a game against the computer

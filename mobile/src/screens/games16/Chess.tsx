@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, G, Path, Circle, Text as SText } from 'react-native-svg';
-import { Screen, Btn } from '../../components/UI';
+import { Screen, Header, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
@@ -73,8 +73,8 @@ export function GameChess({ route, navigation }: any = {}) {
   const white = !matchId || cpu?.players?.[0] === myId || cpu?.state?.colour?.[myId ?? ''] === 'w'; const vsCpu = !!cpu || !!matchId; const s: Chess = vsCpu ? fromServer(cpu?.state) : local; const setS = setLocal;
   const names = matchId ? (white ? [myName, other] : [other, myName]) : [myName, vsCpu ? $t("app.screens.games16.Chess.computer", "Computer") : 'Friend'];
   const moMove = useMotion('glow.game_chess_piece_move'); const moCapture = useMotion('glow.game_chess_capture'); const moCheck = useMotion('glow.game_chess_check'); const moMate = useMotion('glow.game_chess_mate'); const moCastle = useMotion('glow.game_chess_castle'); const moPromote = useMotion('glow.game_chess_promote');   // hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
-  if (matchId && !cpu) return <Screen><Text style={T.small}>{msg ?? 'Loading…'}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Chess.try_again", "Try again")} onPress={loadMatch} /> : null}</Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><Text style={T.small}>{$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (matchId && !cpu) return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><Text style={T.small}>{msg ?? 'Loading…'}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Chess.try_again", "Try again")} onPress={loadMatch} /> : null}</Screen>;
   const st = status(s); const over = st === 'checkmate' || st === 'stalemate' || st === 'draw50' || (vsCpu && cpu?.status !== 'open');
   const hints = sel != null ? targets(s, sel) : [];
   const tap = (i: number) => { if (over || (vsCpu && (busy || s.white !== white))) return; const p = s.b[i]; const mine = !!p && (p === p.toUpperCase()) === s.white;
@@ -88,7 +88,7 @@ export function GameChess({ route, navigation }: any = {}) {
   const taken = (w: boolean) => { const all = 'PPPPPPPPNNBBRRQ'; const now = s.b.filter(p => p && (p === p.toUpperCase()) === w).map(p => p.toUpperCase()).join(''); let rest = all; for (const c of now) rest = rest.replace(c, ''); return rest; };
   const side = (w: boolean) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: S.sm }}>
     <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: w ? '#FFFDF6' : '#2A2522', borderWidth: w ? 2 : 0, borderColor: '#3A2E22' }} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }} numberOfLines={1}>{names[w ? 0 : 1]} ({w ? 'white' : 'black'}){s.white === w && !over ? ' · to move' : ''}</Text><Text style={T.small}>{taken(!w).length ? `took ${taken(!w).length}` : ''}</Text></View>;
-  return <Screen><View testID="game-chess">
+  return <Screen><Header title={$t("app.screens.games16.Chess.title", "Chess")} /><View testID="game-chess">
     {!matchId && cpu?.status !== 'open' && navigation ? <FindPlayer game="chess" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={cpu} other={other} navigation={navigation} route={route} /> : null}

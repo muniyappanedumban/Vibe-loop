@@ -22,7 +22,7 @@ APP_ROUTES = {
     "EarnTools", "Earnings", "EditPost", "EditProfile", "Editor", "EmergencyCard", "Emoji", "EventCountdowns", "ExpenseCards", "Explore", "Fame",
     "FanMissions", "FanReact", "Features", "FeedPrefs", "First100", "FitCheck", "FitCheckPost", "FollowList", "FollowRequests", "Friends",
     "GameAntakshari", "GameAshta", "GameBadminton", "GameBoat", "GameCarrom", "GameCarromTarget", "GameChess", "GameChowka", "GameColours", "GameConsole",
-    "GameCricket", "GameDots", "GameDraw", "GameDuel", "GameEmoji", "GameFiveStones", "GameFootball", "GameGilli", "GameGilliDanda", "GameGrid",
+    "GameCricket", "GameDots", "GameDraw", "GameDuel", "GameEmoji", "GameFiveStones", "GameFootball", "GameFootballMatch", "GameGilli", "GameGilliDanda", "GameGrid",
     "GameGuess", "GameKabaddi", "GameKancha", "GameKhoKho", "GameLagori", "GameLattu", "GameLudo", "GameMaze", "GameMemory", "GameNondi",
     "GamePallanguzhi", "GamePlane", "GamePocketCarrom", "GameQuiz", "GameReaction", "GameRiddles", "GameSnakes", "GameThisOrThat", "GameVolleyball",
     "GameWordChain", "GamesHub", "GetStarted", "GiftPool", "GlowExtras", "GoalLadder", "GratitudeJar", "GratitudeRound", "GroupAnniversary", "GroupCall",

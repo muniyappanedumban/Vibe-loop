@@ -31,7 +31,10 @@ class TickIn(BaseModel): seq: int = Field(ge=0, le=2**31); m: dict
 def tick(gid: str, b: TickIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ratelimit import enforce_write, client_ip
     enforce_write("game_tick", u.id, client_ip(req))
-    G._on(db, u); g = G._get(db, gid, u); G._game_on(db, u, g.game)
+    event = isinstance(b.m.get("v"), list); G._on(db, u); g = G._get(db, gid, u); G._game_on(db, u, g.game)
+    plays = G.refereed(g) and hasattr(G.REFEREES[g.game], "play"); ref = plays or (event and G.refereed(g))      # plays: the server moves everybody, the phones only steer
+    if ref: g = db.get(M.GameSession, gid, with_for_update=True, populate_existing=True)          # badminton: only events are judged, where a player stands is not stored
+    if ref and not g: raise HTTPException(404, "Game not found")
     if G.play(g.game) != "realtime": raise HTTPException(400, "This game moves in turns")
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id not in g.players: raise HTTPException(403, "Join the game first")
@@ -40,8 +43,41 @@ def tick(gid: str, b: TickIn, req: Request, u: M.User = Depends(current_user), d
     if any(isinstance(v, str) for v in m.values()): raise HTTPException(400, "A tick carries numbers only")
     if len(json.dumps(m)) > TICK_BYTES: raise HTTPException(400, "A tick is too big")
     from .realtime import publish
+    if plays:
+        try: st, see = G.REFEREES[g.game].play(g.state, u.id, m.get("i"), M.now_ms())
+        except G._GR.Illegal as e: raise HTTPException(422, str(e))
+        players = list(g.players)
+        if st.get("result"): g.version += 1
+        _keep(db, g, st); publish([p for p in players if p != u.id], {"type": "game.tick", "gid": gid, "seq": b.seq, "from": u.id, "m": {"s": see}})
+        return {"ok": True, "s": see}
+    if ref: _referee(db, g, u, m)
     publish([p for p in g.players if p != u.id], {"type": "game.tick", "gid": g.id, "seq": b.seq, "from": u.id, "m": m})
     return {"ok": True}
+
+
+def _referee(db: Session, g: M.GameSession, u: M.User, m: dict) -> None:
+    """A competition match: the event counts (and reaches the other phone) only when it can have happened. The same event sent again is passed on again."""
+    n = m.get("n"); seen = (g.state or {}).get("ref") or {}
+    if isinstance(n, bool) or not isinstance(n, int): raise HTTPException(400, "Not a badminton event")
+    if n < seen.get("n", 0): raise HTTPException(409, "That was already answered")
+    if n == seen.get("n"):
+        if seen.get("by") != u.id or seen.get("v") != m["v"]: raise HTTPException(409, "That was already answered")
+        return
+    try: st = G.REFEREES[g.game].check(dict(g.state), u.id, n, m["v"], M.now_ms())
+    except G._GR.Illegal as e: raise HTTPException(422, str(e))
+    g.version += 1; _keep(db, g, st)
+
+
+def _keep(db: Session, g: M.GameSession, st: dict) -> None:
+    """Stores a competition match; a result is signed and moves the competition on."""
+    res = st.get("result")
+    if res: g.status = "done"; st["result"] = {**res, "sig": G._GR.sign_result(g.id, g.version, res)}
+    g.state = st
+    if res:
+        db.flush()
+        from . import competitions; competitions.on_result(db, g)
+    db.commit()
+    if res: G._tell(db, g)
 
 
 class SnapIn(BaseModel): version: int = Field(ge=0); state: dict
@@ -64,7 +100,7 @@ def plain(v, depth: int = 0) -> bool:
 @router.put("/games/{gid}/snapshot")
 def snapshot(gid: str, b: SnapIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     G._on(db, u); g = G._get(db, gid, u, lock=True); G._game_on(db, u, g.game)
-    if G.play(g.game) != "realtime" or G.judged(g.game): raise HTTPException(400, "The server keeps this game's state")
+    if G.play(g.game) != "realtime" or G.judged(g.game) or G.refereed(g): raise HTTPException(400, "The server keeps this game's state")
     if g.status != "open": raise HTTPException(409, "This game is over")
     if not g.players or g.players[0] != u.id: raise HTTPException(403, "Only the host saves the game")
     if b.version != g.version: raise HTTPException(409, "Someone changed the game first")

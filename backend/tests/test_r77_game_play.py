@@ -164,3 +164,25 @@ def test_retired_games_stay_listed_but_closed(client, riya, monkeypatch):
     assert reg["chess"]["open"] and not reg["chess"]["retired"]
     _adults(monkeypatch)
     assert client.post("/games/match", headers=riya, json={"game": "kabaddi2"}).status_code == 403
+
+
+def test_badminton_doubles_is_four_people_behind_badmintons_own_switch(client, riya, monkeypatch):
+    from tests.conftest import login
+    assert "game_badminton4" not in BASE["features"] and G.seats("badminton4") == G.min_players("badminton4") == 4
+    _on(monkeypatch); _adults(monkeypatch); find = lambda h: client.post("/games/match", headers=h, json={"game": "badminton4"})
+    assert find(riya).status_code == 403                                                      # badminton is off
+    _on(monkeypatch, "badminton")
+    hs = [riya, *(login(client, f"u{i}@demo.vibeloop.app") for i in (2, 3, 4))]
+    r = [find(h).json() for h in hs]; assert [x["status"] for x in r] == ["waiting"] * 3 + ["matched"]
+    g = r[3]["game"]; assert len(g["players"]) == 4 and g["seats"] == 4
+    sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append((list(uids), evt)))
+    assert client.post(f"/games/{g['id']}/tick", headers=riya, json={"seq": 1, "m": {"n": 1, "v": [0] * 18}}).status_code == 200 and len(sent[-1][0]) == 3
+    assert client.post(f"/games/{g['id']}/move", headers=hs[2], json={"version": g["version"], "move": {"end": True}}).json()["status"] == "done"
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
+
+
+def test_leaving_before_everybody_has_come_does_not_end_it_for_the_others(client, riya):
+    with SessionLocal() as db:
+        g = M.GameSession(conv_id="match:t4", game="badminton4", players=["usr_x", "usr_riya"], state={"log": []}, turn="usr_x", created_by="usr_x", expires_at=M.now_ms() + 60_000); db.add(g); db.commit(); gid = g.id
+    r = client.post(f"/games/{gid}/leave", headers=riya).json(); assert r["status"] == "open" and r["players"] == ["usr_x"]
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == gid).delete(); db.commit()

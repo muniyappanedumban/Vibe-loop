@@ -6,7 +6,7 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Line, G, Circle, Ellipse, Path, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
-import { Screen, Btn } from '../../components/UI';
+import { Screen, Header, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -17,7 +17,7 @@ import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { useLiveGame } from '../../lib/useGameLink';
-import { BAD_LIVE, badDoubles, badNew, myServe, openX, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
+import { BAD_LIVE, BAD_LIVE4, badDoubles, badNew, myServe, openX, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
 
 const COURT = '#2E8B57', COURT2 = '#267A4C', LINE = '#F4F1E8';
 
@@ -35,8 +35,9 @@ function Player({ x, y, w, h, colour, far, glow }: { x: number; y: number; w: nu
 }
 
 /** route.params.gameId = a live game with somebody on another phone. Otherwise you play the computer. */
+const pick = (game?: string) => (game === 'badminton4' ? BAD_LIVE4 : BAD_LIVE);
 export function GameBadminton({ route, navigation }: any = {}) {
-  const matchId: string | undefined = route?.params?.gameId; const other: string = matchId ? route?.params?.other || 'Opponent' : 'Computer';
+  const matchId: string | undefined = route?.params?.gameId; const single: string = matchId ? route?.params?.other || 'Opponent' : 'Computer';
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_badminton === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.55;
@@ -44,7 +45,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
   const [party, setParty] = useState(false);
   const fresh = (doubles: boolean) => { const seed = Math.floor(Math.random() * 1e6); const n = doubles ? badDoubles(seed) : badNew(seed); cur.current = n; setS(n); };
   const cur = useRef(s); cur.current = s; const dir = useRef({ move: 0, fwd: 0 }); const raf = useRef<number | null>(null); const last = useRef(Date.now());
-  const live = useLiveGame<Bad>(matchId, on, navigation, BAD_LIVE, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
+  const live = useLiveGame<Bad>(matchId, on, navigation, pick, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
   useEffect(() => {
     if (!on || !playing) return;
     const tick = () => { const now = Date.now(); const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now;
@@ -54,22 +55,25 @@ export function GameBadminton({ route, navigation }: any = {}) {
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on, playing]);
   const moSmash = useMotion('glow.game_badminton_smash'); const moPoint = useMotion('glow.game_badminton_point'); const moWin = useMotion('glow.game_badminton_win'); const moServe = useMotion('glow.game_badminton_serve');   // R124 game motions (games area, OFF), hooks before the early return
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const p = shuttle(s); const canHit = reach(s, 0); const serving = myServe(s);
   const shoot = (k: Shot) => { const aim = s.pair ? openX(cur.current, 0) : s.cpu.x < 0.5 ? 0.9 : 0.1; put.current(hit(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
   const shz = p ? Math.min(1, p.z / 3.5) : 0;
-  const notice = live.notice(other);
-  if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
-  return <Screen><View testID="game-badminton">
-    {!matchId && navigation ? <FindPlayer game="badminton" navigation={navigation} /> : null}
+  const seats: string[] = live.g?.game === 'badminton4' ? live.g.players : []; const mine = seats.indexOf(me?.id ?? ''); const known = route?.params?.people ?? {};
+  const four = mine < 0 ? undefined : [mine ^ 1, mine < 2 ? 2 : 0, mine < 2 ? 3 : 1].map((q, i) => known[seats[q]] ?? { name: i ? $t("app.screens.games16.Badminton.opponent", "Opponent") : $t("app.screens.games16.Badminton.partner", "Partner") });   // found players are strangers: no names
+  const other = four ? `${four[1].name} & ${four[2].name}` : single, us = four ? `${myName} & ${four[0].name}` : myName;
+  const notice = live.notice(four ? $t("app.screens.games16.Badminton.other_side", "The other side") : other);
+  if (notice) return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={four ? $t("app.screens.games16.Badminton.somebody", "Somebody") : other} navigation={navigation} route={route} /></Screen>;
+  return <Screen><Header title={$t("app.screens.games16.Badminton.title", "Badminton")} /><View testID="game-badminton">
+    {matchId || !navigation ? null : s.pair ? <FindPlayer game="badminton4" key="4" navigation={navigation} /> : <FindPlayer game="badminton" key="2" navigation={navigation} />}
     {!matchId ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
       <Btn small kind={s.pair ? 'ghost' : 'prism'} title={$t("app.screens.games16.Badminton.singles", "Singles")} onPress={() => { if (s.pair) fresh(false); }} />
       <Btn small kind={s.pair ? 'prism' : 'ghost'} title={$t("app.screens.games16.Badminton.doubles", "Doubles")} onPress={() => { if (!s.pair) fresh(true); }} />
     </View> : null}
-    {matchId ? <GamePlayers other={other} route={route} /> : null}
-    {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[myName, 0, '#3E63DD'], [other, 1, '#D7263D']].map(([n, i, col]) =>
+    {matchId ? <GamePlayers other={other} route={route} four={four} /> : null}
+    {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${four ? $t("app.screens.games16.Badminton.somebody", "Somebody") : other} isn't answering. The game goes on when they're back.`}</Text> : null}
+    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[us, 0, '#3E63DD'], [other, 1, '#D7263D']].map(([n, i, col]) =>
       <View key={String(i)} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: col as string }} /><View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{s.score[i as 0 | 1]}</Text></View></View>)}</View>

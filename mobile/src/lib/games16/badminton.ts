@@ -6,10 +6,10 @@
 // Said openly to players: the computer can mis-aim slightly, like a person (a small seeded scatter), nothing else is random.
 export type Who = 0 | 1;                         // 0 = you, 1 = computer
 export type Shot = 'clear' | 'drop' | 'smash' | 'drive';
-export type Flight = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; by: Who; kind: Shot; z0: number; cleared?: boolean; dead?: boolean; to?: number; serve?: boolean };   // doubles: to = whose shuttle it is, serve = only that player may return it; dead: it will hit the net, so nobody can return it
+export type Flight = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; by: Who; kind: Shot; z0: number; cleared?: boolean; dead?: boolean; to?: number; who?: number; serve?: boolean };   // doubles: to = whose shuttle it is, serve = only that player may return it; dead: it will hit the net, so nobody can return it
 /** Doubles. Players: 0 you, 1 your partner, 2 and 3 the other side (me = 0, cpu = 2, a = 1, b = 3). right = who stands in each side's right-hand court. */
 export type Pair = { a: { x: number; y: number }; b: { x: number; y: number }; srv: number; right: [number, number] };
-export type Bad = { pair?: Pair; friend?: boolean; idleFrom?: number; t: number; me: { x: number; y: number }; cpu: { x: number; y: number }; sh: Flight | null; score: [number, number];
+export type Bad = { seat?: number; pair?: Pair; friend?: boolean; idleFrom?: number; t: number; me: { x: number; y: number }; cpu: { x: number; y: number }; sh: Flight | null; score: [number, number];
   server: Who; winner: Who | null; msg: string; seed: number; cpuReadyAt: number; rally: number; last: string | null };
 
 export const NET_Y = 0.5, NET_H = 0.42;              // net height in the same unit as z (shuttle height)
@@ -23,6 +23,7 @@ export const POINTS = 21, CAP = 30;
 const SHOT: Record<Shot, { T: number; h: number; deep: number }> = {
   clear: { T: 1.25, h: 3.2, deep: 0.92 }, drop: { T: 0.95, h: 1.05, deep: 0.62 }, smash: { T: 0.42, h: 0.6, deep: 0.82 }, drive: { T: 0.7, h: 0.75, deep: 0.8 } };
 
+const mil = (v: number) => Math.round(v * 1000) / 1000;
 const rnd = (s: Bad) => { s.seed = (s.seed * 1103515245 + 12345) % 2147483648; return s.seed / 2147483648; };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -42,7 +43,7 @@ export function shuttle(s: Pick<Bad, 't' | 'sh'>): { x: number; y: number; z: nu
 
 export function reach(s: Bad, who: Who): boolean {
   const p = shuttle(s); const f = s.sh; if (!p || !f || f.by === who || f.dead) return false;
-  if (f.serve && f.to !== (who === 0 ? 0 : 2)) return false;
+  if ((f.serve || s.seat != null) && f.to !== (who === 0 ? 0 : 2)) return false;   // four phones: one phone answers for each shuttle
   return near(s, who, who === 0 ? s.me : s.cpu);
 }
 function near(s: Bad, who: Who, pl: { x: number; y: number }): boolean {
@@ -51,10 +52,10 @@ function near(s: Bad, who: Who, pl: { x: number; y: number }): boolean {
 }
 
 function launch(s: Bad, by: Who, kind: Shot, aimX: number, fromZ: number) {
-  const pl = by === 0 ? s.me : s.cpu; const c = SHOT[kind];
+  const at = by === 0 ? s.me : s.cpu, pl = { x: mil(at.x), y: mil(at.y) }; const c = SHOT[kind]; fromZ = mil(fromZ);   // thousandths, as they are sent: every phone and the referee see one flight
   const depth = c.deep * 0.5;                                   // distance past the net
   const ty = by === 0 ? NET_Y - depth : NET_Y + depth;
-  s.sh = { x0: pl.x, y0: pl.y, tx: clamp(aimX, 0.02, 0.98), ty, t0: s.t, T: c.T, h: kind === 'smash' ? Math.min(c.h, fromZ) : c.h, by, kind, z0: fromZ };
+  s.sh = { x0: pl.x, y0: pl.y, tx: mil(clamp(aimX, 0.02, 0.98)), ty, t0: s.t, T: c.T, h: kind === 'smash' ? Math.min(c.h, fromZ) : c.h, by, kind, z0: fromZ };
   s.last = kind; s.rally += 1;
   if (by === 0) s.cpuReadyAt = s.t + CPU_REACT;
 }
@@ -68,7 +69,7 @@ export function hit(s0: Bad, kind: Shot, aimX = 0.5): Bad {
     if (s.pair) { if (s.pair.srv !== 0) return s0; pairServe(s, kind === 'clear' ? 'clear' : 'drop', aimX); s.msg = ''; return s; }
     launch(s, 0, kind === 'clear' ? 'clear' : 'drop', aimX, 1.0); s.msg = ''; return s;
   }
-  if (!reach(s, 0)) { s.msg = s.sh.serve && s.sh.to === 1 ? 'Your partner receives this serve.' : 'Too far: move under the shuttle first.'; return s; }
+  if (!reach(s, 0)) { s.msg = s.sh.by === 1 && s.sh.to === 1 && s.seat != null ? 'Your partner has this one.' : s.sh.serve && s.sh.to === 1 ? 'Your partner receives this serve.' : 'Too far: move under the shuttle first.'; return s; }
   const p = shuttle(s)!;
   if (kind === 'smash' && p.z < 1.1) { s.msg = 'Too low to smash.'; return s; }
   if (s.pair) pairHit(s, 0, kind, aimX, p.z); else launch(s, 0, kind, aimX, p.z);
@@ -117,6 +118,7 @@ export function step(s0: Bad, dt: number, move = 0, fwd = 0): Bad {
   }
   const g = s.sh;
   if (g) {
+    if (s.seat != null && (g.dead ? g.who : s.t - g.t0 >= g.T ? g.to : 0) !== 0) return s;   // four phones: the hitter gives up a netted shot, the receiver a missed one
     const p = shuttle(s)!;
     // the net: a shuttle that crosses y = 0.5 below the net height is a fault for the hitter
     const k = (NET_Y - g.y0) / (g.ty - g.y0);
@@ -166,9 +168,9 @@ export function openX(s: Bad, by: Who): number {
 }
 function pairHit(s: Bad, i: number, kind: Shot, aimX: number, z: number) {
   const by = side(i), m = man(s, i); launch(s, by, kind, 0.5, z);
-  const f = s.sh!; f.x0 = m.x; f.y0 = m.y; f.tx = clamp(aimX, -0.1, 1.1);
+  const f = s.sh!; f.x0 = mil(m.x); f.y0 = mil(m.y); f.tx = mil(clamp(aimX, -0.1, 1.1));
   const d = (k: number) => Math.hypot(man(s, k).x - f.tx, man(s, k).y - f.ty); const [a, b] = by === 0 ? [2, 3] : [0, 1];
-  f.to = d(a) <= d(b) ? a : b; s.cpuReadyAt = s.t + CPU_REACT;
+  f.to = d(a) <= d(b) ? a : b; f.who = i; s.cpuReadyAt = s.t + CPU_REACT;
 }
 function pairServe(s: Bad, kind: Shot, aim: number) {
   const i = s.pair!.srv, them = 1 - side(i); const fromRight = s.pair!.right[side(i)] === i; const r = s.pair!.right[them];
@@ -179,9 +181,10 @@ function pairServe(s: Bad, kind: Shot, aim: number) {
 function pairMove(s: Bad, dt: number) {
   if (!s.sh) {
     const wait = s.t - (s.idleFrom ?? 0);
-    if (s.pair!.srv === 0 ? wait > 4 : wait > 0.8) pairServe(s, s.pair!.srv !== 0 && rnd(s) < 0.5 ? 'clear' : 'drop', rnd(s));
+    if (s.pair!.srv === 0 ? wait > 4 : s.seat == null && wait > 0.8) pairServe(s, s.pair!.srv !== 0 && rnd(s) < 0.5 ? 'clear' : 'drop', rnd(s));
     return;
   }
+  if (s.seat != null) return;                                                  // the other three are people on their own phones
   for (const i of [1, 2, 3]) {
     const f = s.sh, m = man(s, i), near0 = side(i) === 0, mine = f.by !== side(i) && f.to === i;
     if (mine && s.t < s.cpuReadyAt) continue;
@@ -214,16 +217,67 @@ export function badEvent(a: Bad, b: Bad): number[] | null {
 }
 /** The other phone's event on my court: everything turned round, the flight starting now. Anything malformed changes nothing. */
 export function badApply(s: Bad, v: number[]): Bad {
-  if ((v.length !== 4 && v.length !== 12) || !v.every(Number.isFinite)) return s;
+  if ((v.length !== 4 && v.length !== 5 && v.length !== 12) || !v.every(Number.isFinite)) return s;
   const flip = (w: number) => (w === 0 || w === 1 ? ((1 - w) as Who) : null); const server = flip(v[2]); if (server == null) return s;
   const n: Bad = { ...s, score: [v[1], v[0]], server, winner: flip(v[3]), sh: null };
-  if (v.length === 4) return { ...n, me: { x: 0.5, y: 0.82 }, cpu: { x: 0.5, y: 0.18 }, rally: 0, idleFrom: s.t, msg: n.winner === 0 ? 'You win the match!' : 'Your point.' };
+  if (v.length < 12) return { ...n, me: { x: 0.5, y: 0.82 }, cpu: { x: 0.5, y: 0.18 }, rally: 0, idleFrom: s.t, msg: n.winner === 0 ? 'You win the match!' : n.winner === 1 ? 'They win the match.' : v.length === 5 ? 'You took too long. Their point.' : 'Your point.' };
   const [k, x0, y0, tx, ty, T, h, z0] = v.slice(4).map(x => x / 1000); const kind = KINDS[Math.round(k * 1000)]; if (!kind || T < 0.3 || T > 3) return s;
   const f: Flight = { x0: 1 - x0, y0: 1 - y0, tx: 1 - tx, ty: 1 - ty, t0: s.t, T, h, z0, by: 1, kind }; const q = (NET_Y - f.y0) / (f.ty - f.y0);
   return { ...n, sh: { ...f, dead: f.z0 * (1 - q) + 4 * f.h * q * (1 - q) < NET_H }, cpu: { x: f.x0, y: f.y0 }, last: kind, rally: s.rally + 1, msg: '' };
 }
+/** The referee of a competition refused my shot: I lose the rally. */
+export const badLose = (s0: Bad): Bad => { const s = copy(s0); if (s.winner == null) point(s, 1, 'That shot didn’t count.'); return s; };
+/** A competition: they went silent in the middle of the match, so I ask the referee for the rally. Null: they still have time. */
+export function badClaim(s0: Bad): { g: Bad; v: number[] } | null {
+  const f = s0.sh; if (s0.winner != null || !(f ? f.by === 0 && s0.t - f.t0 > f.T + 8 : s0.server === 1 && s0.t - (s0.idleFrom ?? 0) > 16)) return null;
+  const g = copy(s0); point(g, 0, 'They didn’t answer.'); return { g, v: [...g.score, g.server, g.winner ?? -1, 1] };
+}
 /** For useLiveGame. */
 export const BAD_LIVE = {
+  lose: badLose, claim: badClaim,
   start: (iServe: boolean): Bad => ({ ...badNew(), friend: true, server: iServe ? 0 : 1, msg: iServe ? 'Your serve: pick a shot.' : 'They serve.' }), event: badEvent, apply: badApply,
   stand: (s: Bad) => [th(s.me.x), th(s.me.y)], at: (s: Bad, p: number[]): Bad => (p.length === 2 ? { ...s, cpu: { x: 1 - p[0] / 1000, y: 1 - p[1] / 1000 } } : s),
+};
+
+// ---- four phones, two against two. Seats 0 and 1 play 2 and 3. Every event is the whole score and serve order, seen from seat 0's side, so a phone
+// that missed one is right again with the next. Only one phone may speak at a time: the server, then whoever the shuttle goes to (or who netted it).
+const seatOf = (me: number, i: number) => (i === 0 ? me : i === 1 ? me ^ 1 : (me < 2 ? 2 : 0) + i - 2);
+const fromSeat = (me: number, q: number) => (q === me ? 0 : q === (me ^ 1) ? 1 : 2 + (q & 1));
+const netZ = (f: Flight) => { const q = (NET_Y - f.y0) / (f.ty - f.y0); return f.z0 * (1 - q) + 4 * f.h * q * (1 - q); };
+export function badEvent4(a: Bad, b: Bad): number[] | null {
+  const me = b.seat!, p = b.pair!, far = me > 1, way = (v: number) => th(far ? 1 - v : v); const shot = b.sh && b.sh.who === 0 && a.sh?.t0 !== b.sh.t0 ? b.sh : null;
+  if (!shot && a.score.join() === b.score.join()) return null;
+  const two = (x: [number, number]) => (far ? [x[1], x[0]] : x);
+  return [...two(b.score), seatOf(me, p.srv), b.winner == null ? -1 : far ? 1 - b.winner : b.winner, ...two(p.right).map(i => seatOf(me, i)),
+    ...(shot ? [me, seatOf(me, shot.to!), shot.serve ? 1 : 0, netZ(shot) < NET_H ? 1 : 0, KINDS.indexOf(shot.kind), way(shot.x0), way(shot.y0), way(shot.tx), way(shot.ty), th(shot.T), th(shot.h), th(shot.z0)] : [])];
+}
+export function badApply4(s: Bad, v: number[]): Bad {
+  if ((v.length !== 6 && v.length !== 18) || !v.every(Number.isInteger)) return s;
+  const me = s.seat!, far = me > 1, [sa, sb, srv, win, ra, rb] = v; const seat = (q: number) => q >= 0 && q <= 3;
+  if (!seat(srv) || win < -1 || win > 1 || ra >> 1 !== 0 || rb >> 1 !== 1) return s;
+  const i = (q: number) => fromSeat(me, q), winner = win < 0 ? null : ((far ? 1 - win : win) as Who);
+  const n: Bad = { ...copy(s), score: far ? [sb, sa] : [sa, sb], server: side(i(srv)), winner, sh: null, pair: { ...copy(s).pair!, srv: i(srv), right: far ? [i(rb), i(ra)] : [i(ra), i(rb)] } };
+  if (v.length === 6) {
+    pairStand(n); const ours = n.score[0] > s.score[0];
+    return { ...n, rally: 0, idleFrom: s.t, msg: winner === 0 ? 'You win the match!' : winner === 1 ? 'They win the match.' : ours ? 'Your point.' : 'Their point.' };
+  }
+  const [by, to, serve, dead, k, ...r] = v.slice(6), [x0, y0, tx, ty, T, h, z0] = r.map(x => x / 1000), kind = KINDS[k], way = (x: number) => (far ? 1 - x : x);
+  if (!seat(by) || !seat(to) || by >> 1 === to >> 1 || !kind || T < 0.3 || T > 3) return s;
+  n.sh = { x0: way(x0), y0: way(y0), tx: way(tx), ty: way(ty), t0: s.t, T, h, z0, kind, by: side(i(by)), who: i(by), to: i(to), serve: !!serve, dead: !!dead, cleared: !dead };
+  const m = man(n, i(by)); m.x = n.sh.x0; m.y = n.sh.y0;
+  return { ...n, last: kind, rally: s.rally + 1, msg: '' };
+}
+export const BAD_LIVE4 = {
+  seats: 4,
+  start: (_first: boolean, seat = 0): Bad => {
+    const s: Bad = { ...badDoubles(), friend: true, seat }; const i = (q: number) => fromSeat(seat, q);
+    s.pair = { ...s.pair!, srv: i(0), right: seat > 1 ? [i(2), i(0)] : [i(0), i(2)] }; s.server = side(s.pair.srv); pairStand(s);
+    return { ...s, msg: s.pair.srv === 0 ? 'Your serve: pick a shot.' : s.server === 0 ? 'Your partner serves.' : 'They serve.' };
+  },
+  event: badEvent4, apply: badApply4,
+  stand: (s: Bad) => [s.seat!, th(s.seat! > 1 ? 1 - s.me.x : s.me.x), th(s.seat! > 1 ? 1 - s.me.y : s.me.y)],
+  at: (s: Bad, p: number[]): Bad => {
+    if (p.length !== 3 || !(p[0] >= 0 && p[0] <= 3) || p[0] === s.seat) return s;
+    const n = copy(s), i = fromSeat(s.seat!, p[0]), far = (s.seat! > 1), m = man(n, i); m.x = far ? 1 - p[1] / 1000 : p[1] / 1000; m.y = far ? 1 - p[2] / 1000 : p[2] / 1000; return n;
+  },
 };

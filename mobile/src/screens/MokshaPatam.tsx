@@ -5,7 +5,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Text as SText, Path, Line, Circle, G, Defs, LinearGradient, Stop, Ellipse } from 'react-native-svg';
-import { Screen, Btn } from '../components/UI';
+import { Screen, Header, Btn } from '../components/UI';
 import { FindPlayer } from '../components/FindPlayer';
 import { GamePlayers } from '../components/GamePlayers';
 import { GameSound } from '../components/GameSound';
@@ -68,9 +68,9 @@ export function GameSnakes({ route, navigation }: any = {}) {
     timers.current.forEach(clearTimeout); timers.current = [];
     if (one && l) walk(v.players.indexOf(l.by), l.from, l.roll, finish); else { if (l) setDie(l.roll); finish(); }
   }, [g?.version]);
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
-  if (matchId && !v) return <Screen><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.MokshaPatam.try_again", "Try again")} onPress={load} /> : null}</Screen>;
+  if (matchId && !v) return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.MokshaPatam.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const mine = !matchId || (g?.status === 'open' && v?.turn === myId); const over = s.winner != null || (!!matchId && g?.status !== 'open');
   const roll = () => {
     if (busy || sending || !mine || over) return; if (matchId) { send({ roll: true }); return; }
@@ -79,7 +79,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
   };
   const c = size / 10;
   const jumps = Object.entries(JUMPS).map(([a, b]) => [Number(a), b] as const);
-  return <Screen><View testID="game-snakeladder">
+  return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><View testID="game-snakeladder">
     {!matchId && navigation ? <FindPlayer game="mokshapatam" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}

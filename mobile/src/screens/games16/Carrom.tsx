@@ -5,7 +5,7 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions, PanResponder } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Defs, RadialGradient, LinearGradient, Stop } from 'react-native-svg';
-import { Screen, Btn, Chip } from '../../components/UI';
+import { Screen, Header, Btn, Chip } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
@@ -16,7 +16,7 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { useMatch } from '../../lib/useMatch';
-import { carromFrom, replay, POCKETS, type CarromServer, carromNew, placeStriker, shoot, step, settle, moving, playOut, BASE, WALL, POCKET, type Carrom, type Disc } from '../../lib/games16/carrom';
+import { carromFrom, replay, POCKETS, type CarromServer, carromNew, moveStriker, shoot, step, settle, moving, playOut, BASE, WALL, POCKET, type Carrom, type Disc } from '../../lib/games16/carrom';
 
 const WOOD = '#E9C48A', WOOD2 = '#D9A75F', FRAME = '#6B3E1F';
 const FILL: Record<Disc['kind'], string> = { white: '#FFF8EC', black: '#2B2B2B', queen: '#D7263D', striker: '#3E63DD' };
@@ -52,8 +52,8 @@ export function GameCarrom({ route, navigation }: any = {}) {
     const end = () => { setS(now); if (fresh && v.result?.winner && v.result.winner === myId) setParty(true); };
     if (one && l && before && !rm) run(replay(before, v.players.indexOf(l.by) as 0 | 1, l), end); else end();
   }, [g?.version]);
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Carrom.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
-  if (matchId && !v) return <Screen><Text style={T.small}>{msg ?? (g?.state?.players ? $t("app.screens.games16.Carrom.older_version", "This game began on an older version. Please start a new one.") : g ? 'Waiting for the other player.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Carrom.try_again", "Try again")} onPress={load} /> : null}</Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><Text style={T.small}>{$t("app.screens.games16.Carrom.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (matchId && !v) return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><Text style={T.small}>{msg ?? (g?.state?.players ? $t("app.screens.games16.Carrom.older_version", "This game began on an older version. Please start a new one.") : g ? 'Waiting for the other player.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Carrom.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const mine = !matchId || (g?.status === 'open' && v?.turn === myId && !sending); const over = s.winner != null || (!!matchId && g?.status !== 'open');
   const fire = () => {
     const shot = shoot(s, angle, power); if (shot === s) return;
@@ -62,7 +62,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
     run(shot, st => { const end = settle(st, fell.current); setS(end); if (end.winner != null) setParty(true); });
   };
   const L = size; const aimLen = 0.12 + power * 0.25;
-  return <Screen><View testID="game-carrom">
+  return <Screen><Header title={$t("app.screens.games16.Carrom.title", "Carrom")} /><View testID="game-carrom">
     {!matchId && navigation ? <FindPlayer game="carrom" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
@@ -87,7 +87,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
     <Fx on={moPocket} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moQueen && s.queenBy != null} kind="stamp" changesOnly trigger={s.queenBy}><Fx on={moFoul} kind="wobble" changesOnly trigger={s.fouls[0] + s.fouls[1]}><Fx on={moTurn} kind="slide" changesOnly trigger={s.turn}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? `${names[s.winner]} wins!` : busy ? '…' : over ? 'This game is over.' : !mine ? `${s.msg ? `${s.msg} ` : ''}Waiting for ${names[s.turn]}.` : s.msg || `${names[s.turn]}: drag back from the board to aim, or use the buttons.`}</Text></Fx></Fx></Fx></Fx></Fx>
     {!busy && !over && mine ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.sm }}>
-        <Chip label="← Move" onPress={() => setS(placeStriker(s, striker.x - 0.05 * flip.current))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move →")} onPress={() => setS(placeStriker(s, striker.x + 0.05 * flip.current))} />
+        <Chip label="← Move" onPress={() => setS(moveStriker(s, flip.current > 0 ? -1 : 1))} /><Chip label={$t("app.screens.games16.Carrom.move", "Move →")} onPress={() => setS(moveStriker(s, flip.current > 0 ? 1 : -1))} />
         <Chip label="↺ Aim" onPress={() => setAngle(a => a - 0.08)} /><Chip label={$t("app.screens.games16.Carrom.aim", "Aim ↻")} onPress={() => setAngle(a => a + 0.08)} />
       </View>
       <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: S.sm }}>{[0.3, 0.6, 0.9].map(p => <Chip key={p} label={p < 0.5 ? 'Soft' : p < 0.8 ? 'Medium' : 'Hard'} active={Math.abs(power - p) < 0.15} onPress={() => setPower(p)} />)}</View>

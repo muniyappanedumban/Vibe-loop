@@ -16,6 +16,7 @@ OWN = ("white", "black")
 HOLE = WALL + 0.035    # a pocket's middle; at the very corner the striker could never fall in, and coins hardly ever
 POCKETS = [(HOLE, HOLE), (1 - HOLE, HOLE), (HOLE, 1 - HOLE), (1 - HOLE, 1 - HOLE)]
 FREE_X = (0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.2, 0.8)
+FINE_X = tuple(round(0.2 + i * 0.01, 2) for i in range(61))   # only when all nine are taken
 MAX_STEPS = 600       # 5 seconds; the hardest shot stops in under 3
 
 
@@ -99,7 +100,7 @@ def settle(s: dict, by: str, fell: list[str]) -> list[str]:
     if not left(mine):
         s["result"] = {"winner": by, "draw": False, "scores": {by: left(theirs) + (3 if s["queen"] == by else 0), opp: 0}}; s["turn"] = None
     st = next(d for d in ds if d["kind"] == "striker"); st["in"] = False; st["y"] = BASE[s["players"].index(s["turn"] or by)]
-    st["x"] = next((x for x in FREE_X if not _clash(ds, x, st["y"], STRIKER)), 0.5)
+    st["x"] = next((x for x in (*FREE_X, *FINE_X) if not _clash(ds, x, st["y"], STRIKER)), 0.5)
     return note
 
 

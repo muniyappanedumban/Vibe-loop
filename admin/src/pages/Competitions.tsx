@@ -10,7 +10,7 @@ type Match = { id: string; round: number; a: Side; b: Side; winner: Side; state:
 const STATE: Record<string, string> = { decided: 'Decided', playing: 'Being played', waiting: 'Waiting for players', empty: 'Nobody reached it', needs_staff: 'You decide: these two can\'t play each other' };
 const NEXT: Record<string, [string, string][]> = { draft: [['open', 'Open entries'], ['cancel', 'Cancel it']], open: [['start', 'Start'], ['cancel', 'Cancel it']], running: [['cancel', 'Cancel it']] };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const GAMES = [['chess', 'Chess'], ['carrom', 'Carrom']];      // only games where the server checks or plays every move
+const GAMES = [['chess', 'Chess'], ['carrom', 'Carrom'], ['badminton', 'Badminton'], ['footballmatch', 'Football match']];      // only games where the server checks or plays every move
 const EMPTY = { game: 'chess', title: '', kind: 'solo', teamMin: '2', teamMax: '5', entryMax: '64', startsAt: '', adultsOnly: true };
 
 export function Competitions() {
