@@ -30,6 +30,13 @@ def test_each_visitor_counts_once_and_only_the_author_reads_it(client, admin, ri
     assert client.get(f"/posts/{pid}/web-views", headers=login(client, "u1@demo.vibeloop.app")).status_code == 404
 
 
+def test_one_address_with_made_up_browsers_is_stopped(client, admin, riya, monkeypatch):
+    from app import web_views
+    monkeypatch.setattr(web_views, "PER_IP", 3); pid = drop(); put(client, admin, **{"publicSite.views": True})
+    for i in range(6): client.get(f"/_site/p/{pid}", headers={"user-agent": f"Mozilla/5.0 made up {i}"})
+    assert seen(client, pid, riya) == 3
+
+
 def test_a_fault_never_stops_the_page(client, admin, monkeypatch):
     from app import ratelimit
     pid = drop(); put(client, admin, **{"publicSite.views": True})
