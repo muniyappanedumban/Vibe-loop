@@ -115,10 +115,11 @@ def test_withdrawing_cancels_the_interview(client, admin, riya):
     assert [client.get(f"/meetings/{x}", headers=riya).json()["status"] for x in (held, next_)] == ["scheduled", "cancelled"]
 
 def test_adults_only(client, riya):
-    a, = host_and(client, riya, "u1"); assert invite(client, riya, a).status_code == 200
+    a, = host_and(client, riya, "u1"); r = invite(client, riya, a); assert r.status_code == 200
     def undate(h):
         with SessionLocal() as db: x = db.get(M.User, me(client, h)["id"]); x.profile = {k: v for k, v in x.profile.items() if k != "birthDate"}; db.commit()
     undate(a); assert invite(client, riya, a).status_code == 400                                        # a guest not known to be an adult
+    assert [client.post(f"/meetings/{r.json()['id']}/respond", headers=a, json={"response": x}).status_code for x in ("accept", "decline")] == [403, 200]
     undate(riya); assert invite(client, riya).status_code == 403                                       # a host
 
 def test_a_restricted_host(client, riya):

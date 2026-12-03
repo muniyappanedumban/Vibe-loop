@@ -177,6 +177,8 @@ def respond(mid: str, b: RespondIn, u: M.User = Depends(current_user), db: Sessi
     m, p = _mine(db, u, mid, lock=True)
     if p.role == "host" and p.response != "pending": raise HTTPException(400, "You're hosting this meeting")   # pending host = a booking request to accept
     if m.status in ("cancelled", "completed"): raise HTTPException(409, f"This meeting is {m.status}")
+    from .adult import is_known_adult
+    if b.response != "decline" and not is_known_adult(u): raise HTTPException(403, "Official meetings are for adults (18+)")      # the date of birth may have been corrected since
     if b.response == "propose":
         if not b.proposeAt or b.proposeAt < M.now_ms() + 5 * 60_000: raise HTTPException(400, "Propose a time at least 5 minutes from now")
         p.response, p.proposed_at = "proposed", b.proposeAt
