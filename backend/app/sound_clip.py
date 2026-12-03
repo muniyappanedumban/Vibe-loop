@@ -55,6 +55,7 @@ def make_clip(b: ClipIn, u: M.User = Depends(current_user), db: Session = Depend
     if mf.duration_sec and b.start >= float(mf.duration_sec): raise HTTPException(400, "Start is past the end of the file")
     from .render import media_dir, release
     from .routes_uploads import probe_duration
+    db.commit()      # nothing is held while the file is fetched and FFmpeg works
     src = path_of(b.mediaUrl)
     if not src or not os.path.isfile(src): raise HTTPException(409, "This file isn't available for editing yet. Try again in a moment")
     mid = secrets.token_hex(12); dest = os.path.join(media_dir(), f"{mid}.m4a")

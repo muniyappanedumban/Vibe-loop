@@ -23,7 +23,9 @@ def test_every_key_the_code_asks_is_registered():
                 if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
                 elif p == "app/realtime.py" and isinstance(c.args[2], ast.Name) and c.args[2].id == "flag" and any(isinstance(f, ast.FunctionDef) and f.name == "section_on" and f.lineno <= c.lineno <= f.end_lineno for f in ast.walk(ast.parse(open(p).read()))): pass   # only section_on's own pass-through; its callers' literals are checked above
                 else: loose.append(p)
-    assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py"}, loose
+    assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py", "app/loop_sessions.py"}, loose
+    from app.loop_sessions import SESSION_MODULES
+    assert set(SESSION_MODULES) <= known      # the names loop_sessions passes on
     from app.flags_enforce import RULES
     assert {f for _, _, f in RULES} <= known
     from app.middleware import SCREEN_AREAS

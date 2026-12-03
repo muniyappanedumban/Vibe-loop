@@ -309,9 +309,9 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             if (o := routes_orbit.sweep(db)): log.info("ended %d location shares", o)
         def uploads(db):
             from .routes_uploads import cleanup_abandoned; cleanup_abandoned()
-        from . import jobs, ai_feed, ai_search, ai_suggest, chat_games, chat_privacy, game_play, local_ai, push, trust
+        from . import jobs, ai_feed, ai_search, ai_suggest, assistant, chat_games, chat_privacy, game_play, local_ai, push, trust
         try:      # each on its own: an erasure that fails never keeps a location shared, an ID picture or a message past its time
-            jobs.each(db, erase, chat_privacy.sweep, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, moods, places, trust.sweep_all, uploads, push.sweep_caps)
+            jobs.each(db, erase, chat_privacy.sweep, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, assistant.purge, moods, places, trust.sweep_all, uploads, push.sweep_caps)
         finally: db.close()
 
 @router.get("/admin/privacy/purge-left")
@@ -617,9 +617,9 @@ def sha256_file(path: str) -> str:
         for blk in iter(lambda: f.read(1 << 20), b""): h.update(blk)
     return h.hexdigest()
 
-def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User):
-    """Called right after a file is stored, before commit. Refuses blocklisted files; holds others when scanning is on."""
-    mf.sha256 = sha256_file(path)
+def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User, sha: str | None = None):
+    """Called right after a file is stored, before commit. sha: of the original bytes, when they were changed since. Refuses blocklisted files; holds others when scanning is on."""
+    mf.sha256 = sha or sha256_file(path)
     if ua(db, "safety.hashBlocklist") and (bh := db.get(M.BlockedHash, mf.sha256)):
         try: os.remove(path)
         except OSError: pass
@@ -652,8 +652,11 @@ def scan_media(db: Session, mid: str) -> str | None:
     # A scanner-only link (10 min): the media is held for this very check, so an ordinary attachment signature can't read it.
     body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": scan_link(media_name(mf))}
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
+    db.commit()      # nothing is held while the scanner is asked
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
+    mf = db.get(M.MediaFile, mid, populate_existing=True)
+    if not mf or mf.scan_status != "pending": return None      # erased, or decided by staff meanwhile
     v = data.get("verdict"); labels = ",".join(map(str, data.get("labels") or []))[:150]
     from .near_copies import held, remember
     db.refresh(mf, with_for_update=True)

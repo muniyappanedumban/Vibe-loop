@@ -36,3 +36,31 @@ def test_a_finish_that_died_half_way_lets_the_client_start_again(client, riya):
     sid = _upload(client, riya); os.remove(part_path(sid))
     assert client.post(f"/uploads/{sid}/complete", headers=riya).status_code == 404
     assert client.get(f"/uploads/{sid}", headers=riya).status_code == 404   # the app sees this and uploads again
+
+
+def test_a_finisher_that_takes_long_is_not_taken_for_dead(client, riya, monkeypatch):
+    """Its time is renewed while it works: after FIN_MS a retry is still told to wait, and the clean-up leaves the upload alone."""
+    import time
+    from app import routes_trust, routes_uploads as U
+    monkeypatch.setattr(U, "FIN_MS", 1000)
+    sid = _upload(client, riya); real = routes_trust.on_new_media; got = []
+
+    def slow(*a, **k):
+        if not got:
+            got.append(None); time.sleep(2.5)
+            got[0] = client.post(f"/uploads/{sid}/complete", headers=riya).status_code
+            U.cleanup_abandoned(max_age_ms=-60_000)
+        return real(*a, **k)
+    monkeypatch.setattr(routes_trust, "on_new_media", slow)
+    first = client.post(f"/uploads/{sid}/complete", headers=riya)
+    assert got == [429] and first.status_code == 200
+    assert client.post(f"/uploads/{sid}/complete", headers=riya).json()["url"] == first.json()["url"]
+
+
+def test_a_finisher_that_died_is_followed_by_the_next(client, riya):
+    from app import models as M, routes_uploads as U
+    from app.db import SessionLocal
+    sid = _upload(client, riya)
+    with SessionLocal() as db:
+        db.add(M.KV(ns=U.FIN, key=sid, value={"at": M.now_ms() - U.FIN_MS - 1, "token": "gone"})); db.commit()
+    assert client.post(f"/uploads/{sid}/complete", headers=riya).status_code == 200

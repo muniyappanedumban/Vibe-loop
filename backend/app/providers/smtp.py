@@ -39,6 +39,7 @@ def connect(cfg: dict, timeout: float = 15):
     test checks exactly what a real send does. Implicit TLS on 465, STARTTLS when tls is on, then login if a username is set."""
     host, port, mode = cfg["host"], int(cfg.get("port") or 587), tls_mode(cfg)
     ctx = ssl.create_default_context()
+    from ..db_held import slow; slow("the mail server")
     with (smtplib.SMTP_SSL(host, port, context=ctx, timeout=timeout) if mode == "ssl" else smtplib.SMTP(host, port, timeout=timeout)) as s:
         if mode == "starttls": s.starttls(context=ctx)
         if cfg.get("username"): s.login(cfg["username"], cfg.get("password") or "")

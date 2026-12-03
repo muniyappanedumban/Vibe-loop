@@ -121,6 +121,7 @@ def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Sessi
     from .routes_uploads import probe_duration
     from .video_edit import _state
     src = _state(p)["base"]                                      # the video the timeline's times belong to, not the one already cut
+    db.commit()      # nothing is held while the file is fetched and read
     path = R.path_of(src or "")
     est = int(probe_duration(path) or 0) if path else 0          # the server's own measure of the file, not the app's word
     est = max(est, 1)

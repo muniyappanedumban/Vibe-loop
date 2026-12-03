@@ -44,8 +44,9 @@ def fetch(db: Session, since: int, until: int) -> tuple[list[dict], list[dict]]:
     from .routes_integrations import get_config
     from .providers import razorpay, cashfree
     rows, errors = [], []
+    cfgs = {n: get_config(db, n) for n in ("razorpay", "cashfree")}; db.commit()      # nothing is held while the gateways are asked. This also saves routes_recon's "done today": a sync that broke off is caught up tomorrow (3 days are read)
     for name, mod in (("razorpay", razorpay), ("cashfree", cashfree)):
-        cfg = get_config(db, name)
+        cfg = cfgs[name]
         if not cfg: continue
         try: rows += [{"provider": name, "test": False, **s} for s in mod.settlements(cfg, since=since, until=until)]
         except Exception as e:  # noqa: BLE001  one gateway down mustn't block the other

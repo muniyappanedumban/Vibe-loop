@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from . import models as M, captions
 from .config_resolver import BASE
 from .db import get_db
-from .security import current_user
+from .ratelimit import write_limit
 
 BASE["features"]["speechInput"] = False
 router = APIRouter(tags=["speech"])
@@ -36,7 +36,7 @@ def _drop(db: Session, m: M.MediaFile, path: str | None):
     db.delete(m); db.commit()
 
 @router.post("/speech/transcribe")
-def transcribe(b: SpeechIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def transcribe(b: SpeechIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     from .realtime import feature
     from .render import FFMPEG, path_of, media_dir
     if not feature(db, u, "speechInput"): raise HTTPException(404, "Not available")
@@ -47,6 +47,7 @@ def transcribe(b: SpeechIn, u: M.User = Depends(current_user), db: Session = Dep
     from .ai_stop import WORDS, stopped
     if why := WORDS if stopped(db) else None if FFMPEG and captions.capable() else "Voice typing isn't available on this server yet — please type instead.":
         _drop(db, m, None); raise HTTPException(503, why)      # what somebody said isn't kept because we couldn't read it
+    db.commit()      # nothing is held while S3 and whisper work
     src = path_of(b.url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
         if not src: raise HTTPException(404, "Voice clip not found")
@@ -74,20 +75,24 @@ def confidence(data: dict) -> float | None:
     return round(sum(ps) / len(ps), 2) if ps else None
 
 @router.post("/messages/{mid}/transcript")
-def transcript(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Someone in the chat asks for the text of a voice note. Opt-in per tap; the result is kept for the chat (same text
-    for everyone in it) and never shown once the message is deleted. Confidence is shown so nobody mistakes a guess for a quote."""
+def transcript(mid: str, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    """Someone in the chat asks for the text of a voice note. Opt-in per tap; the text is kept on the message itself (ChatMsg.meta), so it
+    goes when the message does. Never for an encrypted note, or one of somebody under 18 or with AI features off. Confidence is shown so nobody mistakes a guess for a quote."""
     from .realtime import feature
     from .render import FFMPEG, path_of, release, media_dir
-    from .routes_chat import get_conv
+    from .ai import agrees
+    from .routes_chat import get_msg
     if not feature(db, u, "voiceTranscripts"): raise HTTPException(404, "Not available")
-    m = db.get(M.ChatMsg, mid)
-    if not m or m.deleted or m.kind != "voice" or not m.attachment: raise HTTPException(404, "Voice message not found")
-    get_conv(db, m.conv_id, u)   # 404 unless you're in this chat
-    row = db.get(M.KV, ("transcript", mid))
-    if row: return row.value
+    def ask() -> M.ChatMsg:
+        m, _c = get_msg(db, mid, u)      # in this chat, still there for this person, and the chat isn't locked
+        if m.deleted or m.kind != "voice" or not m.attachment or m.enc: raise HTTPException(404, "Voice message not found")
+        if not agrees(db.get(M.User, m.sender)): raise HTTPException(403, "This voice note can't be turned into text")
+        return m
+    m = ask()
+    if kept := (m.meta or {}).get("said"): return kept
     from .ai_stop import refuse; refuse(db)      # one that is made already can still be read
     if not (FFMPEG and captions.capable()): raise HTTPException(503, "Transcripts aren't available yet.")
+    db.commit()      # nothing is held while S3 and whisper work: the database ends a transaction that idles for a minute
     src = path_of(m.attachment.get("url", "")); base = os.path.join(media_dir(), f"vt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
         if not src: raise HTTPException(404, "Voice file is missing")
@@ -103,4 +108,5 @@ def transcript(mid: str, u: M.User = Depends(current_user), db: Session = Depend
         release(src)
     text = " ".join(s["text"] for s in captions.parse_whisper_json(data)).strip()
     out = {"text": text or "", "confidence": confidence(data), "lang": (data.get("result") or {}).get("language"), "machine": True}
-    db.merge(M.KV(ns="transcript", key=mid, value=out)); db.commit(); return out
+    db.expire_all(); db.get(M.ChatMsg, mid, with_for_update=True); m = ask()      # all asked again: it may be gone, locked or no longer theirs
+    m.meta = {**(m.meta or {}), "said": out}; db.commit(); return out

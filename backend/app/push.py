@@ -238,6 +238,7 @@ def _farewell(uid: str, tokens: list[str], words: str = "out"):
         if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
         msgs = [{"to": t, "title": title, "body": body, "data": {}, "sound": "default", "channelId": "account", "priority": "high"} for t in tokens]
         try:
+            db.commit()      # nothing is held while Expo is asked
             r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10); tk = (r.json() or {}).get("data") if r.status_code == 200 else None
             if not isinstance(tk, list): tk = [{"message": f"HTTP {r.status_code}"}] * len(msgs)
         except (httpx.HTTPError, ValueError) as e: tk = [{"message": f"Expo unreachable ({type(e).__name__})"}] * len(msgs)
@@ -441,6 +442,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                      "priority": "high" if cat in ("messages", "calls") or alarm else "default"} for t in expo]
             try:
                 if line is not None and line.get("down"): raise ValueError("no answer a moment ago")
+                db.commit()      # nothing is held while Expo is asked
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)
                 tickets = (r.json() or {}).get("data") if r.status_code == 200 else None
                 if not isinstance(tickets, list): tickets = [{"status": "error", "message": f"HTTP {r.status_code}"}] * len(expo)

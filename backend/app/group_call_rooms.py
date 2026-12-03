@@ -154,8 +154,8 @@ def remove(cid: str, uid: str, u: M.User = Depends(current_user), db: Session = 
     ids = [p["id"] for p in _live(c)]
     _set(c, uid, leftAt=now_ms()); db.commit()
     if sfu_ready(db):
-        from .routes_live import remove_participant, _server
-        remove_participant(_server(db), _room(c), uid)  # drop them from the media server at once
+        from .routes_live import drop_person
+        drop_person(db, _room(c), uid)  # drop them from the media server at once
     _tell([uid], {"type": "call.group.removed", "callId": c.id})
     _tell([i for i in ids if i != uid], {"type": "call.group.left", "callId": c.id, "userId": uid})
     return room(cid, u, db)
@@ -171,8 +171,8 @@ def set_perms(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(curre
     d["perms"][uid] = cur; save(db, cid, d); db.commit()
     _tell([uid], {"type": "call.group.perms", "callId": c.id, "perms": cur})  # the app turns the track off at once
     if sfu_ready(db) and (not cur["mic"] or not cur["cam"] or not cur["screen"]):
-        from .routes_live import remove_participant, _server
-        remove_participant(_server(db), _room(c), uid)  # SFU: re-join with a token that only allows what's still permitted
+        from .routes_live import drop_person
+        drop_person(db, _room(c), uid)  # SFU: re-join with a token that only allows what's still permitted
     return room(cid, u, db)
 
 

@@ -329,15 +329,33 @@ def _secret(db, name, *keys):
     cfg = get_config(db, name) or {}
     return next((cfg[k] for k in keys if cfg.get(k)), None)
 
-def confirm_and_mark(db: Session, ref: str | None, provider: str) -> M.Order | None:
-    """A signed event is a reason to ask the gateway, never proof by itself (payments spec §4)."""
+def ask_first(db: Session, ref: str | None, provider: str, event_id: str) -> dict | None:
+    """What the gateway says about a paid event's order, asked before anything is written: no connection is held during the call. The replay mark and the
+    result are then saved together, so a crash in between leaves nothing, and the gateway sends the event again. Two at once both ask; only one is saved."""
     from . import pay_orders as PO
-    o = db.get(M.Order, ref) if ref else None
+    if not ref or db.get(M.WebhookEvent, (provider, event_id)): return None
+    o = db.get(M.Order, ref)
+    if not o or o.provider != provider or o.status in PO.FINAL: return None
+    return PO.ask(db, o, claimed_paid=True, free=True)
+
+RESEND_SEC = 6 * 3600      # Razorpay sends a refused event again for 24 hours and then switches the webhook off: older ones are accepted, and the re-check or staff find the payment
+def refuse_for_now(db: Session, ref: str | None, ans: dict | None, made_at) -> None:
+    """The gateway couldn't be asked: the order waits as "unknown" (nobody pays twice meanwhile), the event isn't counted as received, and Razorpay sends it again.
+    Not for Cashfree: it sends an event only a few times, and switches the webhook off after six failures in a row."""
+    if not ans or not ans.get("again") or not isinstance(made_at, (int, float)) or time.time() - made_at > RESEND_SEC: return
+    from . import pay_orders as PO
+    PO.apply(db, ref, {**ans, "refused": True}, "webhook:razorpay", claimed_paid=True); db.commit()
+    raise HTTPException(503, "The payment can't be checked right now. Send this event again")
+
+def confirm_and_mark(db: Session, ref: str | None, provider: str, ans: dict | None = None) -> M.Order | None:
+    """A signed event is a reason to ask the gateway, never proof by itself (payments spec §4). ans: from ask_first; the order's state is read again here, and once more under its lock."""
+    from . import pay_orders as PO
+    o = db.get(M.Order, ref, populate_existing=True) if ref else None
     if not o or o.provider != provider: return o  # an order belongs to the gateway it was created with, for life
     if o.status in PO.FINAL:
         if o.status != "paid": late(db, o)
         return o
-    ans = PO.ask(db, o, claimed_paid=True)
+    ans = ans or PO.ask(db, o, claimed_paid=True)
     return PO.apply(db, o.id, ans, f"webhook:{provider}", claimed_paid=True)
 
 
@@ -375,13 +393,14 @@ def _wh_razorpay(db: Session, body: bytes, x_razorpay_signature: str | None):
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
     eid = "sha256:" + hashlib.sha256(body).hexdigest()  # the event-id header isn't signed; the body (with its event id + created_at) is
+    ref = razorpay.paid_reference(ev); ans = ask_first(db, ref, "razorpay", eid); refuse_for_now(db, ref, ans, ev.get("created_at"))
     if not first_time(db, "razorpay", eid): return {"ok": True, "duplicate": True}
     from .disputes import from_webhook
     if (d := from_webhook(db, "razorpay", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}
     if (rev := razorpay.refund_event(ev)):
         from .routes_recon import on_refund_event
         r = on_refund_event(db, "razorpay", rev); db.commit(); return {"ok": True, "refund": r.id if r else None, "status": r.status if r else None}
-    o = confirm_and_mark(db, razorpay.paid_reference(ev), "razorpay"); db.commit()
+    o = confirm_and_mark(db, ref, "razorpay", ans); db.commit()
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
 @router.post("/webhooks/cashfree")
@@ -396,13 +415,14 @@ def _wh_cashfree(db: Session, body: bytes, x_webhook_signature: str | None, x_we
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
     eid = idem[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
+    ref = cashfree.paid_reference(ev); ans = ask_first(db, ref, "cashfree", eid)
     if not first_time(db, "cashfree", eid): return {"ok": True, "duplicate": True}
     from .disputes import from_webhook
     if (d := from_webhook(db, "cashfree", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}
     if (rev := cashfree.refund_event(ev)):
         from .routes_recon import on_refund_event
         r = on_refund_event(db, "cashfree", rev); db.commit(); return {"ok": True, "refund": r.id if r else None, "status": r.status if r else None}
-    o = confirm_and_mark(db, cashfree.paid_reference(ev), "cashfree"); db.commit()
+    o = confirm_and_mark(db, ref, "cashfree", ans); db.commit()
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
 def ad_revenue(db: Session) -> int:

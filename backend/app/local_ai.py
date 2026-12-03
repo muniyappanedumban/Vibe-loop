@@ -71,6 +71,7 @@ def say(b: SayIn, u: M.User = Depends(write_limit("search")), db: Session = Depe
     from .render import media_dir
     from .routes_media import signed_attachment
     mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.wav")
+    db.commit()      # nothing is held while Piper speaks
     try: subprocess.run([exe, "--model", v, "--output_file", out], input=b.text, text=True, check=True, timeout=60, capture_output=True)
     except subprocess.TimeoutExpired: raise HTTPException(503, "That took too long — try a shorter piece.")
     except (subprocess.CalledProcessError, OSError): raise HTTPException(503, "Read aloud didn't work. Please try again.")

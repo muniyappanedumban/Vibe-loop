@@ -88,6 +88,7 @@ def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None =
     if not key: return {"items": _found(db, u, q), "provider": "vibeloop"}
     params = {"query": q, "key": key, "language": "en", "region": "in"}
     if lat is not None and lng is not None: params |= {"location": f"{coarse(lat)},{coarse(lng)}", "radius": 20000}
+    db.commit()      # nothing is held while Google is asked
     try:
         r = httpx.get(f"{GOOGLE}/place/textsearch/json", params=params, timeout=TIMEOUT); d = r.json()
     except (httpx.HTTPError, ValueError):
@@ -107,6 +108,7 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
     _on(db, u)
     la, ln = coarse(lat), coarse(lng); key = _key(db)
     if key:
+        db.commit()      # nothing is held while Google is asked
         try:
             d = httpx.get(f"{GOOGLE}/geocode/json", params={"latlng": f"{la},{ln}", "key": key, "result_type": "sublocality|locality"}, timeout=TIMEOUT).json()
             res = (d.get("results") or [])
@@ -123,6 +125,7 @@ def preview(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
     if not key: raise HTTPException(404, "Map previews aren't available right now")
     la, ln = coarse(lat), coarse(lng); ck = (la, ln, zoom)
     if ck not in _preview_cache:
+        db.commit()      # nothing is held while Google is asked
         try:
             r = httpx.get(f"{GOOGLE}/staticmap", params={"center": f"{la},{ln}", "zoom": zoom, "size": "600x300", "scale": 2,
                                                          "markers": f"color:0x1B2A7A|{la},{ln}", "key": key}, timeout=TIMEOUT)

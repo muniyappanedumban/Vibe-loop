@@ -68,7 +68,7 @@ def record(db: Session, u: M.User, cid: str, words: list[str], slugs: list[str],
     one count per person per (words, article), 5 a day, and no person can hold more than 3 rows per side, so one account can't
     push out everyone else's (vibeloop5)."""
     import hmac
-    if not (words and slugs and helpful) or not ai.on(db, u, NAME, "glow"): return
+    if not (words and slugs and helpful) or not ai.on(db, u, NAME, "glow") or not ai.agrees(u): return
     who = _who(u.id)
     day = M.now_ms() // 86_400_000; sig = hashlib.sha256(f"{who}|{','.join(words)}|{slugs[0]}".encode()).hexdigest()[:16]
     side = "test" if int(sig, 16) % 5 == 0 else "learn"                                         # by the row itself: never on both sides

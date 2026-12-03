@@ -76,7 +76,7 @@ def click(b: ClickIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     from .config import AI_HASH_KEY
     from .search_v3 import _insert_ignore
     enforce_write("search_click", u.id, client_ip(req))
-    if not ai.on(db, u, NAME, "glow"): return {"ok": False}             # OFF: nothing is recorded
+    if not ai.on(db, u, NAME, "glow") or not ai.agrees(u): return {"ok": False}             # OFF, or not theirs to learn from: nothing is recorded
     t = _read(b.token, u)
     if b.pos >= len(t["i"]): raise HTTPException(400, "Not a search result")
     item = t["i"][b.pos]; k = t["k"]; now = M.now_ms()

@@ -22,7 +22,7 @@ def rule(x: dict) -> dict: return {}       # no learned weights: the admin's sta
 def log(db: Session, u: M.User, page: list, feats: dict):
     """From the For You route: a small sample of what was shown (only while ON). Never raises."""
     try:
-        if not ai.on(db, u, NAME, "glow"): return
+        if not ai.on(db, u, NAME, "glow") or not ai.agrees(u): return
         now = M.now_ms()
         with db.begin_nested():                                  # only these rows roll back on an error, never the request's work
             for p in page:
@@ -48,6 +48,7 @@ def build(db: Session) -> tuple[list, list]:
     sub = select(M.KV.key, M.KV.value, rn).where(M.KV.ns == NS, cast(M.KV.value["at"].as_string(), BigInteger) < M.now_ms() - DAY).subquery()
     rows = db.execute(select(sub.c.key, sub.c.value).where(sub.c.rn <= 200).order_by(sub.c.key).limit(50000)).all()   # ≤200 per person, in SQL
     pairs = [(k.split(":", 1)[0], k.split(":", 1)[1], v) for k, v in rows if ":" in k]
+    ok = ai.agreeing(db, [a for a, _, _ in pairs]); pairs = [x for x in pairs if x[0] in ok]      # somebody may have switched AI off since
     pids = list({p for _, p, _ in pairs}) or [""]
     seen: dict = {}
     for q in (select(M.PostReaction.user_id, M.PostReaction.post_id, M.PostReaction.at).where(M.PostReaction.post_id.in_(pids)),

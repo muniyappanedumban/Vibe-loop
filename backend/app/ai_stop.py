@@ -38,6 +38,10 @@ def now_stopped() -> bool:
 
 def own_off(u: M.User) -> bool: return (u.settings or {}).get("aiEnabled") is False
 
+def forget(db: Session, u: M.User):
+    """Asked before a "no" is saved: what Saathi learned from this person goes (the other models ask ai.agreeing when they are built)."""
+    if not own_off(u): from .ai_saathi import erase; erase(db, u.id)
+
 class OwnIn(BaseModel): on: StrictBool
 @router.get("/me/ai")
 def get_own(u: M.User = Depends(current_user)): return {"on": not own_off(u)}
@@ -46,6 +50,7 @@ def get_own(u: M.User = Depends(current_user)): return {"on": not own_off(u)}
 def put_own(b: OwnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The only way to switch it on again. Off also through PUT /settings (older apps)."""
     from .private_account import fresh_settings; fresh_settings(db, u)
+    if not b.on: forget(db, u)
     u.settings = {**(u.settings or {}), "aiEnabled": b.on}; audit(db, u.handle, "settings.ai", "on" if b.on else "off"); db.commit(); return {"on": b.on}
 
 def refuse_own(u: M.User):

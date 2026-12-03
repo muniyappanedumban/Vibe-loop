@@ -73,6 +73,7 @@ def apply(b: MagicIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not mf or mf.owner_id != u.id: raise HTTPException(404, "Photo not found")
     if mf.kind != "image" or mf.view_once: raise HTTPException(400, "Magic filters work on your own photos")
     if not render.FFMPEG: raise HTTPException(503, "Photo tools aren't available right now")
+    db.commit()      # nothing is held while the file is fetched and FFmpeg works
     src = render.path_of(b.url)
     if not src: raise HTTPException(404, "Photo not found")
     tmp = os.path.join(render.media_dir(), f"magic-{secrets.token_hex(6)}.jpg")

@@ -58,7 +58,9 @@ def upload(file: UploadFile = File(...), videoType: str | None = Query(default=N
     from .transfer_limits import caps
     if len(data) > (c := caps(db, u))["available"]: raise HTTPException(413, f"Not enough storage left ({c['available'] // 1_000_000:,} MB free of {c['quota'] // 10**9} GB) — delete old files first")   # as a resumable upload
     mid = secrets.token_hex(12); mime, ext = t
-    with open(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), "wb") as f: f.write(data)
+    db.commit()      # nothing is held while the file is written, measured and cleaned
+    final = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
+    with open(final, "wb") as f: f.write(data)
     dur = None
     if kind == "video":
         from .routes_uploads import probe_duration
@@ -67,11 +69,13 @@ def upload(file: UploadFile = File(...), videoType: str | None = Query(default=N
         from .routes_uploads import type_check
         try: type_check(db, u, videoType, dur if kind == "video" else None)
         except HTTPException: os.remove(os.path.join(MEDIA_DIR, f"{mid}.{ext}")); raise      # nothing of a refused upload stays
-    mf = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=len(data), kind=kind, name=(file.filename or "")[:200] or None, duration_sec=dur); db.add(mf)
-    from .routes_trust import on_new_media
-    on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u)   # hash blocklist + scan see the ORIGINAL bytes
+    db.commit()
     from .media_privacy import strip_file
-    if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))   # then EXIF/GPS removed
+    from .routes_trust import on_new_media, sha256_file
+    sha = sha256_file(final)      # the blocklist knows the original bytes
+    strip_file(final, mime)       # then EXIF/GPS removed
+    mf = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=os.path.getsize(final), kind=kind, name=(file.filename or "")[:200] or None, duration_sec=dur); db.add(mf)
+    on_new_media(db, mf, final, u, sha)
     audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
     storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: row first, then the bucket (never an object without a row)
     from .media_links import link

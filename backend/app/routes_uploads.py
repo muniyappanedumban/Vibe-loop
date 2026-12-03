@@ -1,7 +1,7 @@
 """v4 resumable uploads (≤ 1 GB): images, video, audio, pdf, zip, office docs, txt.
 Type = extension allowlist AND magic bytes of the first chunk must agree; executables/scripts are rejected (415).
 Chunks must arrive in order (offset == received) — anything else is 409 with the current `received` so clients resume."""
-import codecs, hashlib, json, logging, os, secrets, shutil, subprocess
+import codecs, hashlib, json, logging, os, secrets, shutil, subprocess, threading
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -191,11 +191,35 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if s.done and s.media_id:
         mf = db.get(M.MediaFile, s.media_id); return media_out(mf, s.ext)
     if s.received != s.size: return JSONResponse({"detail": "Upload incomplete", "received": s.received}, status_code=409)
-    # One finisher at a time: a client that timed out retries while the first call is still hashing. An advisory try-lock, not the row
-    # lock: a chunk would wait for that row. 429, not 503: apps read 503 as maintenance.
-    if not db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended(f"upload:{sid}", 0)))):
-        raise HTTPException(429, "Still finishing this upload, try again in a moment", headers={"Retry-After": "5"})
-    s = db.get(M.UploadSession, sid, populate_existing=True)   # it may have finished between the read above and the lock
+    # One finisher at a time: a client that timed out retries while the first call is still hashing. A row with a time, not a lock: joining, checking and
+    # reading a big file takes minutes, and nothing is held meanwhile. 429, not 503: apps read 503 as maintenance.
+    from .kvutil import kv_lock
+    k = kv_lock(db, FIN, sid, {})
+    if finishing(k): db.rollback(); raise HTTPException(429, "Still finishing this upload, try again in a moment", headers={"Retry-After": "5"})
+    token, stop = secrets.token_hex(8), threading.Event(); k.value = {"at": M.now_ms(), "token": token}; db.commit()
+    threading.Thread(target=_still, args=(sid, token, stop), daemon=True).start()
+    try: return _complete(db, sid, u)
+    finally: stop.set(); db.rollback(); _mark(db, sid, token, over=True)
+
+# kv ns "upload_fin", key = the session: {"at", "token", "over"}. Marked over, not deleted: a retry may be waiting for the row. The hourly clean-up deletes it.
+FIN, FIN_MS = "upload_fin", 10 * 60_000      # a finisher that died: the next one may begin after this
+def finishing(k: M.KV | None) -> bool: v = (k.value if k else None) or {}; return not v.get("over") and v.get("at", 0) > M.now_ms() - FIN_MS
+
+def _mark(db: Session, sid: str, token: str, over: bool = False) -> bool:
+    k = db.get(M.KV, (FIN, sid), with_for_update=True, populate_existing=True); ours = bool(k and k.value.get("token") == token and not k.value.get("over"))
+    if ours: k.value = {"at": M.now_ms(), "token": token, "over": over}
+    db.commit(); return ours
+
+def _still(sid: str, token: str, stop: threading.Event):
+    """While the finisher works its time is renewed, also during one long step."""
+    while not stop.wait(FIN_MS / 4000):
+        try:
+            with SessionLocal() as db:
+                if stop.is_set() or not _mark(db, sid, token): return
+        except Exception as e: log.warning("upload finisher not renewed (%s)", type(e).__name__)
+
+def _complete(db: Session, sid: str, u: M.User):
+    s = db.get(M.UploadSession, sid, populate_existing=True)   # it may have finished between the read above and our turn
     if not s: raise HTTPException(404, "Upload not found")
     if s.done and s.media_id: return media_out(db.get(M.MediaFile, s.media_id), s.ext)
     from . import transfer_limits as TL
@@ -206,8 +230,10 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     path = part_path(s.id)
     if (parts := db.get(M.KV, (PARTS, s.id), populate_existing=True)) and parts.value["parts"]:      # none: S3 refused the first chunk, was switched off, and the file is on this disk
         from . import storage
+        db.commit()
         try: storage.join_parts(parts.value["parts"], path)
         except Exception: raise HTTPException(429, "Still finishing this upload, try again in a moment", headers={"Retry-After": "5"})
+    db.commit()
     if not os.path.exists(path):   # an earlier finish moved the file and died before saving: the client starts again
         drop(db, s); raise HTTPException(404, "Upload not found")
     if os.path.getsize(path) != s.size: drop(db, s); raise HTTPException(400, "The stored file isn't the declared size — upload again")   # R96 final size check
@@ -222,7 +248,7 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         if h.hexdigest() != s.sha256: drop(db, s); raise HTTPException(400, "Checksum mismatch — upload again")
     if ALLOWED[s.ext][2] == "zip":   # zip/docx/xlsx/pptx: traversal, bomb and nesting checks before anything else sees it
         from .archive_check import inspect
-        cap = TL.upload_cap(db, u, _m)
+        cap = TL.upload_cap(db, u, _m); db.commit()
         if (why := inspect(path, s.ext, max_total=max(2 * 1024 ** 3, min(2 * cap, 200 * 10 ** 9)))):
             audit(db, u.handle, "upload.archive_refused", f"{s.id} {s.filename} {why}"); drop(db, s)
             raise HTTPException(422, f"This archive can't be uploaded: {why}")
@@ -239,13 +265,18 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
                 raise HTTPException(422, "This file can't be uploaded: our virus check found a problem in it")
     dur = None
     if s.kind == "video": dur = probe_duration(path) or s.duration_sec
-    mid = secrets.token_hex(12); os.replace(path, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"))
-    mf = M.MediaFile(id=mid, owner_id=u.id, mime=s.mime, size=s.size, kind=s.kind, name=s.filename, duration_sec=dur)
-    db.add(mf)
-    from .routes_trust import on_new_media
-    on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), u)   # blocklist/scan on the original bytes
+    mid = secrets.token_hex(12); final = os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"); os.replace(path, final)
     from .media_privacy import strip_file
-    if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"), s.mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{s.ext}"))   # then EXIF/GPS removed (v7 §14)
+    from .routes_trust import on_new_media, sha256_file
+    sha = sha256_file(final)      # the blocklist knows the original bytes
+    strip_file(final, s.mime); size = os.path.getsize(final)   # then EXIF/GPS removed (v7 §14)
+    s = db.get(M.UploadSession, sid, with_for_update=True, populate_existing=True)
+    if not s or s.done:      # cancelled meanwhile, or somebody else finished it
+        os.remove(final)
+        if s and s.media_id: return media_out(db.get(M.MediaFile, s.media_id), s.ext)
+        raise HTTPException(404, "Upload not found")
+    mf = M.MediaFile(id=mid, owner_id=u.id, mime=s.mime, size=size, kind=s.kind, name=s.filename, duration_sec=dur)
+    db.add(mf); on_new_media(db, mf, final, u, sha)
     s.done, s.media_id = True, mid
     ext, mime = s.ext, s.mime
     audit(db, u.handle, "upload.complete", f"{mid} {mime} {s.size}B"); db.commit()
@@ -291,16 +322,16 @@ def media_for(db: Session, url: str | None) -> M.MediaFile | None:
 
 def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
     """At startup and every hour: drop unfinished upload sessions older than 24 h and their partial files; and chunks in the bucket whose session is done or gone (an erased account)."""
+    from .kvutil import kv_lock, kv_ms
     db = SessionLocal(); n = 0
     try:
         now = M.now_ms(); busy = {k for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == LAST)) if (v or {}).get("at", 0) > now - max_age_ms}
         for sid, owner, at in db.execute(select(M.UploadSession.id, M.UploadSession.owner_id, M.UploadSession.at).where(M.UploadSession.done == False, M.UploadSession.at < now - max_age_ms)).all():  # noqa: E712
             if owner in busy and at > now - 7 * 24 * 3600_000: continue      # a big transfer begins all its files at once: while chunks still come, the waiting ones stay (a week at most)
-            s = db.get(M.UploadSession, sid, populate_existing=True) if db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended(f"upload:{sid}", 0)))) else None
-            if s and not s.done: drop(db, s); n += 1      # not while complete() is joining it
-            else: db.commit()
-        from .kvutil import kv_ms
-        db.execute(delete(M.KV).where(M.KV.ns == LAST, kv_ms("at") < now - max_age_ms).execution_options(synchronize_session=False)); db.commit()
+            k = kv_lock(db, FIN, sid, {}); s = None if finishing(k) else db.get(M.UploadSession, sid, populate_existing=True)      # not while complete() is joining it; complete() waits for this row
+            if s and not s.done: k.value = {"at": now, "over": True}; drop(db, s); n += 1
+            else: db.rollback()
+        db.execute(delete(M.KV).where(M.KV.ns.in_((LAST, FIN)), kv_ms("at") < now - max_age_ms).execution_options(synchronize_session=False)); db.commit()
         for key in db.scalars(select(M.KV.key).outerjoin(M.UploadSession, M.UploadSession.id == M.KV.key).where(M.KV.ns == PARTS, (M.UploadSession.id == None) | (M.UploadSession.done == True))).all():  # noqa: E711, E712
             _erase_shared(db, key); db.commit()
     except Exception: db.rollback(); logging.getLogger("vibeloop").exception("unfinished uploads weren't cleaned up")

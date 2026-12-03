@@ -135,6 +135,7 @@ def run(cmd: list[str]):
     left = TIMEOUT_SEC
     if getattr(_job, "deadline", None): left = min(left, max(1.0, _job.deadline - time.monotonic()))
     if cmd and cmd[0] == FFMPEG and "-threads" not in cmd: cmd = [cmd[0], "-threads", THREADS, *cmd[1:]]
+    from .db_held import slow; slow("FFmpeg")
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=left)
     if r.returncode != 0: raise FFmpegError((r.stderr or "ffmpeg failed").strip()[-400:])
 
@@ -179,7 +180,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     for url in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else []):   # what comes out is public, so what goes in must be allowed to be
         mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
         if not mf or may_publish(db, mf, p.author_id): return finish("failed", "This video can't be used. Upload it again")
-    src_path = path_of(job["src"])
+    db.commit(); src_path = path_of(job["src"])      # with S3 the file is fetched first
     if not src_path: return finish("failed", "Source video file is missing")
     src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
@@ -191,32 +192,39 @@ def _process(db: Session, job_row: M.KV) -> str:
         if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")
         edit["voice"] = p.edit["voice"]
     other_path = None; tl = job.get("timeline")   # only an edit its author asked to have rendered; a new Drop has none yet
+    pid = p.id
+    def again():      # the post as it is now: somebody may have changed or deleted it while ffmpeg worked
+        nonlocal p
+        p = db.get(M.Post, pid, populate_existing=True)
+    def go(cmd): db.commit(); return run(cmd)      # nothing is held while ffmpeg works: the database ends a transaction that idles for a minute
     try:
         if duet:
             other_path = path_of(duet.get("other") or "")
             if not other_path: raise RuntimeError("The original video of this duet is missing")
-            run(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
+            go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else:
-            run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
+            go(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
-            if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), run, path_of, FFMPEG, media_dir(), tl)
-        run(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
+            if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl)
+        go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except Exception as e:
         for f in (tmp_vid, tmp_jpg):
             try: os.remove(f)
             except FileNotFoundError: pass
         job["attempts"] = int(job.get("attempts", 0)) + 1
-        log.warning("render failed for %s (attempt %s): %s", p.id, job["attempts"], e)
+        log.warning("render failed for %s (attempt %s): %s", pid, job["attempts"], e); db.rollback(); again()
         return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", say(e))
     finally:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
-    q = now()
-    if not q or q.hidden or job["src"] not in (q.media_url, (q.edit or {}).get("source")) or (tl is not None and q.media_url != job["was"]):
+    p = q = now()
+    srcs = [db.get(M.MediaFile, x.split("/")[-1].split(".")[0], populate_existing=True) for x in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else [])]
+    if not q or q.hidden or any(x is None or x.scan_status == "blocked" or not x.size for x in srcs) or job["src"] not in (q.media_url, (q.edit or {}).get("source")) or (tl is not None and q.media_url != job["was"]):      # size 0: its account was erased
         for f in (tmp_vid, tmp_jpg):
             try: os.remove(f)
             except FileNotFoundError: pass
         return finish("dropped", "The video was removed or replaced meanwhile")
+    src_mf, wish = srcs[0], (p.edit or {}).get("goLive")
     edit["captions"] = (q.edit or {}).get("captions")      # saved meanwhile too; the trim and speed are the ones the file was made with
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
     # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
@@ -259,7 +267,7 @@ def _process(db: Session, job_row: M.KV) -> str:
 def take_job(db: Session) -> M.KV | None:
     q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)
     row = db.scalars(q).first()
-    if row: row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.flush()
+    if row: row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.commit()      # one whose worker dies: requeue_stale
     return row
 
 def run_pending(limit: int = 5) -> int:
@@ -281,7 +289,7 @@ def run_pending(limit: int = 5) -> int:
 def requeue_stale(db: Session, older_ms: int = 15 * 60_000) -> int:
     """Jobs stuck in "running" (worker died mid-render) go back to the queue."""
     n = 0
-    for row in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "running")):
+    for row in db.scalars(select(M.KV).where(M.KV.ns.in_((NS, "captions")), M.KV.value["status"].as_string() == "running")):
         if M.now_ms() - int(row.value.get("at", 0)) > older_ms: row.value = {**row.value, "status": "queued"}; n += 1
     db.commit(); return n
 
