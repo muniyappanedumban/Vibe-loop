@@ -113,6 +113,7 @@ META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reac
 META.update({k: ("hush", "vibeloop6", "normal", []) for k in ("unreadBrief", "actionInbox")})   # curated 082 / 090
 META.update({k: ("core", "vibeloop6", "normal", []) for k in ("plainMode", "hapticControls")})   # curated 048 / 049
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
+META.update({"smartReplyChoice": ("hush", "vibeloop6", "normal", [])})   # curated 089
 META.update({"catchUp": ("glow", "vibeloop7", "normal", [])})   # audit-A G9 catch-up line in Circle
 META.update({"commentThreads": ("glow", "vibeloop7", "normal", [])})   # R95 collapsible comment threads
 META.update({"mentionSuggest": ("glow", "vibeloop7", "normal", [])})   # R95 @mention suggestions in comments

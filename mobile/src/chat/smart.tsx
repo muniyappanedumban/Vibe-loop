@@ -95,12 +95,14 @@ const RULES: [RegExp, string[]][] = [
   [/\b(congrats|won|got the|passed)\b/i, ['Congrats!!', 'So proud', "Let's celebrate"]], [/\b(meet|tonight|tomorrow|saturday|sunday|plan)\b/i, ["I'm in", 'What time?', "Can't make it"]],
   [/\b(lol|haha|lmao|dead)\b/i, ['Hahaha', 'Stop', "I'm crying"]], [/\b(ok|okay|cool)\b/i, ['Cool cool', 'Bet', 'Done']],
 ];
+/** Curated #089: the person's own off choice counts whatever the admin's switch for showing the choice says. */
+export const suggestOn = (admin: boolean, mine: boolean | undefined) => admin && mine !== false;
 export const smartReplies = (last?: string) => { if (!last) return []; for (const [re, rs] of RULES) if (re.test(last)) return rs; return []; };
 
 // ---------- local prefs: quick replies, archived & unread chats ----------
-type Prefs = { quick: string[]; archived: string[]; unread: string[]; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
+type Prefs = { quick: string[]; archived: string[]; unread: string[]; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; suggest?: boolean; setSuggest: (on: boolean) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
 export const useChatPrefs = create<Prefs>()(persist((set) => ({
-  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], smartFolders: true, setSmartFolders: on => set({ smartFolders: on }),
+  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], smartFolders: true, setSmartFolders: on => set({ smartFolders: on }), suggest: true, setSuggest: on => set({ suggest: on }),
   addQuick: t => set(s => ({ quick: Array.from(new Set([t, ...s.quick])).slice(0, 12) })), removeQuick: t => set(s => ({ quick: s.quick.filter(x => x !== t) })),
   toggleArchive: id => set(s => ({ archived: s.archived.includes(id) ? s.archived.filter(x => x !== id) : [...s.archived, id] })),
   toggleUnread: (id, on) => set(s => { const has = s.unread.includes(id); const want = on ?? !has; return { unread: want ? Array.from(new Set([...s.unread, id])) : s.unread.filter(x => x !== id) }; }),

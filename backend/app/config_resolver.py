@@ -105,6 +105,7 @@ BASE["features"]["actionInbox"] = False  # curated 090: messages that ask you fo
 BASE["features"]["plainMode"] = False  # curated 048: plain mode in the accessibility settings (app only), OFF until the admin turns it on
 BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, off/light/strong (Android), OFF until the admin turns it on
 BASE["features"]["smartFolders"] = False  # audit-A H11: automatic Unread/Muted chat folders (vibeloop7), OFF until the admin turns it on
+BASE["features"]["smartReplyChoice"] = False  # curated 089: the person's own "Suggested replies" off switch in Hush settings, OFF until the admin turns it on
 BASE["features"]["catchUp"] = False  # audit-A G9: "You are all caught up" line in the Circle feed (vibeloop7), OFF until the admin turns it on
 BASE["features"]["commentThreads"] = False  # R95: collapsible comment threads (vibeloop7), OFF until the admin turns it on
 BASE["features"]["mentionSuggest"] = False  # R95: @mention suggestions in the comment box (vibeloop7), OFF until the admin turns it on

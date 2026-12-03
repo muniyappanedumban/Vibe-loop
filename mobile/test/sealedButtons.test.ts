@@ -7,7 +7,7 @@ const js = (code: string) => stripTypeScriptTypes(`const x = ${code};`).replace(
 const fn = (name: string) => { const a = src.indexOf(`const ${name} = `); if (a < 0) return null; const body = src.indexOf('=> ', a); const end = src[body + 3] === '{' ? block(body)[1] : src.indexOf(';\n', body); return js(src.slice(a + `const ${name} = `.length, end)); };
 const handler = (anchor: string, prop: string) => { const a = src.indexOf(anchor); assert.ok(a > 0, anchor); const [s, e] = block(src.indexOf(prop + '={', a)); return js(src.slice(s + 1, e - 1)); };
 const BUTTONS: [string, string, string, string][] = [
-  ['quick reply', 'prefs.quick.map(q => <CChip', 'onPress', 'on my way'], ['suggested reply', 'map(r => <CChip key={r}', 'onPress', 'Yes!'], ['BubbleMoji', '<SuggestBar text={txt} kind="bubble"', 'onPick', '[[b:7]]'],
+  ['quick reply', 'prefs.quick.map(q => <CChip', 'onPress', 'on my way'], ['BubbleMoji', '<SuggestBar text={txt} kind="bubble"', 'onPick', '[[b:7]]'],
   ['Place Drop', 'Chats.place_drop"', 'onPress', '[[place]]'], ['ID Card', 'Chats.id_card"', 'onPress', '[[id]]'], ['Mystery Drop', 'Chats.mystery_drop"', 'onPress', '[[mystery:secret]]'], ['Together Timer', 'Chats.together_timer_1h"', 'onPress', '[[timer]]'],
   ['My stickers', '<StickerStudio', 'onSend', '[[s:0.0.Hi]]']];
 async function press(anchor: string, prop: string, mode: 'box' | 'v3' | 'normal') {

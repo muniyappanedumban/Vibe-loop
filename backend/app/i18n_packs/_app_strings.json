@@ -452,6 +452,8 @@
  "app.chat.screens.HushSettings.smart_folders_sub": "Unread and Muted folders fill themselves",
  "app.chat.screens.HushSettings.speak_up": "Speak Up",
  "app.chat.screens.HushSettings.storage_data": "Storage & data",
+ "app.chat.screens.HushSettings.suggested_replies": "Suggested replies",
+ "app.chat.screens.HushSettings.suggested_replies_sub": "Made on this phone. A tap fills the message box; you send it.",
  "app.chat.screens.HushSettings.text_size": "Text size",
  "app.chat.screens.HushSettings.they_can_t_message_call_or_find_you": "They can't message, call or find you",
  "app.chat.screens.HushSettings.try_again": "Try again",
