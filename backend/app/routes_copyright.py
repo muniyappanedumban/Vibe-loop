@@ -120,7 +120,7 @@ def decide(nid: str, b: DecideIn, a: M.User = Depends(MOD), db: Session = Depend
         n.status = "rejected"
     else:
         n.status, n.restored = "restored", True
-        if p: p.hidden = False
+        if p: from .routes_archive import bring_back; bring_back(db, p)
         db.add(M.Notice(user_id=n.author_id, kind="copyright", title="Your post was restored", body=b.note[:500], route="Copyright", params={"id": n.id}))
     n.decided_by, n.decided_at, n.decision_note = a.handle, M.now_ms(), b.note
     audit(db, a.handle, f"copyright.{b.action}", f"{n.id} post {n.post_id}"); db.commit()

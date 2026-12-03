@@ -499,7 +499,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
         elif ap.kind == "restrict":
             from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
-        elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False
+        elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): from .routes_archive import bring_back; bring_back(db, p)
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): _not_listed(db, m); m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
         elif ap.kind in ("campaign", "creative"):
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal

@@ -9,6 +9,7 @@ import { CanvasText, CanvasSticker } from '../components/CanvasText';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { call, online } from '../lib/api';
+import { postOnce } from '../lib/postOnce';
 
 const MAX = 40;  // backend sticker value limit
 const COLORS = ['#FFFFFF', '#FFE14D', '#7CF5C8'];
@@ -26,8 +27,7 @@ export function MemeMaker({ navigation }: any) {
     if (!photo) return; setBusy(true);
     try {
       const up = await uploadMedia(photo.uri, photo.mime, photo.name);
-      const p = await call<any>('POST', '/posts', { kind: 'photo', text: [top, bottom].filter(x => x.trim()).join(' / ').slice(0, 200), mediaUrl: up.url, mood: 'Funny', interest: 'Comedy' });
-      await call('PUT', `/posts/${p.id}/canvas`, { stickers });
+      await postOnce({ kind: 'photo', text: [top, bottom].filter(x => x.trim()).join(' / ').slice(0, 200), mediaUrl: up.url, mood: 'Funny', interest: 'Comedy' }, `meme ${photo.uri} ${top} ${bottom}`, p => call('PUT', `/posts/${p.id}/canvas`, { stickers }));
       show('Meme posted'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };

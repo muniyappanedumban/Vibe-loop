@@ -7,6 +7,7 @@ import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
+import { inOneCall, notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { CAvatar } from '../ui';
@@ -27,10 +28,11 @@ type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?:
 
 /** App-wide: a ring in one of my groups opens the join sheet. */
 export function startGroupCalls(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady()) { callRang(ev.convId); nav.navigate('GroupCall', { ...ev, ring: true }); } });
+  onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady() && !inOneCall()) { callRang(ev.convId); nav.navigate('GroupCall', { ...ev, ring: true }); } });
 }
 
-export function GroupCall({ navigation, route }: any) {
+export function GroupCall(p: any) { return <GroupRoom key={p.route?.params?.callId ?? 'new'} {...p} />; }   // another group's ring is another call
+function GroupRoom({ navigation, route }: any) {
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
   const prm = route?.params ?? {}; const media: 'audio' | 'video' = prm.media === 'video' ? 'video' : 'audio';
   const me = useSession.getState().activeId; const rt = useRealtime(s => s.status);
@@ -40,6 +42,9 @@ export function GroupCall({ navigation, route }: any) {
   const callId = useRef<string | null>(prm.callId ?? null); const local = useRef<any>(null); const ice = useRef<{ iceServers: any[]; policy?: string }>({ iceServers: [] });
   const peers = useRef<Map<string, Peer>>(new Map()); const phaseRef = useRef(phase); phaseRef.current = phase;
   const onCall = phase !== 'ended'; useEffect(() => (onCall ? holdCall() : undefined), [onCall]);   // even with another screen on top
+  const joined = phase === 'joining' || phase === 'in'; useEffect(() => (joined ? takeCall(`group:${prm.callId ?? prm.convId}`) : undefined), [joined]);
+  useEffect(() => { if (phase !== 'ring') return; const t = setTimeout(() => leave(false), 62_000); return () => clearTimeout(t); }, [phase]);   // nobody answered: it doesn't ring for ever
+  const gone = useRef(false), closing = useRef<any>(null);
   const redraw = () => setTick(x => x + 1);
   // #298 group-call rooms (features.groupCallRooms): lobby, host controls. Server enforces; the app reflects it.
   const rooms = feature('groupCallRooms');
@@ -66,6 +71,7 @@ export function GroupCall({ navigation, route }: any) {
     if (local.current) return local.current;
     if (!RTC?.RTCPeerConnection) throw new Error('Group calls need the VibeLoop app build with WebRTC');
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
+    if (gone.current || phaseRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); throw new Error('Call ended'); }
     local.current = s; redraw(); return s;
   };
   const peerFor = (id: string): Peer => {
@@ -75,16 +81,22 @@ export function GroupCall({ navigation, route }: any) {
     p = { pc, stream: null, ice: [], conn: 'new' }; peers.current.set(id, p);
     pc.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.group.signal', callId: callId.current, to: id, kind: 'ice', candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
     pc.ontrack = (e: any) => { p!.stream = e.streams?.[0] ?? null; redraw(); };
-    pc.onconnectionstatechange = () => { p!.conn = pc.connectionState; redraw(); };
+    pc.onconnectionstatechange = () => { p!.conn = pc.connectionState; redraw(); if (pc.connectionState === 'failed' && peers.current.get(id) === p) { drop(id); again(); } };   // a fresh connection to whoever is still listed; whoever really left disappears
     return p;
   };
+  const offer = async (id: string) => {
+    try { const p = peerFor(id); const o = await p.pc.createOffer({}); await p.pc.setLocalDescription(o);
+      rtSend({ type: 'call.group.signal', callId: callId.current, to: id, kind: 'offer', sdp: { type: o.type, sdp: o.sdp } }); } catch { /* one person's connection must not end the call */ }
+  };
+  /** Who is in the call now? Asked after a lost connection: what happened meanwhile was never told. */
+  const again = () => { if (phaseRef.current === 'in' && callId.current) rtSend({ type: 'call.group.join', callId: callId.current }); };
   const drop = (id: string) => { const p = peers.current.get(id); try { p?.pc.close(); } catch {} peers.current.delete(id); redraw(); };
   const flush = async (p: Peer) => { for (const c of p.ice.splice(0)) { try { await p.pc.addIceCandidate(new RTC.RTCIceCandidate(c)); } catch {} } };
   const cleanup = () => { peers.current.forEach((_, id) => drop(id)); try { local.current?.getTracks().forEach((t: any) => t.stop()); } catch {} local.current = null; };
-  const leave = (send = true) => {
+  const leave = (send = true, showMs = 700) => {
     if (phaseRef.current === 'ended') return;
     if (send && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current });
-    cleanup(); const h = sfu.current; sfu.current = null; h?.leave().catch(() => {}); setPhase('ended'); setTimeout(() => navigation.canGoBack() && navigation.goBack(), 700);
+    cleanup(); const h = sfu.current; sfu.current = null; h?.leave().catch(() => {}); setPhase('ended'); closing.current = setTimeout(() => navigation.canGoBack() && navigation.goBack(), showMs);
   };
   const go = async () => {
     try {
@@ -101,12 +113,9 @@ export function GroupCall({ navigation, route }: any) {
       onEvent('call.group.state', async ev => {
         if (callId.current && ev.callId !== callId.current) return;
         const first = !callId.current || phaseRef.current !== 'in'; callId.current = ev.callId; setPeople(ev.participants); setPhase('in');
-        if (!first) return;
-        for (const x of ev.participants as P[]) {                     // I joined → I offer to everyone already here
-          if (x.id === me || peers.current.has(x.id)) continue;
-          const p = peerFor(x.id); const o = await p.pc.createOffer({}); await p.pc.setLocalDescription(o);
-          rtSend({ type: 'call.group.signal', callId: callId.current, to: x.id, kind: 'offer', sdp: { type: o.type, sdp: o.sdp } });
-        }
+        const ids = (ev.participants as P[]).map(x => x.id); if (!first) [...peers.current].filter(([id, x]) => notHeard(ids.includes(id), x.pc.connectionState)).forEach(([id]) => drop(id));
+        if (sfu.current) return;
+        for (const id of ids) if (id !== me && !peers.current.has(id)) await offer(id);      // I joined (or came back): I offer to everyone already here
       }),
       onEvent('call.group.joined', ev => { if (mine(ev)) setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, ev.user]); }),
       onEvent('call.group.left', ev => { if (!mine(ev) || ev.userId === me) return; drop(ev.userId); setPeople(ps => ps.filter(p => p.id !== ev.userId)); }),
@@ -115,6 +124,9 @@ export function GroupCall({ navigation, route }: any) {
       onEvent('call.group.status', ev => { if (!mine(ev)) return; const p = peers.current.get(ev.by); if (p) { Object.assign(p, ev.state); redraw(); } }),
       onEvent('call.group.signal', async ev => {
         if (!mine(ev)) return;
+        const was = peers.current.get(ev.from); const do_ = ev.kind === 'offer' && was ? onOffer(was.pc.signalingState, String(me) < ev.from) : 'take';
+        if (do_ === 'mine') { const d = was!.pc.localDescription; if (d) rtSend({ type: 'call.group.signal', callId: callId.current, to: ev.from, kind: 'offer', sdp: { type: d.type, sdp: d.sdp } }); return; }
+        if (do_ === 'fresh' || (ev.kind === 'offer' && do_ === 'take' && otherConnection(was?.pc.remoteDescription?.sdp, ev.sdp?.sdp ?? ev.sdp))) drop(ev.from);
         const p = peerFor(ev.from);
         try {
           if (ev.kind === 'offer') { await p.pc.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flush(p); const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a);
@@ -127,21 +139,22 @@ export function GroupCall({ navigation, route }: any) {
       onEvent('call.group.admitted', ev => { if (mine(ev)) { setErr(null); rtSend({ type: 'call.group.join', callId: ev.callId }); } }),
       onEvent('call.group.waiting', ev => { if (mine(ev)) { setWaitingNames(w => ({ ...w, [ev.user.id]: ev.user.name })); loadRoom(); } }),
       onEvent('call.group.mode', ev => { if (mine(ev) && ev.mode === 'sfu') goSfu(); }),
-      onEvent('call.group.removed', ev => { if (mine(ev)) { setErr('The host removed you from this call'); leave(false); } }),
+      onEvent('call.group.removed', ev => { if (mine(ev)) { setErr('The host removed you from this call'); leave(false, 3500); } }),
       onEvent('call.group.perms', ev => {
         if (!mine(ev)) return; const pr = ev.perms;
         if (!pr.mic) { local.current?.getAudioTracks().forEach((t: any) => (t.enabled = false)); setMuted(true); tell({ muted: true }); }
         if (!pr.cam) { local.current?.getVideoTracks().forEach((t: any) => (t.enabled = false)); setCamOff(true); tell({ camOff: true }); }
         setRoom(r => (r ? { ...r, myPerms: pr } : r));
       }),
-      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.group.')) { setErr(ev.code === 'call_full' ? 'This call is full' : ev.code === 'removed' ? 'The host removed you from this call' : ev.message); if (['call.group.start', 'call.group.join'].includes(ev.ref)) cleanup(); } }),
+      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.group.')) { setErr(ev.code === 'call_full' ? 'This call is full' : ev.code === 'removed' ? 'The host removed you from this call' : ev.message); if (['call.group.start', 'call.group.join'].includes(ev.ref)) leave(false, 3500); } }),
     ];
     if (!prm.ring) go();
-    return () => { offs.forEach(f => f()); sfu.current?.leave().catch(() => {}); sfu.current = null; if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
+    return () => { gone.current = true; clearTimeout(closing.current); offs.forEach(f => f()); sfu.current?.leave().catch(() => {}); sfu.current = null; if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
   }, []);
   const blocked = useSocial(s => s.blocked);
   const real = useRef(callIsReal(prm.convId)); if (phase === 'in') real.current = true; const counts = real.current;   // it rang, or it was joined: never covered by the vault pad
   useEffect(() => { if (!counts) return; callShown(prm.convId, true); return () => callShown(prm.convId, false); }, [counts, prm.convId]);
+  useEffect(() => { if (rt === 'live') again(); }, [rt]);
   useEffect(() => { if (phase === 'in') loadRoom(); }, [phase, people.length]);
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);
 

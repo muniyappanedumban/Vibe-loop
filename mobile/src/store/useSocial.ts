@@ -43,7 +43,7 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   posts: [], sparks: [], chats: [], following: [], requested: [], saved: [], myReacts: {}, joined: [], blocked: [], restricted: [], reports: [], seenSparks: [], votes: {},
   privacy: { privateAccount: false, teenSpace: false, hideLikes: false, commentGuard: true, guardWords: ['spam', 'fake followers'], msgRequests: true },
   reactionPack: [7, 42, 118, 203, 77, 311], lessons: [], reminders: [], profileMood: 118, bio: '',
-  react: (id, key) => { bg('POST', `/posts/${id}/react`, { key }, replacePost); set(s => { const p = s.posts.find(x => x.id === id); if (!p) return; const prev = s.myReacts[id]; if (prev) p.reactions[prev]--; if (prev === key) delete s.myReacts[id]; else { p.reactions[key] = (p.reactions[key] || 0) + 1; s.myReacts[id] = key; } }); },
+  react: (id, key) => { bg('POST', `/posts/${id}/react`, { key, on: useSocial.getState().myReacts[id] !== key }, replacePost); set(s => { const p = s.posts.find(x => x.id === id); if (!p) return; const prev = s.myReacts[id]; if (prev) p.reactions[prev]--; if (prev === key) delete s.myReacts[id]; else { p.reactions[key] = (p.reactions[key] || 0) + 1; s.myReacts[id] = key; } }); },
   save: id => { bg('POST', `/edges/save/${id}`); set(s => { s.saved = s.saved.includes(id) ? s.saved.filter(x => x !== id) : [id, ...s.saved]; }); },
   // Private accounts answer "requested" (Follow Knock): reflect the server's state instead of assuming "following".
   follow: id => {

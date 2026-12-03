@@ -19,7 +19,7 @@ A participant who drops off realtime for more than 45 s is treated as having lef
 REST: GET /calls/group/active?convId=  (join banner) · GET /admin/calls/group (ops.read, totals only).
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text as sql
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -118,6 +118,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         conv = db.get(M.Conv, str(msg.get("convId", ""))[:40]); media = msg.get("media")
         if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
         if not conv or not conv.group or u.id not in (conv.members or []): return err("not_found", "Group not found", t)
+        db.execute(sql("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"gcall:{conv.id}"})      # two people start at once: one call
         if (c := active_for(db, conv.id)):
             db.commit(); return {"type": "call.group.exists", **_state(db, c, u.id)}
         c = GroupCall(conv_id=conv.id, started_by=u.id, media=media, participants=[{"id": u.id, "joinedAt": now_ms(), "leftAt": None}])

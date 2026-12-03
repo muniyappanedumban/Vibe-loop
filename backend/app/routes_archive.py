@@ -16,6 +16,15 @@ router = APIRouter()
 ARCHIVED = 253_402_300_799_000  # 9999-12-31T23:59:59Z — never reached
 
 
+def taken_away(db: Session, p: M.Post) -> None:
+    """The author deleted it. It is hidden like a post staff removed, so this is remembered: an appeal or a copyright answer must not bring it back."""
+    from .kvutil import kv_put
+    p.hidden = True; kv_put(db, "post_deleted", p.id, {})
+
+def bring_back(db: Session, p: M.Post) -> None:
+    if db.get(M.KV, ("post_deleted", p.id)) is None: p.hidden = False
+
+
 def _mine(db: Session, pid: str, u: M.User) -> M.Post:
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")

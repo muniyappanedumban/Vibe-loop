@@ -7,6 +7,7 @@ import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { postOnce } from '../lib/postOnce';
 import { useConfig, useFeature } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
@@ -62,7 +63,7 @@ export function JoinClips({ navigation }: any) {
   };
   const post = async () => {
     if (!out) return;
-    try { await call('POST', '/posts', { kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out.mediaUrl }); show('Posted'); setTimeout(() => navigation.goBack(), 600); }
+    try { await postOnce({ kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out.mediaUrl }); show('Posted'); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { show(e.message, 'err'); }
   };
   return (

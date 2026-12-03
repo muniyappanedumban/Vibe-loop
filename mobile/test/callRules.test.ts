@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../src/lib/callRules';
+import { inOneCall, mustHangUp, notHeard, onAnswer, onOffer, otherConnection, refused, takeCall } from '../src/lib/callRules';
 import { textsWaiting, waitsForEarlier } from '../src/lib/outOrder';
 test('an answer connects the caller, stops my other phone from ringing and leaves the phone that answered alone', () => {
   assert.equal(onAnswer(true, 'ringing', false), 'connect'); assert.equal(onAnswer(false, 'incoming', false), 'elsewhere');
@@ -20,4 +20,12 @@ test("a chat's words leave the outbox in order; files, failed ones and other cha
   for (const more of [{ nextAt: Date.now() + 60_000 }, { status: 'failed' }, { status: 'paused' }, { file: {} }, { path: '/conv/2/messages' }, { account: 'B' }]) assert.equal(waitsForEarlier(second, [i('1', more), second]), false);
   assert.equal(waitsForEarlier(i('f', { file: {} }), [first]), false);
   assert.deepEqual(textsWaiting([first, second, i('f', { file: {} })], 'A', first.path).map(x => x.id), ['1', '2']);
+});
+test('two offers at once in a group call: one side keeps its own, the other starts afresh', () => {
+  assert.equal(onOffer('stable', true), 'take'); assert.equal(onOffer('have-local-offer', true), 'mine'); assert.equal(onOffer('have-local-offer', false), 'fresh');
+});
+test('group call: a new connection on the other side is told apart, and nobody who is still heard is dropped', () => {
+  const o = (n: string, v = 2) => `v=0\r\no=- ${n} ${v} IN IP4 127.0.0.1\r\ns=-\r\n`;
+  assert.equal(otherConnection(o('11'), o('12')), true); assert.equal(otherConnection(o('11'), o('11', 3)), false); assert.equal(otherConnection(undefined, o('12')), false);
+  assert.equal(notHeard(false, 'connected'), false); assert.equal(notHeard(false, 'failed'), true); assert.equal(notHeard(true, 'new'), false);
 });

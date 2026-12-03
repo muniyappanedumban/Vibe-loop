@@ -82,7 +82,7 @@ def start_scheduled(lid: str, mode: Literal["video", "audio"] = "video", u: M.Us
     if now_ms() < v.at - START_EARLY_MS: raise HTTPException(409, "You can start up to 15 minutes before the time you announced")
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u); cfg = L._server(db)
-    if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live")
+    L.one_live(db, u)
     v.status = "live"; v.started_at = now_ms(); v.room = f"{L.AUDIO_PREFIX if mode == 'audio' else 'live_'}{v.id}"
     # SL1: everyone who asked to be reminded gets a notice (and a push, by their own notification settings) — not blocked people
     from .routes_feed import blocked_ids
