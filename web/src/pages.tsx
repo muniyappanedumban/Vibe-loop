@@ -9,6 +9,7 @@ import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn
 import { leadRow } from './csv';
 import { StudioCreatives } from './trust';
 import { OutcomeBilling } from './outcomes';
+import { DeliveryCard } from './delivery';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
@@ -571,6 +572,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <GoalResult id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
+        <DeliveryCard id={c.id} />
         <OutcomeBilling c={c} />{/* R135 §8: only while features.adsOutcomeBilling is on */}
         <h2>By day (IST)</h2>
         {c.byDay.length ? (<>
