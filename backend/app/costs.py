@@ -20,8 +20,8 @@ def _month(key: str, v: dict) -> dict:
 
 @router.get("/admin/costs")
 def costs(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
-    """The last 24 months that have something, newest first, and this month's measured spend per service."""
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS).order_by(M.KV.key.desc()).limit(24)).all()
+    """Every month that has something, newest first, and this month's measured spend per service."""
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS).order_by(M.KV.key.desc()).limit(600)).all()
     use = [(p, C.usage(p), C.policy(db, p)) for p in C.all_plugs(db)]
     measured = [{"service": p, "spend": u["monthSpendPaise"], "cap": pol["monthlySpendCapPaise"] or None, "callsToday": u["calls"]} for p, u, pol in use if u["monthSpendPaise"] or u["calls"]]
     return {"now": C._month(), "months": [_month(r.key, r.value or {}) for r in rows], "measured": sorted(measured, key=lambda m: -m["spend"])}

@@ -29,7 +29,7 @@ export function Costs() {
       <form onSubmit={e => { e.preventDefault(); save(); }}>
         <div className="row"><label className="small">Month <input type="month" max={d.now} value={month} onChange={e => e.target.value && open(d, e.target.value)} required /></label>
           <label className="small">Budget in rupees (empty = none) <input type="number" min={1} step={0.01} value={budget} onChange={e => setBudget(e.target.value)} /></label></div>
-        {rows.map((r, i) => <div className="row" key={i}><input className="grow" aria-label={`Service ${i + 1}`} placeholder="Service, for example Servers" maxLength={60} value={r.service} onChange={e => set(i, { service: e.target.value })} />
+        {rows.map((r, i) => <div className="row" key={i}><input className="grow" aria-label={`Service ${i + 1}`} placeholder="Service, for example Servers" minLength={2} maxLength={60} required={!!r.rupees} value={r.service} onChange={e => set(i, { service: e.target.value })} />
           <input type="number" min={0} step={0.01} aria-label={`Rupees for service ${i + 1}`} placeholder="Rupees" value={r.rupees} onChange={e => set(i, { rupees: e.target.value })} required={!!r.service.trim()} />
           <button type="button" className="btn sm" onClick={() => setRows(rows.filter((_, n) => n !== i))}>Remove</button></div>)}
         <div className="row"><button type="button" className="btn sm" disabled={rows.length >= 50} onClick={() => setRows([...rows, { service: '', rupees: '' }])}>Add a service</button><button className="btn sm prism" disabled={busy}>Save</button></div>
