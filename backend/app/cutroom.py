@@ -237,7 +237,7 @@ def _run(jid: str):
                         if not mp: raise RuntimeError(f"The {key} file is missing")
                         paths.append(mp); mx[key] = {**mx[key], "path": mp}
             if mx and mx.get("music") and mx["music"].get("fadeSec"):
-                speed = float(v.get("speed") or 1.0); lens = [(e or seconds(p) or 0) - s for p, s, e, _ in ins]; song = seconds(mx["music"]["path"])
+                speed = float(v.get("speed") or 1.0); lens = [min((x for x in (e, seconds(p)) if x), default=0) - s for p, s, e, _ in ins]; song = seconds(mx["music"]["path"])
                 whole = sum(lens) / speed if all(x > 0 for x in lens) else None
                 heard = min(whole, song - mx["music"]["startSec"]) if whole and song else None
                 mx["fade"] = fades(mx["music"]["fadeSec"], heard if heard and heard > 0 else None)
