@@ -1,3 +1,4 @@
+import { SessionsLink } from '../LoopSessions';
 import { t as $t } from '../../lib/config';
 import { FixedFooter, FooterHost } from '../../components/UI';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -304,6 +305,7 @@ export function LendAHand({ navigation }: any) {
       .then(n => { setForm(false); setF({ ...f, title: '', place: '', details: '', when: '' }); navigation.navigate('LendAHandNeed', { id: n.id }); }), 'Need posted'); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B13.lend_a_hand", "Lend-a-Hand")} sub={$t("app.screens.extras.B13.volunteer_near_you_or_ask_for_helping_ha", "Volunteer near you — or ask for helping hands")} />
+    <SessionsLink module="volunteerNow" navigation={navigation} />
     {!form ? <Btn title={$t("app.screens.extras.B13.post_a_need", "Post a need")} icon="plus" onPress={() => setForm(true)} /> : <Card>
       <Text style={T.tiny}>{$t("app.screens.extras.B13.cause", "CAUSE")}</Text>
       <Chips>{Object.entries(d?.causes ?? {}).map(([k, n]) => <Chip key={k} label={n} active={f.cause === k} onPress={() => setF({ ...f, cause: k })} />)}</Chips>

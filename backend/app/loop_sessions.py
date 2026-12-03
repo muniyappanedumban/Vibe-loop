@@ -8,6 +8,7 @@ with a Hush and a Glow side (features.<module>, OFF); who may use it and its fun
   POST /loop-sessions · GET /loop-sessions?module=&side=&view=open|mine · GET /loop-sessions/{id}
   POST /loop-sessions/{id}/ask {note} · /answer {accept} (invited) · /people/{uid} {action: accept|decline|remove} (host) · /leave
   POST /loop-sessions/{id}/start · /finish · /cancel (host) · /feedback {rating, text}
+  POST /loop-sessions/{id}/update {text} (host) · /people/{uid}/attended {attended} (host) · /items {text, who?} (host) · /items/{item} {done} · DELETE /items/{item} (host)
   Staff: GET /admin/loop-sessions?status= · POST /admin/loop-sessions/{id} {action: approve|refuse|stop, reason} · GET /admin/loop-sessions/stats
 A switched-off module answers 404; leaving and cancelling keep working, so nobody is stuck in something that was switched off."""
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -15,9 +16,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, func, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
-from .addons.addon_settings_sessions import SESSION_MODULES
 from .db import Base, get_db
-from .loop_modules import MODULES
+from .loop_modules import KINDS, MODULES, ORG_HOSTS, SESSION_MODULES
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
@@ -39,7 +39,7 @@ class LoopSession(Base):
     module: Mapped[str] = mapped_column(String(20)); side: Mapped[str] = mapped_column(String(5))
     host_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(80)); about: Mapped[str] = mapped_column(String(600), default="")
-    how: Mapped[str] = mapped_column(String(10)); area: Mapped[str] = mapped_column(String(60), default=""); place: Mapped[str] = mapped_column(String(200), default="")
+    kind: Mapped[str] = mapped_column(String(20), default=""); how: Mapped[str] = mapped_column(String(10)); area: Mapped[str] = mapped_column(String(60), default=""); place: Mapped[str] = mapped_column(String(200), default="")
     starts_at: Mapped[int] = mapped_column(BigInteger); minutes: Mapped[int] = mapped_column(Integer); seats: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(10))      # review | open | live | done | cancelled
     conv_id: Mapped[str | None] = mapped_column(String(40), nullable=True); reminded: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -54,7 +54,16 @@ class LoopSessionPerson(Base):
     status: Mapped[str] = mapped_column(String(10))      # invited | asked | accepted | declined | left | removed
     note: Mapped[str] = mapped_column(String(200), default="")
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True); feedback: Mapped[str] = mapped_column(String(400), default="")
-    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    attended: Mapped[bool | None] = mapped_column(Boolean, nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+class LoopSessionItem(Base):
+    """A task (with somebody who does it) or a note the host shares with the people inside."""
+    __tablename__ = "loop_session_items"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("li"))
+    session_id: Mapped[str] = mapped_column(ForeignKey("loop_sessions.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    text: Mapped[str] = mapped_column(String(300)); done: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 
 # ---------------------------------------------------------------- rules
@@ -103,19 +112,21 @@ def hosted(db: Session, u: M.User, sid: str, gate: bool = True) -> LoopSession:
     if s.host_id != u.id: raise HTTPException(403, "Only the host can do this")
     return s
 
-def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dict:
+def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dict:      # ps: from a list, without the items
     from .v2common import user_json
-    ps = people(db, s.id) if ps is None else ps; host = s.host_id == me.id; mine = next((p for p in ps if p.user_id == me.id), None)
+    full = ps is None; ps = people(db, s.id) if full else ps; host = s.host_id == me.id; mine = next((p for p in ps if p.user_id == me.id), None)
     inside = host or (mine is not None and mine.status == "accepted")
     taken = sum(p.status == "accepted" for p in ps)
-    out = {"id": s.id, "module": s.module, "side": s.side, "title": s.title, "about": s.about, "how": s.how, "area": s.area, "startsAt": s.starts_at,
+    out = {"id": s.id, "module": s.module, "side": s.side, "title": s.title, "about": s.about, "kind": KINDS.get(s.module, {}).get(s.kind), "how": s.how, "area": s.area, "startsAt": s.starts_at,
            "minutes": s.minutes, "seats": s.seats, "taken": taken, "status": s.status, "isHost": host, "my": mine.status if mine else None,
            "myRating": mine.rating if mine else None, "host": user_json(db.get(M.User, s.host_id))}
     if inside:
         listed = [p for p in ps if p.status == "accepted" or (host and p.status in ("asked", "invited"))]
         gone = hidden(db, me, [p.user_id for p in listed])
         out |= {"place": s.place, "convId": s.conv_id,
-                "people": [{"user": user_json(db.get(M.User, p.user_id)), "status": p.status, **({"note": p.note} if host else {})} for p in listed if p.user_id not in gone]}
+                "people": [{"user": user_json(db.get(M.User, p.user_id)), "status": p.status, "attended": p.attended, **({"note": p.note} if host else {})} for p in listed if p.user_id not in gone]}
+        if full: out["items"] = [{"id": i.id, "text": i.text, "done": i.done, "who": i.user_id if i.user_id not in gone else None, "mine": i.user_id == me.id}
+                                 for i in db.scalars(select(LoopSessionItem).where(LoopSessionItem.session_id == s.id).order_by(LoopSessionItem.at, LoopSessionItem.id))]
     if host and (rated := [p for p in ps if p.rating]):
         gone = hidden(db, me, [p.user_id for p in rated])
         out["feedback"] = {"average": round(sum(p.rating for p in rated) / len(rated), 1), "count": len(rated), "texts": [p.feedback for p in rated if p.feedback and p.user_id not in gone]}
@@ -157,7 +168,7 @@ def close(db: Session, s: LoopSession, status: str, title: str, who: tuple = ("i
 
 # ---------------------------------------------------------------- people
 class SessionIn(BaseModel):
-    module: str = Field(max_length=20); side: str = Field(pattern="^(hush|glow)$"); title: str = Field(min_length=3, max_length=80); about: str = Field(default="", max_length=600)
+    kind: str = Field(default="", max_length=20); module: str = Field(max_length=20); side: str = Field(pattern="^(hush|glow)$"); title: str = Field(min_length=3, max_length=80); about: str = Field(default="", max_length=600)
     how: str = Field(pattern="^(video|audio|in_person)$"); area: str = Field(default="", max_length=60); place: str = Field(default="", max_length=200)
     startsAt: int; minutes: int = Field(ge=15, le=480); seats: int = Field(ge=1, le=200); invite: list[str] = Field(default_factory=list, max_length=50)
 
@@ -172,7 +183,11 @@ def create(b: SessionIn, u: M.User = Depends(write_limit("post")), db: Session =
     if b.minutes > o("Minutes"): raise HTTPException(400, f"Sessions can last up to {o('Minutes')} minutes")
     from .user_app import setting
     if b.seats > (mx := min(o("People"), setting(db, "limits.maxGroupSize", u) - 1)): raise HTTPException(400, f"Up to {mx} people can join a session")
-    if b.side == "glow" and not u.verified and not fn(db, u, b.module, b.side, "anyHost"): raise HTTPException(403, "Only verified people can publish sessions")
+    if KINDS.get(b.module) and (b.kind not in KINDS[b.module] or not fn(db, u, b.module, b.side, f"kind_{b.kind}")): raise HTTPException(400, "Choose one of the kinds that are open")
+    if b.side == "glow" and b.module in ORG_HOSTS:
+        from .routes_hiring import poster_org
+        if not poster_org(db, u): raise HTTPException(403, "Only verified organisations can publish here")
+    elif b.side == "glow" and not u.verified and not fn(db, u, b.module, b.side, "anyHost"): raise HTTPException(403, "Only verified people can publish sessions")
     now = M.now_ms()
     if not now + 5 * MIN <= b.startsAt <= now + 90 * DAY: raise HTTPException(400, "Pick a time between 5 minutes and 90 days from now")
     if b.how == "in_person" and (len(b.area.strip()) < 2 or len(b.place.strip()) < 5): raise HTTPException(400, "Add the area and the meeting place")
@@ -195,7 +210,7 @@ def create(b: SessionIn, u: M.User = Depends(write_limit("post")), db: Session =
         guests[t.id] = t
     if len(guests) > b.seats: raise HTTPException(400, "There are more invitations than places")
     if b.side == "hush" and not guests: raise HTTPException(400, "Invite at least one person")
-    s = LoopSession(module=b.module, side=b.side, host_id=u.id, title=title, about=about, how=b.how, area=area, place=place, starts_at=b.startsAt, minutes=b.minutes, seats=b.seats,
+    s = LoopSession(module=b.module, side=b.side, host_id=u.id, title=title, about=about, kind=b.kind if KINDS.get(b.module) else "", how=b.how, area=area, place=place, starts_at=b.startsAt, minutes=b.minutes, seats=b.seats,
                     status="review" if b.side == "glow" and not fn(db, u, b.module, b.side, "noReview") else "open")
     db.add(s); db.flush()
     for i in guests:
@@ -205,10 +220,11 @@ def create(b: SessionIn, u: M.User = Depends(write_limit("post")), db: Session =
     return show(db, s, u)
 
 @router.get("/loop-sessions")
-def listing(module: str = Query(max_length=20), side: str = Query(pattern="^(hush|glow)$"), view: str = Query("open", pattern="^(open|mine)$"), after: str | None = Query(None, max_length=80),
+def listing(module: str = Query(max_length=20), side: str = Query(pattern="^(hush|glow)$"), view: str = Query("open", pattern="^(open|mine)$"), after: str | None = Query(None, max_length=80), kind: str | None = Query(None, max_length=20),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, module, side)
     q = select(LoopSession).where(LoopSession.module == module, LoopSession.side == side)
+    if kind: q = q.where(LoopSession.kind == kind)
     if view == "mine":
         own = select(LoopSessionPerson.session_id).where(LoopSessionPerson.user_id == u.id, LoopSessionPerson.status.in_(("invited", "asked", "accepted")))
         rows = list(db.scalars(q.where(or_(LoopSession.host_id == u.id, LoopSession.id.in_(own))).order_by(LoopSession.starts_at.desc()).limit(50)))
@@ -229,7 +245,12 @@ def options(module: str = Query(max_length=20), side: str | None = Query(None, p
     from .adult import is_known_adult
     at = side if side in sides else sides[-1]; how = [k for k, n in HOW.items() if fn(db, u, module, at, n)]
     return {"name": MODULES[module][0], "sides": sides, "how": how, "maxMinutes": opt(db, u, module, "Minutes"), "maxPeople": opt(db, u, module, "People"),
-            "adult": is_known_adult(u), "reviewed": not fn(db, u, module, "glow", "noReview"), "mayPublish": bool(u.verified or fn(db, u, module, "glow", "anyHost"))}
+            "adult": is_known_adult(u), "reviewed": not fn(db, u, module, "glow", "noReview"), "mayPublish": _org(db, u) if module in ORG_HOSTS else bool(u.verified or fn(db, u, module, "glow", "anyHost")),
+            "orgOnly": module in ORG_HOSTS, "tasks": fn(db, u, module, at, "tasks"), "kinds": {k: n for k, n in KINDS.get(module, {}).items() if fn(db, u, module, at, f"kind_{k}")}, "hasKinds": module in KINDS}
+
+def _org(db: Session, u: M.User) -> bool:
+    from .routes_hiring import poster_org
+    return bool(poster_org(db, u))
 
 @router.get("/loop-sessions/{sid}")
 def one(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -332,6 +353,60 @@ def rate(sid: str, b: RateIn, u: M.User = Depends(write_limit("post")), db: Sess
     if s.status != "done" or not p or p.status != "accepted": raise HTTPException(409, "Feedback is for people who took part, after the session")
     check_words(b.text); p.rating, p.feedback = b.rating, b.text.strip(); done(db)
     return show(db, s, u)
+
+
+class UpdateIn(BaseModel): text: str = Field(min_length=2, max_length=300)
+
+@router.post("/loop-sessions/{sid}/update")
+def update(sid: str, b: UpdateIn, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
+    """The host tells everybody who was accepted something."""
+    from .routes_meetings import check_words
+    s = hosted(db, u, sid); adult(u); check_words(b.text)
+    if s.status not in ("open", "live"): raise HTTPException(409, "This session is over")
+    for p in people(db, sid, "accepted"): tell(db, s, p.user_id, f"News about {s.title}", b.text.strip())
+    done(db); return {"ok": True}
+
+class AttendedIn(BaseModel): attended: bool
+
+@router.post("/loop-sessions/{sid}/people/{uid}/attended")
+def attended(sid: str, uid: str, b: AttendedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = hosted(db, u, sid); p = db.get(LoopSessionPerson, (sid, uid), populate_existing=True)
+    if s.status not in ("live", "done"): raise HTTPException(409, "Attendance starts with the session")
+    if not p or p.status != "accepted": raise HTTPException(404, "This person isn't here")
+    p.attended = b.attended; done(db); return show(db, s, u)
+
+ITEMS_MAX = 50
+class ItemIn(BaseModel): text: str = Field(min_length=2, max_length=300); who: str | None = Field(default=None, max_length=40)
+
+@router.post("/loop-sessions/{sid}/items")
+def item_add(sid: str, b: ItemIn, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
+    from .routes_meetings import check_words
+    s = hosted(db, u, sid); adult(u); check_words(b.text)
+    if not fn(db, u, s.module, s.side, "tasks"): raise HTTPException(403, "Tasks are turned off")
+    if s.status not in ("open", "live"): raise HTTPException(409, "This session is over")
+    if (db.scalar(select(func.count()).select_from(LoopSessionItem).where(LoopSessionItem.session_id == sid)) or 0) >= ITEMS_MAX: raise HTTPException(409, f"Up to {ITEMS_MAX} tasks")
+    if b.who and b.who != u.id:
+        p = db.get(LoopSessionPerson, (sid, b.who))
+        if not p or p.status != "accepted": raise HTTPException(404, "This person isn't here")
+        tell(db, s, b.who, f"A task for you in {s.title}", b.text.strip())
+    db.add(LoopSessionItem(session_id=sid, user_id=b.who, text=b.text.strip())); done(db); return show(db, s, u)
+
+def _item(db: Session, sid: str, iid: str) -> LoopSessionItem:
+    i = db.get(LoopSessionItem, iid, with_for_update=True)
+    if not i or i.session_id != sid: raise HTTPException(404, "Task not found")
+    return i
+
+class DoneIn(BaseModel): done: bool
+
+@router.post("/loop-sessions/{sid}/items/{iid}")
+def item_done(sid: str, iid: str, b: DoneIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s, p = get(db, u, sid); i = _item(db, sid, iid)
+    if u.id not in (s.host_id, i.user_id) or (u.id != s.host_id and (not p or p.status != "accepted")): raise HTTPException(403, "This task is somebody else's")
+    i.done = b.done; done(db); return show(db, s, u)
+
+@router.delete("/loop-sessions/{sid}/items/{iid}")
+def item_delete(sid: str, iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = hosted(db, u, sid, gate=False); db.delete(_item(db, sid, iid)); done(db); return show(db, s, u)
 
 
 # ---------------------------------------------------------------- staff

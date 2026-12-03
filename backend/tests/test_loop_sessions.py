@@ -31,8 +31,8 @@ def test_off_by_default_and_each_side_has_its_own_switch(client, riya, admin, u1
     assert client.post(f"/loop-sessions/{s['id']}/cancel", headers=riya).json()["status"] == "cancelled"
 
 def test_a_module_without_screens_stays_closed(client, riya, admin):
-    base(client, admin, {"features": {"learnLive": True}})
-    assert client.post("/loop-sessions", headers=riya, json=body(module="learnLive")).status_code == 404
+    base(client, admin, {"features": {"helpLoop": True}})
+    assert client.post("/loop-sessions", headers=riya, json=body(module="helpLoop")).status_code == 404
 
 def test_public_session_from_asking_to_feedback(client, riya, admin, u1, u3):
     on(client, admin, "anyHost")
@@ -127,3 +127,29 @@ def test_location_account_plan_and_user_switches_are_enforced_by_the_server(clie
     assert client.post("/loop-sessions", headers=riya, json=body()).status_code == 200 and client.post("/loop-sessions", headers=riya, json=body()).status_code == 429
     item = next(i for i in client.get("/admin/features/center", headers=admin).json()["items"] if i["id"] == "skillSwap")
     assert item["name"] == "SkillSwap" and item["built"] and "video" in item["functions"]
+
+def rule(client, admin, module, *functions):
+    base(client, admin, {"features": {module: True}})
+    assert client.put(f"/admin/features/center/{module}", headers=admin, json={"rule": {"functions": {k: True for k in functions}}, "reason": "test rule"}).status_code == 200
+
+def test_kinds_are_opened_one_by_one_and_tasks_attendance_and_news_work(client, riya, admin, u1, u3):
+    rule(client, admin, "companionMatch", "inPerson", "anyHost", "noReview", "tasks", "kind_trek")
+    b = body(module="companionMatch", how="in_person", area="Nandi Hills", place="Main gate, ticket counter", seats=3)
+    assert client.post("/loop-sessions", headers=riya, json=b).status_code == 400 and client.post("/loop-sessions", headers=riya, json={**b, "kind": "food"}).status_code == 400
+    sid = client.post("/loop-sessions", headers=riya, json={**b, "kind": "trek"}).json()["id"]
+    assert [x["kind"] for x in client.get("/loop-sessions?module=companionMatch&side=glow&kind=trek", headers=u1).json()["items"]] == ["Trekking"]
+    client.post(f"/loop-sessions/{sid}/ask", headers=u1, json={}); client.post(f"/loop-sessions/{sid}/people/u1", headers=riya, json={"action": "accept"})
+    it = client.post(f"/loop-sessions/{sid}/items", headers=riya, json={"text": "Bring water", "who": "u1"}).json()["items"][0]
+    assert client.post(f"/loop-sessions/{sid}/items", headers=u1, json={"text": "Not mine"}).status_code == 403
+    assert client.post(f"/loop-sessions/{sid}/items/{it['id']}", headers=u3, json={"done": True}).status_code == 403
+    assert client.post(f"/loop-sessions/{sid}/items/{it['id']}", headers=u1, json={"done": True}).json()["items"][0]["done"] is True
+    assert "items" not in client.get(f"/loop-sessions/{sid}", headers=u3).json()
+    assert client.post(f"/loop-sessions/{sid}/update", headers=riya, json={"text": "We start at the second gate"}).status_code == 200
+    with SessionLocal() as db: assert db.query(M.Notice).filter(M.Notice.user_id == "u1", M.Notice.body == "We start at the second gate").count() == 1
+    assert client.post(f"/loop-sessions/{sid}/people/u1/attended", headers=riya, json={"attended": True}).status_code == 409
+    client.post(f"/loop-sessions/{sid}/start", headers=riya)
+    assert client.post(f"/loop-sessions/{sid}/people/u1/attended", headers=riya, json={"attended": True}).json()["people"][0]["attended"] is True
+
+def test_public_volunteering_is_for_verified_organisations(client, riya, admin):
+    rule(client, admin, "volunteerNow", "video", "anyHost", "noReview", "kind_teach")
+    r = client.post("/loop-sessions", headers=riya, json=body(module="volunteerNow", kind="teach")); assert r.status_code == 403 and "organisations" in r.text

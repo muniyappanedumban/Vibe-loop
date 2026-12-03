@@ -15,4 +15,11 @@ MODULES = {   # key: (name, built on the add-on that is already there)
 # The parts of a module an admin switches one by one (feature_center functions: what nobody switched on is off). A module is here once it is built.
 _SESSION = {"video": "Video sessions", "audio": "Audio sessions", "inPerson": "Sessions in person (strangers can meet; adults only)",
             "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval"}
-FUNCTIONS: dict[str, dict] = {"skillSwap": _SESSION}
+_SESSION |= {"tasks": "Tasks and materials"}
+# Kinds of activity; each is a function of its own ("kind_<key>"), so staff open them one by one. A module without kinds has none to choose.
+KINDS = {"companionMatch": {"trek": "Trekking", "photo": "Photography", "sights": "Sightseeing", "food": "Food", "sport": "Sports", "culture": "Culture"},
+         "eventPulse": {"talk": "Talks", "music": "Music", "workshop": "Workshops", "community": "Community"},
+         "volunteerNow": {"nature": "Nature", "teach": "Teaching", "health": "Health", "animals": "Animals", "elders": "Older people", "relief": "Relief work"}}
+SESSION_MODULES = ("skillSwap", "companionMatch", "eventPulse", "focusRooms", "learnLive", "volunteerNow")
+ORG_HOSTS = ("volunteerNow",)      # in Glow only a verified organisation publishes; "anyHost" doesn't lift it
+FUNCTIONS: dict[str, dict] = {m: {**{k: v for k, v in _SESSION.items() if not (m in ORG_HOSTS and k == "anyHost")}, **{f"kind_{k}": v for k, v in KINDS.get(m, {}).items()}} for m in SESSION_MODULES}

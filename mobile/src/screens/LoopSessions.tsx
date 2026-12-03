@@ -13,20 +13,21 @@ import { parseWhen } from '../lib/whenField';
 type Side = 'hush' | 'glow'; type How = 'video' | 'audio' | 'in_person';
 type U = { id: string; name: string; handle: string };
 type Status = 'review' | 'open' | 'live' | 'done' | 'cancelled';
-type Session = { id: string; module: string; side: Side; title: string; about: string; how: How; area: string; place?: string; startsAt: number; minutes: number; seats: number; taken: number; status: Status;
-  isHost: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string }[]; feedback?: { average: number; count: number; texts: string[] } };
-type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; maxPeople: number; adult: boolean; reviewed: boolean; mayPublish: boolean };
+type Session = { id: string; module: string; side: Side; title: string; about: string; kind: string | null; how: How; area: string; place?: string; startsAt: number; minutes: number; seats: number; taken: number; status: Status;
+  isHost: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
+type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; maxPeople: number; adult: boolean; reviewed: boolean; mayPublish: boolean; orgOnly: boolean; tasks: boolean; kinds: Record<string, string>; hasKinds: boolean };
 
 const K = 'app.screens.LoopSessions.';
 const howName = (h: How) => h === 'video' ? $t(K + 'video', 'Video') : h === 'audio' ? $t(K + 'audio', 'Audio') : $t(K + 'in_person', 'In person');
 const statusName = (s: Status) => ({ review: $t(K + 'review', 'Waiting for approval'), open: $t(K + 'open', 'Open'), live: $t(K + 'live', 'Live now'), done: $t(K + 'done', 'Finished'), cancelled: $t(K + 'cancelled', 'Cancelled') })[s];
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const line = (s: Session) => [when(s.startsAt), `${s.minutes} min`, howName(s.how), s.area, `${s.taken}/${s.seats}`].filter(Boolean).join(' · ');
+const line = (s: Session) => [s.kind, when(s.startsAt), `${s.minutes} min`, howName(s.how), s.area, `${s.taken}/${s.seats}`].filter(Boolean).join(' · ');
 
 /** The way in, on the module's own page: nothing at all while the admin has it off. */
+const NAMES: Record<string, string> = { skillSwap: 'SkillSwap', companionMatch: 'Activity Companion', eventPulse: 'EventPulse', focusRooms: 'FocusRooms', learnLive: 'LearnLive', volunteerNow: 'VolunteerNow' };
 export function SessionsLink({ module, navigation }: { module: string; navigation: any }) {
   const on = useConfig(s => s.cfg.features[module] === true && (s.cfg.features[`glow.${module}`] === true || s.cfg.features[`hush.${module}`] === true));
-  return on ? <Card style={{ marginBottom: S.md }}><Row icon="calendar" title={$t(K + 'sessions', 'Sessions')} sub={$t(K + 'link_sub', 'Plan a session or join one')} onPress={() => navigation.navigate('LoopSessions', { module })} /></Card> : null;
+  return on ? <Card style={{ marginBottom: S.md }}><Row icon="calendar" title={NAMES[module]} sub={$t(K + 'link_sub', 'Plan a session or join one')} onPress={() => navigation.navigate('LoopSessions', { module })} /></Card> : null;
 }
 
 function useRun(after: () => void) {
@@ -54,7 +55,7 @@ export function LoopSessions({ navigation, route }: any) {
       {o.sides.length > 1 ? <Segmented options={o.sides.map(k => ({ key: k, label: k === 'hush' ? 'Hush' : 'Glow' }))} value={at} onChange={k => { setItems(null); setSide(k); }} style={{ marginBottom: S.md }} /> : null}
       <Text style={[T.small, { marginBottom: S.md }]}>{at === 'hush' ? $t(K + 'hush_note', 'Private. Only people you invite can see it.') : $t(K + 'glow_note', 'Public. People ask to join and you choose.')}</Text>
       {!o.adult ? <Card><Text style={T.body}>{$t(K + 'adults', 'Sessions are for people aged 18 and over. Add your date of birth in your profile first.')}</Text></Card>
-        : at === 'glow' && !o.mayPublish ? <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'verified', 'Only verified people can publish sessions here.')}</Text>
+        : at === 'glow' && !o.mayPublish ? <Text style={[T.small, { marginBottom: S.md }]}>{o.orgOnly ? $t(K + 'orgs', 'Only verified organisations can publish here.') : $t(K + 'verified', 'Only verified people can publish sessions here.')}</Text>
         : form ? <NewSession module={module} side={at} o={o} busy={busy} run={run} say={show} done={(s: Session) => { setForm(false); navigation.navigate('LoopSession', { id: s.id }); }} close={() => setForm(false)} />
         : <Btn title={$t(K + 'plan', 'Plan a session')} icon="calendar" onPress={() => setForm(true)} />}
       {at === 'glow' ? <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}><Chip label={$t(K + 'find', 'Find')} active={view === 'open'} onPress={() => { setItems(null); setView('open'); }} /><Chip label={$t(K + 'mine', 'Mine')} active={view === 'mine'} onPress={() => { setItems(null); setView('mine'); }} /></View> : <View style={{ height: S.md }} />}
@@ -66,17 +67,18 @@ export function LoopSessions({ navigation, route }: any) {
 }
 
 function NewSession({ module, side, o, busy, run, say, done, close }: { module: string; side: Side; o: Options; busy: boolean; run: (f: () => Promise<unknown>, said?: string) => void; say: (m: string, k?: any) => void; done: (s: Session) => void; close: () => void }) {
-  const [f, setF] = useState({ title: '', about: '', when: '', minutes: String(Math.min(60, o.maxMinutes)), seats: '1', invite: '', area: '', place: '', how: o.how[0] as How | undefined });
+  const [f, setF] = useState({ title: '', about: '', when: '', minutes: String(Math.min(60, o.maxMinutes)), seats: '1', invite: '', area: '', place: '', how: o.how[0] as How | undefined, kind: Object.keys(o.kinds)[0] ?? '' });
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const save = () => {
     const startsAt = parseWhen(f.when, 18); if (isNaN(startsAt)) return say($t(K + 'when_bad', 'Write the date like 24-12-2026 18:30'), 'err');
-    run(async () => done(await call<Session>('POST', '/loop-sessions', { module, side, how: f.how, title: f.title.trim(), about: f.about.trim(), startsAt, minutes: Number(f.minutes) || 0, seats: Number(f.seats) || 0,
+    run(async () => done(await call<Session>('POST', '/loop-sessions', { module, side, kind: f.kind, how: f.how, title: f.title.trim(), about: f.about.trim(), startsAt, minutes: Number(f.minutes) || 0, seats: Number(f.seats) || 0,
       area: f.area.trim(), place: f.place.trim(), invite: f.invite.split(/[\s,]+/).filter(Boolean) })), side === 'glow' && o.reviewed ? $t(K + 'sent', 'Sent for approval') : $t(K + 'planned', 'Session planned'));
   };
-  if (!f.how) return <Text style={T.small}>{$t(K + 'no_kind', 'No kind of session is available right now.')}</Text>;
+  if (!f.how || (o.hasKinds && !f.kind)) return <Text style={T.small}>{$t(K + 'no_kind', 'No kind of session is available right now.')}</Text>;
   return <Card>
     <Field label={$t(K + 'title', 'Title')} value={f.title} onChangeText={set('title')} maxLength={80} />
     <Field label={$t(K + 'about', 'About (optional)')} value={f.about} onChangeText={set('about')} maxLength={600} multiline />
+    {o.hasKinds ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{Object.entries(o.kinds).map(([k, n]) => <Chip key={k} label={n} active={f.kind === k} onPress={() => setF({ ...f, kind: k })} />)}</View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{o.how.map(h => <Chip key={h} label={howName(h)} active={f.how === h} onPress={() => setF({ ...f, how: h })} />)}</View>
     {f.how === 'in_person' ? <>
       <Field label={$t(K + 'area', 'Area (everyone sees this)')} value={f.area} onChangeText={set('area')} maxLength={60} />
@@ -93,7 +95,7 @@ function NewSession({ module, side, o, busy, run, say, done, close }: { module: 
 }
 
 export function LoopSession({ navigation, route }: any) {
-  const id: string = String(route?.params?.id ?? ''); const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [stars, setStars] = useState(0); const [text, setText] = useState('');
+  const id: string = String(route?.params?.id ?? ''); const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [stars, setStars] = useState(0); const [text, setText] = useState(''); const [task, setTask] = useState(''); const [who, setWho] = useState<string | null>(null); const [news, setNews] = useState('');
   const load = useCallback(() => { setErr(''); call<Session>('GET', `/loop-sessions/${encodeURIComponent(id)}`).then(setS).catch(e => { setS(null); setErr(e.message); }); }, [id]);
   useFocusEffect(load);
   useEffect(() => { const off = onEvent('loop.session', (e: any) => { if (e?.id === id) load(); }); return () => { off(); }; }, [id, load]);
@@ -111,6 +113,8 @@ export function LoopSession({ navigation, route }: any) {
       {s.place ? <Text style={[T.body, { marginTop: 10 }]}>{s.place}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {s.convId && s.status === 'live' ? <Btn small title={$t(K + 'join', 'Open session chat')} icon="comment" onPress={() => navigation.navigate('ChatRoom', { id: s.convId })} /> : null}
+        {s.convId && s.status === 'live' && s.module === 'focusRooms' ? <Btn small kind="ghost" title={$t(K + 'timer', 'Shared timer')} icon="clock" onPress={() => navigation.navigate('StudySprint', { convId: s.convId })} /> : null}
+        {s.convId && s.status === 'live' && (s.module === 'learnLive' || s.module === 'eventPulse') ? <Btn small kind="ghost" title={$t(K + 'polls', 'Polls')} onPress={() => navigation.navigate('HushDeadlinePolls', { convId: s.convId })} /> : null}
         {s.isHost && s.status === 'open' ? <Btn small title={$t(K + 'start', 'Start')} disabled={busy || !ready || !joined.length} onPress={() => run(() => post('start'), $t(K + 'started', 'Session started'))} /> : null}
         {s.isHost && s.status === 'live' ? <Btn small kind="ghost" title={$t(K + 'finish', 'Finish')} disabled={busy} onPress={() => sure($t(K + 'finish_q', 'Finish this session?'), $t(K + 'finish', 'Finish'), 'finish', $t(K + 'finished', 'Session finished'))} /> : null}
         {s.isHost && (s.status === 'open' || s.status === 'review') ? <Btn small kind="danger" title={$t(K + 'cancel', 'Cancel session')} disabled={busy} onPress={() => sure($t(K + 'cancel_q', 'Cancel this session?'), $t(K + 'cancel', 'Cancel session'), 'cancel', $t(K + 'cancelled', 'Cancelled'))} /> : null}
@@ -133,7 +137,19 @@ export function LoopSession({ navigation, route }: any) {
         <Btn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'accept' }))} />
         <Btn small kind="ghost" title={$t(K + 'decline', 'Decline')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'decline' }))} /></View> : <Text style={T.small}>{$t(K + 'invited', 'Invited')}</Text>}</View>)}</Card> : null}
     {joined.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'people', 'People')}</Text>{joined.map(p => <Row key={p.user.id} icon="users" title={p.user.name} sub={`@${p.user.handle}`}
-      right={s.isHost && (s.status === 'open' || s.status === 'live') ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'remove' }))} /> : undefined} />)}</Card> : null}
+      right={s.isHost && (s.status === 'live' || s.status === 'done') ? <Chip label={p.attended ? $t(K + 'came', 'Came') : $t(K + 'mark', 'Mark as here')} active={!!p.attended} onPress={() => run(() => post(`people/${p.user.id}/attended`, { attended: !p.attended }))} />
+        : s.isHost && s.status === 'open' ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'remove' }))} /> : undefined} />)}</Card> : null}
+    {s.items && (s.items.length || s.isHost) ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'tasks', 'Tasks and materials')}</Text>
+      {s.items.map(i => { const p = joined.find(x => x.user.id === i.who); return <Row key={i.id} icon={i.done ? 'check' : 'bulb'} title={i.text} sub={i.mine ? $t(K + 'yours', 'For you') : p ? `@${p.user.handle}` : undefined}
+        right={<View style={{ flexDirection: 'row', gap: 6 }}>{i.mine || s.isHost ? <Chip label={i.done ? $t(K + 'task_done', 'Done') : $t(K + 'task_do', 'Mark done')} active={i.done} onPress={() => run(() => post(`items/${i.id}`, { done: !i.done }))} /> : null}
+          {s.isHost ? <Chip label={$t(K + 'delete', 'Delete')} onPress={() => run(() => call('DELETE', `/loop-sessions/${encodeURIComponent(id)}/items/${i.id}`))} /> : null}</View>} />; })}
+      {s.isHost && (s.status === 'open' || s.status === 'live') ? <>
+        <Field value={task} onChangeText={setTask} maxLength={300} placeholder={$t(K + 'task_new', 'Add a task or note')} />
+        {joined.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{joined.map(p => <Chip key={p.user.id} label={`@${p.user.handle}`} active={who === p.user.id} onPress={() => setWho(who === p.user.id ? null : p.user.id)} />)}</View> : null}
+        <Btn small title={$t(K + 'add', 'Add')} disabled={busy || task.trim().length < 2} onPress={() => run(async () => { await post('items', { text: task.trim(), who }); setTask(''); setWho(null); })} /></> : null}</Card> : null}
+    {s.isHost && joined.length && (s.status === 'open' || s.status === 'live') ? <Card style={{ marginTop: S.md }}>
+      <Field label={$t(K + 'news', 'Message to everyone who joined')} value={news} onChangeText={setNews} maxLength={300} multiline />
+      <Btn small title={$t(K + 'send', 'Send')} disabled={busy || news.trim().length < 2} onPress={() => run(async () => { await post('update', { text: news.trim() }); setNews(''); }, $t(K + 'sent_news', 'Sent'))} /></Card> : null}
     {s.status === 'done' && s.my === 'accepted' ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{s.myRating ? $t(K + 'rated', 'Thanks for your feedback') : $t(K + 'rate', 'How was it?')}</Text>
       {s.myRating ? null : <><View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={stars === n} onPress={() => setStars(n)} />)}</View>
         <Field label={$t(K + 'feedback', 'Feedback for the host (optional)')} value={text} onChangeText={setText} maxLength={400} multiline />

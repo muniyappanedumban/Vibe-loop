@@ -1,3 +1,4 @@
+import { SessionsLink } from '../LoopSessions';
 import { t as $t } from '../../lib/config';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 5 (Glow): Collab Canvas · Creator Office Hours · Fan Missions · Moodboard Pins · Time-Lock Polls · Thank-You Stories.
@@ -69,7 +70,7 @@ export function CollabCanvas({ route }: any) {
 
 // ---------------- Creator Office Hours ----------------
 type Slot = { id: string; startsAt: number; minutes: number; topic: string; status: string; creator: U; mine: boolean; bookedByMe: boolean; bookedBy: U };
-export function OfficeHours() {
+export function OfficeHours({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ hosting: Slot[]; booked: Slot[]; hosts: { user: U; open: number }[] }>('/addons/b5/office');
   const [host, setHost] = useState<string | null>(null); const [hs, setHs] = useState<{ creator: U; canBook: boolean; slots: Slot[] } | null>(null);
   const [f, setF] = useState({ inDays: 1, hour: 18, minutes: 30, weeks: 1, topic: '' });
@@ -85,6 +86,7 @@ export function OfficeHours() {
       : s.status === 'open' && hs?.canBook ? <Btn small title={$t("app.screens.extras.B5.book", "Book")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/book`), 'Booked!')} /> : undefined} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B5.office_hours", "Office Hours")} sub={$t("app.screens.extras.B5.book_time_with_creators_you_follow", "Book time with creators you follow")} />
+    <SessionsLink module="learnLive" navigation={navigation} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="OfficeHours" id="creators-with-open-slots" index={0} title={$t("app.screens.extras.B5.creators_with_open_slots", "Creators with open slots")}><Card>
         {d.hosts.map(h => <Row key={h.user?.id} icon="user" title={h.user?.name ?? ''} sub={`${h.open} open slot${h.open === 1 ? '' : 's'}`} onPress={() => h.user && loadHost(h.user.id)} />)}

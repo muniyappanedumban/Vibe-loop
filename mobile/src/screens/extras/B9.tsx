@@ -1,3 +1,4 @@
+import { SessionsLink } from '../LoopSessions';
 import { t as $t } from '../../lib/config';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 9 (Hush · chat tools): Confession Box, Time Zone Board, Read-Later Shelf, Study Sprint, Shared Budget, Vote to Pin.
@@ -143,7 +144,7 @@ export const ReadLaterShelf = withVault('ReadLaterShelf', ReadLaterShelfScreen);
 
 // ---------------- Study Sprint ----------------
 type Sp = { id: string; goal: string; minutes: number; endsAt: number; status: string; at: number; startedBy: U; members: U[]; quit: U[]; completed: U[]; joined: boolean };
-function StudySprintScreen({ route }: any) {
+function StudySprintScreen({ route, navigation }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload] = useLoad<{ current: Sp | null; past: Sp[]; board: { user: U; minutes: number }[] }>(c ? `/addons/b9/convs/${c}/sprints` : null);
   const [mins, setMins] = useState(25); const [goal, setGoal] = useState(''); const [now, setNow] = useState(Date.now());
@@ -155,6 +156,7 @@ function StudySprintScreen({ route }: any) {
   const act = (action: 'join' | 'leave') => run(() => call('POST', `/addons/b9/sprints/${cur!.id}`, { action }), action === 'join' ? 'Joined — focus!' : 'You left this sprint').then(r => r && reload());
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B9.study_sprint", "Study Sprint")} sub={$t("app.screens.extras.B9.focus_together_finish_to_earn_minutes", "Focus together; finish to earn minutes")} />
+    <SessionsLink module="focusRooms" navigation={navigation} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       {cur ? <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{cur.minutes}-MIN SPRINT · {cur.startedBy?.name}</Text>{cur.goal ? <Text style={[T.h2, { marginTop: 4 }]}>{cur.goal}</Text> : null}
