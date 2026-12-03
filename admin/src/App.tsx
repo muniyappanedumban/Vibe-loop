@@ -23,6 +23,7 @@ import { StaffAccess } from './pages/StaffAccess';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
 import { SafetyDesk } from './pages/SafetyDesk';
+import { CallsDesk } from './pages/CallsDesk';
 import { SafetyRules } from './pages/SafetyRules';
 import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
 import { AccessDesk } from './pages/AccessDesk';
@@ -140,6 +141,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['accessdesk', 'Access & Credits'],
   ['subsdesk', 'Subscriptions'],
   ['safetyrules', 'Blocked content'],
+  ['callsdesk', 'Call switches'],
   ['studioadmin', 'Studio Tools'],
   ['onetap', 'OneTap Orders'],
   ['themesmod', 'Shared Themes'],
@@ -269,6 +271,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   accessdesk: 'config.read',
   subsdesk: 'finance.read',
   safetyrules: 'moderation.read',
+  callsdesk: 'config.read',
   studioadmin: 'config.read',
   emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
   onetap: 'support.read',
@@ -2989,6 +2992,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   accessdesk: AccessDesk,
   subsdesk: SubscriptionsDesk,
   safetyrules: SafetyRules,
+  callsdesk: CallsDesk,
   studioadmin: StudioAdmin,
   onetap: OneTapDesk,
   themesmod: ThemeModeration,
