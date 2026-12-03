@@ -1,4 +1,5 @@
 import { isGone } from '../lib/gone';
+import { useRemoved } from '../lib/flash';
 import { Mo } from '../lib/motionKit';
 import { t as $t } from '../lib/config';
 import { useScreenGuard } from '../lib/useScreenGuard';
@@ -9,7 +10,7 @@ import { lensOf } from '../lib/config';
 import { useDropWatch } from './useWatch';
 import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
@@ -62,6 +63,11 @@ function PostDetailScreen({ navigation, route }: any) {
   useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
   useEffect(load, [load]);
+  // Back from Edit (or anywhere else): the post as it is now, without the loading card. The first focus is the load above.
+  const came = useRef(false); useEffect(() => { came.current = false; }, [id]);
+  useEffect(() => { if (!focused) return; if (!came.current) { came.current = true; return; } let live = true; call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(x => { if (live) setP(x); }).catch(() => {}); return () => { live = false; }; }, [focused, id]);
+  // Deleted from this page: go back instead of leaving an empty one.
+  const deleted = useRemoved(x => x.map[id]) === 'deleted'; useEffect(() => { if (deleted && focused) { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); } }, [deleted]);
   const w = useDropWatch(navigation, p); const gone = useSocial(s => isGone(s.blocked, p));
   return (
     <Screen>

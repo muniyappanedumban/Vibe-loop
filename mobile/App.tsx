@@ -62,7 +62,7 @@ import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
-import { Home, Motion, Sparks, NewPost } from './src/screens/Social';
+import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
 import { LifeReel } from './src/screens/LifeReel';
@@ -247,6 +247,7 @@ export default function App() {
       <WellbeingNudge />
       <AnnouncementHost />
       <InAppHost />
+      <FlashHost />
       <LeaveDialog />
       <PromoInterstitial />
       <StepUpHost />
