@@ -1076,6 +1076,7 @@
  "app.components.Signature.streamdial": "Streamdial",
  "app.components.AdCards.card": "Card",
  "app.components.AdCards.open": "Open page",
+ "app.components.AdLeadForm.kept": "Days until your details are deleted here:",
  "app.components.AdLeadForm.name": "Name",
  "app.components.AdLeadForm.phone": "Phone (10 digits)",
  "app.components.AdLeadForm.email": "Email",

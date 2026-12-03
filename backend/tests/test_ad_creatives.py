@@ -98,7 +98,7 @@ def test_lead_form_consent_once_encrypted_and_teens_excluded(client, admin, riya
     url = f"/ads/creatives/{lf['id']}/lead"
     assert client.post(url, json={"fields": {"name": "Asha", "phone": "9876543210"}, "consent": True}, headers=v).status_code == 404  # never shown
     s = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
-    assert s["format"] == "lead_form" and s["creative"]["leadForm"]["fields"] == ["name", "phone"]
+    assert s["format"] == "lead_form" and s["creative"]["leadForm"]["fields"] == ["name", "phone"] and 0 < s["creative"]["leadForm"]["keptDays"] <= 90
     client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": s["token"]}, headers=v)
     assert client.post(url, json={"fields": {"name": "Asha", "phone": "98765"}, "consent": True}, headers=v).status_code == 400
     assert client.post(url, json={"fields": {"name": "Asha", "phone": "9876543210"}, "consent": False}, headers=v).status_code == 400

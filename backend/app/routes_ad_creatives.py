@@ -203,7 +203,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
         mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
         if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "view": __import__("app.media_links", fromlist=["link"]).link(db, media_url(mf), mf.owner_id), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
     d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
-         "leadForm": {k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")} or None,
+         "leadForm": {**{k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")}, "keptDays": lead_days(db)} if cr.format == "lead_form" else None,
          "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None,
          "event": (cr.lead_form or {}).get("event") if cr.format == "event" else None, "group": _group_card(db, cr) if cr.format == "group_invite" else None}
     if full: d.update({"status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})

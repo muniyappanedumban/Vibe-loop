@@ -18,8 +18,8 @@ test('Message us and Join group: by the ad\'s format, and a group only while pub
   assert.deepEqual(adButton(g, ON), { does: 'group', title: 'Join group', id: 'cv1', group: 'Chess' }); assert.equal(adButton(g, {}), null);
 });
 test('a lead-form ad opens its form only while the switch is ON; otherwise its page', () => {
-  const lead = ad(null, { cta: 'Sign up', creative: { id: 'cr3', format: 'lead_form', leadForm: { fields: ['name'], privacyUrl: 'https://x.in/p' } } });
-  assert.deepEqual(adButton(lead, { adLeadForm: true }), { does: 'form', title: 'Sign up', form: { id: 'cr3', fields: ['name'], privacyUrl: 'https://x.in/p' } });
+  const lead = ad(null, { cta: 'Sign up', creative: { id: 'cr3', format: 'lead_form', leadForm: { fields: ['name'], privacyUrl: 'https://x.in/p', keptDays: 90 } } });
+  assert.deepEqual(adButton(lead, { adLeadForm: true }), { does: 'form', title: 'Sign up', form: { id: 'cr3', fields: ['name'], privacyUrl: 'https://x.in/p', keptDays: 90 } });
   assert.equal(adButton(lead, {})?.does, 'link'); assert.equal(adButton(ad(null), { adLeadForm: true })?.does, 'link');
 });
 test('every ad place uses the one button; joining is asked first', () => {

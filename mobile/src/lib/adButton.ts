@@ -1,7 +1,7 @@
 // What an ad's button does. "Call now" (features.adCallButton, OFF): the server sends the business's own reviewed number, and only to adults.
 // "Message us" opens a chat with the business; "Join group" joins the one public group the ad is for (features.publicGroups).
 import { adForm, type AdForm } from './adForm';
-type Creative = { id?: string; format?: string; phone?: string | null; group?: { id: string; title: string } | null; leadForm?: { fields?: string[]; privacyUrl?: string } | null };
+type Creative = { id?: string; format?: string; phone?: string | null; group?: { id: string; title: string } | null; leadForm?: { fields?: string[]; privacyUrl?: string; keptDays?: number } | null };
 type Ad = { cta?: string | null; url?: string | null; creative?: Creative | null };
 export type AdButton = { does: 'call' | 'link'; title: string; url: string; phone?: string } | { does: 'chat'; title: string; id: string } | { does: 'group'; title: string; id: string; group: string } | { does: 'form'; title: string; form: AdForm };
 /** Digits only, or nothing: a number with codes like * or # could do something other than call. */
