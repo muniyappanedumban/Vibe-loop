@@ -12,7 +12,7 @@ type Tool = { title: string; sub: string; icon: any; route?: string; params?: an
 
 export function StudioHub({ navigation }: any) {
   const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
-  const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const editorOn = useConfig(c => (c.cfg.screens as any)?.Editor !== false);
+  const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions');
   const groups: [string, Tool[]][] = [
     // HGV2-15 Create hub: one place to start anything. Each entry opens the screen that already makes it (no second
     // composer). Admin switches hide a module's entry.
@@ -26,8 +26,7 @@ export function StudioHub({ navigation }: any) {
       { title: 'Ad campaign', sub: !ads && adsRemark ? adsRemark : 'Promote your business on Glow', icon: 'chart', route: ads ? 'BusinessCampaignNew' : undefined, note: !ads && !!adsRemark },
     ]],
     ['Sounds', [{ title: 'Audio Studio', sub: 'Trending sounds, your recordings, use a sound on your next Drop', icon: 'music', route: sounds ? 'Audio' : undefined }]],
-    ['Edit', [{ title: 'Cut Room', sub: 'Practice timeline: tracks, split, speed (not yet for your uploads)', icon: 'film', route: editorOn ? 'Editor' : undefined },
-              { title: 'New Drop', sub: 'Crop, rotate, 47 lenses incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
+    ['Edit', [{ title: 'New Drop', sub: 'Crop, rotate, 47 lenses incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
               { title: 'Join clips', sub: 'Trim and stitch 2–10 of your videos into one, on the server', icon: 'film', route: 'JoinClips' },
               { title: 'Studio effects', sub: 'Audiogram, image to motion, freeze frame, lower third, counter', icon: 'film', route: 'StudioFx' }]],
     ['Captions', [{ title: 'Captions', sub: captions ? 'Open one of your video Drops → Edit → Captions' : 'Type captions on your video Drops (Edit → Captions); auto captions are off on this server', icon: 'text', note: true }]],

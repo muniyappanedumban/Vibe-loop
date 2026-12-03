@@ -51,6 +51,7 @@ import { ago } from '../lib/util';
 import { useMoods } from '../lib/useMoods';
 import { moodFor, moodLabel } from '../lib/moodList';
 import { useFeature, useT, useConfig } from '../lib/config';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
 import { isVideoUrl } from '../lib/uploads';
@@ -169,7 +170,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const following = st.following.includes(p.by);
   // "Not interested" + "Why am I seeing this?" (admin switch features.notInterested). Hiding is undoable.
   const niOn = useFeature('notInterested') && online() && p.by !== 'me';
-  const [menu, setMenu] = useState(false); const boostOn = useBoostOn(menu); const [sure, setSure] = useState(false); const [reported, setReported] = useState<ReportState>('idle'); const [no, setNo] = useState<string | null>(null); const [why, setWhy] = useState<{ reasons: string[]; details?: { code: string; text: string }[]; feedDial?: { text?: string } | null; boost?: { kind: string; text: string; note: string } | null } | null>(null); const [boostsOff, setBoostsOff] = useState(false); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
+  const [menu, setMenu] = useState(false); const boostOn = useBoostOn(menu); const hiddenMojis = useHiddenMoji(); const [sure, setSure] = useState(false); const [reported, setReported] = useState<ReportState>('idle'); const [no, setNo] = useState<string | null>(null); const [why, setWhy] = useState<{ reasons: string[]; details?: { code: string; text: string }[]; feedDial?: { text?: string } | null; boost?: { kind: string; text: string; note: string } | null } | null>(null); const [boostsOff, setBoostsOff] = useState(false); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
   const [niAsk, setNiAsk] = useState(false);
   const WHY: [string, string][] = [['not_relevant', 'Not relevant'], ['repetitive', 'Seen too much'], ['seen', 'Already seen'], ['language', "Can't read it"], ['inappropriate', 'Not appropriate'], ['other', 'Other']];
   const mute = (days: '7d' | '30d') => apiCall<any>('POST', '/me/content-prefs', { module: 'glow', kind: 'mute', targetType: 'author', target: p.by, scope: 'posts', duration: days })
@@ -287,7 +288,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
             </Pressable>); })}
         </View>) : null}
       {pick ? (
-        <View style={s.picker}>{REACTIONS.map(r => (
+        <View style={s.picker}>{offered(REACTIONS, hiddenMojis, [REACTIONS[0].id]).map(r => (
           <Pressable accessibilityRole="button" key={r.key} onPress={() => { st.react(p.id, r.key); setPick(false); }} style={[s.pickItem, mine === r.key && { backgroundColor: C.violetSoft }]} accessibilityLabel={r.label}>
             <VibeMoji id={r.id} size={34} /><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>{oneCount(p, r.key)}</Text>
           </Pressable>))}

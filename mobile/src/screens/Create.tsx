@@ -18,7 +18,6 @@ export function CreateHub({ navigation }: any) {
   const st = useStore();
   const tools: { icon: IconName; t: string; d: string; route: string; c: [string, string] }[] = [
     { icon: 'wand', t: 'Idea Engine', d: 'Hooks, captions & formats from your own wins', route: 'Copilot', c: ['#5B4CF5', '#7C6CFF'] },
-    { icon: 'film', t: 'Cut Room', d: 'Multi-track, non-destructive', route: 'Editor', c: ['#1B2F86', '#0E1838'] },
     { icon: 'mic', t: 'Sound Booth', d: 'Cleanup, silence, dual-language', route: 'Audio', c: ['#1B2F86', '#0E1838'] },
     { icon: 'loops', t: 'Loop Lab', d: 'Get real reactions first', route: 'NewLoop', c: ['#0E1838', '#24242E'] },
   ];

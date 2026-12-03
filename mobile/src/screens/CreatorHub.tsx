@@ -36,7 +36,6 @@ export default function CreatorHub({ navigation }: any) {
   const quick0: { icon: IconName; label: string; route: string; colors: [string, string] }[] = [
     { icon: 'loops', label: 'New Loop', route: 'NewLoop', colors: ['#5B4CF5', '#4A3CE0'] },
     { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: ['#1B2F86', '#0E1838'] },
-    { icon: 'film', label: 'Cut Room', route: 'Editor', colors: ['#1B2F86', '#0E1838'] },
     { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: ['#1B2F86', '#0E1838'] },
   ];
   const quick = quick0.filter(q => on(q.route));

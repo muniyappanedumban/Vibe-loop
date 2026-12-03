@@ -20,7 +20,7 @@ import { signOut, refresh } from '../lib/sync';
 
 const TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile'];
 // A screen that needs one person, Loop or product opens the list it is picked from.
-const FROM_LIST: Record<string, string> = { PageView: 'ContentHub', CreatorProfile: 'Search', ProductView: 'Stash', LoopDetail: 'Loops', ReleaseGate: 'Loops', FanReact: 'Loops', Props: 'Search' };
+const FROM_LIST: Record<string, string> = { PageView: 'ContentHub', CreatorProfile: 'Search', ProductView: 'Stash', LoopDetail: 'Loops', ReleaseGate: 'Loops', FanReact: 'Loops', Props: 'Search', Editor: 'JoinClips' };
 const HUSH = ['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe'];
 const go = (navigation: any, r0: string) => { const r = FROM_LIST[r0] ?? r0; if (TABS.includes(r)) navigation.navigate('Main', { screen: tabAlias(r) }); else if (HUSH.includes(r)) navigation.navigate('ChatMain', { screen: tabAlias(r) }); else navigation.navigate(r); };
 /** R151: only what a person can open. Nothing planned, nothing that belongs to staff, nothing whose screen is switched off. */
