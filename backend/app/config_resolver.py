@@ -142,6 +142,7 @@ BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a 
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
 BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup file kept by the user (app side only; off until checked on devices)
 BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
+BASE["features"]["cutroomLooks"] = False  # ONE LIST 579: transitions and video shapes in Join clips
 BASE["features"]["cutroomMix"] = False  # #299 Cutroom music + voice-over mixing (render worker) — off until CPU on staging is measured
 BASE["features"]["leadForms"] = False  # HGV2-13 lead forms (routes_leadforms.py) — off until the app builder ships
 BASE["features"]["leadFormWords"] = False   # R114: lead forms may not ask for Aadhaar, PAN, bank, passwords, caste, religion or health (lead_words.py)

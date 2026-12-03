@@ -27,6 +27,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
 from . import models as M
+from .kvutil import kv_by
 from . import models_ads as A
 from .security import current_user, audit
 
@@ -204,7 +205,7 @@ class BatchIn(BaseModel): events: list[ConvIn] = Field(min_length=1, max_length=
 
 def _adv_by_key(db: Session, key: str) -> str:
     h = _sha(key or "")
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "adMeasure")):
+    for r in db.scalars(select(M.KV).where(*kv_by("adMeasure", "keySha", h))):
         if hmac.compare_digest((r.value or {}).get("keySha", ""), h): return r.key
     raise HTTPException(401, "Invalid measurement key")
 

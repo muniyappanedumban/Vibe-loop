@@ -8,6 +8,7 @@ import { View, Text, Platform } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CToggle, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
+import { pastedLink } from '../../lib/pastedLink';
 
 const tokenOf = (s: string) => { const m = s.trim().match(/(?:vibeloop:\/\/qr\/|\/qr\/)?([A-Za-z0-9_-]{10,64})$/); return m ? m[1] : null; };
 type Preview = { kind: 'join' | 'request'; target: { kind: 'town' | 'group'; id: string; name: string; rules?: boolean; members?: number; purpose?: string }; alreadyMember: boolean; expiresAt: number };
@@ -19,6 +20,7 @@ export function QrJoin({ navigation, route }: any) {
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
   useEffect(() => { if (!tok) return; if (!online()) { setErr('Joining needs a connection.'); return; } setErr(null); setPv(null);
     call<Preview>('GET', `/qr/scan/${tok}`).then(setPv).catch(e => setErr(e.message)); }, [tok]);
+  const other = pastedLink(raw);      // a call link, or a group's code link
   const go = async () => {
     if (!tok || !pv) return; setBusy(true);
     try {
@@ -35,7 +37,7 @@ export function QrJoin({ navigation, route }: any) {
           <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }: any) => { const t = tokenOf(String(data)); if (t) setTok(t); }} />
         </View> : Cam ? <CBtn title={$t("app.chat.screens.QrJoin.allow_the_camera_to_scan", "Allow the camera to scan")} icon="camera" onPress={() => ask()} /> : null}
         <CInput label={$t("app.chat.screens.QrJoin.or_paste_the_invite_link", "Or paste the invite link")} value={raw} onChangeText={setRaw} autoCapitalize="none" placeholder={$t("app.chat.screens.QrJoin.vibeloop_qr", "vibeloop://qr/…")} />
-        <CBtn title={$t("app.chat.screens.QrJoin.open", "Open")} disabled={!tokenOf(raw)} onPress={() => setTok(tokenOf(raw))} />
+        <CBtn title={$t("app.chat.screens.QrJoin.open", "Open")} disabled={!other && !tokenOf(raw)} onPress={() => other ? navigation.replace(other.route, other.params) : setTok(tokenOf(raw))} />
       </> : err ? <CCard><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.scan_another", "Scan another")} onPress={() => { setTok(null); setErr(null); }} /></CCard>
         : !pv ? <Text style={ct.small}>{$t("app.chat.screens.QrJoin.checking_the_code", "Checking the code…")}</Text> : (
         <CCard>

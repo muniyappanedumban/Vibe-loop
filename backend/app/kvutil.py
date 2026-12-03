@@ -31,3 +31,17 @@ def insert_once(db: Session, model, **values) -> bool:
     from sqlalchemy.dialects import postgresql, sqlite
     ins = (postgresql if db.bind.dialect.name == "postgresql" else sqlite).insert
     return db.execute(ins(model).values(**values).on_conflict_do_nothing().returning(*model.__table__.primary_key.columns)).first() is not None
+
+
+def kv_by(ns: str, field: str, value: str) -> tuple:
+    """The rows of `ns` whose value names this person or thing. Constants, not bound parameters: only then does Postgres always use the partial index (models.KV_BY)."""
+    from sqlalchemy import String, literal_column
+    if (ns, field) not in M.KV_BY: raise KeyError(f"{ns}.{field} has no index")
+    return M.KV.ns == literal_column(f"'{ns}'"), literal_column(M.kv_text(field), String) == value
+
+
+def kv_ms_col(ns: str, field: str) -> tuple:
+    """(only this ns, its time) for comparing and sorting with the index (models.KV_MS)."""
+    from sqlalchemy import BigInteger, literal_column
+    if (ns, field) not in M.KV_MS: raise KeyError(f"{ns}.{field} has no index")
+    return M.KV.ns == literal_column(f"'{ns}'"), literal_column(M.kv_ms(field), BigInteger)

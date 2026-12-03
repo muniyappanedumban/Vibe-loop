@@ -10,6 +10,7 @@ import { FindPlayer } from '../components/FindPlayer';
 import { GamePlayers } from '../components/GamePlayers';
 import { GameSound } from '../components/GameSound';
 import { PlayAgain } from '../components/PlayAgain';
+import { GameOpponent } from '../components/GameOpponent';
 import { C, T, S } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
@@ -49,7 +50,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
   const { g, msg, busy: sending, load, send } = useMatch<SLServer>(matchId, navigation); const v = g?.state?.players ? g.state : null;
   const on = useConfig(x => gamesOn(x.cfg.features) && (x.cfg.features.game_snakeladder === true || (!!matchId && (x.cfg.features as any).game_mokshapatam === true)));   // the server's name for it
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || (me as any)?.handle || 'You';
-  const names = v ? v.players.map((id, i) => (id === myId ? myName : v.players.length === 2 ? other : `Player ${i + 1}`)) : [myName, 'Friend'];
+  const [vs, setVs] = useState(false); const names = v ? v.players.map((id, i) => (id === myId ? myName : v.players.length === 2 ? other : `Player ${i + 1}`)) : [myName, vs ? 'Computer' : 'Friend'];
   const { width } = useWindowDimensions(); const size = Math.min(width - 32, 380);
   const [local, setS] = useState<SL>(() => slNew(2)); const s = useMemo(() => (v ? slFrom(v) : local), [v, local]); const seen = useRef(-1); const [shown, setShown] = useState<number[]>([0, 0]); const [die, setDie] = useState(1); const [busy, setBusy] = useState(false); const [party, setParty] = useState(false);
   const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -68,6 +69,8 @@ export function GameSnakes({ route, navigation }: any = {}) {
     timers.current.forEach(clearTimeout); timers.current = [];
     if (one && l) walk(v.players.indexOf(l.by), l.from, l.roll, finish); else { if (l) setDie(l.roll); finish(); }
   }, [g?.version]);
+  const bot = vs && !matchId && s.turn === 1 && s.winner == null; const turnOf = useRef(() => {});
+  useEffect(() => { if (!on || !bot || busy) return; const h = setTimeout(() => turnOf.current(), DUR.emphasis * 2); return () => clearTimeout(h); }, [on, bot, busy, s]);
   if (!on) return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
   if (matchId && !v) return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.MokshaPatam.try_again", "Try again")} onPress={load} /> : null}</Screen>;
@@ -75,14 +78,17 @@ export function GameSnakes({ route, navigation }: any = {}) {
   const roll = () => {
     if (busy || sending || !mine || over) return; if (matchId) { send({ roll: true }); return; }
     const r = 1 + Math.floor(Math.random() * 6); const next = slMove(s, r); const who = s.turn; const from = s.pos[who];
-    walk(who, from, r, () => { setS(next); setShown(next.pos); setBusy(false); if (next.winner != null) setParty(true); });
+    walk(who, from, r, () => { setS(next); setShown(next.pos); setBusy(false); if (next.winner != null && (!vs || next.winner === 0)) setParty(true); });
   };
+  turnOf.current = roll;
+  const restart = () => { timers.current.forEach(clearTimeout); timers.current = []; setBusy(false); setS(slNew(2)); setShown([0, 0]); setParty(false); };
   const c = size / 10;
   const jumps = Object.entries(JUMPS).map(([a, b]) => [Number(a), b] as const);
   return <Screen><Header title={$t("app.screens.MokshaPatam.title", "Moksha Patam")} /><View testID="game-snakeladder">
     {!matchId && navigation ? <FindPlayer game="mokshapatam" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
+    {matchId ? null : <GameOpponent computer={vs} onChange={x => { setVs(x); restart(); }} />}
     <Banner w={size} />
     <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
       {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? '#FFF3DC' : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>
@@ -105,14 +111,14 @@ export function GameSnakes({ route, navigation }: any = {}) {
       </Svg>
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.MokshaPatam.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || sending || !mine || over}><Die n={die} spin={spin} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.MokshaPatam.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || sending || !mine || bot || over}><Die n={die} spin={spin} /></Pressable>
       <View style={{ minWidth: 0, flexShrink: 1 }}>
-        <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{s.winner != null && !busy ? `${names[s.winner]} reached the lotus!` : busy ? 'Moving…' : over ? 'This game is over.' : mine ? `${names[s.turn]}, tap the die` : `Waiting for ${names[s.turn]}`}</Text>
+        <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{s.winner != null && !busy ? `${names[s.winner]} reached the lotus!` : busy ? 'Moving…' : over ? 'This game is over.' : mine && !bot ? `${names[s.turn]}, tap the die` : `Waiting for ${names[s.turn]}`}</Text>
         <Fx on={moHop && busy} kind="pop" changesOnly trigger={busy}><Fx on={moTurn} kind="slide" changesOnly trigger={s.turn}><Fx on={moDice} kind="pop" changesOnly trigger={s.last}><Fx on={moLadder && !!s.last && s.last.to > s.last.from + s.last.roll} kind="rise" changesOnly trigger={s.last}><Fx on={moSnake && !!s.last && s.last.to < s.last.from + s.last.roll} kind="wobble" changesOnly trigger={s.last}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={T.small}>{s.last ? `Rolled ${s.last.roll}: ${s.last.from || 'start'} → ${s.last.to}${JUMPS[s.last.from + s.last.roll] ? (s.last.to > s.last.from + s.last.roll ? ' · up a ladder' : ' · Naga bit!') : ''}` : 'Exactly 100 wins. A 6 rolls again.'}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
       </View>
     </View>
     {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}
-    {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.MokshaPatam.play_again", "Play again")} onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}
+    {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.MokshaPatam.play_again", "Play again")} onPress={restart} style={{ marginTop: S.md }} /> : null}
     <GameSound cues={[['dice', busy ? 1 : 0], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;

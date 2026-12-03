@@ -187,6 +187,8 @@ Object.assign(ADDON_SCREENS, { ChatGamesList, ChatGameRoom });
 // R51 Games section (features.chatGames + game_<id>, OFF)
 import { GamesHub } from '../GamesHub';
 Object.assign(ADDON_SCREENS, { GamesHub });
+import { GameHistory } from '../GameHistory';   // R78, OFF
+Object.assign(ADDON_SCREENS, { GameHistory });
 
 // R51 batch 1 games (each OFF unless game_<id>)
 import { GameDots, GameSnakes, GameReaction, GameColours, GameMaze } from '../Games5';

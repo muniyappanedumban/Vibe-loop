@@ -97,7 +97,7 @@ def withdraw(t: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 @router.get("/me/badges")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == "badgeReq", M.KV.key.like(f"{u.id}:%"))).all()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "badgeReq", M.KV.key.startswith(f"{u.id}:", autoescape=True))).all()
     return {"badges": (u.profile or {}).get("badges") or [], "verified": bool(u.badge),
             "requests": [{"type": r.key.split(":", 1)[1], "status": r.value.get("status"), "reason": r.value.get("reason")} for r in rows]}
 

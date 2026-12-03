@@ -4,6 +4,7 @@ from app import config, competitions as C
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from app import models as M
+import pytest
 
 
 def _on(mp):
@@ -305,12 +306,13 @@ def test_a_deleted_player_gives_the_other_the_match_and_no_name_stays(client, ri
         assert (es[us[0]].name, es[us[0]].status, m.result_sig, m.winner_entry) == ("Player", "gone", "walkover", es[us[1]].id) and h not in {e.name for e in es.values()}; _clean(db)
 
 
-def test_a_badminton_competition_is_decided_by_the_referee(client, riya, admin, monkeypatch):
+@pytest.mark.parametrize("game,fast", [("badminton", 9), ("volleyball", 12)])
+def test_a_live_competition_is_decided_by_the_referee(client, riya, admin, monkeypatch, game, fast):
     import json, pathlib
     from tests.conftest import login
     from app import chat_games as G
-    _on(monkeypatch); monkeypatch.setitem(G.BASE["features"], "game_badminton", True); two = login(client, "u2@demo.vibeloop.app"); who = {}
-    c = client.post("/admin/competitions", headers=admin, json={"game": "badminton", "title": "Shuttle Cup", "entryMax": 4, "reason": "weekly cup"}).json()
+    _on(monkeypatch); monkeypatch.setitem(G.BASE["features"], f"game_{game}", True); two = login(client, "u2@demo.vibeloop.app"); who = {}
+    c = client.post("/admin/competitions", headers=admin, json={"game": game, "title": "Shuttle Cup", "entryMax": 4, "reason": "weekly cup"}).json()
     client.post(f"/admin/competitions/{c['id']}/open", headers=admin, json={"reason": "entries open"})
     for h in (riya, two): assert client.post(f"/competitions/{c['id']}/entries", headers=h, json={}).status_code == 200
     assert client.post(f"/admin/competitions/{c['id']}/start", headers=admin, json={"reason": "cup starts now"}).json()["status"] == "running"
@@ -321,8 +323,8 @@ def test_a_badminton_competition_is_decided_by_the_referee(client, riya, admin, 
     assert client.put(f"/games/{gid}/snapshot", headers=ph[0], json={"version": g["version"], "state": {"ref": 1}}).status_code == 400
     sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append(evt))
     tick = lambda i, n, v: client.post(f"/games/{gid}/tick", headers=ph[i], json={"seq": n, "m": {"n": n, "v": v}}).status_code   # noqa: E731
-    clock = [G.M.now_ms()]; monkeypatch.setattr("app.game_rules.badminton_ref.LATE", 60.0); base = clock[0] + 5000; monkeypatch.setattr("app.models.now_ms", lambda: clock[0])
-    rallies = json.loads((pathlib.Path(__file__).parent / "badminton_rallies.json").read_text()); bad = [*rallies[0][2]]; bad[9] = 100
+    clock = [G.M.now_ms()]; monkeypatch.setattr(f"app.game_rules.{game}_ref.LATE", 60.0); base = clock[0] + 5000; monkeypatch.setattr("app.models.now_ms", lambda: clock[0])
+    rallies = json.loads((pathlib.Path(__file__).parent / f"{game}_rallies.json").read_text()); bad = [*rallies[0][2]]; bad[fast] = 100
     clock[0] = base; assert tick(0, 1, bad) == 422 and not sent                                                       # refused, and the other phone never hears of it
     for n, (t, seat, v) in enumerate(rallies, 1): clock[0] = base + t; assert tick(seat, n, v) == 200, (n, v)
     end = client.get(f"/games/{gid}", headers=riya).json(); assert end["status"] == "done" and end["state"]["result"]["sig"]

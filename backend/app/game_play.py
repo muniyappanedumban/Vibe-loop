@@ -58,7 +58,7 @@ def tick(gid: str, b: TickIn, req: Request, u: M.User = Depends(current_user), d
 def _referee(db: Session, g: M.GameSession, u: M.User, m: dict) -> None:
     """A competition match: the event counts (and reaches the other phone) only when it can have happened. The same event sent again is passed on again."""
     n = m.get("n"); seen = (g.state or {}).get("ref") or {}
-    if isinstance(n, bool) or not isinstance(n, int): raise HTTPException(400, "Not a badminton event")
+    if isinstance(n, bool) or not isinstance(n, int): raise HTTPException(400, "Not an event of this game")
     if n < seen.get("n", 0): raise HTTPException(409, "That was already answered")
     if n == seen.get("n"):
         if seen.get("by") != u.id or seen.get("v") != m["v"]: raise HTTPException(409, "That was already answered")
@@ -112,7 +112,9 @@ def snapshot(gid: str, b: SnapIn, u: M.User = Depends(current_user), db: Session
     db.commit(); G._tell(db, g); return G.game_json(g, u)
 
 
-class MatchIn(BaseModel): game: str = Field(min_length=2, max_length=30)
+class MatchIn(BaseModel):
+    game: str = Field(min_length=2, max_length=30)
+    more: bool = False      # I am waiting already: look again (people who wait longer may meet anybody)
 
 
 def _at():
@@ -174,13 +176,19 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     band = _band(db, u)
     if band is None: raise HTTPException(403, "Add your date of birth to play with new people")
     need = max(2, G.min_players(b.game)); now = M.now_ms()
-    _insert_ignore(db, QNS, u.id, {"game": b.game, "at": now})
+    if not b.more: _insert_ignore(db, QNS, u.id, {"game": b.game, "at": now})
     try: me = db.get(M.KV, (QNS, u.id), with_for_update={"nowait": True}, populate_existing=True)
     except OperationalError:
         db.rollback(); raise HTTPException(409, "Still matching your last request")
+    if b.more and (not me or (me.value or {}).get("game") != b.game):      # paired meanwhile, or no longer waiting
+        db.commit(); return matched(b.game, u, db)
     if not me: raise HTTPException(409, "Still matching your last request")
     db.query(M.KV).filter(M.KV.ns == FOUND, M.KV.key == f"{u.id}:{b.game}").delete(synchronize_session=False)   # a new search: the old game is no longer the one to go back to (my waiting row is locked, so nobody pairs me meanwhile)
     if (me.value or {}).get("game") != b.game or now - int((me.value or {}).get("at", 0)) > WAIT_MS: me.value = {"game": b.game, "at": now}                 # one wait per person: the newest game
+    from . import game_history as H
+    from .realtime import feature
+    level = H.skill(db, u.id, b.game) if feature(db, u, "gameSkill") else None; waited = now - int(me.value["at"])
+    if me.value.get("s") != level: me.value = {**me.value, "s": level}
     rows = db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.key != u.id, M.KV.value["game"].as_string() == b.game)
                       .order_by(_at()).with_for_update(skip_locked=True).limit(50)).all()
     mates: list[M.KV] = []
@@ -189,6 +197,8 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
         if now - int((r.value or {}).get("at", 0)) > WAIT_MS: continue                                   # stale: the sweep removes it
         if not o or o.suspended or _band(db, o) != band or blocked_between(db, u.id, other) or gone_for(u, o) or not G.game_open(db, o, b.game): continue
         if any(blocked_between(db, other, x.key) or gone_for(o, db.get(M.User, x.key)) for x in mates): continue
+        theirs = (r.value or {}).get("s")
+        if level is not None and theirs is not None and not H.near(level, int(theirs), max(waited, now - int(r.value["at"]))): continue
         mates.append(r)
         if len(mates) + 1 >= need: break
     if len(mates) + 1 < need:
@@ -205,7 +215,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
 
 @router.delete("/games/match/{game}")
 def unmatch(game: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    db.query(M.KV).filter(M.KV.ns == QNS, M.KV.key == u.id).delete(synchronize_session=False); db.commit()
+    db.query(M.KV).filter(M.KV.ns == QNS, M.KV.key == u.id, M.KV.value["game"].as_string() == game).delete(synchronize_session=False); db.commit()   # a search for another game started meanwhile goes on
     return {"status": "left"}
 
 

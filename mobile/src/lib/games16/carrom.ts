@@ -92,3 +92,39 @@ export function carromFrom(v: CarromServer): Carrom {
 export function replay(before: Carrom, seat: 0 | 1, l: CarromShot): Carrom {
   return shoot({ ...before, turn: seat, discs: before.discs.map(d => (d.kind === 'striker' ? { ...d, x: l.x, y: BASE[seat], in: false } : d)) }, l.angle, l.power);
 }
+
+// ---- the computer's side
+export type Plan = { x: number; angle: number; power: number };
+/** The shots worth trying, the straightest first; the last one is a plain shot that is always possible. */
+export function carromPlans(s: Carrom, tries = 8): Plan[] {
+  const me = s.turn, home = BASE[me], up = me ? 1 : -1; const st = s.discs.find(d => d.kind === 'striker')!; const on = s.discs.filter(d => !d.in && d.kind !== 'striker');
+  const clear = (ax: number, ay: number, bx: number, by: number, r: number, skip: Disc) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+    return on.every(d => { if (d === skip) return true; const k = Math.max(0, Math.min(1, ((d.x - ax) * dx + (d.y - ay) * dy) / l)); return Math.hypot(ax + dx * k - d.x, ay + dy * k - d.y) > r + d.r - 0.004; }); };
+  const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].filter(x => placeStriker(s, x) !== s); if (!spots.length) spots.push(st.x);
+  const picks: { x: number; angle: number; power: number; ease: number }[] = [];
+  const mine = on.filter(d => d.kind === OWN[me]), queen = s.queenBy == null && s.queenPending == null && mine.length > 1 ? on.filter(d => d.kind === 'queen') : [];
+  for (const c of [...mine, ...queen]) for (const [px, py] of POCKETS) {
+    const far = Math.hypot(px - c.x, py - c.y), ux = (px - c.x) / far, uy = (py - c.y) / far; const gx = c.x - ux * (c.r + STRIKER), gy = c.y - uy * (c.r + STRIKER);   // where the striker must meet the coin
+    if (!clear(c.x, c.y, px, py, c.r, c)) continue;
+    for (const x of spots) {
+      const dx = gx - x, dy = gy - home, near = Math.hypot(dx, dy), cut = (dx * ux + dy * uy) / near; if (dy * up <= 0 || cut < 0.35 || !clear(x, home, gx, gy, STRIKER, c)) continue;
+      const hit = Math.sqrt(2 * FRICTION * far + 0.1) / (1.17 * cut); const v0 = Math.sqrt(hit * hit + 2 * FRICTION * near);
+      picks.push({ x, angle: Math.atan2(dy, dx), power: Math.min(1, Math.max(0.1, (v0 - 0.4) / 2.2 + 0.05)), ease: cut / (far + near * 0.5) });
+    }
+  }
+  picks.sort((a, b) => b.ease - a.ease);
+  const near = [...mine].sort((a, b) => Math.abs(a.y - home) - Math.abs(b.y - home)).find(d => (d.y - home) * up > 0.02) ?? on.find(d => (d.y - home) * up > 0.02);
+  const x0 = spots[0]; const plain = { x: x0, angle: near ? Math.atan2(near.y - home, near.x - x0) : (up * Math.PI) / 2, power: 0.7 };
+  return [...picks.slice(0, tries).map(({ x, angle, power }) => ({ x, angle, power })), plain];
+}
+/** How well a shot ends, tried on a copy of the board. 10 or more: a coin is in. */
+export function carromWorth(s: Carrom, p: Plan): number {
+  const me = s.turn, from = placeStriker(s, p.x), shot = shoot(from, p.angle, p.power); if (shot === from) return -Infinity; const e = playOut(shot);
+  return (e.winner === me ? 1000 : 0) + (e.score[me] - s.score[me]) * 10 - (e.score[1 - me] - s.score[1 - me]) * 8 - (e.fouls[me] - s.fouls[me]) * 15 + (e.queenBy === me && s.queenBy == null ? 25 : 0) + (e.queenPending === me ? 8 : 0);
+}
+/** The computer's shot. `pause` is called between tries, so a small phone keeps drawing; false from it stops the search. */
+export async function carromBest(s: Carrom, pause: () => Promise<boolean> = async () => true): Promise<Plan | null> {
+  const plans = carromPlans(s); let best = plans[plans.length - 1], top = -Infinity;
+  for (const p of plans) { if (!(await pause())) return null; const v = carromWorth(s, p); if (v > top) { top = v; best = p; } if (v >= 10) break; }
+  return best;
+}

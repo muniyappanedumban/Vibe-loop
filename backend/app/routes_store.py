@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, require, audit
+from .price_check import note
 from .routes_money import gate, inr, create_order, order_json
 
 router = APIRouter()
@@ -77,7 +78,7 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
                   preview_url=b.previewUrl, rights_declared_at=M.now_ms() if b.rightsDeclared else None)
     db.add(p); db.flush()
     from .routes_media import sync_paid; sync_paid(db, [p.media_url])  # R114 port: a paid file opens only for its owner or through a signed link
-    audit(db, u.handle, "store.product_create", f"{p.id} rights={'declared' if b.rightsDeclared else 'n/a'}"); db.commit(); return product_json(p, owner_view=True)
+    audit(db, u.handle, "store.product_create", f"{p.id} rights={'declared' if b.rightsDeclared else 'n/a'}"); db.commit(); return {**product_json(p, owner_view=True), "priceNote": note(db, u, p)}
 
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -105,7 +106,7 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
         p.preview_url = d.pop("previewUrl")
     for k, v in d.items(): setattr(p, k, v)
     db.flush(); from .routes_media import sync_paid; sync_paid(db, [p.media_url, old])   # R114 port: the file sold now, and the one it replaced
-    audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return product_json(p, owner_view=True)
+    audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return {**product_json(p, owner_view=True), "priceNote": note(db, u, p) if "price" in d else None}
 
 def _own_file(db: Session, url: str | None, u: M.User):
     if not url: return

@@ -37,6 +37,8 @@ export function JoinClips({ navigation }: any) {
       if (!now.some((c, i) => c !== was[i])) return show(r.beats.length ? 'Your clips are already on the beat, or too short to move' : 'No clear beat in this music'); setClips(now); setCut({ now, was }); show('Clips now change on the beat');
     } catch (e: any) { show(e.message, 'err'); } finally { setListening(false); }
   };
+  // ONE LIST 579 (admin switch cutroomLooks)
+  const looksOn = useFeature('cutroomLooks'); const [between, setBetween] = useState<'none' | 'fade' | 'black' | 'slide' | 'wipe'>('none'); const [shape, setShape] = useState<'9:16' | '1:1' | '16:9'>('9:16');
   const loadSounds = () => call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err'));
   const { useVoiceRecorder } = require('../chat/VoiceNote'); const rec = useVoiceRecorder((f: { uri: string }) => setVo({ uri: f.uri }), (m: string) => show(m, 'err'));
   const [out, setOut] = useState<{ mediaUrl: string; view?: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
@@ -75,7 +77,7 @@ export function JoinClips({ navigation }: any) {
       if (vo) { const url = vo.url ?? (await uploadMedia(vo.uri, 'audio/mp4', 'voiceover.m4a')).url; setVo({ ...vo, url }); audio = { mediaUrl: url, volume: 1, keepOriginal: keepOrig }; }
       setNote('Joining on the server…');
       const mix = mixOn ? mixBody(levels, keepOrig, music?.id ?? null, audio?.mediaUrl ?? null) : null;
-      const j = await call<any>('POST', '/cutroom/jobs', { speed, ...(mix ? mix : audio ? { audio } : {}), clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
+      const j = await call<any>('POST', '/cutroom/jobs', { speed, ...(looksOn ? { transition: between, shape } : {}), ...(mix ? mix : audio ? { audio } : {}), clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
       await follow(String(j.id));
     } catch (e: any) { show(e.message, 'err'); setPhase('pick'); }
   };
@@ -103,6 +105,12 @@ export function JoinClips({ navigation }: any) {
         </Card>)}
         {clips.length < 10 ? <Btn kind="ghost" icon="plus" title={clips.length ? 'Add more clips' : 'Pick video clips'} onPress={add} disabled={phase === 'working'} /> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}>{[0.5, 1, 1.5, 2].map(v => <Chip key={v} label={`${v}×`} active={speed === v} onPress={() => setSpeed(v)} />)}</View>
+        {looksOn ? <Card style={{ marginBottom: S.md }}>
+          <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.JoinClips.between_clips", "Between clips")}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{([['none', $t("app.screens.JoinClips.cut", "Cut")], ['fade', $t("app.screens.JoinClips.fade", "Fade")], ['black', $t("app.screens.JoinClips.through_black", "Through black")], ['slide', $t("app.screens.JoinClips.slide", "Slide")], ['wipe', $t("app.screens.JoinClips.wipe", "Wipe")]] as const).map(([v, l]) => <Chip key={v} label={l} active={between === v} onPress={() => setBetween(v)} />)}</View>
+          <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.JoinClips.shape", "Shape of the video")}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{([['9:16', $t("app.screens.JoinClips.tall", "Tall 9:16")], ['1:1', $t("app.screens.JoinClips.square", "Square 1:1")], ['16:9', $t("app.screens.JoinClips.wide", "Wide 16:9")]] as const).map(([v, l]) => <Chip key={v} label={l} active={shape === v} onPress={() => setShape(v)} />)}</View>
+        </Card> : null}
         <Card style={{ marginBottom: S.md }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.voice_over_optional", "Voice-over (optional)")}</Text>
           <Text style={[T.small, { marginBottom: 6 }]}>{vo ? 'Recorded — it plays over the joined video.' : 'Record your voice to lay over the video.'}</Text>
@@ -131,6 +139,8 @@ export function JoinClips({ navigation }: any) {
         {waits && jobId ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title="Check again" onPress={() => follow(jobId)} /><Btn small kind="ghost" title="Start over" onPress={() => { setJobId(null); setWaits(''); setPhase('pick'); }} /></View></> : null}
         <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || saving || clips.length < 2} onPress={join} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.JoinClips.up_to_10_clips_and_3_minutes_in_total_cl", "Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.")}</Text>
+        <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || clips.length < 2} onPress={join} />
+        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.JoinClips.up_to_10_clips_and_3_minutes", "Up to 10 clips and 3 minutes in total. Clips are fitted into the frame; clips without sound get silence.")}</Text>
       </>}
     </Screen>{toast}</View>
   );

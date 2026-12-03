@@ -279,15 +279,18 @@ def reset_recommendations(u: M.User = Depends(current_user), db: Session = Depen
 
 # ---------------- R53: the person's own location-discovery choice ----------------
 class DiscoveryIn(BaseModel):
-    useLocation: bool
+    useLocation: bool | None = None                           # none: as it was
     state: str | None = Field(default=None, max_length=4)     # a state chosen by hand (India); none = the profile's state
+    langs: list[str] | None = Field(default=None, max_length=20)      # the languages they read; none: as it was, empty: all
 
 
 @router.get("/me/discovery")
 def get_discovery(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
+    from .text_lang import LANGS
     d = (u.settings or {}).get("discovery") or {}
     return {"available": feature(db, u, "locationDiscovery"), "useLocation": d.get("useLocation") is True, "state": d.get("state"),
+            "languagesAvailable": feature(db, u, "feedLanguages"), "langs": d.get("langs") or [], "languages": [{"code": k, "name": v} for k, v in LANGS.items()],
             "note": "Only your state is used, never an exact place, and only while this is on. Nobody sees where you are."}
 
 
@@ -295,12 +298,18 @@ def get_discovery(u: M.User = Depends(current_user), db: Session = Depends(get_d
 def put_discovery(b: DiscoveryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if b.useLocation and not feature(db, u, "locationDiscovery"): raise HTTPException(403, "Location discovery isn't available right now")
+    if b.langs and not feature(db, u, "feedLanguages"): raise HTTPException(403, "Choosing languages isn't available right now")
+    from .text_lang import LANGS
+    if b.langs and set(b.langs) - set(LANGS): raise HTTPException(422, "Pick from the languages shown")
     st = None
     if b.state:
         from .india_types import _state
         try: st = _state(b.state)
         except ValueError: raise HTTPException(422, "Pick an Indian state or union territory")  # noqa: B904
     from .private_account import fresh_settings; fresh_settings(db, u)
-    s = dict(u.settings or {}); s["discovery"] = {"useLocation": b.useLocation, **({"state": st} if st else {})}; u.settings = s
-    audit(db, u.handle, "discovery.location", "on" if b.useLocation else "off"); db.commit()
+    s = dict(u.settings or {}); was = dict(s.get("discovery") or {})
+    new = {"useLocation": b.useLocation, **({"state": st} if st else {})} if b.useLocation is not None else {k: was[k] for k in ("useLocation", "state") if k in was}
+    langs = was.get("langs") if b.langs is None else sorted(set(b.langs)); s["discovery"] = {**new, **({"langs": langs} if langs else {})}; u.settings = s
+    if b.useLocation is not None: audit(db, u.handle, "discovery.location", "on" if b.useLocation else "off")
+    db.commit()
     return get_discovery(u, db)

@@ -14,7 +14,7 @@ type Hist = { version: number; by: string; at: number; note: string };
 type Hit = { type: string; id: string; title: string; sub: string; match: string };
 type Test = { normalized: string; expandedWith: string[]; results: Hit[]; related: Hit[]; restricted?: boolean };
 const WEIGHT_HELP: Record<string, string> = { recency: 'Fresh posts', relationship: 'People you know', interaction: 'Authors you engage with', engagement: 'Good conversations',
-  completion: 'Watched to the end', category: 'Matches chosen interests', search: 'Matches recent searches', skip: 'Penalty: authors you keep skipping' };
+  completion: 'Watched to the end', category: 'Matches chosen interests', search: 'Matches recent searches', skip: 'Penalty: authors you keep skipping', language: 'In a language they said they read (feedLanguages)', location: 'From their state (locationDiscovery)' };
 const NUM_HELP: Record<string, string> = { activityDays: 'Activity window (days of history used)', seenDays: 'Treat as already seen for (days)', seenPenalty: 'How much seen posts sink (0–1)',
   coldStartViews: 'New-user threshold (views)', discoveryShare: 'Page share for people you don’t follow (0–0.8)', halfLifeHours: 'Freshness half-life (hours)',
   maxPerAuthorPerPage: 'Max posts per author per page', maxSameCategoryRun: 'Max same-topic run', pageSize: 'Page size', windowDays: 'Candidate window (days)' };

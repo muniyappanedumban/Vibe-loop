@@ -103,6 +103,8 @@ function PostDetailScreen({ navigation, route }: any) {
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
   usePulled(() => load());
   useEffect(load, [load]);
+  const about: string | undefined = route?.params?.comment;   // a notification about a comment: the comments open on top of the post
+  useEffect(() => { if (about && id) navigation.navigate('Comments', { id, comment: about }); }, [route?.params]);
   // Back from Edit (or anywhere else): the post as it is now, without the loading card. The first focus is the load above.
   const came = useRef(false); useEffect(() => { came.current = false; }, [id]);
   useEffect(() => { if (!focused) return; if (!came.current) { came.current = true; return; } let live = true; call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(x => { if (live) setP(x); }).catch(() => {}); return () => { live = false; }; }, [focused, id]);

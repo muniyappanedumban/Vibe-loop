@@ -2,8 +2,9 @@
 "remind"); at the time the host starts it from the same row. Uses the existing live_events row (status "scheduled",
 room None — the model already allows it), no new table. Admin switch features.scheduledLive (default OFF); the screens.Live
 switch of routes_live still applies. Same rules as going live now: adults only, not restricted, Glow only."""
+import logging
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -75,8 +76,38 @@ def _mine(db: Session, lid: str, u: M.User, lock: bool = False) -> M.LiveEvent:
     if not v or v.status != "scheduled" or v.author_id != u.id: raise HTTPException(404, "Live not found")
     return v
 
+TELL_AT_ONCE = 200
+
+def tell_some(db: Session, lid: str) -> int:
+    """A notice (and a push, by their own settings) for the next people who asked to be reminded. A reminder is used up with its notice, in one
+    transaction: nobody hears it twice, and whatever is left after a crash is told by tell_due."""
+    v = db.get(M.LiveEvent, lid, populate_existing=True)
+    if not v or v.status != "live": db.rollback(); return 0
+    rows = db.scalars(select(M.Edge).where(M.Edge.kind == "remind", M.Edge.target == lid).order_by(M.Edge.user_id).limit(TELL_AT_ONCE).with_for_update(skip_locked=True)).all()
+    host = db.get(M.User, v.author_id); ids = [e.user_id for e in rows]
+    from .leaving import Blocked; hide = Blocked(db, v.author_id).load(ids)
+    for e in rows:
+        if e.user_id not in hide and e.user_id != v.author_id:
+            db.add(M.Notice(user_id=e.user_id, kind="live", title=f"{host.name} is live now", body=v.title[:200], route="LiveRoom", params={"id": v.id}))
+        db.delete(e)
+    db.commit(); return len(rows)
+
+def _tell(lid: str) -> None:
+    from .db import SessionLocal
+    with SessionLocal() as db:
+        while tell_some(db, lid): pass
+
+def tell_due(db: Session) -> None:
+    """Every half minute (routes_schedule): lives that began, with people not told yet."""
+    asked = select(M.Edge.user_id).where(M.Edge.kind == "remind", M.Edge.target == M.LiveEvent.id).exists()
+    for lid in db.scalars(select(M.LiveEvent.id).where(M.LiveEvent.status == "live", M.LiveEvent.started_at > now_ms() - 1800_000, asked).limit(50)).all():
+        try:
+            for _ in range(50):
+                if not tell_some(db, lid): break
+        except Exception: db.rollback(); logging.getLogger(__name__).exception("reminders of live %s", lid)      # the other lives go on
+
 @router.post("/live/scheduled/{lid}/start")
-def start_scheduled(lid: str, mode: Literal["video", "audio"] = "video", u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+def start_scheduled(lid: str, later: BackgroundTasks, mode: Literal["video", "audio"] = "video", u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     _on(db, u); v = _mine(db, lid, u, lock=True)
     if v.at < now_ms() - GRACE_MS: raise HTTPException(409, "This live's time has passed: announce it again")
     if now_ms() < v.at - START_EARLY_MS: raise HTTPException(409, "You can start up to 15 minutes before the time you announced")
@@ -84,14 +115,8 @@ def start_scheduled(lid: str, mode: Literal["video", "audio"] = "video", u: M.Us
     assert_not_restricted(u); cfg = L._server(db)
     L.one_live(db, u)
     v.status = "live"; v.started_at = now_ms(); v.room = f"{L.AUDIO_PREFIX if mode == 'audio' else 'live_'}{v.id}"
-    # SL1: everyone who asked to be reminded gets a notice (and a push, by their own notification settings) — not blocked people
-    from .routes_feed import blocked_ids
-    _rem = list(db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "remind", M.Edge.target == v.id)))
-    hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).load(_rem)
-    for uid in _rem:
-        if uid in hide or uid == u.id: continue
-        db.add(M.Notice(user_id=uid, kind="live", title=f"{u.name} is live now", body=v.title[:200], route="LiveRoom", params={"id": v.id}))
     audit(db, u.handle, "live.start", v.id); db.commit()
+    later.add_task(_tell, v.id)      # SL1: everyone who asked to be reminded; after the answer, so the host never waits for a long list
     return {**L._live_json(v), "url": cfg["url"], "token": L.room_token(cfg, v.room, u.id, u.name, publish=True)}
 
 @router.delete("/live/scheduled/{lid}")

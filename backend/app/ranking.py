@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 from . import models as M
 
 from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("feedLanguages", False)   # R71: the languages a person reads, chosen by them (OFF)
 _BASE["features"].setdefault("locationDiscovery", False)   # R53: admin switch for location as a ranking signal (OFF)
 DEFAULTS = {
     "version": 1,
     "weights": {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4,
-                "search": 0.3, "skip": 0.6, "location": 0.0},   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
+                "search": 0.3, "skip": 0.6, "language": 0.6, "location": 0.0},   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
     "halfLifeHours": 18, "windowDays": 14, "candidateLimit": 600,
     "maxPerAuthorPerPage": 2, "maxSameCategoryRun": 3,
     "safetyReportThreshold": 3, "trendingWindowHours": 48, "pageSize": 20,
@@ -150,7 +151,8 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     # R53 location discovery: coarse (a state, never a point), only with the admin switch AND the person's own yes; a place they
     # chose by hand wins over their profile's state. Nothing about anybody's exact place is read.
     state = (disc.get("state") or u.state or "").upper()[:4] if _f(db, u, "locationDiscovery") and disc.get("useLocation") is True else ""
-    return {"state": state, "authorStates": {}, "follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
+    langs = {x for x in disc.get("langs") or [] if isinstance(x, str)} if _f(db, u, "feedLanguages") else set()
+    return {"langs": langs, "state": state, "authorStates": {}, "follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
             "seen": seen, "skips": {a: n for a, n in skips.items() if n >= 2}, "searchTerms": terms, "views": n_views,
             "coldStart": n_views < int(cfg["coldStartViews"]),
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
@@ -180,7 +182,11 @@ def features(p: M.Post, ctx: dict, eng: dict, comp: dict, now: int, cfg: dict) -
     if ctx.get("state"):
         from .india_states import codes
         loc = 1.0 if (ctx.get("authorStates") or {}).get(p.author_id, "").upper() in codes(ctx["state"]) else 0.0
-    return {"location": loc, "recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
+    lang = 0.0
+    if ctx.get("langs"):
+        from .text_lang import language
+        lang = 1.0 if (language(p.text) or next(iter(ctx["langs"]))) in ctx["langs"] else 0.0      # a post without words is for everybody
+    return {"language": lang, "location": loc, "recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
             "engagement": eng_score, "completion": comp.get(p.id, 0.0), "category": cat, "search": search, "skip": skip,
             "seen": p.id in ctx.get("seen", set())}
 

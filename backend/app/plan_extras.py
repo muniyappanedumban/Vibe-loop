@@ -36,13 +36,18 @@ def meta(db: Session, plan_id: str) -> dict:
 def seats_of(db: Session, sub_id: str) -> list[str]:
     r = db.get(M.KV, ("plans", f"seats:{sub_id}")); return list((r.value if r else None) or [])
 
+def seat_rows(uid: str):
+    """Asked on nearly every paid feature: the index ix_kv_plans_seats answers, never a read of all plans."""
+    from sqlalchemy import bindparam, literal_column
+    from sqlalchemy.dialects.postgresql import JSONB
+    return select(M.KV.key).where(M.KV.ns == literal_column("'plans'"), literal_column(M.KV_SEATS, JSONB).contains(bindparam("seat", [uid], JSONB, unique=True)))
+
 def seat_sub(db: Session, uid: str) -> M.Subscription | None:
     """A subscription this person holds a seat on, if it is entitled now."""
     from .routes_subs import entitled
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "plans", M.KV.key.like("seats:%"))):
-        if uid in (r.value or []):
-            s = db.get(M.Subscription, r.key.split(":", 1)[1])
-            if s and entitled(s): return s
+    for k in db.scalars(seat_rows(uid)):
+        s = db.get(M.Subscription, k.split(":", 1)[1])
+        if s and entitled(s): return s
     return None
 
 

@@ -168,7 +168,7 @@ def test_retired_games_stay_listed_but_closed(client, riya, monkeypatch):
 
 def test_badminton_doubles_is_four_people_behind_badmintons_own_switch(client, riya, monkeypatch):
     from tests.conftest import login
-    assert "game_badminton4" not in BASE["features"] and G.seats("badminton4") == G.min_players("badminton4") == 4
+    assert all(f"game_{g}" not in BASE["features"] and G.seats(g) == G.min_players(g) == 4 and G.play(g) == "realtime" for g in ("badminton4", "volleyball4"))
     _on(monkeypatch); _adults(monkeypatch); find = lambda h: client.post("/games/match", headers=h, json={"game": "badminton4"})
     assert find(riya).status_code == 403                                                      # badminton is off
     _on(monkeypatch, "badminton")
@@ -186,3 +186,10 @@ def test_leaving_before_everybody_has_come_does_not_end_it_for_the_others(client
         g = M.GameSession(conv_id="match:t4", game="badminton4", players=["usr_x", "usr_riya"], state={"log": []}, turn="usr_x", created_by="usr_x", expires_at=M.now_ms() + 60_000); db.add(g); db.commit(); gid = g.id
     r = client.post(f"/games/{gid}/leave", headers=riya).json(); assert r["status"] == "open" and r["players"] == ["usr_x"]
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == gid).delete(); db.commit()
+
+
+def test_stopping_one_search_leaves_a_newer_one_for_another_game(client, riya, monkeypatch):
+    _on(monkeypatch, "volleyball"); _adults(monkeypatch)
+    for g in ("volleyball", "volleyball4"): assert client.post("/games/match", headers=riya, json={"game": g}).json()["status"] == "waiting"
+    client.delete("/games/match/volleyball", headers=riya); assert client.get("/games/match/volleyball4", headers=riya).json()["status"] == "waiting"
+    client.delete("/games/match/volleyball4", headers=riya); assert client.get("/games/match/volleyball4", headers=riya).json()["status"] == "none"

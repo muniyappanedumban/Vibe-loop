@@ -172,7 +172,7 @@ def grant(b: Grant, a: M.User = Depends(perm("finance.write")), db: Session = De
 
 @router.get("/me/r78/rewards")
 def my_rewards(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == "r78grant", M.KV.key.like(f"{u.id}:%"))).all()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "r78grant", M.KV.key.startswith(f"{u.id}:", autoescape=True))).all()
     return {"enabled": on(db, u, "gameRewards"), "items": [r.value for r in rows if r.value.get("uid") == u.id],
             "note": "Rewards are never guaranteed. Only verified winners who meet the published rules can receive one."}
 

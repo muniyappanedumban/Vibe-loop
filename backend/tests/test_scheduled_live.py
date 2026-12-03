@@ -84,6 +84,18 @@ def test_reminders_become_notices_at_start(client, admin, riya, sl):
     assert "usr_sl_ra" in got and "usr_sl_rb" not in got
 
 
+def test_people_left_over_after_a_crash_are_told_once(client, admin, riya, sl, monkeypatch):
+    from app import routes_live_schedule as LS
+    on(client, admin); monkeypatch.setattr(LS, "TELL_AT_ONCE", 2); monkeypatch.setattr(LS, "_tell", lambda lid: None)      # the task never ran
+    v = client.post("/live/scheduled", headers=riya, json={"title": "Long list", "at": soon(10)}).json()
+    for i in range(5): client.post(f"/live/scheduled/{v['id']}/remind", headers=person(f"usr_sl_l{i}"))
+    told = lambda db: sorted(n.user_id for n in db.query(M.Notice).filter(M.Notice.kind == "live") if (n.params or {}).get("id") == v["id"])   # noqa: E731
+    assert client.post(f"/live/scheduled/{v['id']}/start", headers=riya).status_code == 200
+    with SessionLocal() as db:
+        assert told(db) == []; LS.tell_due(db); LS.tell_due(db)
+        assert told(db) == [f"usr_sl_l{i}" for i in range(5)]
+
+
 def test_missed_schedules_expire(client, admin, riya, sl, monkeypatch):
     """SL2: a schedule whose time passed long ago doesn't count against the cap and can't be started."""
     on(client, admin); monkeypatch.setitem(BASE["limits"], "liveScheduledMax", 1); __import__("app.config", fromlist=["x"]); monkeypatch.setattr(__import__("app.config", fromlist=["x"]), "CONFIG_CACHE_TTL_SEC", 0)   # R96: the cap is the admin key now; config cache off so the new value is read

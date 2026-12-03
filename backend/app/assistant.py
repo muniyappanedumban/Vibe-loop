@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .kvutil import kv_by, kv_ms_col
 from .security import audit, current_user
 from .perms import perm
 
@@ -97,8 +98,8 @@ def _save(db: Session, r: M.KV, v: dict): r.value = v; db.flush()
 def purge(db: Session) -> int:
     """Retention: conversations older than retentionDays are deleted (called on new conversations)."""
     cut = M.now_ms() - settings(db)["retentionDays"] * DAY; n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")):
-        if (r.value or {}).get("at", 0) < cut: db.delete(r); n += 1
+    ns, at = kv_ms_col("assistantConv", "at")
+    for r in db.scalars(select(M.KV).where(ns, at < cut).limit(1000)): db.delete(r); n += 1
     return n
 
 
@@ -196,7 +197,7 @@ def feedback(cid: str, b: FeedbackIn, req: Request, u: M.User = Depends(current_
 @router.get("/assistant/conversations")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     cut = M.now_ms() - settings(db)["retentionDays"] * DAY
-    rows = [(r.key, r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")) if (r.value or {}).get("user") == u.id and r.value["at"] >= cut]
+    rows = [(r.key, r.value) for r in db.scalars(select(M.KV).where(*kv_by("assistantConv", "user", u.id))) if r.value["at"] >= cut]
     return [{"id": k, "at": v["at"], "module": v["module"], "lang": v["lang"], "messages": v["messages"], "ticket": v.get("ticket")} for k, v in sorted(rows, key=lambda x: -x[1]["at"])]
 
 @router.delete("/assistant/conversations/{cid}")
@@ -206,8 +207,7 @@ def delete_one(cid: str, u: M.User = Depends(current_user), db: Session = Depend
 @router.delete("/assistant/conversations")
 def delete_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")):
-        if (r.value or {}).get("user") == u.id: db.delete(r); n += 1
+    for r in db.scalars(select(M.KV).where(*kv_by("assistantConv", "user", u.id))): db.delete(r); n += 1
     db.commit(); return {"deleted": n}
 
 

@@ -6,11 +6,12 @@ points — into one MP4 on the server, so a multi-clip Flick is a real file and 
 
 The result is a new private upload of yours (not public until you post it as a Drop, which marks it public like any
 upload). Uses the render worker's FFmpeg helpers (render.py: path_of/release/run/atempo/_new_media) without changing it.
-Every clip is scaled/padded to 720×1280 at 30 fps and re-encoded H.264/AAC (+faststart); clips without sound get
+Every clip is scaled/padded to 720×1280 (or the chosen shape) at 30 fps and re-encoded H.264/AAC (+faststart); clips without sound get
 silence so the concat never fails. Jobs live in KV ns "cutroom" (no table); one background thread per job, at most
 CONCURRENCY at a time. Admin switch: features.videoRender (same as the render worker). Without ffmpeg → "skipped".
 """
 import os, subprocess, tempfile, threading
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -47,7 +48,13 @@ class JobIn(BaseModel):
     # the voice; the final mix is loudness-normalised (EBU R128, -14 LUFS, -1.5 dBTP). keepOriginal keeps the clips' sound.
     music: MusicIn | None = None; voiceOver: VoiceIn | None = None; keepOriginal: bool = True; duck: bool = True
     originalVolume: float = Field(default=1.0, ge=0, le=1.5)      # RA2: the clips' own sound, beside the music and the voice
+    # ONE LIST 579 (admin switch features.cutroomLooks, OFF): what happens between two clips, and the shape of the video.
+    transition: Literal["none", "fade", "black", "slide", "wipe"] = "none"; shape: Literal["9:16", "1:1", "16:9"] = "9:16"
 
+
+XFADE = {"fade": "fade", "black": "fadeblack", "slide": "slideleft", "wipe": "wiperight"}
+SHAPES = {"9:16": (720, 1280), "1:1": (720, 720), "16:9": (1280, 720)}
+XFADE_SEC = 0.5
 
 def _own_audio(db: Session, u: M.User, url: str) -> M.MediaFile:
     af = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
@@ -79,6 +86,7 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
     from .ai_stop import refuse
     refuse(db)
+    if (b.transition != "none" or b.shape != "9:16") and not feature(db, u, "cutroomLooks"): raise HTTPException(403, "Transitions and video shapes are switched off")
     total = 0.0
     for c in b.clips:
         mf = db.get(M.MediaFile, c.mediaUrl.split("/")[-1].split(".")[0])
@@ -103,7 +111,7 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
                "voice": {"url": b.voiceOver.mediaUrl, "volume": b.voiceOver.volume} if b.voiceOver else None,
                "keepOriginal": b.keepOriginal, "duck": b.duck, "originalVolume": b.originalVolume}
     jid = M.nid("cut")
-    db.add(M.KV(ns=NS, key=jid, value={"owner": u.id, "status": "queued", "clips": [c.model_dump() for c in b.clips], "speed": b.speed, "audio": b.audio.model_dump() if b.audio else None, "mix": mix, "at": M.now_ms()}))
+    db.add(M.KV(ns=NS, key=jid, value={"owner": u.id, "status": "queued", "clips": [c.model_dump() for c in b.clips], "speed": b.speed, "audio": b.audio.model_dump() if b.audio else None, "mix": mix, "transition": b.transition, "shape": b.shape, "at": M.now_ms()}))
     db.commit()
     threading.Thread(target=_run, args=(jid,), daemon=True).start()
     return {"id": jid, "status": "queued"}
@@ -167,8 +175,12 @@ def mix_graph(base: str, k: int, music: tuple[float, float] | None, voice: float
 
 
 def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, speed: float, audio: tuple[str, float, bool] | None = None,
-              mix: dict | None = None) -> list[str]:
-    """inputs: (path, start, end, has_audio). One filter graph: trim each clip, normalise video + audio, concat, speed."""
+              mix: dict | None = None, transition: str = "none", shape: str = "9:16") -> list[str]:
+    """inputs: (path, start, end, has_audio). One filter graph: trim each clip, normalise video + audio, concat or cross over, speed.
+    A transition needs every end; picture and sound of a clip are made exactly that long, or the next one would start at the wrong moment."""
+    w, h = SHAPES[shape]; lens = [e - s if e else None for _, s, e, _ in inputs]
+    if transition != "none" and any(not n or n <= 0 for n in lens): raise ValueError("A clip's length isn't known")
+    over = min([XFADE_SEC, *(n / 3 for n in lens)]) if transition != "none" else 0.0      # a very short clip isn't all transition
     from .render import FFMPEG, atempo
     cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error"]
     for p, _, _, _ in inputs: cmd += ["-i", p]
@@ -179,14 +191,20 @@ def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, spe
     parts, labels = [], []
     for i, (_, s, e, aud) in enumerate(inputs):
         trim = f"trim=start={s}" + (f":end={e}" if e else "")
-        parts.append(f"[{i}:v]{trim},setpts=PTS-STARTPTS,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[v{i}]")
-        if aud: parts.append(f"[{i}:a]a{trim},asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo[a{i}]")
+        same = f",tpad=stop=-1:stop_mode=clone,trim=duration={lens[i]},format=yuv420p,settb=AVTB" if over else ""
+        parts.append(f"[{i}:v]{trim},setpts=PTS-STARTPTS,scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30{same}[v{i}]")
+        if aud: parts.append(f"[{i}:a]a{trim},asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo{f',apad,atrim=duration={lens[i]}' if over else ''}[a{i}]")
         else:
             d = (e - s) if e else 600
             parts.append(f"anullsrc=r=44100:cl=stereo,atrim=duration={d}[a{i}]")
         labels.append(f"[v{i}][a{i}]")
     vout, aout = "[vc]", "[ac]"
-    parts.append(f"{''.join(labels)}concat=n={len(inputs)}:v=1:a=1{vout}{aout}")
+    if not over: parts.append(f"{''.join(labels)}concat=n={len(inputs)}:v=1:a=1{vout}{aout}")
+    else:
+        v, a, at, last = "[v0]", "[a0]", 0.0, len(inputs) - 1
+        for i in range(1, len(inputs)):
+            at += lens[i - 1] - over; nv, na = (vout, aout) if i == last else (f"[x{i}]", f"[y{i}]")
+            parts.append(f"{v}[v{i}]xfade=transition={XFADE[transition]}:duration={over:.3f}:offset={at:.3f}{nv}"); parts.append(f"{a}[a{i}]acrossfade=d={over:.3f}{na}"); v, a = nv, na
     if speed != 1.0:
         parts.append(f"{vout}setpts=PTS/{speed}[vs]"); parts.append(f"{aout}{atempo(speed)}[as]"); vout, aout = "[vs]", "[as]"
     if audio:  # music / voice-over: volume-adjusted, mixed with (or replacing) the clips' sound, cut to the video length
@@ -205,6 +223,7 @@ def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, spe
 
 def _run(jid: str):
     from . import render
+    from .routes_uploads import probe_duration
     with _slots:
         db = SessionLocal()
         try:
@@ -221,7 +240,10 @@ def _run(jid: str):
             for c in v["clips"]:
                 p = render.path_of(c["mediaUrl"])
                 if not p: raise RuntimeError("A clip's file is missing")
-                paths.append(p); ins.append((p, float(c.get("start") or 0), c.get("end"), render.has_audio(p)))
+                paths.append(p); s, e, real = float(c.get("start") or 0), c.get("end"), probe_duration(p)
+                if real: e = min(float(e), real) if e else real      # past the file's end there is only a gap
+                if e and e <= s: raise RuntimeError("A clip starts after its video has ended")
+                ins.append((p, s, e, render.has_audio(p)))
             fd, tmp = tempfile.mkstemp(suffix=".mp4"); os.close(fd)
             au = None
             if v.get("audio"):
@@ -241,7 +263,7 @@ def _run(jid: str):
                 whole = sum(lens) / speed if all(x > 0 for x in lens) else None
                 heard = min(whole, song - mx["music"]["startSec"]) if whole and song else None
                 mx["fade"] = fades(mx["music"]["fadeSec"], heard if heard and heard > 0 else None)
-            render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0), au, mx))
+            render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0), au, mx, v.get("transition") or "none", v.get("shape") or "9:16"))
             if mx and mx.get("music") and mx["music"].get("soundId"):
                 db = SessionLocal()
                 try:

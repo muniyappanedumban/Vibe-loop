@@ -6,17 +6,23 @@ import { call, useSession } from './api';
 import { t as $t } from './config';
 import { useMatch } from './useMatch';
 import { onEvent } from './realtime';
+import { sendOldest } from './inOrder';
 
 export type Live = { n: number; v: number[] };
 /** Where the talk between the phones stands: kept on this phone so that a restart goes on from there. */
-export type Talk = { n: number; held: Live | null };
-export function useGameLink(id: string | undefined, on: boolean, from: MutableRefObject<Talk>, got: (m: Live) => void, at: (p: number[]) => void, others = 1, refused?: (m: Live) => void) {
+export type Talk = { n: number; held: Live | null; /** Not yet accepted by the referee of a competition, oldest first. */ wait?: Live[] };
+export function useGameLink(id: string | undefined, on: boolean, from: MutableRefObject<Talk>, got: (m: Live) => void, at: (p: number[]) => void, others = 1, refused?: (m: Live, later: Live[]) => void, /** Given: every event goes to the server in order; called when one was accepted. */ accepted?: () => void) {
   const seq = useRef(0), heard = useRef<Record<string, number>>({}); const [here, setHere] = useState(true);
-  const cb = useRef({ got, at, refused }); cb.current = { got, at, refused };
+  const cb = useRef({ got, at, refused, accepted }); cb.current = { got, at, refused, accepted }; const match = useRef(id); match.current = id;
   const post = useCallback((m: object) => { if (id) call('POST', `/games/${encodeURIComponent(id)}/tick`, { seq: ++seq.current, m }).catch(e => {
-    if (e?.status === 422 && from.current.held && (m as Live).n === from.current.n) cb.current.refused?.(from.current.held);   // a competition's referee: that can't have happened
+    if (e?.status === 422 && from.current.held && (m as Live).n === from.current.n) cb.current.refused?.(from.current.held, []);   // a competition's referee: that can't have happened
     if (e?.status === 409 && from.current.held && (m as Live).n === from.current.n) from.current = { n: from.current.n - 1, held: null };   // the other phone was first: its event comes again
   }); }, [id]);
+  const busy = useRef(false); const pump = useCallback(async () => {
+    if (!id || busy.current) return; busy.current = true;
+    try { while (match.current === id && await sendOldest(from, m => call('POST', `/games/${encodeURIComponent(id)}/tick`, { seq: ++seq.current, m }), (m, later) => cb.current.refused?.(m, later))) if (match.current === id) cb.current.accepted?.(); }
+    finally { busy.current = false; }
+  }, [id]);
   useEffect(() => {
     if (!id || !on) return; const began = Date.now(); heard.current = {}; seq.current = 0;
     const off = onEvent('game.tick', (ev: any) => {
@@ -24,11 +30,11 @@ export function useGameLink(id: string | undefined, on: boolean, from: MutableRe
       if (Array.isArray(m.p)) cb.current.at(m.p);
       if (Array.isArray(m.v) && m.n > from.current.n) { from.current = { n: m.n, held: null }; cb.current.got(m); }
     });
-    const t = setInterval(() => { if (from.current.held) post(from.current.held); const now = Date.now(); setHere(now - began < 10_000 || Object.values(heard.current).filter(x => now - x < 10_000).length >= others); }, 1000);
+    const t = setInterval(() => { if (from.current.wait?.length) pump(); else if (from.current.held) post(from.current.held); const now = Date.now(); setHere(now - began < 10_000 || Object.values(heard.current).filter(x => now - x < 10_000).length >= others); }, 1000);
     return () => { off(); clearInterval(t); };
-  }, [id, on, post, others]);
+  }, [id, on, post, pump, others]);
   /** Something happened on my side. */
-  const send = (v: number[]) => { const n = from.current.n + 1, held = { n, v }; from.current = { n, held }; post(held); };
+  const send = (v: number[]) => { const n = from.current.n + 1, held = { n, v }; if (accepted) { from.current = { n, held, wait: [...(from.current.wait ?? []), held] }; pump(); } else { from.current = { n, held }; post(held); } };
   /** Where I stand: not repeated when lost. */
   const stand = (p: number[]) => post({ p });
   /** Counts only once the server has said yes. */
@@ -46,9 +52,10 @@ export function useLiveGame<G extends { winner: number | null }>(id: string | un
   const server = judged && !!rules.server, run = playing && !server;
   const set = (n: G) => { cur.current = n; show(n); };
   const keep = () => { AsyncStorage.setItem(key, JSON.stringify({ talk: talk.current, g: cur.current })).catch(() => {}); };
-  const link = useGameLink(id, on && run, talk, m => { const was = cur.current.winner; set(rules.apply(cur.current, m.v)); keep(); if (was == null && cur.current.winner === 0) won(); }, p => { cur.current = rules.at(cur.current, p); }, seats - 1, m => {   // the refused event never reached anybody: in its place I give up the rally
+  const link = useGameLink(id, on && run, talk, m => { const was = cur.current.winner; set(rules.apply(cur.current, m.v)); keep(); if (was == null && cur.current.winner === 0) won(); }, p => { cur.current = rules.at(cur.current, p); }, seats - 1, (m, later) => {   // the refused event never reached anybody: in its place I give up the rally
+    const gave = later.find(x => x.v.length < m.v.length); if (gave && gaveUp.current !== m.n) { gaveUp.current = m.n; talk.current = { n: m.n - 1, held: null }; link.send(gave.v); keep(); return; }   // I had lost it by then anyway
     if (!rules.lose || gaveUp.current === m.n) { talk.current = { ...talk.current, held: null }; setStuck(true); return; } gaveUp.current = m.n; talk.current = { n: m.n - 1, held: null }; const was = cur.current, n = rules.lose(was); set(n); const ev = rules.event(was, n); if (ev) { link.send(ev); keep(); }
-  });
+  }, judged ? keep : undefined);
   useEffect(() => {   // a match left half way goes on where this phone was
     if (!open) return; let live = true; setReady(false); gaveUp.current = 0; setStuck(false); talk.current = { n: 0, held: null };
     AsyncStorage.getItem(key).then(r => (r ? JSON.parse(r) : null)).catch(() => null).then(old => { if (!live) return; if (old?.g && old.talk) talk.current = old.talk; set(old?.g ?? rules.start(first === me, g!.players.indexOf(me ?? ''))); setReady(true); });

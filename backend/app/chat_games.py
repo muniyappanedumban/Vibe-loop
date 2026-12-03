@@ -21,7 +21,7 @@ from .config_resolver import BASE
 from .security import current_user
 
 router = APIRouter()
-BASE["features"].setdefault("chatGames", False); BASE["features"].setdefault("gameSounds", False)
+BASE["features"].setdefault("chatGames", False); BASE["features"].setdefault("gameSounds", False); BASE["features"].setdefault("gameComputer", False)
 # R51: the 30-game registry. ONE list: app/data/games30.json is a copy of the app's mobile/src/lib/games30.json (a test keeps them equal).
 import logging, json as _json, os as _os, hashlib as _hl
 REGISTRY: list[dict] = _json.load(open(_os.path.join(_os.path.dirname(__file__), "data", "games30.json"), encoding="utf-8"))
@@ -47,7 +47,7 @@ def _shape(g: dict) -> dict:
     return out
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
-SAME_SWITCH = {"badminton4": "badminton"}                                     # four phones, two against two: the same game and the same admin switch
+SAME_SWITCH = {"badminton4": "badminton", "volleyball4": "volleyball"}         # four phones, two against two: the same game and the same admin switch
 for _k, _of in SAME_SWITCH.items():
     if _of in REG: REG[_k] = {**REG[_of], "id": _k, "min": 4, "max": 4}
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
@@ -76,8 +76,8 @@ def judged(game: str) -> bool: return game in RULES
 
 # Played live between two phones; in a competition every shot and point passes a referee first, or the server plays the match itself (game_play.tick).
 try:
-    from .game_rules import badminton_ref as _BR, football_ref as _FR
-    REFEREES = {"badminton": _BR, "footballmatch": _FR}
+    from .game_rules import badminton_ref as _BR, football_ref as _FR, volleyball_ref as _VR
+    REFEREES = {"badminton": _BR, "footballmatch": _FR, "volleyball": _VR}
 except ImportError: REFEREES = {}
 
 
@@ -164,6 +164,7 @@ def cpu_reply(gid: str) -> None:
         if nxt in g.players: g.turn = nxt
         if result:
             g.status = "done"; g.state = {**g.state, "result": {**result, "sig": _GR.sign_result(g.id, g.version, result)}}
+            from . import game_history; game_history.note(db, g)
         db.commit(); _tell(db, g)
 
 
@@ -366,6 +367,8 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + (TTL_MS if g.conv_id.startswith("comp:") else 3600_000))      # a competition: silence loses, so the other one has a day
+    if g.status == "done":
+        from . import game_history; game_history.note(db, g)
     if g.status == "done" and g.conv_id.startswith("comp:"):
         from . import competitions; competitions.on_result(db, g)          # R78: the signed result moves the bracket on, same transaction
     db.commit(); _tell(db, g)

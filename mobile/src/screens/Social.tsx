@@ -25,12 +25,12 @@ import { lensOf } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
 import { WhatNext } from '../components/WhatNext';
 import { LoopsFirst, useHomeLook } from '../components/HomeLayoutCard';
-import { useLiveSync } from '../lib/sync';
+import { refresh, useLiveSync } from '../lib/sync';
 import { Wallpaper } from '../chat/Wallpaper';
 import { useHomeWallpaper } from '../theme/homeWallpaper';
 import { SparkExtras } from '../chat/screens/Parity';
 import { OfflinePill } from '../components/OfflinePill';
-import { withParams } from '../components/RouteGuard';
+import { MissingParam, withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../lib/holds';
@@ -39,7 +39,7 @@ import { Ev } from '../lib/motionEvent';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { usePlain } from '../lib/comfort';
-import { Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
+import { ActivityIndicator, Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
 import { untouched } from '../lib/travel';
@@ -53,6 +53,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, PRISM, R, S, T, VIVID, INK_ON_LIGHT } from '../theme/tokens';
 import { sendReport, reportWords, ReportState } from '../lib/report';
+import { LoadState } from '../components/UI';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow, ctl } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
@@ -600,10 +601,19 @@ export function Motion({ navigation }: any) {
   );
 }
 
-export const Sparks = withParams(SparksScreen, [], 'Blink', () => useSocial.getState().sparks.length > 0);
-function SparksScreen({ navigation, route }: any) {
+export const Sparks = withParams((p: any) => <BlinkAt key={p.route?.params?.id ?? ''} {...p} />, [], 'Blink', (p: any) => !!p.route?.params?.id || useSocial.getState().sparks.length > 0);
+/** Opened from a notification with a Blink's id: that one, also when the phone's list is older than it. */
+function BlinkAt(p: any) {
+  const id: string | undefined = p.route?.params?.id; const find = () => useSocial.getState().sparks.findIndex(x => x.id === id);
+  const [start, setStart] = useState<number | null>(() => { const n = find(); return !id ? Number(p.route?.params?.start ?? 0) : n >= 0 ? n : null; }); const [gone, setGone] = useState(false);
+  useEffect(() => { if (start !== null) return; let live = true; refresh().catch(() => {}).finally(() => { if (!live) return; const n = find(); n >= 0 ? setStart(n) : setGone(true); }); return () => { live = false; }; }, []);
+  if (gone && !online()) return <Screen><Header title="Blink" /><LoadState offline loading={false} err={null} onRetry={() => {}} empty={null} /></Screen>;
+  if (gone) return <MissingParam navigation={p.navigation} what="Blink" />;
+  return start === null ? <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}><ActivityIndicator color="#fff" /></View> : <SparksScreen {...p} start={start} />;
+}
+function SparksScreen({ navigation, start }: any) {
   const st = useSocial(); const ins = useSafeAreaInsets();
-  const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
+  const [i, setI] = useState<number>(start); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
   const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null;
   useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); }, [i]);
   useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause

@@ -127,11 +127,11 @@ export function Blog({ navigation, route }: any) {
 const CATS: [string, string][] = [['child_safety', 'Child safety'], ['harassment', 'Harassment'], ['violation', 'Rule violation'], ['scam', 'Scam / fraud'], ['impersonation', 'Impersonation'], ['collab_dispute', 'Collab dispute'], ['complaint', 'Complaint'], ['self_harm', 'Someone may be at risk'], ['intimate_imagery', 'Private or morphed images of me'], ['grievance', 'Grievance (to the Grievance Officer)'], ['other', 'Other']];
 export function SpeakUp({ route, navigation }: any) {
   const moSent = useMotion('both.ticket_sent'); const [sent, setSent] = useState(0);
-  const [tab, setTab] = useState<'new' | 'mine'>(route?.params?.tab === 'mine' ? 'mine' : 'new'); const [cat, setCat] = useState(route?.params?.category ?? 'harassment');
+  const [tab, setTab] = useState<'new' | 'mine'>(route?.params?.tab === 'mine' || route?.params?.id ? 'mine' : 'new'); const [cat, setCat] = useState(route?.params?.category ?? 'harassment');
   const [details, setDetails] = useState<string>(route?.params?.details ?? ''); const [urgent, setUrgent] = useState(false); const [mine, setMine] = useState<any[]>([]); const { toast, show } = useToast();
   const target = route?.params?.target as { type: string; id: string } | undefined;
   const [mineSt, setMineSt] = useState<{ loading: boolean; err: string | null; done: boolean }>({ loading: false, err: null, done: false });
-  const loadMine = () => { if (!online()) return; setMineSt(x => ({ ...x, loading: true, err: null })); call<any[]>('GET', '/speakup/mine').then(r => { setMine(r); setMineSt({ loading: false, err: null, done: true }); }).catch((e: any) => setMineSt({ loading: false, err: e?.message || 'Could not load your tickets', done: false })); };
+  const loadMine = () => { if (!online()) return; setMineSt(x => ({ ...x, loading: true, err: null })); call<any[]>('GET', '/speakup/mine').then(r => { const about = r.find(t => t.id === route?.params?.id); setMine(about ? [about, ...r.filter(t => t !== about)] : r); /* opened from a notification: that ticket first */ setMineSt({ loading: false, err: null, done: true }); }).catch((e: any) => setMineSt({ loading: false, err: e?.message || 'Could not load your tickets', done: false })); };
   useEffect(() => { if (tab === 'mine') loadMine(); }, [tab]);
   return (
     <View style={{ flex: 1 }}><Screen>{sent ? <Fx on={moSent} kind="rise" trigger={sent} style={{ position: 'absolute', right: 24, top: 90, zIndex: 9 }}><View accessibilityElementsHidden importantForAccessibility="no"><Icon name="send" size={30} color={C.violet} /></View></Fx> : null}

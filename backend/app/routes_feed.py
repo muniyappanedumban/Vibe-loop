@@ -154,7 +154,8 @@ def _fold(db: Session, me: M.User, c: M.Comment):
     return fold(db, me, c)
 
 @router.get("/posts/{pid}/comments")
-def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", first: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """first: the comment a notification is about; it and what it answers lead the list."""
     _post = viewable_post(db, pid, u)  # hidden / visibility / blocks in both directions
     q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
     from .leaving import away_sql
@@ -164,6 +165,9 @@ def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "
     q = q.where(vis)
     likes = func.coalesce(func.json_array_length(M.Comment.liked_by), 0)
     order = {"old": (M.Comment.at, M.Comment.id), "new": (M.Comment.at.desc(), M.Comment.id.desc()), "top": (likes.desc(), M.Comment.at)}[sort]
+    lead, at = [], first
+    while at and len(lead) < 4 and at not in lead and (c := db.get(M.Comment, at)) and c.post_id == pid: lead.append(c.id); at = c.reply_to
+    if lead: order = (M.Comment.id.in_(lead).desc(), *order)
     q = q.order_by(M.Comment.pinned.desc(), *order)  # the author's pinned comment always leads
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     _people = db.scalars(select(M.User).where(M.User.id.in_({c.by for c in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again

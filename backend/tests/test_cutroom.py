@@ -50,3 +50,31 @@ def test_join_with_music(client, riya, admin):
         if s["status"] in ("done", "failed", "skipped"): break
         time.sleep(0.5)
     assert s["status"] == "done", s
+
+
+def _done(client, riya, body):
+    j = client.post("/cutroom/jobs", headers=riya, json=body); assert j.status_code == 200, j.text
+    for _ in range(120):
+        s = client.get(f"/cutroom/jobs/{j.json()['id']}", headers=riya).json()
+        if s["status"] in ("done", "failed", "skipped"): return s
+        time.sleep(0.5)
+
+
+@pytest.mark.skipif(not FF, reason="ffmpeg not installed")
+def test_transitions_and_shapes(client, riya, admin):
+    set_features(client, admin, videoRender=True, cutroomLooks=False)
+    a, b, c = (upload(client, riya, f"{n}.mp4", clip(2, n != "b"), durationSec=2)["url"] for n in "abc")
+    three = {"clips": [{"mediaUrl": a}, {"mediaUrl": b}, {"mediaUrl": c}]}
+    for x in ({"transition": "fade"}, {"shape": "1:1"}): assert client.post("/cutroom/jobs", headers=riya, json={**three, **x}).status_code == 403      # OFF
+    s = _done(client, riya, three); assert s["status"] == "done" and 5.7 <= s["durationSec"] <= 6.4, s      # a silent clip in the middle, without an end: no gap
+    set_features(client, admin, videoRender=True, cutroomLooks=True)
+    try:
+        s = _done(client, riya, {**three, "transition": "fade", "shape": "1:1"}); assert s["status"] == "done" and 4.8 <= s["durationSec"] <= 5.3, s       # two overlaps of half a second
+        assert client.post("/cutroom/jobs", headers=riya, json={**three, "transition": "spin"}).status_code == 422
+    finally: set_features(client, admin, videoRender=True, cutroomLooks=False)
+
+
+def test_a_transition_is_never_longer_than_a_third_of_a_clip():
+    from app.cutroom import build_cmd
+    g = " ".join(build_cmd([("a", 0, 0.6, True), ("b", 0, 2.0, True)], "o", 1.0, transition="slide")); assert "xfade=transition=slideleft:duration=0.200:offset=0.400" in g
+    with pytest.raises(ValueError): build_cmd([("a", 0, None, True), ("b", 0, 2.0, True)], "o", 1.0, transition="slide")

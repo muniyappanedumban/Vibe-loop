@@ -44,8 +44,8 @@ test('Football: 4 keys on the status line (games area, OFF), hooks before the ea
   for (const k of FOOTBALL) assert.ok(s.includes(`useMotion('${k}')`), k);
   assert.ok(s.indexOf("useMotion('glow.game_football_shot')") < s.indexOf('if (!on) return <Screen>'));
 });
-const VOLLEYBALL = ['glow.game_volleyball_serve', 'glow.game_volleyball_spike', 'glow.game_volleyball_point', 'glow.game_volleyball_win'];
-test('Volleyball: 4 keys on the status line (games area, OFF), hooks before the early return; the court is unchanged', () => {
+const VOLLEYBALL = ['glow.game_volleyball_serve', 'glow.game_volleyball_spike', 'glow.game_volleyball_point', 'glow.game_volleyball_win', 'glow.game_volleyball_block', 'glow.game_volleyball_rotation'];
+test('Volleyball: 6 keys on the status line (games area, OFF), hooks before the early return; the court is unchanged', () => {
   for (const k of VOLLEYBALL) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); }
   const s = readFileSync(new URL('../src/screens/games16/Volleyball.tsx', import.meta.url), 'utf8');
   for (const k of VOLLEYBALL) assert.ok(s.includes(`useMotion('${k}')`), k);

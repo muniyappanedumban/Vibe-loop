@@ -24,6 +24,7 @@ from .leaving import gone_for
 from .config_resolver import BASE
 from .db import get_db
 from . import models as M
+from .kvutil import kv_by
 from .security import current_user, audit
 
 BASE["features"].setdefault("creatorTools", False)
@@ -432,7 +433,7 @@ def lineage(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     _gate(db, u); p = _own_post(db, u, pid); chain, cur, guard = [], _kv(db, f"src:{pid}", {}).get("from"), 0
     while cur and guard < 50:
         chain.append(cur); cur = _kv(db, f"src:{cur}", {}).get("from"); guard += 1
-    reuses = [r.key[4:] for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.in_(select(literal("src:") + M.Post.id).where(M.Post.author_id == u.id)))) if (r.value or {}).get("from") == pid]
+    reuses = [r.key[4:] for r in db.scalars(select(M.KV).where(*kv_by("ctool", "from", pid), M.KV.key.like("src:%")))]
     return {"postId": p.id, "cameFrom": chain, "reusedIn": reuses}
 
 
@@ -771,7 +772,7 @@ def open_now(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.get("/me/soft-launches")
 def my_soft(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
-    return {"items": [{"postId": r.key[5:], **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.in_(select(literal("soft:") + M.Post.id).where(M.Post.author_id == u.id))))][-100:]}
+    return {"items": [{"postId": r.key[5:], **r.value} for r in db.scalars(select(M.KV).where(*kv_by("ctool", "author", u.id), M.KV.key.like("soft:%")))][-100:]}
 
 
 # PRD-121 best opening seconds: your video Drops ranked by engagement, each with its first-3-seconds window (and the

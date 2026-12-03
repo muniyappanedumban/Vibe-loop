@@ -15,6 +15,7 @@ import { uploadMedia } from '../lib/uploads';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
+import { uploadMedia } from '../lib/uploads';
 import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
@@ -72,25 +73,45 @@ export function Purchases({ navigation }: any) {
   );
 }
 
+const pickFile = async () => {
+  const r = await require('expo-document-picker').getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = r.canceled ? null : r.assets[0];
+  return a ? { uri: a.uri as string, mime: (a.mimeType ?? 'application/octet-stream') as string, name: a.name as string } : null;
+};
+/** A new Kiosk item. A paid one needs the file its buyers get; the server may ask to look at the price again (R71 priceCheck): then the item stays listed and the form stays open. */
+function SellForm({ show, reload, onDone }: { show: (m: string, k?: any) => void; reload: () => void; onDone: () => void }) {
+  const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState('');
+  const [file, setFile] = useState<{ url: string; name: string } | null>(null); const [rights, setRights] = useState(false); const [busy, setBusy] = useState(''); const [made, setMade] = useState<{ id: string; note: string } | null>(null);
+  const pick = async () => {
+    try {
+      const a = await pickFile(); if (!a) return;
+      setBusy($t("app.screens.Money2.uploading", "Uploading…")); const up = await uploadMedia(a.uri, a.mime, a.name, p => setBusy(`${$t("app.screens.Money2.uploading", "Uploading…")} ${Math.round(p * 100)}%`)); setFile({ url: up.url, name: a.name }); setRights(false);
+    }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); }
+  };
+  const save = async () => {
+    const paise = Number(price) * 100; setBusy($t("app.screens.Money2.saving", "Saving…"));
+    try {
+      const r = made ? await call<any>('PATCH', `/store/products/${made.id}`, { price: paise })
+        : await call<any>('POST', '/store/products', { title: title.trim(), desc, price: paise, currency: 'INR', kind: 'digital', mediaUrl: file?.url ?? null, rightsDeclared: !!file && rights });
+      reload(); if (r.priceNote) setMade({ id: r.id, note: r.priceNote }); else { show('Listed in your Kiosk'); onDone(); }
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); }
+  };
+  return <Card style={{ marginBottom: 12 }}>
+    {made ? null : <Field label={$t("app.screens.Money2.product_name", "Product name")} value={title} onChangeText={setTitle} placeholder={$t("app.screens.Money2.chai_core_preset_pack", "Chai-core preset pack")} />}
+    <Field label={$t("app.screens.Money2.price_in", "Price in ₹")} value={price} onChangeText={t => setPrice(t.replace(/[^\d]/g, ''))} keyboardType="numeric" placeholder="149" />
+    {made ? <><Text accessibilityLiveRegion="polite" style={[T.body, { marginBottom: 8 }]}>{made.note}</Text>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={$t("app.screens.Money2.save_this_price", "Save this price")} disabled={!!busy} onPress={save} /><Btn small kind="ghost" title={$t("app.screens.Money2.price_is_right", "The price is right")} disabled={!!busy} onPress={onDone} /></View></>
+    : <><Field label={$t("app.screens.Money2.what_s_inside", "What's inside")} value={desc} onChangeText={setDesc} multiline />
+      <Btn kind="ghost" icon="plus" title={file ? file.name : $t("app.screens.Money2.add_the_file", "Add the file buyers get")} disabled={!!busy} onPress={pick} style={{ marginBottom: 8 }} />
+      {file ? <Row title={$t("app.screens.Money2.rights", "I own this file or may sell it")} right={<Toggle label={$t("app.screens.Money2.rights", "I own this file or may sell it")} value={rights} onChange={setRights} />} /> : null}
+      <Btn title={busy || $t("app.screens.Money2.list_it", "List it")} icon="shop" disabled={!!busy || !title.trim() || (file ? !rights : Number(price) > 0)} onPress={save} />
+      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Money2.platform_fee_is_shown_to_buyers_before_t", "Platform fee is shown to buyers before they pay.")}</Text></>}
+  </Card>;
+}
+
 export function Stash({ navigation }: any) {
   const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
-  const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState(''); const [adding, setAdding] = useState(false);
-  const [file, setFile] = useState<{ url: string; name: string } | null>(null); const [rights, setRights] = useState(false); const [busy, setBusy] = useState(false);
-  const pick = async () => {
-    const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true }); const a = r.assets?.[0]; if (r.canceled || !a) return;
-    setBusy(true);
-    try { const up = await uploadMedia(a.uri, a.mimeType ?? 'application/octet-stream', a.name); setFile({ url: up.url, name: a.name }); setRights(false); }
-    catch (e: any) { show(e?.message ?? $t("app.screens.Money2.upload_failed", "The file could not be uploaded"), 'err'); } finally { setBusy(false); }
-  };
-  const list = async () => {
-    const no = !title.trim() ? $t("app.screens.Money2.need_name", "Add a product name") : !file ? $t("app.screens.Money2.need_file", "Choose the file buyers get") : !rights ? $t("app.screens.Money2.need_rights", "Confirm that you own this file or may sell it") : null;
-    if (no) return show(no, 'err');
-    setBusy(true);
-    try {
-      await call('POST', '/store/products', { title: title.trim(), desc, price: Number(price || 0) * 100, kind: 'digital', mediaUrl: file!.url, rightsDeclared: true });
-      show($t("app.screens.Money2.listed", "Listed in your Kiosk")); setAdding(false); setTitle(''); setPrice(''); setDesc(''); setFile(null); setRights(false); load();
-    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
-  };
+  const [adding, setAdding] = useState(false);
   const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
@@ -98,17 +119,7 @@ export function Stash({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
-      {adding ? (
-        <Card style={{ marginBottom: 12 }}>
-          <Field label={$t("app.screens.Money2.product_name", "Product name")} value={title} onChangeText={setTitle} placeholder={$t("app.screens.Money2.chai_core_preset_pack", "Chai-core preset pack")} />
-          <Field label={$t("app.screens.Money2.price_in", "Price in ₹")} value={price} onChangeText={t => setPrice(t.replace(/[^\d]/g, ''))} keyboardType="numeric" placeholder="149" />
-          <Field label={$t("app.screens.Money2.what_s_inside", "What's inside")} value={desc} onChangeText={setDesc} multiline />
-          {file ? <Row icon="check" title={file.name} sub={$t("app.screens.Money2.file_buyers_get", "The file buyers get")} right={<Btn small kind="ghost" title={$t("app.screens.Money2.change_file", "Change")} disabled={busy} onPress={pick} />} />
-            : <Btn kind="ghost" title={busy ? $t("app.screens.Money2.uploading", "Uploading…") : $t("app.screens.Money2.choose_file", "Choose the file buyers get")} icon="plus" disabled={busy} onPress={pick} />}
-          <Row title={$t("app.screens.Money2.rights", "I own this file or may sell it")} right={<Toggle label={$t("app.screens.Money2.rights", "I own this file or may sell it")} value={rights} onChange={setRights} />} />
-          <Btn title={$t("app.screens.Money2.list_it", "List it")} icon="shop" disabled={busy} onPress={list} />
-          <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Money2.platform_fee_is_shown_to_buyers_before_t", "Platform fee is shown to buyers before they pay.")}</Text>
-        </Card>) : null}
+      {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
       <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}

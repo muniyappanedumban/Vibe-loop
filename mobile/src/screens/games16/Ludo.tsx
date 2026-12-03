@@ -8,6 +8,8 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { useComputer } from '../../lib/useComputer';
+import { GameOpponent } from '../../components/GameOpponent';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -15,7 +17,7 @@ import { gamesOn } from '../../lib/games';
 import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { DUR, EASE } from '../../theme/motionTokens';
 import { useMatch } from '../../lib/useMatch';
-import { ludoFrom, ludoLast, type LudoServer, ludoNew, ludoRoll, ludoMove, ludoEvents, movable, cellOf, ringCells, laneCells, SAFE, type Ludo } from '../../lib/games16/ludo';
+import { ludoFrom, ludoLast, type LudoServer, ludoNew, ludoRoll, ludoMove, ludoEvents, ludoBest, movable, cellOf, ringCells, laneCells, SAFE, type Ludo } from '../../lib/games16/ludo';
 import { Die } from '../MokshaPatam';
 
 const COL = ['#E5484D', '#30A46C', '#F5B400', '#3E63DD'];          // our palette: red, green, gold, blue
@@ -44,11 +46,13 @@ export function GameLudo({ route, navigation }: any = {}) {
     if (seen.current >= 0 && v.result?.winner && v.result.winner === myId && (v.log_n ?? 0) > seen.current) setParty(true);
     seen.current = v.log_n ?? 0;
   }, [g?.version]);
+  const [vs, setVs] = useState(false); const ease = useComputer('ludo', on && vs && !matchId); const bot = vs && !matchId && s.turn > 0 && s.winner == null; const turnOf = useRef(() => {});   // against the computer, every colour but mine is played by it
+  useEffect(() => { if (!on || !bot || busy) return; const h = setTimeout(() => turnOf.current(), DUR.emphasis * 2); return () => clearTimeout(h); }, [on, bot, busy, s]);
   if (!on) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><Text style={T.small}>{$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   if (matchId && !v) return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><Text style={T.small}>{msg ?? (g ? 'Waiting for players.' : 'Loading…')}</Text>{msg ? <Btn small kind="ghost" title={$t("app.screens.games16.Ludo.try_again", "Try again")} onPress={load} /> : null}</Screen>;
   const nameOf = (id: string) => (id === myId ? myName : v && v.players.length === 2 ? other : `${NAME[v?.players.indexOf(id) ?? 0] ?? ''} player`);
-  const names = (c: number) => (v ? nameOf(v.players[c]) : c === s.players[0] ? myName : `${NAME[c]} player`); const mine = !matchId || (g?.status === 'open' && v?.turn === myId); const over = s.winner != null || (!!matchId && g?.status !== 'open');
-  const colour = s.players[s.turn]; const can = mine && !sending && s.roll != null ? movable(s, s.roll) : [];
+  const names = (c: number) => (v ? nameOf(v.players[c]) : c === s.players[0] ? myName : vs ? (s.players.length === 2 ? 'Computer' : `${NAME[c]} computer`) : `${NAME[c]} player`); const mine = !matchId || (g?.status === 'open' && v?.turn === myId); const over = s.winner != null || (!!matchId && g?.status !== 'open');
+  const colour = s.players[s.turn]; const can = mine && !bot && !sending && s.roll != null ? movable(s, s.roll) : [];
   const roll = () => {
     if (busy || sending || !mine || s.roll != null || over) return;
     if (matchId) { if (!rm) { spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: DUR.wobble, easing: EASE.out, useNativeDriver: true }).start(); } send({ roll: true }); return; }
@@ -57,8 +61,9 @@ export function GameLudo({ route, navigation }: any = {}) {
     if (rm) return apply();
     setBusy(true); spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: DUR.wobble, easing: EASE.out, useNativeDriver: true }).start(); tm.current = setTimeout(apply, DUR.wobble);
   };
-  const move = (i: number) => { if (matchId) { send({ token: i }); return; } const n = ludoMove(s, i); const e = ludoEvents(s, n, i); setEv(v => ({ out: v.out + e.out, cap: v.cap + e.cap, home: v.home + e.home })); setS(n); setMoves(m => m + 1); if (n.winner != null) setParty(true); };
-  const restart = (f: boolean) => { setFour(f); setS(ludoNew(f ? [0, 1, 2, 3] : [0, 2])); setParty(false); };
+  const move = (i: number) => { if (matchId) { send({ token: i }); return; } const n = ludoMove(s, i); const e = ludoEvents(s, n, i); setEv(v => ({ out: v.out + e.out, cap: v.cap + e.cap, home: v.home + e.home })); setS(n); setMoves(m => m + 1); if (n.winner != null && (!vs || n.winner === s.players[0])) setParty(true); };
+  turnOf.current = () => { if (s.roll == null) roll(); else { const i = ludoBest(s, ease.current); if (i != null) move(i); } };
+  const restart = (f: boolean) => { if (tm.current) clearTimeout(tm.current); setBusy(false); setFour(f); setS(ludoNew(f ? [0, 1, 2, 3] : [0, 2])); setParty(false); };
   const sq = (x: number, y: number, fill: string, k: string) => <Rect key={k} x={x * u} y={y * u} width={u} height={u} fill={fill} stroke="#0001" strokeWidth={0.6} />;
   return <Screen><Header title={$t("app.screens.games16.Ludo.title", "Ludo")} /><View testID="game-ludo">
     {!matchId && navigation ? <FindPlayer game="ludo" navigation={navigation} /> : null}
@@ -70,6 +75,7 @@ export function GameLudo({ route, navigation }: any = {}) {
         <SText fontFamily="sans-serif" x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">{$t("app.screens.games16.Ludo.ludo", "Ludo")}</SText><SText fontFamily="sans-serif" x={16} y={54} fontSize={12} fill="#fff">{$t("app.screens.games16.Ludo.race_all_four_home", "Race all four home")}</SText></Svg>
     </View>
     {matchId ? null : <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}><Chip label="2 players" active={!four} onPress={() => restart(false)} /><Chip label="4 players" active={four} onPress={() => restart(true)} /></View>}
+    {matchId ? null : <GameOpponent computer={vs} onChange={x => { setVs(x); restart(four); }} />}
     <View testID="game-ludo-board" style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 3, borderColor: '#2B2D6E' }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <Rect width={size} height={size} fill="#FFFDF7" />
@@ -88,10 +94,10 @@ export function GameLudo({ route, navigation }: any = {}) {
         return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Move ${NAME[colour]} piece ${i + 1}`} onPress={() => move(i)} style={{ position: 'absolute', left: x * u - 4, top: y * u - 4, width: u + 8, height: u + 8, borderRadius: u }} />; })}</View> : null}
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Ludo.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || sending || !mine || s.roll != null || over}><Die n={die} spin={spin} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Ludo.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || sending || !mine || bot || s.roll != null || over}><Die n={die} spin={spin} /></Pressable>
       <View style={{ flexShrink: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: COL[colour] }} /><Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }} numberOfLines={1}>{s.winner != null ? `${names(s.winner)} wins!` : names(colour)}</Text></View>
-        <Fx on={moOut} kind="rise" changesOnly trigger={ev.out}><Fx on={moCap} kind="wobble" changesOnly trigger={ev.cap}><Fx on={moHome} kind="stamp" changesOnly trigger={ev.home}><Fx on={moDice} kind="pop" changesOnly trigger={rolls}><Fx on={moStep} kind="slide" changesOnly trigger={moves}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={T.small}>{s.winner != null ? 'All four pieces home.' : over ? 'This game is over.' : !mine ? `Waiting for ${names(colour)}.` : s.roll != null ? `Rolled ${s.roll} · tap a glowing piece` : 'Tap the die. A 6 brings a piece out.'}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
+        <Fx on={moOut} kind="rise" changesOnly trigger={ev.out}><Fx on={moCap} kind="wobble" changesOnly trigger={ev.cap}><Fx on={moHome} kind="stamp" changesOnly trigger={ev.home}><Fx on={moDice} kind="pop" changesOnly trigger={rolls}><Fx on={moStep} kind="slide" changesOnly trigger={moves}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={T.small}>{s.winner != null ? 'All four pieces home.' : over ? 'This game is over.' : !mine || bot ? `Waiting for ${names(colour)}.` : s.roll != null ? `Rolled ${s.roll} · tap a glowing piece` : 'Tap the die. A 6 brings a piece out.'}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
       </View>
     </View>
     {v && !over && ludoLast(v, nameOf) ? <Text style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{ludoLast(v, nameOf)}</Text> : null}

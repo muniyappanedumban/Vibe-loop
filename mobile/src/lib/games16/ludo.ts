@@ -69,3 +69,20 @@ export function ludoLast(v: LudoServer, name: (id: string) => string): string {
   const did = l.note === 'no move' ? 'and nothing could move' : l.note ? 'the third 6 in a row, and lost the turn' : l.captured?.length ? 'and sent a piece back' : l.to === HOME + 1 ? 'and brought a piece home' : '';
   return `${name(l.by)} rolled ${l.roll}${did ? ` ${did}` : ''}.`.replace('6 the third', '6, the third');
 }
+
+// ---- the computer's side
+/** How many squares behind a piece the nearest other colour stands, if it could land on it with one roll. */
+const inReach = (s: Ludo, c: number, rel: number) => { const at = ringOf(c, rel); if (at < 0 || SAFE.has(at)) return 0;
+  return s.players.filter(o => o !== c).reduce((n, o) => n + s.pos[o].filter(p => { for (let r = 1; r <= 6; r++) if (p >= 0 && ringOf(o, p + r) === at) return true; return false; }).length, 0); };
+/** The piece the computer moves: send somebody back, get home, bring a piece out, and stay out of reach. Null when there is nothing to move. */
+export function ludoBest(s: Ludo, ease = 0, luck = Math.random()): number | null {
+  if (luck < ease * 0.15 && s.roll != null && s.winner == null) { const any = movable(s, s.roll); if (any.length) return any[Math.floor(luck / (ease * 0.15) * any.length)]; }   // made easier by staff: sometimes it doesn't think
+  const roll = s.roll; if (roll == null || s.winner != null) return null; const c = colourOf(s); let best: number | null = null, top = -Infinity;
+  for (const i of movable(s, roll)) {
+    const n = ludoMove(s, i); const e = ludoEvents(s, n, i); const was = s.pos[c][i], now = n.pos[c][i];
+    const sent = s.players.reduce((k, o) => k + (o === c ? 0 : s.pos[o].reduce((m, p, j) => m + (p >= 0 && n.pos[o][j] < 0 ? p + 10 : 0), 0)), 0);
+    const v = sent * 2 + e.home * 40 + e.out * 30 + (was <= 50 && now > 50 ? 15 : 0) + now / 10 - inReach(n, c, now) * (now + 5) + inReach(s, c, was) * (was + 5);
+    if (v > top) { top = v; best = i; }
+  }
+  return best;
+}

@@ -151,7 +151,7 @@ def revoke(fid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 @router.get("/me/group-invites")
 def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     out = []      # stays open when the section is off: a person must see what they can decline (only accepting is switched)
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{u.id}:%"))):
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{u.id}:", autoescape=True))):
         v = r.value or {}
         if _status(v) == "pending": out.append({"formId": v["form"], "kind": v["kind"], "title": v.get("title"), "expiresAt": v["exp"], "at": v["at"]})
     return out
