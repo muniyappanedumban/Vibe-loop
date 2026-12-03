@@ -1,7 +1,7 @@
 // Hush privacy checkup (EM-12-059 / Vibe Shield): one pass through the settings that matter, each with its current value
 // and a one-tap fix. Reads and writes only the existing APIs (/me/hush-settings, /me/2fa, /me/sessions, /me/blocked).
 import { t as $t } from '../../lib/config';
-import { saver } from '../../lib/saver';
+import { inTurn, saver } from '../../lib/saver';
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CChip, CRow, CToggle, useCToast, ct } from '../ui';
@@ -29,7 +29,7 @@ export function PrivacyCheckup({ navigation }: any) {
     call<any[]>('GET', '/me/blocked').then(r => setBlocked(r.length)).catch(() => {});
   };
   useEffect(load, []);
-  const keep = useRef(saver<any>({ set: setS, load: () => call<any>('GET', '/me/hush-settings').then(r => r.settings), fail: e => show(e.message, true) })).current;
+  const keep = useRef(inTurn(saver<any>({ set: setS, load: () => call<any>('GET', '/me/hush-settings').then(r => r.settings), fail: e => show(e.message, true) }))).current;
   const set = (k: string, v: any) => keep(() => call<any>('PATCH', '/me/hush-settings', { [k]: v }).then(r => r.settings));
   const step = (n: number, title: string, good: boolean, body: React.ReactNode) => (
     <CCard key={title} style={{ marginBottom: 10 }}>

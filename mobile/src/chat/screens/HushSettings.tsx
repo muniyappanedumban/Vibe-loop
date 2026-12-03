@@ -4,7 +4,7 @@ import { Mo } from '../../lib/motionKit';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
-import { saver } from '../../lib/saver';
+import { inTurn, saver } from '../../lib/saver';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
@@ -38,14 +38,14 @@ function useHush() {
   const load = useCallback(() => { if (online()) call<HushState>('GET', '/me/hush-settings').then(r => { setSt(r); setErr(null); useHushPrefs.getState().set(r.settings); }).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
   const keep = (r: HushState) => { setSt(r); useHushPrefs.getState().set(r.settings); };
-  const save = useRef(saver<HushState>({ set: keep, load: () => call<HushState>('GET', '/me/hush-settings'), fail: () => {} })).current;
+  const save = useRef(inTurn(saver<HushState>({ set: keep, load: () => call<HushState>('GET', '/me/hush-settings'), fail: () => {} }))).current;
   const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => call<HushState>('PATCH', '/me/hush-settings', body).catch(e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
   return { st, err, patch, toast, show, reload: load };
 }
 function useProfileSave() {
   const p = useChat(s => s.profile); const { toast, show } = useCToast();
   useEffect(() => { if (!p && online()) chat.loadAll().catch(() => {}); }, [p]);
-  const run = useRef(saver<void>({ set: () => {}, load: () => chat.loadAll(), fail: () => {} })).current;
+  const run = useRef(inTurn(saver<void>({ set: () => {}, load: () => chat.loadAll(), fail: () => {} }))).current;
   const save = async (b: any, ok = 'Saved') => { let no: any = null; if (await run(() => chat.saveProfile(b).then(() => {}, e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
   return { p, save, toast, show };
 }

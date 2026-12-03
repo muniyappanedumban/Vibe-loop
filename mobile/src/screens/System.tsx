@@ -4,7 +4,7 @@ import { Mo } from '../lib/motionKit';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useRef, useState } from 'react';
-import { saver } from '../lib/saver';
+import { inTurn, saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -91,7 +91,7 @@ export function PushPrefsCard() {
   const moBell = useMotion('both.notifications_toggle'); const [ring, setRing] = useState<string | null>(null);
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
-  const [no, setNo] = useState(''); const keep = useRef(saver<any>({ set: r => { setP(r); setNo(''); }, load: () => call('GET', '/me/push-prefs'), fail: e => setNo(e.message) })).current;
+  const [no, setNo] = useState(''); const keep = useRef(inTurn(saver<any>({ set: r => { setP(r); setNo(''); }, load: () => call('GET', '/me/push-prefs'), fail: e => setNo(e.message) }))).current;
   const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); keep(() => call<any>('PUT', '/me/push-prefs', { [k]: v })); };
   if (!online()) return <Card><Text style={T.small}>{$t("app.screens.System.sign_in_to_choose_which_push_notificatio", "Sign in to choose which push notifications you get.")}</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;

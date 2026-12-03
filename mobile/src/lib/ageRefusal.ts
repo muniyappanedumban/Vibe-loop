@@ -5,5 +5,5 @@ export function signupRefusal(e: any): string | null {
   if (e?.status !== 403) return null;
   const d = typeof e?.message === 'string' ? e.message : '';
   if (/guardian|suspend/i.test(d)) return null;   // those have their own screens
-  return /18|age|old enough|birth/i.test(d) ? AGE_WORDS : d || 'We can’t create this account. Nothing was saved.';
+  return /\b(18|age|aged|old enough|birth|date of birth)\b/i.test(d) ? AGE_WORDS : d || 'We can’t create this account. Nothing was saved.';
 }

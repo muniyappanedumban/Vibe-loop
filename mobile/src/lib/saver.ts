@@ -9,3 +9,5 @@ export function saver<T>(d: { set(v: T): void; load(): Promise<T>; fail(e: any):
     finally { running = false; d.busy?.(false); }
   };
 }
+/** For a page with several switches: each tap waits for the one before it instead of being lost. Only where a save sends the wanted value of its own setting, never a change built from what is shown. */
+export const inTurn = <T>(save: (send: () => Promise<T>) => Promise<boolean>) => { let last: Promise<unknown> = Promise.resolve(); return (send: () => Promise<T>): Promise<boolean> => { const mine = last.then(() => save(send)); last = mine.catch(() => {}); return mine; }; };

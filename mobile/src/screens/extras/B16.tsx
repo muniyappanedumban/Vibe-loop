@@ -9,6 +9,7 @@ import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../.
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
+import { SkyIcon } from '../../components/SkyIcon';
 import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
 
@@ -204,7 +205,6 @@ function PackingKitsScreen({ route }: any) {
 export const PackingKits = withVault('PackingKits', PackingKitsScreen);
 
 // ---------------- Mood Weather ----------------
-const SKY_ICON: Record<string, string> = { sunny: 'Sunny', partly: 'Partly cloudy', cloudy: 'Cloudy', rainy: 'Rainy', stormy: 'Stormy' };   // R135 §1: words
 const SKY_C: Record<string, string> = { sunny: '#F5A524', partly: '#C9A400', cloudy: '#8B8D98', rainy: '#3E63DD', stormy: '#6E56CF' };
 type Weather = { day: string; skies: { sky: string; label: string }[]; forecast: string | null; forecastLabel: string | null; counts: Record<string, number>; reported: number; members: number;
   mine: { sky: string; note: string } | null; people: { user: U; sky: string | null; note: string }[]; week: { day: string; forecast: string | null; reports: number }[] };
@@ -217,7 +217,7 @@ function MoodWeatherScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{$t("app.screens.extras.B16.group_forecast", "GROUP FORECAST")}</Text>
-        <Text style={{ fontSize: 56, marginTop: 4 }}>{d.forecast ? SKY_ICON[d.forecast] : 'Unknown'}</Text>
+        {d.forecast ? <SkyIcon sky={d.forecast} size={64} /> : null}
         <Text style={T.h2}>{d.forecastLabel ?? 'No reports yet'}</Text>
         <Text style={T.small}>{d.reported} {$t("app.screens.extras.B16.of", "of")} {d.members} {$t("app.screens.extras.B16.reported_today", "reported today")}</Text>
       </Card>
@@ -227,7 +227,7 @@ function MoodWeatherScreen({ route }: any) {
           {d.skies.map(s => <Pressable accessibilityRole="button" key={s.sky} disabled={busy} accessibilityLabel={s.label} accessibilityState={{ selected: d.mine?.sky === s.sky }}
             onPress={() => act('PUT', `/addons/b16/convs/${cid}/weather`, { sky: s.sky, note: note.trim() || d.mine?.note || '' }, `${s.label} — saved`)}
             style={{ alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, borderColor: d.mine?.sky === s.sky ? SKY_C[s.sky] : 'transparent' }}>
-            <Text style={{ fontSize: 28 }}>{SKY_ICON[s.sky]}</Text><Text style={T.tiny}>{d.counts[s.sky] ?? 0}</Text></Pressable>)}
+            <SkyIcon sky={s.sky} size={34} /><Text style={T.tiny}>{d.counts[s.sky] ?? 0}</Text></Pressable>)}
         </View>
         <Field value={note} onChangeText={setNote} maxLength={100} placeholder={d.mine?.note || 'Add a line (optional), then tap a sky'} />
         {d.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B16.clear_my_weather", "Clear my weather")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/convs/${cid}/weather`, undefined, 'Cleared')} /> : null}
@@ -235,13 +235,13 @@ function MoodWeatherScreen({ route }: any) {
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B16.today_in_the_group", "Today in the group")}</Text>
       {d.people.map(p => <Card key={p.user?.id} style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ fontSize: 22, marginRight: 10 }}>{p.sky ? SKY_ICON[p.sky] : '·'}</Text>
+          <View style={{ width: 28, marginRight: 10, alignItems: 'center' }}>{p.sky ? <SkyIcon sky={p.sky} size={26} /> : <Text style={T.small}>·</Text>}</View>
           <View style={{ flex: 1 }}><Text style={T.body}>{p.user?.name ?? 'Member'}</Text>{p.note ? <Text style={T.small}>“{p.note}”</Text> : !p.sky ? <Text style={T.small}>{$t("app.screens.extras.B16.not_reported_yet", "Not reported yet")}</Text> : null}</View>
         </View>
       </Card>)}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B16.last_7_days", "Last 7 days")}</Text>
       <Card style={{ marginTop: S.sm }}><View style={{ flexDirection: 'row' }}>
-        {d.week.map(w => <View key={w.day} style={{ flex: 1, alignItems: 'center' }}><Text style={{ fontSize: 20 }}>{w.forecast ? SKY_ICON[w.forecast] : '·'}</Text><Text style={T.tiny}>{w.day.slice(8)}</Text></View>)}
+        {d.week.map(w => <View key={w.day} style={{ flex: 1, alignItems: 'center' }}>{w.forecast ? <SkyIcon sky={w.forecast} size={24} /> : <Text style={T.small}>·</Text>}<Text style={T.tiny}>{w.day.slice(8)}</Text></View>)}
       </View></Card>
     </>}
   </Screen>{toast}</View>;

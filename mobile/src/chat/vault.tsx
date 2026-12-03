@@ -21,6 +21,7 @@ import { useSession, call, online } from '../lib/api';
 import { setVaultAnswer } from '../lib/vaultState';
 import { MAX_ROUNDS, MIN_ROUNDS, decoyIds, decoyRooms, hiddenIds, mayLoad, shownChat, withRooms, type Saved } from '../lib/vaultRules';
 import { onEnter, onLeave } from '../lib/accountScope';
+import { byAccount } from '../lib/byAccount';
 import { sessionState, storedAccounts, wireSession } from '../lib/vaultWire';
 import { START, lists, vaultStore, type Deps, type VaultState } from '../lib/vaultStore';
 
@@ -44,13 +45,14 @@ export const useVault = create<Vault>((set, get) => ({ ...START, ...vaultStore(d
 // R114 vault privacy (server vibeloop2 7ac432877; ported from 6ceebff6c, re-hung on the rebuilt store): whatever is in this account's
 // vault is marked on the server (PATCH /conv/{id} {vault}) so notices and pushes never name it; taking it out unmarks it.
 // Never blocks the vault; a 403/404 isn't asked again; a chat moved again meanwhile is sent with the latest state.
-const marked = new Set<string>(), busy = new Set<string>();
+// Both by account: a chat can be in two accounts on this phone, and what one has marked says nothing about the other.
+const marked = byAccount(me), busy = byAccount(me);
 const savedIds = (st: VaultState) => (st.ready && st.account === me() ? st.own?.ids ?? [] : null);
 function mark(id: string, on: boolean) {
-  if (!online() || busy.has(id)) return; busy.add(id);
-  call('PATCH', `/conv/${id}`, { vault: on }).then(() => { on ? marked.add(id) : marked.delete(id); })
-    .catch(e => { if (e?.status === 404 || e?.status === 403) marked.add(id); })
-    .finally(() => { busy.delete(id); const now = savedIds(useVault.getState())?.includes(id) ?? false; if (now !== on) mark(id, now); });
+  if (!online() || busy.has(id)) return; const who = me(); busy.add(id, who);
+  call('PATCH', `/conv/${id}`, { vault: on }).then(() => { on ? marked.add(id, who) : marked.delete(id, who); })
+    .catch(e => { if (e?.status === 404 || e?.status === 403) marked.add(id, who); })
+    .finally(() => { busy.delete(id, who); if (me() !== who) return; const now = savedIds(useVault.getState())?.includes(id) ?? false; if (now !== on) mark(id, now); });
 }
 useVault.subscribe((st, prev) => { const now = savedIds(st); if (!now) return; const was = savedIds(prev) ?? [];
   for (const id of now) if (!marked.has(id)) mark(id, true);
