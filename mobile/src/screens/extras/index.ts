@@ -119,6 +119,8 @@ import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
 Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
 import { AskRemoval, CreatorPlan, DropTools } from '../CreatorPlan';
 Object.assign(ADDON_SCREENS, { AskRemoval, CreatorPlan, DropTools });
+import { CreatorLearn, CreatorPlanner, DropLabels, SeriesView } from '../CreatorLearn';
+Object.assign(ADDON_SCREENS, { CreatorLearn, CreatorPlanner, DropLabels, SeriesView });
 ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
 // Nearby public posts (EM-23-010 audit: the screen had no entry point). Server enforces features.places.
 ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged around you (opt-in)', icon: 'pin', module: 'glow', flag: 'glow.places' });

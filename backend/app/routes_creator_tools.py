@@ -113,7 +113,8 @@ def _readable(db: Session, u: M.User, pid: str) -> M.Post:
 @router.get("/posts/{pid}/creator-tags")
 def creator_tags(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = _readable(db, u, pid)
-    return {"experimental": is_experimental(db, pid), "realVoice": bool(_kv(db, f"voice:{pid}", {}).get("on"))}
+    ser = next((s for s in _series_list(db, p.author_id) if pid in s["posts"]), None)      # the Drop's readers may read the name of its series too
+    return {"experimental": is_experimental(db, pid), "realVoice": bool(_kv(db, f"voice:{pid}", {}).get("on")), "series": ser and {"id": ser["id"], "title": ser["title"]}, "mine": p.author_id == u.id}
 
 
 # ---- saved creator settings ----
@@ -379,6 +380,7 @@ def edit_series(sid: str, b: dict = Body(...), u: M.User = Depends(current_user)
     if "plan" in b: s["plan"] = _plan(b["plan"])
     if "posts" in b:
         ids = list(dict.fromkeys(b.get("posts") or []))[:200]
+        ids = [i for i in ids if i not in s["posts"] or db.get(M.Post, i)]      # a deleted Drop leaves by itself and doesn't block the others
         for pid in ids: _own_post(db, u, pid)
         s["posts"] = ids
     row.value = {"items": items}; db.commit(); return s
@@ -728,7 +730,7 @@ def _words(db: Session, p: M.Post):
 
 def promote_due(db: Session) -> int:
     now = M.now_ms(); n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("soft:%"))):
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "ctool", M.KV.key.like("soft:%"), M.KV.value["state"].as_string() == "circle")):
         v = r.value or {}
         if v.get("state") == "circle" and v.get("publicAt", 0) <= now:
             p = db.get(M.Post, r.key[5:])

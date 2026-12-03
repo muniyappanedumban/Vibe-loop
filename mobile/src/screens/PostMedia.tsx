@@ -15,6 +15,7 @@ import { captionMissing } from '../lib/captionRule';
 import { lensOf } from '../lib/config';
 import { useDropWatch } from './useWatch';
 import { StatusPanel } from '../components/SystemStates';
+import { DropTags } from './CreatorLearn';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
@@ -126,6 +127,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
+          {p.scheduled ? null : <DropTags id={p.id} navigation={navigation} />}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
     </Screen>{toast}</View>
