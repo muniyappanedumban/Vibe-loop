@@ -551,14 +551,15 @@ export const Sparks = withParams(SparksScreen, [], 'Blink', () => useSocial.getS
 function SparksScreen({ navigation, route }: any) {
   const st = useSocial(); const ins = useSafeAreaInsets();
   const [i, setI] = useState(Number(route?.params?.start ?? 0)); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
-  const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null; useBlinkShot(sp?.id, sp?.by === 'me');
+  const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null;
   useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); }, [i]);
-  useEffect(() => { if (!sp) return; rememberBoosts('blink', [sp as any], true); boostStart(sp.id, 'blink'); return () => boostEnd(sp.id); }, [sp?.id]);   // a boosted Blink counts when it is seen
   useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();
   const advance = () => { if (blinkAd && !adShown.current && i === 2 && st.sparks.length > 3) { adShown.current = true; setAdOn(true); return; } if (i < st.sparks.length - 1) setI(i + 1); else navigation.goBack(); };
   useEffect(() => { if (!adOn) return; const t = setTimeout(() => { setAdOn(false); setI(x => x + 1); }, 6000); return () => clearTimeout(t); }, [adOn]);
+  useEffect(() => { if (!sp || adOn) return; rememberBoosts('blink', [sp as any], true); boostStart(sp.id, 'blink'); return () => boostEnd(sp.id); }, [sp?.id, adOn]);   // a boosted Blink counts when it is seen, not under the ad
+  useBlinkShot(adOn ? undefined : sp?.id, sp?.by === 'me');
   useEffect(() => { if (prog >= 1) advance(); }, [prog]);
   if (adOn && blinkAd) return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>

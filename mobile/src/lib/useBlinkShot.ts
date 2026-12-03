@@ -5,12 +5,13 @@ import { Platform } from 'react-native';
 import { call } from './api';
 import { t, useConfig } from './config';
 import { flash } from './flash';
-import { screenCapture, throttle } from './screenProtection';
+import { isCovered, useRoute } from './guard';
+import { blinkInFront, screenCapture, throttle } from './screenProtection';
 export function useBlinkShot(id: string | undefined, mine: boolean) {
   const on = useConfig(s => (s.cfg.features as any).blinkShots === true);
   useEffect(() => {
     const mod = screenCapture(); if (!on || !id || mine || Platform.OS !== 'ios' || !mod?.addScreenshotListener) return;
-    const once = throttle(10_000); const sub = mod.addScreenshotListener(() => { if (once()) call('POST', `/sparks/${encodeURIComponent(id)}/screenshot`).then(() => flash(t('blink.shot', 'The author may be told about your screenshot.'))).catch(() => {}); });
+    const once = throttle(10_000); const sub = mod.addScreenshotListener(() => { if (blinkInFront(useRoute.getState(), isCovered()) && once()) call('POST', `/sparks/${encodeURIComponent(id)}/screenshot`).then(() => flash(t('blink.shot', 'The author may be told about your screenshot.'))).catch(() => {}); });
     return () => sub.remove();
   }, [id, mine, on]);
 }
