@@ -295,7 +295,7 @@ def _pass(g: M.GameSession) -> None:
 def left(g: M.GameSession, uid: str) -> None:
     """Somebody left an open game (they are out of g.players, the version is counted): it goes on without them, or ends. Leaving a judged game under way loses it."""
     st = dict(g.state or {}); stay = humans(g)
-    if seats(g.game) == 2 or len(g.players) < min_players(g.game) or not g.players:
+    if seats(g.game) == 2 or not g.players or len(g.players) == min_players(g.game) - 1:      # fewer than that: still gathering players, the others go on waiting
         g.status = "done"
         if judged(g.game) and st.get("_moved") and len(stay) == len(g.players) == 1:
             res = {"winner": stay[0], "draw": False, "scores": {stay[0]: 1, uid: 0}, "reason": "left"}
@@ -387,7 +387,7 @@ def again(gid: str, req: Request, u: M.User = Depends(current_user), db: Session
 def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     g = _get(db, gid, u, lock=True)
     if u.id not in g.players: raise HTTPException(409, "You're not playing")
-    late = g.turn if g.status == "expired" else None      # its time ran out: whoever had to move lost it, not whoever tidies up
+    late = g.turn if g.status == "expired" and judged(g.game) else None      # its time ran out: whoever had to move lost it, not whoever tidies up
     g.players = [p for p in g.players if p != u.id]; g.version += 1
     if g.status == "open": left(g, u.id)
     if g.conv_id.startswith("comp:"):
@@ -420,7 +420,9 @@ def sweep(db: Session) -> int:
     from . import competitions
     for gid in db.scalars(select(M.GameSession.id).where(M.GameSession.conv_id.startswith("comp:"), M.GameSession.status == "open", M.GameSession.expires_at <= now).order_by(M.GameSession.expires_at).limit(500)).all():
         g = db.get(M.GameSession, gid, with_for_update={"skip_locked": True}, populate_existing=True)      # one at a time: no lock is held from match to match
-        if g and g.status == "open" and g.expires_at <= now: g.status = "expired"; competitions.forfeit(db, g, g.turn)
+        if g and g.status == "open" and g.expires_at <= now:
+            g.status = "expired"
+            if judged(g.game): competitions.forfeit(db, g, g.turn)      # played live, "turn" says nothing about who was missing: staff decide
         db.commit()
     n = db.execute(update(M.GameSession).where(M.GameSession.status == "open", M.GameSession.expires_at <= now, ~M.GameSession.conv_id.startswith("comp:")).values(status="expired")).rowcount or 0
     from sqlalchemy import delete
