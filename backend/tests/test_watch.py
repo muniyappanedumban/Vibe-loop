@@ -78,17 +78,28 @@ def test_staff_are_told_once_a_day_and_only_when_switched_on(client, admin, db, 
 
 
 def test_the_database_itself(monkeypatch, client):
-    import app.db as D
-    sent = []; real = D.SessionLocal
-    with real() as s: s.merge(M.KV(ns="ops", key="alertsink", value={"enabled": True, "webhookUrl": "https://h.example/x"})); s.commit()
-    def down(): raise OSError("no")
-    plan = [real, down, down, down, down, real]
+    sent = []; plan = list("uddd" "dudddu")
+    with SessionLocal() as s: s.merge(M.KV(ns="ops", key="alertsink", value={"enabled": True, "webhookUrl": "https://h.example/x"})); s.commit()
+    monkeypatch.setattr(O, "_redis", lambda: None)
     class Stop:
-        def wait(self, n):
-            if not plan: return True
-            monkeypatch.setattr(D, "SessionLocal", plan.pop(0)); return False
-    W.database_loop(Stop(), post=lambda url, json, timeout: sent.append(json["status"]))
-    assert sent == ["firing", "resolved"]
+        def wait(self, n): return not plan
+    def alive():
+        if plan.pop(0) == "d": raise OSError("no")
+    monkeypatch.setattr(W, "_alive", alive); answers = iter([500, 200, 200, 200, 200])
+    def post(url, json, timeout): sent.append(json["status"]); return type("R", (), {"status_code": next(answers)})
+    W.database_loop(Stop(), post=post)
+    assert sent == ["firing", "firing", "resolved", "firing", "resolved"]      # the first was refused and sent again; the second outage is told too
+
+
+def test_a_full_disk_is_not_over_because_its_check_fails_and_a_refused_alert_blocks_nobody(db, monkeypatch):
+    db.merge(M.KV(ns="ops", key="alertsink", value={"enabled": True, "webhookUrl": "https://h.example/x", "minSeverity": "high"}))
+    db.merge(M.KV(ns="ops", key="alertstate", value={"disk_full": True, "backup_age": True})); db.commit()
+    monkeypatch.setattr(AS, "current_alerts", lambda db: [W._a("a", True, "high", "A", ""), W._a("b", True, "high", "B", "")])
+    out = AS.evaluate_and_send(db, post=lambda url, json, timeout: type("R", (), {"status_code": 400 if json["key"] == "a" else 200}))
+    assert [b["key"] for b in out] == ["b"]
+    monkeypatch.undo()
+    from app import routes_vitals as V
+    monkeypatch.setattr(V, "_backups", lambda db=None: 1 / 0); assert "backup_age" not in {a["key"] for a in AS.current_alerts(db)}
 
 
 def test_errors_keep_no_private_data():

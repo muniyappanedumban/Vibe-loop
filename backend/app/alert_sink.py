@@ -31,7 +31,8 @@ def current_alerts(db: Session) -> list[dict]:
     for k, f in (("push", lambda: V._push(db)), ("backups", lambda: V._backups(db)), ("media", V._disk)):      # one that fails says so; the others still count
         def take(k=k, f=f): vit[k] = f(); return []
         out += guard(db, k, take)
-    out += O.alerts(rows, vit) + rules(db)
+    blind = {{"push": "push_failures", "backups": "backup_age", "media": "media_storage"}[k] for k in ("push", "backups", "media") if k not in vit}      # not measured is not "fine"
+    out += [a for a in O.alerts(rows, vit) if a["key"] not in blind] + rules(db)
     return out + guard(db, "breaches and jobs", lambda: _more(db))
 
 def _more(db: Session) -> list[dict]:
@@ -88,19 +89,22 @@ def evaluate_and_send(db: Session, post=None) -> list[dict]:
     s = sink(db)
     st_row = db.get(M.KV, ("ops", "alertstate")); state = dict((st_row.value if st_row else None) or {})
     sent = []; now = current_alerts(db); on = bool(s["enabled"] and s["webhookUrl"])
+    from .kvutil import kv_put
     from .watch import guard, tell_staff
     guard(db, "telling staff", lambda: tell_staff(db, s, now) or [])
-    gone = {k for k, v in state.items() if v} - {a["key"] for a in now}      # a check that failed and works again has no row of its own
+    gone = {k for k, v in state.items() if v and k.startswith("check_")} - {a["key"] for a in now}      # a check that works again has no row of its own. Any other missing alert wasn't measured: it stays as it was
+    db.commit()      # no transaction stays open while the webhook is asked
     for a in now + [{"key": k, "firing": False, "severity": "high", "title": k.replace("_", " "), "detail": "over", "runbook": "Admin → Vitals"} for k in sorted(gone)]:
         was = bool(state.get(a["key"]))
         if a["firing"] == was or not on or SEV.get(a["severity"], 0) < SEV.get(s["minSeverity"], 1): continue
-        if not (body := send(s, a, post)): break      # nobody was told: it stays new and is sent in the next round
-        state[a["key"]] = a["firing"]; sent.append(body)
-    db.merge(M.KV(ns="ops", key="alertstate", value=state)); db.commit()
+        body = send(s, a, post)
+        if body is None: break      # nobody answers: all of them wait for the next round
+        if not body: continue       # this one was refused: it is tried again, the others still go out
+        state[a["key"]] = a["firing"]; sent.append(body); kv_put(db, "ops", "alertstate", dict(state)); db.commit()
     return sent
 
 def send(s: dict, a: dict, post=None) -> dict | None:
-    """One alert to the webhook; None when it didn't arrive."""
+    """One alert to the webhook. Not taken: {} when it answered no, None when nobody answered."""
     if not (s["enabled"] and s["webhookUrl"]): return None
     body = {"status": "firing" if a["firing"] else "resolved", **{k: a[k] for k in ("key", "severity", "title", "detail", "runbook")},
             "at": int(time.time() * 1000), "env": os.environ.get("ENV", "dev"), "text": f"[{'FIRING' if a['firing'] else 'RESOLVED'}] {a['title']} — {a['detail']}"}
@@ -108,10 +112,10 @@ def send(s: dict, a: dict, post=None) -> dict | None:
         import httpx
         code = getattr((post or httpx.post)(s["webhookUrl"], json=body, timeout=5), "status_code", 200)
         if code < 300: return body
-        why = str(code)
-    except Exception as e: why = type(e).__name__
+        why, out = str(code), {}
+    except Exception as e: why, out = type(e).__name__, None
     import logging; logging.getLogger("vibeloop.alerts").error("alert webhook failed: %s", why)
-    return None
+    return out
 
 def alert_loop(stop, every_sec: int = 60):
     while not stop.wait(every_sec):

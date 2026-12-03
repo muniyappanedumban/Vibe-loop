@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 from . import models as M
-from .kvutil import kv_put
+from .kvutil import kv_ms, kv_put
 
 log = logging.getLogger("vibeloop.alerts")
 HOUR = 3_600_000
@@ -41,7 +41,7 @@ def _waiting(db: Session) -> dict:
     n = db.scalar(select(func.count()).select_from(D).where(D.status == "open", D.next_at < now - HOUR)) or 0
     if n: late.append(f"{n} failed pushes to try again")
     for label, cond in (("videos", (M.KV.ns == "render", M.KV.value["status"].as_string() == "queued")), ("studio jobs", _where("status", "queued"))):
-        ats = [int((v or {}).get("at") or now) for v in db.scalars(select(M.KV.value).where(*cond).limit(1000)) if (v or {}).get("reason") != "engine_waiting"]      # that one waits for a switch, not for a worker
+        ats = [int((v or {}).get("at") or now) for v in db.scalars(select(M.KV.value).where(*cond).order_by(kv_ms("at")).limit(1000)) if (v or {}).get("reason") != "engine_waiting"]      # that one waits for a switch, not for a worker
         if ats and min(ats) < now - HOUR: late.append(f"{len(ats)}{'+' if len(ats) == 1000 else ''} {label}, the oldest for {(now - min(ats)) // HOUR} h")
     return _a("work_stuck", late, "medium", "Work is waiting for more than an hour", ", ".join(late) or "nothing is late")
 
@@ -154,25 +154,44 @@ def mail(db: Session, to: list[str], alerts: list[dict]) -> bool:
 
 
 # ---------- the database itself
+_engine = None
+def _alive() -> None:
+    """Its own short connection: a full pool is not a database that is down, and a host that answers nothing is given up after 5 seconds."""
+    global _engine
+    from sqlalchemy import NullPool, create_engine
+    from .db import engine
+    if _engine is None: _engine = create_engine(engine.url, poolclass=NullPool, hide_parameters=True, connect_args={"connect_timeout": 5} if engine.dialect.name == "postgresql" else {})
+    with _engine.connect() as c: c.execute(text("select 1"))
+
+
 def database_loop(stop, every_sec: int = 60, post=None):
-    """In every process and without the leader's lock, which lives in the database. The webhook is remembered from when it last answered."""
-    from .alert_sink import sink, send
+    """In every process and without the leader's lock, which lives in the database. The webhook is remembered from when it was last read."""
+    from .alert_sink import sink
     from .db import SessionLocal
     last, fails, told = None, 0, False
     while not stop.wait(every_sec):
-        try:
-            with SessionLocal() as db: db.execute(text("select 1")); last = sink(db)
-            if told and _first("up"): send(last, _a("database_down", False, "high", "The database doesn't answer", "it answers again"), post)
-            fails, told = 0, False
+        try: _alive()
         except Exception as e:
             fails += 1
-            if fails >= 3 and not told and last:
-                if _first("down"): send(last, _a("database_down", True, "high", "The database doesn't answer", f"{type(e).__name__}, for about {fails} minutes", "RUNBOOK §3 Bad deploy / Outage"), post)
-                told = True
+            if fails >= 3 and not told and last: told = _say("down", last, f"{type(e).__name__}, for about {fails} minutes", post)
+            continue
+        fails = 0
+        if told: told = not _say("up", last, "it answers again", post)
+        try:
+            with SessionLocal() as db: last = sink(db)
+        except Exception: pass      # the pool is full: what was read before still holds
 
 
-def _first(what: str) -> bool:
-    """Many processes notice the same thing: one of them says it (with Redis; without it there is one process)."""
+def _say(what: str, s: dict, detail: str, post) -> bool:
+    """Many processes notice the same thing and one says it (with Redis; without it there is one process). False: not said, try again."""
+    from .alert_sink import send
     from .observability import _redis as r
-    try: return (c := r()) is None or bool(c.set(f"vl:dbalert:{what}", 1, nx=True, ex=600))
-    except Exception: return True
+    key = "vl:dbalert:"
+    try: c = r(); free = c is None or bool(c.set(key + what, 1, nx=True, ex=86400))
+    except Exception: c, free = None, True
+    if not free: return True
+    ok = bool(send(s, _a("database_down", what == "down", "high", "The database doesn't answer", detail, "RUNBOOK §3 Bad deploy / Outage"), post))
+    try:
+        if c is not None: c.delete(key + (("up" if what == "down" else "down") if ok else what))      # the next outage is news again
+    except Exception: pass
+    return ok

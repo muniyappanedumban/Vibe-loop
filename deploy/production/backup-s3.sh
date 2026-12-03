@@ -5,7 +5,7 @@
 set -eu
 apk add --no-cache aws-cli >/dev/null 2>&1 || true
 note() {   # Admin → Vitals and the alert "backup older than 26 h" read this
-  psql -qc "INSERT INTO kv (ns, key, value) VALUES ('ops', 'backup', json_build_object('at', extract(epoch from now())::bigint, 'name', '$1', 'bytes', $2)) ON CONFLICT (ns, key) DO UPDATE SET value = excluded.value"
+  PGCONNECT_TIMEOUT=10 PGOPTIONS='-c statement_timeout=10s -c lock_timeout=5s' psql -qc "INSERT INTO kv (ns, key, value) VALUES ('ops', 'backup', json_build_object('at', extract(epoch from now())::bigint, 'name', '$1', 'bytes', $2)) ON CONFLICT (ns, key) DO UPDATE SET value = excluded.value"
 }
 while true; do
   ok=0
