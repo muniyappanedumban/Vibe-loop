@@ -42,6 +42,8 @@ from . import app_installs as _AI  # noqa: E402  R114 port (#178): app-install c
 router.include_router(_AI.router)
 from . import campaign_wizard as WZ  # noqa: E402  R114 port (560fa98e2): templates, audiences, creative library, versions, appeals
 router.include_router(WZ.router)
+from . import ad_review as _RV  # noqa: E402  hold, assign, two-person approval, staff edit
+router.include_router(_RV.router)
 from . import ad_targeting as AT  # noqa: E402  R114 port: language / city / app version / IST dayparting
 FIN = perm("finance")
 MOD = perm("moderation")
@@ -370,7 +372,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
-    c.status = "draft"; WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
+    c.status = "draft"; _RV.forget(db, c, "first", "editedBy"); WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
 
 @router.delete("/business/campaigns/{cid}")
 def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -785,18 +787,22 @@ def admin_report_csv(cid: str, a: M.User = Depends(MOD), db: Session = Depends(g
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject", "request_changes", "pause", "resume", "cancel"]
-    note: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=300); seen: str | None = Field(default=None, max_length=64)      # what GET /admin/ad-review/queue showed
 
 @router.post("/admin/campaigns/{cid}/review")
 def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     c = HOLD.locked(db, cid)
     if not c: raise HTTPException(404, "Campaign not found")
+    _RV.not_mine(db, a, c.advertiser_id)
     allowed = {"approve": ("pending",), "reject": ("pending",), "request_changes": ("pending",), "pause": ("approved", "active", "paused"),
                "resume": ("paused",), "cancel": ("draft", "pending", "changes", "approved", "active", "paused")}[b.action]
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action == "pause" and c.status == "paused" and HOLD.by(db, c) == "staff": raise HTTPException(409, "Our team has paused it already")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     if b.action in ("approve", "resume"): never_gambling(c)
+    if b.action == "approve" and _RV.approve(db, c, a, b.seen, b.note):
+        audit(db, a.handle, "campaign.approve_first", f"{cid} {b.note}"); db.commit(); return {**cmp_json(c, True), "awaitingSecondApproval": True}
+    if b.action != "approve": _RV.forget(db, c, "first", "hold")      # an approval from before this decision is over
     if b.action == "pause": HOLD.pause(db, c, "staff")      # also one the business paused: from now on only staff resume it
     elif b.action == "resume": HOLD.resume(db, c, staff=True)
     else: c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "cancel": "cancelled"}[b.action]; HOLD.forget(db, c)

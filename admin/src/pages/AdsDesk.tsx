@@ -5,7 +5,8 @@ import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
-type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget: number; spent: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string };
+type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget: number; spent: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string;
+  seen?: string | null; post?: { text: string; media: string | null } | null; assignee?: string | null; firstApproval?: string | null };
 type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { url: string; kind: string }[]; status?: string; targeting: Record<string, unknown> };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
@@ -15,9 +16,9 @@ export function AdsDesk() {
   const { Card, Pill, Kpi } = KIT;
   const [tab, setTab] = useState<'campaigns' | 'creatives' | 'advertisers'>('campaigns');
   const [cst, setCst] = useState('pending'); const [ast, setAst] = useState('pending');
-  const cmps = useApi<Cmp[]>(`/admin/ad-campaigns${tab === 'campaigns' && cst !== 'all' ? `?status=${cst}` : ''}`);
+  const cmps = useApi<Cmp[]>(`/admin/ad-review/queue?view=${cst}`);
   const all = useApi<Cmp[]>('/admin/ad-campaigns');
-  const crs = useApi<{ creatives: Cr[] }>(tab === 'creatives' ? '/admin/ads/creatives?status=pending' : null);
+  const crs = useApi<{ creatives: Cr[] }>(tab === 'creatives' ? '/admin/ad-review/creatives' : null);
   const advs = useApi<Adv[]>(tab === 'advertisers' ? `/admin/advertisers${ast !== 'all' ? `?status=${ast}` : ''}` : null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const run = async (id: string, fn: () => Promise<unknown>, done: string, reload: () => void) => { setBusy(id); setMsg(null); try { await fn(); setMsg(done); reload(); all.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(null); } };
@@ -39,23 +40,25 @@ export function AdsDesk() {
       <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}
         {tab === 'campaigns' ? (<>
-          <div className="row mt">{['pending', 'active', 'approved', 'paused', 'changes', 'rejected', 'all'].map(s => <button key={s} className={'btn sm ' + (cst === s ? 'prism' : 'ghost')} onClick={() => setCst(s)}>{s}</button>)}</div>
+          <div className="row mt">{['pending', 'active', 'approved', 'paused', 'changes', 'rejected', 'held', 'mine', 'archived', 'all'].map(s => <button key={s} className={'btn sm ' + (cst === s ? 'prism' : 'ghost')} onClick={() => setCst(s)}>{s}</button>)}</div>
           {cmps.error ? <p className="muted">{cmps.error}</p> : !cmps.data?.length ? <p className="muted">Nothing here.</p> : (
             <table className="mt"><thead><tr><th>Campaign</th><th>Creative</th><th>Audience · placements</th><th>Budget</th><th>Delivery</th><th /></tr></thead>
               <tbody>{cmps.data.map(c => (
                 <tr key={c.id}>
-                  <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill></td>
-                  <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div>{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}</td>
+                  <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.assignee ? <div className="small">Assigned to {c.assignee}</div> : null}{c.firstApproval ? <div className="small">First approval: {c.firstApproval}. A second person is needed.</div> : null}</td>
+                  <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div>{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}{c.post ? <div className="small muted">Post: {c.post.text}</div> : null}</td>
                   <td className="small">{JSON.stringify(c.targeting ?? {})}<br />{(c.placements ?? []).join(', ')}</td>
                   <td>{inr(c.spent)} / {inr(c.budget)}</td>
                   <td className="small">{c.impressions} imp · {c.clicks} clicks{c.ctr != null ? ` · ${(c.ctr * 100).toFixed(2)}%` : ''}</td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     {c.status === 'pending' ? <>{noteBox(c.id)}
-                      <button className="btn sm prism" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'approve', note: note[c.id] ?? '' } }), 'Approved', cmps.reload)}>Approve</button>
+                      <button className="btn sm prism" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'approve', note: note[c.id] ?? '', seen: c.seen } }), c.firstApproval ? 'Second approval given' : 'Approval saved', cmps.reload)}>Approve</button>
                       <button className="btn sm ghost" disabled={busy === c.id || needNote(c.id)} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'request_changes', note: note[c.id] } }), 'Changes requested', cmps.reload)}>Request changes</button>
                       <button className="btn sm ghost" disabled={busy === c.id || needNote(c.id)} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'reject', note: note[c.id] } }), 'Rejected', cmps.reload)}>Reject</button></> : null}
                     {['approved', 'active'].includes(c.status) ? <button className="btn sm ghost" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'pause' } }), 'Paused', cmps.reload)}>Pause</button> : null}
                     {c.status === 'paused' ? <button className="btn sm prism" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'resume' } }), 'Resumed', cmps.reload)}>Resume</button> : null}
+                    {['pending', 'approved', 'active'].includes(c.status) ? <>{c.status !== 'pending' ? noteBox(c.id) : null}<button className="btn sm ghost" disabled={busy === c.id || (note[c.id] ?? '').trim().length < 5} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/hold`, { method: 'POST', body: { code: 'other', reason: note[c.id] } }), 'On hold', cmps.reload)}>Hold</button></> : null}
+                    {c.assignee ? null : <button className="btn sm ghost" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/assign`, { method: 'POST', body: {} }), 'Assigned to you', cmps.reload)}>Take it</button>}
                   </div></td>
                 </tr>))}</tbody></table>)}
         </>) : tab === 'creatives' ? (

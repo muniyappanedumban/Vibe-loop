@@ -103,6 +103,7 @@ LOOK = {"earn.tierLimits": "Creator earning: are the membership price limits the
         "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
         "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
+        "adreview.settings": "Ads Desk: is the two-approval limit the one asked for?",
         "trust.retention": "Trust rules: are the keep times the ones asked for?"}
 STUCK_MS = 5 * 60_000
 
