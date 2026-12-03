@@ -120,7 +120,7 @@ export interface Invoice { id: string; number: string; kind: string; month: stri
   taxInvoice: boolean; buyerGstin: string; placeOfSupply: string; dueAt: number | null; at: number;
   seller?: { legalName: string; gstin: string; stateCode: string; address: string }; buyer?: { name: string; address: string; gstin: string }; sac?: string;
   lines?: { description: string; taxable: number; rateBps: number }[] }
-export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?: number | null; spendable: number; recharge: { on: boolean; below: number; amount: number }; gstOn: boolean; [k: string]: unknown }
+export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?: number | null; spendable: number; creditLimit?: number; creditTermsDays?: number; recharge: { on: boolean; below: number; amount: number }; gstOn: boolean; [k: string]: unknown }
 export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string }   // stage: vibeloop5 23d605a16 (absent on older servers)
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
