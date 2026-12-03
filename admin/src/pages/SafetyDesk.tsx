@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { SafetyWords } from './SafetyWords';
 import { ACTION_TEXT, TYPE_TEXT, allowed, lengthProblem, type Alert, type Rules } from '../safetyDesk';
 
 type Layer = Record<string, unknown> & { contentRules?: { rules?: Record<string, Record<string, string>>; warningsBeforeSuspend?: number } };
@@ -58,5 +59,6 @@ export function SafetyDesk() {
       <div className="row mt"><label className="small">Warnings before an urgent alert <select value={warn ?? rules.warningsBeforeSuspend} onChange={e => setWarn(Number(e.target.value))}>{[1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></label>
         <button className="btn sm" disabled={busy || !dirty} onClick={save}>Save rules</button></div>
     </Card> : null}
+    <SafetyWords />
   </div>;
 }
