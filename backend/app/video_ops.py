@@ -156,7 +156,8 @@ def process(db: Session, row: M.KV) -> str:
         else:
             r = subprocess.run(scene_cmd(R.FFMPEG, src, float(req.get("sceneThreshold", 0.35))), capture_output=True, text=True, timeout=600)
             out = {"splits": parse_scenes(r.stderr)}
-        if r.returncode != 0: return finish("failed", error=(r.stderr or "ffmpeg failed").strip()[-300:])
+        if r.returncode != 0:      # FFmpeg's own words name the server's files: for the log, never for the person
+            log.warning("video_ops job %s: %s", row.key, (r.stderr or "")[-400:]); return finish("failed", error="The analysis didn't work. Try again.")
         from .routes_uploads import probe_duration
         dur = probe_duration(src) or 0
     except subprocess.TimeoutExpired: return finish("failed", error="The video took too long to analyse")
