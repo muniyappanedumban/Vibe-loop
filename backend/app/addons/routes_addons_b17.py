@@ -9,7 +9,7 @@ from datetime import datetime, timezone, date
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Header, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, cast, func, or_, select
+from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, cast, func, literal_column, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
@@ -284,7 +284,8 @@ def remind_one(db: Session, c: M.Conv) -> int:
 def remind_due(db: Session) -> int:
     if not on(db, None, F_GA): return 0
     sent = 0
-    for c in db.scalars(select(M.Conv).where(M.Conv.group == True)):  # noqa: E712
+    day = literal_column("to_char(to_timestamp(convs.at / 1000) AT TIME ZONE 'Asia/Kolkata', 'MM-DD')")      # only groups made on this day of a year, never every group
+    for c in db.scalars(select(M.Conv).where(M.Conv.group == True, day.in_((_today_date().strftime("%m-%d"), "02-29")))).all():  # noqa: E712
         sent += remind_one(db, c)
     return sent
 
@@ -312,7 +313,7 @@ def anniv_mute(cid: str, b: MuteIn, u: M.User = Depends(current_user), db: Sessi
 @router.get("/addons/b17/anniversaries")
 def anniv_upcoming(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_GA, "Group Anniversary")
-    rows = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == True)) if u.id in (c.members or [])]  # noqa: E712
+    rows = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == True, M.has_member(M.Conv.members, u.id))) if u.id in (c.members or [])]  # noqa: E712
     out = []
     for c in rows:
         created = _today_date(c.at); today_ = _today_date()
