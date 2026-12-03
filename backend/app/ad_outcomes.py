@@ -59,8 +59,8 @@ def bill(db: Session, c: A.Campaign | None, kind: str, ref: str) -> AdBillingEve
     from .routes_advertisers import wallet_add, book_revenue
     from . import routes_ad_billing as BILL
     key = f"{kind}:{ref}"
-    db.get(A.Advertiser, c.advertiser_id, with_for_update=True)            # the wallet's lock, as ad_event takes it
-    c = db.get(A.Campaign, c.id, with_for_update=True, populate_existing=True)   # vibeloop5 MED-2: budget/spent read under the lock
+    c = db.get(A.Campaign, c.id, with_for_update=True, populate_existing=True)   # the campaign first, then its advertiser: the order ad_event and _start_fixed take them in
+    db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
     if db.scalar(select(AdBillingEvent.id).where(AdBillingEvent.advertiser_id == c.advertiser_id, AdBillingEvent.dedup_key == key)): return None
     amount = BILL.can_spend(db, c.advertiser_id, min(b.max_bid, max(0, c.budget - c.spent)), M.now_ms())
     if amount < b.max_bid: return None                                         # not enough money: the outcome is free, never part-billed
