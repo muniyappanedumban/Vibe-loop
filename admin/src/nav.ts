@@ -189,7 +189,7 @@ export const HELP: Record<string, string> = {  // one page per line
   schedules: 'Turn a feature on or off between two times (India time), for everyone or some zones; it returns to normal when the time ends.',
   gamesdesk: 'The 30 chat games: master, one switch and a mode per game, rules, players and minutes.',
   smartfilters: 'Smart text, time, location, mood, weather, date and festival overlays: switches per mode, templates, versions.',
-  competitions: 'Chess competitions: make one, open entries, start it, cancel it, and decide a match that is stuck. Every step needs a reason.',
+  competitions: 'Chess and Ludo competitions: make one, open entries, start it, cancel it, and decide a match that is stuck. Every step needs a reason.',
   internships: 'Internships for verified winners: programmes, applications and each step. Reading contact details needs a reason and is recorded.',
   gamerewards: 'R78 game rewards: switches, rewards catalogue, cash locked until the owner records the legal check, verified winners and giving rewards.',
   switchdesk: 'One switch at a time: master, Hush/Glow sides, platforms, hold, people\'s own switch, history and put back.',

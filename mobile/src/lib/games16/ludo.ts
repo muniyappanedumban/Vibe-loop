@@ -54,3 +54,18 @@ export function ludoEvents(a: Ludo, b: Ludo, i: number) {
   const c = a.players[a.turn]; const was = a.pos[c][i], now = b.pos[c][i];
   return { out: was === -1 && now >= 0 ? 1 : 0, cap: a.players.some(o => o !== c && a.pos[o].some((p, k) => p >= 0 && b.pos[o][k] === -1)) ? 1 : 0, home: was !== HOME && now === HOME ? 1 : 0 };
 }
+
+// ---- played between phones: the server's state (backend game_rules/ludo.py) on this board
+export type LudoServer = { players: string[]; steps: Record<string, number[]>; turn: string | null; pending: number | null; rolls?: number[]; rolls_n?: number; log_n?: number;
+  log?: { by: string; roll: number; note?: string; token?: number; to?: number; captured?: unknown[] }[]; result?: { winner?: string | null } | null };
+/** The server counts 0 = yard, 1 = the start square … 57 = home; this board counts one less. Seat number = colour. */
+export function ludoFrom(v: LudoServer): Ludo {
+  const players = v.players.map((_, i) => i), w = v.result?.winner; const base = ludoNew(players);
+  return { ...base, pos: base.pos.map((row, c) => (v.steps[v.players[c]] ?? []).length ? v.steps[v.players[c]].map(x => x - 1) : row), turn: Math.max(0, v.players.indexOf(v.turn ?? w ?? '')), roll: v.pending, winner: w ? v.players.indexOf(w) : null };
+}
+/** What the last roll or move was, in words. */
+export function ludoLast(v: LudoServer, name: (id: string) => string): string {
+  const l = v.log?.[v.log.length - 1]; if (!l) return '';
+  const did = l.note === 'no move' ? 'and nothing could move' : l.note ? 'the third 6 in a row, and lost the turn' : l.captured?.length ? 'and sent a piece back' : l.to === HOME + 1 ? 'and brought a piece home' : '';
+  return `${name(l.by)} rolled ${l.roll}${did ? ` ${did}` : ''}.`.replace('6 the third', '6, the third');
+}

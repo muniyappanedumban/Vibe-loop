@@ -48,6 +48,27 @@ def test_a_bracket_played_with_real_chess(client, riya, admin, monkeypatch):
         db.query(M.GameSession).filter(M.GameSession.id == sid).delete(); db.commit()
 
 
+def test_a_ludo_match_between_two_phones(client, riya, admin, monkeypatch):
+    """The server rolls; only the person whose turn it is plays; the last piece home moves the bracket on."""
+    from tests.conftest import login
+    _on(monkeypatch); monkeypatch.setitem(BASE["features"], "game_ludo", True); two = login(client, "u2@demo.vibeloop.app")
+    r = client.post("/admin/competitions", headers=admin, json={"game": "ludo", "title": "Ludo Cup", "reason": "weekly cup"}); assert r.status_code == 200, r.text; cid = r.json()["id"]
+    client.post(f"/admin/competitions/{cid}/open", headers=admin, json={"reason": "entries open"})
+    for h in (riya, two): assert client.post(f"/competitions/{cid}/entries", headers=h, json={}).status_code == 200
+    assert client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "starts now"}).status_code == 200
+    sid = client.get(f"/competitions/{cid}", headers=riya).json()["matches"][0]["sessionId"]; g = client.get(f"/games/{sid}", headers=riya).json()
+    first = g["players"][0]; a, b = (riya, two) if first == "usr_riya" else (two, riya); play = lambda h, v, mv: client.post(f"/games/{sid}/move", headers=h, json={"version": v, "move": mv})   # noqa: E731
+    assert play(b, g["version"], {"roll": True}).status_code == 409 and play(a, g["version"], {"roll": 6}).status_code != 200        # not their turn; nobody names their own roll
+    r = play(a, g["version"], {"roll": True}); assert r.status_code == 200 and r.json()["state"]["rolls"][-1] in range(1, 7)
+    with SessionLocal() as db:                                       # one step from winning
+        x = db.get(M.GameSession, sid); x.state = {**x.state, "turn": first, "pending": 1, "steps": {**x.state["steps"], first: [57, 57, 57, 56]}}; x.turn = first; v = x.version; db.commit()
+    r = play(a, v, {"token": 3}); assert r.status_code == 200 and r.json()["state"]["result"]["winner"] == first, r.text
+    done = client.get(f"/competitions/{cid}", headers=riya).json(); assert done["status"] == "done" and done["matches"][0]["winner"]
+    with SessionLocal() as db:
+        for T in (C.Badge, C.CompetitionMatch, C.CompetitionEntry, C.Competition): db.query(T).delete()
+        db.query(M.GameSession).filter(M.GameSession.id == sid).delete(); db.commit()
+
+
 def test_three_entries_one_bye(client, admin, monkeypatch):
     _on(monkeypatch)
     with SessionLocal() as db:

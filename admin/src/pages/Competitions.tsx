@@ -1,4 +1,4 @@
-/* R78 competitions (competitions.py, features.competitions OFF). Chess only: the one server-judged game two phones can play in the app. */
+/* R78 competitions (competitions.py, features.competitions OFF). Only the games two phones can play against each other in the app. */
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { KIT } from '../App';
@@ -10,7 +10,8 @@ type Match = { id: string; round: number; a: Side; b: Side; winner: Side; state:
 const STATE: Record<string, string> = { decided: 'Decided', playing: 'Being played', waiting: 'Waiting for players', empty: 'Nobody reached it', needs_staff: 'You decide: these two can\'t play each other' };
 const NEXT: Record<string, [string, string][]> = { draft: [['open', 'Open entries'], ['cancel', 'Cancel it']], open: [['start', 'Start'], ['cancel', 'Cancel it']], running: [['cancel', 'Cancel it']] };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const EMPTY = { title: '', kind: 'solo', teamMin: '2', teamMax: '5', entryMax: '64', startsAt: '', adultsOnly: true };
+const GAMES = [['chess', 'Chess'], ['ludo', 'Ludo']];
+const EMPTY = { game: 'chess', title: '', kind: 'solo', teamMin: '2', teamMax: '5', entryMax: '64', startsAt: '', adultsOnly: true };
 
 export function Competitions() {
   const { Card, Pill } = KIT;
@@ -26,7 +27,7 @@ export function Competitions() {
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const team = f.kind === 'team';
-  const make = () => post('', { game: 'chess', title: f.title.trim(), kind: f.kind, teamMin: team ? Number(f.teamMin) : 1, teamMax: team ? Number(f.teamMax) : 1, entryMax: Number(f.entryMax), startsAt: istToMs(f.startsAt) ?? null, adultsOnly: f.adultsOnly }, 'Made. Open its entries when you are ready.');
+  const make = () => post('', { game: f.game, title: f.title.trim(), kind: f.kind, teamMin: team ? Number(f.teamMin) : 1, teamMax: team ? Number(f.teamMax) : 1, entryMax: Number(f.entryMax), startsAt: istToMs(f.startsAt) ?? null, adultsOnly: f.adultsOnly }, 'Made. Open its entries when you are ready.');
   return <>
     <Card title="Reason for what you do next"><input aria-label="Reason" maxLength={300} placeholder="At least 5 letters. It is kept in the audit log." value={reason} onChange={e => setReason(e.target.value)} />{msg ? <p className="small" role="status">{msg}</p> : null}</Card>
     <Card title="Competitions">{!items ? <p className="small">{msg ? '' : 'Loading…'}</p> : !items.length ? <p className="small">None yet.</p> :
@@ -34,8 +35,9 @@ export function Competitions() {
         <td className="row">{(NEXT[c.status] ?? []).map(([a, l]) => <button key={a} className="btn sm ghost" disabled={busy || !why} onClick={() => post(`/${c.id}/${a}`, {}, 'Done.', one?.id)}>{l}</button>)}<button className="btn sm ghost" onClick={() => open(c.id)}>Matches</button></td></tr>)}</tbody></table></div>}</Card>
     {one ? <Card title={`Matches in ${one.title}`}>{!one.matches.length ? <p className="small">Matches appear when it starts.</p> : <div className="tablewrap"><table><thead><tr><th>Round</th><th>Players</th><th>Result</th><th /></tr></thead><tbody>{one.matches.map(m => <tr key={m.id}><td>{m.round}</td><td>{[m.a, m.b].map(s => s?.name).filter(Boolean).join(' and ') || 'Not decided yet'}</td><td>{m.winner ? `${m.winner.name} won` : STATE[m.state] ?? m.state}</td>
       <td className="row">{one.status === 'running' && m.a && m.b && (m.state === 'playing' || m.state === 'needs_staff') ? [m.a, m.b].map(s => <button key={s.id} className="btn sm ghost" disabled={busy || !why} onClick={() => post(`/${one.id}/matches/${m.id}/decide`, { winnerEntry: s.id }, 'Decided.', one.id)}>{s.name} wins</button>) : null}</td></tr>)}</tbody></table></div>}</Card> : null}
-    <Card title="New chess competition"><div className="fgrid">
+    <Card title="New competition"><div className="fgrid">
       <label><small>Title</small><input maxLength={120} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
+      <label><small>Game</small><select value={f.game} onChange={e => setF({ ...f, game: e.target.value })}>{GAMES.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select></label>
       <label><small>Who enters</small><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="solo">One person</option><option value="team">Teams</option></select></label>
       {team ? <><label><small>Smallest team</small><input type="number" min={1} max={200} value={f.teamMin} onChange={e => setF({ ...f, teamMin: e.target.value })} /></label><label><small>Largest team</small><input type="number" min={1} max={200} value={f.teamMax} onChange={e => setF({ ...f, teamMax: e.target.value })} /></label></> : null}
       <label><small>Most entries</small><input type="number" min={2} max={1024} value={f.entryMax} onChange={e => setF({ ...f, entryMax: e.target.value })} /></label>
