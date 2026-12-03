@@ -170,6 +170,7 @@
 /admin/ranking/rollback/{version}
 /admin/render/{pid}/retry
 /admin/reports/{rid}
+/admin/case-files/report/{cid}/{name}
 /admin/reviews/{rid}
 /admin/rights/assets/{aid}
 /admin/rights/assets/{aid}/approve

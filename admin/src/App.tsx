@@ -552,6 +552,17 @@ function Users() {
   </Card></>;
 }
 
+type Reported = { kind: string | null; state: string; text: string; media: string[]; by: { id: string; handle: string; name: string } | null; removed: boolean };
+/** What a report is about: staff decide on the words and the files, not on an id. */
+function ReportedContent({ id }: { id: string }) {
+  const [open, setOpen] = useState(false); const r = useApi<Reported>(open ? `/admin/reports/${id}` : null); const d = r.data;
+  if (!open) return <button className="btn sm ghost" onClick={() => setOpen(true)}>Show what was reported</button>;
+  if (r.error) return <ApiErr msg={r.error} retry={r.reload} />;
+  if (!d) return <small className="muted">Loading…</small>;
+  return <div>{d.by && <small>By <b>{d.by.name}</b> <span className="mono">{d.by.handle}</span></small>}{d.removed && <Pill tone="gray">not visible now</Pill>}
+    {d.text ? <blockquote className="sudetails">{d.text}</blockquote> : !d.media.length && <small className="muted">{d.state === 'gone' ? 'It isn’t there any more.' : 'No words or files to show.'}</small>}
+    {d.media.map((m, i) => <CaseFile key={m} url={`/admin/case-files/report/${id}/${m.replace(/^\/media\//, '')}`} label={`file ${i + 1}`} />)}</div>;
+}
 function Moderation() {
   const r = useApi<Report[]>('/admin/reports');
   const st = useSettings();
@@ -563,7 +574,7 @@ function Moderation() {
     const open = (x: Report) => x.status === 'open' || x.status === 'escalated';
     const list = all.filter(m => tab === 'all' || open(m));
     const act = (m: Report, status: 'approved' | 'removed' | 'escalated') =>
-      run(() => api(`/admin/reports/${m.id}`, { method: 'PATCH', body: { status, reasonCode: codes[m.id] } }), `Report ${m.id} ${status} · ${codes[m.id]}`, r.reload);
+      run(() => api<{ note?: string }>(`/admin/reports/${m.id}`, { method: 'PATCH', body: { status, reasonCode: codes[m.id] } }), `Report ${m.id} ${status} · ${codes[m.id]}`, x => { if (x?.note) alert(x.note); r.reload(); });
     return <>
       <div className="kpis k3">
         <Kpi label="Open" value={String(all.filter(m => m.status === 'open').length)} />
@@ -571,10 +582,10 @@ function Moderation() {
         <Kpi label="Resolved" value={String(all.filter(m => m.status === 'approved' || m.status === 'removed').length)} />
       </div>
       <Card title="Review queue" extra={<div className="row"><LivePill /><Tabs v={tab} set={setTab} opts={[['pending', 'Open'], ['all', 'All']]} /></div>}>
-        <p className="note">Choose a reason code before approving, removing or escalating — the API rejects decisions without one. Removing hides the reported post.</p>
+        <p className="note">Choose a reason code before approving, removing or escalating — the API rejects decisions without one. Removing takes the content down and tells both people. Your decision counts for every open report about the same thing.</p>
         <div className="mlist">{list.map(m => <div key={m.id} className="mitem">
           <div className="thumb" />
-          <div className="grow"><b>{m.reason}</b><small>target <code>{m.target}</code> · reported by {m.reporter} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code></div>
+          <div className="grow"><b>{m.reason}</b><small>target <code>{m.target}</code> · reported by {m.reporter} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code><ReportedContent id={m.id} /></div>
           <St v={m.status} />
           {open(m) && <div className="row">
             <select aria-label="Reason code" value={codes[m.id] ?? ''} onChange={e => setCodes(c => ({ ...c, [m.id]: e.target.value }))}>

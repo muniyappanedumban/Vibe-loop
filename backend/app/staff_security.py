@@ -145,7 +145,7 @@ LISTS = {"Payout": "creator_id", "PayoutHold": "creator_id", "CreatorKyc": "crea
          "TrustDoc": "user_id", "TrustCheck": "user_id", "Advertiser": "owner_id"}
 # What somebody with a state limit may read (GET). Everything else is refused, so a new page can't leak by being forgotten (vibeloop3, 3 Dec).
 # Pages about ONE person or record (RECORDS, {uid}) are open too: people_named asks whose it is.
-PEOPLE_PAGES = """users reports search payouts payouts/send-screen kyc appeals privacy privacy/consents privacy/queue speakup speakup/queue support/queue money/orders money/orders.csv money/refunds
+PEOPLE_PAGES = """users reports reports/{} search payouts payouts/send-screen kyc appeals privacy privacy/consents privacy/queue speakup speakup/queue support/queue money/orders money/orders.csv money/refunds
  money/refund-requests ledger subscriptions trust/queue trust/docs otp identity incidents"""      # narrowed: LISTS, or the route itself
 SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles zones slabs languages pages pages/{} user-app/schema kv/{} config/layers config/tree theme/campaigns theme/presets designs/looks
  features/registry features/modes features/switch/{} feature-schedules academy/lessons academy/lessons/{} ads/brand-safety ads/policy ads/slabs app-family assistant/faq assistant/settings badges/types boosts/settings

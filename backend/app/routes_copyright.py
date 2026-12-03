@@ -111,7 +111,7 @@ def decide(nid: str, b: DecideIn, a: M.User = Depends(MOD), db: Session = Depend
     p = db.get(M.Post, n.post_id)
     if b.action == "takedown":
         n.status = "taken_down"
-        if p: p.hidden = True
+        if p: p.hidden = True; from .report_desk import stay_down; stay_down(db, p.id)
         db.add(M.Notice(user_id=n.author_id, kind="copyright", title="A post was removed after a copyright notice",
                         body="If you believe this was a mistake you can send a counter-notice from Settings → Copyright.", route="Copyright", params={"id": n.id}))
     elif b.action == "reject":
