@@ -68,6 +68,7 @@ def start_loops(stop):
         jobs.start(name, fn, stop)
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
+    from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)
     def _studio_loop(stop):
         from .db import SessionLocal
