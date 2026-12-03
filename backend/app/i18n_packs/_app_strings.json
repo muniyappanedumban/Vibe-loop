@@ -2348,7 +2348,6 @@
  "app.screens.Loops.small_private_honest_feedback": "Small, private, honest feedback",
  "app.screens.Loops.tell_the_creator_why_helps_quality_score": "Tell the creator why (helps quality score)",
  "app.screens.Loops.template": "TEMPLATE",
- "app.screens.Loops.testing_mode_you_re_recording_reactions_": "Testing mode: you're recording reactions on behalf of Loop members (server-verified when signed in). Low-effort replies (1–2 characters) do not count toward the score.",
  "app.screens.Loops.the_first_line_viewers_hear": "The first line viewers hear",
  "app.screens.Loops.this_is_what_your_members_see_they_react": "This is what your members see. They react in their own app: nobody can react for them.",
  "app.screens.Loops.vibes": "Vibes",
