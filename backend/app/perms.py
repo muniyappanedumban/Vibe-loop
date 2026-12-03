@@ -131,7 +131,7 @@ def action_of(request: Request) -> str | None:
     if request.method == "DELETE": return "delete"
     last = path.rsplit("/", 1)[-1]
     if request.method in ("POST", "PUT") and last in ("approve", "decide", "review", "verify"): return "approve"
-    if "export" in path: return "export"
+    if "export" in path or path.endswith(".csv"): return "export"
     return None
 
 MONEY_AREAS = {"finance", "pricing", "refunds", "payouts"}
@@ -170,7 +170,7 @@ def perm(key: str | None = None):
         mine = user_perms(db, u)
         if need not in mine: raise HTTPException(403, f"Requires permission: {need}")
         act = action_of(request) if need.endswith((".write", ".read")) else None
-        if act and f"{need.split('.')[0]}.{act}" in ALL and f"{need.split('.')[0]}.{act}" not in mine:
+        if act and not (act == "export" and u.role == "auditor") and f"{need.split('.')[0]}.{act}" in ALL and f"{need.split('.')[0]}.{act}" not in mine:
             raise HTTPException(403, f"Requires permission: {need.split('.')[0]}.{act}")
         return u
     return dep

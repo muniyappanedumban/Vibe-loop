@@ -919,7 +919,8 @@ def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX,
     if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, f"%{q}%"))   # R113: email exact once encrypted
     from .staff_security import staff_zones
     if (z := staff_zones(db, a)): s = s.where(M.User.state.in_(z))
-    return [user_admin_json(u) for u in db.scalars(s)]
+    from .staff_security import hide_email
+    return hide_email(db, a, [user_admin_json(u) for u in db.scalars(s)])
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
@@ -959,8 +960,8 @@ def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=
     if a.role != "owner":
         from .report_target import of_person
         s = s.where(*(M.Report.target.not_in(q) for q in of_person(a.id)))      # who reported them stays unknown to them
-    rows = db.scalars(s).all(); st = states(db, [r.target for r in rows])
-    return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "targetState": st[r.target], "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in rows]
+    rows = db.scalars(s).all(); st = states(db, [r.target for r in rows]); who = __import__("app.staff_security", fromlist=["x"]).may_see(db, a, "moderation.write")      # who reported it: for those who decide
+    return [{"id": r.id, "reporter": r.reporter_id if who else None, "target": r.target, "targetState": st[r.target], "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in rows]
 @app.patch("/admin/reports/{rid}")
 def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     r = db.get(M.Report, rid)
@@ -1092,7 +1093,8 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
     from .staff_security import staff_zones
     z = staff_zones(db, a); near = M.User.state.in_(z) if z else M.User.id.is_not(None)      # staff with a state limit: people of those states and what they made, and no audit rows or uploads
     theirs = lambda col: col.in_(select(M.User.id).where(near)) if z else col.is_not(None)      # noqa: E731
-    return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(near, __import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, like)).limit(20))],
+    from .staff_security import hide_email
+    return {"users": hide_email(db, a, [user_admin_json(u) for u in db.scalars(select(M.User).where(near, __import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, like)).limit(20))]),
             "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like), theirs(M.Post.author_id), *([] if "moderation.read" in mine else [M.Post.hidden.is_(False)])).limit(20))] if "content.read" in mine else [],
             "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like), theirs(M.Loop.owner_id)).limit(20))] if "content.read" in mine else [],
             "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(0 if z else 20))] if "audit.read" in mine else [],

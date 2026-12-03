@@ -174,7 +174,9 @@ STAFF = perm("finance")
 def admin_store(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     prods = db.scalars(select(M.Product).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))).all()
     users = {u.id: u.handle for u in db.scalars(select(M.User).where(M.User.id.in_({p.creator_id for p in prods})))} if prods else {}
-    return {"products": [{**product_json(p, owner_view=True), "creatorHandle": users.get(p.creator_id)} for p in prods],
+    from .staff_security import may_see
+    cut = {} if may_see(db, a, "finance.write", "content.write") else {"mediaUrl": None}      # a link that opens the paid file
+    return {"products": [{**product_json(p, owner_view=True), **cut, "creatorHandle": users.get(p.creator_id)} for p in prods],
             "orders": [order_json(o, staff=True) for o in db.scalars(select(M.Order).where(M.Order.kind == "product").order_by(M.Order.at.desc()).limit(100))]}
 
 class AdminProductPatch(BaseModel): active: bool

@@ -195,3 +195,13 @@ def test_private_pages_need_more_than_reading_and_are_logged(client):
     h = login(client, _set("u5", role="super_admin"))
     for p in pages: assert client.get(p, headers=h).status_code == 200, p
     with SessionLocal() as db: assert {a.detail for a in db.query(M.Audit).filter(M.Audit.action == "staff.private_read")} >= set(pages)
+
+
+def test_contacts_and_one_persons_money_are_masked_for_who_only_reads(client, admin):
+    h = login(client, _set("u5", role="analyst"))
+    mail = client.get("/admin/users/usr_riya", headers=admin).json()["email"]
+    for p in ("/admin/users?q=riya", "/admin/search?q=riya", "/admin/users/usr_riya"): r = client.get(p, headers=h); assert r.status_code == 200 and mail not in r.text, p
+    assert mail in client.get("/admin/users?q=riya", headers=admin).text and client.get("/admin/search?q=a", headers=h).json()["audit"] == []
+    for p in ("/admin/money/orders", "/admin/payouts", "/admin/advertisers", "/admin/ledger", "/admin/subscriptions"): assert client.get(p, headers=h).status_code == 403, p
+    with SessionLocal() as db: db.add(M.Report(reporter_id="u1", target="usr_riya", reason="spam")); db.commit()
+    assert all(x["reporter"] is None for x in client.get("/admin/reports", headers=h).json()) and any(x["reporter"] == "u1" for x in client.get("/admin/reports", headers=admin).json())
