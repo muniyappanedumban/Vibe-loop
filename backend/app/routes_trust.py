@@ -462,7 +462,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
             from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
         elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False
-        elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
+        elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): _not_listed(db, m); m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
         elif ap.kind in ("campaign", "creative"):
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
@@ -643,10 +643,14 @@ def scan_queue(status: str = "pending", a: M.User = Depends(STAFF), db: Session 
              "url": "/media/" + media_name(m)} for m, h in db.execute(q).all()]
 
 class ScanIn(BaseModel): verdict: str = Field(pattern=r"^(clean|blocked)$"); addToBlocklist: bool = False; label: str = Field(default="", max_length=120)
+def _not_listed(db: Session, m: M.MediaFile):
+    if m.sha256 and db.get(M.BlockedHash, m.sha256): raise HTTPException(409, "This file is on the blocklist. Security staff take it off there first")
+
 @router.post("/admin/media/{mid}/scan")
 def admin_scan(mid: str, b: ScanIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     m = db.get(M.MediaFile, mid)
     if not m: raise HTTPException(404, "No such file")
+    if b.verdict == "clean": _not_listed(db, m)
     m.scan_status = b.verdict; m.scan_note = f"{'cleared' if b.verdict == 'clean' else 'blocked'} by {a.handle}" + (f": {b.label}" if b.label else "")
     if b.verdict == "blocked":
         for p in db.scalars(select(M.Post).where(M.Post.media_url.like(f"/media/{m.id}.%"))): p.hidden = True

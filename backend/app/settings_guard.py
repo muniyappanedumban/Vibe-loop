@@ -45,6 +45,22 @@ def _finance(db: Session, a: M.User, switches: list[str]) -> None:
     if req is None: refuse(switches)
     money_step_up(db, a, req)
 
+# Keys of outside services, by the permission of those who answer for them. With a payment key one could call an order paid or move payouts; with the
+# senders of codes or the sign-in one could get into other people's accounts; the others see people's calls and uploads (vibeloop5, 3 Dec 2026).
+PLUGS = {**dict.fromkeys(("razorpay", "cashfree", "payu", "razorpayx", "cashfreePayouts"), "finance.write"),
+         **dict.fromkeys(("smtp", "msg91", "jioTrueConnect", "googleSignIn", "scanner", "livekit", "turn"), "security.write")}
+
+def plug_key(db: Session, a: M.User, name: str) -> None:
+    from .perms import money_step_up, user_perms
+    if not (need := PLUGS.get(name)): return
+    if a.role != "owner" and need not in user_perms(db, a): refuse([name], "protected_key", "{} can't be changed with your permissions (" + need + ").")
+    if (req := db.info.get("staff_request")) is None: refuse([name], "protected_key", "{} can't be changed here.")
+    money_step_up(db, a, req)
+
+def need(db: Session, a: M.User, perm: str, what: str) -> None:
+    from .perms import user_perms
+    if a.role != "owner" and perm not in user_perms(db, a): raise HTTPException(403, f"{what} needs the permission {perm}")
+
 def money_key(db: Session, a: M.User, key: str) -> None:
     """A route about ONE feature that could let a money switch come on (a schedule, a lifted hold or mode, a rollout)."""
     if key.split(".")[-1] in money_switches(): _finance(db, a, [key])

@@ -90,3 +90,40 @@ def test_no_setting_turns_off_the_second_step_of_staff(client, monkeypatch):
     with SessionLocal() as db:
         one = lambda role: S.mfa_on(db, M.User(role=role, totp_secret="x"))
         assert one("owner") and one("moderator") and not one("creator")
+
+
+WHY = {"reason": "a test of this"}
+
+def test_settings_staff_cannot_undo_what_protects(client, admin):
+    h = login(client, _set("u5", role="config_manager")); ok = lambda r: r.status_code
+    assert ok(client.post("/admin/connect/emergency", headers=h, json={"on": True, **WHY})) == 200
+    assert ok(client.post("/admin/connect/emergency", headers=h, json={"on": False, **WHY})) == 202      # a second person
+    assert ok(client.post("/admin/connect/providers", headers=h, json={"name": "global", "label": "Any", "capability": "email", "baseUrl": "https://x.example", **WHY})) == 409
+    from app import connect as C
+    with SessionLocal() as db: assert "emergency" in C.allow(db, "expo")
+    assert ok(client.put("/admin/connect/plugs/razorpay", headers=h, json={"enabled": False, **WHY})) == 403
+    assert ok(client.put("/admin/features/holds/live", headers=h, json={"kind": "legal", **WHY})) == 200
+    assert ok(client.request("DELETE", "/admin/features/holds/live", headers=h, json=WHY)) == 202
+    assert ok(client.post("/admin/features/history/live/rollback", headers=h, json={"index": 0, **WHY})) == 403
+    assert ok(client.put("/admin/search/restricted?module=glow", headers=admin, json={"words": ["badword", "worse"]})) == 200
+    assert ok(client.put("/admin/search/restricted?module=glow", headers=h, json={"words": ["badword"]})) == 403
+    assert ok(client.put("/admin/search/restricted?module=glow", headers=h, json={"words": ["badword", "worse", "third"]})) == 200
+
+
+def test_a_blocklisted_file_is_never_marked_clean(client, admin):
+    with SessionLocal() as db:
+        db.add(M.BlockedHash(sha256="ab" * 32, label="t")); db.add(M.MediaFile(id="mf_bl", owner_id="u1", kind="image", mime="image/png", size=1, sha256="ab" * 32, scan_status="blocked")); db.commit()
+    assert client.post("/admin/media/mf_bl/scan", headers=admin, json={"verdict": "clean"}).status_code == 409
+
+
+def test_emergency_access_has_no_id_documents(client):
+    from app import perms as P, staff_security as S
+    _set("u5", role="security_admin")
+    with SessionLocal() as db:
+        db.add(M.KV(ns=S.BG_NS, key="u5", value={"until": M.now_ms() + 60_000})); db.commit()
+        mine = P.user_perms(db, db.get(M.User, "u5")); assert "finance.write" in mine and not [p for p in mine if p.startswith("trust_docs")]
+
+
+def test_only_the_owner_limits_other_security_admins(client, admin):
+    _set("u4", role="super_admin"); h = login(client, _set("u5", role="security_admin")); b = {"zones": ["TN"], **WHY}
+    assert client.put("/admin/staff/u4/scope", headers=h, json=b).status_code == 403 and client.put("/admin/staff/u4/scope", headers=admin, json=b).status_code == 200

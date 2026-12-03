@@ -206,6 +206,10 @@ class SoundPatch(BaseModel):
 def admin_edit_sound(sid: str, b: SoundPatch, staff: M.User = Depends(perm("content.write")), db: Session = Depends(get_db)):
     s = db.get(Sound, sid)
     if not s: raise HTTPException(404, "Sound not found")
+    if b.status == "active" and s.status != "active":
+        from .rights_uploads import UploadDeclaration as D
+        d = db.scalar(select(D.status).where(D.sound_id == s.id).order_by(D.at.desc()).limit(1))
+        if d and d != "APPROVED": raise HTTPException(409, "Rights review hasn't approved this sound")
     for k, attr in (("title", "title"), ("artist", "artist"), ("genre", "genre"), ("status", "status"), ("coverUrl", "cover_url")):
         v = getattr(b, k)
         if v is not None: setattr(s, attr, v.strip() if isinstance(v, str) and attr != "status" else v)
