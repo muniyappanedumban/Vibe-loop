@@ -44,6 +44,7 @@ PUBLIC = {
     "GET /_site/watch",
     "GET /_site/player.js",
     "GET /_site/p/{pid}/captions.vtt",      # only what /p/{pid} already shows; OFF = not found
+    "GET /_site/transparency",      # published half-year numbers only (small counts are hidden); OFF = not found
     "GET /app-config",
     "GET /apps/update",
     "GET /auth/challenge",
