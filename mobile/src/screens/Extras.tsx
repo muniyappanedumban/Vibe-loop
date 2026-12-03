@@ -1,3 +1,4 @@
+import { useGet } from '../lib/useGet';
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
 import { MyPlansRow } from './MyPlans';
 import { Ev } from '../lib/motionEvent';
@@ -19,7 +20,6 @@ import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
 import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
@@ -81,23 +81,23 @@ export function Emoji({ route }: any) {
 }
 
 export function Growth() {
-  const st = useSocial(); const mine = st.posts.filter(p => p.mine); const all = st.posts;
-  const sum = (ps: typeof all, f: (p: any) => number) => ps.reduce((a, p) => a + f(p), 0);
-  const base = mine.length ? mine : all;
+  const st = useSocial(); const base = st.posts.filter(p => p.mine);   // only this person's own numbers
+  const { d: best } = useGet<{ slots: { day: string; hour: number; drops: number; avgEngagement: number }[]; caveat?: string }>(online() ? '/me/best-times' : null);   // 404 while features.creatorTools is off
+  const sum = (ps: typeof base, f: (p: any) => number) => ps.reduce((a, p) => a + f(p), 0);
   const hearts = sum(base, p => Object.values(p.reactions as Record<string, number>).reduce((a, b) => a + b, 0)); const views = sum(base, p => p.views); const shares = sum(base, p => p.shares);
-  const hours = [2, 3, 1, 1, 2, 4, 7, 9, 8, 6, 5, 6, 7, 6, 5, 6, 8, 10, 12, 14, 13, 10, 7, 4];
   const top = [...base].sort((a, b) => b.shares - a.shares).slice(0, 3);
   return (
     <Screen>
-      <Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} sub={mine.length ? 'Your posts' : 'Sample posts — you haven’t posted yet'} />
+      <Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} sub={base.length ? 'Your posts' : $t("app.screens.Extras.no_posts_yet", "You haven’t posted yet")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(hearts)], ['send', 'Shares', compact(shares)], ['users', 'Circle', String(st.following.length)]].map(([i, l, v]) => (
           <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text><Text style={[T.small, { fontSize: 10, marginTop: 4 }]}>{$t("app.screens.Extras.confidence", "Confidence:")} {base.length < 5 ? 'low' : 'medium'} · updated now</Text></Card>))}
       </View>
-      <CollapsibleSection screen="Growth" id="active-hours" index={0} title={$t("app.screens.Extras.active_hours", "Active hours")}>
-        <Card><Svg width="100%" height={110} viewBox="0 0 288 110">{hours.map((h, i) => <Rect key={i} x={i * 12 + 1} y={100 - h * 6.5} width={9} height={h * 6.5} rx={4} fill={h > 11 ? C.pink : C.violet} opacity={h > 11 ? 1 : 0.55} />)}</Svg>
-          <Text style={T.small}>{$t("app.screens.Extras.your_audience_peaks_around_7_9_pm_sample", "Your audience peaks around 7–9 pm (sample distribution).")}</Text></Card>
-      </CollapsibleSection>
+      {best?.slots.length ? <CollapsibleSection screen="Growth" id="active-hours" index={0} title={$t("app.screens.Extras.active_hours", "Active hours")}>
+        <Card><Text style={T.small}>{$t("app.screens.Extras.active_hours_why", "When your Drops got the most reactions and comments (India time)")}</Text>
+          {best.slots.map(x => <Row key={x.day + x.hour} icon="clock" title={`${x.day} ${String(x.hour).padStart(2, '0')}:00`} sub={`${x.avgEngagement} on average · ${x.drops} ${x.drops === 1 ? 'Drop' : 'Drops'}`} />)}
+          {best.caveat ? <Text style={[T.small, { marginTop: 6 }]}>{best.caveat}</Text> : null}</Card>
+      </CollapsibleSection> : null}
       <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title={$t("app.screens.Extras.engagement_rate", "Engagement rate")}>
         <Card><Text style={T.h1}>{views ? ((hearts + shares) / views * 100).toFixed(1) : '—'}%</Text><Bar pct={views ? (hearts + shares) / views * 100 * 4 : 0} /><Text style={[T.small, { marginTop: 6 }]}>(reactions + shares) ÷ views — real counts only, no estimated reach</Text></Card>
       </CollapsibleSection>
