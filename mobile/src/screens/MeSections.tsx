@@ -18,6 +18,7 @@ import { SaveStack } from './Micro';
 import { Vault } from './Keepers';
 import { Starred } from '../chat/screens/Chats';
 import { online } from '../lib/api';
+import { HushLock } from '../components/HushLock';
 
 export type MeRow = { route: string; label: string; sub?: string; icon?: IconName; needs?: string };
 export type MeSectionDef = { key: string; label: string; icon: IconName; module: 'social' | 'chat'; rows: MeRow[]; enabled?: boolean; order?: number };
@@ -96,7 +97,7 @@ export function Saved({ navigation, route }: any) {
   const hub = useConfig(s => (s.cfg.features as any).savedHub === true) && online() && !route?.params?.add;   // picking a stack for a Drop: no messages
   const [tab, setTab] = useState<'stacks' | 'quick' | 'messages'>('stacks');
   const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : [])]} value={tab} onChange={setTab as any} />;
-  if (tab === 'messages' && hub) return <Starred navigation={navigation} topSlot={tabs} />;
+  if (tab === 'messages' && hub) return <HushLock><Starred navigation={navigation} topSlot={tabs} /></HushLock>;
   return tab !== 'quick' ? <SaveStack navigation={navigation} route={route} topSlot={tabs} /> : <Vault navigation={navigation} topSlot={tabs} />;
 }
 export { switchModule };

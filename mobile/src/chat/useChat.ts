@@ -121,14 +121,14 @@ export const chat = {
   async pulse() { if (!online()) return; const mine = scope(); const pulse = await call<any>('GET', '/pulse'); if (same(mine)) set({ pulse }); },
   async refreshConvs() { if (!online()) return; const mine = scope(), t = ++lists; const convs = await call<Conv[]>('GET', '/conv'); if (same(mine) && t === lists) set({ convs, convsOf: mine }); },
   openConv: (id: string) => wrap(sync.open(id)),
-  /** Starred messages of these chats (the newest page of each). peek: looking here marks nothing read. A chat that can't be loaded is left out. */
-  async starred(ids: string[]): Promise<Msg[]> {
-    const mine = scope(), left = [...ids], out: Msg[] = [];
+  /** Starred messages of these chats (the newest page of each). peek: looking here marks nothing read. A chat that can't be loaded: what is on the phone, counted in `missed`. */
+  async starred(ids: string[]): Promise<{ rows: Msg[]; missed: number }> {
+    const mine = scope(), left = [...ids], out: Msg[] = []; let missed = 0;
     const work = async () => { for (let id = left.shift(); id && same(mine); id = left.shift()) try {
       const rows = (chatMayLoad(id) ? await page(id, undefined, true) : []).filter(m => m.starred), enc = rows.filter(m => m.enc);
       const w = enc.length ? (await openWords(id, enc)).out : {}; out.push(...rows.map(m => (w[m.id] === undefined ? m : { ...m, plain: w[m.id] })));
-    } catch { /* left out */ } };
-    await Promise.all(Array.from({ length: 6 }, work)); return same(mine) ? out : [];
+    } catch { missed++; if (same(mine)) out.push(...(get().msgs[id] ?? []).filter(m => m.starred)); } };
+    await Promise.all(Array.from({ length: 6 }, work)); return same(mine) ? { rows: out, missed } : { rows: [], missed: 0 };
   },
   /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
   loadOlder: (id: string): Promise<void> => (online() ? wrap(sync.loadOlder(id)) : Promise.resolve()),
