@@ -6,7 +6,7 @@ import { C, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
 import { uploadMedia } from '../lib/uploads';
 
-export function MagicFilters({ tray, onError }: { tray: any; onError: (m: string) => void }) {
+export function MagicFilters({ tray, onError, onSwap }: { tray: any; onError: (m: string) => void; onSwap?: (was: string, now: string) => void }) {
   const [list, setList] = useState<{ id: string; label: string }[]>([]); const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any[]>('GET', '/media/magic/filters').then(setList).catch(() => setList([])); }, []);
   const target = (tray.items as any[]).find(x => x.file?.kind === 'image');
@@ -17,8 +17,11 @@ export function MagicFilters({ tray, onError }: { tray: any; onError: (m: string
     try {
       const url = target.url ?? (await uploadMedia(target.file.uri, target.file.mime || 'image/jpeg', target.file.name || 'photo.jpg')).url;
       const r = await call<{ url: string }>('POST', '/media/magic', { url, filter: f });
-      if (!tray.swapRemote(target, r.url, useSession.getState().apiUrl + r.url)) onError('The photo changed meanwhile, so the filter was not applied');
-    } catch (e: any) { if (tray.current().some((x: any) => x.id === target.id && x.file === target.file)) onError(e?.message ?? 'Filter failed'); }  // a failure for a photo no longer there says nothing finally { setBusy(null); }
+      const uri = useSession.getState().apiUrl + r.url;
+      if (tray.swapRemote(target, r.url, uri)) onSwap?.(target.file.uri, uri);   // the same picture under a new address
+      else onError('The photo changed meanwhile, so the filter was not applied');
+    } catch (e: any) { if (tray.current().some((x: any) => x.id === target.id && x.file === target.file)) onError(e?.message ?? 'Filter failed'); }   // a failure for a photo no longer there says nothing
+    finally { setBusy(null); }
   };
   return (
     <View style={{ marginVertical: 8 }}>
