@@ -7,4 +7,4 @@ export const cleanFavs = (v: unknown): ThemeFav[] => (Array.isArray(v) ? v.filte
 export const isFav = (l: readonly ThemeFav[], code: string) => l.some(f => f.code === code);
 /** Newest first. Already there = taken out. A full list stays as it is (the screen says so). */
 export const toggleFav = (l: ThemeFav[], f: ThemeFav): ThemeFav[] => (isFav(l, f.code) ? l.filter(x => x.code !== f.code) : l.length >= MAX_FAVS ? l : cleanFavs([f, ...l]));
-export const keepOnly = (by: Record<string, ThemeFav[]>, ids: readonly string[]) => Object.fromEntries(Object.entries(by).filter(([id]) => ids.includes(id)));
+export const keepOnly = <T>(by: Record<string, T[]>, ids: readonly string[]): Record<string, T[]> => Object.fromEntries(Object.entries(by).filter(([id]) => ids.includes(id)));
