@@ -85,7 +85,7 @@ META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adwor
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
 META["leadFormWords"] = ("core", "vibeloop3", "normal", ["leadForms"])   # R114 port
-META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.discover", "publicSite.embed", "publicSite.player")})     # owner docs B 58 + 61
+META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.discover", "publicSite.embed", "publicSite.player", "publicSite.webApp")})     # owner docs B 58 + 61
 META["adsDelivery"] = ("glow", "vibeloop3", "normal", ["adsManager"])     # R114 port
 META["leadFormReview"] = ("core", "vibeloop8", "normal", ["leadForms"])
 META["adsOutcomeBilling"] = ("core", "vibeloop8", "normal", ["adsManager"])   # R135 §8
