@@ -24,11 +24,11 @@ def test_off(client, riya):
     assert client.post("/money/coupon", headers=riya, json={"code": "DIWALI", "planId": "x"}).status_code == 404
 
 def test_a_second_person_and_the_end(client, admin, riya, shop):
-    from tests.test_admin_roles import as_role
+    from tests.test_makerchecker import finance_staff
     assert client.post("/admin/money/coupons", headers=riya, json=body("DIWALI", percent=20)).status_code == 403
     for bad in ({"percent": 20, "amount": 5}, {}, {"percent": 95}, {"percent": 5, "plans": ["nosuch"]}, {"percent": 5, "endAt": 1}): assert client.post("/admin/money/coupons", headers=admin, json=body("DIWALI", **bad)).status_code == 422, bad
     r = client.post("/admin/money/coupons", headers=admin, json=body("diwali", percent=20)); assert r.status_code == 202 and client.get("/admin/money/coupons", headers=admin).json() == []
-    two = as_role(client, "finance_approver"); rid = r.json()["request"]["id"]
+    two = finance_staff(client); rid = r.json()["request"]["id"]
     assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=two, json={}).json()["status"] == "executed"
     assert client.post("/admin/money/coupons", headers=admin, json=body("DIWALI", percent=50)).status_code == 409      # never changed
     q = client.post("/money/coupon", headers=riya, json={"code": " diwali", "planId": shop[0]}).json(); assert (q["was"], q["amount"]) == (shop[1], shop[1] - shop[1] * 20 // 100)

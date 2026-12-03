@@ -149,13 +149,13 @@ def test_the_parts_are_every_address_once():
 
 
 def plant_emergency(monkeypatch):
-    """Both are off as shipped: an account's short ID, and an approved emergency opening asked for by the admin who looks."""
+    """Off as shipped, like one person's billing page: an account's short ID, and an approved emergency opening asked for by the admin who looks."""
     from app import models as M, short_id
     from app.cache import cache
     from app.config_resolver import BASE
     from app.db import SessionLocal
     from app.emergency import EmergencyRequest
-    for k in ("short_id", "emergency_info"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("short_id", "emergency_info", "personBilling"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear()
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")

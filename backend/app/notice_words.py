@@ -12,9 +12,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased
 from . import models as M, models_ads as A
+from .config_resolver import BASE
 from .db import get_db
 from .perms import perm
 from .security import audit
+
+BASE["features"].setdefault("moneyReminders", False)
 
 router = APIRouter(tags=["notice words"])
 NS = "notice_words"; TOKEN = re.compile(r"\{([a-z]+)\}")
