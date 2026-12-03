@@ -1109,7 +1109,10 @@ class TownMsgIn(BaseModel): text: str = Field(min_length=1, max_length=2000)
 def channel_send(tid: str, cid: str, b: TownMsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     t, mem = get_town(db, tid, u)
     if not mem: raise HTTPException(403, "Join the town to post")
-    ch = get_channel(db, t, cid); m = M.TownMessage(channel_id=ch.id, sender=u.id, text=b.text.strip()); db.add(m); db.commit(); return tmsg_json(m, u, db)
+    ch = get_channel(db, t, cid); m = M.TownMessage(channel_id=ch.id, sender=u.id, text=b.text.strip()); db.add(m); db.flush()
+    if t.open and not t.approval:      # a public group: anyone can join and read it. Never a closed Hood, never a chat
+        from . import safety_words; safety_words.look(db, u, "hush", m.text, f"hood:{t.id}:{m.id}")
+    db.commit(); return tmsg_json(m, u, db)
 
 class BoardIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/towns/{tid}/board")

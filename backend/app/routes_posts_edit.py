@@ -87,5 +87,6 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         n = len(p.media or []) or 1
         if len(b.photos) > n: raise HTTPException(400, "More edits than photos")
         cv = dict(p.canvas or {}); cv.update(_darkroom(db, u, CanvasIn(photos=b.photos), cv)); p.canvas = cv or None
+    from . import safety_words; safety_words.post(db, u, p)
     audit(db, u.handle, "post.edit", p.id); db.commit()
     return post_json(db, p, u)
