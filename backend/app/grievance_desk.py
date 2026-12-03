@@ -89,13 +89,22 @@ class Canned(BaseModel):
 def get_canned(a: M.User = Depends(SUP), db: Session = Depends(get_db)):
     r = db.get(M.KV, ("support", "canned")); return ((r.value if r else None) or {}).get("items", [])
 
+@router.get("/admin/speakup/canned/history")
+def canned_history(a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    """The templates, their version, and the last 20 earlier ones (newest first)."""
+    r = db.get(M.KV, ("support", "canned")); v = (r.value if r else None) or {}; n = int(v.get("version") or 0)
+    return {"version": n, "current": v.get("items", []), "earlier": [{"version": n - 1 - i, **h} for i, h in enumerate(v.get("history") or [])]}
+
 @router.put("/admin/speakup/canned")
-def put_canned(items: list[Canned], a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+def put_canned(items: list[Canned], was: int | None = Query(None), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    """?was=<version the page loaded>: 409 instead of overwriting somebody else's newer one."""
     if len(items) > 50: raise HTTPException(400, "At most 50 canned replies")
     if len({i.id for i in items}) != len(items): raise HTTPException(400, "Duplicate id")
     v = [i.model_dump() for i in items]
-    r = db.get(M.KV, ("support", "canned")); old = (r.value if r else None) or {}
+    from .kvutil import kv_lock
+    r = kv_lock(db, "support", "canned"); old = r.value or {}
+    if was is not None and was != int(old.get("version") or 0): raise HTTPException(409, "Somebody changed the templates after you opened them. Nothing was saved: load the page again")
     hist = [{"at": M.now_ms(), "by": a.handle, "items": old.get("items", [])}, *(old.get("history") or [])][:20] if old.get("items") else (old.get("history") or [])
     ver = int(old.get("version") or 0) + 1                               # R67: versioned, the last 20 kept
-    db.merge(M.KV(ns="support", key="canned", value={"items": v, "version": ver, "history": hist})); audit(db, a.handle, "speakup.canned", f"v{ver} " + ",".join(i.id for i in items)[:280]); db.commit()
+    r.value = {"items": v, "version": ver, "history": hist}; audit(db, a.handle, "speakup.canned", f"v{ver} " + ",".join(i.id for i in items)[:280]); db.commit()
     return v
