@@ -82,6 +82,7 @@ SlidingWindowLimiter = MemoryBackend  # backwards-compatible name
 # ---------- auth buckets: identifier + IP, 15-minute window ----------
 WINDOW = 15 * 60
 LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "device_code": 30, "handle_check": 30, "sound_clip": 30,
+          "refresh": 30, "refresh_ip": 6000,   # renewing a sign-in: per session; the code can't be guessed and a mobile network puts thousands behind one address
           "session_end": 60, "session_end_one": 6}   # many phones share one address; a refused one is tried again later
 
 def _deny(retry: int):

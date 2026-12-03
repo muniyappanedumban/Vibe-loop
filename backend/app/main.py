@@ -293,10 +293,9 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
 @app.post("/auth/login")
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
-    enforce("login", ident, req.client.host if req.client else "")
     from . import ato
     from .ratelimit import client_ip
-    ip = client_ip(req)
+    ip = client_ip(req); enforce("login", ident, ip)
     if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
     from .security import RETIRED_SIGN_IN, retired
@@ -305,6 +304,8 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     cands = db.scalars(q).all()
     u = next((x for x in cands if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
     if not u:
+        from .security import NO_PASSWORD
+        if not any((x.password_hash or "").startswith("pbkdf2$") for x in cands): verify_password(b.password, NO_PASSWORD)   # how long "wrong" takes doesn't say whether there is an account
         ato.failed(db, ident, ip, cands)
         raise HTTPException(401, "Wrong email or password")
     ato.succeeded(db, u, ident, req)
