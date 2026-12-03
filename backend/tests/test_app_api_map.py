@@ -36,7 +36,7 @@ def norm(path: str) -> str | None:
 
 def calls():
     pat_m = re.compile(r"""\bcall(?:<[^>]*>)?\(\s*['"](GET|POST|PUT|PATCH|DELETE)['"]\s*,\s*([`'"])(/[^`'"]*)\2""")
-    pat_a = re.compile(r"""\bapi(?:<(?:[^<>]|<[^<>]*>)*>)?\(\s*([`'"])(/[^`'"]*)\1\s*(?:,\s*\{\s*method:\s*['"]([A-Z]+)['"])?""")
+    pat_a = re.compile(r"""\bapi(?:<(?:[^<>]|<[^<>]*>)*>)?\(\s*([`'"])(/[^`'"]*)\1(?:\s*\+\s*was\([^()]*\))?\s*(?:,\s*\{\s*method:\s*['"]([A-Z]+)['"])?""")
     for f in (ROOT / "mobile" / "src").rglob("*.ts*"):
         for m in pat_m.finditer(f.read_text()): yield m.group(1), m.group(3), f
     for app_dir in ("admin", "web"):      # the admin panel and the web app share the api('/path', { method }) helper
