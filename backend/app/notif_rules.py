@@ -3,7 +3,7 @@ priority contacts (break through quiet hours and focus modes), mention-only grou
 vibration, and a Glow digest (social pushes batched into one summary push per interval). Stored in user.settings["notifRules"]."""
 import copy, time
 from fastapi import APIRouter, Depends, HTTPException, Body
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M, catalog10k as CAT
@@ -58,7 +58,7 @@ def hold_for_digest(db, u, kind, module, title) -> bool:
     from .push import CATEGORY
     d = digest_of(db, u)
     if module != "social" or not d.get("on") or not on(db, "digest", "glow") or CATEGORY.get(kind) != "social": return False
-    r = db.get(M.KV, ("notif_digest", u.id)); v = dict(r.value) if r else {"items": [], "since": int(time.time() * 1000)}
+    r = db.get(M.KV, ("notif_digest", u.id), with_for_update=True); v = dict(r.value) if r else {"items": [], "since": int(time.time() * 1000)}
     v["items"] = (v["items"] + [title[:80]])[-50:]; db.merge(M.KV(ns="notif_digest", key=u.id, value=v)); db.commit(); return True
 
 # R72 (vibeloop8): pushes that quiet hours kept back are delivered after the window as one summary, not lost. features.quietHoldDeliver, OFF.
@@ -76,36 +76,49 @@ def hold_for_quiet(db, u, kind: str, title: str) -> None:
     else: db.add(M.KV(ns=QUIET_NS, key=u.id, value=v))
     db.commit()
 
+_few = lambda titles: "; ".join(titles[:3]) + (f" and {len(titles) - 3} more" if len(titles) > 3 else "")   # noqa: E731
+_AT: dict[str, str] = {}      # where the last run stopped
+
+def _pages(db: Session, ns: str, *more, size: int = 500, seconds: float = 10):
+    """(rows held for this run, their people) by 500. A run that takes too long goes on from there next time, so everybody's turn comes."""
+    end = time.monotonic() + seconds; at = _AT.pop(ns, "")
+    while rows := db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.key > at, *more).order_by(M.KV.key).limit(size).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all():
+        at = rows[-1].key; yield rows, {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_([r.key for r in rows])))}
+        if time.monotonic() > end: _AT[ns] = at; return
+
 def quiet_due(db: Session) -> int:
     """After a person's quiet hours: one push saying what came in. Runs with the digest (routes_schedule)."""
     from . import push
     n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == QUIET_NS).order_by(M.KV.key).limit(500)).all():   # 500 a run; the rest next minute
-        u = db.get(M.User, r.key); v = r.value if isinstance(r.value, dict) else {}
-        if not u or u.suspended or (u.settings or {}).get("deletedAt") or not v.get("items"):
-            db.delete(r); continue
-        if push.in_quiet_hours(u.settings or {}): continue           # still quiet: keep holding
-        items = v["items"]; titles = [i.get("title", "") for i in items if isinstance(i, dict)]
-        body = "; ".join(titles[:3]) + (f" and {len(titles) - 3} more" if len(titles) > 3 else "")
-        db.delete(r); db.commit()
+    for rows, who in _pages(db, QUIET_NS):
+        out = []
+        for r in rows:
+            u = who.get(r.key); v = r.value if isinstance(r.value, dict) else {}
+            if not u or u.suspended or (u.settings or {}).get("deletedAt") or not v.get("items"):
+                db.delete(r); continue
+            if push.in_quiet_hours(u.settings or {}): continue           # still quiet: keep holding
+            titles = [i.get("title", "") for i in v["items"] if isinstance(i, dict)]
+            out.append((u.id, f"{len(titles)} notifications during quiet hours", _few(titles))); db.delete(r)
+        db.commit()
         # the normal path, not force (vibeloop2): a pause, push off, a muted category or a focus mode set since still stops it; only quiet hours are over
-        push.queue(u.id, "digest", f"{len(titles)} notifications during quiet hours", body, {"route": "Notifications", "kind": "quiet"}); n += 1
-    db.commit(); return n
+        for uid, title, body in out: push.queue(uid, "digest", title, body, {"route": "Notifications", "kind": "quiet"})
+        n += len(out)
+    return n
 
 def digest_due(db: Session) -> int:
     from . import push
+    from .routes_wellbeing import quiet_now
     t = int(time.time() * 1000); n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "notif_digest")).all():
-        u = db.get(M.User, r.key); v = r.value or {}
-        if not u or not v.get("items"): continue
-        every = int(digest_of(db, u).get("everyMin", 60)) * 60000
-        if t - int(v.get("since", t)) < every: continue
-        from .routes_wellbeing import quiet_now
-        if quiet_now(db, u): continue      # it goes out after the quiet time, nothing is lost
-        items = v["items"]; body = "; ".join(items[:3]) + (f" and {len(items) - 3} more" if len(items) > 3 else "")
-        push.queue(u.id, "digest", f"{len(items)} updates on Glow", body, {"route": "Notifications", "kind": "digest"}, force=True)
-        db.merge(M.KV(ns="notif_digest", key=u.id, value={"items": [], "since": t})); n += 1
-    if n: db.commit()
+    for rows, who in _pages(db, "notif_digest", func.json_array_length(M.KV.value["items"]) > 0):
+        out = []
+        for r in rows:
+            u = who.get(r.key); v = r.value or {}
+            if not u or t - int(v.get("since", t)) < int(digest_of(db, u).get("everyMin", 60)) * 60000: continue
+            if quiet_now(db, u): continue      # it goes out after the quiet time, nothing is lost
+            out.append((u.id, f"{len(v['items'])} updates on Glow", _few(v["items"]))); r.value = {"items": [], "since": t}
+        db.commit()
+        for uid, title, body in out: push.queue(uid, "digest", title, body, {"route": "Notifications", "kind": "digest"}, force=True)
+        n += len(out)
     return n
 
 @router.get("/me/notif-rules")

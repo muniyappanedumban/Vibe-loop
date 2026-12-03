@@ -133,6 +133,9 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         try:
             from . import planner, notes, notif_rules; planner.remind_due(db); notes.remind_due(db); notif_rules.digest_due(db); notif_rules.quiet_due(db)  # CAT10K M035/M036 task reminders + event alerts
         except Exception: log.exception("planner reminders failed"); db.rollback()
+        try:
+            from . import routes_live_schedule; routes_live_schedule.tell_due(db)
+        except Exception: log.exception("live reminders failed"); db.rollback()
         finally: db.close()
 
 

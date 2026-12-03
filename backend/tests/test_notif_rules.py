@@ -34,3 +34,19 @@ def test_notif_rules(client, riya, admin, monkeypatch):
     assert sent[-1]["title"] == "1 updates on Glow"
     client.put("/admin/catalog10k/switch", json={"changes": [{"key": "M024.A03", "app": "global", "on": False}]}, headers=admin)
     assert client.put("/me/notif-rules", json={"priority": []}, headers=riya).status_code == 403
+
+
+def test_held_pushes_are_read_in_pages_and_everybody_has_a_turn(client):
+    from app import models as M, notif_rules as NR
+    from app.db import SessionLocal
+    ns = "pages_test"; seen = []
+    with SessionLocal() as db: db.add_all([M.KV(ns=ns, key=f"k{i}", value={"items": ["a"] * (i != 2)}) for i in range(5)]); db.commit()
+    try:
+        with SessionLocal() as db:
+            for rows, _ in NR._pages(db, ns, NR.func.json_array_length(M.KV.value["items"]) > 0, size=2, seconds=-1): seen += [r.key for r in rows]
+            assert seen == ["k0", "k1"]                                            # no time left: stops after a page
+            for rows, _ in NR._pages(db, ns, size=2): seen += [r.key for r in rows]
+            assert seen == ["k0", "k1", "k2", "k3", "k4"]                         # and goes on from there
+            assert [r.key for rows, _ in NR._pages(db, ns, size=2) for r in rows] == ["k0", "k1", "k2", "k3", "k4"]; db.rollback()
+    finally:
+        with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == ns).delete(); db.commit()
