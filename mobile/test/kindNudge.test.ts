@@ -1,0 +1,14 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { askKind, kindly, useKind } from '../src/lib/kindNudge.ts';
+import { moveTo } from '../src/lib/accountScope.ts';
+const nudge = Object.assign(new Error('This might come across as hurtful. Post it anyway?'), { status: 409, body: { code: 'kind_nudge' } });
+const server = () => { const seen: any[] = []; return { seen, send: async (_m: string, _p: string, b: any) => { seen.push(b); if (!b.confirmed) throw nudge; return { ok: 1 }; } }; };
+test('post anyway: sent once more, confirmed, with the same words and id', async () => { const s = server(); assert.deepEqual(await kindly(s.send, async w => { assert.match(w, /hurtful/); return true; })('POST', '/c', { id: 'x', text: 't' }), { ok: 1 }); assert.deepEqual(s.seen, [{ id: 'x', text: 't' }, { id: 'x', text: 't', confirmed: true }]); });
+test('change it: nothing more is sent', async () => { const s = server(); await assert.rejects(kindly(s.send, async () => false)('POST', '/c', { text: 't' }), /Not posted/); assert.equal(s.seen.length, 1); });
+test('another account came while the question was open: never sent as them', async () => { const s = server(); moveTo('A', () => {}); await assert.rejects(kindly(s.send, async () => { moveTo('B', () => {}); return true; })('POST', '/c', { text: 't' }), /Not posted/); assert.equal(s.seen.length, 1); });
+test('any other refusal is passed on and asks nothing', async () => { for (const e of [{ status: 409, body: {} }, { status: 403 }, { status: 0 }]) { let asked = 0; await assert.rejects(kindly(async () => { throw e; }, async () => { asked++; return true; })('POST', '/c', {})); assert.equal(asked, 0); } });
+test('one question at a time: a second one is a no', async () => { const a = askKind('1'); assert.equal(await askKind('2'), false); useKind.getState().answer!(true); assert.equal(await a, true); assert.equal(useKind.getState().why, null); });
+test('every comment goes through it, and the question is shown', () => { const r = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.doesNotMatch(r('src/screens/Micro.tsx'), /await call\('POST', `\/posts\/\$\{pid\}\/comments`/); assert.match(r('src/store/useSocial.ts'), /kindly\(call\)/); assert.match(r('App.tsx'), /<KindNudge \/>/); });
+test('"Change it" on a feed card gives the words back, unless something new was typed meanwhile', () => { const r = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'); assert.match(r('store/useSocial.ts'), /if \(e\?\.kept\) kept\?\.\(\); throw e;/); assert.match(r('screens/Social.tsx'), /st\.comment\(p\.id, t, \(\) => setCm\(now => now \|\| t\)\)/); });

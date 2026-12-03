@@ -38,9 +38,11 @@ function useHush() {
   const [st, setSt] = useState<HushState | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { if (online()) call<HushState>('GET', '/me/hush-settings').then(r => { setSt(r); setErr(null); useHushPrefs.getState().set(r.settings); }).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
-  const keep = (r: HushState) => { setSt(r); useHushPrefs.getState().set(r.settings); };
+  const latest = useRef<HushState | null>(null); latest.current = st;
+  const keep = (r: HushState) => { latest.current = r; setSt(r); useHushPrefs.getState().set(r.settings); };
   const save = useRef(inTurn(saver<HushState>({ set: keep, load: () => call<HushState>('GET', '/me/hush-settings'), fail: () => {} }))).current;
-  const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => call<HushState>('PATCH', '/me/hush-settings', body).catch(e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
+  /** A body made by a function is made when its turn comes, from what is saved by then: the server replaces a part like the weekend times as a whole. */
+  const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => call<HushState>('PATCH', '/me/hush-settings', typeof body === 'function' ? body(latest.current) : body).catch(e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
   return { st, err, patch, toast, show, reload: load };
 }
 function useProfileSave() {
@@ -231,7 +233,7 @@ export function HushNotifications() {
           <Chips opts={HOURS.filter(h => h >= 18 || h <= 2).map(h => [h, `${h}:00`] as [number, string])} value={q.from} onPick={v => patch({ quietHours: { from: v, tzOffsetMin: tz } })} />
           <Text style={ct.small}>{$t("app.chat.screens.HushSettings.until", "Until")}</Text>
           <Chips opts={HOURS.filter(h => h >= 5 && h <= 11).map(h => [h, `${h}:00`] as [number, string])} value={q.to} onPick={v => patch({ quietHours: { to: v, tzOffsetMin: tz } })} />
-          {(() => { const w = q.weekend ?? { on: false, from: 23, to: 9 }; const setW = (x: Partial<typeof w>, ok?: string) => patch({ quietHours: { weekend: { ...w, ...x }, tzOffsetMin: tz } }, ok);
+          {(() => { const w = q.weekend ?? { on: false, from: 23, to: 9 }; const setW = (x: Partial<typeof w>, ok?: string) => patch((now: HushState | null) => ({ quietHours: { weekend: { ...w, ...now?.quietHours?.weekend, ...x }, tzOffsetMin: tz } }), ok);
             return <>
               <CRow icon="moon" title={$t("app.chat.screens.HushSettings.different_on_weekends", "Different on weekends")} sub={$t("app.chat.screens.HushSettings.friday_and_saturday_nights_use_their_own", "Friday and Saturday nights use their own times")} right={<CToggle value={w.on} onChange={v => setW({ on: v }, v ? 'Weekend times on' : 'Same every night')} label={$t("app.chat.screens.HushSettings.different_on_weekends", "Different on weekends")} />} />
               {w.on ? <>

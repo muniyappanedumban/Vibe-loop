@@ -1,5 +1,5 @@
 import { t as $t } from '../../lib/config';
-import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
+import { ChatSafety, hasSafety, useChatSafety } from '../ChatSafety'; import { block } from '../../lib/blocked'; import { blockAndReport } from '../../lib/blockReport';
 import { bubbleLook, chatRowLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
 import { PlannedStrip } from '../PlannedStrip';
 import { useScreenGuard } from '../../lib/useScreenGuard';
@@ -228,9 +228,12 @@ function ChatRoomScreen({ navigation, route }: any) {
   // Follow new messages only when the reader is at the bottom (or sent one); keep the place when older ones are added on top.
   const more = st.older[id] ?? false; const [olderBusy, setOlderBusy] = useState(false); const [olderErr, setOlderErr] = useState(false);
   const pos = useRef({ y: 0, h: 0, view: 0, atEnd: true, hold: null as null | number, drag: false }).current;
+  // P07: opened at one message (a decision), also when this chat was open underneath. Once per tap; only if it is in what is loaded, otherwise the chat stays as it was.
+  const goTo = useRef<string | null>(null); const tapSeen = useRef(0); const tap = Number(route?.params?.tap ?? 0);
+  if (tap && tap !== tapSeen.current && msgs.length) { tapSeen.current = tap; if (msgs.some(m => m.id === route.params.at)) { goTo.current = route.params.at; pos.atEnd = false; } }
   // Jump to the newest message: shown once the reader is more than a screen above the end (state changes only when it flips)
   const [jump, setJump] = useState(false); const moJump = useMotion('hush.scroll_to_bottom'); const moTyping = useMotion('hush.typing'); const last = msgs[msgs.length - 1];
-  useEffect(() => { if (last?.from === 'me') pos.atEnd = true; if (!pos.atEnd) return; const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); return () => clearTimeout(t); }, [last?.id]);
+  useEffect(() => { if (last?.from === 'me' && !goTo.current) pos.atEnd = true; if (!pos.atEnd) return; const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); return () => clearTimeout(t); }, [last?.id]);
   const firstId = msgs[0]?.id; const prevIds = useRef<string[]>([]);
   useLayoutEffect(() => { const was = prevIds.current; prevIds.current = msgs.map(m => m.id); if (was.length && was[0] !== firstId && !pos.atEnd && (msgs.some(m => m.id === was[0]) || was.includes(firstId))) pos.hold = pos.h; });   // rows added, or expired, above the reader
   const loadOlder = () => { if (olderBusy || !more) return; setOlderBusy(true); setOlderErr(false); pos.atEnd = false; chat.loadOlder(id).catch(() => setOlderErr(true)).finally(() => setOlderBusy(false)); };
@@ -327,7 +330,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {!netOn ? <View style={{ backgroundColor: CC.sunSoft, padding: 10, borderRadius: 12, marginBottom: 10 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{$t("app.chat.screens.Chats.you_re_offline_reading_saved_chats_new_m", "You're offline — reading saved chats. New messages send automatically when you're back.")}</Text></View> : null}
         <PlannedStrip convId={id} />
         {c.group ? <GroupWelcome id={id} pinned={msgs.filter(m => m.pinned).length} onOpenInfo={() => navigation.navigate('GroupInfo', { id })} /> : null}
-        {msgs.map(m => <React.Fragment key={m.id}>{(() => { const t = m.from !== 'me' && m.id === tipFor ? scamTip(m.plain ?? m.text) : null;  // curated #088: one tip per chat, on device
+        {msgs.map(m => <React.Fragment key={m.id}>{m.id === goTo.current ? <View key={tap} onLayout={e => { const y = e.nativeEvent.layout.y; if (goTo.current) { goTo.current = null; requestAnimationFrame(() => scroll.current?.scrollTo({ y: Math.max(0, y - 60), animated: false })); } }} /> : null}{(() => { const t = m.from !== 'me' && m.id === tipFor ? scamTip(m.plain ?? m.text) : null;  // curated #088: one tip per chat, on device
           return t ? <View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: 10, marginBottom: 6 }} accessibilityRole="alert"><Text style={{ fontWeight: '700', color: CC.ink }}>{$t("app.chat.screens.Chats.safety_tip", "Safety tip")}</Text><Text style={{ color: CC.ink, marginTop: 2 }}>{t.tip}</Text></View> : null; })()}
           <Mo motionKey="hush.r72_hush_messages_selection_bubble_tint" trigger={sel?.id === m.id}><Bubble m={m} me={m.from === 'me'} theme={theme} fs={fs} hold={m.from !== 'me' && !autoDl && !loadedMedia[m.id]} onLoadMedia={() => setLoadedMedia(x => ({ ...x, [m.id]: true }))} name={c.group && m.from !== 'me' ? nameOf(m.from) : undefined} onLong={() => setSel(m)}
           onVote={(i: number) => run(() => chat.msgAction(id, m.id, 'vote', { option: i }))} onOpen={() => run(async () => { const r = await chat.msgAction(id, m.id, 'open'); show(r?.text ? `"${r.text}" — ${r.viewsLeft ? `${r.viewsLeft} view${r.viewsLeft > 1 ? 's' : ''} left` : 'gone after this view'}` : 'Opened'); })}
@@ -389,7 +392,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         </View>) : null}
       <ReactionSheet kind="bubble" open={!!lib} onClose={() => setLib(null)} onPick={m => { if (!lib) return; useRecentReactions.getState().use(m); run(() => chat.msgAction(id, lib.id, 'react', { moji: m })); }} />
       {tr ? <View style={s.sheet}><Text style={ct.h3}>{$t("app.chat.screens.Chats.phrasebook", "Phrasebook")}</Text><Text style={[ct.small, { marginVertical: 6 }]}>“{tr.text}”</Text><Text style={{ fontWeight: '700', lineHeight: 22, color: CC.ink }}>{tr.out ?? 'Not in the phrasebook. Full translation needs a translation service, which isn\'t connected yet.'}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.Chats.close", "Close")} style={{ marginTop: 10 }} onPress={() => setTr(null)} /></View> : null}
-      {histOf ? <View style={s.sheet}><EditHistory m={histOf} onClose={() => setHist(null)} /></View> : null}
+      {histOf ? <View style={s.sheet}><EditHistory m={histOf} copy={copyOn} onClose={() => setHist(null)} /></View> : null}
       {fwd ? (
         <View style={s.sheet}><Text style={[ct.h3, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.forward_to", "Forward to…")}</Text>
           {st.convs.filter(x => shown(x.id) && x.id !== id && !x.request).slice(0, 6).map(x => <CRow key={x.id} icon="chats" title={x.title} onPress={() => { run(async () => { const r = await chat.forward(id, fwd.id, x.id); if (r && r.keyChanged) show(keyChangedWarning(x.title), true); else show(`Forwarded to ${x.title}`); }); setFwd(null); }} />)}
@@ -561,6 +564,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
 }
 const fadeLabel = (v: number | null) => v == null ? 'Off' : v % 86400 === 0 ? `${v / 86400} day${v === 86400 ? '' : 's'}` : v % 3600 === 0 ? `${v / 3600} hour${v === 3600 ? '' : 's'}` : `${Math.round(v / 60)} min`;
 function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: (m: string, e?: boolean) => void }) {
+  const safetyOn = useChatSafety();   // P11
   const patch = (b: any, ok?: string) => chat.patchConv(c.id, b).then(() => ok && show(ok)).catch(e => show(e.message, true));
   const nav = useNavigation<any>(); const addons = useConfig(x => (x.cfg as any).addons?.hush); const fadeOn = useFlag('fadeChat');   // admin control (R44 #4)
   const fadeOffered = c.privacy ? c.privacy.offered : fadeOn; const fadeOptions = c.privacy?.options?.length ? c.privacy.options : [3600, 86400, 604800];   // server decides (4e811732); older server: the flag
@@ -606,6 +610,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
         <CChip icon="bell" label={$t("app.chat.screens.Chats.mark_unread", "Mark unread")} onPress={() => { useChatPrefs.getState().toggleUnread(c.id, true); show('Marked unread'); }} />
       </View>
       </CollapsibleSection>
+      {safetyOn && hasSafety(c) ? <CollapsibleSection hush screen="ChatInfo" id="safety" index={4} title={$t("app.chat.ChatSafety.title", "Safety")}><ChatSafety c={c} show={show} /></CollapsibleSection> : null}
       <CBtn small kind="ghost" title={$t("app.chat.screens.Chats.done", "Done")} onPress={onDone} />
     </CCard>
   );
@@ -721,7 +726,7 @@ export function ChatDecisions({ navigation, route }: any) {
       {polls.length ? polls.map(m => { const opts = m.poll!.options; const total = opts.reduce((a, o) => a + o.votes, 0); const top = Math.max(...opts.map(o => o.votes));
         const leaders = opts.filter(o => o.votes === top && top > 0).map(o => o.text);
         return <CRow key={m.id} icon="poll" title={m.poll!.q} sub={`${leaders.length === 1 ? `Leading: ${leaders[0]}` : leaders.length ? `Tied: ${leaders.join(' / ')}` : 'No votes yet'} · ${total} vote${total === 1 ? '' : 's'} · ${when(m.at)}`}
-          onPress={() => navigation.navigate('ChatRoom', { id })} />; })
+          onPress={() => navigation.navigate('ChatRoom', { id, at: m.id, tap: Date.now() })} />; })
         : <Text style={ct.small}>{$t("app.chat.screens.Chats.no_polls_in_this_chat_yet_use_decision_t", "No polls in this chat yet. Use Decision Tap or the poll option when you write a message.")}</Text>}
     </CScreen>
   );

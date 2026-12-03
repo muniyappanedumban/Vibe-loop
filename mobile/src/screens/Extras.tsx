@@ -237,7 +237,7 @@ function AppearanceCard() {
   const fix = (v: string) => (blackOn || v !== 'black' ? v : 'dark');
   return (
     <Card style={{ marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Text style={{ fontSize: 20 }} accessibilityElementsHidden importantForAccessibility="no">{m === 'dark' || m === 'black' ? '🌙' : m === 'light' ? '☀️' : '🌗'}</Text></Fx><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></View>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.light_dark_or_follow_your_phone_the_app_", "Light, Dark or follow your phone. The app restarts once to apply it.")}</Text>
       <Segmented options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
       {splitOn ? <View style={{ marginTop: 12 }}>

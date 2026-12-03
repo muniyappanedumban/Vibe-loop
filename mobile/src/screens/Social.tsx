@@ -309,7 +309,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       <View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" onPick={m => { st.comment(p.id, stickerToken('vibe', m)); setCm(''); }} /></View>
       {!canComment(p) ? <Text style={[T.small, { padding: S.md }]} accessibilityRole="text">{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md }}>
         <TextInput value={cm} onChangeText={setCm} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor="#A6A2BC" style={s.cIn} />
-        <Pressable accessibilityRole="button" onPress={() => { if (cm.trim()) { st.comment(p.id, cm.trim()); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { const t = cm.trim(); if (t) { st.comment(p.id, t, () => setCm(now => now || t)); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
       </View>}
     </Card>
   );

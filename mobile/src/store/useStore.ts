@@ -10,7 +10,6 @@ import { loopScore } from '../lib/score';
 import { bg, replaceLoop } from '../lib/sync';
 import { online } from '../lib/api';
 
-export const PLATFORM_FEE = 0.08; // shown before every transaction (PRD #163)
 
 type Settings = {
   pushLoops: boolean; pushReactions: boolean; pushEarnings: boolean; pushSystem: boolean; quietHours: boolean;

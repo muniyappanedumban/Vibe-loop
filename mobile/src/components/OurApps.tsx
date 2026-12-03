@@ -78,6 +78,14 @@ function OneTapLink() {
     <Text style={{ color: C.violet, fontWeight: '700' }}>My orders and rides</Text></Pressable>;
 }
 
+/** R143: price compare, only when its own switch and the OneTap master are on. */
+function CompareLink() {
+  const nav = useNavigation<any>(); const on = useConfig(s => (s.cfg.features as any).oneTap === true && (s.cfg.features as any).priceCompare === true);
+  if (!on) return null;
+  return <Pressable onPress={() => nav.navigate('Compare')} accessibilityRole="button" accessibilityLabel="Compare prices" style={{ minHeight: 44, justifyContent: 'center' }}>
+    <Text style={{ color: C.violet, fontWeight: '700' }}>Compare prices</Text></Pressable>;
+}
+
 /** Section in the Home feed (placement home | both). */
 export function OurApps() {
   const d = useFamily();
@@ -88,6 +96,7 @@ export function OurApps() {
       {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}
       <Apps d={d} />
       <OneTapLink />
+      <CompareLink />
     </View>);
 }
 

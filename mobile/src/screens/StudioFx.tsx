@@ -2,7 +2,8 @@
 // freeze-frame with reaction zoom, lower-third title and animated counter. The server renders a real MP4 from your own
 // uploads; nothing is faked on the phone. Exports never upscale: higher sizes are offered only when your file has them.
 import { t as $t } from '../lib/config';
-import React, { useState } from 'react';
+import { WAITING, waitJob } from '../lib/jobWait';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
@@ -45,17 +46,21 @@ export function StudioFx({ navigation }: any) {
     if (op === 'boomerang') return { op, videoUrl: src!.url, start: Number(at) || 0, seconds: Math.min(6, Math.max(1, Number(secs) || 2)), times: 3, ...h };
     return { op, videoUrl: src!.url, from_n: Math.round(Number(from) || 0), to_n: Math.round(Number(to) || 0), label: label.trim(), seconds: 3, ...h };
   };
+  // See JoinClips: a job that waits is neither failed nor sent again.
+  const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []); const [jobId, setJobId] = useState<string | null>(null); const [waits, setWaits] = useState('');
+  const follow = async (id: string) => {
+    setJobId(id); setWaits('');
+    const r = await waitJob(() => call<any>('GET', `/studio/fx/${id}`), { tries: 200, sleep: () => new Promise(z => setTimeout(z, 1500)), here: () => here.current, failed: 'Rendering failed' });
+    if (r.state === 'left') return; if (r.state === 'waiting') return setWaits(WAITING(r.queued));
+    setJobId(null); if (r.state === 'failed') return show(r.say, 'err'); setOut(r.job.mediaUrl);
+  };
+  const again = async () => { if (!jobId || busy) return; setBusy('Rendering on the server…'); try { await follow(jobId); } finally { setBusy(''); } };
   const make = async () => {
     if (!online()) return show('Needs a connection', 'err');
     setBusy('Rendering on the server…'); setOut(null);
     try {
       const j = await call<any>('POST', '/studio/fx', body());
-      for (let i = 0; i < 200; i++) {
-        await new Promise(r => setTimeout(r, 1500)); const s = await call<any>('GET', `/studio/fx/${j.id}`);
-        if (s.status === 'done') { setOut(s.mediaUrl); return; }
-        if (s.status === 'failed' || s.status === 'skipped') throw new Error(s.error || 'Rendering failed');
-      }
-      throw new Error('Still working — check back in a minute');
+      await follow(String(j.id));
     } catch (e: any) { show(e?.status === 403 ? 'Video editing on the server is switched off' : e.message, 'err'); } finally { setBusy(''); }
   };
   const post = () => call('POST', '/posts', { kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
@@ -79,7 +84,8 @@ export function StudioFx({ navigation }: any) {
       {op === 'lowerthird' ? <><Field value={title} onChangeText={setTitle} placeholder={$t("app.screens.StudioFx.name_or_title", "Name or title")} maxLength={40} /><Field value={sub} onChangeText={setSub} placeholder={$t("app.screens.StudioFx.second_line_optional", "Second line (optional)")} maxLength={50} /></> : null}
       {op === 'counter' ? <><Field value={from} onChangeText={setFrom} placeholder={$t("app.screens.StudioFx.from", "From")} keyboardType="number-pad" /><Field value={to} onChangeText={setTo} placeholder={$t("app.screens.StudioFx.to", "To")} keyboardType="number-pad" /><Field value={label} onChangeText={setLabel} placeholder={$t("app.screens.StudioFx.label_e_g_fans", "Label, e.g. fans")} maxLength={20} /></> : null}
       {heights.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{heights.map(h => <Chip key={h} label={`${h}p`} active={height === h} onPress={() => setHeight(h)} />)}</View> : null}
-      <Btn title={busy || 'Render'} disabled={!src || !!busy || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
+      {waits && jobId && !busy ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title="Check again" onPress={again} /><Btn small kind="ghost" title="Start over" onPress={() => { setJobId(null); setWaits(''); }} /></View></> : null}
+      <Btn title={busy || 'Render'} disabled={!src || !!busy || !!jobId || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
     </Card>
     <BeatFinder show={show} />
     {out ? <Card><Text style={T.h3}>{$t("app.screens.StudioFx.ready", "Ready")}</Text><Field value={caption} onChangeText={setCaption} placeholder={$t("app.screens.StudioFx.caption", "Caption")} maxLength={300} /><Btn title={$t("app.screens.StudioFx.post_as_a_flick", "Post as a Flick")} onPress={post} style={{ marginTop: 8 }} /></Card> : null}

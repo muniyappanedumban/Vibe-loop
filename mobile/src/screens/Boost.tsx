@@ -8,6 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Chip, Field, StatStrip, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { boostCount, boostViews } from '../lib/boostRules';
 import { SandboxBadge } from './Business';
 
 const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -72,7 +73,7 @@ export function Boosts({ navigation }: any) {
         d.map((b, i) => (
           <FadeInUp key={b.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BoostDetail', { id: b.id })}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><BoostedTag /><Text style={[T.h3, { flex: 1 }]}>{b.targetKind === 'blink' ? 'Blink' : 'Drop'} · {b.kind === 'awarded' ? 'awarded' : inr(b.budget)}</Text><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
-            <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Boost.paid_reach", "Paid reach")} {b.paid?.reach ?? 0} · organic reach {b.organic?.reach ?? 0} · {day(b.startsAt)} – {day(b.endsAt)}</Text>
+            <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Boost.paid_reach", "Paid reach")} {boostCount(b.paid?.reach)} · organic reach {boostCount(b.organic?.reach)} · {day(b.startsAt)} – {day(b.endsAt)}</Text>
           </Card></FadeInUp>))}
     </Screen>
   );
@@ -89,9 +90,9 @@ export function BoostDetail({ route }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !b ? <SkeletonCard media={false} /> : (<>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
         <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.Boost.paid_because_of_the_boost", "PAID (BECAUSE OF THE BOOST)")}</Text>
-        <StatStrip items={[{ label: 'Boosted views', value: String(b.paid?.impressions ?? 0) }, { label: 'People reached', value: String(b.paid?.reach ?? 0) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
+        <StatStrip items={[{ label: 'Boosted views', value: boostViews(b.paid?.impressions) }, { label: 'People reached', value: boostCount(b.paid?.reach) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
         <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Boost.organic_would_have_seen_it_anyway", "ORGANIC (WOULD HAVE SEEN IT ANYWAY)")}</Text>
-        <StatStrip items={[{ label: 'People reached', value: String(b.organic?.reach ?? 0) }, { label: 'Extra reach', value: `${b.multiplier}×` }]} />
+        <StatStrip items={[{ label: 'People reached', value: boostCount(b.organic?.reach) }, { label: 'Extra reach', value: `${b.multiplier}×` }]} />
         {b.reason ? <Card style={{ marginTop: S.md }}><Row icon="gift" title={$t("app.screens.Boost.awarded_by_vibeloop", "Awarded by VibeLoop")} sub={b.reason} /></Card> : null}
         {b.status === 'active' && b.kind === 'paid' ? <Btn kind="ghost" title={$t("app.screens.Boost.stop_boost", "Stop boost")} icon="close" style={{ marginTop: S.lg }} onPress={stop} /> : null}
         <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Boost.unspent_budget_stays_in_your_ad_wallet", "Unspent budget stays in your ad wallet.")}</Text>

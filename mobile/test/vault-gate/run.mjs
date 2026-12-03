@@ -13,7 +13,7 @@ const out = mkdtempSync(path.join(tmpdir(), 'vault-gate-')); let code = 1; let b
 try {
   const r = await rolldown({ tsconfig: false, input: path.join(here, 'main.tsx'), platform: 'browser', transform: { define: { 'process.env.NODE_ENV': '"production"' } }, plugins: [{ name: 'map', resolveId(id) { for (const [re, t] of map) if (re.test(id)) return t; return null; } }] });
   await r.write({ file: path.join(out, 'out.js'), format: 'iife', codeSplitting: false });
-  b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); await p.route(/^https?:/, x => x.abort());
+  b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}); const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); await p.route(/^https?:/, x => x.abort());
   await p.setContent('<div id="r"></div><pre id="o"></pre>'); await p.addScriptTag({ content: readFileSync(path.join(out, 'out.js'), 'utf8') });
   const done = await p.waitForFunction(() => document.getElementById('o').textContent.endsWith('DONE'), null, { timeout: 90_000 }).then(() => true, () => false);
   const t = await p.textContent('#o'); console.log(t); if (errs.length) console.log('PAGE ERRORS', errs);

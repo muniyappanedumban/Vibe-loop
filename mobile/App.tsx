@@ -27,12 +27,14 @@ import { startUsageReporter } from './src/lib/usage';
 import { startWellbeingNudges } from './src/lib/wellbeingNudge';
 import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
+import { KindNudge } from './src/components/KindNudge';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
 import { HushLock } from './src/components/HushLock';
 import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
+import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
@@ -251,7 +253,9 @@ export default function App() {
       </NavigationContainer>
       </AppErrorBoundary>
       <ConsentGate />
+      <LocationConsentHost />
       <WellbeingNudge />
+      <KindNudge />
       <AnnouncementHost />
       <InAppHost />
       <FlashHost />

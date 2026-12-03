@@ -11,3 +11,6 @@ test('earlier texts: only for a message that has some; cards and stickers as wor
 test('"Forwarded" comes only from the server\'s own fields, never on an unsent message', () => {
   assert.match(e, /m\.deleted \|\| !m\.forwarded \? ''/); assert.match(c, /forwardedWords\(msg\) \?/);
 });
+test('earlier texts can be copied only where messages can (admin\'s chatCopy)', () => {
+  assert.match(readFileSync('src/chat/EditHistory.tsx', 'utf8'), /selectable=\{copy\}/); assert.match(readFileSync('src/chat/screens/Chats.tsx', 'utf8'), /<EditHistory m=\{histOf\} copy=\{copyOn\}/);
+});

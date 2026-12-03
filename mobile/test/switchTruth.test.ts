@@ -76,3 +76,8 @@ test('personalised ads move after the answer', () => { const s = src('screens/Ad
 
 import { inTurn } from '../src/lib/saver.ts';
 test('a page with several switches: a second tap waits its turn, none is lost, a refused one doesn\'t stop the next', async () => { const { w, save } = mk(async () => 'read'); const turn = inTurn(save); const seen: string[] = []; const send = (v: string, bad = false) => async () => { seen.push(v); await null; if (bad) throw Object.assign(new Error('no'), { status: 403 }); return v; }; const r = await Promise.all([turn(send('a')), turn(send('b', true)), turn(send('c'))]); assert.deepEqual([r, seen, w.v], [[true, false, true], ['a', 'b', 'c'], 'c']); });
+test('two quick changes of the weekend times: the second is made from what the first saved, not from the screen', async () => {
+  let saved: any = { on: false, from: 23, to: 9 }; const w = { v: saved }; const save = inTurn(saver<any>({ set: v => { w.v = v; }, load: async () => saved, fail: () => {} }));
+  const patch = (x: any) => save(async () => { const body = { ...w.v, ...x }; await null; saved = body; return saved; }); await Promise.all([patch({ on: true }), patch({ from: 1 })]); assert.deepEqual(saved, { on: true, from: 1, to: 9 });
+  const h = src('chat/screens/HushSettings.tsx'); assert.match(h, /typeof body === 'function' \? body\(latest\.current\) : body/); assert.match(h, /weekend: \{ \.\.\.w, \.\.\.now\?\.quietHours\?\.weekend, \.\.\.x \}/);
+});

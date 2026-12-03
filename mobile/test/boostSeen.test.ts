@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBoostSeen, type SeenEvent } from '../src/lib/boostRules.ts';
+import { boostCount, boostViews, campaignCounts, makeBoostSeen, type SeenEvent } from '../src/lib/boostRules.ts';
 const P = { id: 'p1', boostToken: 'tok1', boostSeen: 'drop' };
 function rig(reply: () => Promise<unknown> = async () => ({})) {
   let now = 0, n = 0, page = 'Home', clear = true; const jobs: { at: number; f: () => void; id: number }[] = []; const sent: SeenEvent[][] = [];
@@ -50,4 +50,15 @@ test('every list with tokens remembers them under its own name, and forgets them
   assert.match(w, /gen\.current\+\+; forgetBoosts\(mine\); \}, \[\]\)/); assert.match(w, /rememberBoosts\(mine, r\.items\.filter\(\(q: any\) => q\.id !== p\?\.id\), !cursor\)/); assert.match(read('src/components/WatchFeed.tsx'), /viewStart\(id, 'feed', list\)/);
   assert.match(s, /rememberBoosts\('blink', \[sp as any\], true\); boostStart\(sp\.id, 'blink'\); return \(\) => boostEnd\(sp\.id\)/);
   assert.match(read('src/lib/views.ts'), /boostStart\(postId, list\)/); assert.match(read('src/lib/boostSeen.ts'), /addEventListener\('change', b\.check\); useRoute\.subscribe\(b\.check\)/);
+});
+test('a hidden boost count says "fewer than 50", never 0; a real or missing count is a number', () => {
+  assert.equal(boostCount(null), 'fewer than 50'); assert.equal(boostCount(0), '0'); assert.equal(boostCount(73), '73'); assert.equal(boostCount(undefined), '0');
+  assert.equal(boostViews(null), 'Hidden'); assert.equal(boostViews(120), '120'); assert.match(readFileSync('src/screens/Boost.tsx', 'utf8'), /boostViews\(b\.paid\?\.impressions\)/);
+  assert.doesNotMatch(readFileSync('src/screens/Boost.tsx', 'utf8'), /(reach|impressions) \?\? 0/);
+});
+test('an advertiser\'s hidden campaign numbers never read as 0 or "No delivery yet"', () => {
+  const s = readFileSync('src/screens/Business.tsx', 'utf8'); assert.doesNotMatch(s, /c\.(impressions|clicks|reach) \?\? 0/); assert.match(s, /!c\.byDay\?\.length && c\.impressions === null \?/); assert.equal(boostViews(1200), '1,200');
+  const none = { impressions: null, clicks: null, reach: null };
+  assert.deepEqual(campaignCounts({ ...none, startAt: 10, spent: 0 }, 5), { impressions: '0', clicks: '0', reach: '0' });
+  assert.deepEqual(campaignCounts({ ...none, startAt: 1, spent: 0 }, 5), { impressions: 'Hidden', clicks: 'Hidden', reach: 'fewer than 50' });
 });

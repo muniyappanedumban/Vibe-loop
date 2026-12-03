@@ -1,4 +1,6 @@
 import { isGone } from '../lib/gone';
+import { useAi } from '../lib/aiSwitch';
+import { lostAnswer, tookCaptions, type Row as CapRow } from '../lib/captionPoll';
 import { useRemoved } from '../lib/flash';
 import { Mo } from '../lib/motionKit';
 import { t as $t } from '../lib/config';
@@ -92,28 +94,31 @@ function PostDetailScreen({ navigation, route }: any) {
  *  (add more, edit size/crop/filter, reorder, replace = re-upload, delete). Saves with PATCH /posts/{id}. */
 /** #98 captions for a video Drop: generate with self-hosted whisper (features.autoCaptions), then edit every line. */
 function CaptionsCard({ postId }: { postId: string }) {
-  const on = useFeature('autoCaptions'); const { toast, show } = useToast();
+  const on = useFeature('autoCaptions'); const { ai } = useAi(); const off = ai.state !== 'on' && ai.state !== 'none'; const { toast, show } = useToast();
   const [d, setD] = useState<{ status: string; error?: string | null; captions: any[] } | null>(null); const [rows, setRows] = useState<{ text: string; at: string }[]>([]); const [busy, setBusy] = useState(false);
-  const load = () => call<any>('GET', `/posts/${postId}/captions`).then(r => { setD(r); setRows((r.captions ?? []).map((c: any) => ({ text: c.text, at: String(c.at ?? 0) }))); }).catch(() => setD(null));
+  const edited = useRef(false); const [made, setMade] = useState<CapRow[] | null>(null); const now = useRef(rows); now.current = rows;
+  const edit = (f: (x: CapRow[]) => CapRow[]) => { edited.current = true; setRows(f); };
+  const load = () => call<any>('GET', `/posts/${postId}/captions`).then(r => { const t = tookCaptions(now.current, edited.current, r); setD(r); setRows(x => (edited.current ? x : t.rows)); setMade(t.made); }).catch(() => setD(lostAnswer));
   useEffect(() => { load(); }, [postId]);
-  useEffect(() => { if (!d || !['queued', 'running'].includes(d.status)) return; const t = setTimeout(load, 4000); return () => clearTimeout(t); }, [d?.status]);
+  useEffect(() => { if (!d || !['queued', 'running'].includes(d.status)) return; const t = setTimeout(load, 4000); return () => clearTimeout(t); }, [d]);   // every answer, also the same one: a waiting job is asked for until it is done
   const auto = () => { setBusy(true); call<any>('POST', `/posts/${postId}/captions/auto`).then(r => { setD(x => ({ ...(x ?? { captions: [] }), ...r })); if (r.status === 'unavailable') show(r.error, 'err'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const save = () => { setBusy(true); call<any>('PUT', `/posts/${postId}/captions`, { captions: rows.filter(r => r.text.trim()).map(r => ({ text: r.text.trim(), at: Math.max(0, Number(r.at) || 0) })) })
-    .then(r => { setRows(r.captions.map((c: any) => ({ text: c.text, at: String(c.at) }))); show('Captions saved'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+    .then(r => { edited.current = false; setMade(null); setRows(r.captions.map((c: any) => ({ text: c.text, at: String(c.at) }))); show('Captions saved'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   if (!d) return null;
   return (
     <Card style={{ marginTop: 4 }}>
       <Text style={T.h3}>{$t("app.screens.PostMedia.captions", "Captions")}</Text>
-      <Text style={T.small}>{d.status === 'queued' || d.status === 'running' ? 'Listening to your video… this can take a minute.' : d.status === 'done' ? (d.error || 'Generated — check the words and timing below.') : d.status === 'unavailable' ? d.error : 'Words shown on your video at the times you set.'}</Text>
-      {on ? <Btn small kind="ghost" icon="wand" title={d.status === 'queued' || d.status === 'running' ? 'Working…' : 'Auto captions from speech'} disabled={busy || ['queued', 'running'].includes(d.status)} style={{ marginTop: 8 }} onPress={auto} /> : null}
+      <Text style={T.small}>{d.status === 'queued' ? 'Waiting its turn on the server. You can leave this page.' : d.status === 'running' ? 'Listening to your video… this can take a minute.' : d.status === 'done' ? (d.error || 'Generated — check the words and timing below.') : d.status === 'unavailable' ? d.error : 'Words shown on your video at the times you set.'}</Text>
+      {on && off ? <Text style={[T.small, { marginTop: 8 }]}>{ai.state === 'off' ? 'AI features are off in your settings, so captions aren’t made for you. You can type them below.' : ai.state === 'loading' ? 'Reading your settings…' : 'Whether AI features are on couldn’t be read, so captions aren’t made for you now. You can type them below.'}</Text> : on ? <Btn small kind="ghost" icon="wand" title={d.status === 'queued' || d.status === 'running' ? 'Working…' : 'Auto captions from speech'} disabled={busy || ['queued', 'running'].includes(d.status)} style={{ marginTop: 8 }} onPress={auto} /> : null}
+      {made ? <Btn small kind="ghost" title="Use the captions made for you" style={{ marginTop: 8 }} onPress={() => { edited.current = false; setRows(made); setMade(null); }} /> : null}
       {rows.map((r, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
-          <View style={{ width: 64 }}><Field label={$t("app.screens.PostMedia.at_s", "At (s)")} value={r.at} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
-          <View style={{ flex: 1 }}><Field label={`Line ${i + 1}`} value={r.text} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} maxLength={80} /></View>
-          <Btn small kind="ghost" title="✕" onPress={() => setRows(x => x.filter((_, j) => j !== i))} />
+          <View style={{ width: 64 }}><Field label={$t("app.screens.PostMedia.at_s", "At (s)")} value={r.at} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={`Line ${i + 1}`} value={r.text} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} maxLength={80} /></View>
+          <Btn small kind="ghost" title="✕" onPress={() => edit(x => x.filter((_, j) => j !== i))} />
         </View>))}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => setRows(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
+        <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => edit(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
         <Btn small icon="check" title={busy ? 'Saving…' : 'Save captions'} disabled={busy} onPress={save} />
       </View>
       {toast}

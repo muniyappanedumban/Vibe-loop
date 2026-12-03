@@ -90,6 +90,7 @@ BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the se
 BASE["features"].setdefault("passkeys", False)  # A11 sign in with a passkey (passkeys.py); also needs PASSKEY_RP_ID and PASSKEY_ORIGINS
 BASE["features"].setdefault("imageAlt", False)  # M23: people's own descriptions of their pictures, for screen readers
 BASE["features"].setdefault("editHistory", False)  # P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
+BASE["features"].setdefault("chatSafety", False)  # P11: block, report or leave from a Hush chat's own panel
 BASE["features"].setdefault("forwardLabel", False)  # P02: "Forwarded" on a passed-on Hush message (a count, never from whom)
 BASE["features"].setdefault("quietKeyboard", False)  # H14: no keyboard suggestions in vault chats
 BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the search page

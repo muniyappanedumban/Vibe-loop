@@ -39,10 +39,10 @@ export const pullSync = (): Promise<void> => (online() ? bootstrap() : Promise.r
 export function refresh() { if (!online()) return Promise.resolve(); if (refreshing) return refreshing; const mine = scope(); const p: Promise<void> = bootstrap().catch(e => { if (same(mine)) useSession.setState({ error: e.message }); }).finally(() => { if (refreshing === p) refreshing = null; }); return (refreshing = p); }
 
 /** Fire-and-forget server write (no-op in offline demo mode). */
-export function bg<T = any>(method: string, path: string, body?: any, apply?: (r: T) => void) {
+export function bg<T = any>(method: string, path: string, body?: any, apply?: (r: T) => void, send: (m: string, p: string, b?: any) => Promise<T> = call) {
   if (!online()) return;
   const mine = scope();
-  call<T>(method, path, body).then(r => { if (same(mine)) apply?.(r); }).catch(e => { if (!same(mine)) return; useSession.setState({ error: e.message }); refresh(); });
+  send(method, path, body).then(r => { if (same(mine)) apply?.(r); }).catch(e => { if (!same(mine)) return; useSession.setState({ error: e.message }); refresh(); });
 }
 /** Awaited server write for flows that must not be optimistic (publish, payout, reactions). */
 export async function must<T = any>(method: string, path: string, body?: any): Promise<T> { return call<T>(method, path, body); }

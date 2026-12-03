@@ -16,7 +16,7 @@ export function PhoneField({ value, onChange, label = 'Mobile number', autoFocus
       <Text style={[T.tiny, { marginBottom: 6 }]}>{label.toUpperCase()}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View accessible accessibilityLabel={$t("app.components.PhoneField.country_code_plus_91_india", "Country code plus 91, India")} style={{ height: 50, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, justifyContent: 'center' }}>
-          <Text style={{ fontWeight: '700', color: C.ink }}>🇮🇳 +91</Text>
+          <Text style={{ fontWeight: '700', color: C.ink }}>+91</Text>
         </View>
         <TextInput value={pretty(value)} onChangeText={t => onChange(digitsOf(t).slice(0, 10))} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" autoFocus={autoFocus}
           placeholder="98765 43210" placeholderTextColor={C.inkSoft} maxLength={11} accessibilityLabel={label}
