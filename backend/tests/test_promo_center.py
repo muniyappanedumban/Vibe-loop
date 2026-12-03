@@ -175,3 +175,18 @@ def test_announcement_district_pin(client, admin, riya):
     ids = pend(client, riya)
     assert near in ids and far not in ids
     assert client.post("/admin/announcements/gated", json={"title": "Bad", "body": "x", "segment": {"pins": ["12"]}}, headers=admin).status_code == 422
+
+
+def test_a_quarterly_reminder_comes_back_after_three_months(client, admin, riya):
+    """IT Rules since 20 Feb 2026: people are reminded of the rules every 3 months. It shows with promotions stopped too (security priority)."""
+    from app.announce_rules import AnnouncementAck, QUARTER
+    g = gated(client, admin, priority="security", requireAck=True, once="quarter")
+    def age():
+        with SessionLocal() as db:
+            for x in db.query(AnnouncementAck).filter_by(announcement_id=g): x.at -= QUARTER
+            db.commit()
+    for _ in range(2):      # the second time too: the same acknowledgement gets its new time
+        assert g in pend(client, riya) and ack(client, riya, g)["counted"] and g not in pend(client, riya)
+        age()
+    assert g in pend(client, riya)
+    with SessionLocal() as db: assert db.query(AnnouncementAck).filter_by(announcement_id=g).count() == 1

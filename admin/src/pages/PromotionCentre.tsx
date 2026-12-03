@@ -19,6 +19,7 @@ type Reach = { byType: Record<string, { events: number; accounts: number; device
 type Rule = { id: string; title: string; body: string; createdBy: string; broadcast: boolean;
   rules: { version: number; active: boolean; priority: string; requireAck: boolean; once: boolean }; acks: Record<string, { accounts: number; devices: number }> };
 
+const REMINDER = 'If you break our rules or the law, we can remove your content, or suspend or close your account. You may also face penalties under Indian law. We must report some offences, such as child abuse, to the authorities.';
 const ACTIONS: Record<string, string[]> = {
   draft: ['submit', 'archive'], changes_requested: ['submit', 'archive'], in_review: ['approve', 'request_changes', 'reject', 'stop'],
   approved: ['publish', 'hold', 'stop'], scheduled: ['pause', 'hold', 'stop'], live: ['pause', 'hold', 'stop'], paused: ['resume', 'hold', 'stop'],
@@ -175,12 +176,22 @@ function Detail({ id, version, go, reload }: { id: string; version: number; go: 
 function RulesTab() {
   const { Card, Gate, Pill } = KIT;
   const r = useApi<Rule[]>('/admin/announcements/rules');
-  return <Card title="Announcement rules"><p className="note">Gated announcements (who sees them, acknowledgement). Security-priority announcements need security.write and ignore the promotions switch.</p>
+  const [text, setText] = useState(REMINDER); const [said, setSaid] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const remind = async () => { setBusy(true); setSaid(null);
+    try { await api('/admin/announcements/gated', { method: 'POST', body: { title: 'Our rules', body: text.trim(), priority: 'security', requireAck: true, once: 'quarter', triggers: ['launch'] } }); r.reload(); setSaid('On. Everyone sees it now, and again every 3 months.'); }
+    catch (e) { setSaid((e as Error).message); } finally { setBusy(false); } };
+  const reminding = !!r.data?.some(x => x.rules.active && String(x.rules.once) === 'quarter');
+  return <><Card title="Rules reminder every 3 months">
+    <p className="note">Indian law asks us to remind people of the rules every 3 months. Have a lawyer check the text before you turn it on. Needs security.write.</p>
+    <textarea aria-label="Reminder text" rows={4} maxLength={5000} value={text} onChange={e => setText(e.target.value)} />
+    {reminding ? <p className="small">A reminder is already on.</p> : <button className="btn sm" disabled={busy || !r.data || !text.trim()} onClick={remind}>Turn the reminder on</button>}
+    {said ? <p className="small" role="status">{said}</p> : null}
+  </Card><Card title="Announcement rules"><p className="note">Gated announcements (who sees them, acknowledgement). Security-priority announcements need security.write and ignore the promotions switch.</p>
     <Gate rs={[r]}>{() => r.data!.length === 0 ? <p className="muted">No gated announcements.</p> :
       <table className="tbl"><thead><tr><th>Title</th><th>Priority</th><th>Rules</th><th>Acknowledged (accounts / devices)</th></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id}><td>{x.title}<div className="muted small">by {x.createdBy}</div></td>
           <td><Pill tone={x.rules.priority === 'security' ? 'red' : 'gray'}>{x.rules.priority}</Pill></td>
           <td>{x.rules.active ? 'active' : 'off'} · v{x.rules.version}{x.rules.requireAck && ' · ack required'}{x.rules.once && ' · once'}</td>
           <td>{Object.entries(x.acks).map(([a, n]) => `${a}: ${n.accounts}/${n.devices}`).join(' · ') || '—'}</td></tr>)}
-      </tbody></table>}</Gate></Card>;
+      </tbody></table>}</Gate></Card></>;
 }

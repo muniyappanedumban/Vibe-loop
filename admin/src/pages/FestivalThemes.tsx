@@ -16,7 +16,7 @@ export function FestivalThemes() {
     try {
       const now = await api<FestTheme[]>(PATH);
       if (JSON.stringify(now) !== JSON.stringify(rows)) { setRows(now); setMsg('Someone else changed this list. It is up to date now; please try again.'); return; }
-      setRows(await api<FestTheme[]>(PATH, { method: 'PUT', body: JSON.stringify(next) })); setMsg(done); setFirst(''); setLast(''); setWhere([]);
+      setRows(await api<FestTheme[]>(PATH, { method: 'PUT', body: next })); setMsg(done); setFirst(''); setLast(''); setWhere([]);
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   if (!rows) return <Card title="Festival themes"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
   const add = () => { const r = festRow(fest, first, last, where, rows.map(x => x.key)); if (typeof r === 'string') return setMsg(r); save([...rows, r], `${r.name} added, switched off.`); };

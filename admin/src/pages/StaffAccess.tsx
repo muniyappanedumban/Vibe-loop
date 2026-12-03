@@ -37,6 +37,7 @@ export function StaffAccess() {
     {who ? <Card title={`Access limits · ${who.handle}`} extra={<Pill tone={s.enforced ? 'mint' : 'gray'}>{s.enforced ? 'limits ON' : 'limits OFF (only modules and zones apply)'}</Pill>}>
       <div className="row small">{(['hush', 'glow'] as const).map(m => <label key={m}><input type="checkbox" checked={s.modules.includes(m)} onChange={e => setS({ ...s, modules: e.target.checked ? [...s.modules, m] : s.modules.filter(x => x !== m) })} /> {m}</label>)}
         <span className="muted">(none ticked = both)</span></div>
+      <p className="muted small">Zones limit opening a person, the member list and reports. They don't limit payouts, tickets or privacy requests yet.</p>
       <div className="row"><input aria-label="Zones" placeholder="Zones, e.g. TN, KA (empty = all)" value={zones} onChange={e => setZones(e.target.value)} />
         <input aria-label="Campaigns" placeholder="Campaign ids (empty = all)" value={camps} onChange={e => setCamps(e.target.value)} />
         <label className="small">Ends (India time) <input type="datetime-local" aria-label="Ends at" value={ends} onChange={e => setEnds(e.target.value)} /></label></div>

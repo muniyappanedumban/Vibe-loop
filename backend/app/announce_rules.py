@@ -15,7 +15,7 @@ App (signed in):
   POST /announcements/{id}/ack {version, deviceId, action: ack|dismiss|cta}   idempotent per (id, version, account, device)
 
 Rules: triggers (launch|login|switch|home), priority (security > essential > official), requireAck, display (modal|banner),
-once (account|device|always), segment (countries/states/districts/pins/includeTeens), strictZone, expiresAt, active.
+once (account|device|always|quarter: again every 3 months, as the IT Rules ask for the reminder of the rules since 20 Feb 2026), segment (countries/states/districts/pins/includeTeens), strictZone, expiresAt, active.
 Location: a country or state list only reaches people in it. People whose country/state we don't know still get it,
 unless strictZone is on — then an unknown location is never shown (ZoneLock strict: no fallback).
 While promotions are off or stopped (promo_settings.live) only priority "security" is shown.
@@ -36,6 +36,7 @@ router = APIRouter()
 STAFF = perm()  # any staff role; the permission that applies depends on the announcement's priority (see _need)
 PRIO = {"security": 0, "essential": 1, "official": 2}
 TRIGGERS = ("launch", "login", "switch", "home")
+QUARTER = 90 * 86_400_000
 MAX_ACK_ROWS = 30  # per (announcement, version, account): about ten devices × three actions
 DEEP_LINK = r"^(vibeloop://open/[A-Za-z][A-Za-z0-9]*(\?[\w\-.%=&]*)?|https://[^\s]+)$"  # same rule as the app
 
@@ -68,7 +69,7 @@ class Seg(BaseModel):
 class Cta(BaseModel): label: str = Field(min_length=1, max_length=30); deepLink: str = Field(max_length=300, pattern=DEEP_LINK)
 class RulesIn(BaseModel):
     active: bool = True; priority: str = Field(default="official", pattern="^(security|essential|official)$"); requireAck: bool = False
-    display: str = Field(default="modal", pattern="^(modal|banner)$"); once: str = Field(default="account", pattern="^(account|device|always)$")
+    display: str = Field(default="modal", pattern="^(modal|banner)$"); once: str = Field(default="account", pattern="^(account|device|always|quarter)$")
     triggers: list[str] = Field(default_factory=lambda: ["launch"], min_length=1, max_length=4); segment: Seg = Field(default_factory=Seg)
     strictZone: bool = False; media: str | None = Field(default=None, max_length=300, pattern=r"^(https://\S+|/media/[\w.-]+)$"); cta: Cta | None = None
     expiresAt: int | None = Field(default=None, ge=0)
@@ -182,13 +183,13 @@ def pending(trigger: str = Query(..., pattern="^(launch|login|switch|home)$"), d
         from .promo_settings import live
         if not live(db): rows = [(r, an) for r, an in rows if r.priority == "security"]
     if not rows: return []
-    mine = db.execute(select(AnnouncementAck.announcement_id, AnnouncementAck.version, AnnouncementAck.device_id, AnnouncementAck.action)
+    mine = db.execute(select(AnnouncementAck.announcement_id, AnnouncementAck.version, AnnouncementAck.device_id, AnnouncementAck.action, AnnouncementAck.at)
                       .where(AnnouncementAck.user_id == u.id, AnnouncementAck.announcement_id.in_([r.announcement_id for r, _ in rows]))).all()
     out = []
     for r, an in rows:
         if r.once != "always":
             done = ("ack", "cta") if r.require_ack else ("ack", "dismiss", "cta")
-            if any(aid == r.announcement_id and ver == r.version and act in done and (r.once != "device" or dev == deviceId) for aid, ver, dev, act in mine): continue
+            if any(aid == r.announcement_id and ver == r.version and act in done and (r.once != "device" or dev == deviceId) and not (r.once == "quarter" and at <= now - QUARTER) for aid, ver, dev, act, at in mine): continue
         out.append({"id": an.id, "version": r.version, "title": an.title, "body": an.body, "media": r.media, "cta": r.cta, "priority": r.priority,
                     "requireAck": r.require_ack, "display": r.display, "once": r.once, "expiresAt": r.expires_at})
     return sorted(out, key=lambda x: PRIO[x["priority"]])
@@ -205,6 +206,10 @@ def ack(aid: str, b: AckIn, req: Request, u: M.User = Depends(current_user), db:
     if b.version > r.version: raise HTTPException(400, "Unknown version")
     # Count it only when this person could really have been shown it, and cap what one account can add.
     if not _eligible(r, u, M.now_ms()): return {"ok": True, "counted": False}
+    if r.once == "quarter":      # seen again: the same row, with the new time
+        old = db.scalar(select(AnnouncementAck).where(AnnouncementAck.announcement_id == aid, AnnouncementAck.version == b.version, AnnouncementAck.user_id == u.id,
+                                                      AnnouncementAck.device_id == b.deviceId, AnnouncementAck.action == b.action).with_for_update())
+        if old: old.at = M.now_ms(); db.commit(); return {"ok": True, "counted": True}
     n = db.scalar(select(func.count()).select_from(AnnouncementAck).where(AnnouncementAck.announcement_id == aid, AnnouncementAck.version == b.version, AnnouncementAck.user_id == u.id)) or 0
     if n >= MAX_ACK_ROWS: return {"ok": True, "counted": False}
     db.add(AnnouncementAck(announcement_id=aid, version=b.version, user_id=u.id, device_id=b.deviceId, action=b.action))

@@ -128,6 +128,62 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `credit_packs.business_package` | credit_packs | Business package | 250 | approved | pack | buyer | pack | unused_credits_refundable_no_cash_out | yes |
 | `credit_packs.corporate_package` | credit_packs | Corporate package | 500 | approved | pack | buyer | pack | unused_credits_refundable_no_cash_out | yes |
 | `credit_packs.enterprise_package` | credit_packs | Enterprise package | 1000 | approved | pack | buyer | pack | unused_credits_refundable_no_cash_out | yes |
+| `trust.realmark.spark.1m.glow` | trust | Realmark Spark, 1 month, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.1m.hush` | trust | Realmark Spark, 1 month, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.1m.both` | trust | Realmark Spark, 1 month, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.3m.glow` | trust | Realmark Spark, 3 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.3m.hush` | trust | Realmark Spark, 3 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.3m.both` | trust | Realmark Spark, 3 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.6m.glow` | trust | Realmark Spark, 6 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.6m.hush` | trust | Realmark Spark, 6 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.6m.both` | trust | Realmark Spark, 6 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.12m.glow` | trust | Realmark Spark, 12 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.12m.hush` | trust | Realmark Spark, 12 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.spark.12m.both` | trust | Realmark Spark, 12 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.1m.glow` | trust | Realmark Flame, 1 month, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.1m.hush` | trust | Realmark Flame, 1 month, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.1m.both` | trust | Realmark Flame, 1 month, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.3m.glow` | trust | Realmark Flame, 3 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.3m.hush` | trust | Realmark Flame, 3 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.3m.both` | trust | Realmark Flame, 3 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.6m.glow` | trust | Realmark Flame, 6 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.6m.hush` | trust | Realmark Flame, 6 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.6m.both` | trust | Realmark Flame, 6 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.12m.glow` | trust | Realmark Flame, 12 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.12m.hush` | trust | Realmark Flame, 12 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.flame.12m.both` | trust | Realmark Flame, 12 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.1m.glow` | trust | Realmark Blaze, 1 month, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.1m.hush` | trust | Realmark Blaze, 1 month, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.1m.both` | trust | Realmark Blaze, 1 month, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.3m.glow` | trust | Realmark Blaze, 3 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.3m.hush` | trust | Realmark Blaze, 3 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.3m.both` | trust | Realmark Blaze, 3 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.6m.glow` | trust | Realmark Blaze, 6 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.6m.hush` | trust | Realmark Blaze, 6 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.6m.both` | trust | Realmark Blaze, 6 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.12m.glow` | trust | Realmark Blaze, 12 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.12m.hush` | trust | Realmark Blaze, 12 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.blaze.12m.both` | trust | Realmark Blaze, 12 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.1m.glow` | trust | Realmark Nova, 1 month, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.1m.hush` | trust | Realmark Nova, 1 month, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.1m.both` | trust | Realmark Nova, 1 month, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.3m.glow` | trust | Realmark Nova, 3 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.3m.hush` | trust | Realmark Nova, 3 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.3m.both` | trust | Realmark Nova, 3 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.6m.glow` | trust | Realmark Nova, 6 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.6m.hush` | trust | Realmark Nova, 6 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.6m.both` | trust | Realmark Nova, 6 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.12m.glow` | trust | Realmark Nova, 12 months, Glow | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.12m.hush` | trust | Realmark Nova, 12 months, Hush | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.realmark.nova.12m.both` | trust | Realmark Nova, 12 months, Both | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.seal_check.maker` | trust | Seal check, Maker | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.seal_check.inner_circle` | trust | Seal check, Inner Circle | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.seal_check.seva` | trust | Seal check, Seva | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.seal_check.pro` | trust | Seal check, Pro | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.trustcheck.local` | trust | Trustcheck, local | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.trustcheck.regional` | trust | Trustcheck, regional | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.trustcheck.national` | trust | Trustcheck, national | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
+| `trust.trustcheck.seva` | trust | Trustcheck, seva | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
 
 Owner approval 28 Nov: the §7 Glow ad rate card is live at exactly its proposed amounts (setup ₹5, creative review ₹0,
 minimum budget ₹50, CPM ₹20/1,000, CPC ₹2, CPV ₹1, CPI ₹5, CPA ₹10, fixed placement ₹99/day; CPL = leads.valid_lead_response ₹1);
