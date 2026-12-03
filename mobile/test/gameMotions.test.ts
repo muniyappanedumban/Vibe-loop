@@ -89,3 +89,6 @@ test('Chess knows a castling and a promotion from any other move', () => {
   assert.equal(lastSpecial(play(s, 'e1g1')), 'castle');
   let p = chessNew(); for (const m of ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'g8f6', 'b7a8']) p = play(p, m); assert.equal(lastSpecial(p), 'promote');
 });
+test('Ludo: the dice motion follows every roll, also one that passes the turn at once', () => {
+  const s = readFileSync(new URL('../src/screens/games16/Ludo.tsx', import.meta.url), 'utf8'); assert.match(s, /setS\(n\); setRolls\(x => x \+ 1\)/); assert.match(s, /<Fx on=\{moDice\} kind="pop" changesOnly trigger=\{rolls\}>/);
+});

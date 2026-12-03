@@ -29,13 +29,13 @@ export function GameLudo() {
   const [four, setFour] = useState(false); const [s, setS] = useState<Ludo>(() => ludoNew([0, 2])); const [die, setDie] = useState(1); const [party, setParty] = useState(false); const [busy, setBusy] = useState(false);
   const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const tm = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (tm.current) clearTimeout(tm.current); }, []);
-  const moDice = useMotion('glow.game_ludo_dice_roll'); const moStep = useMotion('glow.game_ludo_token_step'); const moWin = useMotion('glow.game_ludo_win'); const moOut = useMotion('glow.game_ludo_token_out'); const moCap = useMotion('glow.game_ludo_capture'); const moHome = useMotion('glow.game_ludo_home_run'); const [ev, setEv] = useState({ out: 0, cap: 0, home: 0 }); const [moves, setMoves] = useState(0);   // R124 game motions (games area, OFF), hooks before the early return
+  const moDice = useMotion('glow.game_ludo_dice_roll'); const moStep = useMotion('glow.game_ludo_token_step'); const moWin = useMotion('glow.game_ludo_win'); const moOut = useMotion('glow.game_ludo_token_out'); const moCap = useMotion('glow.game_ludo_capture'); const moHome = useMotion('glow.game_ludo_home_run'); const [ev, setEv] = useState({ out: 0, cap: 0, home: 0 }); const [moves, setMoves] = useState(0); const [rolls, setRolls] = useState(0);   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const names = (c: number) => (c === s.players[0] ? myName : `${NAME[c]} player`);
   const colour = s.players[s.turn]; const can = s.roll != null ? movable(s, s.roll) : [];
   const roll = () => {
     if (busy || s.roll != null || s.winner != null) return; const r = 1 + Math.floor(Math.random() * 6);
-    const apply = () => { setDie(r); const n = ludoRoll(s, r); setS(n); setBusy(false); };
+    const apply = () => { setDie(r); const n = ludoRoll(s, r); setS(n); setRolls(x => x + 1); setBusy(false); };
     if (rm) return apply();
     setBusy(true); spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: DUR.wobble, easing: EASE.out, useNativeDriver: true }).start(); tm.current = setTimeout(apply, DUR.wobble);
   };
@@ -70,7 +70,7 @@ export function GameLudo() {
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Ludo.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || s.roll != null || s.winner != null}><Die n={die} spin={spin} /></Pressable>
       <View style={{ flexShrink: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: COL[colour] }} /><Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }} numberOfLines={1}>{s.winner != null ? `${names(s.winner)} wins!` : names(colour)}</Text></View>
-        <Fx on={moOut} kind="rise" changesOnly trigger={ev.out}><Fx on={moCap} kind="wobble" changesOnly trigger={ev.cap}><Fx on={moHome} kind="stamp" changesOnly trigger={ev.home}><Fx on={moDice} kind="pop" changesOnly trigger={s.roll}><Fx on={moStep} kind="slide" changesOnly trigger={moves}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={T.small}>{s.winner != null ? 'All four pieces home.' : s.roll != null ? `Rolled ${s.roll} · tap a glowing piece` : 'Tap the die. A 6 brings a piece out.'}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
+        <Fx on={moOut} kind="rise" changesOnly trigger={ev.out}><Fx on={moCap} kind="wobble" changesOnly trigger={ev.cap}><Fx on={moHome} kind="stamp" changesOnly trigger={ev.home}><Fx on={moDice} kind="pop" changesOnly trigger={rolls}><Fx on={moStep} kind="slide" changesOnly trigger={moves}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={T.small}>{s.winner != null ? 'All four pieces home.' : s.roll != null ? `Rolled ${s.roll} · tap a glowing piece` : 'Tap the die. A 6 brings a piece out.'}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
       </View>
     </View>
     {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Ludo.play_again", "Play again")} onPress={() => restart(four)} style={{ marginTop: S.md }} /> : null}

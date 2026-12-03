@@ -57,7 +57,7 @@ export function GameMemory() {
     if (o.length === 2) { setMoves(m => m + 1); if (isPair(deck, o[0], o[1])) { setFound(f => [...f, ...o]); setOpen([]); } else { stop(); flip.current = setTimeout(() => { flip.current = null; setOpen([]); }, 700); } }
   };
   const won = found.length === deck.length;
-  return <Screen><View testID="game-memory"><Header title={$t("app.screens.Games.pair_up", "Pair Up")} sub={won ? `All pairs in ${moves} moves` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} moves`} />
+  return <Screen><View testID="game-memory"><Header title={$t("app.screens.Games.pair_up", "Pair Up")} sub={won ? `All pairs in ${moves} ${moves === 1 ? 'move' : 'moves'}` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} ${moves === 1 ? 'move' : 'moves'}`} />
     <View testID="game-memory-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 296, alignSelf: 'center', marginVertical: 16 }}>
       {deck.map((f, i) => { const shown = open.includes(i) || found.includes(i); return <Pressable key={i} testID={`game-memory-card-${i}`} accessibilityRole="button" accessibilityLabel={shown ? f : 'Hidden card'} onPress={() => tap(i)} style={[cell, { width: 66, height: 66, backgroundColor: shown ? C.surface : C.violet }]}>
         {shown ? <Icon name={f as IconName} size={30} color={CARD[f]} /> : null}</Pressable>; })}
