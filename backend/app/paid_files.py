@@ -90,7 +90,12 @@ def revoke(pid: str, b: RevokeIn, u: M.User = Depends(write_limit("comment")), d
     p = _product(db, pid); _can_manage(db, u, p); got = _bought(p)
     if b.userId == p.creator_id: raise HTTPException(400, "The creator always keeps access")
     if not db.scalar(select(got.c.uid).where(got.c.uid == b.userId)): raise HTTPException(404, "This person hasn't bought it")
-    check_words(b.reason); r = db.get(ProductRevocation, (pid, b.userId))      # the buyer reads it
+    check_words(b.reason)      # the buyer reads it
+    if u.id != p.creator_id:      # staff, while storeRevoke is ON: what was paid for needs a second person, here too
+        from . import store_revoke as SR
+        if SR.on(db):
+            r = SR._apply(db, {"productId": pid, "userId": b.userId, "revoked": True, "reason": b.reason.strip(), "ask": True}, u); return r if not isinstance(r, dict) else {"ok": True}
+    r = db.get(ProductRevocation, (pid, b.userId))
     if not r:
         db.add(ProductRevocation(product_id=pid, user_id=b.userId, by=u.handle, reason=b.reason.strip()))
         db.add(M.Notice(user_id=b.userId, kind="system", title="Access removed", body=f"You can no longer open “{p.title}”. Reason: {b.reason.strip()}", route="Purchases"))

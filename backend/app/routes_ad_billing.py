@@ -107,8 +107,8 @@ def after_spend(db: Session, adv_id: str):
     adv = db.get(A.Advertiser, adv_id)
     if not adv: return
     b.alerted_at = now
-    db.add(M.Notice(user_id=adv.owner_id, kind="business", title="Ad balance is low",
-                    body=f"Below ₹{b.recharge_below / 100:g}. Tap to add ₹{b.recharge_amount / 100:g} and keep your ads running.", route="BusinessBilling"))
+    from .notice_words import say
+    db.add(M.Notice(user_id=adv.owner_id, kind="business", title=(w := say(db, "ads.low", limit=f"₹{b.recharge_below / 100:g}", add=f"₹{b.recharge_amount / 100:g}"))[0], body=w[1], route="BusinessBilling"))
 
 
 # ---------------- advertiser ----------------

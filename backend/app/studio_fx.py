@@ -241,7 +241,7 @@ def _run(jid: str):
                 tmp = None; mf.public = False
                 db.commit(); _set(jid, status="done", mediaUrl=url)
             finally: db.close()
-        except Exception as e: _set(jid, status="failed", error=str(e)[:300])
+        except Exception as e: _set(jid, status="failed", error=render.say(e))
         finally:
             for p in paths: render.release(p)
             if tmp and os.path.exists(tmp): os.remove(tmp)

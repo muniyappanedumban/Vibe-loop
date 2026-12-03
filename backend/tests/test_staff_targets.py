@@ -1,0 +1,143 @@
+"""What staff may do to other staff: nothing that only the owner may do (routes_security)."""
+import pytest
+from app import models as M
+from app.db import SessionLocal
+from tests.conftest import login
+
+
+def _set(uid, **k):
+    with SessionLocal() as db:
+        u = db.get(M.User, uid)
+        for f, v in k.items(): setattr(u, f, v)
+        db.commit(); return u.email
+
+def _state(uid):
+    with SessionLocal() as db: u = db.get(M.User, uid); return u.totp_secret, u.token_version
+
+
+@pytest.mark.parametrize("what", ["2fa-reset", "sessions/revoke"])
+def test_security_staff_cannot_touch_the_owner_or_other_staff(client, admin, what):
+    _set("u4", role="moderator", totp_secret="kept"); h = login(client, _set("u5", role="security_admin"))
+    _set("usr_admin", totp_secret="kept")
+    for uid in ("usr_admin", "u4"):
+        before = _state(uid)
+        assert client.post(f"/admin/users/{uid}/{what}", headers=h).status_code == 403
+        assert _state(uid) == before
+    assert client.post(f"/admin/users/usr_riya/{what}", headers=h).status_code == 200     # what they are there for
+    assert client.post(f"/admin/users/u4/{what}", headers=admin).status_code == 200       # the owner may
+
+
+def test_nobody_drops_their_own_second_factor_without_a_code(client, admin):
+    assert client.post("/admin/users/usr_admin/2fa-reset", headers=admin).status_code == 403
+
+
+@pytest.mark.parametrize("what", ["2fa-reset", "sessions/revoke"])
+def test_staff_confirm_it_is_them_first(client, admin, monkeypatch, what):
+    """A stolen staff session that is older than a few minutes is not enough."""
+    from app import stepup
+    monkeypatch.setattr(stepup, "fresh", lambda authorization: False)
+    r = client.post(f"/admin/users/usr_riya/{what}", headers=admin); assert r.status_code == 401 and "step_up_required" in r.text
+
+
+def _flag(uid):
+    with SessionLocal() as db:
+        f = M.SpamFlag(user_id=uid, kind="test", detail="x"); db.add(f); db.commit(); return f.id
+
+def _appeal(uid):
+    with SessionLocal() as db:
+        a = M.Appeal(user_id=uid, kind="restrict", target="", reason="please look again"); db.add(a); db.commit(); return a.id
+
+
+def test_nobody_decides_a_case_about_themselves(client, admin):
+    h = login(client, _set("u5", role="moderator")); p = lambda path, b, who=h: client.post(path, headers=who, json=b).status_code
+    assert p(f"/admin/spam/{_flag('u5')}", {"action": "clear"}) == 403 and p(f"/admin/appeals/{_appeal('u5')}/decide", {"decision": "reverse"}) == 403
+    assert p(f"/admin/spam/{_flag('u1')}", {"action": "clear"}) == 200 and p(f"/admin/appeals/{_appeal('u1')}/decide", {"decision": "reverse"}) == 200
+
+
+def test_only_the_owner_decides_about_staff(client, admin):
+    _set("u4", role="analyst"); h = login(client, _set("u5", role="moderator")); p = lambda path, b, who=h: client.post(path, headers=who, json=b).status_code
+    for uid in ("u4", "usr_admin"):
+        assert p(f"/admin/spam/{_flag(uid)}", {"action": "suspend"}) == 403 and p(f"/admin/appeals/{_appeal(uid)}/decide", {"decision": "reverse"}) == 403
+        with SessionLocal() as db: assert not db.get(M.User, uid).suspended
+    assert p(f"/admin/spam/{_flag('u4')}", {"action": "restrict"}, admin) == 200
+
+
+def test_finance_staff_cannot_pay_themselves(client, admin):
+    h = login(client, _set("u5", role="finance_admin"))
+    b = lambda uid: {"creatorId": uid, "amount": 500, "reason": "goodwill for a test", "idempotencyKey": f"self-{uid}-0001"}
+    assert client.post("/admin/ledger/adjustments", headers=h, json=b("u5")).status_code == 403
+    assert client.post("/admin/ledger/adjustments", headers=h, json=b("u1")).status_code in (200, 202)
+    with SessionLocal() as db:
+        db.add(M.Order(id="or_self", user_id="u5", kind="plan", amount=100, status="paid", provider="razorpay")); db.commit()
+    assert client.post("/admin/money/refunds", headers=h, json={"orderId": "or_self", "reason": "changed my mind"}).status_code == 403
+
+
+def test_a_child_safety_report_never_locks_the_owner_out(client, admin):
+    _set("u5", role="moderator")
+    with SessionLocal() as db:
+        from app.child_safety import KINDS
+        i = M.Incident(id="in_boss", kind=sorted(KINDS)[0], user_id="usr_admin", severity="high", title="t", detail="x"); db.add(i); db.commit()
+    h = login(client, _set("u5"))
+    from app.child_safety import AGENCIES
+    assert client.post("/admin/child-safety/cases/in_boss/hold", headers=h, json={"reason": "evidence"}).status_code == 200
+    assert client.post("/admin/child-safety/cases/in_boss/report", headers=h, json={"agency": sorted(AGENCIES)[0], "reference": "R-1234", "reason": "reported"}).status_code == 200
+    with SessionLocal() as db: assert not db.get(M.User, "usr_admin").suspended
+
+
+def test_no_setting_turns_off_the_second_step_of_staff(client, monkeypatch):
+    from app import routes_security as S
+    monkeypatch.setattr(S, "ua", lambda db, k: False if k == "security.twoFactor" else True)
+    with SessionLocal() as db:
+        one = lambda role: S.mfa_on(db, M.User(role=role, totp_secret="x"))
+        assert one("owner") and one("moderator") and not one("creator")
+
+
+WHY = {"reason": "a test of this"}
+
+def test_settings_staff_cannot_undo_what_protects(client, admin):
+    h = login(client, _set("u5", role="config_manager")); ok = lambda r: r.status_code
+    assert ok(client.post("/admin/connect/emergency", headers=h, json={"on": True, **WHY})) == 200
+    assert ok(client.post("/admin/connect/emergency", headers=h, json={"on": False, **WHY})) == 202      # a second person
+    assert ok(client.post("/admin/connect/providers", headers=h, json={"name": "global", "label": "Any", "capability": "email", "baseUrl": "https://x.example", **WHY})) == 409
+    from app import connect as C
+    with SessionLocal() as db: assert "emergency" in C.allow(db, "expo")
+    assert ok(client.put("/admin/connect/plugs/razorpay", headers=h, json={"enabled": False, **WHY})) == 403
+    assert ok(client.put("/admin/features/holds/live", headers=h, json={"kind": "legal", **WHY})) == 200
+    assert ok(client.request("DELETE", "/admin/features/holds/live", headers=h, json=WHY)) == 202
+    assert ok(client.post("/admin/features/history/live/rollback", headers=h, json={"index": 0, **WHY})) == 403
+    assert ok(client.put("/admin/search/restricted?module=glow", headers=admin, json={"words": ["badword", "worse"]})) == 200
+    assert ok(client.put("/admin/search/restricted?module=glow", headers=h, json={"words": ["badword"]})) == 403
+    assert ok(client.put("/admin/search/restricted?module=glow", headers=h, json={"words": ["badword", "worse", "third"]})) == 200
+
+
+def test_a_blocklisted_file_is_never_marked_clean(client, admin):
+    with SessionLocal() as db:
+        db.add(M.BlockedHash(sha256="ab" * 32, label="t")); db.add(M.MediaFile(id="mf_bl", owner_id="u1", kind="image", mime="image/png", size=1, sha256="ab" * 32, scan_status="blocked")); db.commit()
+    assert client.post("/admin/media/mf_bl/scan", headers=admin, json={"verdict": "clean"}).status_code == 409
+
+
+def test_emergency_access_has_no_id_documents(client):
+    from app import perms as P, staff_security as S
+    _set("u5", role="security_admin")
+    with SessionLocal() as db:
+        db.add(M.KV(ns=S.BG_NS, key="u5", value={"until": M.now_ms() + 60_000})); db.commit()
+        mine = P.user_perms(db, db.get(M.User, "u5")); assert "finance.write" in mine and not [p for p in mine if p.startswith("trust_docs")]
+
+
+def test_only_the_owner_limits_other_security_admins(client, admin):
+    _set("u4", role="super_admin"); h = login(client, _set("u5", role="security_admin")); b = {"zones": ["TN"], **WHY}
+    assert client.put("/admin/staff/u4/scope", headers=h, json=b).status_code == 403 and client.put("/admin/staff/u4/scope", headers=admin, json=b).status_code == 200
+
+
+def test_a_reported_staff_member_neither_reads_nor_closes_the_report(client, admin):
+    h = login(client, _set("u5", role="moderator"))
+    with SessionLocal() as db:
+        mine = M.Ticket(code="SU-ME", reporter_id="usr_riya", category="harassment", target_type="user", target_id="u5", details="secret words")
+        law = M.Ticket(code="SU-LAW", reporter_id="u5", category="legal_order", target_type="user", target_id="usr_riya", details="order")
+        rep = M.Report(reporter_id="usr_riya", target="u5", reason="spam"); db.add_all([mine, law, rep]); db.commit(); t, l, r = mine.id, law.id, rep.id
+    assert client.get(f"/admin/speakup/{t}", headers=h).status_code == 404 and "secret words" not in client.get("/admin/speakup", headers=h).text
+    for b in ({"status": "closed"}, {"note": "nothing here"}): assert client.patch(f"/admin/speakup/{t}", headers=h, json=b).status_code == 403
+    assert client.patch(f"/admin/reports/{r}", headers=h, json={"status": "approved", "reasonCode": "ok"}).status_code == 403
+    assert r not in client.get("/admin/reports", headers=h).text and r in client.get("/admin/reports", headers=admin).text
+    assert client.patch(f"/admin/speakup/{l}", headers=h, json={"note": "working on it"}).status_code == 200      # a court order they filed
+    assert client.get(f"/admin/speakup/{t}", headers=admin).status_code == 200

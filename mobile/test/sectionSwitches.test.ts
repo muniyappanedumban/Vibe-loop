@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SECTION_SWITCH, NEVER_SWITCHED, sectionOn, navShown, OPT_IN_ROUTES, MONEY_STAYS_REACHABLE } from '../src/lib/sectionSwitches';
+import { extraShown, SECTION_SWITCH, NEVER_SWITCHED, sectionOn, navShown, OPT_IN_ROUTES, MONEY_STAYS_REACHABLE } from '../src/lib/sectionSwitches';
 import { untr } from './untr';
 import * as __fs from 'node:fs';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
@@ -45,4 +45,11 @@ test('brand enquiries follow the server switch name brandEnquiries (not brandEnq
   assert.equal(SECTION_SWITCH.BrandEnquiries, 'brandEnquiries'); assert.equal(SECTION_SWITCH.WorkWithMe, 'brandEnquiries');
   assert.equal(sectionOn('BrandEnquiries', { brandEnquiries: false }), false);
   assert.ok(!Object.values(SECTION_SWITCH).includes('brandEnquiry'));
+});
+
+test('Extras: an entry without a switch is listed, a switched-off add-on or section is not', () => {
+  assert.equal(extraShown({ route: 'Balance' }, { glow: {} }, {}), true);          // crashed the whole Glow Extras page (3 Dec)
+  assert.equal(extraShown({ route: 'Balance' }, undefined, undefined), true);
+  assert.equal(extraShown({ route: 'Kudos', flag: 'glow.kudos' }, { glow: { kudos: false } }, {}), false);
+  assert.equal(extraShown({ route: 'CreatorTools', flag: 'glow.creatorTools' }, {}, { creatorTools: false }), false);
 });

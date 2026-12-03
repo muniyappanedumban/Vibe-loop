@@ -44,9 +44,10 @@ def test_google_failure_degrades(client, riya, admin, monkeypatch):
     assert d["provider"] == "vibeloop" and d.get("degraded") is True
 
 
-def test_reverse_is_approximate(client, riya):
+def test_reverse_is_approximate(client, riya, monkeypatch):
+    monkeypatch.setattr(P.httpx, "get", lambda *a, **k: R(data={"results": []}))
     d = client.get("/places/reverse?lat=12.971599&lng=77.594566", headers=riya).json()
-    assert d["approximate"] is True and d["lat"] == 12.97 and d["lng"] == 77.59
+    assert d["approximate"] is True and d["lat"] == 12.97 and d["lng"] == 77.59 and d["name"] == ""   # nothing found, or no Maps key: no name, never the numbers
 
 
 def test_nearby_public_posts_only_with_rounded_distance(client, riya, admin):

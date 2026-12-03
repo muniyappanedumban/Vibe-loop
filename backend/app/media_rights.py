@@ -151,12 +151,14 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
         if need and not has(db, u, p, item, kind):
             if under_review(db, u, p, item, kind): raise HTTPException(409, "Your payment for this is under review. Your unlock is paused, not refused; we'll tell you when it's decided. You don't need to pay again.")
             raise HTTPException(402, {"message": "Unlock needed", "kind": kind, "sku": SKU[kind], "ref": f"{pid}:{item}"})
-    name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + DL_TTL
-    a = db.get(M.User, p.author_id)
+    a = db.get(M.User, p.author_id); burned = None
+    if not clean and quality == "standard" and p.author_id != u.id:
+        from . import wm_copy; burned = wm_copy.link(db, u, a, m)      # the watermark is in the picture (OFF: the label only)
+    name = (burned or url).split("/")[-1].split("?")[0]; exp = int(time.time()) + DL_TTL
     wm = None if clean else WM.label(a.handle if a else "@creator", u.handle, f"{pid[-6:]}-{item}")
     audit(db, u.handle, "media.download", f"{pid}:{item} {quality} clean={int(clean)}"); db.commit()
     return {"url": f"/media/{name}?exp={exp}&sig={dl_sig(name, exp)}", "expiresIn": DL_TTL, "quality": quality,
-            "watermark": wm, "watermarkNote": WM.NOTE if wm else None, "burnedIn": False}
+            "watermark": wm, "watermarkNote": WM.NOTE if wm else None, "burnedIn": bool(burned)}
 
 class DlSettings(BaseModel): downloads: bool
 

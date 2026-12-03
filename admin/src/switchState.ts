@@ -28,3 +28,6 @@ import { DEAD_FEATURES } from './deadSwitches';
 /** R114 / Question 61: features no code reads (kept true by backend/tests/test_dead_switches.py). Shown NOT CONNECTED and can't be switched. */
 export const DEAD: ReadonlySet<string> = new Set(DEAD_FEATURES);
 export const DEAD_NOTE = 'NOT CONNECTED: nothing in the server, app or web reads this switch, so changing it would do nothing.';
+
+/** The Games filter: `games`, `game_chess`, `gameRewards`, `brandGames`; not a word that only starts the same way (`gamerTag`). */
+export const isGameSwitch = (k: string): boolean => /^games?(?![a-z])|Games?(?![a-z])/.test(k);

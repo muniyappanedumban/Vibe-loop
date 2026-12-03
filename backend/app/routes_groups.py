@@ -99,7 +99,8 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
             "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
             "requests": len(((c.state or {}).get(G) or {}).get("requests") or []) if role(c, u.id) in ("owner", "admin") else 0,
-            "endsAt": ((c.state or {}).get(G) or {}).get("endsAt"), "closedAt": ((c.state or {}).get(G) or {}).get("closedAt"), "closed": closed(c)}
+            "endsAt": ((c.state or {}).get(G) or {}).get("endsAt"), "closedAt": ((c.state or {}).get(G) or {}).get("closedAt"), "closed": closed(c),
+            "historyDays": __import__("app.routes_retention", fromlist=["days"]).days(db, "tempGroupsDays")}      # 0: the messages of a wrapped-up group are kept
 
 
 def changed(db: Session, c: M.Conv, u: M.User, text: str):
@@ -535,7 +536,8 @@ def report_to_admins(cid: str, b: GroupReportIn, u: M.User = Depends(current_use
 
 @router.get("/conv/{cid}/group/reports")
 def admin_reports(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = group(db, cid, u); need_admin(c, u)
+    from .private_chats import reading
+    c = group(db, cid, u); need_admin(c, u); reading(db, u, c)
     rows = [r for r in reversed(((c.state or {}).get(G) or {}).get("reports") or []) if not r.get("done")]
     msgs = {m.id: m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.id.in_([r["messageId"] for r in rows])))} if rows else {}
     out_rows = []
@@ -562,5 +564,6 @@ def resolve(cid: str, rid: str, b: ResolveIn, u: M.User = Depends(current_user),
         m = db.get(M.ChatMsg, r["messageId"])
         if m and m.conv_id == c.id and not m.deleted:
             m.deleted, m.text = True, ""
+            from .taken_back import take_back; take_back(db, c.id, [m.attachment])
             changed(db, c, u, f"{u.name} (admin) removed a reported message"); return {"ok": True, "removed": True}
     db.commit(); return {"ok": True, "removed": False}

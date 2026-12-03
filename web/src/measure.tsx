@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { api, API_URL, day, mediaSrc, when } from './api';
 import { CopyButton, Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
+import { goalLabel } from './goals';
 import { shownTo, siteCode, testResult, type LibraryAd, type Setup } from './measureModel';
 
 export function Measure() {
@@ -15,7 +16,7 @@ export function Measure() {
       {s.pixelId ? <div className="card"><h2>Code for your website</h2>
         <p>Add this to your pages only after the visitor has agreed to tracking: it remembers the ad they came from. Then call <code>vibeloopEvent('purchase', 'your order number', 49900)</code> when someone buys. The amount is in paise. Never put a name, email or phone number in the order number.</p>
         <pre className="small" style={{ overflowX: 'auto' }}><code>{siteCode(API_URL, s.pixelId)}</code></pre><CopyButton text={siteCode(API_URL, s.pixelId)} label="Copy code" />
-        <p className="muted small">Events you can send: {s.events.join(', ')}. An event counts for an ad clicked in the last {s.attribution.clickDays} days, or seen in the last {s.attribution.viewDays === 1 ? 'day' : `${s.attribution.viewDays} days`}.</p></div> : null}
+        <p className="muted small">Events you can send: {s.events.join(', ')}. An event counts for an ad clicked in the last {s.attribution.clickDays} days, or seen in the last {s.attribution.viewDays === 1 ? 'day' : `${s.attribution.viewDays} days`}.{Object.entries(s.attribution.goals ?? {}).map(([g, w]) => ` ${goalLabel(g)}: ${w.clickDays} ${w.clickDays === 1 ? 'day' : 'days'} after a click${w.viewDays ? ', 1 day after seeing it' : ' only'}.`)}</p></div> : null}
       {s.tests && s.pixelId ? <div className="card"><h2>Test your events</h2>
         <p>Send an event with an ID that starts with <code>vltest_</code>, for example <code>vibeloopEvent('purchase', 'vltest_1', 100)</code>. Test events are never counted or charged.</p>
         {s.tests.length ? <div className="table-wrap"><table><thead><tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">ID</th><th scope="col">Result</th></tr></thead>

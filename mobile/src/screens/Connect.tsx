@@ -2,6 +2,7 @@ import { shown } from '../lib/gone';
 import { isShortId, normSid } from '../lib/shortId';   // R138 search by VibeLoop ID
 import { t as $t } from '../lib/config';
 import { useConfig } from '../lib/config';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { normSearch, isSaved } from '../lib/savedSearches';
 import { Fx, useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
@@ -17,7 +18,7 @@ import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, 
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI } from '../lib/vibemoji';
-import { useSocial, creator, CREATORS, TRIBES, LIVES, compact, followLabel } from '../store/useSocial';
+import { useSocial, creator, compact, followLabel } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { MoodSearch, ColourSearch } from '../components/MoodSearch';
 import { MineSearch } from '../components/MineSearch';
@@ -27,7 +28,7 @@ import { ago } from '../lib/util';
 
 export function Search({ navigation, route }: any) {
   const moFocus = useMotion('both.search_bar_focus'); const [focused, setFocused] = useState(0);
-  const [q, setQ] = useState(route?.params?.q ?? 'chai'); const [clearN, setClearN] = useState(0);
+  const hidden = useHiddenMoji(); const [q, setQ] = useState(route?.params?.q ?? ''); const [clearN, setClearN] = useState(0);
   const st = useSocial(); const loops = useStore(s => s.loops);
   const k = q.trim().toLowerCase(); const sidOn = useConfig(c => (c.cfg.features as any).short_id_search === true);
   // Signed in: people & Drops come from the server (/search) so results aren't limited to the cached feed.
@@ -39,6 +40,7 @@ export function Search({ navigation, route }: any) {
   const filtOn = useCatalogOn(itemId(47, 8, 1), 'glow'); const [only, setOnly] = useState<'' | 'people' | 'posts' | 'tags' | 'hoods' | 'loops'>('');
   const showSec = (k: string) => !filtOn || !only || only === k;
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
+  const [histErr, setHistErr] = useState<string | null>(null);   // still in the history: never said to be cleared
   const loadHist = () => { if (online()) call<any[]>('GET', '/me/search-history').then(setHist).catch(() => {}); };
   useEffect(loadHist, []);
   // Saved searches: only when the admin switched them on (opt-in)
@@ -71,20 +73,19 @@ export function Search({ navigation, route }: any) {
     : x.type === 'tags' ? setQ(x.title) : x.type === 'hoods' ? navigation.navigate('TownRoom', { id: x.id }) : x.type === 'loops' ? navigation.navigate('LoopDetail', { id: x.id }) : undefined;
   const ICON: Record<string, any> = { people: 'users', posts: 'image', tags: 'hash', hoods: 'users', loops: 'loops' };
   const saveQ = () => { if (online() && k) call('GET', `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };
-  const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(loadHist).catch(() => {});
+  const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(() => { setHistErr(null); loadHist(); }).catch(e => setHistErr(e?.message ?? 'Not cleared. Please try again.'));
   const r = useMemo(() => k ? {
     creators: srv ? (srv.people.length ? srv.people : (v2?.people ?? []).map((p: any) => ({ ...p, city: '', followers: 0, bio: '' }))).filter((p: any) => !st.blocked.includes(p.id)) : st.creators.filter(c => (c.name + c.handle + c.city + c.bio).toLowerCase().includes(k)),
     posts: srv ? shown(st.blocked, srv.posts) : st.posts.filter(p => (p.text + p.mood + p.interest + (p.place ?? '')).toLowerCase().includes(k)),
     tribes: st.tribes.filter(t => (t.name + t.kind + t.desc).toLowerCase().includes(k)),
     msgs: st.chats.flatMap(c => c.msgs.filter(m => m.text.toLowerCase().includes(k)).map(m => ({ c, m }))),
-    moji: VIBEMOJI.filter(m => (m.name + m.category).toLowerCase().includes(k)).slice(0, 12),
-  } : null, [k, st.posts, st.chats, st.blocked, srv, v2]);
+    moji: offered(VIBEMOJI, hidden).filter(m => (m.name + m.category).toLowerCase().includes(k)).slice(0, 12),
+  } : null, [k, st.posts, st.chats, st.blocked, srv, v2, hidden]);
   const count = (r ? Object.values(r).reduce((a, x) => a + x.length, 0) : 0) + (v2?.tags?.length ?? 0) + (v2?.hoods?.length ?? 0) + (v2?.loops?.length ?? 0);
   return (
     <Screen>
       <Header title={$t("app.screens.Connect.seek", "Seek")} sub={k ? `${count} results for “${q}”` : 'People, Drops, Hoods, messages, VibeMoji'} />
       <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search VibeLoop")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.clear_search", "Clear search")} hitSlop={12} onPress={() => { setQ(''); setClearN(n => n + 1); }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</Fx>
-      <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}>{!k ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View> : null}</Mo>
       {savedOn && k ? <Pressable onPress={toggleSaved} disabled={savingQ} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4 }}>
         <Text style={{ color: C.violet, fontWeight: '700' }}>{isSaved(saved, q) ? '★ Saved — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
       {savedOn && k && savedErr ? <Text style={[T.small, { color: C.danger }]}>{savedErr}</Text> : null}
@@ -94,9 +95,9 @@ export function Search({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(h => <Chip key={h.q} label={h.q} icon="star" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}
       {!k ? <><MoodSearch navigation={navigation} /><ColourSearch navigation={navigation} /></> : null}
-      {!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>
+      <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}>{!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>{histErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{histErr}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}><Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /></Rise>)}</View>
-      </Section> : null}
+      </Section> : null}</Mo>
       {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" now trigger={sugg.map((x: any) => x.text).join('|')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
       {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Mo key={t} motionKey="glow.r72_discover_search_search_tabs_underline" trigger={tabHits[t] ?? 0}><Chip label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => { setTy(t); setTabHits(h => ({ ...h, [t]: (h[t] ?? 0) + 1 })); }} /></Mo>)}</View> : null}
       <MineSearch q={q} navigation={navigation} />

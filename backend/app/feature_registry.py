@@ -75,9 +75,11 @@ META["chatSafety"] = ("hush", "vibeloop4", "normal", [])   # P11
 META["quietKeyboard"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
 META["moodSearch"] = ("glow", "vibeloop4", "normal", ["safeSearch"])
 META["vaultTap"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
+META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses"])
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
+META["audioSlides"] = ("glow", "vibeloop2", "normal", ["audioPosts"])
 META["relatedPosts"] = ("glow", "vibeloop2", "normal", ["safeSearch"])
 META["contactMatch"] = ("core", "vibeloop2", "normal", [])
 META["commentRules"] = ("glow", "vibeloop2", "normal", [])
@@ -88,6 +90,8 @@ META["imageAlt"] = ("glow", "vibeloop2", "normal", [])
 META["silentMessages"] = ("core", "vibeloop2", "normal", [])
 META["membersPosts"] = ("core", "vibeloop2", "normal", [])
 META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone blind-index lookups (pii.py); OFF until the backfill is verified
+META["coupons"] = ("core", "vibeloop5", "normal", ["subscriptions"])   # coupon codes for plans; OFF
+META["moneyReminders"] = ("core", "vibeloop5", "normal", [])   # C/77: a price quote about to end, a campaign that used 80% of its budget; OFF
 META["staff_scopes"] = ("core", "vibeloop5", "protected", [])   # R136 item 6, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary")})   # R132/R114 web, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
@@ -98,6 +102,7 @@ META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
 META["leadFormWords"] = ("core", "vibeloop3", "normal", ["leadForms"])   # R114 port
 META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.discover", "publicSite.embed", "publicSite.player", "publicSite.webApp")})     # owner docs B 58 + 61
 META["adsDelivery"] = ("glow", "vibeloop3", "normal", ["adsManager"])     # R114 port
+META["vibemojiPictures"] = ("core", "vibeloop5", "normal", [])   # V4
 META["leadFormReview"] = ("core", "vibeloop8", "normal", ["leadForms"])
 META["adsOutcomeBilling"] = ("core", "vibeloop8", "normal", ["adsManager"])   # R135 §8
 META.update({"trust": ("core", "vibeloop8", "normal", []), **{k: ("core", "vibeloop8", "normal", ["trust"]) for k in ("trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans")}})   # R123   # R114: new/edited lead forms wait for staff review
@@ -105,13 +110,17 @@ META.update({"quietDays": ("hush", "vibeloop2", "normal", ["push"]), "pushBundle
 META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
 META.update({"mineSearch": ("glow", "vibeloop4", "normal", [])})   # E/085, OFF
 META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans, OFF
+META.update({"viewOnceMark": ("hush", "vibeloop4", "normal", ["snaps"])})   # the viewer's name across view-once media, OFF
+META.update({"callRelay": ("hush", "vibeloop4", "normal", ["calls"])})   # hide the network address in calls, OFF
 META.update({"dualCamera": ("glow", "vibeloop4", "normal", [])})   # M15, OFF
+META.update({"gameMatch": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameSounds": ("glow", "vibeloop7", "normal", ["chatGames"])})   # a game with somebody you don't know, OFF
 META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the post author's like on a comment shows as a heart to all
 META.update({"quietHoldDeliver": ("core", "vibeloop8", "normal", ["push"])})   # R72: quiet-hours pushes delivered after the window as one summary   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
 META.update({"groupMediaLinks": ("hush", "vibeloop2", "normal", [])})   # R23 (c) member-bound group media links
 META.update({"location_consent": ("glow", "vibeloop2", "normal", []), "location_precise": ("glow", "vibeloop2", "normal", ["location_consent"])})   # R144
 META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
+META.update({"adCallButton": ("core", "vibeloop8", "normal", ["adsManager"])})
 META.update({"billPreview": ("core", "vibeloop8", "normal", ["adsManager"])})   # R136 item 4
 META.update({"marketingPlans": ("core", "vibeloop8", "normal", [])})   # R136 item 5
 META.update({"accessRequests": ("core", "vibeloop8", "normal", ["access_v2"])})   # R136 item 3
@@ -138,6 +147,9 @@ META.update({"liveSupport": ("core", "vibeloop6", "normal", [])})   # EM-06-025 
 META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips
 META.update({k: ("hush", "vibeloop6", "normal", []) for k in ("unreadBrief", "actionInbox")})   # curated 082 / 090
 META.update({k: ("core", "vibeloop6", "normal", []) for k in ("plainMode", "hapticControls")})   # curated 048 / 049
+META.update({"fontChoice": ("core", "vibeloop5", "normal", [])})   # owner: user font choice
+META.update({"videoControls": ("core", "vibeloop5", "normal", [])})   # owner media spec 3
+META.update({"ghostSchedule": ("hush", "vibeloop5", "normal", [])})   # owner row 643
 META.update({"importantDigest": ("hush", "vibeloop6", "normal", [])})   # curated 034
 META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
 META.update({"focusRing": ("core", "vibeloop6", "normal", [])})   # curated 045
@@ -146,6 +158,7 @@ META.update({"prefsBackup": ("core", "vibeloop4", "normal", [])})   # curated 02
 META.update({"supportRules": ("core", "vibeloop6", "normal", [])})   # R67 support ticket rules (staff)
 META.update({"personBilling": ("money", "vibeloop6", "normal", [])})   # R67 one person's billing (staff)
 META.update({"creatorFees": ("money", "vibeloop6", "money", ["money"])})   # R137 creator fees card in Earn
+META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
 META.update({"settingsHealth": ("core", "vibeloop6", "normal", [])})   # R67 settings health page (staff)
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
 META.update({"smartReplyChoice": ("hush", "vibeloop6", "normal", [])})   # curated 089
@@ -420,8 +433,11 @@ def resume(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessio
 
 @router.post("/admin/features/rollouts/{key}/archive")
 def archive(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """Archive: the rollout stops narrowing; the key is whatever the layers say."""
-    return _transition(db, a, key, b, ("draft", "published", "paused"), lambda r, a, why: (r.update(state="archived"), r.pop("pending", None)), "archive")
+    """Archive: the rollout stops narrowing; the key is whatever the layers say. So it can reach everybody: the one who published a part doesn't do it alone."""
+    def fn(r, a, reason):
+        if r["state"] != "draft" and r.get("pct", 100) < 100 and r.get("publishedBy") == a.id and a.role != "owner": raise HTTPException(403, "A second staff member must archive this rollout: it would reach everybody")
+        r.update(state="archived"); r.pop("pending", None)
+    return _transition(db, a, key, b, ("draft", "published", "paused"), fn, "archive")
 
 @router.post("/admin/features/rollouts/{key}/restore")
 def restore(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -458,8 +474,13 @@ def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
     key = _key(key); reason = _reason(b); hs = holds(db)
     from .settings_guard import money_key; money_key(db, a, key)
     if key not in hs: raise HTTPException(404, "No hold on this feature")
+    from . import makerchecker as MC
+    if hs[key].get("kind") in ("safety", "legal") and (g := MC.stop_off(db, a, "feature.hold_release", {"key": key, "reason": reason}, f"end the {hs[key]['kind']} hold on {key}: {reason}")): return g
     before = hs.pop(key); _put(db, "featureHolds", hs); log_change(db, key, "hold", before, None, a, reason); audit(db, a.id, "feature.hold.release", f"{key} ({reason})"); db.commit()
     return {"ok": True}
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("feature.hold_release")(lambda db, p, ap: drop_hold(p["key"], {"reason": p["reason"]}, ap, db))
 
 
 # ---------------------------------------------------------------- V2 §0.5 modes (ON / OFF / READ_ONLY / MAINTENANCE)
@@ -579,6 +600,7 @@ def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), d
     i = b.get("index")
     if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
     e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
+    if e["kind"] == "hold" and now and a.role != "owner": raise HTTPException(403, "End or change the hold itself: that needs the owner or two people")
     bf = e["before"] or {}
     if e["kind"] == "hold" and e["before"]:   # the same rules as setting it now, not as they were then
         if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")

@@ -1,5 +1,6 @@
 import { confirm } from '../lib/dialog';
 import { layoutFor, avatarLook } from '../theme/designLook';
+import { GlowMoods } from '../components/GlowMoods';
 import { Seals } from '../components/Seals';
 import { design } from '../theme/designs';
 import { isGone } from '../lib/gone';
@@ -46,13 +47,15 @@ import { sendReport, reportWords, ReportState } from '../lib/report';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
-import { REACTIONS } from '../lib/vibemoji';
+import { quickPicks, reactionMoji, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, compact, Post, followLabel } from '../store/useSocial';
 import { useStore } from '../store/useStore';
+import { useBoostOn } from '../lib/boostOn';
 import { ago } from '../lib/util';
 import { useMoods } from '../lib/useMoods';
 import { moodFor, moodLabel } from '../lib/moodList';
 import { feature, useFeature, useT, useConfig } from '../lib/config';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useFocus } from '../lib/focusView';
 import { ownEdit } from '../lib/trim';
 import { Media } from '../components/Lens';
@@ -173,7 +176,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const following = st.following.includes(p.by);
   // "Not interested" + "Why am I seeing this?" (admin switch features.notInterested). Hiding is undoable.
   const niOn = useFeature('notInterested') && online() && p.by !== 'me';
-  const [menu, setMenu] = useState(false); const [sure, setSure] = useState(false); const [reported, setReported] = useState<ReportState>('idle'); const [no, setNo] = useState<string | null>(null); const [why, setWhy] = useState<{ reasons: string[]; details?: { code: string; text: string }[]; feedDial?: { text?: string } | null; boost?: { kind: string; text: string; note: string } | null } | null>(null); const [boostsOff, setBoostsOff] = useState(false); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
+  const [menu, setMenu] = useState(false); const boostOn = useBoostOn(menu); const hiddenMojis = useHiddenMoji(); const [sure, setSure] = useState(false); const [reported, setReported] = useState<ReportState>('idle'); const [no, setNo] = useState<string | null>(null); const [why, setWhy] = useState<{ reasons: string[]; details?: { code: string; text: string }[]; feedDial?: { text?: string } | null; boost?: { kind: string; text: string; note: string } | null } | null>(null); const [boostsOff, setBoostsOff] = useState(false); const [gone, setGone] = useState<{ reason: string; target: string } | null>(null);
   const [niAsk, setNiAsk] = useState(false);
   const WHY: [string, string][] = [['not_relevant', 'Not relevant'], ['repetitive', 'Seen too much'], ['seen', 'Already seen'], ['language', "Can't read it"], ['inappropriate', 'Not appropriate'], ['other', 'Other']];
   const mute = (days: '7d' | '30d') => apiCall<any>('POST', '/me/content-prefs', { module: 'glow', kind: 'mute', targetType: 'author', target: p.by, scope: 'posts', duration: days })
@@ -209,7 +212,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {menu ? <View style={s.niMenu}>
         {p.by === 'me' ? (<>
           <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.edit_post_caption_photos_videos", "Edit post · caption, photos, videos")}</Text></Pressable>
-          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openBoost(); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.boost_this_reach_more_people", "Boost this · reach more people")}</Text></Pressable> : null}
+          {boostOn && (p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openBoost(); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.boost_this_reach_more_people", "Boost this · reach more people")}</Text></Pressable> : null}
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.advertise_this_drop_adforge_campaign", "Advertise this Drop · Adforge campaign")}</Text></Pressable> : null}
           {dlOn ? <Pressable onPress={() => download(false)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_with_vibeloop_label", "Save (with VibeLoop label)")}</Text></Pressable> : null}
           {dlOn ? <Pressable onPress={() => download(true)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_without_label", "Save without label")}</Text></Pressable> : null}
@@ -270,7 +273,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {inDetail ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }}>
         {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}</Fx>
+          <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={reactionMoji(mine)} size={26} /> : <Icon name="heart" size={24} />}</Fx>
           <Text style={{ fontWeight: '700', color: C.ink }}>{bare ? '' : reactionText(p, compact)}</Text>
         </Pressable> : null}
         <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel={$t("app.screens.Social.comments", "Comments")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Ev motionKey="glow.r72_glow_feed_comment_count_tick" kind="pop" trigger={p.comments.length}><Text style={{ fontWeight: '700', color: C.ink }}>{bare ? '' : p.comments.length}</Text></Ev></Pressable>
@@ -291,7 +294,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
             </Pressable>); })}
         </View>) : null}
       {pick ? (
-        <View style={s.picker}>{REACTIONS.map(r => (
+        <View style={s.picker}>{offered(REACTIONS, hiddenMojis, [REACTIONS[0].id]).filter(r => quickPicks(useConfig.getState().cfg.defaults?.glow?.reactions).includes(r)).map(r => (
           <Pressable accessibilityRole="button" key={r.key} onPress={() => { st.react(p.id, r.key); setPick(false); }} style={[s.pickItem, mine === r.key && { backgroundColor: C.violetSoft }]} accessibilityLabel={r.label}>
             <VibeMoji id={r.id} size={34} /><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>{bare ? '' : oneCount(p, r.key)}</Text>
           </Pressable>))}
@@ -448,6 +451,7 @@ export function Home({ navigation }: any) {
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />
       <SparkRow navigation={navigation} />
+      <GlowMoods navigation={navigation} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.lg }}>{tabs.map(f => <Chip key={f} label={f} active={feed === f} onPress={() => setFeed(f)} />)}</ScrollView>
       {feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
       {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{moods.map(m => <Chip key={m.key} label={m.label} icon="smile" active={mood === m.key} onPress={() => setMood(m.key)} />)}</ScrollView> : null}
@@ -533,7 +537,7 @@ export function Motion({ navigation }: any) {
               {([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh']] as const).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: S.sm, paddingVertical: S.xs }}>
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</View>
             <View style={[s.rail, { bottom: 188 }, short && { gap: S.sm }]}>
-              {[...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
+              {[...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
                 { i: 'comment', n: bare ? '' : String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: bare ? '' : String(p.shares), on: () => { st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(!REEL_MIN && online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),

@@ -10,8 +10,7 @@ from . import models as M
 from .security import current_user
 from .routes_chat import get_conv, get_msg, set_state
 
-from .routes_chat import _unlock
-router = APIRouter(dependencies=[Depends(_unlock)])   # the chat-lock token reaches get_msg (sweep 3)
+router = APIRouter()
 HIDE_MAX = 3000
 TIES = 200
 URL_SQL = r"https?://[^[:space:]<>\"']{4,}"   # URL_RE for Postgres
@@ -33,7 +32,8 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Photos & videos, files, or links shared in one chat — newest first. Skips unsent, view-once, expired,
     scheduled-not-yet-sent, hidden-for-me and end-to-end encrypted messages (the server can't read those)."""
-    c = get_conv(db, cid, u); now = M.now_ms()
+    from .private_chats import reading
+    c = get_conv(db, cid, u); reading(db, u, c); now = M.now_ms()
     hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])
     # Everything is filtered in SQL, so a page is only short when nothing older is left. (It used to look at limit*3 rows, and a text
     # message counts as one: send() stores its empty attachment as JSON null, which IS NOT NULL matches.)

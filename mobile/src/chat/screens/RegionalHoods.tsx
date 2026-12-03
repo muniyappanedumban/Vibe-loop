@@ -1,5 +1,6 @@
 // Regional communities (EM-13-120): find Hoods tagged with your state / district; Hood admins tag their own Hood.
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CInput, useCToast, ct } from '../ui';
@@ -14,6 +15,7 @@ export function RegionalHoods({ navigation, route }: any) {
   useEffect(() => { call<any[]>('GET', '/geo/states').then(setStates).catch(() => {}); }, []);
   const load = (code?: string | null) => { if (tagTown) return; const q = new URLSearchParams(); if (code) q.set('state', code); if (district.trim()) q.set('district', district.trim());
     call<any>('GET', `/towns/regional?${q}`).then(r => { setSt(r.state); setRows(r.towns); }).catch(e => show(e.message, true)); };
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.RegionalHoods.hoods_near_you", "Hoods near you")} /><Text style={ct.small}>{$t("app.chat.screens.RegionalHoods.regional_hoods_aren_t_switched_on_yet", "Regional Hoods aren't switched on yet.")}</Text></CScreen>;
   const tag = () => st && call('PUT', `/towns/${tagTown}/region`, { state: st, district: district.trim() || null }).then(() => { show('Region saved'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true));

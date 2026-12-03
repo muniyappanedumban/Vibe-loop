@@ -4,13 +4,13 @@
    Approved live amounts only (spec): professional service fee ₹1–₹9 · company review ₹49 (refundable) · prepaid packs ₹10–₹1,000.
    §12 historical lines (install targets, lead bundles, ₹19+ job/meeting fees) are reference only and must stay disabled.
    Candidates never pay: there is no candidate fee SKU, and the page says so. If the price book isn't deployed (404) the page says that. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError, ApprovalPending } from '../api';
 import { KIT } from '../App';
-import { PendingPublish } from './PriceParts';
+import { PendingPublish, PriceLine, type Slab } from './PriceParts';
 
 export type PriceRow = { code: string; section: string; audience: string; name: string; price: number; refundable: boolean; note?: string | null;
-  active: boolean; draft: { price?: number; active?: boolean; name?: string } | null; draftBy?: string | null };
+  slab?: Slab; active: boolean; draft: { price?: number; active?: boolean; name?: string; slab?: Slab | null } | null; draftBy?: string | null };
 type Book = { version: number; sections: string[]; items: PriceRow[]; drafts: number };
 type Ver = { version: number; note: string; by: string; at: number; items: number };
 
@@ -38,7 +38,7 @@ export function WorkPricing() {
   const [book, setBook] = useState<Book | null>(null); const [vers, setVers] = useState<Ver[]>([]);
   const [err, setErr] = useState<string | null>(null); const [missing, setMissing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState<Record<string, string>>({}); const [note, setNote] = useState(''); const [pub, setPub] = useState(0);
+  const [edit, setEdit] = useState<Record<string, string>>({}); const [note, setNote] = useState(''); const [pub, setPub] = useState(0); const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(async () => {
     try { setBook(await api<Book>('/admin/prices')); setVers(await api<Ver[]>('/admin/prices/versions').catch(() => [])); setErr(null); }
     catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) setMissing(true); else setErr((e as Error).message); }
@@ -76,7 +76,7 @@ export function WorkPricing() {
         return <Card key={s} title={title} extra={REFERENCE_ONLY.has(s) ? <Pill tone="gray">reference only</Pill> : undefined}>
           <table><thead><tr><th>Item</th><th>Payer</th><th>Live</th><th>Draft</th><th>Status</th><th /></tr></thead><tbody>
             {list.map(i => { const e = eff(i); const why = outOfRange(i.section, e.price); const v = edit[i.code];
-              return <tr key={i.code}>
+              return <Fragment key={i.code}><tr>
                 <td>{i.name}{i.refundable ? <> <Pill tone="mint">refundable</Pill></> : null}<br /><small className="muted mono">{i.code}</small></td>
                 <td>{i.audience}</td>
                 <td>{rs(i.price)} {i.active ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
@@ -88,7 +88,8 @@ export function WorkPricing() {
                   {e.active ? <button className="btn sm ghost" disabled={busy} onClick={() => draft(i.code, { active: false })}>Disable</button>
                     : <button className="btn sm ghost" disabled={busy || !!why} title={why ?? ''} onClick={() => draft(i.code, { active: true })}>Enable</button>}
                   {i.draft ? <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/prices/${encodeURIComponent(i.code)}/draft`, { method: 'DELETE' }), 'Draft dropped')}>Drop draft</button> : null}
-                </td></tr>; })}
+                  <button className="btn sm ghost" aria-expanded={open === i.code} onClick={() => setOpen(open === i.code ? null : i.code)}>Tiers, rules, history</button>
+                </td></tr>{open === i.code ? <tr><td colSpan={6}><PriceLine key={`${book.version} ${JSON.stringify(i.draft?.slab)}`} code={i.code} name={i.name} slab={i.slab} draft={i.draft?.slab} busy={busy} saveDraft={b => draft(i.code, b)} onChanged={load} /></td></tr> : null}</Fragment>; })}
           </tbody></table></Card>;
       })}
       <Card title="Not in the price book">

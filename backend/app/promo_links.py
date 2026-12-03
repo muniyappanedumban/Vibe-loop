@@ -25,6 +25,7 @@ from .brands import Brand
 from .config import JWT_SECRET
 from .db import Base, get_db
 from .perms import perm
+from .ratelimit import ip_limit
 from .security import audit
 
 router = APIRouter()
@@ -55,38 +56,29 @@ def settings(db: Session) -> dict:
     r = db.get(M.KV, ("promo_links", "settings")); return {"enabled": False, **((r.value if r else None) or {})}
 
 
-# Known link shorteners / link-in-bio hops: never a destination, even as a brand's own website (chained open redirect).
-REDIRECTORS = {"bit.ly", "t.co", "tinyurl.com", "goo.gl", "linktr.ee", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "cutt.ly", "rebrand.ly", "shorturl.at",
-               "rb.gy", "tiny.cc", "s.id", "bl.ink", "short.io", "lnk.to", "bio.link", "beacons.ai", "msha.ke", "l.instagram.com", "l.facebook.com", "lm.facebook.com"}
+# Short links and link pages lead anywhere: never, also not as a brand's own website.
+HOPS = {"bit.ly", "t.co", "tinyurl.com", "goo.gl", "linktr.ee", "lnkd.in", "ow.ly", "buff.ly", "is.gd", "cutt.ly", "rebrand.ly", "shorturl.at", "rb.gy", "tiny.cc", "s.id", "bl.ink", "short.io", "lnk.to",
+        "bio.link", "beacons.ai", "msha.ke", "l.instagram.com", "l.facebook.com", "lm.facebook.com"}
+# Everybody has a page there: only the brand's exact one.
+SHARED = {"instagram.com", "facebook.com", "youtube.com", "youtu.be", "x.com", "twitter.com", "linkedin.com", "wa.me", "whatsapp.com", "t.me", "google.com", "wixsite.com", "blogspot.com", "wordpress.com",
+          "medium.com", "github.io", "pinterest.com", "threads.net", "tiktok.com", "myshopify.com", "vercel.app", "netlify.app", "web.app", "pages.dev"}
 
+def host(u: str) -> str:
+    """Of a plain https address; "" for anything else (a name or password in it, a port, a backslash or a space)."""
+    try:
+        p = urlsplit(u)
+        return (p.hostname or "").lower().rstrip(".") if p.scheme == "https" and "@" not in p.netloc and ":" not in p.netloc and not any(c in u for c in "\\ \t\r\n") else ""
+    except ValueError: return ""
 
-# Shared platforms: many brands' "website" is a profile here. Only that exact URL is allowed, never the whole host.
-SHARED_PLATFORMS = {"instagram.com", "facebook.com", "youtube.com", "youtu.be", "x.com", "twitter.com", "linkedin.com", "wa.me", "whatsapp.com", "t.me",
-                    "sites.google.com", "wixsite.com", "blogspot.com", "medium.com", "github.io", "pinterest.com", "threads.net", "tiktok.com"}
-
-
-def _shared(h: str) -> bool: return any(h == r or h.endswith("." + r) for r in SHARED_PLATFORMS)
-
-
-def _redirector(h: str) -> bool: return any(h == r or h.endswith("." + r) for r in REDIRECTORS)
-
-
-def _norm(u: str) -> str:
-    p = urlsplit(u); return urlunsplit((p.scheme, (p.hostname or "").lower(), p.path.rstrip("/") or "/", "", ""))
-
+def under(h: str, hosts) -> bool: return any(h == x or h.endswith("." + x) for x in hosts)
+def plain(u: str) -> tuple: p = urlsplit(u); return host(u), p.path.rstrip("/"), p.query
 
 def allowed(b: Brand, url: str) -> bool:
-    """Brand's website host (and its subdomains), or exactly one of the brand's listed links (shared platforms such as
-    instagram.com are allowed only for that exact profile URL, never for any page on the host)."""
-    p = urlsplit(url)
-    if p.scheme != "https" or not p.hostname or p.username or p.password: return False
-    h = p.hostname.lower()
-    if _redirector(h): return False
-    w = urlsplit(str(b.website or ""))
-    if w.scheme == "https" and w.hostname and not _redirector(w.hostname.lower()) and not _shared(w.hostname.lower()):
-        site = w.hostname.lower()
-        if h == site or h.endswith("." + site): return True
-    return any(str(x).startswith("https://") and _norm(str(x)) == _norm(url) for x in [b.website, *(b.links or {}).values()])
+    h, own = host(url), host(str(b.website or ""))
+    if not h or under(h, HOPS): return False
+    if own and not urlsplit(str(b.website)).path.strip("/") and not under(own, HOPS | SHARED) and own.count(".") and under(h, [own.removeprefix("www.")]): return True
+    # A website with a path may be a page on a site of many (a shop's, a map's): that page only.
+    return any(host(str(x)) and plain(str(x)) == plain(url) for x in [b.website, *(b.links or {}).values()])
 
 
 def _with_utm(url: str, utm: dict) -> str:
@@ -99,7 +91,7 @@ def _device(ua: str) -> str:
     return "android" if "android" in u else "ios" if ("iphone" in u or "ipad" in u) else "bot" if ("bot" in u or "spider" in u) else "desktop" if ua else "other"
 
 
-@router.get("/l/{code}")
+@router.get("/l/{code}", dependencies=[Depends(ip_limit("promo_link"))])
 def follow(code: str, req: Request, db: Session = Depends(get_db)):
     if not settings(db)["enabled"]: raise HTTPException(404, "Link not found")
     lk = db.scalar(select(PromoLink).where(PromoLink.code == code[:16]))

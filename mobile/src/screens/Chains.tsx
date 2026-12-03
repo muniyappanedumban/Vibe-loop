@@ -19,6 +19,7 @@ import { isVideoUrl } from '../lib/uploads';
 import { mediaUri } from './Studio';
 import { call, online } from '../lib/api';
 import { useFeature } from '../lib/config';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { rtSend, onEvent } from '../lib/realtime';
 import { ago } from '../lib/util';
 
@@ -60,7 +61,7 @@ const PARTY_MOJI = [7, 42, 118, 203, 311];
 export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, ['convId'], 'Watch party'));
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
-  const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
+  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
   const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
   useEffect(() => {
     if (!on) return;
@@ -88,7 +89,7 @@ function WatchPartyScreen({ navigation, route }: any) {
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 60 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingBottom: ins.bottom + 16, paddingTop: 12 }}>
-        {PARTY_MOJI.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); }} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
+        {party.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); }} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
       </View>
       {toast}
     </View>

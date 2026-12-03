@@ -227,3 +227,13 @@ def test_no_open_page_shows_somebody_from_another_state(client, admin):
     assert "Farperson wrote" in client.get("/admin/search?q=Farperson", headers=admin).text      # nobody else is narrowed
     with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()
     assert not bad, bad
+
+
+def test_an_idea_is_about_the_person_who_wrote_it(client):
+    """Both of them, when two are combined: a state limit asks for each."""
+    from types import SimpleNamespace as N
+    from app.staff_security import people_named
+    with SessionLocal() as db:
+        for i, by in (("idea_a", "u1"), ("idea_b", "u2")): db.merge(M.KV(ns="idea", key=i, value={"by": by}))
+        db.flush(); ask = lambda body: people_named(db, N(query_params={}, path_params={"iid": "idea_a"}, _json=body), "/admin/ideas/idea_a/merge") - {None}  # noqa: E731
+        assert ask({}) == {"u1"} and ask({"into": "idea_b"}) == {"u1", "u2"} and ask({"into": ["x"]}) == {"u1"}

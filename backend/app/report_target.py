@@ -12,7 +12,7 @@ CATEGORY = {"harassment": "harassment", "impersonation": "impersonation", "spam"
 def _kinds() -> dict:
     from .models_ads import Campaign
     from .routes_blink_stickers import BlinkSticker
-    return {"status": M.Status, "sticker": BlinkSticker, "campaign": Campaign, "post": M.Post, "user": M.User, "comment": M.Comment, "spark": M.Spark, "review": M.Review}
+    return {"status": M.Status, "sticker": BlinkSticker, "campaign": Campaign, "post": M.Post, "user": M.User, "comment": M.Comment, "spark": M.Spark, "review": M.Review, "job": M.JobPost}
 
 def well_formed(target) -> str:
     """The target as it is kept, or 400: empty, undefined, null."""
@@ -30,6 +30,7 @@ def states(db: Session, targets: list[str]) -> dict[str, str]:
         kind, sep, i = t.partition(":")
         if t == GENERAL: out[t] = "no target"
         elif sep and kind == "ad": out[t] = "here"   # campaigns and house ads: several tables
+        elif kind in ("idea", "biz_update"): out[t] = "here" if db.get(M.KV, (kind, i)) else "gone"      # the idea board, business updates: in KV
         elif sep and kind not in kinds: out[t] = "unknown kind"
         else: want.setdefault(kind if sep else "", {})[i if sep else t] = t
     for kind, ids in want.items():
@@ -37,6 +38,18 @@ def states(db: Session, targets: list[str]) -> dict[str, str]:
         for m in ((kinds[kind],) if kind else (M.Post, M.User, M.Spark, M.Comment)): have |= set(db.scalars(select(m.id).where(m.id.in_(list(ids)))))
         out |= {t: "here" if i in have else "gone" for i, t in ids.items()}
     return out
+
+def owner(db: Session, target: str) -> str | None:
+    """Whose it is: a bare id is a person's or a post's."""
+    kind, sep, i = target.partition(":")
+    if not sep: return target if db.get(M.User, target) else getattr(db.get(M.Post, target), "author_id", None)
+    m = _kinds().get(kind); r = db.get(m, i) if m and (m.__table__.c.id.type.python_type is str) else None
+    if kind == "user": return r and r.id
+    if kind == "campaign" and r:
+        from .models_ads import Advertiser
+        r = db.get(Advertiser, r.advertiser_id)
+    if kind == "sticker" and r: r = db.get(M.Spark, r.spark_id)
+    return next((v for k in ("author_id", "owner_id", "user_id", "by") if (v := getattr(r, k, None))), None)
 
 def state(db: Session, target: str) -> str: return states(db, [target])[target]
 

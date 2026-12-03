@@ -1,4 +1,5 @@
 import { isGone } from '../lib/gone';
+import { usePulled } from '../lib/usePulled';
 import { Ev } from '../lib/motionEvent';
 import { useAi } from '../lib/aiSwitch';
 import { lostAnswer, tookCaptions, type Row as CapRow } from '../lib/captionPoll';
@@ -87,6 +88,7 @@ function PostDetailScreen({ navigation, route }: any) {
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
   useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
+  usePulled(() => load());
   useEffect(load, [load]);
   // Back from Edit (or anywhere else): the post as it is now, without the loading card. The first focus is the load above.
   const came = useRef(false); useEffect(() => { came.current = false; }, [id]);
@@ -126,6 +128,7 @@ function CaptionsCard({ postId }: { postId: string }) {
   const edited = useRef(false); const [made, setMade] = useState<CapRow[] | null>(null); const now = useRef(rows); now.current = rows;
   const edit = (f: (x: CapRow[]) => CapRow[]) => { edited.current = true; setRows(f); };
   const load = () => call<any>('GET', `/posts/${postId}/captions`).then(r => { const t = tookCaptions(now.current, edited.current, r); setD(r); setRows(x => (edited.current ? x : t.rows)); setMade(t.made); }).catch(() => setD(lostAnswer));
+  usePulled(() => load());
   useEffect(() => { load(); }, [postId]);
   useEffect(() => { if (!d || !['queued', 'running'].includes(d.status)) return; const t = setTimeout(load, 4000); return () => clearTimeout(t); }, [d]);   // every answer, also the same one: a waiting job is asked for until it is done
   const auto = () => { setBusy(true); call<any>('POST', `/posts/${postId}/captions/auto`).then(r => { setD(x => ({ ...(x ?? { captions: [] }), ...r })); if (r.status === 'unavailable') show(r.error, 'err'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
@@ -161,7 +164,7 @@ function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string })
   const ask = () => { if (!mid) return; setBusy(true); call<any>('POST', `/media/${encodeURIComponent(mid)}/thumbnails`).then(r => setC(Array.isArray(r?.candidates) ? r.candidates.slice(0, 6) : [])).catch(e => show(e?.status === 404 ? 'Cover suggestions are not available' : e.message, 'err')).finally(() => setBusy(false)); };
   const pick = (url: string) => { setBusy(true); call('PATCH', `/posts/${encodeURIComponent(postId)}`, { coverUrl: url }).then(() => { setPicked(url); show('Cover changed'); }).catch(e => show(e.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
   if (!on || !mid) return null;
-  return <Card style={{ marginTop: 12 }}><Text style={T.h3}>{$t("app.screens.PostMedia.cover", "Cover")}</Text><Text style={T.small}>{$t("app.screens.PostMedia.frames_our_server_picked_from_your_video", "Frames our server picked from your video: sharp, bright and not mid-cut. Best first.")}</Text>
+  return <Card style={{ marginTop: 12 }}><Text style={T.h3}>{$t("app.screens.PostMedia.cover", "Cover")}</Text><Text style={T.small}>{$t("app.screens.PostMedia.sharp_bright_pictures_from_your_video_be", "Sharp, bright pictures from your video. Best first.")}</Text>
     {c === null ? <Btn small kind="ghost" title={busy ? 'Looking…' : 'Suggest covers'} disabled={busy} style={{ marginTop: 8 }} onPress={ask} />
       : !c.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.PostMedia.no_suggestions_for_this_video", "No suggestions for this video.")}</Text>
       : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{c.map((x, i) => <View key={x.url} style={{ width: '30%' }}><Image source={{ uri: mediaUri(x.url)! }} style={{ width: '100%', aspectRatio: 9 / 16, borderRadius: 8, borderWidth: picked === x.url ? 3 : 0, borderColor: C.violet }} accessibilityLabel={`Cover option ${i + 1} at ${x.at.toFixed(1)} seconds`} />

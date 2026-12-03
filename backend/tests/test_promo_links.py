@@ -1,6 +1,7 @@
 """EM-16-011 promotional short links: off by default, no open redirect, re-checked per click, no IP stored, audited."""
+from types import SimpleNamespace as NS
 from app.db import SessionLocal
-from app.promo_links import PromoLinkClick
+from app.promo_links import PromoLinkClick, allowed
 
 
 def brand(c, admin, website="https://sweets.example.in", links=None):
@@ -53,3 +54,10 @@ def test_no_open_redirect(client, admin):
 def test_admin_only(client, riya):
     assert client.get("/admin/promo-links", headers=riya).status_code == 403
     assert client.post("/admin/promo-links", json={"brandId": "x", "url": "https://a.b"}, headers=riya).status_code == 403
+
+
+def test_the_destination_is_exactly_the_brands():
+    b = NS(website="https://www.kaapi.example", links={"insta": "https://instagram.com/kaapi"})
+    for u in ("https://kaapi.example/offer?x=1", "https://shop.kaapi.example/a", "https://instagram.com/kaapi/"): assert allowed(b, u), u
+    for u in ("https://instagram.com/other", "https://notkaapi.example", "https://kaapi.example@evil.example", "https://evil.example\\@kaapi.example", "https://kaapi.example:8443/", "https://bit.ly/x"): assert not allowed(b, u), u
+    b.website = "https://www.amazon.in/stores/kaapi"; assert allowed(b, b.website) and not allowed(b, "https://www.amazon.in/stores/other")      # a page on a site of many

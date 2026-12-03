@@ -140,6 +140,7 @@ PURGE_KEEP = {
     "store_products": "deactivated above; buyers' claims/reviews reference it", "store_claims": "seller's sales record",
     "approval_tokens": "security audit of signed approvals",
     "ui_layouts": "the app's own screens, made at work: erasing the staff member who made one must not change the app",
+    "competition_entries": "competitions.erase takes the person out and overwrites the name; others' brackets point at it",
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
 DETACH = {("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
@@ -373,6 +374,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
     emergency = __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None
     if emergency and not emergency.pop("readable"): incomplete.append("emergencyInfo")
+    from . import export_kv
+    records, miss = ({}, []) if own_only or no_chats else export_kv.export(db, u.id); incomplete += miss   # the person's own download only
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
@@ -389,7 +392,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
             "emergencyInfo": emergency,   # only to the person: staff see it by two people's decision alone
             "adConversions": __import__("app.routes_ad_measure", fromlist=["export"]).export(db, u.id),
-            "otherData": other}
+            "otherData": other, "records": records}
 
 # =====================================================================
 # 3 · age protection (called from /auth/register)
@@ -472,9 +475,9 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
 def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.Appeal, M.User).join(M.User, M.User.id == M.Appeal.user_id).order_by(M.Appeal.at.asc() if status == "open" else M.Appeal.at.desc()).limit(200)
     if status != "all": q = q.where(M.Appeal.status == status)
-    out = []
+    out = []; due = ua(db, "safety.appealAnswerDays") * DAY
     for ap, usr in db.execute(q).all():
-        d = appeal_json(ap, usr)
+        d = {**appeal_json(ap, usr), "dueAt": ap.at + due, "overdue": (ap.decided_at or M.now_ms()) > ap.at + due}
         if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
         if ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): d["content"] = {"mediaId": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note}
         out.append(d)
@@ -497,7 +500,7 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
             from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
         elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False
-        elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
+        elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): _not_listed(db, m); m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
         elif ap.kind in ("campaign", "creative"):
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
@@ -678,10 +681,14 @@ def scan_queue(status: str = "pending", a: M.User = Depends(STAFF), db: Session 
              "url": "/media/" + media_name(m)} for m, h in db.execute(q).all()]
 
 class ScanIn(BaseModel): verdict: str = Field(pattern=r"^(clean|blocked)$"); addToBlocklist: bool = False; label: str = Field(default="", max_length=120)
+def _not_listed(db: Session, m: M.MediaFile):
+    if m.sha256 and db.get(M.BlockedHash, m.sha256): raise HTTPException(409, "This file is on the blocklist. Security staff take it off there first")
+
 @router.post("/admin/media/{mid}/scan")
 def admin_scan(mid: str, b: ScanIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     m = db.get(M.MediaFile, mid)
     if not m: raise HTTPException(404, "No such file")
+    if b.verdict == "clean": _not_listed(db, m)
     m.scan_status = b.verdict; m.scan_note = f"{'cleared' if b.verdict == 'clean' else 'blocked'} by {a.handle}" + (f": {b.label}" if b.label else "")
     if b.verdict == "blocked":
         for p in db.scalars(select(M.Post).where(M.Post.media_url.like(f"/media/{m.id}.%"))): p.hidden = True

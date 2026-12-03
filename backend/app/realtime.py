@@ -63,11 +63,11 @@ def pack(uids, evt: dict, seqs: dict | None = None) -> tuple[list, str, float, d
     return list(set(uids)), _text(evt), time.monotonic(), evt, dict(seqs or {})
 
 class Conn:
-    __slots__ = ("ws", "loop", "user_id", "tv", "sid", "exp", "dead", "ghost", "code", "lock", "out", "chars", "busy", "asked", "hide", "floor")
+    __slots__ = ("ws", "loop", "user_id", "tv", "sid", "exp", "dead", "ghost", "code", "lock", "out", "chars", "busy", "asked", "hide", "floor", "slot")
     def __init__(self, ws, loop, user_id, claims: dict | str | None = None):
         if isinstance(claims, str): claims = {"sid": claims}      # the older form: Conn(ws, loop, uid, sid)
         c = claims or {}; self.ws, self.loop, self.user_id = ws, loop, user_id
-        self.tv, self.sid, self.exp, self.dead = c.get("tv", 0), c.get("sid"), c.get("exp"), False; self.ghost = False; self.code = 4401      # code: what it is closed with once it is dead
+        self.tv, self.sid, self.exp, self.dead = c.get("tv", 0), c.get("sid"), c.get("exp"), False; self.ghost = False; self.slot = c.get("ghostSlot"); self.code = 4401      # code: what it is closed with once it is dead
         self.lock = threading.Lock(); self.out = deque(); self.chars = 0; self.busy = False; self.asked = 0.0      # its queue of (text, when it was checked, seq); busy: a task sends from it
         self.hide = frozenset(); self.floor = 0      # hide: chats a decoy session never hears about; floor: seqs up to this one were given by the replay already
 
@@ -109,7 +109,7 @@ def parse_since(raw: str, ep: str) -> int | None:
     if e: return v if e == ep else -1
     return v if REDIS_URL else -1
 def ephemeral(evt: dict) -> bool:
-    t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync") or t.startswith(("call.", "party."))
+    t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party."))
 
 class Hub:
     def __init__(self):
@@ -162,7 +162,17 @@ class Hub:
 
     def add(self, c: Conn) -> bool:
         with self.lock:
-            s = self.conns.setdefault(c.user_id, set()); first = all(x.dead for x in s); s.add(c); self.added[c.user_id] = c.ghost; return first      # dead ones aren't online: the new one is the first
+            s = self.conns.setdefault(c.user_id, set()); first = all(x.dead for x in s); s.add(c)
+            for x in s: x.ghost = c.ghost      # read just now: one answer for all their sockets
+            self.added[c.user_id] = c.ghost; return first      # dead ones aren't online: the new one is the first
+    def turn(self, uid: str, ghost: bool):
+        with self.lock:
+            s = self.conns.get(uid, ()); new = any(x.ghost != ghost for x in s)
+            for x in s: x.ghost = ghost; x.slot = _slot()
+        if new: self.note(uid)
+    def hidden(self, uid: str, ghost: bool):
+        """They changed it themselves: every process that holds one of their sockets hears it."""
+        self.publish([uid], {"type": "hours", "hidden": ghost})
     def remove(self, c: Conn) -> bool:
         with self.lock:
             s = self.conns.get(c.user_id, set())
@@ -232,6 +242,9 @@ class Hub:
 
     def deliver_local(self, uids, evt: dict, seqs: dict | None = None):
         """Asks no database, waits for nothing slow and never raises: it runs inside commits and in the Redis subscriber."""
+        if evt.get("type") == "hours":      # between the server's processes only: no socket gets it
+            for x in uids: self.turn(x, evt.get("hidden") is True)
+            return
         to = []
         try:
             self.events.append((time.time(), evt.get("type", "?")))
@@ -346,10 +359,12 @@ class Hub:
             with self.lock:
                 live = next((c for c in self.conns.get(uid, ()) if not c.dead), None)
                 if live is None: was = self.said.get(uid, self.added.get(uid))      # also when "online" was never said: harmless, and a mark from before is cleared
-                elif uid in self.said: self.added.pop(uid, None); return True
+                elif self.said.get(uid) == live.ghost: self.added.pop(uid, None); return True
+                hidden = live is not None and live.ghost; gone = hidden and self.said.get(uid) is False
             if live is not None:
-                _came_online(uid, live.ghost)
-                with self.lock: self.said[uid] = live.ghost; self.added.pop(uid, None)
+                if gone: _presence(uid, False)      # hidden from now on: shown as offline
+                else: _came_online(uid, hidden)
+                with self.lock: self.said[uid] = hidden; self.added.pop(uid, None)
             elif was is None: return True
             else:
                 with self.lock: self.added.pop(uid, None)      # whoever connects from here on is put there again
@@ -606,9 +621,23 @@ def _auth_claims(token: str):
         from .security import signed_in
         if signed_in(db, f"Bearer {token}") is None: return None, False, 4401, {}   # this device was signed out, or the account is deleted
         if not feature(db, u, "realtime"): return None, False, 4403, {}
-        from .v2common import prof
-        return u.id, bool(prof(u)["ghost_hours"]), None, data
+        from .v2common import ghost_now
+        if (u.profile or {}).get("ghost_at"): data = {**data, "ghostSlot": _slot()}
+        return u.id, ghost_now(u), None, data
     finally: db.close()
+
+def _slot() -> int: return M.now_ms() // 900_000      # a quarter of an hour: every time zone's hours begin at one
+
+def _own_hours(c: "Conn"):
+    """Their own hidden hours may begin or end while they are connected: looked at with a ping, at most once a quarter of an hour, and only for people who chose hours."""
+    now = _slot()
+    if c.slot is None or c.slot == now: return
+    from .v2common import ghost_now
+    db = SessionLocal()
+    try: u = db.get(M.User, c.user_id); g = bool(u and ghost_now(u))
+    except Exception as e: log.warning("realtime: hidden hours not read, tried again (%s)", type(e).__name__); return
+    finally: db.close()
+    c.slot = now; hub.turn(c.user_id, g)
 
 def _sid_of(token: str) -> str | None:
     try: return decode_access(token or "").get("sid")
@@ -626,7 +655,10 @@ def _presence(uid: str, online: bool):
     try:
         u = db.get(M.User, uid)
         if not u: return
-        if not online: u.last_seen_at = M.now_ms(); db.commit()
+        from .v2common import ghost_now
+        ghost = ghost_now(u)
+        if online and ghost: return
+        if not online and not ghost: u.last_seen_at = M.now_ms(); db.commit()
         from . import privacy_rules as PR  # CAT10K M026: per-contact exceptions for online / last seen
         no_online, no_seen = PR.hidden_presence(db, u)
         seen = u.last_seen_at if u.last_seen_visible is not False else None
@@ -641,9 +673,9 @@ def presence_shown(db, uid: str, other: str) -> bool:
     """Was `other` being shown uid's online state just now? (friends, uid online, not a ghost, not hidden from them). Asked BEFORE a block ends the friendship."""
     u = db.get(M.User, uid)
     if not u or not db.get(M.Friend, (uid, other)) or not hub.online(uid): return False
-    from .v2common import prof
+    from .v2common import ghost_now
     from . import privacy_rules as PR
-    return not (prof(u)["ghost_hours"] or other in PR.hidden_presence(db, u)[0])
+    return not (ghost_now(u) or other in PR.hidden_presence(db, u)[0])
 
 
 def hide_presence_from(uid: str, other: str):
@@ -733,6 +765,7 @@ def frame(c: Conn, raw: str) -> tuple[int | None, dict | None, float]:
     try: msg = json.loads(raw); assert isinstance(msg, dict) and isinstance(msg.get("type"), str)
     except Exception: return None, {"type": "error", "code": "bad_frame", "message": "Send JSON objects with a type"}, asked
     reply = handle(c.user_id, msg)
+    if msg["type"] == "ping": _own_hours(c)
     if reply and reply.get("type") != "pong":
         asked = time.monotonic()
         if code := over(c): return code, None, asked
@@ -749,11 +782,11 @@ def handle(uid: str, msg: dict) -> dict | None:
         from .review_account import frame_ok
         if not frame_ok(db, uid, msg): return err("not_allowed", "This test account can't do that", t)
         if t == "typing":
-            from .v2common import prof
+            from .v2common import ghost_now
             if not feature(db, u, "typing"): return err("disabled", "Not enabled", t)
             c = db.get(M.Conv, str(msg.get("convId", ""))[:40])
             if not c or uid not in c.members: return err("not_found", "Conversation not found", t)
-            if prof(u)["ghost_hours"]: return None  # ghosts don't broadcast typing
+            if ghost_now(u): return None  # ghosts don't broadcast typing
             if (((u.settings or {}).get("hush") or {}).get("typingVisible")) is False: return None  # Hush: typing hidden
             from . import privacy_rules as PR
             if PR.typing_off(db, u, c.id): return None  # CAT10K M026: typing hidden in this chat

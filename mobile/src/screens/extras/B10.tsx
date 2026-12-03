@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 10 (Glow): Sunrise Notes · Remix Relay · Neighbour Nod · Creator Polls Board · Compliment Cards · Event Countdowns.
 // Every screen talks to /addons/b10/* — the server enforces each switch (addons.glow.*), privacy, blocks and every limit.
@@ -17,6 +18,7 @@ type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }

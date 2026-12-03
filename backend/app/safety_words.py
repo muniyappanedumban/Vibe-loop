@@ -136,6 +136,8 @@ def put_words(b: WordsIn, a: M.User = Depends(perm("config.write")), db: Session
     if set(b.lists) - set(CATEGORIES): raise HTTPException(400, f"Lists: {', '.join(CATEGORIES)}")
     new = {"lists": {k: _clean(v) for k, v in b.lists.items()}, **({"allow": _clean(b.allow)} if b.allow is not None else {})}
     kv_lock(db, "safety_lock", "words"); cur = config(db)      # two admins at once: each list as last saved
+    if any(set(cur["lists"].get(k) or []) - set(v) for k, v in new["lists"].items()) or set(new.get("allow", [])) - set(cur["allow"] or []):
+        from .settings_guard import need; need(db, a, "moderation.write", "Taking words off the lists, or allowing more,")
     db.merge(M.KV(ns="safety", key="words", value={"lists": {**cur["lists"], **new["lists"]}, "allow": new.get("allow", cur["allow"])}))
     audit(db, a.handle, "safety.words", ", ".join(f"{k}: {len(v)}" for k, v in [*new["lists"].items(), *([("allow", new["allow"])] if "allow" in new else [])])); db.commit(); cache.delete(KEY)
     return get_words(a, db)

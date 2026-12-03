@@ -94,11 +94,15 @@ def _others(c: M.Conv, me: str): return [m for m in c.members if m != me]
 # Chore Rotation
 # =====================================================================
 CH = ("addons.hush.choreRotation", "Chore Rotation")
+def duty(db: Session, x: B7Chore) -> list[str]:
+    """Whose turn it is, then who follows. Who left the chat has no turn any more."""
+    rota = x.rota or []; t = x.turn % len(rota) if rota else 0; c = db.get(M.Conv, x.conv_id)
+    return [i for i in rota[t:] + rota[:t] if c and i in (c.members or [])]
 def chore_json(db: Session, x: B7Chore, me: str) -> dict:
-    rota = x.rota or []; cur = rota[x.turn % len(rota)] if rota else None
+    rota = duty(db, x); cur = rota[0] if rota else None
     return {"id": x.id, "convId": x.conv_id, "title": x.title, "everyDays": x.every_days, "dueAt": x.due_at, "overdue": x.due_at < now_ms(),
-            "onDuty": who(db, cur) if cur else None, "myTurn": cur == me, "next": who(db, rota[(x.turn + 1) % len(rota)]) if len(rota) > 1 else None,
-            "rota": [who(db, r) for r in rota], "lastBy": who(db, x.last_by) if x.last_by else None, "lastAt": x.last_at, "mine": x.created_by == me}
+            "onDuty": who(db, cur) if cur else None, "myTurn": cur == me, "next": who(db, rota[1]) if len(rota) > 1 else None,
+            "rota": [who(db, r) for r in x.rota or [] if r in rota], "lastBy": who(db, x.last_by) if x.last_by else None, "lastAt": x.last_at, "mine": x.created_by == me}
 
 class ChoreIn(BaseModel):
     title: str = Field(min_length=1, max_length=80); everyDays: int = Field(default=7, ge=1, le=60); rota: list[str] | None = Field(default=None, max_length=50)
@@ -122,10 +126,10 @@ def chore_list(cid: str, u: M.User = Depends(current_user), db: Session = Depend
 @router.post("/addons/b7/chores/{xid}/done")
 def chore_done(xid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, *CH); x = _get(db, B7Chore, xid, "Chore"); conv_for(db, x.conv_id, u)
-    rota = x.rota or []
-    if not rota or rota[x.turn % len(rota)] != u.id: raise HTTPException(403, "It's not your turn for this chore")
-    x.turn = (x.turn + 1) % len(rota); x.last_by = u.id; x.last_at = now_ms(); x.due_at = now_ms() + x.every_days * DAY
-    db.commit(); nxt = rota[x.turn]
+    rota = duty(db, x)
+    if not rota or rota[0] != u.id: raise HTTPException(403, "It's not your turn for this chore")
+    nxt = rota[1 % len(rota)]; x.turn = x.rota.index(nxt); x.last_by = u.id; x.last_at = now_ms(); x.due_at = now_ms() + x.every_days * DAY
+    db.commit()
     if nxt != u.id: push(nxt, f"Your turn: {x.title}", f"{u.name} just did it — you're up next", "ChoreRotation", {"convId": x.conv_id})
     return chore_json(db, x, u.id)
 

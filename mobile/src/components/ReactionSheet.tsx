@@ -11,9 +11,10 @@ import { VibeMoji } from './VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { C } from '../theme/tokens';
 import { useCovered } from './VaultGate';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 
 export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 'bubble'; open: boolean; onClose: () => void; onPick: (id: number) => void }) {
-  const covered = useCovered();
+  const covered = useCovered(); const hidden = useHiddenMoji();
   const [q, setQ] = useState(''); const [cat, setCat] = useState('All');
   const sectionsOn = useConfig(x => (x.cfg.features as any).emojiSections === true);   // R90 emoji library sections (OFF by default)
   const cats = kind === 'vibe' ? VIBEMOJI_CATEGORIES : BUBBLE_CATEGORIES;
@@ -22,7 +23,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
   const KEY = `vl.mutedPacks.${kind}`; const [muted, setMuted] = useState<string[]>([]); const [packs, setPacks] = useState(false); const [peek, setPeek] = useState<{ id: number; name: string } | null>(null);
   useEffect(() => { AsyncStorage.getItem(KEY).then(v => v && setMuted(JSON.parse(v))).catch(() => {}); }, [KEY]);
   const toggle = (c: string) => { const n = muted.includes(c) ? muted.filter(x => x !== c) : [...muted, c]; setMuted(n); AsyncStorage.setItem(KEY, JSON.stringify(n)).catch(() => {}); };
-  const list = useMemo(() => inSection<{ id: number; name: string; category: string }>(kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI, sectionsOn ? cat : 'All', q).filter(m => !muteOn || !!q || (sectionsOn && cat !== 'All') || !muted.includes(m.category)), [kind, q, cat, sectionsOn, muted, muteOn]);
+  const list = useMemo(() => inSection<{ id: number; name: string; category: string }>(kind === 'vibe' ? offered(VIBEMOJI, hidden) : BUBBLEMOJI, sectionsOn ? cat : 'All', q).filter(m => !muteOn || !!q || (sectionsOn && cat !== 'All') || !muted.includes(m.category)), [kind, q, cat, sectionsOn, muted, muteOn, hidden]);
   return (
     <MoModal visible={open && !covered} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.ReactionSheet.close_reactions", "Close reactions")} />

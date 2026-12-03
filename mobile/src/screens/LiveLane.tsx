@@ -1,5 +1,6 @@
 // Live Lane — upcoming lives & reminders (broadcast itself needs a media server). Admin-switchable.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { Shine, Mo } from '../lib/motionKit';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
@@ -10,7 +11,7 @@ import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI } from '../lib/vibemoji';
 import { ALL_FEATURES } from '../data/features';
-import { useSocial, creator, CREATORS, TRIBES, LIVES, compact } from '../store/useSocial';
+import { useSocial, creator, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { ago } from '../lib/util';
 import { LiveNow } from './LiveRoom';
@@ -50,6 +51,7 @@ function ScheduledLives({ navigation }: any) {
   const [list, setList] = useState<any[] | null>(null); const [title, setTitle] = useState(''); const [hours, setHours] = useState('2'); const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
   const load = () => call<any[]>('GET', '/live/scheduled').then(setList).catch(e => { setList([]); show(e.message, 'err'); });
+  usePulled(load);
   React.useEffect(() => { load(); }, []);
   const add = () => { const at = Date.now() + Math.round(Number(hours) * 3_600_000); if (busy) return;
     if (title.trim().length < 3) return show('Give your live a title', 'err'); if (!validWhen(at, Date.now())) return show('Pick a time from 5 minutes to 30 days from now', 'err');

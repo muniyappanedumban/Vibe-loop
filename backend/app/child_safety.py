@@ -83,6 +83,11 @@ def cases(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return {"items": [_case(db, i) for i in rows], "agencies": AGENCIES}
 
 
+def reported(db: Session, uids) -> set[str]:
+    """Those of them with a report to the authority on record."""
+    rows = db.execute(select(M.Incident.id, M.Incident.user_id).where(M.Incident.kind.in_(KINDS), M.Incident.user_id.in_(list(uids)))).all()
+    return {u for i, u in rows if _kv(db, "childsafety", f"case:{i}").get("reports")}
+
 def _get(db: Session, cid: str) -> M.Incident:
     i = db.get(M.Incident, cid)
     if not i or i.kind not in KINDS: raise HTTPException(404, "Case not found")
@@ -126,7 +131,12 @@ def report(cid: str, b: Report, a: M.User = Depends(STAFF), _s=Depends(require_s
     st["reports"] = [*st.get("reports", []), {"agency": b.agency, "reference": b.reference.strip(), "by": a.handle, "at": M.now_ms()}]
     kv_put(db, "childsafety", f"case:{cid}", st)
     i.timeline = [*(i.timeline or []), {"at": M.now_ms(), "by": a.handle, "note": f"reported to {AGENCIES[b.agency]}"}]
-    if i.user_id and (u := db.get(M.User, i.user_id)):   # a reported case suspends the account
+    u = db.get(M.User, i.user_id) if i.user_id else None
+    from .perms import STAFF_ROLES
+    if u and u.role in STAFF_ROLES and a.role != "owner":      # the report is kept; an owner suspends staff, as everywhere
+        for o in db.scalars(select(M.User.id).where(M.User.role == "owner", M.User.id != u.id)):
+            db.add(M.Notice(user_id=o, kind="security", title="A child-safety report about a staff account", body=f"Case {cid}. The account isn't suspended: only an owner can do that.", route="Notifications"))
+    elif u:   # a reported case suspends the account
         from .routes_speakup import mark_suspended; mark_suspended(db, u)   # sets suspendedAt
         u.suspended = True; u.token_version = (u.token_version or 0) + 1
         from .session_end import drop_tokens; drop_tokens(db, u.id)

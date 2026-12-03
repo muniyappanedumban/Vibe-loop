@@ -10,6 +10,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
+import { areaName } from '../lib/smallRules';
 
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
@@ -59,7 +60,7 @@ export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpen
   if (tk.t === 'place') return (
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View>
-      <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text><Text style={{ color: soft }} numberOfLines={1}>{tk.name || `${tk.lat}, ${tk.lng}`}</Text><Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
+      <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text>{areaName(tk.name) ? <Text style={{ color: soft }} numberOfLines={1}>{areaName(tk.name)}</Text> : null}<Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
     </Pressable>);
   return (
     <Pressable onPress={() => onOpenId?.(tk.handle)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="button">

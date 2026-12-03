@@ -37,7 +37,8 @@ def calls():
     pat_m = re.compile(r"""\b(?:call|run)(?:<[^>]*>)?\(\s*['"](GET|POST|PUT|PATCH|DELETE)['"]\s*,\s*([`'"])(/[^`'"]*)\2""")
     pat_a = re.compile(r"""\bapi(?:<(?:[^<>]|<[^<>]*>)*>)?\(\s*([`'"])(/[^`'"]*)\1(?:\s*\+\s*was\([^()]*\))?\s*(?:,\s*\{\s*method:\s*['"]([A-Z]+)['"])?""")
     for f in (ROOT / "mobile" / "src").rglob("*.ts*"):
-        for m in pat_m.finditer(f.read_text()): yield m.group(1), m.group(3), f
+        text = f.read_text(); base = re.search(r"const base = `([^`]*)`", text) if "call(method, base + path" in text else None      # this screen's own run() adds it
+        for m in pat_m.finditer(text): yield m.group(1), (base.group(1) if base and m.group(0).startswith("run") else "") + m.group(3), f
     for app_dir in ("admin", "web"):      # the admin panel and the web app share the api('/path', { method }) helper
         for f in (ROOT / app_dir / "src").rglob("*.ts*"):
             for m in pat_a.finditer(f.read_text()): yield (m.group(3) or "GET"), m.group(2), f

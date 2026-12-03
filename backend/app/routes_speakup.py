@@ -196,7 +196,7 @@ def grievance_officer(db: Session = Depends(get_db)):
     Contact details come from the admin-managed page `grievance-officer` (Admin → Pages, contacts items)."""
     p = db.get(M.Page, "grievance-officer")
     base = {"ackHours": ACK_MS // HOUR, "resolveDays": DEFAULT_RESOLVE_MS // (24 * HOUR), "removalHours": REMOVAL_MS // HOUR,
-            "intimateImageryHours": RESOLVE_MS["intimate_imagery"] // HOUR, "fileVia": "Speak Up → category Grievance"}
+            "intimateImageryHours": RESOLVE_MS["intimate_imagery"] // HOUR, "impersonationHours": RESOLVE_MS["impersonation"] // HOUR, "fileVia": "Speak Up → category Grievance"}
     if not p or not p.published: return {**base, "configured": False, "title": "Grievance Officer", "body": "", "contacts": []}
     return {**base, "configured": True, "title": p.title, "body": p.body, "contacts": p.items or [], "updatedAt": p.updated_at}
 
@@ -229,6 +229,7 @@ def admin_list(status: Literal[STATUSES] | None = None, category: Literal[ADMIN_
     if priority: q = q.where(M.Ticket.priority == priority)
     rows = list(db.scalars(q))
     if overdue_only: rows = [t for t in rows if overdue(t, now)][:100]
+    if a.role != "owner": rows = [t for t in rows if (target_info(db, t) or {}).get("userId") != a.id]      # a report about themselves
     rows = sorted(rows, key=lambda t: (t.status in DONE, not overdue(t, now), PRIORITY_RANK.get(t.priority, 3), -t.at))
     counts = dict(db.execute(select(M.Ticket.status, func.count()).group_by(M.Ticket.status)).all())
     live = ("open", "reviewing", "assigned", "waiting", "internal", "escalated", "reopened")
@@ -281,7 +282,9 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     if action == "remove_content":
         ty, tid = t.target_type, t.target_id
         if ty == "post": db.get(M.Post, tid).hidden = True
-        elif ty == "message": m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
+        elif ty == "message":
+            m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
+            from .taken_back import take_back; take_back(db, m.conv_id, [m.attachment])
         elif ty == "product": db.get(M.Product, tid).active = False
         elif ty == "hood": db.get(M.Town, tid).suspended = True
         elif ty in REPORT_TARGETS and REPORT_TARGETS[ty]["remove"]:

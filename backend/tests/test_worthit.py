@@ -92,7 +92,7 @@ def test_a_client_cannot_write_it_through_the_post(w):
 
 def test_no_other_reader():
     root = pathlib.Path(W.__file__).parent; hits = {f.name for f in root.rglob("*.py") if re.search(r"worth_post|routes_worthit import|\.NS\b.*worth", f.read_text()) and f.name != "routes_worthit.py"}
-    assert hits <= {"erase_extra.py", "main.py", "worthit_shops.py", "price_compare.py"}, hits   # worthit_shops imports only the text cleaners (clean, clean_url), never a row (R114 port, CE)
+    assert hits <= {"erase_extra.py", "main.py", "worthit_shops.py", "price_compare.py", "export_kv.py"}, hits   # worthit_shops imports only the text cleaners (clean, clean_url), never a row (R114 port, CE)
     src = pathlib.Path(W.__file__).read_text(); assert len(re.findall(r"row_of\(db, pid\)", src)) == 1, "row_of is asked by visible() only"
 
 

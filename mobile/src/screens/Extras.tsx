@@ -1,3 +1,7 @@
+import { useGet } from '../lib/useGet';
+import { ownTotals } from '../lib/ownTotals';
+import { stateName } from '../lib/india';
+import { SponsoredCard } from '../components/Sponsored';
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
 import { MyPlansRow } from './MyPlans';
 import { Ev } from '../lib/motionEvent';
@@ -19,12 +23,12 @@ import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
 import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, useToast, Field, Bar, Segmented, LoadState } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { DesignPicker } from '../components/DesignPicker';
-import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
+import { fontChoices, type FontId } from '../theme/fonts';
+import { fontPref, setFont, a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
 import { comfortChanged } from '../lib/comfortSync';
@@ -37,28 +41,29 @@ import { design } from '../theme/designs';
 import { settingsTiles } from '../theme/designLook';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
-import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
+import { useSocial, creator, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { useSession, online, call } from '../lib/api';
 import { readPrivate, savePrivate } from '../lib/privateAccount';
 import { REPORT_CHIPS } from '../lib/report';
 import { privateDeps } from '../lib/privateDeps';
 import { signOut, refresh } from '../lib/sync';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function Emoji({ route }: any) {
   const ins = useSafeAreaInsets();
-  const st = useSocial(); const [cat, setCat] = useState('All'); const [q, setQ] = useState(route?.params?.q ?? ''); const [sel, setSel] = useState<number | null>(null);
-  const list = useMemo(() => VIBEMOJI.filter(m => (cat === 'All' || m.category === cat || (cat === 'My Pack' && st.reactionPack.includes(m.id))) && m.name.toLowerCase().includes(q.toLowerCase())), [cat, q, st.reactionPack]);
+  const hidden = useHiddenMoji(); const st = useSocial(); const [cat, setCat] = useState('All'); const [q, setQ] = useState(route?.params?.q ?? ''); const [sel, setSel] = useState<number | null>(null);
+  const list = useMemo(() => offered(VIBEMOJI, hidden, cat === 'My Pack' ? st.reactionPack : []).filter(m => (cat === 'All' || m.category === cat || (cat === 'My Pack' && st.reactionPack.includes(m.id))) && m.name.toLowerCase().includes(q.toLowerCase())), [cat, q, st.reactionPack, hidden]);
   const m = sel ? VIBEMOJI[sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160 }}
         ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: ins.top + 8 }}>
-          <Header title={$t("app.screens.Extras.vibemoji", "VibeMoji")} sub={`1000 original emoji · ${list.length} shown`} />
+          <Header title={$t("app.screens.Extras.vibemoji", "VibeMoji")} sub={`${list.length} to choose from`} />
           <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.packHero}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{$t("app.screens.Extras.reaction_set", "Reaction set")}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{REACTIONS.map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{offered(REACTIONS, hidden, [REACTIONS[0].id]).map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
           </LinearGradient>
           <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Extras.search_1000_vibemoji", "Search 1000 VibeMoji")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
@@ -81,29 +86,37 @@ export function Emoji({ route }: any) {
   );
 }
 
+type YearTotals = { totals: { views: number; reactions: number; comments: number; shares: number; saves: number; posts: number; engagementRate: number | null }; topPosts: { id: string; text: string; shares: number; views: number }[] };
 export function Growth() {
-  const st = useSocial(); const mine = st.posts.filter(p => p.mine); const all = st.posts;
-  const sum = (ps: typeof all, f: (p: any) => number) => ps.reduce((a, p) => a + f(p), 0);
-  const base = mine.length ? mine : all;
-  const hearts = sum(base, p => Object.values(p.reactions as Record<string, number>).reduce((a, b) => a + b, 0)); const views = sum(base, p => p.views); const shares = sum(base, p => p.shares);
-  const hours = [2, 3, 1, 1, 2, 4, 7, 9, 8, 6, 5, 6, 7, 6, 5, 6, 8, 10, 12, 14, 13, 10, 7, 4];
-  const top = [...base].sort((a, b) => b.shares - a.shares).slice(0, 3);
+  const st = useSocial(); const live = online();
+  // Signed in: the server's own count of everything this person posted in a year. The posts on this phone are only some of them.
+  const { d: year, err, load } = useGet<YearTotals>(live ? '/me/creator/analytics?days=365' : null);
+  const { d: best } = useGet<{ slots: { day: string; hour: number; drops: number }[]; caveat?: string }>(live ? '/me/best-times' : null);   // 404 while features.creatorTools is off
+  const placesOn = useConfig(x => x.cfg.features.creatorAnalytics === true) && live; const places = useGet<{ states: { state: string; people: number }[] }>(placesOn ? '/me/audience/places' : null);
+  const d = live ? year : ownTotals(st.posts.filter(p => p.mine));
+  if (!d) return <Screen><Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
+  const { views, reactions, shares, posts, engagementRate: rate } = d.totals;
   return (
-    <Screen>
-      <Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} sub={mine.length ? 'Your posts' : 'Sample posts — you haven’t posted yet'} />
+    <Screen onRefresh={live ? load : undefined}>
+      <Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} sub={posts ? $t("app.screens.Extras.your_posts_year", "Your posts in the last year") : $t("app.screens.Extras.no_posts_year", "No posts in the last year")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {[['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(hearts)], ['send', 'Shares', compact(shares)], ['users', 'Circle', String(st.following.length)]].map(([i, l, v]) => (
-          <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text><Text style={[T.small, { fontSize: 10, marginTop: 4 }]}>{$t("app.screens.Extras.confidence", "Confidence:")} {base.length < 5 ? 'low' : 'medium'} · updated now</Text></Card>))}
+        {[['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(reactions)], ['send', 'Shares', compact(shares)], ['users', 'Circle', String(st.following.length)]].map(([i, l, v]) => (
+          <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text></Card>))}
       </View>
-      <CollapsibleSection screen="Growth" id="active-hours" index={0} title={$t("app.screens.Extras.active_hours", "Active hours")}>
-        <Card><Svg width="100%" height={110} viewBox="0 0 288 110">{hours.map((h, i) => <Rect key={i} x={i * 12 + 1} y={100 - h * 6.5} width={9} height={h * 6.5} rx={4} fill={h > 11 ? C.pink : C.violet} opacity={h > 11 ? 1 : 0.55} />)}</Svg>
-          <Text style={T.small}>{$t("app.screens.Extras.your_audience_peaks_around_7_9_pm_sample", "Your audience peaks around 7–9 pm (sample distribution).")}</Text></Card>
-      </CollapsibleSection>
+      {best?.slots.length ? <CollapsibleSection screen="Growth" id="active-hours" index={0} title={$t("app.screens.Extras.active_hours", "Active hours")}>
+        <Card><Text style={T.small}>{$t("app.screens.Extras.active_hours_why", "The times you posted that got the most reactions and comments (India time)")}</Text>
+          {best.slots.map(x => <Row key={x.day + x.hour} icon="clock" title={`${x.day} ${String(x.hour).padStart(2, '0')}:00`} sub={`${x.drops} ${x.drops === 1 ? 'Drop' : 'Drops'}`} />)}
+          {best.caveat ? <Text style={[T.small, { marginTop: 6 }]}>{best.caveat}</Text> : null}</Card>
+      </CollapsibleSection> : null}
       <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title={$t("app.screens.Extras.engagement_rate", "Engagement rate")}>
-        <Card><Text style={T.h1}>{views ? ((hearts + shares) / views * 100).toFixed(1) : '—'}%</Text><Bar pct={views ? (hearts + shares) / views * 100 * 4 : 0} /><Text style={[T.small, { marginTop: 6 }]}>(reactions + shares) ÷ views — real counts only, no estimated reach</Text></Card>
+        <Card><Text style={T.h1}>{rate === null ? '—' : `${(rate * 100).toFixed(1)}%`}</Text><Bar pct={Math.min(100, (rate ?? 0) * 400)} /><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.engagement_how", "(reactions + comments + shares + saves) ÷ views")}</Text></Card>
       </CollapsibleSection>
-      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{top.map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
-      <NotReady feature="Audience map" why="Aggregated geography needs server analytics." />
+      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{d.topPosts.slice(0, 3).map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
+      {placesOn ? <CollapsibleSection screen="Growth" id="audience-map" index={3} title={$t("app.screens.Extras.audience_map", "Audience map")}>
+        {places.d ? <Card><Text style={T.small}>{$t("app.screens.Extras.audience_map_how", "Where the people who saw your Drops in the last 28 days live. Shown once 50 people have seen them, for states with 5 or more.")}</Text>
+          {places.d.states.map(x => <View key={x.state} style={{ marginTop: 10 }}><Text style={{ fontWeight: '700', color: C.ink }}>{stateName(x.state) ?? x.state} · {x.people}+</Text><Bar pct={x.people / places.d!.states[0].people * 100} /></View>)}
+          {places.d.states.length ? null : <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Extras.audience_map_empty", "Nothing to show yet.")}</Text>}</Card> : <LoadState loading={!places.err} err={places.err} onRetry={places.load} />}
+      </CollapsibleSection> : null}
     </Screen>
   );
 }
@@ -272,6 +285,7 @@ function AppearanceCard() {
 }
 /** EM-18-022 / 024: bigger text and high contrast (applied at start-up like Dark; the app restarts once). */
 function AccessibilityCard() {
+  const fontOn = useConfig(x => x.cfg.features.fontChoice === true);   // OFF until the admin turns it on
   const [a, setA] = useState(a11yPrefs());
   const save = (n: typeof a) => { setA(n); comfortChanged({ ...(n.text !== a.text ? { text: n.text } : {}), ...(n.contrast !== a.contrast ? { contrast: n.contrast } : {}) }).then(() => setA11y(n)); };
   return (
@@ -281,6 +295,8 @@ function AccessibilityCard() {
       <Segmented options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
         onChange={(v: string) => save({ ...a, text: v as any })} />
       <View style={{ marginTop: 10 }}><Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
+      {fontOn ? <View style={{ marginTop: 12 }}><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.font", "Font")}</Text>
+        <Segmented options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
       <ComfortToggles />
       <ComfortSyncRow />
     </Card>
@@ -373,6 +389,7 @@ export function SettingsHub({ navigation }: any) {
       </Card>
       </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
+      <SponsoredCard place="settings" />
     </Screen>
   );
 }
@@ -380,7 +397,7 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Offline demo mode'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
         <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />

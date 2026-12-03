@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db, SessionLocal
 from . import models as M
 from .security import audit
-from .perms import perm
+from .perms import STAFF_ROLES, perm, user_perms
 
 router = APIRouter()
 RISK = perm("finance")
@@ -244,11 +244,15 @@ def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Dep
     if not f: raise HTTPException(404, "Flag not found")
     uid = f.subject_id if f.subject_type in ("user", "creator") else (f.evidence or {}).get("authorId")
     if b.action in ("hold", "release", "suspend") and not uid: raise HTTPException(400, "This flag has no account to act on")
+    if uid == a.id and (a.role != "owner" or b.action == "suspend"): raise HTTPException(403, "Someone else must decide a flag about you")
     if b.action == "hold": L.set_hold(db, uid, True, f"risk:{f.id} {b.note}", a.handle); f.status = "confirmed"
     elif b.action == "release": _end_hold(db, uid, a.handle); f.status = "dismissed"
     elif b.action == "suspend":
         u = db.get(M.User, uid)
         if not u: raise HTTPException(404, "Account not found")
+        # As on the Users page (PATCH /admin/users/{uid}); that it's really them, RISK has asked already (money_step_up)
+        if "users.write" not in user_perms(db, a): raise HTTPException(403, "Requires permission: users.write")
+        if u.role == "owner" or (u.role in STAFF_ROLES and a.role != "owner"): raise HTTPException(403, "Only the owner can change staff accounts")
         from .private_account import fresh_settings; fresh_settings(db, u)
         u.settings = {**(u.settings or {}), "suspendedAt": M.now_ms()}   # R114 (41b78a9dc): the appeal window counts from it
         u.suspended = True; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, uid); from .routes_orbit import end_for; end_for(db, uid); L.set_hold(db, uid, True, f"risk:{f.id} suspended", a.handle); f.status = "confirmed"

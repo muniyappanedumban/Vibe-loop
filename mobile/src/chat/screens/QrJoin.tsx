@@ -1,6 +1,7 @@
 // Gatecode join (HGV2-10): scan a VibeLoop QR (camera on Android/iOS) or paste the link, see what it opens first
 // (GET /qr/scan/{tok}), then join or ask to join (POST /qr/scan/{tok}). Works for Hoods and Hush groups (#252, #158).
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Platform } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CToggle, useCToast, ct } from '../ui';
@@ -54,6 +55,7 @@ export function GroupQrPanel({ cid }: { cid: string }) {
   const [reqs, setReqs] = useState<any[]>([]);
   const QRCode = require('react-native-qrcode-svg').default;
   const load = () => { call<any[]>('GET', `/qr?targetKind=group&targetId=${cid}`).then(setCodes).catch(() => setCodes([])); call<any[]>('GET', `/conv/${cid}/requests`).then(setReqs).catch(() => setReqs([])); };
+  usePulled(() => load());
   useEffect(load, [cid]);
   const make = (kind: 'join' | 'request') => call<any>('POST', '/qr', { kind, targetKind: 'group', targetId: cid, ttlHours: 168 }).then(r => { setFresh({ link: r.link, kind }); load(); }).catch(e => show(e.message, true));
   return (

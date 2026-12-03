@@ -6,7 +6,7 @@ Generated from admin/src/nav.ts. Routes: `#/learn`, `#/learn/<page>`, `#/learn?q
 |---|---|---|---|---|
 | Overview | Mission Control | #/dashboard | #/learn/dashboard | Live overview: open reports, cashouts, privacy requests and health at a glance. |
 | Overview | Vitals | #/health | #/learn/health | Server, database and queue health. Check here first when something feels slow. |
-| Overview | Burn Rate | #/costs | #/learn/costs | What the platform costs to run, by service. |
+| Overview | What VibeLoop costs | #/costs | #/learn/costs | What the platform costs to run: monthly bills, a budget, and recorded spend. |
 | Overview | Incidents | #/incidents | #/learn/incidents | Open, track and close incidents (outages, safety events). |
 | India & Zones | Zones | #/zones | #/learn/zones | India region zones: which settings apply where. More specific zones win. |
 | India & Zones | India Locations | #/geo | #/learn/geo | States, districts and PIN codes used for targeting. |

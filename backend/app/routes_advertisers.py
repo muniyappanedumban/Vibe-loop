@@ -42,8 +42,8 @@ from . import app_installs as _AI  # noqa: E402  R114 port (#178): app-install c
 router.include_router(_AI.router)
 from . import campaign_wizard as WZ  # noqa: E402  R114 port (560fa98e2): templates, audiences, creative library, versions, appeals
 router.include_router(WZ.router)
-from . import ad_review as _AR  # noqa: E402  Ads Desk: hold, archive, assign, two-person approval, staff changes (released, owner 28 Nov)
-router.include_router(_AR.router)
+from . import ad_review as _RV  # noqa: E402  hold, assign, two-person approval, staff edit
+router.include_router(_RV.router)
 from . import ad_targeting as AT  # noqa: E402  R114 port: language / city / app version / IST dayparting
 FIN = perm("finance")
 MOD = perm("moderation")
@@ -217,7 +217,10 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
     from .routes_money import gate
     gate(db, u, "ads")
     from .adult import need_adult; need_adult(u, "Business accounts are for adults")
+    db.get(M.User, u.id, with_for_update=True)      # a second tap, or accepting an invitation, at the same moment waits
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
+    from .routes_org import LEAVE_FIRST, member_of
+    if member_of(db, u.id): raise HTTPException(409, LEAVE_FIRST)      # their own would hide it: they could neither see nor leave it
     ind = _india_only(b)
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=ind["taxId"], representative=b.representative.strip())
@@ -411,7 +414,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
-    c.status = "draft"; WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
+    c.status = "draft"; _RV.forget(db, c, "first", "editedBy"); WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
 
 @router.delete("/business/campaigns/{cid}")
 def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -533,7 +536,8 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
-        mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
+        from .interests import for_ads
+        mine = for_ads(u)
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
     if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
@@ -813,6 +817,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             from . import ads_goals as _AG
             if not isinstance(v, list) or any(x not in _AG.OBJECTIVES for x in v): raise HTTPException(400, "goalsOff: a list of " + ", ".join(_AG.OBJECTIVES))
             v = [o for o in _AG.OBJECTIVES if o in v]
+        elif k == "windows": v = MEAS.check_windows(v)      # how long an ad gets the credit, per goal
         elif k == "packages":               # R90: admin-set packages (ads_goals)
             from . import ads_goals as _AG; v = _AG.check_packages(v)
         elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
@@ -854,13 +859,16 @@ def verify(aid: str, b: VerifyIn, a: M.User = Depends(FIN), db: Session = Depend
     db.add(M.Notice(user_id=x.owner_id, kind="business", title=f"Business account {b.status}", body=b.note, route="Business"))
     audit(db, a.handle, f"advertiser.{b.status}", f"{aid} {b.note}"); db.commit(); return adv_json(x, db)
 
+MONEY_KEYS = {"budget", "dailyCap", "spent", "remaining", "cpmRate"}
 # Own path: GET /admin/campaigns belongs to notification campaigns (campaigns.py, mounted first), which used to shadow this list.
 @router.get("/admin/ad-campaigns")
-def list_campaigns(status: str | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+def list_campaigns(status: str | None = None, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    from .perms import user_perms
+    money = a.role == "owner" or bool({"finance.read", "moderation.read"} & user_perms(db, a))      # somebody who only reviews ads sees what is advertised, not what is paid
     q = select(A.Campaign).order_by(A.Campaign.at.desc()).limit(500)
     if status: q = q.where(A.Campaign.status == status)
     rows = db.scalars(q).all(); advs = {x.id: x for x in db.scalars(select(A.Advertiser).where(A.Advertiser.id.in_([c.advertiser_id for c in rows] or [""])))}
-    return [{**cmp_json(c, True), "advertiser": advs[c.advertiser_id].business_name if c.advertiser_id in advs else ""} for c in rows]
+    return [{**{k: v for k, v in cmp_json(c, True).items() if money or k not in MONEY_KEYS}, "advertiser": advs[c.advertiser_id].business_name if c.advertiser_id in advs else ""} for c in rows]
 
 @router.get("/admin/campaigns/{cid}/report")
 def admin_report(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
@@ -876,20 +884,22 @@ def admin_report_csv(cid: str, a: M.User = Depends(MOD), db: Session = Depends(g
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject", "request_changes", "pause", "resume", "cancel"]
-    note: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=300); seen: str | None = Field(default=None, max_length=64)      # what GET /admin/ad-review/queue showed
 
 @router.post("/admin/campaigns/{cid}/review")
 def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     c = HOLD.locked(db, cid)
     if not c: raise HTTPException(404, "Campaign not found")
+    _RV.not_mine(db, a, c.advertiser_id)
     allowed = {"approve": ("pending",), "reject": ("pending",), "request_changes": ("pending",), "pause": ("approved", "active", "paused"),
                "resume": ("paused",), "cancel": ("draft", "pending", "changes", "approved", "active", "paused")}[b.action]
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action == "pause" and c.status == "paused" and HOLD.by(db, c) == "staff": raise HTTPException(409, "Our team has paused it already")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     if b.action in ("approve", "resume"): never_gambling(c)
-    if b.action == "approve" and (waiting := _AR.second_approval(db, c, a)): return {**cmp_json(c, True), **waiting}      # two people above the limit
-    if b.action in ("reject", "request_changes", "cancel"): _AR.start_over(db, c)
+    if b.action == "approve" and _RV.approve(db, c, a, b.seen, b.note):
+        audit(db, a.handle, "campaign.approve_first", f"{cid} {b.note}"); db.commit(); return {**cmp_json(c, True), "awaitingSecondApproval": True}
+    if b.action != "approve": _RV.forget(db, c, "first", "hold")      # an approval from before this decision is over
     if b.action == "pause": HOLD.pause(db, c, "staff")      # also one the business paused: from now on only staff resume it
     elif b.action == "resume": HOLD.resume(db, c, staff=True)
     else: c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "cancel": "cancelled"}[b.action]; HOLD.forget(db, c)
@@ -915,6 +925,8 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     if not c: raise HTTPException(404, "Campaign not found")
     already = refunded_of(db, cid)
     if b.amount > c.spent - already: raise HTTPException(400, f"Refund exceeds what was spent (refundable ₹{(c.spent - already) / 100:g})")
+    from . import makerchecker as MC      # as refund.create: the limit is on all refunds of this campaign with this one, so splitting it doesn't help
+    if (g := MC.gate(db, a, "refund", "ads.refund", {**b.model_dump(), "cid": cid}, already + b.amount, f"₹{b.amount / 100:g} back for campaign {cid}: {b.reason}")): return g
     e = wallet_add(db, c.advertiser_id, "refund", b.amount, idem=f"adrefund:{b.idempotencyKey}", campaign_id=cid, note=b.reason)
     if not e: return {"duplicate": True}
     from . import ledger as L
@@ -923,6 +935,11 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     _AN.refunded(db, c, b.amount)
     audit(db, a.handle, "campaign.refund", f"{cid} {b.amount} {b.reason}"); db.commit()
     return {"refunded": b.amount, "wallet": wallet(db, c.advertiser_id)}
+
+def _register_refund():
+    from . import makerchecker as MC
+    MC.register("ads.refund")(lambda db, p, ap: refund_campaign(p["cid"], RefundIn(**{k: v for k, v in p.items() if k != "cid"}), ap, db))
+_register_refund()
 
 @router.get("/admin/advertisers/{aid}/invoice")
 def invoice(aid: str, month: str | None = Query(None, max_length=7), a: M.User = Depends(FIN), db: Session = Depends(get_db)):

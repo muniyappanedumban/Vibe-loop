@@ -28,7 +28,7 @@ from .ratelimit import enforce, client_ip
 from .route_path import route_path
 
 router = APIRouter()
-STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details", "trust_docs", "passkey", "two_factor")
+STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details", "trust_docs", "passkey", "two_factor", "phone_change")
 STEP_TTL, FRESH_SIGNIN = 300, 300
 CODE_NS = "scoped_code"
 
@@ -77,11 +77,11 @@ def methods(db: Session, u: M.User) -> list[str]:
     return m
 
 
-def require_step_up(scope: str) -> Callable:
-    """Dependency for a sensitive route. Passes when step-up is off, the sign-in is < 5 min old, or X-Step-Up is valid."""
+def require_step_up(scope: str, always: bool = False) -> Callable:
+    """Dependency for a sensitive route. Passes when step-up is off (not with always), the sign-in is < 5 min old, or X-Step-Up is valid."""
     assert scope in STEP_SCOPES
     def dep(authorization: str = Header(default=""), x_step_up: str = Header(default=""), u: M.User = Depends(current_user_any), db: Session = Depends(get_db)) -> M.User:
-        if not _on(db): return u
+        if not always and not _on(db): return u
         if fresh(authorization): return u
         if x_step_up and _token_ok(x_step_up, u, scope): return u
         raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": methods(db, u), "message": "Confirm it's you to continue"})

@@ -1,6 +1,7 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
 import { confirm } from '../../lib/dialog';
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { openLinkSafely } from '../../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
@@ -24,6 +25,7 @@ function ChatMediaScreen({ route, navigation }: any) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
   const load = (before?: number | null) => { setBusy(true); setErr(null);
     chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? 'Could not load')).finally(() => setBusy(false)); };
+  usePulled(() => load(null));
   useEffect(() => { setItems([]); setQ(''); load(null); }, [kind, id]);
   // CAT10K M052.A05: filter the loaded files by name (links by address). Loads more pages as you scroll, as before.
   const findOn = useCatalogOn(itemId(52, 5, 1), 'hush'); const [q, setQ] = useState('');

@@ -33,7 +33,7 @@ APP_ROUTES = {
     "LiveCamera", "LiveRoom", "LocalDealsBoard", "LocalPulse", "ChatTasks", "QueueLine", "SafeCircle", "ChatApprovals", "LoopBattles", "LoopDetail", "LoopPost", "LoopPosts", "LoopSession", "LoopSessions", "Loops", "LostFoundBoard", "LoveTrail", "Main", "Me", "MeSection",
     "MeetingNotes", "MeetupBoard", "Memberships", "MemeMaker", "Memory", "MemoryJar", "MemoryLane", "MentorMatch", "MentorNotes", "MicroChallenge",
     "MicroChallenges", "MoodDrop", "MoodWeather", "MoodboardPins", "Motion", "MutedAndBlocked", "MyCode", "MyData", "MyReceipt", "MyReceipts", "Nearby",
-    "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "Outbox",
+    "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "OrgInvites", "Outbox",
     "PackingKits", "Pacts", "PageView", "PaymentResult", "Payments", "Payout", "PayoutDetails", "Personas", "PetCorner", "PetCornerPet", "PhotoPrompt",
     "PlaceNoteDrop", "PlanBoard", "PlaylistPins", "PollOfPlans", "PostArchive", "PostDetail", "PosterMaker", "PrivacyCheckup", "PrivacyDashboard",
     "ProductView", "Profile", "Props", "PublicGroups", "Purchases", "QrJoin", "QuietReply", "ReachWindows", "ReadLaterShelf", "Recall", "RecipeBox",
@@ -54,7 +54,6 @@ KNOWN_MISSING = {
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "Notes", "Planner",                  # opened as MyPlans
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
-    "OrgInvites",       # routes_org.py invitation notice
     "JobApplication",   # job_board.py push
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
     "Meetings", "HiringNewJob",      # routes_pro_hub.py next steps: Pro.tsx opens MyMeetings and PostJob for them

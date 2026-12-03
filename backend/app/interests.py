@@ -37,6 +37,11 @@ LANGS = ("en", "ta", "hi", "te", "ml", "kn", "bn", "mr", "gu", "pa", "or", "as",
 DAY = 86_400_000
 
 
+def for_ads(u: M.User) -> set[str]:
+    """What ads may match, in small letters: only interests of the list in the code. One that staff added (it could be an illness, a religion, a caste, a party) never aims an ad at anybody."""
+    return {str(x).lower() for x in ((u.social or {}).get("interests") or [])} & {x.lower() for x in SEED}
+
+
 class Interest(Base):
     __tablename__ = "interest_catalog"
     id: Mapped[str] = mapped_column(String(40), primary_key=True)

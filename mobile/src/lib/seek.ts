@@ -22,6 +22,10 @@ export const clock = (s: number) => { const n = Math.max(0, Math.floor(fin(s) ? 
 export const spoken = (last: number | null, t: number, still: boolean) => (still || last === null || Math.abs(t - last) >= 10 ? t : last);
 export const label = (r: Range, t: number) => `${clock(Math.max(r.a, Math.min(r.b, t)) - r.a)} of ${clock(r.b - r.a)}`;
 
+/** The volume button's next step: 100%, 60%, 30%, then 100% again. Silence is the sound button's job. */
+export const LEVELS = [1, 0.6, 0.3];
+export const nextLevel = (v: number) => LEVELS[(LEVELS.indexOf(v) + 1) % LEVELS.length];
+
 export const QUIET_MS = 2000, BACK_MS = 15_000, BACK_TRIES = 3;
 /** #381 sample of one playback. Loading that the person caused (a seek, a pause) is not a stall; a start they paused is not a sample. */
 export class PlaySample {

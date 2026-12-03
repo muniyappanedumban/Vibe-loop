@@ -1,6 +1,7 @@
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
@@ -18,6 +19,7 @@ type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null, needConv = true): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to load'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path, needConv]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -65,7 +67,7 @@ function ExpenseCardsScreen({ route }: any) {
     </> : null}
     <Card style={{ marginTop: S.lg }}>
       <Text style={T.h3}>{edit ? 'Edit card' : 'New card'}</Text>
-      <Field label={$t("app.screens.extras.B15.payee_name", "Payee name")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B15.riya_kapoor", "Riya Kapoor")} />
+      <Field label={$t("app.screens.extras.B15.payee_name", "Payee name")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B15.name_on_the_account", "Name on the account")} />
       <Field label={$t("app.screens.extras.B15.upi_id", "UPI ID")} value={upi} onChangeText={setUpi} maxLength={80} placeholder={$t("app.screens.extras.B15.name_bank", "name@bank")} autoCapitalize="none" autoCorrect={false} />
       <Field label={$t("app.screens.extras.B15.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={80} placeholder={$t("app.screens.extras.B15.rent_groceries", "Rent · groceries")} />
       <View style={{ flexDirection: 'row', gap: 8 }}>

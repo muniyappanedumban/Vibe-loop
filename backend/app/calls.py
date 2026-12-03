@@ -162,6 +162,15 @@ def ice_servers(db: Session, u: M.User) -> dict:
             cred = base64.b64encode(hmac.new(cfg["sharedSecret"].encode(), name.encode(), hashlib.sha1).digest()).decode()
             out.append({"urls": urls, "username": name, "credential": cred})
         elif cfg.get("credential"): out.append({"urls": urls, "username": cfg.get("username") or "", "credential": cfg["credential"]})
+    from .realtime import feature
+    if feature(db, u, "callRelay") is True and ((u.settings or {}).get("hush") or {}).get("hideCallAddress") is True:
+        # only the relay: no direct connection, and no public STUN server sees the address either. Never quietly without it.
+        relay = []
+        for s in out:
+            ur = s.get("urls"); ur = [x for x in ([ur] if isinstance(ur, str) else ur or []) if str(x).startswith(("turn:", "turns:"))]
+            if ur: relay.append({**s, "urls": ur})
+        if not relay: raise HTTPException(409, "Your network address can't be hidden in calls right now. To call anyway, switch that off in Hush settings, Calls.")
+        return {"iceServers": relay, "ttl": ttl, "policy": "relay"}
     return {"iceServers": out, "ttl": ttl}
 
 @router.get("/rtc/ice")

@@ -1,6 +1,7 @@
 // R77 Ludo rules + board geometry.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { ludoNew, ludoRoll, ludoMove, movable, ringOf, cellOf, ringCells, HOME, SAFE } from '../src/lib/games16/ludo.ts';
+import { newer } from '../src/lib/matchRules.ts';
+import { ludoFrom, ludoLast, type LudoServer, ludoNew, ludoRoll, ludoMove, movable, ringOf, cellOf, ringCells, HOME, SAFE } from '../src/lib/games16/ludo.ts';
 import { untr } from './untr';
 import * as __fs from 'node:fs';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
@@ -31,4 +32,16 @@ test('Ludo screen: switch exactly true, registered, opens from the hub and the w
   const s = __RFS(new URL('../src/screens/games16/Ludo.tsx', import.meta.url), 'utf8'); assert.match(s, /game_ludo === true/); assert.match(s, /if \(rm\) return apply\(\)/);
   assert.match(__RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /ludo: 'GameLudo'/);
   assert.match(__RFS(new URL('../src/lib/webTarget.ts', import.meta.url), 'utf8'), /'GameLudo'/);
+});
+
+test('the server game on this board: places, turn, roll, winner and the last roll in words', () => {
+  const v: LudoServer = { players: ['asha', 'ravi'], steps: { asha: [0, 1, 52, 57], ravi: [0, 0, 0, 10] }, turn: 'ravi', pending: 4, log: [{ by: 'asha', roll: 3, note: 'no move' }] };
+  const s = ludoFrom(v); assert.deepEqual(s.pos[0], [-1, 0, 51, HOME]); assert.deepEqual(s.players, [0, 1]); assert.equal(s.turn, 1); assert.deepEqual(movable(s, 4), [3]);
+  assert.equal(ringOf(1, s.pos[1][3]), (13 + 10 - 1) % 52, 'the same square as _square() in ludo.py');
+  assert.equal(ludoLast(v, x => x), 'asha rolled 3 and nothing could move.'); assert.equal(ludoLast({ ...v, log: [{ by: 'asha', roll: 6, note: 'three sixes: turn lost' }] }, x => x), 'asha rolled 6, the third 6 in a row, and lost the turn.');
+  assert.equal(ludoFrom({ ...v, turn: null, pending: null, result: { winner: 'ravi' } }).winner, 1);
+});
+test('a late answer never puts an older position back', () => {
+  const m = (version: number, id = 'g') => ({ id, version, players: [], turn: null, status: 'open', state: 0 });
+  assert.equal(newer(m(5), m(4)).version, 5); assert.equal(newer(m(5), m(6)).version, 6); assert.equal(newer(m(5), m(1, 'other')).id, 'other');
 });

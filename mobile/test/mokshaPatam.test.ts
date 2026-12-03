@@ -1,6 +1,7 @@
 // R75 showcase Moksha Patam: board geometry, hops, drawn art, switch and Reduce Motion.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { cellXY, hopPath, snakePath, ladder } from '../src/lib/games5/mokshaGeo.ts';
+import { JUMPS, slFrom } from '../src/lib/games5/snakeLadder.ts';
 test('squares snake from bottom-left to top-left', () => {
   assert.deepEqual(cellXY(1, 100), { x: 5, y: 95 }); assert.deepEqual(cellXY(10, 100), { x: 95, y: 95 }); assert.deepEqual(cellXY(11, 100), { x: 95, y: 85 }); assert.deepEqual(cellXY(100, 100), { x: 5, y: 5 });
 });
@@ -17,3 +18,11 @@ import { untr } from './untr';
 import * as __fs from 'node:fs';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('checkerboard: neighbours across and above differ', () => { for (let n = 1; n < 100; n++) { const { x, y } = cellXY(n, 100); for (let m = 1; m <= 100; m++) { const p = cellXY(m, 100); if (Math.abs(p.x - x) + Math.abs(p.y - y) === 10) assert.notEqual(isDark(n), isDark(m), `${n}/${m}`); } } });
+
+test('a game between phones: the server places, turn, last roll and winner on this board', () => {
+  const v = { players: ['asha', 'ravi'], pos: { asha: 25, ravi: 0 }, turn: 'ravi', log: [{ by: 'asha', roll: 4, from: 0, to: 25 }] };
+  assert.deepEqual(slFrom(v), { pos: [25, 0], turn: 1, winner: null, last: { roll: 4, from: 0, to: 25 } });
+  assert.equal(slFrom({ ...v, turn: null, result: { winner: 'asha' } }).winner, 0);
+  const py = readFileSync(new URL('../../backend/app/game_rules/mokshapatam.py', import.meta.url), 'utf8').match(/JUMPS = \{([^}]*)\}/)![1];
+  assert.deepEqual(Object.fromEntries(py.split(',').map(x => x.split(':').map(Number))), JUMPS, 'the same snakes and ladders on both sides');
+});

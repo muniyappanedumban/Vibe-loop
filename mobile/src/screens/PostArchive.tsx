@@ -1,5 +1,6 @@
 // Archived Drops (EM-13-022): your posts hidden from everyone else. Bring one back and it returns with its original date.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -10,6 +11,7 @@ import { call, online } from '../lib/api';
 export function PostArchive() {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online()) return setErr('Sign in to see your archive.'); setErr(null); call<any[]>('GET', '/me/archive').then(setRows).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   const back = (id: string) => call('POST', `/posts/${id}/unarchive`).then(() => { setRows(r => (r ?? []).filter(x => x.id !== id)); show('Back on your profile'); }).catch(e => show(e.message, 'err'));
   return (

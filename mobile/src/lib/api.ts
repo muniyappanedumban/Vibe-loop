@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { create } from 'zustand';
+import { reading } from './pulled';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -19,7 +20,7 @@ const secure = {
   },
 };
 export type Account = { id: string; handle: string; name: string; hue: number };
-type Session = { apiUrl: string; mode: 'none' | 'online' | 'demo'; module: 'social' | 'chat'; accounts: Account[]; activeId: string | null; email: string | null;
+type Session = { apiUrl: string; mode: 'none' | 'online'; module: 'social' | 'chat'; accounts: Account[]; activeId: string | null; email: string | null;
   token: string | null; lastSync: number | null; error: string | null;
   setApiUrl: (u: string) => void; setMode: (m: Session['mode']) => void; setModule: (m: Session['module']) => void };
 export const useSession = create<Session>()(persist(set => ({
@@ -28,6 +29,7 @@ export const useSession = create<Session>()(persist(set => ({
   setApiUrl: apiUrl => { if (__DEV__) set({ apiUrl: apiUrl.replace(/\/$/, '') }); }, setMode: mode => set({ mode }), setModule: module => set({ module }),
 }), { name: 'vibeloop-session', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ apiUrl: s.apiUrl, mode: s.mode, module: s.module, accounts: s.accounts, activeId: s.activeId, email: s.email, lastSync: s.lastSync }) as any,
   merge: (p: any, cur) => {
+    if (p?.mode === 'demo') p = { ...p, mode: 'none' };   // R151: the offline demo is gone; a phone that was in it starts at the welcome screen
     // Someone signed in while the stored session was still being read: they stay active; the stored accounts are added to the list.
     if (cur.token && cur.activeId) return { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }), activeId: cur.activeId, token: cur.token, mode: cur.mode, email: cur.email, accounts: [...(p?.accounts ?? []).filter((a: Account) => !cur.accounts.some(c => c.id === a.id)), ...cur.accounts] };   // the limit is for adding: nobody is dropped here, with a token left behind
     let out = cur; moveTo(p?.activeId ?? cur.activeId, () => { out = { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }; }); return out; } }));
@@ -106,7 +108,10 @@ export const refreshAccess = (): Promise<string | null> => refreshOutcome().then
 export const ACCOUNT_CHANGED = 'account_changed';
 const changed = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });
 
-export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
+export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
+  const p = send<T>(method, path, body, timeoutMs, stepUp, retried); return method === 'GET' ? reading(p) : p;
+}
+async function send<T>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
   const { apiUrl, token, activeId: callerId } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
   const pu = usePrivateUnlock.getState(); const unlock = pu.token && pu.until > Date.now() ? pu.token : null;
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();

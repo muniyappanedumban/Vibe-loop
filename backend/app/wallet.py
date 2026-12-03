@@ -3,10 +3,11 @@
 wallet_entries is append-only. Every row carries prev_balance and new_balance, written under the person's row lock, so the balance is the
 last row's new_balance (and equals the sum of amounts: a test checks it). It is never negative. Every write has an idem_key (UNIQUE): a
 repeat returns the first row and writes nothing. A mistake is fixed with a new 'correction' row, never by editing one.
-Expiry: credits may carry expires_at. Spending uses the oldest credits first, so what expires is the unspent part of a credit (expire_due()).
+Expiry: credits may carry expires_at. Bought and promotional credits are kept apart (C/61, pots()): promotional ones are spent first, the oldest first; what expires is the unspent part of a credit (expire_due()).
 Spending in a purchase: spend() for categories the admin marks eligible (config wallet.eligible, empty by default). A refund goes back to
 the original method unless the person chooses credit (refund_requests decides; this module only books it)."""
 import secrets
+from collections import deque
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import DDL, BigInteger, Index, event, Integer, String, UniqueConstraint, func, select
@@ -78,28 +79,59 @@ def _last_at(db: Session, uid: str) -> int:
     return int(db.scalar(select(func.max(WalletEntry.at)).where(WalletEntry.user_id == uid)) or 0)
 
 
-def _unspent_credits(db: Session, uid: str) -> list[tuple[WalletEntry, int]]:
-    """FIFO: every debit or expiry uses the oldest credits first. → [(credit row, unspent part)]."""
-    rows = db.scalars(select(WalletEntry).where(WalletEntry.user_id == uid).order_by(WalletEntry.at, WalletEntry.id).limit(20000)).all()
-    pots: list[list] = []
+BOUGHT = ("bought", "refund")      # categories of credits that stand for money: paid for, or chosen instead of a refund. Everything else is promotional (given)
+
+class Pot:
+    """A piece of credit and what is left of it. key: the row that gave it, with #n when one row gave several pieces; an expiry names it, so each piece expires once."""
+    __slots__ = ("key", "left", "bought", "expires")
+    def __init__(self, key, left, bought, expires): self.key, self.left, self.bought, self.expires = key, left, bought, expires
+
+def pots(rows) -> list[Pot]:
+    """What one person has, from all their rows, oldest first. Spending takes promotional credits first, then bought ones, each oldest first. What expires or is corrected comes off the credit it names.
+    A correction gives back what was spent as what it was, with its expiry; only what had expired comes back without one, or it would be gone again at once."""
+    line = {False: deque(), True: deque()}; gave: dict[str, list[Pot]] = {}; took: dict[str, list[tuple]] = {}; every: dict[str, Pot] = {}
+    def give(r, n, bought, expires):
+        mine = gave.setdefault(r.id, []); p = Pot(f"{r.id}#{len(mine)}" if mine else r.id, n, bought, expires); mine.append(p); every[p.key] = p; line[bought].append(p)
     for r in rows:
-        if r.amount > 0: pots.append([r, r.amount])
-        else:
-            take = -r.amount
-            for p in sorted(pots, key=lambda p: p[0].id != r.ref) if r.kind == "expire" else pots:   # what expired is that credit, not the oldest one
-                if take <= 0: break
-                d = min(p[1], take); p[1] -= d; take -= d
-    return [(r, left) for r, left in pots if left > 0]
+        left = abs(r.amount)
+        if r.amount > 0:
+            back = took.get(r.ref) if r.kind == "correction" else None; src = gave.get(r.ref) if r.kind == "correction" else None
+            while back and left:      # what was taken last comes back first
+                n, bought, expires = back.pop(); m = min(n, left); left -= m; give(r, m, bought, expires)
+                if n > m: back.append((n - m, bought, expires))
+            if left: give(r, left, *((src[0].bought, src[0].expires) if src else (r.category in BOUGHT, r.expires_at)))
+            continue
+        log = took[r.id] = []
+        def take(p):
+            nonlocal left
+            d = min(p.left, left); p.left -= d; left -= d
+            if d: log.append((d, p.bought, None if r.kind == "expire" else p.expires))      # noqa: B023  used at once
+        if r.kind == "expire" and r.ref in every: take(every[r.ref])
+        elif r.kind == "correction":
+            for p in reversed(gave.get(r.ref) or []): take(p)
+        for q in (line[False], line[True]):
+            while left and q:
+                take(q[0])
+                if not q[0].left: q.popleft()
+    return [p for q in (line[False], line[True]) for p in q if p.left]
 
+def _pots(db: Session, uid: str) -> list[Pot]:
+    W = WalletEntry; return pots(db.execute(select(W.id, W.amount, W.kind, W.category, W.ref, W.expires_at).where(W.user_id == uid).order_by(W.at, W.id)).all())
 
-def expire_due(db: Session, uid: str) -> int:
-    now = M.now_ms(); n = 0
-    if not db.scalar(select(WalletEntry.id).where(WalletEntry.user_id == uid, WalletEntry.amount > 0, WalletEntry.expires_at <= now).limit(1)): return 0
-    db.get(M.User, uid, with_for_update=True, populate_existing=True)   # before counting: a purchase at the same moment may be using them
-    for r, left in _unspent_credits(db, uid):
-        if r.expires_at and r.expires_at <= now:
-            post(db, uid, "expire", -left, f"expired credit {r.id}", "system", f"expire:{r.id}", ref=r.id); n += left
-    return n
+def settle(db: Session, uid: str) -> tuple[int, list[Pot]]:
+    """(how many credits expired now, what is left). Caller commits."""
+    due = lambda ps: [p for p in ps if p.expires and p.expires <= M.now_ms()]   # noqa: E731
+    ps = _pots(db, uid)
+    if not due(ps): return 0, ps
+    db.get(M.User, uid, with_for_update=True, populate_existing=True); ps = _pots(db, uid); gone = due(ps)      # with the person's lock: a spend at the same moment is in it or waits
+    for p in gone: post(db, uid, "expire", -p.left, f"expired credit {p.key}", "system", f"expire:{p.key}", ref=p.key)
+    return sum(p.left for p in gone), [p for p in ps if p not in gone]
+
+def expire_due(db: Session, uid: str) -> int: return settle(db, uid)[0]
+
+def split(ps: list[Pot]) -> dict:
+    """Bought and promotional apart. Together they are the balance."""
+    return {"bought": sum(p.left for p in ps if p.bought), "promotional": sum(p.left for p in ps if not p.bought)}
 
 
 def eligible(db: Session, u: M.User) -> list[str]:
@@ -125,11 +157,11 @@ def _ej(e: WalletEntry) -> dict:
 @router.get("/me/wallet")
 def mine(before: int | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    expire_due(db, u.id); db.commit()
+    apart = split(settle(db, u.id)[1]); db.commit()
     q = select(WalletEntry).where(WalletEntry.user_id == u.id).order_by(WalletEntry.at.desc(), WalletEntry.id.desc()).limit(50)
     if before: q = q.where(WalletEntry.at < before)
-    bal = balance(db, u.id); exp = -int(db.scalar(select(func.sum(WalletEntry.amount)).where(WalletEntry.user_id == u.id, WalletEntry.kind == "expire")) or 0)
-    return {"balance": bal, "available": bal, "expired": exp, "notCash": NOT_CASH, "history": [_ej(e) for e in db.scalars(q)], "eligible": eligible(db, u)}
+    bal = sum(apart.values()); exp = -int(db.scalar(select(func.sum(WalletEntry.amount)).where(WalletEntry.user_id == u.id, WalletEntry.kind == "expire")) or 0)
+    return {"balance": bal, "available": bal, "split": apart, "expired": exp, "notCash": NOT_CASH, "history": [_ej(e) for e in db.scalars(q)], "eligible": eligible(db, u)}
 
 
 class AdjustIn(BaseModel):
@@ -142,6 +174,7 @@ def adjust(uid: str, b: AdjustIn, a: M.User = Depends(FIN), db: Session = Depend
     _on(db, a)
     if uid == a.id: raise HTTPException(403, "Somebody else has to change your own credits")
     if not db.get(M.User, uid): raise HTTPException(404, "Account not found")
+    if b.kind == "credit" and b.category in BOUGHT: raise HTTPException(400, "Only a payment or a refund makes these credits")
     p = {"uid": uid, "kind": b.kind, "amount": b.amount if b.kind == "credit" else -b.amount, "reason": b.reason, "idem": f"adm:{b.idemKey}",
          "expiresAt": b.expiresAt, "category": b.category, "by": a.id}
     if b.amount > _single_max(db):      # vibeloop5 MED-2 / R136: above the limit a second finance person approves (makerchecker)

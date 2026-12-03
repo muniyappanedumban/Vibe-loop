@@ -18,6 +18,7 @@ from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
+from ..kvutil import insert_once
 from ..routes_addons import on, need, push, who, DAY
 from ..leaving import blocked_between
 from ..follow_only import personal_hidden, personal_sql
@@ -520,10 +521,10 @@ def detect(db: Session, uids: list[str]) -> int:
     counts = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_(uids)).group_by(M.Edge.target)).all())
     have = {(m.user_id, m.threshold) for m in db.scalars(select(B12Milestone).where(B12Milestone.user_id.in_(uids)))}
     n = 0
-    for uid, c in counts.items():
+    for uid, c in sorted(counts.items()):      # the same order for everybody: two scans at once never wait for each other in a circle
         for t in THRESHOLDS:
-            if c >= t and (uid, t) not in have and db.get(M.User, uid):
-                db.add(B12Milestone(user_id=uid, threshold=t)); n += 1
+            if c >= t and (uid, t) not in have and db.get(M.User, uid) and insert_once(db, B12Milestone, user_id=uid, threshold=t):
+                n += 1
                 push(uid, f"You hit {t:,} followers!", "Your milestone card is live — fans can congratulate you", "CreatorMilestones")
     if n: db.commit()
     return n

@@ -22,10 +22,13 @@ def _readers_blob() -> str:
     return "\n".join(out)
 
 
+OLD_APPS = {"demoMode": "SignIn in released apps up to android-prod-2026120202"}      # staff must still be able to switch these; off the list once no such app is in use
+
+
 def dead_features(keys, blob: str, parents: dict | None = None) -> list[str]:
     """parents: key -> the keys it needs ON (feature_registry dependsOn). A key that a READ key depends on is read too (transitively):
     asked() checks it before letting the child through (vibeloop2 MED: oneTap / worthit)."""
-    read = set()
+    read = set(OLD_APPS)
     for k in keys:
         if any(k.startswith(p) and code in blob for p, code in BUILT.items()): read.add(k); continue
         e = re.escape(k)

@@ -21,6 +21,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import enforce, enforce_daily, client_ip
+from .stepup import require_step_up
 
 router = APIRouter()
 RESEND_SEC = 30
@@ -218,7 +219,8 @@ def resend(b: ResendIn, req: Request, db: Session = Depends(get_db)):
 class PhoneStartIn(BaseModel): phone: str = Field(min_length=6, max_length=24)
 
 @router.post("/me/phone/start")
-def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db), _su=Depends(require_step_up("phone_change", always=True))):
+    """A number signs in by SMS. So a session alone (a phone left open) can't put one on the account: the person confirms it's them, whatever security.stepUp says."""
     p = normalize_phone(b.phone)
     if not p: raise HTTPException(400, "Enter a valid mobile number")
     if p == u.phone and u.phone_verified: raise HTTPException(400, "That's already your verified number")
@@ -233,7 +235,14 @@ class PhoneConfirmIn(BaseModel): code: str = Field(min_length=6, max_length=6)
 def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = check(db, u, purpose="change_phone", channel="sms", code=b.code, ip=client_ip(req))
     if not r.target or not free_phone_from_pending(db, r.target, u.id): raise HTTPException(409, "This number is already used by another account")
-    old = u.phone; u.phone, u.phone_verified = r.target, True
+    old = u.phone if u.phone_verified else None; u.phone, u.phone_verified = r.target, True
+    from .routes_security import event
+    event(db, u, "phone_changed" if old else "phone_added", mask_phone(r.target), client_ip(req))
+    if old and old != r.target:
+        from .routes_recovery import start_cooldown
+        for x in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.channel == "sms", M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): x.used_at = M.now_ms()   # a code on the old phone opens nothing
+        start_cooldown(db, u.id, "phone changed")
+        db.add(M.Notice(user_id=u.id, kind="system", title="Your phone number changed", body="You can now sign in with the new number. Payouts pause for 72 hours as a safety check. If this wasn't you, open Speak Up → Account recovery now."))
     audit(db, u.handle, "account.phone_changed" if old else "account.phone_added", mask_phone(r.target)); db.commit()
     return {"phone": mask_phone(u.phone), "phoneVerified": True}
 

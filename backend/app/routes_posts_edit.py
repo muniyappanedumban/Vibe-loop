@@ -70,9 +70,10 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         if is_teen(u): p.canvas = without_places(p.canvas)
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")
+        from .voice_effects import not_waiting; not_waiting(p)
         urls = [m.url for m in b.media]
         old = [m["url"] for m in (p.media or ([{"url": p.media_url}] if p.media_url else []))]
-        media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u), publish=p.publish_at is None) or []
+        media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u), publish=p.publish_at is None, had=old) or []
         media = with_alts(db, u, media, b.media, p.media)
         if old[:1] != urls[:1]: p.edit = {"recipe": p.edit["recipe"]} if (p.edit or {}).get("recipe") else None  # trim/speed belonged to the old first video; the lens stays
         p.media, p.media_url, p.media_kind, p.slides = media, media[0]["url"], media[0]["kind"], (len(media) if len(media) > 1 else None)

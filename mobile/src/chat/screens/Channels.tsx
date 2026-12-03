@@ -1,5 +1,6 @@
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { ListSkeleton, Fx, useMotion } from '../../lib/motion';
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
@@ -87,6 +88,7 @@ export function Channel({ navigation, route }: any) {
       setErr(null);
     } catch (e: any) { setErr(e?.message ?? 'Could not open the channel'); }
   }, [id]);
+  usePulled(() => { if (on && id) load(); });
   useEffect(() => { if (on && id) load(); }, [load, on, id]);
   if (!on) return <Off />;
   const act = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); await load(); } catch (e: any) { show(e?.message ?? 'Failed', true); } };

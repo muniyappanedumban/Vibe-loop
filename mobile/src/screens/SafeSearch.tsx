@@ -1,5 +1,6 @@
 // Safe search (EM-13-098): leave sensitive-labelled posts and people out of Glow search. Always on for teen accounts.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
@@ -9,6 +10,7 @@ import { call } from '../lib/api';
 export function SafeSearch() {
   const [s, setS] = useState<{ available: boolean; on: boolean; locked: boolean } | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { setErr(null); call<any>('GET', '/me/safe-search').then(setS).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   return (
     <View style={{ flex: 1 }}><Screen>

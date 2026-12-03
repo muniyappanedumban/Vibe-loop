@@ -19,7 +19,7 @@ const PANELS: [string, string][] = [['counts', 'Like and view counts'], ['sound'
 export function GlowDiscovery() {
   const { Card } = KIT;
   const [c, setC] = useState<Cfg | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [dur, setDur] = useState(''); const [hours, setHours] = useState(''); const [cats, setCats] = useState('');
+  const [dur, setDur] = useState(''); const [hours, setHours] = useState(''); const [cats, setCats] = useState(''); const [mood, setMood] = useState('');
   const take = (x: Cfg) => { setC(x); setDur(x.timebox.durations.join(', ')); setHours(x.digest.hours.join(', ')); setCats(x.digest.categories.join(', ')); };
   const load = useCallback(async () => { try { take(await api<Cfg>('/admin/glow/discovery')); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
@@ -67,15 +67,19 @@ export function GlowDiscovery() {
       {PANELS.map(([k, l]) => <label key={k} className="row small"><input type="checkbox" checked={c.focus.panels.includes(k)} onChange={e => setC({ ...c, focus: { panels: tick(c.focus.panels, k, e.target.checked) } })} /> {l}</label>)}
     </Card>
     <Card title={`Mood Discovery · ${c.mood.moods.length} moods`}>
-      <p className="muted small">Higher weight shows first. Off moods are hidden; posts keep their mood tag. Switch: features.moodDiscovery.</p>
-      <table className="tbl"><thead><tr><th>Mood</th><th>Emoji</th><th>Category</th><th>Weight</th><th>On</th></tr></thead><tbody>
+      <p className="muted small">People give a Drop one of these moods. Higher weight shows first. A mood that is off or removed can't be chosen; posts keep their mood tag. Finding posts by mood: features.moodDiscovery.</p>
+      <table className="tbl"><thead><tr><th>Mood</th><th>Emoji</th><th>Category</th><th>Weight</th><th>On</th><th></th></tr></thead><tbody>
         {c.mood.moods.map((m, i) => { const up = (x: Partial<Mood>) => setC({ ...c, mood: { ...c.mood, moods: c.mood.moods.map((y, j) => j === i ? { ...y, ...x } : y) } });
           return <tr key={i}><td><input aria-label={`Mood ${i + 1}`} value={m.label} maxLength={30} onChange={e => up({ label: e.target.value })} /></td>
             <td><input aria-label={`Mood ${i + 1} emoji`} value={m.emoji} maxLength={24} onChange={e => up({ emoji: e.target.value })} />{emojiTooLong(m.emoji) ? <span className="small" role="status"> one emoji only</span> : null}</td>
             <td><input aria-label={`Mood ${i + 1} category`} value={m.category} maxLength={20} onChange={e => up({ category: e.target.value })} /></td>
             <td><input aria-label={`Mood ${i + 1} weight`} type="number" min={0} max={100} value={m.weight} onChange={e => up({ weight: +e.target.value })} /></td>
-            <td><input type="checkbox" aria-label={`Mood ${i + 1} on`} checked={m.on} onChange={e => up({ on: e.target.checked })} /></td></tr>; })}
+            <td><input type="checkbox" aria-label={`Mood ${i + 1} on`} checked={m.on} onChange={e => up({ on: e.target.checked })} /></td>
+            <td><button className="btn sm ghost" disabled={c.mood.moods.length < 2} aria-label={`Remove mood ${m.label}`} onClick={() => setC({ ...c, mood: { ...c.mood, moods: c.mood.moods.filter((_, j) => j !== i) } })}>Remove</button></td></tr>; })}
       </tbody></table>
+      <span className="row"><label className="small">New mood <input value={mood} maxLength={30} onChange={e => setMood(e.target.value)} /></label>
+        <button className="btn sm ghost" disabled={!mood.trim() || c.mood.moods.length > 29 || c.mood.moods.some(m => m.key.toLowerCase() === mood.trim().toLowerCase())}
+          onClick={() => { setC({ ...c, mood: { ...c.mood, moods: [...c.mood.moods, { key: mood.trim(), label: mood.trim(), emoji: '', category: '', weight: 0, on: true }] } }); setMood(''); }}>Add mood</button></span>
       {num('Max posts per mood', c.mood.maxItems, 1, 200, n => setC({ ...c, mood: { ...c.mood, maxItems: n } }))}
     </Card>
     <Card title="Save"><button className="btn sm" disabled={busy || c.mood.moods.some(m => emojiTooLong(m.emoji))} onClick={save}>Save discovery limits</button>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>

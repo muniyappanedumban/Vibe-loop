@@ -12,6 +12,7 @@ import { C, R, S, T } from '../theme/tokens';
 import { Btn, Field, Tag } from './UI';
 import { Icon } from './Icon';
 import { call, online, useSession, ApiError } from '../lib/api';
+import { areaName } from '../lib/smallRules';
 
 export type PickedPlace = { place: string; lat: number | null; lng: number | null; approximate: boolean };
 type Hit = { name: string; address: string; lat: number | null; lng: number | null; placeId: string | null; source: 'google' | 'vibeloop' };
@@ -71,9 +72,10 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
       if (!p.granted) { setNote('Location permission is off. Search for a place instead — nothing else needs it.'); return; }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const c = { lat: coarse(pos.coords.latitude), lng: coarse(pos.coords.longitude) }; setArea(c);
-      let name = `Near ${c.lat}, ${c.lng}`;
-      if (online()) { try { name = (await call<{ name: string }>('GET', `/places/reverse?lat=${c.lat}&lng=${c.lng}`)).name; } catch (e: any) { if (e?.status === 403) setOff(true); } }
-      else { try { const g = (await Location.reverseGeocodeAsync({ latitude: c.lat, longitude: c.lng }))[0]; name = [g?.district || g?.name, g?.city || g?.subregion].filter(Boolean).join(', ') || name; } catch { /* keep coords name */ } }
+      let name = '';
+      if (online()) { try { name = areaName((await call<{ name: string }>('GET', `/places/reverse?lat=${c.lat}&lng=${c.lng}`)).name); } catch (e: any) { if (e?.status === 403) { setOff(true); return; } } }
+      if (!name) { try { const g = (await Location.reverseGeocodeAsync({ latitude: c.lat, longitude: c.lng }))[0]; name = areaName([g?.district || g?.name, g?.city || g?.subregion].filter(Boolean).join(', ')); } catch { /* no name: ask for it */ } }
+      if (!name) { setNote("We couldn't find your area's name. Type it above."); return; }   // never numbers: the server refuses them as a place
       setSel({ place: name, lat: c.lat, lng: c.lng, approximate: true });
     } catch { setNote("Couldn't get your location. Search for a place instead."); }
     finally { setBusy(false); }

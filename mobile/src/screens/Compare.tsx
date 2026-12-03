@@ -1,6 +1,7 @@
 // R143 price compare + partner reviews (shapes from vibeloop8). Partner prices only, as-of time shown, sponsored/earning links labelled.
 // Strict OFF: features.oneTap === true && priceCompare === true; reviews also need reviews === true and partnerReviews === true.
 import React, { useEffect, useRef, useState } from 'react';
+import { usePulled } from '../lib/usePulled';
 import { Linking, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Btn, Chip, Field, LoadState, Tag, useToast } from '../components/UI';
@@ -33,6 +34,7 @@ export function CompareProduct({ route, navigation }: any) {
   const on = useOn(); const reviewsOn = useConfig(x => (x.cfg.features as any).reviews === true && (x.cfg.features as any).partnerReviews === true);
   const id = String(route?.params?.id ?? ''); const [p, setP] = useState<Product | null>(null); const [err, setErr] = useState<string | null>(null); const [going, setGoing] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { if (!on) return; setErr(null); call<Product>('GET', `/compare/products/${encodeURIComponent(id)}`).then(r => setP({ ...r, offers: (r.offers ?? []).filter(isOffer) })).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, [id, on]);
   const out = async (partner: string) => { if (going) return; setGoing(partner);
     try { const r = await call<{ url: string }>('POST', `/compare/products/${encodeURIComponent(id)}/out`, { partner }); if (!/^https:\/\//.test(r?.url ?? '')) throw new Error('That shop link isn’t available right now.'); await Linking.openURL(r.url); }
@@ -54,6 +56,7 @@ export function CompareProduct({ route, navigation }: any) {
 function Reviews({ id, show }: { id: string; show: (m: string, k?: any) => void }) {
   const [d, setD] = useState<{ avg: number | null; count: number; items: Review[]; next?: string | null } | null>(null); const [rating, setRating] = useState(0); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [sure, setSure] = useState<string | null>(null);
   const load = (cursor?: string) => call<any>('GET', `/compare/products/${encodeURIComponent(id)}/reviews${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`).then(r => setD(x => (cursor && x ? { ...r, items: [...x.items, ...(r.items ?? [])] } : r))).catch(e => show(e.message, 'err'));
+  usePulled(() => load());
   useEffect(() => { load(); }, [id]);
   const post = async () => { const p = reviewProblem(rating, text); if (p) return show(p, 'err'); if (busy) return; setBusy(true);
     try { await call('POST', `/compare/products/${encodeURIComponent(id)}/reviews`, { rating, text: text.trim() }); setText(''); show('Review saved'); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

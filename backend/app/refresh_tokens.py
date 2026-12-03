@@ -7,7 +7,8 @@ Token: "<sessionId>.<generation>.<secret>". Each session has a random family key
 id); the secret for generation n is HMAC(familyKey, n). So the server can recognise ANY earlier generation for the session's
 whole life (reuse detection never runs out of history), and can re-issue the same pair without storing tokens.
 Grace window: two refreshes racing (e.g. two app tabs, a retry after a dropped response) present the same token; within
-GRACE_SEC of a rotation the just-replaced generation gets the SAME current pair back instead of tripping reuse detection.
+GRACE_SEC of a rotation the just-replaced generation gets the SAME current pair back instead of tripping reuse detection. The same later on, as long as
+nobody has used the new pair: a phone that lost its connection before the answer came is not a thief.
 Rate limit: its own, per session and (high) per IP. Sessions created before this change carry a single stored hash and move to
 the family-key scheme on their next refresh.
 Lifetime: REFRESH_DAYS sliding (each rotation extends it); signing out, "sign out everywhere", a password/email change
@@ -52,7 +53,10 @@ def issue(db: Session, u: M.User, sid: str | None, auth: int | None = None) -> s
     gen = int(old.get("gen", 0)) + 1
     val = {"uid": u.id, "tv": u.token_version or 0, "gen": gen, "fk": fk, "exp": now + REFRESH_DAYS * 86_400_000, "rotAt": now}
     if (t := old.get("auth") if r else auth): val["auth"] = t
-    if r: r.value = val
+    if r:
+        r.value = val
+        # A minute back, so the first request with the new pair is written down at once (security._auth writes once a minute): last_seen < rotAt = nobody has used it yet.
+        if ses := db.get(M.AuthSession, sid): ses.last_seen = now - 60_001
     else: db.add(M.KV(ns=NS, key=sid, value=val))
     return f"{sid}.{gen}.{_secret(_fk(val), gen)}"
 
@@ -123,7 +127,7 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
     usable = v.get("exp", 0) >= M.now_ms() and (u.token_version or 0) == v.get("tv") and not u.suspended
     if "fk" not in v:                                                   # legacy single-hash token → move to the family-key scheme
         if gen == v.get("gen") and hmac.compare_digest(_h(secret).encode(), str(v.get("hash") or "").encode()) and usable:
-            r.value = {k: x for k, x in v.items() if k not in ("hash", "old")}; new = issue(db, u, sid); s.last_seen = M.now_ms(); db.commit()
+            r.value = {k: x for k, x in v.items() if k not in ("hash", "old")}; new = issue(db, u, sid); db.commit()
             return {"token": make_access(u, sid, v.get("auth")), "refreshToken": new, "endCode": end_code(db, sid)}
         raise bad
     try: fk, cur = _fk(v), int(v.get("gen", 0))
@@ -131,10 +135,11 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
     if not (1 <= gen <= cur and hmac.compare_digest(_secret(fk, gen).encode(), secret.encode())): raise bad     # not a token we ever issued
     if gen == cur:
         if not usable: return refused()
-        new = issue(db, u, sid); s.last_seen = M.now_ms(); db.commit()
+        new = issue(db, u, sid); db.commit()
         return {"token": make_access(u, sid, v.get("auth")), "refreshToken": new, "endCode": end_code(db, sid)}
-    if gen == cur - 1 and M.now_ms() - int(v.get("rotAt", 0)) <= GRACE_SEC * 1000 and usable:
-        # two refreshes raced: the other one already rotated — hand back the same current pair
+    rot = int(v.get("rotAt", 0))
+    if gen == cur - 1 and usable and (M.now_ms() - rot <= GRACE_SEC * 1000 or (s.last_seen or 0) < rot):
+        # two refreshes raced, or the answer never arrived (nobody has used the new pair, however long ago that was): hand back the same current pair
         return {"token": make_access(u, sid, v.get("auth")), "refreshToken": f"{sid}.{cur}.{_secret(fk, cur)}", "endCode": end_code(db, sid)}
     # a genuine but already-used token (outside the grace window): it was copied. End the session for everyone holding it.
     from .session_end import end

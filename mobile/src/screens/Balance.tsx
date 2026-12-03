@@ -1,5 +1,6 @@
 // CAT10K M086 (vibeloop4): focus streak, this week vs last week, mindful pause switch. Reads /me/wellbeing/status.
 import React, { useEffect, useState } from 'react';
+import { usePulled } from '../lib/usePulled';
 import { Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Toggle, LoadState, useToast } from '../components/UI';
@@ -10,6 +11,7 @@ export function Balance({ navigation }: any) {
   const { toast, show } = useToast(); const [s, setS] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
   const pauseOn = useCatalogOn(itemId(86, 7, 2), 'glow');
   const load = () => { setErr(null); call<any>('GET', '/me/wellbeing/status').then(setS).catch(e => setErr(e.message)); };
+  usePulled(load);
   useEffect(load, []);
   if (err || !s) return <Screen><Header title="Balance" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const b = s.balance;

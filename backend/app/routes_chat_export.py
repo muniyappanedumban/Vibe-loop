@@ -15,6 +15,7 @@ from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
 from .routes_chat import get_conv, my_state
+from .private_chats import reading
 
 router = APIRouter(tags=["chat"])
 MAX_MSGS = 5000
@@ -45,7 +46,7 @@ def rows_for(db: Session, c: M.Conv, u: M.User) -> list[list[str]]:
 
 @router.get("/conv/{cid}/export.pdf")
 def export_pdf(cid: str, u: M.User = Depends(write_limit("chat_export")), db: Session = Depends(get_db)):
-    _on(db, u); c = get_conv(db, cid, u)    # members only (404 otherwise)
+    _on(db, u); c = get_conv(db, cid, u); reading(db, u, c)    # members only (404 otherwise)
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
     rows = rows_for(db, c, u)
     from .lead_billing import export_bytes

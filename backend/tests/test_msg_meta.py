@@ -56,15 +56,16 @@ def test_they_go_with_the_message(client, riya, on, way):
         with SessionLocal() as db: chat_privacy.sweep(db); assert db.get(M.ChatMsg, mid) is None
     else: assert meta(mid) is None
 
-def test_switched_off_again_they_are_deleted(client, riya, on, monkeypatch):
+def test_switched_off_they_are_hidden_and_kept(client, riya, on, monkeypatch):
+    """The released version keeps and shows them, and this one starts OFF: an upgrade must not delete what people have."""
     from app import chat_privacy
-    m = send(client, riya); edit(client, riya, m, "v2")
-    with SessionLocal() as db: x = db.get(M.ChatMsg, m["id"]); x.meta = {**x.meta, "fwd": 2}; db.commit()
-    with SessionLocal() as db: chat_privacy.sweep(db)
-    assert meta(m["id"])["hist"]      # ON: they stay
+    m = send(client, riya); edit(client, riya, m, "v2"); url = f"/messages/{m['id']}/edits"
+    seen = client.get(url, headers=riya).json()["versions"]; assert len(seen) == 1
     monkeypatch.setitem(BASE["features"], "editHistory", False); cache.clear()
     with SessionLocal() as db: chat_privacy.sweep(db)
-    assert meta(m["id"]) == {"fwd": 2}
+    assert client.get(url, headers=riya).status_code == 404 and meta(m["id"])["hist"]
+    monkeypatch.setitem(BASE["features"], "editHistory", True); cache.clear()
+    assert client.get(url, headers=riya).json()["versions"] == seen
 
 
 def test_forward_and_edit_history(client, riya, on):

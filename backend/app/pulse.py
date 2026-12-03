@@ -115,6 +115,7 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
     support = {"opened": len(tickets), "firstResponseMsP50": _pct([f - t_.at for f, t_ in zip(fr, tickets) if f], .5),
                "resolutionMsP50": _pct([r - t_.at for r, t_ in zip(res, tickets) if r], .5)}
     ps = dict(db.execute(select(M.PushSend.status, func.count()).where(M.PushSend.at >= since).group_by(M.PushSend.status)).all())
+    ps["sent"] = ps.get("sent", 0) + ps.get("delivered", 0)      # push.WENT_OUT
     push = {**ps, "successRate": round(ps.get("sent", 0) / (ps.get("sent", 0) + ps.get("failed", 0)), 4) if ps.get("sent", 0) + ps.get("failed", 0) else None}
     subs = db.execute(select(M.Order.paid_at, M.Order.amount).where(M.Order.kind == "subscription", M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.paid_at >= since)).all()
     rev: dict = {}

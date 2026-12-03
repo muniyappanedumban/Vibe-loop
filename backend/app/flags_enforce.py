@@ -7,7 +7,7 @@ admin is off for every client version, not just hidden in the app. Admin/staff r
 
 Kept as one table so route owners don't each re-implement the check; adding a module = one line here.
 """
-import re
+import os, re
 from starlette.responses import JSONResponse
 from .route_path import route_path
 
@@ -115,10 +115,10 @@ class FeatureGateMiddleware:
             for flag in flags:
                 on, mode = await run_in_threadpool(_state, flag, auth, client)
                 if not on:
-                    await JSONResponse({"detail": "This feature is switched off", "feature": flag}, status_code=403)(scope, receive, send)
+                    await JSONResponse({"detail": "This feature is switched off", "feature": flag}, status_code=403, headers={"X-Error-Code": "feature_off"} if os.environ.get("ERROR_CODES") == "1" else None)(scope, receive, send)
                     return
                 if mode == "maintenance":
-                    await JSONResponse({"detail": "This feature is down for maintenance", "feature": flag}, status_code=503, headers={"Retry-After": "300"})(scope, receive, send)
+                    await JSONResponse({"detail": "This feature is paused for a short while", "feature": flag}, status_code=503)(scope, receive, send)
                     return
                 if mode == "read_only" and scope["method"] not in ("GET", "HEAD", "OPTIONS"):
                     await JSONResponse({"detail": "This feature is read-only right now", "feature": flag}, status_code=423)(scope, receive, send)

@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { ListSkeleton } from '../../lib/motion';
 // Group invitations from lead forms (owner spec §11): you joined nothing yet — accept or decline each one. Server: /me/group-invites.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -12,6 +13,7 @@ export function GroupInvites() {
   const [items, setItems] = useState<Inv[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null);
   const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<Inv[]>('GET', '/me/group-invites').then(setItems).catch(e => setErr(e?.message ?? "Couldn't load invitations")); }, []);
+  usePulled(() => load());
   useEffect(load, [load]);
   const answer = async (i: Inv, action: 'accept' | 'decline') => {
     setBusy(i.formId);

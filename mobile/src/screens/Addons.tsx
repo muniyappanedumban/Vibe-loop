@@ -1,6 +1,7 @@
 import { ModuleLinks } from './LoopPosts';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
@@ -17,18 +18,21 @@ import { call, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 import { ADDON_ENTRIES } from './extras/index';
+import { extraShown } from '../lib/sectionSwitches';
 
 type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Addons.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-const addon = (path?: string) => { if (!path) return true; /* Balance has no switch of its own */ const a = (useConfig.getState().cfg as any).addons; const [m, k] = path.split('.'); return a?.[m]?.[k] !== false; };
+const addon = (path: string) => { const a = (useConfig.getState().cfg as any).addons; const [m, k] = path.split('.'); return a?.[m]?.[k] !== false; };
+const extra = (e: { route: string; flag?: string }) => { const c = useConfig.getState().cfg as any; return extraShown(e, c.addons, c.features); };
 const money = (minor: number, cur: string) => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toFixed(2)}`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -39,7 +43,7 @@ export function GlowExtras({ navigation }: any) {
     { k: 'glow.capsules', route: 'Capsules', icon: 'lock', title: 'Time Capsules', sub: 'Seal a note today, open it on a date you choose' },
     { k: 'glow.kudos', route: 'Kudos', icon: 'heart', title: 'Kudos', sub: 'Thank people with a badge · weekly Kudos Board' },
     ...ADDON_ENTRIES.filter(e => e.module === 'glow').map(e => ({ k: e.flag, route: e.route, icon: e.icon, title: e.title, sub: e.sub })),
-  ].filter(i => addon(i.k));
+  ].filter(i => extra({ route: i.route, flag: i.k }));
   return <Screen><Header title={$t("app.screens.Addons.glow_extras", "Glow Extras")} sub={`${items.length} extras · little rituals that make Glow yours`} />
     <ModuleLinks side="glow" navigation={navigation} />
     <Card>{items.map(i => <Row key={i.route} icon={i.icon as any} title={i.title} sub={i.sub} onPress={() => navigation.navigate(i.route)} />)}
@@ -53,7 +57,7 @@ export function HushExtras({ navigation }: any) {
       {sa ? <Row icon="clock" title={$t("app.screens.Addons.safe_arrival", "Safe Arrival")} sub={$t("app.screens.Addons.check_in_when_you_get_there_or_your_peop", "Check in when you get there — or your people get a nudge")} onPress={() => navigation.navigate('SafeArrival')} /> : null}
       {addon('hush.pacts') ? <Row icon="check" title={$t("app.screens.Addons.pacts", "Pacts")} sub={$t("app.screens.Addons.shared_checklists_open_any_chat_pacts", "Shared checklists — open any chat › ⋯ › Pacts")} /> : null}
       {addon('hush.tab') ? <Row icon="cash" title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.split_costs_in_a_chat_open_any_chat_hush", "Split costs in a chat — open any chat › ⋯ › Hush Tab")} /> : null}
-      {ADDON_ENTRIES.filter(e => e.module === 'hush' && addon(e.flag)).map(e => <Row key={e.route} icon={e.icon as any} title={e.title} sub={e.needsConv ? `${e.sub} — open a chat › ⋯ › Extras` : e.sub} onPress={e.needsConv ? undefined : () => navigation.navigate(e.route)} />)}
+      {ADDON_ENTRIES.filter(e => e.module === 'hush' && extra(e)).map(e => <Row key={e.route} icon={e.icon as any} title={e.title} sub={e.needsConv ? `${e.sub} — open a chat › ⋯ › Extras` : e.sub} onPress={e.needsConv ? undefined : () => navigation.navigate(e.route)} />)}
     </Card></Screen>;
 }
 
@@ -121,7 +125,7 @@ export function Kudos() {
     <Header title={$t("app.screens.Addons.kudos", "Kudos")} sub={d ? `${d.left} left to give today` : 'Thank someone'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Field label={$t("app.screens.Addons.to_id", "To (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@aanya.eats" />
+        <Field label={$t("app.screens.Addons.to_id", "To (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@name" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{Object.entries(d.kinds).map(([k, l]) => <Chip key={k} label={l} active={kind === k} onPress={() => setKind(k)} />)}</View>
         <Field label={$t("app.screens.Addons.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.Addons.your_tips_saved_my_trip", "Your tips saved my trip")} />
         <Btn title={busy ? 'Sending…' : 'Send kudos'} icon="heart" disabled={busy || to.trim().length < 2 || d.left < 1} onPress={give} />

@@ -1,4 +1,5 @@
 import { t as $t, useConfig } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -29,6 +30,7 @@ export function MyPlans({ route }: any) {
     call<{ items: any[] }>('GET', PATH[tab]).then(r => { if (mine === turn.current && same(who)) setItems(r.items ?? []); }).catch(e => { if (mine === turn.current && same(who)) setErr(e.message); });
   }, [tab, on, me]);
   const again = useRef(load); again.current = load;   // after a save: the list that is open now, not the one it was saved from
+  usePulled(load);
   useEffect(() => { setItems(null); setEdit(null); setSure(null); load(); }, [load]);
   /** Resolves true when it was saved, so a form empties only then. */
   const run = async (method: string, path: string, body?: any) => {

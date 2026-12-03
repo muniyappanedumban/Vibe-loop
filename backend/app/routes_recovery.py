@@ -20,13 +20,14 @@ State: challenges in the server-only KV table (ns "email_change"); cool-down in 
 import hmac, hashlib, secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, current_sid, audit, make_access
 from .ratelimit import enforce, client_ip
 from .perms import STAFF_ROLES, perm
+from .stepup import require_step_up
 from .v2common import mask_email
 
 router = APIRouter()
@@ -97,7 +98,8 @@ def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db
     enforce("otp_request", u.id, client_ip(req))
     new = b.newEmail.strip().lower(); now = M.now_ms()
     if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
-    if (db.scalar(select(func.count()).select_from(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, new))) or 0) >= 5: raise HTTPException(409, "That email already has the maximum of 5 accounts")
+    from .signup_proof import room
+    room(db, new)      # counted as at sign-up, and again when the codes come back: others may have moved there meanwhile
     from .kvutil import kv_lock
     row = kv_lock(db, "email_change", u.id); st = dict(row.value or {})   # locked: parallel starts can't dodge the daily cap or collide
     starts = [t for t in st.get("starts", []) if t > now - DAY]
@@ -139,7 +141,8 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
         _event(db, u, "email_change_failed", f"try {st['tries']}", req); db.commit()
         from .routes_security import ONCE
         raise HTTPException(400, "Wrong code" + (f" or authenticator code. {ONCE}" if u.totp_secret else ""))
-    from .signup_proof import of_age
+    from .signup_proof import of_age, room
+    if to != (u.email or "").lower(): room(db, to)   # one at a time (hold, above); refused, nothing is used up
     of_age(db, u)   # this finishes an unfinished one; refused, the codes and the authenticator code stay unused
     old = u.email; u.email = st["newEmail"]; u.verified = True; u.email_verified = True
     from .signup_proof import joins
@@ -186,7 +189,7 @@ class RecoverIn(BaseModel):
     note: str = Field(min_length=10, max_length=500)  # how identity was verified
 
 @router.post("/admin/users/{uid}/recover")
-def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
+def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change"))):
     from . import signup_proof as SP
     SP.hold(db, b.newEmail, uid)   # this account and those of the new address, together and by id: two recoveries to one address wait for each other
     u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True); t = db.get(M.Ticket, b.ticketId, with_for_update=True, populate_existing=True)   # the person first

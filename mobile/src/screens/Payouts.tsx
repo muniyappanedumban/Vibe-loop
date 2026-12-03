@@ -78,7 +78,7 @@ export function ReleaseGate({ navigation, route }: any) {
           </>) : (
             <SignButton title={passes ? (allChecked ? 'Hold to sign & release' : 'Complete the checklist') : 'Score too low to release'} disabled={!passes || !allChecked} onSigned={sign} />
           )}
-          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{$t("app.screens.Payouts.signing_mints_a_one_time_approval_token_", "Signing mints a one-time approval token bound to you, this Loop and a public release. It expires in 5 minutes.")}</Text>
+          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{$t("app.screens.Payouts.your_approval_is_for_this_loop_only_and", "Your approval is for this Loop only and runs out in 5 minutes.")}</Text>
         </View>
         <Section title={$t("app.screens.Payouts.publish_history", "Publish history")}>
           {st.published.map(p => { const L = st.loops.find(x => x.id === p.loopId); return <Row key={p.tokenId} icon="send" title={`${L?.title ?? p.loopId} · ${releasedAs(p.visibility)}`} sub={`Approved by ${p.approver} · ${ago(p.at)}`} />; })}
@@ -161,8 +161,7 @@ export function Payout({ navigation }: any) {
             const who = useSession.getState().activeId; const may = await mayCashOut(thisPhone, st.settings.biometric !== false); if (!may.ok) return show(may.say!, 'err');
             if (useSession.getState().activeId !== who) return show('The account was changed. Nothing was sent.', 'err');
             if (online()) { try { await payoutOnline(n); show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } catch (e: any) { show(e.message, 'err'); } return; }
-            const tok = st.issueToken('payout', `payout:${n}`); const r = st.requestPayout(n, tok.id);
-            if (r.ok) { show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } else show(r.reason!, 'err');
+            show('You’re signed out. Sign in to cash out.', 'err');
           }} />
         </View>
         <NotReady feature="Bank transfer" why="The payment rail isn't connected, so approved payouts won't move money yet." featureKey="payouts" />

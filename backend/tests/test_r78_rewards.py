@@ -74,18 +74,25 @@ def test_details_private_audited_and_deletable(client, admin, riya):
     turn_on(client, admin, ["winnerDetails"])
     body = {"consent": True, "name": "Riya", "location": "Dharmapuri", "skills": ["carrom"], "profession": "student", "address": "12 Main Rd", "phone": "+91 98765 43210", "email": "r@x.in"}
     assert client.put("/me/r78/details", json={**body, "consent": False}, headers=riya).status_code == 422
+    assert client.put("/me/r78/details", json=body, headers=riya).status_code == 403 and client.get("/me/r78/details", headers=riya).json() == {"saved": False, "can": False}   # not a winner
+    winner(client, admin)
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); was = {**(u.profile or {}), "birthDate": "1995-01-01"}; u.profile = {**was, "teen": True}; db.commit()      # a known adult, apart from the teen mark
+    assert client.put("/me/r78/details", json=body, headers=riya).status_code == 403                             # a winner under 18
+    with SessionLocal() as db: db.get(M.User, "usr_riya").profile = was; db.commit()
     assert client.put("/me/r78/details", json=body, headers=riya).status_code == 200
     with SessionLocal() as db:
         raw = db.get(M.KV, ("r78prof", "usr_riya")).value
         assert "98765" not in str(raw) and "Main Rd" not in str(raw) and raw["consentVersion"] == "r78-1"   # stored encrypted
     assert client.get("/me/r78/details", headers=riya).json()["phone"] == "+91 98765 43210"
     other = login(client, "u5@demo.vibeloop.app")
-    assert client.get("/admin/r78/details/usr_riya?reason=delivery", headers=other).status_code == 403
-    assert client.get("/admin/r78/details/usr_riya?reason=ok", headers=admin).status_code == 400
-    assert client.get("/admin/r78/details/usr_riya?reason=gift delivery", headers=admin).json()["address"] == "12 Main Rd"
+    assert client.post("/admin/r78/details/usr_riya", json={"reason": "delivery"}, headers=other).status_code == 403
+    assert client.post("/admin/r78/details/usr_riya", json={"reason": "ok"}, headers=admin).status_code == 400
+    assert client.post("/admin/r78/details/usr_riya", json={"reason": "gift delivery"}, headers=admin).json()["address"] == "12 Main Rd"
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "r78.details.view").count() == 1
+    with SessionLocal() as db: [db.delete(r) for r in db.query(M.KV).filter(M.KV.ns == "r78winner", M.KV.key.startswith("usr_riya:"))]; db.commit()
+    mine = client.get("/me/r78/details", headers=riya).json(); assert mine["can"] is False and mine["phone"]      # no longer a winner: still readable and deletable
     assert client.delete("/me/r78/details", headers=riya).json() == {"deleted": True}
-    assert client.get("/me/r78/details", headers=riya).json() == {"saved": False}
+    assert client.get("/me/r78/details", headers=riya).json() == {"saved": False, "can": False}
 
 
 def test_erase_lists_the_r78_spaces():

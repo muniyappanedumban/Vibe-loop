@@ -1,5 +1,6 @@
 // OneTap: what is connected, and the person's own orders and rides. While nothing is connected there is nothing to order here, and it says so.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { dateTime } from '../lib/locale';
 import React, { useCallback, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -29,6 +30,7 @@ export function OneTap() {
       if (t === turn.current) { setApps(s.apps); setD(m); }
     } catch (e: any) { if (t === turn.current) { setErr(e?.message ?? 'This could not be loaded'); setRefused(e?.status === 403); } }
   }, []);
+  usePulled(load);
   useFocusEffect(useCallback(() => { load(); return () => { turn.current++; }; }, [load]));
   const run = async (id: string, f: () => Promise<void>) => {
     if (working.current) return; working.current = true; setBusy(id); setSaid(null);

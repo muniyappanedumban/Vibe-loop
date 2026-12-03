@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .perms import perm
 from .security import current_user, audit
 
 router = APIRouter()
@@ -63,8 +64,11 @@ class UpdateIn(BaseModel):
 @router.post("/org/updates")
 def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
+    from .job_board import _clean
     from .routes_org import my_org, _need
-    adv, org, role = my_org(db, u); _need(role)
+    from .routes_trust import assert_not_restricted
+    assert_not_restricted(u); _clean(b.text)
+    adv, org, role = my_org(db, u, write=True); _need(role)      # two at once, one after the other: the limit a day holds
     if org["verification"].get("status") != "verified": raise HTTPException(403, "Verify your organisation to post local updates")
     now = M.now_ms()
     if b.kind in ("offer", "event"):
@@ -129,3 +133,11 @@ def local_updates(state: str | None = None, limit: int = Query(30, ge=1, le=100)
         if cache[oid]: out.append(_json(db, v, cache[oid]))
     out.sort(key=lambda x: -x["at"])
     return {"needsRegion": False, "state": st, "items": out[:limit]}
+
+@router.post("/admin/business-updates/{bid}/remove")
+def staff_remove(bid: str, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+    """Reported as biz_update:<id>."""
+    r = db.get(M.KV, (NS, bid))
+    if not r: raise HTTPException(404, "No such update")
+    db.add(M.Notice(user_id=r.value["by"], kind="system", title="A business update was removed", body="It broke our rules: " + r.value["text"][:120]))
+    db.delete(r); audit(db, a.handle, "business_update.remove", bid); db.commit(); return {"ok": True}

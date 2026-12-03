@@ -11,14 +11,14 @@ import threading
 from collections import Counter
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
 from .security import current_user, audit
 
 router = APIRouter(tags=["loops"])
-MIN = 60_000; YEAR = 365 * 86_400_000
+MIN = 60_000; YEAR = 365 * 86_400_000; WORDS_FROM = 2000      # the newest reactions with words
 STOP = {"the", "a", "an", "and", "or", "it", "is", "this", "to", "of", "in", "i", "you", "but", "so", "for", "on", "with", "was", "too", "very", "more", "my"}
 
 
@@ -47,11 +47,11 @@ def _put(db, ns, key, v):
 @router.get("/loops/{lid}/release-notes")
 def release_notes(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     lp = _own_loop(db, u, lid)
-    rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == lid)).all()
-    if not rs: return {"notes": [], "text": "No reactions yet — nothing to summarise.", "reactions": 0}
-    by_v: dict = {}
-    for r in rs: by_v.setdefault(r.version, Counter())[r.kind] += 1
-    words = Counter(w for r in rs for w in "".join(ch.lower() if ch.isalnum() else " " for ch in (r.text or "")).split() if len(w) > 2 and w not in STOP)
+    by_v: dict = {}      # counted by the database: a popular Loop has more reactions than fit in memory
+    for v, k, n in db.execute(select(M.Reaction.version, M.Reaction.kind, func.count()).where(M.Reaction.loop_id == lid).group_by(M.Reaction.version, M.Reaction.kind)): by_v.setdefault(v, Counter())[k] = n
+    if not by_v: return {"notes": [], "text": "No reactions yet — nothing to summarise.", "reactions": 0}
+    texts = db.scalars(select(M.Reaction.text).where(M.Reaction.loop_id == lid, M.Reaction.text != "").order_by(M.Reaction.at.desc()).limit(WORDS_FROM))
+    words = Counter(w for t in texts for w in "".join(ch.lower() if ch.isalnum() else " " for ch in (t or "")).split() if len(w) > 2 and w not in STOP)
     notes = []
     for v, c in sorted(by_v.items()):
         n = sum(c.values())
@@ -61,7 +61,7 @@ def release_notes(lid: str, u: M.User = Depends(current_user), db: Session = Dep
         notes.append(f"Version {best} had the highest share rate.")
     if words: notes.append("Most mentioned: " + ", ".join(w for w, _ in words.most_common(5)) + ".")
     if lp.notes: notes.append(f"Your note: {lp.notes[0][:140]}")
-    return {"notes": notes, "text": " ".join(notes), "reactions": len(rs), "source": "counts and words from this Loop's reactions only"}
+    return {"notes": notes, "text": " ".join(notes), "reactions": sum(sum(c.values()) for c in by_v.values()), "source": "counts and words from this Loop's reactions only"}
 
 
 class LinkIn(BaseModel):

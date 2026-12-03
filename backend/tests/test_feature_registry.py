@@ -190,7 +190,7 @@ def test_read_only_and_maintenance_enforced_on_routes(client, admin, riya):
     assert client.get("/me/wellbeing", headers=riya).status_code == 200
     assert client.get("/app-config", headers=riya).json()["featureModes"] == {"wellbeing": "read_only"}
     client.put("/admin/features/modes/wellbeing", headers=admin, json={"mode": "maintenance", **WHY})
-    r = client.get("/me/wellbeing", headers=riya); assert r.status_code == 503 and r.headers["Retry-After"] == "300"
+    r = client.get("/me/wellbeing", headers=riya); assert r.status_code == 503 and "retry-after" not in r.headers and "maint" not in r.text.lower()      # the app would close completely
     client.put("/admin/features/modes/wellbeing", headers=admin, json={"mode": "on", **WHY})
     assert client.get("/me/wellbeing", headers=riya).status_code == 200 and client.get("/app-config").json()["featureModes"] == {}
 

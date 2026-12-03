@@ -17,3 +17,9 @@ def test_write_refuses_and_read_hides(client, riya):
     assert client.patch(f"/posts/{p['id']}", headers=riya, json={"place": "13.08, 80.27"}).status_code == 400
     with SessionLocal() as db: db.get(M.Post, p["id"]).place = "Near 13.08, 80.27"; db.commit()          # an older row
     assert client.get(f"/posts/{p['id']}", headers=riya).json()["place"] is None
+
+
+def test_a_position_without_a_name_is_posted_without_a_place_line(client, riya):
+    """The released app sends back the name /places/reverse gave it, also when that is empty."""
+    r = client.post("/posts", headers=riya, json={"kind": "thought", "text": "z", "place": "", "lat": 12.97, "lng": 77.59})
+    assert r.status_code == 200 and client.get(f"/posts/{r.json()['id']}", headers=riya).json()["place"] is None

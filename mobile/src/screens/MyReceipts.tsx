@@ -1,6 +1,7 @@
 // R67: the person's own receipts (vibeloop5 73533dbe + e64467c9). Never called a "tax invoice" until the GST serial exists:
 // the server's own words ("Receipt" / "Receipt with tax details") are shown. Credit notes show their RFND- reference.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Screen, Header, Card, Row, Btn } from '../components/UI';
@@ -20,6 +21,7 @@ export function MyReceipts({ navigation }: any) {
   const [rows, setRows] = useState<Receipt[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = (before?: string) => { if (!online()) { setErr('Sign in and connect to see your receipts.'); return; } setBusy(true);
     call<{ items: Receipt[]; next: string | null }>('GET', `/me/invoices${before ? `?before=${encodeURIComponent(before)}` : ''}`).then(r => { setRows(x => [...(before ? x ?? [] : []), ...(r.items ?? [])]); setNext(r.next ?? null); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   return <Screen><Header title={$t("app.screens.MyReceipts.my_receipts", "My receipts")} sub={$t("app.screens.MyReceipts.every_payment_that_went_through_newest_f", "Every payment that went through, newest first")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : rows === null ? <ActivityIndicator color={C.violet} style={{ marginTop: S.lg }} />

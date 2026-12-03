@@ -593,7 +593,7 @@ admin_page,users,page,,Members,,RBAC (perms.py),Members,writes audited
 admin_page,moderation,page,,Mod Queue,,RBAC (perms.py),Mod Queue,writes audited
 admin_page,payouts,page,,Cashouts,,RBAC (perms.py),Cashouts,writes audited
 admin_page,health,page,,Vitals,,RBAC (perms.py),Vitals,writes audited
-admin_page,costs,page,,Burn Rate,,RBAC (perms.py),Burn Rate,writes audited
+admin_page,costs,page,,What VibeLoop costs,,RBAC (perms.py),What VibeLoop costs,writes audited
 admin_page,flags,page,,Switchboard,,RBAC (perms.py),Switchboard,writes audited
 admin_page,audit,page,,Paper Trail,,RBAC (perms.py),Paper Trail,writes audited
 admin_page,privacy,page,,Privacy Desk,,RBAC (perms.py),Privacy Desk,writes audited

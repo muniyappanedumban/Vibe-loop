@@ -11,6 +11,7 @@ from .providers.common import TIMEOUT, err_text
 
 router = APIRouter()
 from .perms import perm
+from .settings_guard import plug_key
 STAFF = perm("config")
 # name → (plain fields, secret fields, required for "configured")
 SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId", "keySecret"]),
@@ -71,7 +72,7 @@ def put_integrations(body: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
     changed = []
     for name, vals in body.items():
         if name not in SPEC or not isinstance(vals, dict): raise HTTPException(400, f"Unknown integration: {name}")
-        plain, secret, _ = SPEC[name]; raw = _raw(db, name)
+        plain, secret, _ = SPEC[name]; raw = _raw(db, name); old = dict(raw)
         for k, v in vals.items():
             if k in plain:
                 if k == "mode" and v not in ("test", "live"): raise HTTPException(400, "mode must be test or live")
@@ -88,6 +89,7 @@ def put_integrations(body: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
                 if not v.strip() or v.startswith("••••"): continue
                 raw[k] = C.encrypt(v.strip()); changed.append(f"{name}.{k}:set")
             elif k not in ("configured", "updatedAt"): raise HTTPException(400, f"Unknown field: {name}.{k}")
+        if raw != old: plug_key(db, a, name)      # a page that sends everything back changes nothing
         raw["updatedAt"] = M.now_ms()
         db.merge(M.KV(ns="integrations", key=name, value=raw)); changed.append(name)
     audit(db, a.handle, "integrations.put", ",".join(changed))  # names only, never values

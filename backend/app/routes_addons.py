@@ -227,6 +227,7 @@ def conv_for(db: Session, cid: str, u: M.User, takes_away: bool = False) -> M.Co
     from .routes_chat import get_conv
     from .v2common import ASKED, METHOD, blocked_between
     c = get_conv(db, cid, u)
+    from .private_chats import reading; reading(db, u, c)
     # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Reading, deleting and settling: still possible.
     if not takes_away and not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id):
         raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")

@@ -3,6 +3,7 @@
 // R90 Black + R110 designs: Glow (social) and Hush (chat) each have a mode; the admin decides the allowed modes, whether they
 // may differ (split), the defaults and the dark-hours window (/app-config → appearance). Missing config = today's behaviour.
 import { Appearance, Platform, DevSettings } from 'react-native';
+import { cleanFont, fontStyle, type FontId } from './fonts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, T } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair } from './appearanceRules';
@@ -159,6 +160,16 @@ export function applyA11y(a: A11y = a11y) {
     for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft;
   }
 }
+
+// ---- The person's own font: theme/fonts.ts. `off`: the admin's switch was off when the settings last came, so the choice waits.
+const FONT_KEY = 'vl.font'; let font: FontId = 'standard', fontOff = true;
+const wearFont = () => { (globalThis as any).__ff = fontStyle(font, Platform.OS, !fontOff); };
+export const fontPref = () => font;
+export async function loadFont() { try { const v = JSON.parse((await AsyncStorage.getItem(FONT_KEY)) || 'null'); font = cleanFont(v?.font, Platform.OS); fontOff = v?.off !== false; } catch { /* standard */ } wearFont(); }
+const keepFont = () => AsyncStorage.setItem(FONT_KEY, JSON.stringify({ font, off: fontOff })).catch(() => {});
+/** The admin's switch: takes effect on the next thing drawn, without a restart. */
+export function allowFont(on: boolean) { if (fontOff === !on) return; fontOff = !on; wearFont(); keepFont(); }
+export async function setFont(next: FontId) { if (next === font) return; font = next; fontOff = false; wearFont(); await keepFont(); await restartToApply(); }
 
 export async function setA11y(next: A11y, restart = true) {
   if (next.text === a11y.text && next.contrast === a11y.contrast) return; a11y = next;

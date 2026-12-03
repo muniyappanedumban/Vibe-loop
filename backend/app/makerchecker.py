@@ -91,7 +91,8 @@ def req_json(r: ApprovalRequest) -> dict:
 
 
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
-LOOK = {"earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
+LOOK = {"connect.emergency": "Connect: is the emergency stop off?", "feature.hold_release": "Feature switches: is the hold gone?",
+        "store_access": "Store: can the buyer still open the item? Then nothing was taken back.", "earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
         "payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
         "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
         "refund.fail_unclear": "Refund Desk: is this refund failed? If not, what does the gateway list for it?", "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
@@ -99,10 +100,11 @@ LOOK = {"earn.tierLimits": "Creator earning: are the membership price limits the
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
         "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "kill.off": "Kill switches: is it off?", "reach.resume": "Vibe Reach: is it running again?", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings.",
         "ads.policy": "Ads Pricing: is 'Ads Manager uses the price book' ON?", "kill.switch": "Kill switches: is the fee switch running again?", "adreview.settings": "Ads Desk: is the limit for two approvals the one asked for?",
-        "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?",
+        "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?", "ads.refund": "Ads page: is the refund in the campaign's wallet history? Its key makes a second one impossible.", "coupons.add": "Coupon codes: is the code there?",
         "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
         "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
+        "adreview.settings": "Ads Desk: is the two-approval limit the one asked for?",
         "trust.retention": "Trust rules: are the keep times the ones asked for?",
         "credits.adjust": "Service credits: is the adjustment in the person's credit history? Its key makes a second one impossible."}
 STUCK_MS = 5 * 60_000
@@ -198,7 +200,7 @@ class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 def approver_perm(r: "ApprovalRequest") -> str:
     """Who may decide a request: finance for money; resuming publishing or AI generation is an ops/safety call (vibeloop2)."""
     if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
-    return "finance.write"
+    return "ops.write" if r.target == "feature.hold_release" else "finance.write"
 
 def _may_decide(db: Session, rid: str, a: M.User, request: Request):
     from .perms import user_perms, money_step_up
@@ -211,6 +213,8 @@ def _may_decide(db: Session, rid: str, a: M.User, request: Request):
 @router.post("/admin/approvals/requests/{rid}/approve")
 def approve(rid: str, request: Request, b: DecideIn | None = None, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
     _may_decide(db, rid, a, request)
+    from .settings_guard import need
+    if approver_perm(db.get(ApprovalRequest, rid)) == "finance.write": need(db, a, "finance.approve", "Approving")      # a role can have it taken away
     return req_json(decide(db, rid, a, True, (b.note if b else "")))
 
 @router.post("/admin/approvals/requests/{rid}/reject")

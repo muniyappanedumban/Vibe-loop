@@ -163,7 +163,8 @@ def swap_share(cid: str, b: SwapIn, u: M.User = Depends(current_user), db: Sessi
     if b.recipeId:
         from .routes_addons_b4 import B4Recipe
         src = db.get(B4Recipe, b.recipeId)
-        if not src or blocked_between(db, u.id, src.user_id): raise HTTPException(404, "Recipe not found")
+        from ..follow_only import personal_hidden
+        if not src or personal_hidden(db, u.id, src.user_id): raise HTTPException(404, "Recipe not found")
         card = B16RecipeCard(conv_id=c.id, user_id=u.id, source_id=src.id, title=src.title, minutes=src.minutes, servings=src.servings,
                              ingredients=list(src.ingredients or []), steps=list(src.steps or []), note=b.note.strip())
     else:
@@ -190,10 +191,11 @@ def swap_saved(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     need(db, u, F_RS, "Recipe Swap Chat")
     rows = db.scalars(select(B16RecipeCard).join(B16RecipeKeep, B16RecipeKeep.card_id == B16RecipeCard.id)
                       .where(B16RecipeKeep.user_id == u.id).order_by(B16RecipeKeep.at.desc()).limit(100)).all()
+    from ..private_chats import shut
     out = []
     for r in rows:
         c = db.get(M.Conv, r.conv_id)
-        if c and u.id in c.members: out.append(card_json(db, r, u))
+        if c and u.id in c.members and not shut(db, u, c): out.append(card_json(db, r, u))
     return out
 
 @router.delete("/addons/b16/recipes/{rid}")

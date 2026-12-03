@@ -56,6 +56,36 @@ def test_only_a_known_adult_accepts(client, admin, riya, birth):
     assert len(client.get("/org/invites", headers=u1).json()["items"]) == 1      # still there, to decline
     assert client.post(f"/org/invites/{oid}/decline", headers=u1).json()["status"] == "declined"
 
+def test_who_owns_a_business_cannot_join_another(client, admin, riya):
+    """They would only ever see their own workspace, and could never leave this one."""
+    from app import models_ads as A
+    oid, u1 = _ws(client, admin, riya)
+    with SessionLocal() as db: db.add(A.Advertiser(owner_id="u1", business_name="Own", email="o@o.test", category="food", phone="9876500002")); db.commit()
+    r = client.post(f"/org/invites/{oid}/accept", headers=u1); assert r.status_code == 409 and "own business" in r.text
+    with SessionLocal() as db: assert "u1" not in O._org(db, oid)["members"]
+    assert client.post(f"/org/invites/{oid}/decline", headers=u1).json()["status"] == "declined"      # still there, to decline
+
+OWN = {"businessName": "Own", "email": "o@o.test", "category": "food"}
+
+def test_a_member_leaves_before_opening_their_own_business(client, admin, riya):
+    oid, u1 = _ws(client, admin, riya); new = lambda: client.post("/business/account", headers=u1, json=OWN)  # noqa: E731
+    assert client.post(f"/org/invites/{oid}/accept", headers=u1).status_code == 200
+    r = new(); assert r.status_code == 409 and "Leave" in r.text
+    assert client.delete("/org/members/u1", headers=u1).status_code == 200 and new().status_code == 200
+
+def test_a_stale_seat_does_not_stop_a_new_business(client, admin, riya):
+    oid, u1 = _ws(client, admin, riya)
+    with SessionLocal() as db: db.merge(M.KV(ns="org_seat", key="u1", value={"orgId": oid})); db.commit()
+    assert client.post("/business/account", headers=u1, json=OWN).status_code == 200
+
+def test_who_is_in_both_can_still_leave(client, admin, riya):
+    from app import models_ads as A
+    oid, u1 = _ws(client, admin, riya); assert client.post(f"/org/invites/{oid}/accept", headers=u1).status_code == 200
+    with SessionLocal() as db: db.add(A.Advertiser(owner_id="u1", business_name="Own", email="o@o.test", category="food", phone="9876500002")); db.commit()
+    assert client.delete("/org/members/u1", headers=u1).status_code == 200
+    with SessionLocal() as db: assert "u1" not in O._org(db, oid)["members"]
+    assert client.get("/org", headers=u1).json()["myRole"] == "owner"
+
 def test_a_stale_seat_does_not_take_the_workspace_lock(client, admin, riya):
     # vibeloop2 nit: membership is checked before the lock, so someone whose seat points at a workspace they are not in gets 404 at once
     oid, _ = _ws(client, admin, riya); u2 = login(client, "u2@demo.vibeloop.app")

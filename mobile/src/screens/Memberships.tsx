@@ -1,5 +1,6 @@
 // Memberships: what I joined, and (for a creator) my tiers and members. Seeing and cancelling what one has is never behind the money switch; everything that costs is.
 import { t as $t, useConfig } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { joinToSee, membersPostsOn, type TierRow } from '../lib/membersPostsRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -21,6 +22,7 @@ export function Memberships({ route }: any) {
 function useList<X>(path: string) {
   const alive = useRef(true); const [xs, setXs] = useState<X[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = async () => { setErr(null); try { const r = await call<X[]>('GET', path); if (alive.current) setXs(Array.isArray(r) ? r : []); } catch (e: any) { if (alive.current) setErr(e.message); } };
+  usePulled(load);
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, [path]); return { xs, err, load, alive };
 }
 const Wait = () => <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />;

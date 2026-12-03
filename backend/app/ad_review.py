@@ -1,228 +1,171 @@
-"""Ads Desk review controls (owner 28 Nov 2026, Enterprise Ads spec §17; vlq — vibeloop6). Extends the existing
-POST /admin/campaigns/{id}/review (approve / reject / request_changes / pause / resume / cancel); no second review system,
-no migration (campaign.status is a string; holds, archive info and assignment live in KV ns "adreview").
-
-  GET  /admin/ad-review/meta                         reason codes, two-person threshold, queue views
-  PUT  /admin/ad-review/settings {secondApprovalAbove} paise; null = off. Campaigns with a budget ≥ it need TWO different
-                                                     admins to approve (the first approval is recorded, the second activates)
-  GET  /admin/ad-review/queue?view=pending|on_hold|mine|changes|archived|all
-  POST /admin/campaigns/{id}/assign {to?}            claim (no body) or assign to another staff handle; DELETE to unassign
-  POST /admin/campaigns/{id}/hold {code, reason, until?}  any live/pending state → on_hold (no delivery, no billing)
-  POST /admin/campaigns/{id}/release {note?}         on_hold → the state it had before
-  POST /admin/campaigns/{id}/archive {code, reason}  draft / rejected / cancelled / completed → archived (never a hard delete:
-                                                     spend, invoices and the ledger are kept); POST …/restore undoes it
-  PUT  /admin/campaigns/{id}/modify {name?, creative?, targeting?, placements?, code, reason}
-                                                     staff edit with a reason; the advertiser is told; a live or approved campaign
-                                                     goes back to review (pending) — material edits are never silent
-Every action: adreview permission, mandatory reason where it changes the advertiser's campaign, a notice to the
-advertiser, a version entry (campaign_wizard.record) and an audit row. Held campaigns can't serve: delivery only picks
-approved/active campaigns and ad events only charge active ones."""
+"""Ads Desk review controls (R114 port of 7887bd914, made smaller): hold with a reason, archive, assign, two-person approval, staff edit of words. They extend the one review
+(POST /admin/campaigns/{id}/review, which also ends a hold) and the one pause (ad_hold): no second status, no table. Notes about a campaign are KV adreview/<campaign>.
+  GET /admin/ad-review/meta · GET …/queue?view= · GET …/creatives · PUT …/settings {secondApprovalAbove}   paise; off until it is set
+  POST /admin/campaigns/{id}/hold {code, reason} · …/assign {to?} · …/unassign · …/archive {code, reason} · …/restore     archived: only off the desk's lists
+  PUT  /admin/campaigns/{id}/modify {name?, title?, body?, code, reason}     always back to the reviewers; who edited it doesn't approve it
+Everything takes the campaign's row first. Nobody decides an ad of a business they own or sit in."""
+import hashlib, json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
-from . import models as M
-from . import models_ads as A
-from .perms import perm
+from . import models as M, models_ads as A, ad_hold as HOLD, ad_seen as SEEN, makerchecker as MC
+from .kvutil import kv_put
+from .perms import is_staff, perm, user_perms
 from .security import audit
 
 router = APIRouter(tags=["ads"])
-MOD = perm("adreview")   # same permission as POST /admin/campaigns/{id}/review on develop (India-only §14 campaign_reviewer)
-NS = "adreview"
-REASON_CODES = {"policy": "Breaks the ad policy", "creative_quality": "Creative quality (blurry, unreadable, broken link)",
-                "targeting": "Targeting not allowed (sensitive, minors, discriminatory)", "misleading": "Misleading or unverifiable claim",
-                "legal": "Legal or regulatory issue", "payment": "Payment or billing issue", "other": "Other (explain in the reason)"}
-HOLDABLE = ("pending", "approved", "active", "paused", "changes")
-ARCHIVABLE = ("draft", "rejected", "cancelled", "completed")
-EDITABLE = ("pending", "changes", "approved", "active", "paused")
-VIEWS = ("pending", "on_hold", "mine", "changes", "archived", "all")
+REVIEW = perm("adreview")
+SETTINGS = perm("config")
+NS, SET = "adreview", "_settings"
+CODES = {"policy": "Breaks the ad policy", "creative_quality": "Creative quality", "targeting": "Targeting not allowed", "misleading": "Misleading or unverifiable claim",
+         "legal": "Legal or regulatory issue", "payment": "Payment or billing issue", "other": "Other"}
+OPEN, ENDED = ("pending", "approved", "active", "paused"), ("draft", "rejected", "cancelled", "completed")
+VIEWS = ("pending", "active", "approved", "paused", "changes", "rejected", "held", "mine", "archived", "all")
 
+def notes(db: Session, cid: str) -> dict:
+    r = db.get(M.KV, (NS, cid), populate_existing=True); return dict(r.value) if r and isinstance(r.value, dict) else {}
+def _save(db: Session, key: str, v: dict) -> None: db.flush(); kv_put(db, NS, key, v)
+def limit(db: Session) -> int | None:
+    """From which budget two people approve. None: off. Set to something unreadable: from the first paisa."""
+    r = db.get(M.KV, (NS, SET), populate_existing=True)
+    if not r: return None
+    v = r.value.get("secondApprovalAbove", 0) if isinstance(r.value, dict) else 0
+    return v if v is None or (type(v) is int and v >= 0) else 0
+def seen(db: Session, c: A.Campaign) -> str:
+    """What the reviewer is shown: the post, the brand name, and the campaign's own words, places and money."""
+    return hashlib.sha256(json.dumps([SEEN.mark(db, c), c.name, c.creative, c.targeting, c.placements, c.budget], sort_keys=True, default=str).encode()).hexdigest()
 
-def _kv(db: Session, key: str) -> dict:
-    r = db.get(M.KV, (NS, key)); return dict(r.value) if r else {}
-def _save(db: Session, key: str, v: dict): db.merge(M.KV(ns=NS, key=key, value=v))
-def settings(db: Session) -> dict: return {"secondApprovalAbove": None, **_kv(db, "_settings")}
+def mine(db: Session, u: M.User, aid: str) -> bool:
+    adv = db.get(A.Advertiser, aid); org = db.get(M.KV, ("org", aid)); v = org.value if org else {}
+    mem = v.get("members") or {} if isinstance(v, dict) else None
+    return bool(adv and adv.owner_id == u.id) or not isinstance(mem, dict) or u.id in mem
+def not_mine(db: Session, a: M.User, aid: str) -> None:
+    if mine(db, a, aid): raise HTTPException(403, "This is your own business's campaign. Somebody else decides it")
+def may(db: Session, u: M.User | None) -> bool:
+    return bool(u) and not u.suspended and (u.role == "owner" or (is_staff(u) and bool({"adreview", "adreview.write"} & user_perms(db, u))))
 
-
-def _camp(db: Session, cid: str) -> A.Campaign:
-    from .ad_hold import locked
-    c = locked(db, cid)
+def _camp(db: Session, cid: str, a: M.User) -> A.Campaign:
+    c = HOLD.locked(db, cid)
     if not c: raise HTTPException(404, "Campaign not found")
-    return c
+    not_mine(db, a, c.advertiser_id); return c
+def _tell(db: Session, c: A.Campaign, title: str, body: str) -> None:
+    if adv := db.get(A.Advertiser, c.advertiser_id): db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"{title}: {c.name}"[:120], body=body[:300], route="Business"))
+def _done(db: Session, c: A.Campaign, a: M.User, action: str, note: str = "") -> dict:
+    from .routes_advertisers import cmp_json
+    audit(db, a.handle, f"campaign.{action}", f"{c.id} {note}"[:300]); db.commit(); return cmp_json(c, True)
 
-def _tell(db: Session, c: A.Campaign, title: str, body: str):
-    adv = db.get(A.Advertiser, c.advertiser_id)
-    if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"{title}: {c.name}"[:120], body=body[:300], route="Business"))
+class Why(BaseModel):
+    code: Literal["policy", "creative_quality", "targeting", "misleading", "legal", "payment", "other"]; reason: str = Field(min_length=5, max_length=280)
+    def text(self) -> str:
+        if len(self.reason.strip()) < 5: raise HTTPException(400, "Write the reason (at least 5 characters): the business sees it")
+        return f"{CODES[self.code]}: {self.reason.strip()}"
 
-def _log(db: Session, c: A.Campaign, who: M.User, action: str, note: str):
-    from .campaign_wizard import record
-    record(db, c, action, who.handle, note, staff=True); audit(db, who.handle, f"campaign.{action}", f"{c.id} {note}"[:300])
+def forget(db: Session, c: A.Campaign, *what: str) -> None:
+    n = notes(db, c.id); left = {k: v for k, v in n.items() if k not in what}
+    if left != n: _save(db, c.id, left)
 
-def _reason(code: str, reason: str) -> str:
-    if code not in REASON_CODES: raise HTTPException(400, f"Reason code must be one of: {', '.join(REASON_CODES)}")
-    if len(reason.strip()) < 5: raise HTTPException(400, "Write the reason (at least 5 characters) — the business sees it")
-    return f"[{code}] {reason.strip()}"
+def approve(db: Session, c: A.Campaign, a: M.User, shown: str | None, note: str) -> bool:
+    """Asked by the review before it approves, under the campaign's row. True: this was the first of two approvals. The second counts only for what the first was shown."""
+    now_ = seen(db, c); n = notes(db, c.id); by = n.get("editedBy") or []
+    if shown is not None and shown != now_: raise HTTPException(409, "This campaign changed since you opened it. Open it again")
+    if a.id in by: raise HTTPException(409, "You edited this campaign, so somebody else approves it")
+    lim = limit(db)
+    if lim is not None and (c.budget or 0) >= lim:
+        if shown is None: raise HTTPException(409, "Two people approve this one, each for what they were shown. Open it again")
+        first = n.get("first") or {}; f = db.get(M.User, first.get("by") or ""); ok = first.get("seen") == now_ and may(db, f) and not mine(db, f, c.advertiser_id) and f.id not in by
+        if ok and f.id == a.id: raise HTTPException(409, "You approved it already. A different person gives the second approval")
+        if not ok: _save(db, c.id, {**n, "first": {"by": a.id, "seen": now_, "at": M.now_ms()}}); return True
+    forget(db, c, "first", "editedBy"); return False
 
-
-# ---------- two-person approval (hooked into the existing review endpoint) ----------
-def _what(db: Session, c: A.Campaign) -> str:
-    """What is being approved. Both people approve the same thing: after any change the first approval no longer counts."""
-    import hashlib, json
-    from .ad_seen import mark
-    return hashlib.sha256(json.dumps([c.name, c.type, c.objective, c.post_id, c.creative, c.pricing, c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements, mark(db, c)],
-                                     sort_keys=True, default=str).encode()).hexdigest()
-
-def start_over(db: Session, c: A.Campaign) -> None:
-    if (st := _kv(db, c.id)).get("approvals"): [st.pop(k, None) for k in ("approvals", "approvedBy", "what")]; _save(db, c.id, st)
-
-def second_approval(db: Session, c: A.Campaign, who: M.User) -> dict | None:
-    """Called by review() before an approve. None = go ahead. A dict = first approval recorded, waiting for a second admin."""
-    lim = settings(db)["secondApprovalAbove"]
-    if lim is None or (c.budget or 0) < int(lim): return None
-    st = _kv(db, c.id); what = _what(db, c); appr = list(st.get("approvedBy") or []) if st.get("what") == what else []      # user ids: a handle can be changed
-    if who.id in appr: raise HTTPException(409, "You already approved this one — a different admin has to give the second approval")
-    if appr:                                     # this is the second, different admin
-        start_over(db, c); return None      # the next review needs two people again; the versions and the audit keep both names
-    st["approvals"] = [who.handle]; st["approvedBy"] = [who.id]; st["what"] = what; _save(db, c.id, st)
-    _log(db, c, who, "approve_first", f"first approval; needs a second admin (budget ≥ ₹{int(lim) / 100:,.0f})")
-    db.commit()
-    return {"status": c.status, "awaitingSecondApproval": True, "approvals": [who.handle]}
-
-
-# ---------- meta / settings / queue ----------
 @router.get("/admin/ad-review/meta")
-def meta(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    return {"reasonCodes": REASON_CODES, "views": VIEWS, **settings(db)}
+def meta(a: M.User = Depends(REVIEW), db: Session = Depends(get_db)): return {"reasonCodes": CODES, "views": VIEWS, "secondApprovalAbove": limit(db)}
 
-class SettingsIn(BaseModel): secondApprovalAbove: int | None = Field(default=None, ge=100, le=10_000_000_000)
-
+class SettingsIn(BaseModel): secondApprovalAbove: int | None = Field(ge=100, le=10_000_000_000)
 @router.put("/admin/ad-review/settings")
-def put_settings(b: SettingsIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    from . import makerchecker as MC
-    old, new = settings(db)["secondApprovalAbove"], b.secondApprovalAbove
-    if old is not None and (new is None or new > old):      # looser: the people it is for can't do that alone (vibeloop5)
-        if (g := MC.gate(db, a, "policy", "adreview.settings", b.model_dump(), 0, f"Ads need two approvals from ₹{old / 100:,.0f} → {'never' if new is None else f'₹{new / 100:,.0f}'}", always=True)): return g
-    _save(db, "_settings", {"secondApprovalAbove": b.secondApprovalAbove})
-    audit(db, a.handle, "adreview.settings", f"secondApprovalAbove {old} → {b.secondApprovalAbove}"); db.commit(); return settings(db)
+def put_settings(b: SettingsIn, a: M.User = Depends(SETTINGS), db: Session = Depends(get_db)):
+    old, new = limit(db), b.secondApprovalAbove
+    if old is not None and (new is None or new > old):      # fewer second looks: the owner, or two people. More of them: one.
+        p, why = {"secondApprovalAbove": new, "from": old}, f"ads: two approvals from {old} paise -> {'never' if new is None else new}"
+        if g := MC.stop_off(db, a, "adreview.settings", p, why) or MC.gate(db, a, "policy", "adreview.settings", p, 0, why): return g
+    _save(db, SET, {"secondApprovalAbove": new}); audit(db, a.handle, "adreview.settings", f"secondApprovalAbove {old} -> {new}"); db.commit(); return {"secondApprovalAbove": new}
 
-from . import makerchecker as _MC  # noqa: E402
-@_MC.register("adreview.settings")
-def _exec_settings(db, payload, approver): return put_settings(SettingsIn(**payload), approver, db)
+@MC.register("adreview.settings")
+def _apply(db: Session, p: dict, ap: M.User):
+    if limit(db) != p.get("from"): raise HTTPException(409, "The limit was changed since this was asked for. Ask again")
+    return put_settings(SettingsIn(secondApprovalAbove=p.get("secondApprovalAbove")), ap, db)
 
 @router.get("/admin/ad-review/queue")
-def queue(view: str = Query("pending"), a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    if view not in VIEWS: raise HTTPException(400, f"view is one of {', '.join(VIEWS)}")
+def queue(view: Literal[VIEWS] = Query("pending"), a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):  # type: ignore[valid-type]
+    from .media_links import link
     from .routes_advertisers import cmp_json
-    q = select(A.Campaign).order_by(A.Campaign.at.desc()).limit(500)
-    if view in ("pending", "on_hold", "changes", "archived"): q = q.where(A.Campaign.status == view)
-    elif view == "all": q = q.where(A.Campaign.status != "archived")
-    rows = db.scalars(q).all()
-    meta_rows = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_([c.id for c in rows] or [""])))}
-    advs = {x.id: x.business_name for x in db.scalars(select(A.Advertiser).where(A.Advertiser.id.in_({c.advertiser_id for c in rows} or {""})))}
-    out = []
+    files = lambda p: [link(db, x, p.author_id) for x in dict.fromkeys([p.media_url, *((m or {}).get("url") for m in p.media or [] if isinstance(m, dict))]) if x]  # noqa: E731  everything the approval covers
+    q = select(A.Campaign).order_by(A.Campaign.at.desc()); K = lambda *path: select(M.KV.key).where(M.KV.ns == NS, M.KV.value[path].as_string().is_not(None))  # noqa: E731
+    gone = A.Campaign.id.in_(K("archived", "code")) & A.Campaign.status.in_(ENDED)
+    if view == "held": q = q.where(A.Campaign.status == "paused", A.Campaign.id.in_(K("hold", "code")))
+    elif view == "mine": q = q.where(A.Campaign.id.in_(select(M.KV.key).where(M.KV.ns == NS, M.KV.value["assignee"].as_string() == a.id)))
+    elif view not in ("all", "archived"): q = q.where(A.Campaign.status == view)
+    rows = db.scalars(q.where(gone if view == "archived" else ~gone).limit(200)).all(); ids = [c.id for c in rows]
+    kept = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_(ids))) if isinstance(r.value, dict)}
+    advs = dict(db.execute(select(A.Advertiser.id, A.Advertiser.business_name).where(A.Advertiser.id.in_({c.advertiser_id for c in rows}))).all())
+    who = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_({x for n in kept.values() for x in (n.get("assignee"), (n.get("first") or {}).get("by")) if x}))).all())
+    posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_({c.post_id for c in rows if c.post_id})))}; out = []
     for c in rows:
-        st = meta_rows.get(c.id) or {}
-        if view == "mine" and st.get("assignee") != a.handle: continue
-        out.append({**cmp_json(c, True), "advertiser": advs.get(c.advertiser_id, ""), "assignee": st.get("assignee"), "hold": st.get("hold"),
-                    "archived": st.get("archived"), "approvals": st.get("approvals") or []})
+        n = kept.get(c.id) or {}; f = n.get("first") or {}; p = posts.get(c.post_id); s = seen(db, c) if c.status == "pending" else None
+        out.append({**cmp_json(c, True), "advertiser": advs.get(c.advertiser_id, ""), "seen": s, "post": {"text": p.text, "media": files(p)} if p else None, "assignee": who.get(n.get("assignee")),
+                    "hold": n.get("hold") if c.status == "paused" else None, "firstApproval": who.get(f.get("by")) if s and f.get("seen") == s else None})
     return out
 
+@router.get("/admin/ad-review/creatives")
+def creatives(a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    from .routes_ad_creatives import review_queue
+    return review_queue("pending", a, db)      # a campaign reviewer has no moderation right, and the same list
 
-# ---------- assignment ----------
 class AssignIn(BaseModel): to: str | None = Field(default=None, max_length=60)
-
 @router.post("/admin/campaigns/{cid}/assign")
-def assign(cid: str, b: AssignIn | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    c = _camp(db, cid); to = (b.to if b and b.to else a.handle)
-    if to != a.handle:
-        from .perms import is_staff
-        u = db.scalar(select(M.User).where(M.User.handle == to))
-        if not u or not is_staff(u): raise HTTPException(400, "Assign to a staff member's handle")
-    st = _kv(db, cid); st["assignee"] = to; st["assignedAt"] = M.now_ms(); _save(db, cid, st)
-    audit(db, a.handle, "campaign.assign", f"{cid} → {to}"); db.commit(); return {"id": cid, "assignee": to}
+def assign(cid: str, b: AssignIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    c = _camp(db, cid, a); u = db.scalar(select(M.User).where(M.User.handle == b.to)) if b.to else a
+    if not may(db, u) or mine(db, u, c.advertiser_id): raise HTTPException(400, "Assign it to somebody who may review this campaign")
+    _save(db, cid, {**notes(db, cid), "assignee": u.id}); return {**_done(db, c, a, "assign", u.handle), "assignee": u.handle}
 
-@router.delete("/admin/campaigns/{cid}/assign")
-def unassign(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    _camp(db, cid); st = _kv(db, cid); st.pop("assignee", None); _save(db, cid, st)
-    audit(db, a.handle, "campaign.unassign", cid); db.commit(); return {"id": cid, "assignee": None}
-
-
-# ---------- hold / release ----------
-class HoldIn(BaseModel):
-    code: str = Field(max_length=30); reason: str = Field(max_length=300); until: int | None = None
+@router.post("/admin/campaigns/{cid}/unassign")
+def unassign(cid: str, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    c = _camp(db, cid, a); forget(db, c, "assignee"); return _done(db, c, a, "unassign")
 
 @router.post("/admin/campaigns/{cid}/hold")
-def hold(cid: str, b: HoldIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    from .routes_advertisers import cmp_json
-    c = _camp(db, cid); why = _reason(b.code, b.reason)
-    if c.status not in HOLDABLE: raise HTTPException(409, f"Can't hold a {c.status} campaign")
-    if b.until is not None and b.until <= M.now_ms(): raise HTTPException(400, "'until' must be in the future")
-    st = _kv(db, cid); st["hold"] = {"prev": c.status, "code": b.code, "reason": b.reason.strip(), "until": b.until, "by": a.handle, "at": M.now_ms()}
-    _save(db, cid, st); c.status = "on_hold"; c.review_note = why
-    _tell(db, c, "Campaign on hold", why); _log(db, c, a, "hold", why); db.commit(); return cmp_json(c, True)
-
-class NoteIn(BaseModel): note: str = Field(default="", max_length=300)
-
-@router.post("/admin/campaigns/{cid}/release")
-def release(cid: str, b: NoteIn | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    from .routes_advertisers import cmp_json
-    c = _camp(db, cid)
-    if c.status != "on_hold": raise HTTPException(409, "Only held campaigns can be released")
-    st = _kv(db, cid); h = st.pop("hold", None) or {}; _save(db, cid, st)
-    c.status = h.get("prev") or "pending"; note = (b.note if b else "") or "Hold released"
-    _tell(db, c, "Hold released", note); _log(db, c, a, "release", note); db.commit(); return cmp_json(c, True)
-
-
-# ---------- archive (delete) / restore ----------
-class ArchiveIn(BaseModel): code: str = Field(max_length=30); reason: str = Field(max_length=300)
+def hold(cid: str, b: Why, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    c = _camp(db, cid, a); why = b.text()
+    if c.status not in OPEN: raise HTTPException(409, f"Can't hold a {c.status} campaign")
+    HOLD.pause(db, c, "staff"); c.review_note = why; forget(db, c, "first")
+    _save(db, cid, {**notes(db, cid), "hold": {"code": b.code, "at": M.now_ms()}}); _tell(db, c, "Campaign on hold", why); return _done(db, c, a, "hold", why)
 
 @router.post("/admin/campaigns/{cid}/archive")
-def archive(cid: str, b: ArchiveIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    from .routes_advertisers import cmp_json
-    c = _camp(db, cid); why = _reason(b.code, b.reason)
-    if c.status not in ARCHIVABLE: raise HTTPException(409, f"Only {', '.join(ARCHIVABLE)} campaigns can be archived — pause or cancel it first")
-    st = _kv(db, cid); st["archived"] = {"prev": c.status, "code": b.code, "reason": b.reason.strip(), "by": a.handle, "at": M.now_ms()}
-    _save(db, cid, st); c.status = "archived"
-    _tell(db, c, "Campaign archived", why); _log(db, c, a, "archive", why); db.commit(); return cmp_json(c, True)
+def archive(cid: str, b: Why, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    c = _camp(db, cid, a); why = b.text()
+    if c.status not in ENDED: raise HTTPException(409, "Only a draft or an ended campaign is archived. Cancel it first")
+    _save(db, cid, {**notes(db, cid), "archived": {"code": b.code, "at": M.now_ms()}}); return _done(db, c, a, "staff_archive", why)
 
 @router.post("/admin/campaigns/{cid}/restore")
-def restore(cid: str, b: NoteIn | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    from .routes_advertisers import cmp_json
-    c = _camp(db, cid)
-    if c.status != "archived": raise HTTPException(409, "Only archived campaigns can be restored")
-    st = _kv(db, cid); arc = st.pop("archived", None) or {}; _save(db, cid, st)
-    c.status = arc.get("prev") or "draft"; note = (b.note if b else "") or "Restored from the archive"
-    _log(db, c, a, "restore", note); db.commit(); return cmp_json(c, True)
+def restore(cid: str, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    c = _camp(db, cid, a)
+    if "archived" not in notes(db, cid): raise HTTPException(409, "It isn't archived")
+    forget(db, c, "archived"); return _done(db, c, a, "staff_restore")
 
-
-# ---------- staff modify ----------
-class ModifyIn(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=120)
-    creative: dict | None = None; targeting: dict | None = None
-    placements: list[Literal["feed", "explore", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] | None = None
-    code: str = Field(max_length=30); reason: str = Field(max_length=300)
-
+class ModifyIn(Why):
+    name: str | None = Field(default=None, min_length=2, max_length=120); title: str | None = Field(default=None, max_length=120); body: str | None = Field(default=None, max_length=500)
 @router.put("/admin/campaigns/{cid}/modify")
-def modify(cid: str, b: ModifyIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    from .routes_advertisers import cmp_json, validate_targeting, policy, hush_on
-    from .ads_auction import HUSH_PLACEMENTS
-    c = _camp(db, cid); why = _reason(b.code, b.reason)
-    if c.status not in EDITABLE: raise HTTPException(409, f"Can't modify a {c.status} campaign")
-    changed = []
-    if b.name is not None and b.name != c.name: c.name = b.name.strip(); changed.append("name")
-    if b.creative is not None:
-        cr = dict(b.creative)
-        if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
-        c.creative = cr; changed.append("creative")
-    if b.targeting is not None: c.targeting = validate_targeting(dict(b.targeting), db); changed.append("targeting")
-    if b.placements is not None:
-        pol = policy(db); allowed = [*pol["placements"], *(x for x in HUSH_PLACEMENTS if hush_on(pol, x))]
-        if not b.placements or any(p not in allowed for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(allowed)}")
-        c.placements = list(b.placements); changed.append("placements")
-    if not changed: raise HTTPException(400, "Nothing to change")
-    if c.status in ("approved", "active", "paused"): c.status = "pending"     # material edit → re-review, never silent
-    c.review_note = why
-    _tell(db, c, "Campaign edited by VibeLoop", f"Changed {', '.join(changed)}. {why}")
-    _log(db, c, a, "staff_modify", f"{','.join(changed)} {why}"); db.commit(); return cmp_json(c, True)
+def modify(cid: str, b: ModifyIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    """Words only. Where it goes, to whom and for how much is the business's decision."""
+    from . import campaign_wizard as WZ
+    c = _camp(db, cid, a); why = b.text()
+    if c.status not in OPEN: raise HTTPException(409, f"Can't edit a {c.status} campaign")
+    was = {"name": c.name, **(c.creative or {})}; new = {k: v.strip() for k in ("name", "title", "body") if (v := getattr(b, k)) is not None and v.strip() != (was.get(k) or "")}
+    if not new or new.get("name") == "": raise HTTPException(400, "Nothing to change")
+    c.name = new.get("name", c.name); c.creative = {**(c.creative or {}), **{k: v for k, v in new.items() if k != "name"}}; c.review_note = why[:300]
+    if c.status == "paused": kv_put(db, HOLD.NS, cid, {"by": HOLD.by(db, c), "from": "pending"})      # stays paused, and is reviewed after it
+    else: c.status = "pending"
+    n = notes(db, cid); n.pop("first", None); _save(db, cid, {**n, "editedBy": sorted({*(n.get("editedBy") or []), a.id})})
+    for k, v in new.items(): audit(db, a.handle, "campaign.staff_words", f"{cid} {k}: {was.get(k)!r} -> {v!r}"[:1000])      # what the business had written, for a dispute
+    WZ.record(db, c, "staff_edit", a.handle, why, staff=True); _tell(db, c, "Campaign edited by VibeLoop", f"Changed: {', '.join(new)}. {why}"); return _done(db, c, a, "staff_modify", why)

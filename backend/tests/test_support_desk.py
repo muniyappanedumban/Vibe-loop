@@ -58,3 +58,22 @@ def test_duplicates_merge_link_and_canned(client, admin, riya):
     r = client.post(f"/admin/support/tickets/{a['id']}/reply", headers=admin, json={"cannedId": "thanks", "lang": "ta"}).json()
     assert r["conversation"][-1]["text"] == "காத்திருந்ததற்கு நன்றி"
     assert client.post(f"/admin/support/tickets/{a['id']}/reply", headers=riya, json={"text": "x"}).status_code == 403
+
+
+def test_report_as_a_file(client, admin, riya, monkeypatch):
+    """R67: OFF by default, staff only, numbers without anybody's words, and the download is audited."""
+    url = "/admin/support/reports.csv?days=7"; t = client.post("/support/tickets", headers=riya, json=T).json()
+    client.post(f"/admin/support/tickets/{t['id']}/reply", headers=admin, json={"text": "Looking into it"})
+    assert client.get(url, headers=riya).status_code == 403 and client.get(url, headers=admin).status_code == 404
+    assert client.get("/admin/support/reports?days=7", headers=admin).json()["file"] is False
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"supportReportFile": True}}).status_code == 200
+    r = client.get(url, headers=admin); lines = r.text.splitlines(); n = client.get("/admin/support/reports?days=7", headers=admin).json()
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv") and lines[0].startswith("part,name,tickets") and n["file"] is True
+    assert lines[1].startswith(f"All tickets,,{n['tickets']},") and any(x.startswith("Staff member,") for x in lines)
+    assert T["subject"] not in r.text and T["details"] not in r.text
+    assert "support.report_export" in client.get("/admin/audit.csv?q=support.report_export", headers=admin).text
+    assert n["onlyNewest"] is None and "Only the newest" not in r.text
+    from app import support_desk
+    client.post("/support/tickets", headers=riya, json={**T, "subject": "Another question"}); monkeypatch.setattr(support_desk, "REPORT_MAX", 1)
+    n = client.get("/admin/support/reports?days=7", headers=admin).json()
+    assert (n["tickets"], n["onlyNewest"]) == (1, 1) and "Only the newest 1 tickets are counted" in client.get(url, headers=admin).text
