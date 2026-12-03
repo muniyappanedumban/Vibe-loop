@@ -96,6 +96,7 @@ META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite dat
 META.update({"groupMediaLinks": ("hush", "vibeloop2", "normal", [])})   # R23 (c) member-bound group media links
 META.update({"location_consent": ("glow", "vibeloop2", "normal", []), "location_precise": ("glow", "vibeloop2", "normal", ["location_consent"])})   # R144
 META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
+META.update({"accessRequests": ("core", "vibeloop8", "normal", ["access_v2"])})   # R136 item 3
 META.update({"access_v2": ("core", "vibeloop2", "normal", []), "wallet": ("money", "vibeloop2", "normal", [])})   # R136
 META.update({"teamSpaces": ("hush", "vibeloop2", "normal", [])})   # R132 screen 55
 META.update({"groupOwnerAccept": ("hush", "vibeloop2", "normal", [])})
