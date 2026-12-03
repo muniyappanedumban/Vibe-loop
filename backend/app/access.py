@@ -204,9 +204,12 @@ def list_grants(subjectId: str | None = Query(default=None, max_length=60), feat
     return {"items": [_gj(g) for g in db.scalars(q)]}
 
 
+class EndIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
+
 @router.delete("/admin/access/grants/{gid}")
-def end_grant(gid: str, req: Request, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(ADM), db: Session = Depends(get_db)):
-    _on(db, a)
+def end_grant(gid: str, req: Request, b: EndIn | None = None, reason: str | None = Query(default=None, min_length=5, max_length=300), a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+    _on(db, a); reason = b.reason if b else reason      # in the body, so that it isn't in the address and the logs; the address still works
+    if not reason: raise HTTPException(422, "Give a reason")
     g = db.get(AccessGrant, gid, with_for_update=True)
     if not g or g.revoked_at: raise HTTPException(404, "Grant not found")
     not_own(db, a, g.subject, g.subject_id); may_give(db, a, g.feature, "free", req)      # without this rule, another, free one may count

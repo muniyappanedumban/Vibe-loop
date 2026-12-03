@@ -254,3 +254,14 @@ def test_a_rule_never_opens_an_adults_feature_and_a_hush_rule_counts(client, riy
     grant(client, admin, subject="user", subjectId="usr_riya", feature="uhd_export", model="free", mode="hush"); assert may("uhd_export") is True
     grant(client, admin, subject="user", subjectId="usr_riya", feature="exclusive_access", model="free"); assert may("exclusive_access") is True
     monkeypatch.setattr("app.adult.is_known_adult", lambda u: False); assert may("exclusive_access") is False
+
+
+def test_the_reason_for_ending_a_grant_can_be_in_the_body(client, admin, monkeypatch):
+    from app import config
+    from app.cache import cache
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "access_v2", True); cache.clear()
+    new = lambda: client.post("/admin/access/grants", headers=admin, json={"subject": "user", "subjectId": "usr_riya", "feature": "addons.glow.kudos", "model": "denied", "reason": "a test of ending"}).json()["id"]  # noqa: E731
+    end = lambda g, **k: client.request("DELETE", f"/admin/access/grants/{g}", headers=admin, **k).status_code  # noqa: E731
+    a, b = new(), new(); assert end(a) == 422 == end(a, json={"reason": "no"})
+    assert end(a, json={"reason": "a mistake"}) == 200 and end(b, params={"reason": "a mistake"}) == 200
