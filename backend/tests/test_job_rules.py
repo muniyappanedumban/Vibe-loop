@@ -27,6 +27,8 @@ def test_old_applications_go_unless_a_complaint_is_open(client, monkeypatch):
             r.status = "resolved"; db.flush(); assert count() == base
         r = M.Report(reporter_id="u2", target="user:u3", reason="x"); db.add(r); db.flush(); assert count() == base; r.status = "resolved"      # about somebody else
         t = M.Ticket(code="VLJOBX", reporter_id="u1", category="harassment", target_type="user", target_id="u2", status="reviewing"); db.add(t); db.flush(); assert count() == base - 1
+        t.status = "closed"; m = M.ChatMsg(conv_id="cv_u1", sender="u1", text="x"); db.add(m); db.flush()
+        t = M.Ticket(code="VLJOBY", reporter_id="u2", category="harassment", target_type="message", target_id=m.id, status="open"); db.add(t); db.flush(); assert count() == base - 1      # a message by the one who posted the job
         t.status = "closed"; db.flush(); monkeypatch.setitem(R.BASE["features"], "jobApplicationsExpire", True); cache.clear()
         assert count(False) == base; db.expire_all(); assert [db.get(M.JobApplication, i) is None for i in ids] == [True, False, False]; db.rollback()
     cache.clear()
