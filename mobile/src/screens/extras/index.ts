@@ -103,6 +103,8 @@ Object.assign(ADDON_SCREENS, { JoinClips });
 // Studio effects (server FFmpeg; Creator PRD video tools)
 import { StudioFx } from '../StudioFx';
 Object.assign(ADDON_SCREENS, { StudioFx });
+import { StudioTools } from '../StudioTools';   // R132 screens 66-69, strict OFF
+Object.assign(ADDON_SCREENS, { StudioTools });
 // Brand enquiry forms (EM-13-112)
 import { WorkWithMe, BrandEnquiries } from '../BrandEnquiry';
 Object.assign(ADDON_SCREENS, { WorkWithMe, BrandEnquiries });

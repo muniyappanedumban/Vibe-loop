@@ -1,0 +1,123 @@
+// Studio tools (R130/R132 screens 66-69): save a video in a chosen quality and format, take the sound out of a video, cut a video or a sound.
+// The server makes the new file (backend studio_jobs.py); the original is never changed. Strict OFF: features.studioJobs.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Btn, Card, Chip, Field, Header, Screen, Section, Toggle, useToast } from '../components/UI';
+import { TrimBar } from '../components/TrimBar';
+import { mediaUri } from '../components/AudioPlayer';
+import { call, useSession } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { pickMedia } from '../lib/media';
+import { uploadMedia } from '../lib/uploads';
+import { clock, firstPicks, isCut, isVideo, jobBody, needsVideo, nextAsk, problem, seconds, soundBody, TOOL_IDS, waits, type Picks, type Src, type StudioJob, type ToolId, type Tools } from '../lib/studioTools';
+
+const name = (t: string) => ({ export: $t("app.screens.StudioTools.save_video", "Save a video"), convert_audio: $t("app.screens.StudioTools.sound_from_video", "Sound from a video"),
+  cut_video: $t("app.screens.StudioTools.cut_video", "Cut a video"), cut_audio: $t("app.screens.StudioTools.cut_sound", "Cut a sound"), photos: $t("app.screens.StudioTools.photos", "Photos from a video") } as Record<string, string>)[t] ?? $t("app.screens.StudioTools.studio_file", "Studio file");
+const says = (j: StudioJob) => j.status === 'done' ? $t("app.screens.StudioTools.ready", "Ready") : j.status === 'failed' ? j.error ?? $t("app.screens.StudioTools.not_made", "It couldn't be made. Please try again.")
+  : j.status === 'running' ? $t("app.screens.StudioTools.being_made", "Being made") : $t("app.screens.StudioTools.waiting", "Waiting its turn");
+const cutName = (c: Picks['cut']) => ({ keep: $t("app.screens.StudioTools.keep", "Keep this part"), remove: $t("app.screens.StudioTools.remove", "Remove this part"), split: $t("app.screens.StudioTools.split", "Split into parts"), silence: $t("app.screens.StudioTools.cut_silence", "Cut silence") })[c];
+const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 } as const;
+
+export function StudioTools() {
+  const on = useConfig(c => (c.cfg.features as any).studioJobs === true);
+  const me = useSession(s => s.activeId);      // another account starts with a fresh page
+  return on ? <Open key={me ?? ''} /> : <Screen><Header title={$t("app.screens.StudioTools.title", "Studio tools")} /><Card><Text style={T.body}>{$t("app.screens.StudioTools.off", "Studio tools are switched off right now.")}</Text></Card></Screen>;
+}
+
+function Time({ label, value, onSet }: { label: string; value: number; onSet: (n: number) => void }) {
+  const [v, setV] = useState(clock(value)); useEffect(() => setV(clock(value)), [value]);
+  const done = () => { const n = seconds(v); if (n === null) setV(clock(value)); else onSet(n); };
+  return <View style={{ flex: 1 }}><Field label={label} value={v} onChangeText={setV} onBlur={done} onSubmitEditing={done} keyboardType="numbers-and-punctuation" maxLength={10} /></View>;
+}
+
+function Open() {
+  const ads = useConfig(c => (c.cfg.features as any).adsManager === true && (c.cfg.features as any)['adworks.studioCreatives'] === true);      // R132 screen 74
+  const { toast, show } = useToast(); const [info, setInfo] = useState<Tools | null>(null); const [bad, setBad] = useState(''); const [again, setAgain] = useState(0);
+  const [tool, setTool] = useState<ToolId>('export'); const [src, setSrc] = useState<Src | null>(null); const [p, setP] = useState<Picks | null>(null);
+  const [busy, setBusy] = useState(''); const lock = useRef(false); const [shown, setShown] = useState(20); const [jobs, setJobs] = useState<StudioJob[] | null>(null);
+  const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const fail = (e: any) => { if (here.current) show(e?.message ?? $t("app.screens.StudioTools.did_not_work", "That didn't work. Try again."), 'err'); };
+  const list = useCallback(() => call<{ items: StudioJob[] }>('GET', '/studio/jobs').then(r => { if (here.current) setJobs(r.items); }), []);
+  useEffect(() => {
+    let live = true; setBad('');
+    call<Tools>('GET', '/studio/tools').then(r => { if (!live) return; setInfo(r); setTool(x => (r.tools[x] ? x : TOOL_IDS.find(i => r.tools[i]) ?? x)); }, e => { if (live) setBad(e?.message ?? ' '); });
+    list().catch(() => {}); return () => { live = false; };
+  }, [again]);
+  const asked = useRef(0); const open = !!jobs?.some(waits);
+  useEffect(() => { if (!open) { asked.current = 0; return; } const t = setTimeout(() => { list().catch(() => { if (here.current) setJobs(x => (x ? [...x] : x)); }); }, nextAsk(asked.current++) * 1000); return () => clearTimeout(t); }, [jobs, open]);
+
+  const can = info?.tools[tool];
+  const choose = (t: ToolId) => { if (lock.current || t === tool) return; setTool(t); setSrc(null); setP(null); };
+  /** One thing at a time, also for two taps in the same moment. */
+  const run = async (what: string, f: () => Promise<void>) => { if (lock.current) return; lock.current = true; setBusy(what); try { await f(); } catch (e) { fail(e); } finally { lock.current = false; if (here.current) setBusy(''); } };
+  const pick = () => run($t("app.screens.StudioTools.uploading", "Uploading"), async () => {
+    let m: { uri: string; mime: string; name: string } | null = null;
+    if (needsVideo(tool)) m = await pickMedia('gallery', 'videos');
+    else { const r = await require('expo-document-picker').getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true, multiple: false }); const a = r.canceled ? null : r.assets[0]; if (a) m = { uri: a.uri, mime: a.mimeType ?? 'audio/mp4', name: a.name }; }
+    if (!m || !here.current || !info || !can) return;
+    const up = await uploadMedia(m.uri, m.mime, m.name, x => { if (here.current) setBusy(`${$t("app.screens.StudioTools.uploading", "Uploading")} ${Math.round(x * 100)}%`); }); if (!here.current) return;
+    const s = { url: up.url, name: m.name, dur: Number(up.durationSec) || 0 }; setSrc(s); setP(firstPicks(can, info, s.dur));
+  });
+  const start = () => run($t("app.screens.StudioTools.starting", "Starting"), async () => {
+    await call('POST', '/studio/jobs', jobBody(tool, src!, p!));
+    const also = tool === 'export' && p!.sound ? soundBody(src!, info!) : null; let no = '';
+    if (!here.current) return;
+    if (also) await call('POST', '/studio/jobs', also).catch(e => { no = e?.message || $t("app.screens.StudioTools.did_not_work", "That didn't work. Try again."); });
+    if (!here.current) return;
+    if (no) show(`${$t("app.screens.StudioTools.sound_not_started", "The video has started, but its sound hasn't:")} ${no}`, 'err');
+    else show($t("app.screens.StudioTools.started", "Started. You can leave this page; the file waits below.")); asked.current = 0; await list().catch(() => {});
+  });
+  const save = (j: StudioJob) => run($t("app.screens.StudioTools.opening", "Opening"), async () => {
+    const r = await call<StudioJob>('GET', `/studio/jobs/${encodeURIComponent(j.id)}`); if (!here.current) return;
+    if (r.view) await Linking.openURL(mediaUri(r.view)); else show($t("app.screens.StudioTools.still_checked", "This file is still being checked. Try again in a moment."), 'err');
+  });
+  const set = (x: Partial<Picks>) => setP(v => (v ? { ...v, ...x } : v));
+  const why = p && info ? problem(tool, src, p, info.maxSec) : 'file';
+  const whyText = !src ? '' : why === 'long' ? $t("app.screens.StudioTools.too_long", "This file is longer than 2 hours.") : why === 'time' ? $t("app.screens.StudioTools.bad_time", "The start must come before the end, and the end inside the file.")
+    : why === 'all' ? $t("app.screens.StudioTools.leave_second", "Leave at least a second.") : why === 'quality' ? $t("app.screens.StudioTools.no_quality", "No quality is open to you right now.") : why === 'length' ? $t("app.screens.StudioTools.no_length", "The length of this file isn't known, so it can't be split.") : why === 'short' ? $t("app.screens.StudioTools.too_short", "This file is too short for that many parts.") : '';
+
+  return <View style={{ flex: 1 }}><Screen onRefresh={async () => setAgain(n => n + 1)}>
+    <Header title={$t("app.screens.StudioTools.title", "Studio tools")} sub={$t("app.screens.StudioTools.sub", "Your original is never changed")} />
+    {bad ? <Card><Text accessibilityRole="alert" style={T.body}>{bad.trim() || $t("app.screens.StudioTools.no_load", "Studio tools couldn't be loaded.")}</Text><Btn small kind="ghost" title={$t("app.screens.StudioTools.again", "Try again")} onPress={() => setAgain(n => n + 1)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card>
+      : !info ? <Text style={T.small}>{$t("app.screens.StudioTools.loading", "Loading")}</Text>
+      : !info.ready || !can ? <Card><Text style={T.body}>{$t("app.screens.StudioTools.not_ready", "Studio tools aren't ready yet. Please come back later.")}</Text></Card>
+      : <Card>
+        <View style={[row, { marginTop: 0 }]}>{TOOL_IDS.filter(t => info.tools[t]).map(t => <Chip key={t} label={name(t)} active={t === tool} onPress={() => choose(t)} />)}</View>
+        <Btn kind="ghost" icon={needsVideo(tool) ? 'film' : 'music'} disabled={!!busy} onPress={pick} style={{ marginTop: S.md }}
+          title={src ? $t("app.screens.StudioTools.another", "Choose another file") : needsVideo(tool) ? $t("app.screens.StudioTools.choose_video", "Choose a video") : $t("app.screens.StudioTools.choose_sound", "Choose a sound")} />
+        {src && p ? <View>
+          <Text numberOfLines={1} style={[T.small, { marginTop: 8 }]}>{src.name}{src.dur ? ` · ${clock(src.dur)}` : ''}</Text>
+          {tool === 'export' ? <>
+            <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.StudioTools.quality", "Quality")}</Text>
+            <View style={row}>{can.qualities?.map(q => <Chip key={q.id} label={q.id} active={q.id === p.quality} onPress={() => (q.why ? show(q.why, 'err') : set({ quality: q.id }))} />)}</View>
+            <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.StudioTools.never_bigger", "A video is never made bigger than the one you chose.")}</Text>
+            <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.StudioTools.frames", "Pictures a second")}</Text>
+            <View style={row}>{[0, 24, 30, 60].map(n => <Chip key={n} label={n ? String(n) : $t("app.screens.StudioTools.as_it_is", "As it is")} active={n === p.fps} onPress={() => set({ fps: n })} />)}</View></> : null}
+          {isCut(tool) ? <View style={row}>{(['keep', 'remove', 'split', 'silence'] as const).map(c => <Chip key={c} label={cutName(c)} active={p.cut === c} onPress={() => set({ cut: c, parts: c === 'split' ? Math.max(2, p.parts) : p.parts })} />)}</View> : null}
+          {tool === 'photos' || (isCut(tool) && p.cut === 'split') ? <>
+            <Text style={[T.h3, { marginTop: S.md }]}>{tool === 'photos' ? $t("app.screens.StudioTools.how_many_photos", "How many photos") : $t("app.screens.StudioTools.how_many_parts", "How many parts")}</Text>
+            <View style={row}>{(tool === 'photos' ? [1, 2, 3, 5, 10] : [2, 3, 4, 5, 10]).map(n => <Chip key={n} label={String(n)} active={p.parts === n} onPress={() => set({ parts: n })} />)}</View></> : null}
+          {tool === 'photos' || (isCut(tool) && (p.cut === 'keep' || p.cut === 'remove')) ? <>
+            {src.dur > 1 ? <TrimBar key={src.url} duration={src.dur} start={p.start} end={p.end} maxLen={src.dur} onChange={(s, e) => set({ start: s, end: e })} /> : null}
+            <View style={{ flexDirection: 'row', gap: 8 }}><Time label={$t("app.screens.StudioTools.start_at", "Start")} value={p.start} onSet={n => set({ start: n })} /><Time label={$t("app.screens.StudioTools.end_at", "End")} value={p.end} onSet={n => set({ end: n })} /></View>
+            {tool === 'photos' ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.StudioTools.photo_times", "One photo is taken at the start time. More photos are spread evenly up to the end time.")}</Text> : null}</> : null}
+          <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.StudioTools.format", "Format")}</Text>
+          <View style={row}>{can.formats.map(f => <Chip key={f} label={f.toUpperCase()} active={f === p.format} onPress={() => set({ format: f })} />)}</View>
+          {tool !== 'photos' && !isVideo(tool) && p.format !== 'wav' ? <View style={row}>{info.bitrates.map(b => <Chip key={b} label={`${b} kbps`} active={b === p.bitrate} onPress={() => set({ bitrate: b })} />)}</View> : null}
+          {isVideo(tool) && info.watermark !== 'none' ? (info.withoutWatermark
+            ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.no_watermark", "Without watermark")}</Text><Toggle value={p.plain} onChange={v => set({ plain: v })} label={$t("app.screens.StudioTools.no_watermark", "Without watermark")} /></View>
+            : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.StudioTools.watermark", "The video carries your name and VibeLoop in a corner.")}</Text>) : null}
+          {tool === 'export' && info.tools.convert_audio ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.also_sound", "Also save the sound")}</Text><Toggle value={p.sound} onChange={v => set({ sound: v })} label={$t("app.screens.StudioTools.also_sound", "Also save the sound")} /></View> : null}
+          {ads ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.for_ads", "Offer it in my Ads Manager")}</Text><Toggle value={p.ads} onChange={v => set({ ads: v })} label={$t("app.screens.StudioTools.for_ads", "Offer it in my Ads Manager")} /></View> : null}
+          {whyText ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8, color: C.danger }]}>{whyText}</Text> : null}
+          <Btn title={name(tool)} disabled={!!busy || !!why} onPress={start} style={{ marginTop: S.md }} /></View> : null}
+        {busy ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}
+      </Card>}
+    {jobs?.length ? <Section title={$t("app.screens.StudioTools.your_files", "Your files")}>{jobs.slice(0, shown).map(j => <Card key={j.id} style={{ marginBottom: 8 }}>
+      <Text style={T.h3}>{name(j.type)}{j.parts ? ` · ${j.part}/${j.parts}` : ''}</Text>
+      <Text style={T.small}>{says(j)}{j.size ? ` · ${(j.size / 1_048_576).toFixed(1)} MB` : ''}</Text>
+      {j.status === 'done' ? <Btn small kind="ghost" icon="download" title={$t("app.screens.StudioTools.open_file", "Open to save")} disabled={!!busy} onPress={() => save(j)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>)}
+      {jobs.length > shown ? <Btn small kind="ghost" title={$t("app.screens.StudioTools.more", "Show more")} onPress={() => setShown(n => n + 20)} style={{ alignSelf: 'flex-start' }} /> : null}</Section> : null}
+  </Screen>{toast}</View>;
+}

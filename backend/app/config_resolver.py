@@ -253,6 +253,7 @@ BASE["features"]["boostSeen"] = False  # owner decision 51: boosts are charged w
 BASE["features"]["vibemojiPictures"] = False  # V4: VibeMoji with a picture staff uploaded (vibemoji_art.py)
 BASE["features"]["soundClips"] = False  # Soundlab: crop a song, take the audio out of a video (sound_clip.py)
 BASE["features"]["studioJobs"] = False  # R132 Studio job queue: exports up to 4K, converters, cutters, import (studio_jobs.py); engines are downloads (owner yes)
+BASE["features"]["studioWrite"] = False  # R132 screens 26, 71: a first script, caption, title or description from our own text model (studio_write.py)
 BASE["features"].setdefault("adworks.studioCreatives", False)  # R132: Studio-made creatives in the Ads Manager library (vibeloop3 web)
 BASE["features"]["safetyWords"] = False  # R127: word check of public text, for staff review only (safety_words.py)
 BASE["features"]["safetyRules"] = False  # R132 safety rules, alerts, actions (safety_rules.py); OFF until a detector and the staff screens exist

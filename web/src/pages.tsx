@@ -9,7 +9,7 @@ import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
 import { leadRow } from './csv';
-import { StudioCreatives } from './trust';
+import { StudioCreatives, StudioPick } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
 import { AppealBox, AudienceReport, NotCharged } from './portal';
@@ -765,6 +765,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
             onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; setDropErr(null); add(files); }} />
         </div>
       </Field>}
+      {!isText && <StudioPick format={f.format} taken={f.media.map(m => m.id)} add={m => setF(cur => ({ ...cur, media: many ? [...cur.media, m].slice(0, isAudio ? 2 : 10) : [m] }))} />}
       {!isText && !isAudio && <SizeGuide value={size} set={setSize} src={f.media.find(m => m.local)?.local} />}
       {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} /><FormError err={dropErr} />
       {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => { setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) })); }}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}

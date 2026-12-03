@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TRUST_SLABS, mergeSlabs, pickSlab, docNeed, docRows, ADV_TYPES, extraNeed, madeWithAi, creativeLabels, showSeal, SEAL_GREEN,
-  trustcheckOn, advertiserTypeOn, studioCreativesOn, trustedSealOn, type DocKey, type SlabKey, type Need } from '../src/trustModel.ts';
+  sizeText, studioFits, trustcheckOn, advertiserTypeOn, studioCreativesOn, trustedSealOn, type DocKey, type SlabKey, type Need } from '../src/trustModel.ts';
 import { WEB_HOOKS } from '../src/configHooks.ts';
 
 const SLABS: SlabKey[] = ['local', 'regional', 'national', 'seva'];
@@ -99,4 +99,11 @@ test('advertiser kind "org" matches PUT /business/account/kind (not the older R2
   const api = readFileSync(new URL('../src/trustApi.ts', import.meta.url), 'utf8');
   assert.match(api, /'\/business\/account\/kind', \{ method: 'PUT', body: \{ kind \} \}/); assert.doesNotMatch(api, /account\/type/); assert.match(api, /'\/me\/trust\/checks', \{ method: 'POST', body \}/);
   assert.match(api, /e\.status === 404 \|\| e\.status === 405 \|\| e\.status === 501/);
+});
+
+test('Studio files offered for an ad: the right kind, never an AI-made one', () => {
+  const c = (id: string, kind: string, x = {}) => ({ id, title: id, madeWith: 'Studio', status: 'done', kind, mediaId: id, ...x });
+  const all = [c('v', 'video'), c('a', 'audio'), c('i', 'image'), c('ai', 'video', { ai: true }), c('none', 'video', { mediaId: undefined })]; const ids = (f: string) => studioFits(all, f).map(x => x.id).join();
+  assert.deepEqual(['video', 'flick', 'audio', 'image', 'banner_ad', 'carousel', 'text'].map(ids), ['v', 'v', 'a,i', 'i', 'i', 'v,i', '']);
+  assert.deepEqual([sizeText(3_145_728), sizeText('1080p'), sizeText(undefined)], ['3.0 MB', '1080p', '—']);
 });

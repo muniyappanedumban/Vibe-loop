@@ -1217,6 +1217,7 @@ from . import short_id as _sid, emergency; app.include_router(_sid.router); app.
 from . import access, wallet; app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
 from . import marketing_plans; app.include_router(marketing_plans.router)  # R136 item 5 (OFF)
 from . import access_requests; app.include_router(access_requests.router)  # R136 item 3: asking for a feature (OFF)
+from . import studio_write; app.include_router(studio_write.router)  # R132 writing help (features.studioWrite, OFF)
 from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
 from . import safety_words; app.include_router(safety_words.router)   # R127 word check of public text, for staff review
 from . import safety_rules; app.include_router(safety_rules.router); from . import suspend_days, device_block  # noqa: E702,F401  R132 safety rules, alerts, actions (features.safetyRules, OFF), suspensions with an end (suspendDays, OFF)
