@@ -13,8 +13,9 @@ type Plugs = { maps?: { provider?: string; mode?: string; configured: boolean; u
 export function LocationPage() {
   const { Card, Pill } = KIT;
   const st = useApi<Stats>('/admin/orbit/stats');
-  const cfg = useApi<Cfg>('/admin/config/preview?country=IN');
-  const plugs = useApi<Plugs>('/admin/integrations');
+  const me = useApi<{ perms: string[] }>('/admin/me/permissions'); const may = !!me.data?.perms.includes('config.read');   // what the role may not read shows as a dash, never as on or missing
+  const cfg = useApi<Cfg>(may ? '/admin/config/preview?country=IN' : null);
+  const plugs = useApi<Plugs>(may ? '/admin/integrations' : null);
   const f = cfg.data?.features ?? {}; const L = cfg.data?.limits ?? {};
   const on = (k: string) => f[k] !== false;
   const maps = plugs.data?.maps;
@@ -24,15 +25,15 @@ export function LocationPage() {
   return <>
     <p className="note">Location features are opt-in and approximate by default. This page shows totals only: staff can never see where a member is, who they share with, or any location history.</p>
     <div className="grid g2">
-      <Card title="Places (search, map previews, Nearby)" extra={<Pill tone={on('places') ? 'mint' : 'red'}>{on('places') ? 'on' : 'off'}</Pill>}>
+      <Card title="Places (search, map previews, Nearby)" extra={cfg.data ? <Pill tone={on('places') ? 'mint' : 'red'}>{on('places') ? 'on' : 'off'}</Pill> : null}>
         <table><tbody>
-          <tr><td>Map provider</td><td>{maps?.configured ? <><Pill tone="mint">Google key set</Pill> <span className="muted small">{maps.mode ?? ''}</span></> : <><Pill tone="amber">no key</Pill> <span className="muted small">search uses places already on VibeLoop; map images show as plain cards</span></>}</td></tr>
+          <tr><td>Map provider</td><td>{!plugs.data ? '—' : maps?.configured ? <><Pill tone="mint">Google key set</Pill> <span className="muted small">{maps.mode ?? ''}</span></> : <><Pill tone="amber">no key</Pill> <span className="muted small">search uses places already on VibeLoop; map images show as plain cards</span></>}</td></tr>
           <tr><td>Nearby radius</td><td>1 – {n(Math.min(25, Number(L.nearbyMaxKm ?? 25)))} km <span className="muted small">(limits.nearbyMaxKm, hard cap 25)</span></td></tr>
           <tr><td>Precision shown</td><td>Own position rounded to ~1.1 km before any use. Nearby shows whole-km distances, never coordinates.</td></tr>
         </tbody></table>
         <p className="note">Change the switch in <a className="link" href="#/limits">Feature Dials → features.places</a>, the radius in <a className="link" href="#/limits">Feature Dials → limits.nearbyMaxKm</a>, and the key in <a className="link" href="#/plugs">Plugs → Maps</a>.</p>
       </Card>
-      <Card title="Orbit Map (friend location sharing)" extra={<Pill tone={on('orbit') ? 'mint' : 'red'}>{on('orbit') ? 'on' : 'off'}</Pill>}>
+      <Card title="Orbit Map (friend location sharing)" extra={cfg.data ? <Pill tone={on('orbit') ? 'mint' : 'red'}>{on('orbit') ? 'on' : 'off'}</Pill> : null}>
         <table><tbody>
           <tr><td>Who can see</td><td>Only Hush friends the member picks. Ends on timer, stop, hide, unfriend or block.</td></tr>
           <tr><td>Timer options</td><td>{ttl.length ? ttl.map(m => <Pill key={m} tone="violet">{m >= 60 ? `${m / 60} h` : `${m} min`}</Pill>) : '—'} <span className="muted small">(limits.orbitTtl1Min/2Min/3Min, max 24 h, 0 = off)</span></td></tr>

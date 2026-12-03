@@ -295,9 +295,11 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfamily: 'marketing.read',
   users: 'users.read',
+  catalog10k: 'config.read',
+  websites: 'config.read',
   workdesk: 'moderation.read',
   moderation: 'moderation.read',
-  payouts: 'finance.read',
+  payouts: 'payouts.read',
   kyc: 'finance.read',
   workpricing: 'finance.read',
   adspricing: 'finance.read',
@@ -322,7 +324,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   audit: 'audit.read',
   privacy: 'privacy.read',
   retention: 'privacy.read',
-  abuse: 'security.read',
+  abuse: 'moderation.read',
   appeals: 'moderation.read',
   scan: 'moderation.read',
   incidents: 'moderation.read',
@@ -389,7 +391,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   e2ee: 'security.read',
   finance: 'finance.read',
   cashflow: 'finance.read',
-  refunds: 'finance.read',
+  refunds: 'refunds.read',
   disputes: 'finance.read',
   recon: 'finance.read',
   earn: 'finance.read',
@@ -425,7 +427,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   uploads: 'ops.read',
   pages: 'content.read',
   blog: 'content.read',
-  reviews: 'support.read',
+  reviews: 'moderation.read',
   speakup: 'support.read',
   grievance: 'support.read',
   helpcentre: 'content.read',
@@ -442,6 +444,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
 };
 type MyPerms = { role: string; perms: string[]; granular: boolean };
 const PermCtx = createContext<MyPerms | null>(null);
+/** Does this staff member's role include a permission? A page asks only for what the role may read, so the rest of it still works. */
+const useMay = () => { const p = useContext(PermCtx)?.perms; return (k: string) => !!p?.includes(k); };
 type Slug = typeof PAGES[number][0];
 
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -576,11 +580,11 @@ function Login() {
 function Dashboard() {
   const ov = useApi<Overview>('/admin/overview');
   const health = useApi<{ ok: boolean; db: string; version: string }>('/health');
-  const kill = useKv<{ on: boolean }>('kill');
-  const audit = useApi<AuditRow[]>('/admin/audit?limit=5');
-  const act = useApi<{ series: { day: string; dau: number }[] }>('/admin/analytics/active?days=7');
-  return <Gate rs={[ov, kill, audit]}>{() => {
-    const o = ov.data!; const kills = Object.values(kill.data!).filter(v => v?.on).length;
+  const may = useMay(); const kill = useApi<KV<{ on: boolean }>>(may('config.read') ? '/admin/kv/kill' : null);
+  const audit = useApi<AuditRow[]>(may('audit.read') ? '/admin/audit?limit=5' : null);
+  const act = useApi<{ series: { day: string; dau: number }[] }>(may('analytics.read') ? '/admin/analytics/active?days=7' : null);
+  return <Gate rs={[ov, ...(may('config.read') ? [kill] : []), ...(may('audit.read') ? [audit] : [])]}>{() => {
+    const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
     return <>
       <div className="hero">
         <div><span className="eyebrow">Staff console</span><h2>Good morning — here’s the state of the Loop.</h2><p>Counts and queues below are live from the VibeLoop API ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
@@ -590,9 +594,9 @@ function Dashboard() {
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
         <Kpi label="Loops" value={o.loops.toLocaleString('en-IN')} sub={`${o.posts} posts`} />
         <Kpi label="Fan reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
-        <Kpi label="Kill switches engaged" value={String(kills)} sub={kills ? 'Check flags page' : 'All clear'} tone={kills ? 'bad' : 'good'} />
+        {kill.data ? <Kpi label="Kill switches engaged" value={String(kills)} sub={kills ? 'Check flags page' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
-      <DashConfig />
+      {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
         {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<a className="link" href="#/analytics">More →</a>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
         <Card title="Queues" extra={<LivePill />}>
@@ -605,7 +609,7 @@ function Dashboard() {
           </ul>
         </Card>
       </div>
-      <Card title="Recent admin activity" extra={<a className="link" href="#/audit">Open audit log →</a>}><AuditTable rows={audit.data!} /></Card>
+      {audit.data ? <Card title="Recent admin activity" extra={<a className="link" href="#/audit">Open audit log →</a>}><AuditTable rows={audit.data} /></Card> : null}
     </>;
   }}</Gate>;
 }
@@ -1973,14 +1977,14 @@ function CashFlowPage() {
 
 function MoneyPage() {
   const st = useApi<MoneySettings>('/admin/money/settings');
-  const plugs = useApi<Record<string, Plug>>('/admin/integrations');
+  const plugs = useApi<Record<string, Plug>>(useMay()('config.read') ? '/admin/integrations' : null);
   const { run, busy } = useAct();
   const [d, setD] = useState<MoneySettings | null>(null);
   useEffect(() => { if (st.data) setD(clone2(st.data)); }, [st.data]);
-  return <Gate rs={[st, plugs]}>{() => {
+  return <Gate rs={[st]}>{() => {
     if (!d) return null;
     const dirty = JSON.stringify(d) !== JSON.stringify(st.data); const set = (p: Partial<MoneySettings>) => setD({ ...d, ...p });
-    const payReady = plugs.data!.razorpay?.configured || plugs.data!.cashfree?.configured;
+    const payReady = !plugs.data || plugs.data.razorpay?.configured || plugs.data.cashfree?.configured;
     return <>
       <EarnSwitches />
       <ProfessionPrices />
@@ -2067,29 +2071,29 @@ function CountriesPage() {
 
 const PLACES = ['feed', 'explore', 'settings'];      // the server refuses any other, e.g. the old chat_list
 function BoostsPage() {
-  const ads = useApi<AdRow[]>('/admin/ads');
+  const cfgOk = useMay()('config.read'); const ads = useApi<AdRow[]>('/admin/ads');
   const sl = useApi<AdSlabs>('/admin/ads/slabs');
-  const slabs = useApi<Slab[]>('/admin/slabs');
+  const slabs = useApi<Slab[]>(cfgOk ? '/admin/slabs' : null);
   const { run, busy } = useAct();
   const [d, setD] = useState<AdRow[] | null>(null); const [ds, setDs] = useState<AdSlabs | null>(null);
   useEffect(() => { if (ads.data) setD(clone2(ads.data).map(a => ({ ...a, places: a.places.filter(p => PLACES.includes(p)) }))); }, [ads.data]);
   useEffect(() => { if (sl.data && slabs.data) setDs(Object.fromEntries(slabs.data.map(s => [s.key, sl.data![s.key] ? { ...sl.data![s.key], places: sl.data![s.key].places.filter(p => PLACES.includes(p)) } : { enabled: false, places: [], frequency: 8 }]))); }, [sl.data, slabs.data]);
-  return <Gate rs={[ads, sl, slabs]}>{() => {
-    if (!d || !ds) return null;
+  return <Gate rs={cfgOk ? [ads, sl, slabs] : [ads]}>{() => {
+    if (!d || (cfgOk && !ds)) return null;
     const dirty = JSON.stringify(d) !== JSON.stringify(ads.data); const sdirty = JSON.stringify(ds) !== JSON.stringify(sl.data);
     const set = (i: number, p: Partial<AdRow>) => setD(d.map((x, j) => j === i ? { ...x, ...p } : x));
-    const sset = (k: string, p: Partial<AdSlabs[string]>) => setDs({ ...ds, [k]: { ...ds[k], ...p } });
+    const sset = (k: string, p: Partial<AdSlabs[string]>) => setDs(x => x && { ...x, [k]: { ...x[k], ...p } });
     return <>
-      <Card title="Ad slabs" extra={<div className="row"><LivePill />{sdirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
+      {ds && slabs.data ? <Card title="Ad slabs" extra={<div className="row"><LivePill />{sdirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
         <p className="note">Boosts appear only for viewers in an enabled slab, only in the chosen places, at most one per N posts — and only while Money and Boosts are on.</p>
         <table><thead><tr><th>Slab</th><th>Boosts</th><th>Places</th><th>Every N posts</th></tr></thead><tbody>
-          {slabs.data!.map(s => { const v = ds[s.key]; return <tr key={s.key}><td><b>{s.name}</b> <small className="mono muted">{s.key}</small></td>
+          {slabs.data.map(s => { const v = ds[s.key]; return <tr key={s.key}><td><b>{s.name}</b> <small className="mono muted">{s.key}</small></td>
             <td><Toggle label={`Boosts for ${s.name}`} on={v.enabled} onClick={() => sset(s.key, { enabled: !v.enabled })} /></td>
             <td><div className="row">{PLACES.map(p => { const on = v.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => sset(s.key, { places: on ? v.places.filter(x => x !== p) : [...v.places, p] })}>{p}</button>; })}</div></td>
             <td><input type="number" min={3} max={50} aria-label="frequency" value={v.frequency} onChange={e => sset(s.key, { frequency: Math.trunc(+e.target.value) })} /></td></tr>; })}
         </tbody></table>
         <SaveBar dirty={sdirty} busy={busy} msg="Saved per slab; audited." onDiscard={() => setDs(clone2(sl.data!))} onSave={() => run(() => api('/admin/ads/slabs', { method: 'PUT', body: ds }), 'Ad slabs saved', sl.reload)} label="Save slabs" />
-      </Card>
+      </Card> : null}
       <Card title={`Boosts · ${d.length}`} extra={<div className="row"><LivePill />{dirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
         <p className="note">Admin-created ads only. The app always labels them “Sponsored”. Links must be https.</p>
         <table><thead><tr><th>Title / body</th><th>Sponsor</th><th>CTA → URL</th><th>Places</th><th>Seen</th><th>Live</th><th /></tr></thead><tbody>
@@ -2234,8 +2238,8 @@ function PromoCard({ p, place }: { p: PromoRow; place: string }) {
 
 function PromosPage() {
   const list = useApi<PromoRow[]>('/admin/promos');
-  const zones = useApi<Record<string, Zone>>('/admin/zones');
-  const layers = useApi<LayersRes>('/admin/config/layers');
+  const cfgOk = useMay()('config.read'); const zones = useApi<Record<string, Zone>>(cfgOk ? '/admin/zones' : null);
+  const layers = useApi<LayersRes>(cfgOk ? '/admin/config/layers' : null);
   const { run, busy } = useAct();
   const editId = hp('edit');
   const [d, setD] = useState<PromoRow | null>(null);
@@ -2247,8 +2251,8 @@ function PromosPage() {
   const [pc, setPc] = useState(hp('pc') ?? 'IN'); const [ps, setPs] = useState(hp('ps') ?? 'TN'); const [pp, setPp] = useState(hp('pp') ?? '');
   const prev = useApi<PromoPreview>(`/admin/promos/preview?country=${encodeURIComponent(pc)}&state=${encodeURIComponent(ps)}${pp ? '&placement=' + pp : ''}`);
   const open = (id: string | null) => setHp('edit', id);
-  return <Gate rs={[list, zones, layers]}>{() => {
-    const base = layers.data!.layers.base ?? {};
+  return <Gate rs={cfgOk ? [list, zones, layers] : [list]}>{() => {
+    const base = layers.data?.layers.base ?? {};
     const enabled = base.features?.promos !== false;
     const flip = () => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), promos: !enabled } } }), `Promos ${enabled ? 'switched off' : 'switched on'} for everyone`, layers.reload);
     const set = (p: Partial<PromoRow>) => setD(x => x && { ...x, ...p });
@@ -2260,7 +2264,7 @@ function PromosPage() {
       setPct(null);
     };
     return <>
-      <Card title="Promos" extra={<div className="row"><LivePill /><span className="small muted">Feature <code>promos</code></span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /><button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></div>}>
+      <Card title="Promos" extra={<div className="row"><LivePill />{cfgOk ? <><span className="small muted">Promos</span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /></> : null}<button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></div>}>
         <p className="note">Our own brand promotions — shown to everyone the targeting matches, labelled “From VibeLoop”. Not ads: no sponsor, no money switch. {enabled ? '' : <b className="red">Promos are switched off for every country.</b>}</p>
         <table><thead><tr><th>Promo</th><th>Placements</th><th>Targeting</th><th>Schedule</th><th className="c">Priority</th><th>Status</th><th /></tr></thead><tbody>
           {list.data!.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}>
@@ -2294,7 +2298,7 @@ function PromosPage() {
             <Field label="Global" hint="Everyone, every country. Turn off to target places."><Toggle label="Global" on={d.target.global} onClick={() => setT({ global: !d.target.global })} /></Field>
             {!d.target.global && <>
               <div className="trow"><b>Countries</b><Chips items={d.target.countries} set={v => setT({ countries: v.map(x => x.toUpperCase().slice(0, 2)) })} ph="ISO2, e.g. IN" mono /></div>
-              <div className="trow"><b>Zones</b><div className="chips">{Object.entries(zones.data!).map(([k, z]) => { const on = d.target.zones.includes(k); return <button key={k} title={z.name} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => setT({ zones: on ? d.target.zones.filter(x => x !== k) : [...d.target.zones, k] })}>{k}</button>; })}</div></div>
+              <div className="trow"><b>Zones</b><div className="chips">{Object.entries(zones.data ?? {}).map(([k, z]) => { const on = d.target.zones.includes(k); return <button key={k} title={z.name} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => setT({ zones: on ? d.target.zones.filter(x => x !== k) : [...d.target.zones, k] })}>{k}</button>; })}</div></div>
               <div className="trow"><b>States</b><Chips items={d.target.states} set={v => setT({ states: v.map(x => x.toUpperCase().slice(0, 3)) })} ph="e.g. TN" mono /></div>
               <p className="note">Filled lists combine with AND — countries IN + states TN reaches Tamil Nadu only.</p></>}
           </div>
