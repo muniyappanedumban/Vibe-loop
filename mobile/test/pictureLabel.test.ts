@@ -17,5 +17,7 @@ test('words the card does not draw are not said', () => {
   const t = { kind: 'text', value: 'Hidden' };
   assert.equal(pictureLabel({ by: 'u1', kind: 'photo', canvas: { stickers: [{ ...t, tag: 'place' }, { ...t, photo: 1 }] } }, 'Asha'), 'Photo by Asha');
   assert.equal(pictureLabel({ by: 'u1', kind: 'carousel', media: [img, img], canvas: { stickers: [t] } }, 'Asha'), '2 photos by Asha');
+  assert.equal(pictureLabel({ by: 'u1', kind: 'photo', mediaKind: 'video', canvas: { stickers: [t] } }, 'Asha'), 'Video by Asha');
+  assert.match(pictureLabel({ by: 'u1', kind: 'motion', mediaKind: 'image', canvas: { stickers: [t] } }, 'Asha'), /Words on it: Hidden/);   // a moving picture does draw them
 });
 test('the post card uses it', () => assert.match(readFileSync('src/screens/Social.tsx', 'utf8'), /accessibilityLabel=\{pictureLabel\(p as any, c\.name\)\} accessibilityHint=\{inDetail/));
