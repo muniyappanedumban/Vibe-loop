@@ -1,5 +1,6 @@
 import { confirm } from '../lib/dialog';
 import { pageAt } from '../lib/flickPage';
+import { tall } from '../lib/tall';
 import { layoutFor, avatarLook } from '../theme/designLook';
 import { GlowMoods } from '../components/GlowMoods';
 import { Seals } from '../components/Seals';
@@ -38,7 +39,7 @@ import { Ev } from '../lib/motionEvent';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { usePlain } from '../lib/comfort';
-import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
+import { Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
 import { untouched } from '../lib/travel';
@@ -67,7 +68,7 @@ import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useFocus } from '../lib/focusView';
 import { ownEdit } from '../lib/trim';
 import { Media } from '../components/Lens';
-import { VideoClip } from '../components/VideoClip';
+import { VideoClip, ClipPlace } from '../components/VideoClip';
 import { isVideoUrl } from '../lib/uploads';
 import { oneCount, reactionsShown, reactionText } from '../lib/reactionCount';
 import { ReactionSheet } from '../components/ReactionSheet';
@@ -93,6 +94,7 @@ import { useMediaViewer } from '../chat/media';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { keyOf, postItems } from '../lib/viewerSet';
 import { WatchFeed } from '../components/WatchFeed';
+import { nearScreen } from '../lib/nearScreen';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
 import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
@@ -284,15 +286,15 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {hides('products') ? null : <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} />}
       {inDetail ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }}>
-        {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={reactionMoji(mine)} size={26} /> : <Icon name="heart" size={24} />}</Fx>
           <Text style={{ fontWeight: '700', color: C.ink }}>{bare ? '' : reactionText(p, compact)}</Text>
         </Pressable> : null}
-        <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel={$t("app.screens.Social.comments", "Comments")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Ev motionKey="glow.r72_glow_feed_comment_count_tick" kind="pop" trigger={p.comments.length}><Text style={{ fontWeight: '700', color: C.ink }}>{bare ? '' : p.comments.length}</Text></Ev></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} accessibilityLabel={$t("app.screens.Social.share", "Share")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700', color: C.ink }}>{bare ? '' : p.shares}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={`${$t("app.screens.Social.comments", "Comments")}${bare ? '' : `, ${p.comments.length}`}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Ev motionKey="glow.r72_glow_feed_comment_count_tick" kind="pop" trigger={p.comments.length}><Text style={{ fontWeight: '700', color: C.ink }}>{bare ? '' : p.comments.length}</Text></Ev></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={$t("app.screens.Social.share", "Share")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700', color: C.ink }}>{bare ? '' : p.shares}</Text></Pressable>
         <View style={{ flex: 1 }} />
-        {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { hushIsOpen().then(open => { const last = hopChat(chat.convsSorted(), x => shownChat(vaultNow(), x), feature('chatLock'), open); return last ? chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)) : navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }); }).catch(() => {}); }} accessibilityLabel={$t("app.screens.Social.send_to_chat_long_press_hop_share_to_you", "Send to chat (long-press: Hop Share to your latest chat)")} style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
-        <Pressable accessibilityRole="button" onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel={$t("app.screens.Social.save_long_press_for_save_stack", "Save (long-press for Save Stack)")}><Fx on={moSave} kind="pop" changesOnly trigger={st.saved.includes(p.id)}><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Fx></Pressable>
+        {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { hushIsOpen().then(open => { const last = hopChat(chat.convsSorted(), x => shownChat(vaultNow(), x), feature('chatLock'), open); return last ? chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)) : navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }); }).catch(() => {}); }} accessibilityLabel={$t("app.screens.Social.send_to_chat_long_press_hop_share_to_you", "Send to chat (long-press: Hop Share to your latest chat)")} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
+        <Pressable accessibilityRole="button" onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel={$t("app.screens.Social.save_long_press_for_save_stack", "Save (long-press for Save Stack)")} accessibilityState={{ selected: st.saved.includes(p.id) }} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }}><Fx on={moSave} kind="pop" changesOnly trigger={st.saved.includes(p.id)}><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Fx></Pressable>
       </View>
       <ReactionSheet kind="vibe" open={lib} onClose={() => setLib(false)} onPick={id => { st.react(p.id, `m${id}`); setPick(false); }} />
       {!hides('reactionsStrip') && reactionsShown(p) && Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: 14, paddingTop: S.sm }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: R.pill, paddingRight: 6 }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>{n}</Text></View>)}</View> : null}
@@ -300,7 +302,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         <View style={{ marginHorizontal: 14, marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: C.bg }}>
           <Text style={{ fontWeight: '700', marginBottom: 6, color: C.ink }}>{(p as any).poll.q}</Text>
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
-            <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, height: 38, borderRadius: R.sm, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
+            <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null, selected: (p as any).poll.myVote === i }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, minHeight: 44, paddingVertical: 4, borderRadius: R.sm, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}, ${o.votes || 0}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
               <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text></Fx>
             </Pressable>); })}
@@ -330,7 +332,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       })}
       <View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" onPick={m => { const was = cm; st.comment(p.id, stickerToken('vibe', m), () => setCm(now => now || was)); setCm(''); }} /></View>
       {!canComment(p) ? <Text style={[T.small, { padding: S.md }]} accessibilityRole="text">{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md }}>
-        <TextInput value={cm} onChangeText={setCm} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor="#A6A2BC" style={s.cIn} />
+        <TextInput value={cm} onChangeText={setCm} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor={C.inkSoft} style={s.cIn} />
         <Pressable accessibilityRole="button" onPress={() => { const t = cm.trim(); if (t) { st.comment(p.id, t, () => setCm(now => now || t)); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
       </View>}
     </Card>
@@ -364,6 +366,9 @@ function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; 
   </View>;
 }
 
+function Placed({ near, id, children }: { near: ReturnType<typeof nearScreen>; id: string; children: React.ReactNode }) {
+  const at = React.useSyncExternalStore(near.sub, () => near.of(id), () => near.of(id)); return <ClipPlace.Provider value={at}>{children}</ClipPlace.Provider>;
+}
 export function Home({ navigation }: any) {
   const narrow = useWindowDimensions().width < 350;
   useLiveSync();
@@ -402,8 +407,10 @@ export function Home({ navigation }: any) {
       .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
   };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
-  const boxes = React.useRef<Record<string, { y: number; h: number }>>({}); const seen = React.useRef<Set<string>>(new Set());
+  const [near] = useState(() => nearScreen(Dimensions.get('window').height)); const boxes = React.useRef(near.boxes); const seen = React.useRef<Set<string>>(new Set());
+  useEffect(() => { const a = navigation?.addListener?.('focus', () => near.look(true)); const b = navigation?.addListener?.('blur', () => near.look(false)); return () => { a?.(); b?.(); }; }, [navigation]);
   const onScrollY = (y: number, vh: number) => {
+    near.scroll(y, vh);
     const now = new Set<string>();
     for (const [id, b] of Object.entries(boxes.current)) { const top = Math.max(b.y, y), bot = Math.min(b.y + b.h, y + vh); if (bot - top >= Math.min(b.h, vh) * 0.5) now.add(id); }
     for (const id of now) if (!seen.current.has(id)) viewStart(id, 'feed');
@@ -486,7 +493,7 @@ export function Home({ navigation }: any) {
       <PromoSlot placement="home_banner" />{bits.blinks}{bits.tabs}{bits.spark}{rest}</>}
       {look.loops ? <LoopsFirst navigation={navigation} /> : null}
       <View style={{ height: S.lg }} />
-      {isEleven(eleven) ? <ElevenFeed key={key} d={eleven} mid={<View style={{ gap: S.lg, marginBottom: S.xl }}>{(Object.keys(bits) as HomePart[]).filter(k => !home!.before.includes(k)).map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}{rest}</View>} posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} play={!watch} full={p => <PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} />} promo={<PromoSlot placement="feed" />} ad={<SponsoredCard place="feed" />} /> : <>{tileFeed ? <TileGrid posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : list.map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => { boxes.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}><FadeInUp index={i}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}</>}
+      {isEleven(eleven) ? <ElevenFeed key={key} d={eleven} mid={<View style={{ gap: S.lg, marginBottom: S.xl }}>{(Object.keys(bits) as HomePart[]).filter(k => !home!.before.includes(k)).map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}{rest}</View>} posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} play={!watch} full={p => <PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} />} promo={<PromoSlot placement="feed" />} ad={<SponsoredCard place="feed" />} /> : <>{tileFeed ? <TileGrid posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : list.map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => near.box(p.id, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}><FadeInUp index={i}><Placed near={near} id={p.id}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></Placed></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}</>}
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
         : !list.length && !srv.err ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No Drops in ${feed}${tag ? ` · ${tag}` : ''} yet.`}{feed === 'Circle' && online() ? <Text style={{ color: C.violet, fontWeight: '700' }} accessibilityRole="button" onPress={() => navigation.navigate('Main', { screen: 'Explore' })}>{'\n\n'}{$t("app.screens.Social.find_people", "Find people to follow")}</Text> : null}</Text> : null}
       {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} /> : null}
@@ -551,7 +558,7 @@ export function Motion({ navigation }: any) {
   useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList key={fmode} data={withAd} keyExtractor={pageKey} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList key={fmode} data={withAd} keyExtractor={pageKey} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} getItemLayout={(_, i) => ({ length: height, offset: height * i, index: i })} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         getItemLayout={(_: any, index: number) => ({ length: height, offset: height * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
@@ -635,9 +642,9 @@ function SparksScreen({ navigation, route }: any) {
           <Ev key={sp.id} motionKey="glow.blink_poll" kind="rise" style={s.poll}>
             <Text style={{ fontWeight: '700', fontSize: 16, textAlign: 'center', marginBottom: 10, color: C.ink }}>{sp.poll.q}</Text>
             {(['a', 'b'] as const).map(k => { const n = k === 'a' ? sp.poll!.va : sp.poll!.vb; const tot = sp.poll!.va + sp.poll!.vb; return (
-              <Pressable accessibilityRole="button" key={k} onPress={() => st.vote(sp.id, k)} style={s.pollOpt} accessibilityLabel={`Vote ${k === 'a' ? sp.poll!.a : sp.poll!.b}`}>
+              <Pressable accessibilityRole="button" key={k} onPress={() => st.vote(sp.id, k)} style={s.pollOpt} accessibilityState={{ selected: vote === k }} accessibilityLabel={`Vote ${k === 'a' ? sp.poll!.a : sp.poll!.b}${vote ? `, ${Math.round((n / tot) * 100)}%` : ''}`}>
                 {vote ? <View style={[s.pollFill, { width: `${(n / tot) * 100}%`, backgroundColor: vote === k ? C.lime : C.violetSoft }]} /> : null}
-                <Text style={{ fontWeight: '700', flex: 1, color: C.ink }}>{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
+                <Text style={{ fontWeight: '700', flex: 1, color: C.ink }}>{vote === k ? '✓ ' : ''}{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
                 {vote ? <Text style={{ fontWeight: '700', color: C.ink }}>{Math.round((n / tot) * 100)}%</Text> : null}
               </Pressable>); })}
           </Ev>
@@ -670,25 +677,25 @@ const s = StyleSheet.create({
   addSpark: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg },
   sparkRing: { width: 66, height: 66, borderRadius: 33, padding: 3 }, sparkInner: { flex: 1, borderRadius: 33, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   sparkName: { textAlign: 'center', fontSize: 11, fontWeight: '700', marginTop: 6, color: C.ink },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: S.lg, marginBottom: S.lg },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: S.lg, marginBottom: S.lg },
   oneQ: { flexDirection: 'row', alignItems: 'center', gap: S.md, padding: 14, borderRadius: R.md, marginTop: S.lg },
   thought: { minHeight: 220, padding: S.xl, justifyContent: 'center' }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
   playBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
   dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: S.xs }, dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
   picker: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: S.md, marginTop: 10, padding: 6, borderRadius: R.pill, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
   pickItem: { alignItems: 'center', padding: S.xs, borderRadius: R.md },
-  cIn: { flex: 1, height: 40, borderRadius: 20, backgroundColor: C.bg, paddingHorizontal: 14, fontWeight: '600', color: C.ink },
+  cIn: { flex: 1, height: tall(40), borderRadius: 20, backgroundColor: C.bg, paddingHorizontal: 14, fontWeight: '600', color: C.ink },
   reelTop: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center' }, reelTitle: { color: '#fff', fontWeight: '700', fontSize: 24, letterSpacing: -0.6 },
   rail: { position: 'absolute', right: 14, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }, railBtnS: { width: 44, height: 44, borderRadius: R.lg },
   reelInfo: { position: 'absolute', left: 18, right: 84, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: R.pill, paddingHorizontal: S.md, paddingVertical: 5 },
   burst: { position: 'absolute', top: '38%', alignSelf: 'center' },
-  chainPill: { flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: C.lime, paddingHorizontal: 10, height: 30, borderRadius: 15, marginRight: S.sm },
+  chainPill: { flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: C.lime, paddingHorizontal: 10, height: tall(30), borderRadius: 15, marginRight: S.sm },
   progBg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }, progFg: { height: 3, backgroundColor: '#fff' },
   burstSmall: { position: 'absolute', top: '35%', alignSelf: 'center' },
   replyChat: { position: 'absolute', right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: 9, borderRadius: R.pill },
   sparkCenter: { position: 'absolute', top: '30%', left: 24, right: 24, alignItems: 'center' }, sparkText: { color: '#fff', fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
   poll: { marginTop: S.xl, width: '100%', backgroundColor: C.surface, borderRadius: 24, padding: S.lg },
-  pollOpt: { height: 48, borderRadius: R.md, borderWidth: 1, borderColor: C.line, marginTop: S.sm, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, overflow: 'hidden' },
+  pollOpt: { minHeight: 48, paddingVertical: 4, borderRadius: R.md, borderWidth: 1, borderColor: C.line, marginTop: S.sm, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, overflow: 'hidden' },
   pollFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   sparkReact: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: R.pill, padding: 6 },
   sparkMoji: { padding: S.xs, borderRadius: 20 }, sentT: { position: 'absolute', alignSelf: 'center', color: '#fff', fontWeight: '700', backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: S.sm, borderRadius: R.pill, overflow: 'hidden' },

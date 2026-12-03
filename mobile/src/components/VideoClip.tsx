@@ -1,5 +1,6 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
+import type { Place } from '../lib/nearScreen';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, AppState, ViewStyle } from 'react-native';
@@ -44,7 +45,14 @@ function useLocalVoice(on: boolean) {
 /** Opening a post from the feed: the card behind it must go quiet. */
 export const silenceFeed = voice.silence;
 
-export function VideoClip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd }: { /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
+/** Where the card around a clip is (feeds set it): a clip far off the screen holds no player and downloads nothing. */
+export const ClipPlace = React.createContext<Place>('here');
+export function VideoClip(props: Parameters<typeof Clip>[0]) {
+  const at = React.useContext(ClipPlace);
+  if (at === 'far') return <View style={{ width: '100%', height: props.h ?? 420, backgroundColor: '#000' }} />;
+  return <Clip {...props} active={(props.active ?? true) && at === 'here'} />;
+}
+function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd }: { /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
   const [prefMuted, setPrefMuted] = useFlickMuted();
   const [localMuted, setLocal] = useLocalVoice(localSound);
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference

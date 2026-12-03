@@ -23,7 +23,7 @@ from .security import current_user
 router = APIRouter()
 BASE["features"].setdefault("chatGames", False); BASE["features"].setdefault("gameSounds", False)
 # R51: the 30-game registry. ONE list: app/data/games30.json is a copy of the app's mobile/src/lib/games30.json (a test keeps them equal).
-import json as _json, os as _os, hashlib as _hl
+import logging, json as _json, os as _os, hashlib as _hl
 REGISTRY: list[dict] = _json.load(open(_os.path.join(_os.path.dirname(__file__), "data", "games30.json"), encoding="utf-8"))
 # R77: the owner's new 16 (vibeloop4's list, same shape + "play": turn|realtime) join the registry; the old 30 stay registered and OFF.
 _G16 = _os.path.join(_os.path.dirname(__file__), "data", "games16.json")
@@ -277,9 +277,48 @@ def _rules(g: M.GameSession, uid: str, move) -> None:
     except _GR.Illegal as e: raise HTTPException(400, str(e)[:200] or "That move isn't allowed")
     g.state = {**new, "_moved": True}
     if nxt in g.players: g.turn = nxt
+    elif not result: _pass(g)
     if result:
         g.status = "done"
         g.state = {**new, "result": {**result, "sig": _GR.sign_result(g.id, g.version + 1, result)}}
+
+
+def _pass(g: M.GameSession) -> None:
+    """The turn goes past whoever left. They keep their seat in the rules' state: a seat decides the start square."""
+    st = dict(g.state or {}); ps, t = st.get("players") or [], st.get("turn"); gone = st.get("gone") or []
+    for _ in ps:
+        if t not in gone: break
+        t = ps[(ps.index(t) + 1) % len(ps)]
+    if t in g.players: g.state = {**st, "turn": t}; g.turn = t
+
+
+def left(g: M.GameSession, uid: str) -> None:
+    """Somebody left an open game (they are out of g.players, the version is counted): it goes on without them, or ends. Leaving a judged game under way loses it."""
+    st = dict(g.state or {}); stay = humans(g)
+    if seats(g.game) == 2 or not g.players or len(g.players) == min_players(g.game) - 1:      # fewer than that: still gathering players, the others go on waiting
+        g.status = "done"
+        if judged(g.game) and st.get("_moved") and len(stay) == len(g.players) == 1:
+            res = {"winner": stay[0], "draw": False, "scores": {stay[0]: 1, uid: 0}, "reason": "left"}
+            g.state = {**st, "result": {**res, "sig": _GR.sign_result(g.id, g.version, res)}}
+    elif judged(g.game) and not st.get("_moved"): g.state = new_state(g.game, g.players); g.turn = g.players[0]
+    elif judged(g.game):
+        st["gone"] = [*(st.get("gone") or []), uid]
+        if st.get("turn") == uid: st.update({k: v for k, v in (("pending", None), ("sixes", 0)) if k in st})      # their roll isn't played by the next one
+        g.state = st; _pass(g)
+    elif g.turn == uid: g.turn = g.players[0]
+
+
+def outdated(g: M.GameSession) -> bool:
+    """A carrom match from before the server played the shots: its state can't be played on."""
+    return g.game == "carrom" and judged("carrom") and (g.state or {}).get("v", 2) < RULES["carrom"].V
+
+
+def overdue(g: M.GameSession) -> str | None:
+    """Who loses a competition match whose time ran out: whoever had to move; played live, the one who never came (the referee says). None: staff decide."""
+    if outdated(g): return None
+    if judged(g.game): return g.turn
+    absent = getattr(globals().get("REFEREES", {}).get(g.game), "absent", None)
+    return absent(g.state or {}) if absent else None
 
 
 def _relay(g: M.GameSession, uid: str, move) -> None:
@@ -311,7 +350,7 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
         if chatless(g): raise HTTPException(400, "Matched games carry no words")   # strangers: no free text between them
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
-    g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
+    g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + (TTL_MS if g.conv_id.startswith("comp:") else 3600_000))      # a competition: silence loses, so the other one has a day
     if g.status == "done" and g.conv_id.startswith("comp:"):
         from . import competitions; competitions.on_result(db, g)          # R78: the signed result moves the bracket on, same transaction
     db.commit(); _tell(db, g)
@@ -361,11 +400,11 @@ def again(gid: str, req: Request, u: M.User = Depends(current_user), db: Session
 def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     g = _get(db, gid, u, lock=True)
     if u.id not in g.players: raise HTTPException(409, "You're not playing")
+    loser = u.id if g.status == "open" else overdue(g)      # its time ran out: not whoever tidies up
     g.players = [p for p in g.players if p != u.id]; g.version += 1
-    if g.status == "open" and (seats(g.game) == 2 or len(g.players) < min_players(g.game) or not g.players): g.status = "done"
-    elif g.turn == u.id and g.players: g.turn = g.players[0]
+    if g.status == "open": left(g, u.id)
     if g.conv_id.startswith("comp:"):
-        from . import competitions; competitions.forfeit(db, g, u.id)      # R78: leaving a competition game hands the match to the other side
+        from . import competitions; loser and competitions.forfeit(db, g, loser)      # R78: leaving a competition game hands the match to the other side
     db.commit(); _tell(db, g); return game_json(g, u)
 
 
@@ -379,6 +418,10 @@ def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/games/{gid}")
 def one(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); g = _get(db, gid, u); _game_on(db, u, g.game)       # OFF (admin or the person's own): not readable either
+    if g.status == "open" and g.conv_id.startswith("comp:") and outdated(g):      # a competition match that began before the server played the shots starts again
+        db.refresh(g, with_for_update=True)
+        if g.status == "open" and outdated(g): g.state = new_state(g.game, g.players); g.turn = g.players[0]; g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + TTL_MS)
+        db.commit(); _tell(db, g)
     return game_json(g, u)
 
 
@@ -391,7 +434,16 @@ def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 def sweep(db: Session) -> int:
     now = M.now_ms()
-    n = db.execute(update(M.GameSession).where(M.GameSession.status == "open", M.GameSession.expires_at <= now).values(status="expired")).rowcount or 0
+    from . import competitions
+    for gid in db.scalars(select(M.GameSession.id).where(M.GameSession.conv_id.startswith("comp:"), M.GameSession.status == "open", M.GameSession.expires_at <= now).order_by(M.GameSession.expires_at).limit(500)).all():
+        try:      # one at a time: no lock is held from match to match, and one that fails stops no other
+            g = db.get(M.GameSession, gid, with_for_update={"skip_locked": True}, populate_existing=True)
+            if g and g.status == "open" and g.expires_at <= now:
+                g.status = "expired"
+                if who := overdue(g): competitions.forfeit(db, g, who)
+            db.commit()
+        except Exception: db.rollback(); logging.getLogger("vibeloop").exception("competition match %s could not be closed", gid)
+    n = db.execute(update(M.GameSession).where(M.GameSession.status == "open", M.GameSession.expires_at <= now, ~M.GameSession.conv_id.startswith("comp:")).values(status="expired")).rowcount or 0
     from sqlalchemy import delete
     db.execute(delete(M.GameSession).where(M.GameSession.expires_at <= now - 7 * 86_400_000))   # a game is kept a week after its end, then goes (erasure scans that week)
     db.commit(); return n

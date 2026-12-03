@@ -69,11 +69,13 @@ function GroupRoom({ navigation, route }: any) {
   const loadRoom = async () => { if (!rooms || !callId.current) return; try { const r = await call<Room & { mode?: string }>('GET', `/calls/group/${callId.current}/room`); setRoom(r); if (r.mode === 'sfu') goSfu(); } catch {} };
   const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
 
-  const getMedia = async () => {
+  const left = useRef(0);   // left while the camera was still opening: it must not stay on
+  const getMedia = async (since: number) => {
     if (local.current) return local.current;
     if (!RTC?.RTCPeerConnection) throw new Error("This version of VibeLoop can't make calls. Please update it.");
+    if (since !== left.current) throw new Error('The call has ended');
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
-    if (gone.current || phaseRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); throw new Error('Call ended'); }
+    if (since !== left.current || gone.current || phaseRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); throw new Error('Call ended'); }
     local.current = s; redraw(); return s;
   };
   const peerFor = (id: string): Peer => {
@@ -94,7 +96,7 @@ function GroupRoom({ navigation, route }: any) {
   const again = () => { if (phaseRef.current === 'in' && callId.current) rtSend({ type: 'call.group.join', callId: callId.current }); };
   const drop = (id: string) => { const p = peers.current.get(id); try { p?.pc.close(); } catch {} peers.current.delete(id); redraw(); };
   const flush = async (p: Peer) => { for (const c of p.ice.splice(0)) { try { await p.pc.addIceCandidate(new RTC.RTCIceCandidate(c)); } catch {} } };
-  const cleanup = () => { peers.current.forEach((_, id) => drop(id)); try { local.current?.getTracks().forEach((t: any) => t.stop()); } catch {} local.current = null; };
+  const cleanup = () => { left.current++; peers.current.forEach((_, id) => drop(id)); try { local.current?.getTracks().forEach((t: any) => t.stop()); } catch {} local.current = null; };
   const leave = (send = true, showMs = 700) => {
     if (phaseRef.current === 'ended') return;
     if (send && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current });
@@ -103,7 +105,7 @@ function GroupRoom({ navigation, route }: any) {
   const go = async () => {
     try {
       if (rt !== 'live') { connectRealtime(); throw new Error('Calls need the live connection. Reconnecting, try again in a moment.'); }
-      ice.current = await call<any>('GET', '/rtc/ice'); await getMedia(); setPhase('joining');
+      const since = left.current; ice.current = await call<any>('GET', '/rtc/ice'); await getMedia(since); setPhase('joining');
       rtSend(callId.current ? { type: 'call.group.join', callId: callId.current } : { type: 'call.group.start', convId: prm.convId, media });
     } catch (e: any) { setErr(e?.message ?? 'Could not join the call'); }
   };
@@ -169,6 +171,8 @@ function GroupRoom({ navigation, route }: any) {
   const swapVideo = (track: any) => peers.current.forEach(p => p.pc.getSenders?.().filter((x: any) => x.track?.kind === 'video' || (!x.track && track)).forEach((x: any) => x.replaceTrack?.(track)));
   const stopShare = () => { try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; swapVideo(local.current?.getVideoTracks()[0] ?? null); setSharing(false); };
   const toggleShare = async () => {
+    // Android 10 and newer only lets an app record the screen while its screen-sharing service runs. The app has none yet (Google Play must approve it first).
+    if (!sharing && Platform.OS === 'android' && Number(Platform.Version) >= 29) { setErr($t("app.chat.screens.GroupCall.share_not_android", "Screen sharing isn't available on this phone yet")); return; }
     if (sfu.current) { const on = !sharing; return sfu.current.setScreen(on).then(() => setSharing(on)).catch((e: any) => setErr(e.message)); }
     if (sharing) return stopShare();
     if (!may.screen) { setErr('Ask the host to allow screen share'); return; }

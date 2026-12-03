@@ -10,7 +10,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.vibeloop.mobile",
       "infoPlist": {
-        "NSFaceIDUsageDescription": "VibeLoop uses Face ID only to unlock your Hidden Vault and to confirm payouts, when you turn that on."
+        "UIBackgroundModes": ["audio"],
+        "NSFaceIDUsageDescription": "VibeLoop uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you."
       }
     },
     "android": {
@@ -42,34 +43,35 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "VibeLoop uses your photos only when you pick one to post or send.",
-          "cameraPermission": "VibeLoop uses the camera only when you take a photo to post."
+          "photosPermission": "VibeLoop uses only the photos and videos you pick, to post, send or upload them.",
+          "cameraPermission": "VibeLoop uses the camera when you take a photo or video, scan a code, make a video call or go live."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "VibeLoop uses your location only when you tag a place on a post or story."
+          "locationWhenInUsePermission": "VibeLoop uses your location only in features you choose, such as tagging or sending a place, finding things nearby or sharing where you are with friends."
         }
       ],
       "expo-video",
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "VibeLoop uses Face ID only to unlock your Hidden Vault and to confirm payouts, when you turn that on."
+          "faceIDPermission": "VibeLoop uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you."
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "VibeLoop uses the microphone for voice notes and calls."
+          "enableBackgroundPlayback": false,
+          "microphonePermission": "VibeLoop uses the microphone for videos, voice notes, voice help, calls and live videos."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "VibeLoop uses the camera for photos, Blinks, Zaps and video calls.",
-          "microphonePermission": "VibeLoop uses the microphone for videos, voice notes and calls.",
+          "cameraPermission": "VibeLoop uses the camera when you take a photo or video, scan a code, make a video call or go live.",
+          "microphonePermission": "VibeLoop uses the microphone for videos, voice notes, voice help, calls and live videos.",
           "recordAudioAndroid": true
         }
       ],
@@ -83,8 +85,8 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "VibeLoop uses the camera for video calls.",
-          "microphonePermission": "VibeLoop uses the microphone for calls."
+          "cameraPermission": "VibeLoop uses the camera when you take a photo or video, scan a code, make a video call or go live.",
+          "microphonePermission": "VibeLoop uses the microphone for videos, voice notes, voice help, calls and live videos."
         }
       ],
       [

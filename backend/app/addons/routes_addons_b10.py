@@ -595,10 +595,12 @@ def cd_json(db: Session, c: B10Countdown, me: M.User) -> dict:
 def remind_due(db: Session) -> int:
     """Push "tomorrow" to every subscriber once, when an event is within a day. Called on reads + by staff."""
     t = now_ms(); n = 0
-    for c in db.scalars(select(B10Countdown).where(B10Countdown.reminded == False, B10Countdown.event_at > t, B10Countdown.event_at <= t + DAY)):  # noqa: E712
-        o = db.get(M.User, c.owner_id)
-        for s in c.subscribers or []:
-            if not blocked_between(db, s, c.owner_id):
+    for c in db.scalars(select(B10Countdown).where(B10Countdown.reminded == False, B10Countdown.event_at > t, B10Countdown.event_at <= t + DAY)
+                        .order_by(B10Countdown.event_at).limit(20).with_for_update(skip_locked=True)):  # noqa: E712   two readers at once never remind twice; the rest at the next read
+        o = db.get(M.User, c.owner_id); subs = list(dict.fromkeys(c.subscribers or []))
+        people = {u.id: u for i in range(0, len(subs), 500) for u in db.scalars(select(M.User).where(M.User.id.in_(subs[i:i + 500])))}      # kept here, so nobody is read one by one
+        for s in subs:
+            if s in people and on(db, people[s], F_COUNT) and not blocked_between(db, s, c.owner_id):
                 push(s, f"Tomorrow: {c.title}", f"{o.name if o else 'A creator you follow'}'s event is less than a day away", "EventCountdowns"); n += 1
         c.reminded = True
     db.commit(); return n

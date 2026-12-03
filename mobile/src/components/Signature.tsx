@@ -94,14 +94,14 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
         <Icon name="mic" size={18} color={C.violet} />
         <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.Signature.echoes", "Echoes ·")} {items.length}</Text><Text style={T.small}>10-second voice reactions</Text></View>
         {Platform.OS !== 'web' ? <Pressable onPressIn={rec.start} onPressOut={() => rec.stop(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.components.Signature.hold_to_record_an_echo", "Hold to record an Echo")}
-          style={{ paddingHorizontal: 14, height: 40, borderRadius: 20, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ paddingHorizontal: 14, minHeight: 44, borderRadius: 22, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>{$t("app.components.Signature.record_in_the_app", "Record in the app")}</Text>}
       </View>
       {items.map(e => (
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
-          {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={8} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
+          {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={14} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
     </View>
   );

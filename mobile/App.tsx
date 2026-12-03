@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
 import { reduceMotion, Fx, useMotion } from './src/lib/motion';
 import { PrivacyCover } from './src/chat/PrivacyCover';
+import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, Text, Pressable, Image, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
@@ -198,7 +199,7 @@ const ChatTabs = () => <HushLock><ChatTabsOpen /></HushLock>;   // the person's 
 function ChatTabsOpen() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
-  useEffect(() => { chat.loadAll().catch(() => {}); const t = setInterval(() => { chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
+  useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
     <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
@@ -227,7 +228,7 @@ export default function App() {
     startWellbeingNudges();   // R4 reminders the person set themselves
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
-    const pulse = setInterval(() => { if (online()) chat.pulse().catch(() => {}); }, 15000);
+    const pulse = setInterval(() => { if (online() && AppState.currentState !== 'background') chat.pulse().catch(() => {}); }, 15000);
     return () => { sub.remove(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);

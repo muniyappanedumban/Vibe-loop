@@ -24,7 +24,8 @@ Keep a copy in the owner's private keys folder (~/Desktop/VibeLoop-Keys), as agr
 **Switching to S3, or any deploy over the version of 27 Nov 2026: follow docs/operations/PROD_S3_RELEASE_388.md (with rollback).**
 `docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env up -d --build`
 (migrations run on API start). The workflow does it in safer steps: keep the old images as `:previous`, build, back up the database,
-upgrade it while the old version still runs, and only then replace the containers. If a step fails, the old version stays. Publish the web app to `deploy/production/web-app`.
+upgrade it while the old version still runs, and only then replace the containers. If a step fails, the old version stays. Then the user app on the web and the Ads Manager:
+`publish-web.sh` (build on a computer, install on the host, back; without `--yes` it only says what it would do).
 
 ### Going back
 Only the code goes back; the database stays (a downgrade can delete data). The old code doesn't know the newer revisions, so it must not run the
@@ -42,6 +43,25 @@ each chat, the hashtag rows, and the email and phone indexes; a changed email wo
 It also fills the email and phone indexes of people who never had them: the same as the owner's backfill in the admin panel.
 
 The version of 27 Nov 2026 has its own way back: `rollback/`. If an upgrade stops halfway, start it again: it goes on where it stopped.
+
+### Coming back from a backup
+What there is: RDS keeps 7 days and can go back to any minute in them. The nightly dump (`s3://$BACKUP_BUCKET/db/`, encrypted by S3) is kept 35 days, deleted versions 7 more.
+Take RDS whenever it still works. The dump loses up to a day, also blocks and privacy settings made in it.
+Not in either: photos and videos (S3 media bucket, one copy, no old versions), ID documents (the `trust-data` volume, on purpose), and the keys of `.env` (Secrets Manager `vibeloop/prod/app`, and the owner's private keys folder).
+Without the same MASTER_KEY the stored provider keys can't be read; without the same PII_INDEX_KEY people aren't found by email or phone.
+
+1. Stop the API and the worker: `docker compose ... stop api worker`.
+2. RDS: restore to a point in time as a NEW instance, and put its address in `.env` as DB_HOST.
+   Dump: copy it and its `.sha256` from S3, then `KEEP=1 ADMIN_URL='postgresql://USER:PASSWORD@DB_HOST:5432/postgres?sslmode=require' scripts/ops/restore-test.sh FILE.dump`.
+   The host needs the PostgreSQL 16 tools; without them run it inside the `postgres:16` image.
+   It makes a new database, checks it and prints its name: put that in `.env` as DB_NAME. The old database stays as it is.
+3. Upgrade it to this version: `docker compose ... run --rm api alembic upgrade head` (step 4 needs every table).
+4. `docker compose ... run --rm api python -m app.after_restore --check`, read it, then the same without `--check`. It erases again who was erased since, hides who asked for it, and stops
+   planned messages, pushes and campaigns that went out already. Sending real payouts is off afterwards: compare with the provider first, then the owner allows it again.
+   Add `--sign-out` if a stolen phone or account may have been signed out since the backup. Everybody then signs in again, which costs one code by SMS for each phone sign-in.
+5. Start: `docker compose ... up -d api worker`. Until step 4 is done the background jobs wait by themselves.
+
+Every host does steps 1 and 5; steps 2 to 4 are done once, on one host. All hosts need the same `.env`.
 
 ## Depends on
 - `ERASURE_HOLD` stays 1 until the unsettled-money check (39) is live.

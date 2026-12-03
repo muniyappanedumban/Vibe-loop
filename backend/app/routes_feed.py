@@ -259,11 +259,15 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
 def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Glow Seek: people (name/handle/city/bio) and Drops (caption/mood/interest/place/tags) the caller may see."""
     from .serial import creator_json
-    from .routes_search2 import lk; like = lk(q.strip().lower()); hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
-    users = db.scalars(select(M.User).where(M.User.suspended == False, M.User.id != u.id,  # noqa: E712
-        func.lower(M.User.name).like(like, escape="\\") | func.lower(M.User.handle).like(like, escape="\\") | func.lower(func.coalesce(M.User.city, "")).like(like, escape="\\") | func.lower(func.coalesce(M.User.bio, "")).like(like, escape="\\")).limit(20)).all()
+    from .routes_search2 import has, lk, norm, people, SCAN; nq = norm(q); like = lk(nq); hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
+    if not nq: return {"q": q, "people": [], "posts": []}
+    users = people(db, u, nq, 20)
     from .leaving import leaving
-    users = list(users)
+    if len(users) < 20:      # city and bio have no index: only the first SCAN accounts are read, always the same ones; others are found by name only
+        some = select(M.User.id).order_by(M.User.id).limit(SCAN)
+        more = db.scalars(select(M.User).where(M.User.id.in_(some), M.User.suspended == False, M.User.id != u.id, M.User.id.not_in([x.id for x in users]),  # noqa: E712
+            func.lower(func.coalesce(M.User.city, "")).like(like, escape="\\") | func.lower(func.coalesce(M.User.bio, "")).like(like, escape="\\")).limit(20 - len(users))).all()
+        users = users + list(more)
     from . import short_id as SID      # R138 A: an exact 5-character ID (case and spaces ignored) comes first, with the same block/leaving rules
     if SID.norm(q) and SID.search_on(db, u):
         from .ratelimit import limiter
@@ -271,8 +275,11 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
         if (x := SID.find(db, q)) and x.id != u.id and not x.suspended: users = [x] + [y for y in users if y.id != x.id]
     hide.load(x.id for x in users); users = [x for x in users if x.id not in hide and not leaving(x)]   # list first: a result read once by load() would be empty after
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in users])).group_by(M.Edge.target)).all()) if users else {}
-    posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id),  # noqa: E712
-        func.lower(M.Post.text).like(like, escape="\\") | func.lower(M.Post.mood).like(like, escape="\\") | func.lower(M.Post.interest).like(like, escape="\\") | func.lower(func.coalesce(M.Post.place, "")).like(like, escape="\\")).order_by(M.Post.at.desc()).limit(40)).all()
+    ok = (M.Post.hidden == False, M.Post.publish_at.is_(None), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id))  # noqa: E712
+    new = select(M.Post.id).order_by(M.Post.at.desc()).limit(SCAN)      # mood, interest and place have no index: looked for in the newest posts
+    either = [select(M.Post).where(*ok, w).order_by(M.Post.at.desc()).limit(40) for w in (has(func.lower(M.Post.text), nq), M.Post.id.in_(new) & (func.lower(M.Post.mood).like(like, escape="\\")
+              | func.lower(M.Post.interest).like(like, escape="\\") | func.lower(func.coalesce(M.Post.place, "")).like(like, escape="\\")))]
+    posts = sorted({p.id: p for x in either for p in db.scalars(x)}.values(), key=lambda p: -p.at)[:40]
     posts = __import__("app.leaving", fromlist=["pre"]).pre(hide, posts, "author_id"); _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in posts)   # scale: authors + pending in bounded queries
     posts = [p for p in posts if can_see(db, p, u, None, _hid)][:20]
     from .v2common import photo_friends

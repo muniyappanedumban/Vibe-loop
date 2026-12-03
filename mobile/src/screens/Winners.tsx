@@ -1,6 +1,7 @@
+import { confirm } from '../lib/dialog';
 // R78 for verified winners (all OFF): prizes (gameRewards), their details (winnerDetails) and internships. Servers: r78_rewards.py, internships.py.
 import React, { useState } from 'react';
-import { Alert, Platform, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
 import { PhoneField, validPhone } from '../components/PhoneField';
@@ -22,7 +23,7 @@ export function GamePrizes() {
     {d ? <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text> : null}<DetailsForm /></Screen>;
 }
 
-const sure = (go: () => void) => { const q = 'Delete your saved details?'; if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(q)) go(); return; } Alert.alert(q, undefined, [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]); };
+const sure = async (go: () => void) => { if (await confirm({ title: 'Delete your saved details?', ok: 'Delete', cancel: 'Keep', destructive: true })) go(); };
 /** What a winner shares with VibeLoop staff. Address, phone and email are kept encrypted and never shown to anybody else. */
 export function DetailsForm({ savedOnly }: { savedOnly?: boolean }) {
   const { d, err, load } = useGet<any>(online() ? '/me/r78/details' : null); const [edit, setEdit] = useState<Details | null>(null); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();

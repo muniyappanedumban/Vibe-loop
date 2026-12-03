@@ -6,7 +6,7 @@
 Only low-risk derived data is purged here (read notifications, search history). Posts, chats and money records are
 never touched by this job; their lifecycle stays with deletion requests and the ledger."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import delete, select, func, text
+from sqlalchemy import delete, select, func, text, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -23,6 +23,7 @@ DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "d
             # India-only admin spec §08 (owner defaults): one place for professional-data retention. Each module reads its
             # window with days(db, key) instead of a constant; until that module ships, the admin page says so.
             "leadFormsDays": 90, "tempGroupsDays": 0, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365,
+            "securityLogsDays": 0,      # sign-in records with a shortened IP address; the law asks for at least a year (a lawyer confirms)
             "safetyAlertsDays": 0}      # no confirmed period: a lawyer gives it, before features.safetyRules or safetyWords goes ON
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
     "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
@@ -30,7 +31,7 @@ MODULE_KEYS = {  # key → (label, module, a route that exists once the module i
     "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Jobs", "POST /jobs"),
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
 }
-LIMITS = (0, 3650)
+LIMITS, BATCH = (0, 3650), 5000
 
 
 def days(db: Session, key: str) -> int:
@@ -79,6 +80,7 @@ def put_policy(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)
             p[k] = v; continue
         if not isinstance(v, int) or isinstance(v, bool) or not LIMITS[0] <= v <= LIMITS[1]: raise HTTPException(400, f"{k} is days, 0 (keep) to 3650")
         if 0 < v < 30: raise HTTPException(400, f"{k}: at least 30 days, or 0 to keep")
+        if k == "securityLogsDays" and 0 < v < 365: raise HTTPException(400, "securityLogsDays: at least 365 days, or 0 to keep")
         if k == "tempGroupsDays" and v != p[k]: p["tempGroupsSet"] = M.now_ms()      # people get the whole period from now on, also for groups that ended long ago
         p[k] = v
     db.merge(M.KV(ns="privacy", key="retention", value=p)); audit(db, a.handle, "retention.policy", str(b)); db.commit(); return p
@@ -98,8 +100,23 @@ def _targets(db: Session, p: dict, now: int):
         out.append(("safetyAlerts", select(func.count()).select_from(M.KV).where(*w), delete(M.KV).where(*w).execution_options(synchronize_session=False)))
     return out
 
+def _security_records(db: Session, cut: int, dry: bool) -> dict:
+    """Sign-in records before `cut`, a few thousand at a time with a commit after each: nobody who signs in meanwhile waits (a row in use is left for the next run).
+    Sessions stay, without their address: without them a new phone wouldn't be noticed."""
+    E, O, A = M.SecurityEvent, M.OtpRequest, M.AuthSession; res = {}
+    for name, T, w in (("securityEvents", E, (E.at < cut,)), ("signInCodes", O, (O.at < cut,)), ("sessionAddresses", A, (A.last_seen < cut, A.ip != ""))):
+        if dry: res[name] = int(db.scalar(select(func.count()).select_from(T).where(*w)) or 0); continue
+        n = 0
+        while ids := list(db.scalars(select(T.id).where(*w).limit(BATCH).with_for_update(skip_locked=True))):
+            q = update(T).values(ip="") if T is A else delete(T)
+            n += db.execute(q.where(T.id.in_(ids)).execution_options(synchronize_session=False)).rowcount or 0; db.commit()
+        res[name] = n
+    return res
+
 def execute(db: Session, dry: bool, by: str) -> dict:
     p = policy(db); now = M.now_ms(); res = {}
+    if p["securityLogsDays"] and not dry: audit(db, by, "retention.sign_in_records", f"older than {p['securityLogsDays']} days")      # written with the first step
+    if p["securityLogsDays"]: res.update(_security_records(db, now - p["securityLogsDays"] * DAY, dry))      # first: it commits as it goes
     if not dry:
         from .search_ux import purge_old
         res["searchLog"] = purge_old(db)  # aggregate search log: always 90 days
@@ -152,7 +169,8 @@ def public_policy(db: Session = Depends(get_db)):
     p = policy(db); auto = bool(p.get("scheduled"))
     def line(days: int, what: str) -> dict:
         return {"what": what, "days": days or None, "text": (f"Deleted after {days} days" + ("" if auto else " (when staff run the clean-up)")) if days else "Kept until you delete it"}
-    return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history")],
+    return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history"),
+                      *([{"what": "Sign-in and security records", "days": s, "text": f"Deleted after {s} days" + ("" if auto else " (when staff run the clean-up)") + ". The list of your devices stays, without the address."}] if (s := int(p["securityLogsDays"])) else [])],
             "always": ["Posts, chats and your files stay until you delete them or delete your account.",
                        "Payment and order records are not removed by this clean-up; they follow VibeLoop's money-records rules."],
             "dataRequestDays": int(p["dsarDueDays"])}

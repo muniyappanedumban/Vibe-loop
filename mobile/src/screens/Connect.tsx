@@ -33,7 +33,10 @@ export function Search({ navigation, route }: any) {
   const k = q.trim().toLowerCase(); const sidOn = useConfig(c => (c.cfg.features as any).short_id_search === true);
   // Signed in: people & Drops come from the server (/search) so results aren't limited to the cached feed.
   const [srv, setSrv] = useState<{ q: string; people: any[]; posts: any[] } | null>(null);
-  useEffect(() => { if (!online() || !k) { setSrv(null); return; } const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(sidOn && isShortId(k) ? normSid(k) : k)}`).then(setSrv).catch(() => setSrv(null)), 250); return () => clearTimeout(t); }, [k, sidOn]);
+  const [bad, setBad] = useState(false), [again, setAgain] = useState(0);      // the search itself failed: that isn't "no results"
+  useEffect(() => { setBad(false); if (!online() || !k) { setSrv(null); return; } let on = true;      // an answer for what was typed before is dropped
+    const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(sidOn && isShortId(k) ? normSid(k) : k)}`).then(x => { if (on) setSrv(x); }).catch(() => { if (on) { setSrv(null); setBad(true); } }), 250);
+    return () => { on = false; clearTimeout(t); }; }, [k, sidOn, again]);
   // Search v2 (server): hashtags, Hoods, Loops, typo-tolerant people; private history + type-ahead suggestions.
   const [v2, setV2] = useState<{ people?: any[]; tags?: any[]; hoods?: any[]; loops?: any[]; fuzzy?: boolean } | null>(null);
   // CAT10K M047.A08 result filters (client-side over the results already fetched)
@@ -54,20 +57,18 @@ export function Search({ navigation, route }: any) {
       .then(r => { setSaved(r.items ?? []); setSavedErr(null); }).catch(e => setSavedErr(e?.message ?? 'Could not save this search')).finally(() => setSavingQ(false)); };
   useEffect(() => {
     if (!online() || !k) { setV2(null); setSugg([]); return; }
-    const t = setTimeout(() => {
-      call<any>('GET', `/search/v2?q=${encodeURIComponent(k)}&type=all&limit=8`).then(setV2).catch(() => setV2(null));
-      call<any[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`).then(setSugg).catch(() => setSugg([]));
-    }, 300);
-    return () => clearTimeout(t);
+    let on = true; const t = setTimeout(() => call<any[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`).then(x => { if (on) setSugg(x); }).catch(() => { if (on) setSugg([]); }), 300);
+    return () => { on = false; clearTimeout(t); };
   }, [k]);
   // FSI-5 Search v3: one ranked list with how each result matched, a type filter, and "Related" kept separate.
   const [ty, setTy] = useState<'all' | 'people' | 'posts' | 'tags' | 'loops'>('all'); const [tabHits, setTabHits] = useState<Record<string, number>>({});
   const [v3, setV3] = useState<{ results: any[]; related: any[]; expandedWith?: string[]; restricted?: boolean; clickToken?: string } | null>(null);
   useEffect(() => {
     if (!online() || !k) { setV3(null); return; }
-    const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(setV3).catch(() => setV3(null)), 300);
-    return () => clearTimeout(t);
-  }, [k, ty]);
+    let on = true; const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(x => { if (on) { setV3(x); setV2(null); } })
+      .catch(() => { if (!on) return; setV3(null); call<any>('GET', `/search/v2?q=${encodeURIComponent(k)}&type=all&limit=8`).then(x => { if (on) setV2(x); }).catch(() => { if (on) setV2(null); }); }), 300);      // v2 only where v3 is off
+    return () => { on = false; clearTimeout(t); };
+  }, [k, ty, again]);
   const MATCH: Record<string, string> = { exact: 'Exact', phrase: 'Phrase', prefix: 'Starts with', synonym: 'Also known as', title: 'In title', hashtag: 'Hashtag', partial: 'Partial', typo: 'Close spelling' };
   const openV3 = (x: any) => x.type === 'people' ? navigation.navigate('CreatorProfile', { id: x.id }) : x.type === 'posts' ? navigation.navigate('PostDetail', { id: x.id })
     : x.type === 'tags' ? setQ(x.title) : x.type === 'hoods' ? navigation.navigate('TownRoom', { id: x.id }) : x.type === 'loops' ? navigation.navigate('LoopDetail', { id: x.id }) : undefined;
@@ -81,11 +82,13 @@ export function Search({ navigation, route }: any) {
     msgs: st.chats.flatMap(c => c.msgs.filter(m => m.text.toLowerCase().includes(k)).map(m => ({ c, m }))),
     moji: offered(VIBEMOJI, hidden).filter(m => (m.name + m.category).toLowerCase().includes(k)).slice(0, 12),
   } : null, [k, st.posts, st.chats, st.blocked, srv, v2, hidden]);
-  const count = (r ? Object.values(r).reduce((a, x) => a + x.length, 0) : 0) + (v2?.tags?.length ?? 0) + (v2?.hoods?.length ?? 0) + (v2?.loops?.length ?? 0);
+  const count = (r ? Object.values(r).reduce((a, x) => a + x.length, 0) : 0) + (v2?.tags?.length ?? 0) + (v2?.hoods?.length ?? 0) + (v2?.loops?.length ?? 0) + (v3 ? v3.results.length + v3.related.length : 0);
+  const none = !!k && !count && !bad && (!!srv || !online()); const [trend, setTrend] = useState<{ q: string }[]>([]);
+  useEffect(() => { if (none && online()) call<{ q: string }[]>('GET', '/search/trending?limit=6').then(setTrend).catch(() => {}); }, [none]);
   return (
     <Screen>
       <Header title={$t("app.screens.Connect.seek", "Seek")} sub={k ? `${count} results for “${q}”` : 'People, Drops, Hoods, messages, VibeMoji'} />
-      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search VibeLoop")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.clear_search", "Clear search")} hitSlop={12} onPress={() => { setQ(''); setClearN(n => n + 1); }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</Fx>
+      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search VibeLoop")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.clear_search", "Clear search")} hitSlop={12} onPress={() => { setQ(''); setClearN(n => n + 1); }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</Fx>
       {savedOn && k ? <Pressable onPress={toggleSaved} disabled={savingQ} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4 }}>
         <Text style={{ color: C.violet, fontWeight: '700' }}>{isSaved(saved, q) ? '★ Saved — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
       {savedOn && k && savedErr ? <Text style={[T.small, { color: C.danger }]}>{savedErr}</Text> : null}
@@ -113,7 +116,10 @@ export function Search({ navigation, route }: any) {
       {k ? <Row icon="users" title={`Find Hoods matching “${q}”`} sub={$t("app.screens.Connect.communities_live_in_hush_hoods", "Communities live in Hush → Hoods")} onPress={() => navigation.navigate('ChatMain', { screen: tabAlias('Towns') })} /> : null}
       {k ? <Row icon="chat" title={`Search messages for “${q}” in Hush`} sub={$t("app.screens.Connect.opens_find_anything_in_hush", "Opens Find Anything in Hush")} onPress={() => navigation.navigate('ChatSearch')} /> : null}
       {r?.moji.length ? <Section title={$t("app.screens.Connect.vibemoji", "VibeMoji")}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{r.moji.map(m => <Pressable key={m.id} onPress={() => navigation.navigate('Emoji', { q: m.name })} style={{ alignItems: 'center', width: 70 }}><VibeMoji id={m.id} size={48} /><Text style={{ fontSize: 10, fontWeight: '700', textAlign: 'center', color: C.ink }} numberOfLines={1}>{m.name}</Text></Pressable>)}</View></Section> : null}
-      {k && !count ? <Text style={[T.small, { marginTop: 24, textAlign: 'center' }]}>{$t("app.screens.Connect.no_results_try_another_word", "No results. Try another word.")}</Text> : null}
+      {none ? <><Text style={[T.small, { marginTop: 24, textAlign: 'center' }]}>{$t("app.screens.Connect.no_results_try_another_word", "No results. Try another word.")}</Text>
+        {trend.length ? <Section title={$t("app.screens.Connect.others_search_for", "Others search for")}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(x => <Chip key={x.q} label={x.q} icon="search" onPress={() => setQ(x.q)} />)}</View></Section> : null}</> : null}
+      {k && bad && !count ? <View style={{ alignItems: 'center', gap: 10, marginTop: 24 }}><Text style={T.small}>{$t("app.screens.Connect.search_failed", "Search didn't work. Check your connection.")}</Text>
+        <Chip label={$t("app.screens.Connect.try_again", "Try again")} onPress={() => setAgain(n => n + 1)} /></View> : null}
     </Screen>
   );
 }

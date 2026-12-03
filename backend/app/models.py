@@ -652,6 +652,10 @@ def _trgm(table, name: str, expr: str):
     ).execute_if(dialect="postgresql"))
 _trgm(User.__table__, "ix_users_handle_trgm", "lower(handle)"); _trgm(User.__table__, "ix_users_name_trgm", "lower(name)")
 _trgm(Post.__table__, "ix_posts_text_trgm", "lower(text)"); _trgm(Town.__table__, "ix_towns_name_trgm", "lower(name)")
+_trgm(Town.__table__, "ix_towns_about_trgm", "lower(about)"); _trgm(Loop.__table__, "ix_loops_title_trgm", "lower(title)")      # migration c4e6f8a0b2d5, with the next four
+for _f in ("handle", "name"):
+    event.listen(User.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_users_{_f}_start ON users (lower({_f}) text_pattern_ops)").execute_if(dialect="postgresql"))
+    event.listen(User.__table__, "after_create", DDL(f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') THEN CREATE INDEX IF NOT EXISTS ix_users_{_f}_verified_trgm ON users USING gin (lower({_f}) gin_trgm_ops) WHERE verified; END IF; END $$;").execute_if(dialect="postgresql"))
 for _f in ("owner", "status"):   # Studio jobs (migration d6f8b0c2e4a5)
     event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_studiojob_{_f} ON kv ((value ->> '{_f}')) WHERE ns = 'studiojob'").execute_if(dialect="postgresql"))
 

@@ -7,7 +7,7 @@ import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import { ReportFlag } from '../components/ReportFlag';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Platform, ScrollView } from 'react-native';
+import { AppState, View, Text, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
@@ -44,7 +44,7 @@ export function LiveNow({ navigation }: any) {
 export function LiveRoom({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useToast();
   const [v, setV] = useState<Live | null>(route?.params?.live ?? null); const [err, setErr] = useState<string | null>(null);
-  const [msgs, setMsgs] = useState<{ id: number; text: string; by: string; at: number }[]>([]); const [txt, setTxt] = useState('');
+  const [msgs, setMsgs] = useState<{ id: number; text: string; by: string; at: number; mine?: boolean }[]>([]); const [txt, setTxt] = useState('');
   const [media, setMedia] = useState<'none' | 'connecting' | 'on' | 'unsupported'>('none'); const roomRef = useRef<any>(null); const box = useRef<any>(null);
   const after = useRef(0); const opened = useRef<number | null>(null);   // the newest comment when the room opened: only later ones move
   const me = useSession(s => s.activeId); const mine = !!v?.token && v.hostId === me;  // also when the host comes back to a live that is still on
@@ -128,7 +128,7 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
     call<Q[]>('GET', `/live/${id}/questions`).then(setQs).catch(off(() => setQs(null)));
     call<{ vote: Vote }>('GET', `/live/${id}/vote`).then(r => setVote(r.vote)).catch(off(() => setVote(undefined)));
   };
-  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [id]);
+  useEffect(() => { load(); const t = setInterval(() => { if (AppState.currentState !== 'background') load(); }, 5000); return () => clearInterval(t); }, [id]);
   const err = (e: any) => show(e?.status === 429 ? 'Slow down a little' : e.message, 'err');
   const react = (k: string) => call<any>('POST', `/live/${id}/reactions`, { key: k }).then(r => setTot(r?.totals ?? r)).catch(err);
   const ask = () => { const t = q.trim(); if (t.length < 3) return; call<Q[]>('POST', `/live/${id}/questions`, { text: t }).then(r => { setQ(''); setQs(r); }).catch(err); };

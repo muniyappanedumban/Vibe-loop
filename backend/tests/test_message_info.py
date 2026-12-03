@@ -35,3 +35,13 @@ def test_a_blocked_member_is_not_named(client, riya, admin):
     db = SessionLocal(); db.add(M.Edge(user_id="u1", kind="block", target="usr_riya")); db.commit(); db.close()
     d = client.get(f"/messages/{m['id']}/info", headers=riya)
     assert d.status_code in (200, 403, 404) and (d.status_code != 200 or (d.json()["items"] == [] and d.json()["deliveredCount"] == 0))
+
+
+def test_the_chat_list_marks_new_messages_delivered_not_read(client, riya, admin):
+    """A phone in the background holds no live connection: what came meanwhile is delivered once the app fetches its chat list."""
+    cfg(client, admin, {"features": {"messageInfo": True}}); a1 = login(client, "u1@demo.vibeloop.app")
+    ids = [client.post("/conv/cv_u1/messages", headers=riya, json={"text": t}).json()["id"] for t in ("one", "two")]
+    unread = lambda: next(c["unread"] for c in client.get("/conv", headers=a1).json() if c["id"] == "cv_u1")
+    n = unread(); assert n >= 2 and unread() == n          # still unread
+    for i in ids:
+        d = client.get(f"/messages/{i}/info", headers=riya).json(); assert d["deliveredCount"] == 1 and d["readCount"] == 0

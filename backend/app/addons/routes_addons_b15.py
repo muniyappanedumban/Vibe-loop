@@ -344,8 +344,8 @@ def fire_due(db: Session, conv_ids: list[str] | None = None) -> int:
     for d in rows:
         d.fired = True
         c = db.get(M.Conv, d.conv_id)
-        if c and on(db, None, F_CD) and not blocked_pair(db, c):
-            for m in c.members: push(m, f"⏳ {d.title} — it's time!", "The countdown just hit zero", "CountdownTogether", {"convId": c.id})
+        if c and not blocked_pair(db, c):
+            for m in [x for x in c.members if on(db, db.get(M.User, x), F_CD)]: push(m, f"⏳ {d.title} — it's time!", "The countdown just hit zero", "CountdownTogether", {"convId": c.id})
     if rows: db.commit()
     return len(rows)
 
@@ -427,6 +427,7 @@ def ring_due(db: Session) -> int:
     for w in db.scalars(select(B15WakeCall).where(B15WakeCall.status == "pending", B15WakeCall.due_at <= t).limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all():
         n += 1
         if blocked_between(db, w.from_id, w.to_id): w.status = "cancelled"; continue   # blocked since it was set
+        if not on(db, db.get(M.User, w.to_id), F_WAKE): w.status = "cancelled"; continue      # off for the sleeper: its time passes without a push
         w.status, w.rung_at = "rung", t
         f = db.get(M.User, w.from_id)
         push(w.to_id, f"⏰ Wake up! — {f.name if f else 'your buddy'}", w.note or "Tap “I'm up” to keep your streak", "WakeUpBuddy")

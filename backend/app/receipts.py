@@ -71,3 +71,35 @@ def statuses(db: Session, msgs: list[M.ChatMsg], me: M.User, c: M.Conv) -> dict:
         read = see_read and all(o in rs and rs[o].read_at and users.get(o) and receipts_on(users[o]) for o in others)
         out[m.id] = "read" if read else ("delivered" if delivered else "sent")
     return out
+
+def caught_up(db: Session, u: M.User, convs: list, pre: dict) -> None:
+    """The list is ready: a message deleted at this moment, or the same receipts written by another request, must not cost it."""
+    from sqlalchemy.exc import SQLAlchemyError
+    try: _caught_up(db, u, convs, pre)
+    except SQLAlchemyError: db.rollback()
+
+def _caught_up(db: Session, u: M.User, convs: list, pre: dict) -> None:
+    """The chat list reached this phone, so it has the new messages' words: delivered. A phone holds no live connection in the background, so they were not marked when sent.
+    `pre` is prefetch_convs(): one small query while nothing is new; at most the newest 500 (opening a chat marks the rest)."""
+    from sqlalchemy import BigInteger, String, column, values
+    from sqlalchemy.dialects.postgresql import insert
+    from .realtime import feature, publish
+    from .routes_chat import my_state, live_filter
+    new = {c.id: c for c in convs if pre["unread"].get(c.id) and (m := pre["last"].get(c.id)) and m.sender != u.id}
+    if not new or not feature(db, u, "readReceipts"): return
+    last = {pre["last"][i].id: i for i in new}
+    for mid in db.scalars(select(M.MessageReceipt.message_id).where(M.MessageReceipt.user_id == u.id, M.MessageReceipt.message_id.in_(last))): new.pop(last[mid])
+    if not new: return
+    now = M.now_ms()
+    lr = values(column("cid", String), column("lr", BigInteger), name="lr").data([(i, int(my_state(c, u.id).get("lastRead", 0) or 0)) for i, c in new.items()])
+    rows = db.execute(select(M.ChatMsg.id, M.ChatMsg.sender, M.ChatMsg.conv_id).join(lr, lr.c.cid == M.ChatMsg.conv_id).where(M.ChatMsg.sender != u.id, M.ChatMsg.at > lr.c.lr, live_filter(now))
+                      .order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(500)).all()
+    if not rows: return
+    got = set(db.scalars(insert(M.MessageReceipt).values([{"message_id": r.id, "user_id": u.id, "delivered_at": now} for r in sorted(rows, key=lambda r: r.id)]).on_conflict_do_nothing().returning(M.MessageReceipt.message_id)))
+    newest = {}
+    for r in rows:
+        if r.id in got: newest.setdefault((r.sender, r.conv_id), r.id)
+    tell = [(s, cid, mid) for (s, cid), mid in newest.items()]
+    if not tell: return
+    db.commit()
+    for s, cid, i in tell: publish([s], {"type": "receipt", "convId": cid, "messageId": i, "userId": u.id, "kind": "delivered", "at": now})

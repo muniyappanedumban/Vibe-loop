@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type Policy = { readNoticesDays: number; searchHistoryDays: number; safetyAlertsDays?: number; leadFormsDays?: number; tempGroupsDays?: number; cvAfterJobCloseDays?: number; meetingRecordsDays?: number;
+type Policy = { readNoticesDays: number; searchHistoryDays: number; safetyAlertsDays?: number; securityLogsDays?: number; leadFormsDays?: number; tempGroupsDays?: number; cvAfterJobCloseDays?: number; meetingRecordsDays?: number;
   modules?: Record<string, { label: string; module: string; live: boolean }> };
-type DayKey = 'readNoticesDays' | 'searchHistoryDays' | 'safetyAlertsDays' | 'leadFormsDays' | 'tempGroupsDays' | 'cvAfterJobCloseDays' | 'meetingRecordsDays';
-const LABEL: Partial<Record<DayKey, string>> = { readNoticesDays: 'Read notifications', searchHistoryDays: 'Search history', safetyAlertsDays: 'Closed safety alerts (ask a lawyer how long first)' };
+type DayKey = 'readNoticesDays' | 'searchHistoryDays' | 'safetyAlertsDays' | 'securityLogsDays' | 'leadFormsDays' | 'tempGroupsDays' | 'cvAfterJobCloseDays' | 'meetingRecordsDays';
+const LABEL: Partial<Record<DayKey, string>> = { readNoticesDays: 'Read notifications', searchHistoryDays: 'Search history', securityLogsDays: 'Sign-in and security records (at least 365 days; ask a lawyer first)', safetyAlertsDays: 'Closed safety alerts (ask a lawyer how long first)' };
 
 export function Retention() {
   const { Card } = KIT;
@@ -22,7 +22,7 @@ export function Retention() {
   const exportUser = async () => {
     try { const d = await api(`/admin/privacy/users/${encodeURIComponent(uid.trim())}/export?reason=${encodeURIComponent(why.trim())}`) as { chatsNote?: string; incomplete?: string[] };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = `export-${uid.trim()}.json`; a.click();
-      setMsg(['Export downloaded (audited).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')} could not be read.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
+      setMsg(['Export downloaded (audited).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')}.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
   };
   return (
     <div className="grid">

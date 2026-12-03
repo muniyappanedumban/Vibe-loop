@@ -14,6 +14,7 @@ const calls = callCounter();
 /** Call screens hold this from ringing until the call ends: `useEffect(() => holdCall(), [])`-style; returns the release. */
 export const holdCall = calls.hold;
 export const inCall = calls.active;
+export const onCallsOver = calls.over;
 const covers = callCounter();
 /** A full-screen layer (media viewer) that a promotion or an outside link must not appear over or navigate under. Returns the release. */
 export const holdQuiet = covers.hold;

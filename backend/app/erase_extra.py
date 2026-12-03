@@ -30,7 +30,7 @@ BY_POST = {"post_reports": "what staff decided after reports of a post", "ctool"
 # KV rows of these namespaces go when value[field] is the person's id.
 BY_OWNER = {"wmcopy": "owner", "biz_page": "owner", "biz_update": "by", "org_enquiry": "from", "idea": "by", "mood_held": "user", "worth_post": "owner", "worth_review": "by", "sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user", "intcert": "uid"}
 # Tables that name a person without a foreign key: rows that are only about this person.
-TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("post_tags", "author_id"), ("wallet_entries", "user_id"), ("access_grants", "subject_id"), ("emergency_info", "user_id")]   # media_uses: where their files were used; the files themselves go
+TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("post_tags", "author_id"), ("search_names", "user_id"), ("wallet_entries", "user_id"), ("access_grants", "subject_id"), ("emergency_info", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
     "KV tab_remind": "when a shared expense was last reminded: a time, no person (R155)",
     "emergency_requests, retired_short_ids": "R138: a staff opening of someone's emergency info is a legal record of who looked and why (the info itself is deleted); a retired ID is never given again",
@@ -208,17 +208,23 @@ def _ask_votes(db: Session, uid: str):
 def _games(db: Session, uid: str):
     """Every game row that names them goes or is scrubbed, also one they left before (vibeloop5): games live 24 h, ≤ 3 per chat, so this scan
     of the recent ones is small; older finished rows are removed by expiry too."""
-    from sqlalchemy import delete
+    import json
+    from sqlalchemy import Text, cast, delete, or_
+    from .chat_games import left
+    named = lambda col: cast(col, Text).contains(f'"{uid}"', autoescape=True)   # noqa: E731
     db.execute(delete(M.GameSession).where(M.GameSession.created_by == uid))
-    for g in db.scalars(select(M.GameSession).where(M.GameSession.expires_at > M.now_ms() - 7 * 86_400_000).with_for_update()):
-        if uid not in (g.players or []) and not any(x.get("by") == uid for x in ((g.state or {}).get("log") or [])): continue
+    for g in db.scalars(select(M.GameSession).where(M.GameSession.expires_at > M.now_ms() - 7 * 86_400_000, or_(named(M.GameSession.players), named(M.GameSession.state))).order_by(M.GameSession.id).with_for_update()):
         st = dict(g.state or {})
         st["log"] = [{"by": "gone", "m": {}, "at": x.get("at")} if x.get("by") == uid else x for x in (st.get("log") or [])]
         st["words"] = [{**w, "by": "gone"} if w.get("by") == uid else w for w in (st.get("words") or [])]
         for k in ("winner",): st.pop(k, None) if st.get(k) == uid else None
         if (st.get("claim") or {}).get("by") == uid or (st.get("claim") or {}).get("winner") == uid: st.pop("claim", None)
-        g.players = [p for p in (g.players or []) if p != uid]; g.state = st
-        if g.turn == uid: g.turn = g.players[0] if g.players else None
+        was = uid in (g.players or []); g.players = [p for p in (g.players or []) if p != uid]; g.state = st
+        if was and g.status == "open": g.version += 1; left(g, uid)
+        elif g.turn == uid: g.turn = g.players[0] if g.players else None
+        if f'"{uid}"' in (raw := json.dumps(g.state)):      # a judged game names its players all over its state (seats, scores, result): the seat stays, the person doesn't
+            seat = ((g.state or {}).get("players") or [uid]).index(uid) if uid in ((g.state or {}).get("players") or [uid]) else 0
+            g.state = json.loads(raw.replace(f'"{uid}"', f'"gone{seat}"'))
 
 
 def _earlier_texts(db: Session, uid: str):
@@ -235,6 +241,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("emergency info", lambda: __import__("app.emergency", fromlist=["erase"]).erase(db, uid)))   # R138 B: hard delete
     steps.append(("studio jobs", lambda: __import__("app.studio_jobs", fromlist=["erase"]).erase(db, uid)))   # R132
     steps.append(("safety warnings", lambda: __import__("app.safety_rules", fromlist=["erase"]).erase(db, uid)))   # R132: the count; alerts go by the retention policy (safetyAlertsDays)
+    steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go. Before the competitions: a move locks its game first, then the competition
     steps.append(("competition teams", lambda: __import__("app.competitions", fromlist=["erase"]).erase(db, uid)))   # R78: off every team; empty teams → walkovers
     steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
     steps.append(("ad phone buttons", lambda: __import__("app.routes_ad_creatives", fromlist=["erase"]).erase(db, uid)))
@@ -245,7 +252,6 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))   # events they made go with EVERYONE's answers to them
-    steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
     steps.append(("user themes", lambda: __import__("app.user_themes", fromlist=["erase"]).erase(db, uid)))      # APPEAR-3: personal colours + published themes
     for ns, f in BY_OWNER.items():
         if ns == "lifereel":      # its cards are emptied in the same step as the shares go: a failure keeps both, and the list, for the retry

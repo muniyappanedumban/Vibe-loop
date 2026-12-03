@@ -135,7 +135,7 @@ export function GetStarted({ navigation }: any) {
       </>) : (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.people_you_might_like", "People you might like")}</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.GetStarted.based_on_what_you_picked_plus_popular_cr", "Based on what you picked, plus popular creators. Private accounts get a follow request.")}</Text>
-        {sugErr && !sug ? <Card><Text style={[T.small, { color: C.danger }]}>{sugErr}</Text><Btn small kind="ghost" title={$t("app.screens.GetStarted.try_again", "Try again")} onPress={loadSug} style={{ marginTop: 8 }} /></Card> : !sug ? <SkeletonCard media={false} /> : !sug.length ? <Card><Text style={T.small}>{$t("app.screens.GetStarted.no_suggestions_yet_you_can_find_people_a", "No suggestions yet. You can find people any time in Search.")}</Text></Card> :
+        {sugErr && !sug ? <Card><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger }]}>{sugErr}</Text><Btn small kind="ghost" title={$t("app.screens.GetStarted.try_again", "Try again")} onPress={loadSug} style={{ marginTop: 8 }} /></Card> : !sug ? <SkeletonCard media={false} /> : !sug.length ? <Card><Text style={T.small}>{$t("app.screens.GetStarted.no_suggestions_yet_you_can_find_people_a", "No suggestions yet. You can find people any time in Search.")}</Text></Card> :
           sug.map(x => (
             <Card holds key={x.user.id} style={{ marginBottom: 8 }} onPress={() => setSel(s => toggle(s, x.user.id))}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

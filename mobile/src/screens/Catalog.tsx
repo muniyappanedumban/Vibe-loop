@@ -44,7 +44,7 @@ export function Features({ navigation, route }: any) {
         <Chip label={$t("app.screens.Catalog.glow_and_hush", "Glow and Hush")} active={tab === 'social'} onPress={() => { setTab('social'); setOpen('home'); }} />
         <Chip label={$t("app.screens.Catalog.small_extras", "Small extras")} active={tab === 'genz'} onPress={() => { setTab('genz'); setOpen('Glow'); }} />
       </View>
-      <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Catalog.find_a_feature", "Find a feature")} accessibilityLabel={$t("app.screens.Catalog.find_a_feature", "Find a feature")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
+      <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Catalog.find_a_feature", "Find a feature")} accessibilityLabel={$t("app.screens.Catalog.find_a_feature", "Find a feature")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
       {groups.map(g => { const isOpen = open === g.key || !!q.trim(); return (
         <Card key={g.key} style={{ marginBottom: 10, padding: 12 }}>
           <Pressable onPress={() => setOpen(isOpen ? null : g.key)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
