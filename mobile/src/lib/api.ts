@@ -75,7 +75,7 @@ export async function loadDeviceId() {
 }
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
-import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, type RefreshOutcome } from './tokenRefresh';
+import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, keepRenewed, renewsSession, type RefreshOutcome } from './tokenRefresh';
 export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region'; message: string }>(() => ({ kind: null, message: '' }));
 /** EM-20-006 token rotation (server lane): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
@@ -113,7 +113,9 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, ...(Platform.OS !== 'web' ? { 'x-platform': Platform.OS } : {}), 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
-    const data = await r.json().catch(() => ({})); if (gone()) throw changed();
+    const data = await r.json().catch(() => ({}));
+    if (r.ok && renewsSession(method, path)) await keepRenewed({ has: id => useSession.getState().accounts.some(a => a.id === id), active: () => useSession.getState().activeId, set: secure.set, use: t => useSession.setState({ token: t }) }, callerId, data);
+    if (gone()) throw changed();
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     // a sign-in refused for a suspended account says so on the sign-in screen: the account active on this phone may be another one

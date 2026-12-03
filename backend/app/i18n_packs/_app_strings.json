@@ -1137,6 +1137,7 @@
  "app.components.AdLeadForm.sending": "Sending…",
  "app.components.AdLeadForm.send": "Send",
  "app.components.AdLeadForm.cancel": "Cancel",
+ "app.components.DropGrid.not_removed": "Not removed. Try again.",
  "app.components.DropGrid.remove": "Remove from saved",
  "app.components.DropGrid.failed": "That didn't load. Try again.",
  "app.components.DropGrid.not_cleared": "Not cleared. Try again.",

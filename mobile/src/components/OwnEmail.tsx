@@ -1,9 +1,9 @@
 // For accounts finished by phone alone: shows that the email on the account is one's own, with a code by SMS and one by email. Server: own_email.py.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
-import { call, online, saveAccountToken, useSession } from '../lib/api';
+import { call, online } from '../lib/api';
 import { Btn, Card, Field } from './UI';
 
 type Contact = { email: string; emailVerified: boolean; phone: string | null; phoneVerified: boolean };
@@ -12,14 +12,12 @@ const six = (s: string) => s.replace(/\D/g, '').slice(0, 6);
 
 export function OwnEmail() {
   const [c, setC] = useState<Contact | null>(null); const [sent, setSent] = useState<Sent | null>(null); const [done, setDone] = useState(false);
-  const [p, setP] = useState(''); const [e, setE] = useState(''); const [totp, setTotp] = useState(''); const [busy, setBusy] = useState(false); const [no, setNo] = useState('');
+  const [p, setP] = useState(''); const [e, setE] = useState(''); const [totp, setTotp] = useState(''); const [busy, setBusy] = useState(false); const going = useRef(false); const [no, setNo] = useState('');
   useEffect(() => { let live = true; if (online()) call<Contact>('GET', '/me/contact').then(r => { if (live) setC(r); }).catch(() => {}); return () => { live = false; }; }, []);
-  const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setNo(''); try { await f(); } catch (x: any) { setNo(x?.message ?? $t("app.components.OwnEmail.failed", "That didn't work. Try again.")); } finally { setBusy(false); } };
+  const run = async (f: () => Promise<void>) => { if (going.current) return; going.current = true; setBusy(true); setNo(''); try { await f(); } catch (x: any) { setNo(x?.message ?? $t("app.components.OwnEmail.failed", "That didn't work. Try again.")); } finally { going.current = false; setBusy(false); } };
   const start = () => run(async () => { setSent(await call<Sent>('POST', '/me/email/own/start')); setP(''); setE(''); setTotp(''); });
   const confirm = () => run(async () => {
-    const ss = useSession.getState(); const acc = ss.accounts.find(a => a.id === ss.activeId);   // the account that asked: the answer is its new sign-in
-    const r = await call<any>('POST', '/me/email/own/confirm', { phoneCode: p, emailCode: e, ...(sent?.needsTotp ? { totp } : {}) });
-    if (acc) await saveAccountToken(acc, r.token, r.refreshToken); else useSession.setState({ token: r.token });
+    await call('POST', '/me/email/own/confirm', { phoneCode: p, emailCode: e, ...(sent?.needsTotp ? { totp } : {}) });   // call() keeps the new session (keepRenewed)
     setDone(true);
   });
   if (!c || c.emailVerified || !c.phoneVerified) return null;
