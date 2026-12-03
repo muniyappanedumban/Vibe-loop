@@ -30,7 +30,7 @@ APP_ROUTES = {
     "HushDeadlinePolls", "HushExtras", "HushGroupRoles", "HushMe", "HushNightOwl", "HushNotifications", "HushPrivacy", "HushProfile", "HushSecurity",
     "HushSettings", "HushShopList", "HushStorage", "HushTab", "HushVault", "HushVoiceNoteNotes", "IconKit", "Inbox", "JoinClips", "JoinCode",
     "KindnessStreak", "Kudos", "LanguageRegion", "LeadFormFill", "Learn", "LendAHand", "LendAHandNeed", "LendLog", "Library", "LifeReel", "Live",
-    "LiveCamera", "LiveRoom", "LocalDealsBoard", "LocalPulse", "LoopBattles", "LoopDetail", "LoopSession", "LoopSessions", "Loops", "LostFoundBoard", "LoveTrail", "Main", "Me", "MeSection",
+    "LiveCamera", "LiveRoom", "LocalDealsBoard", "LocalPulse", "LoopBattles", "LoopDetail", "LoopPost", "LoopPosts", "LoopSession", "LoopSessions", "Loops", "LostFoundBoard", "LoveTrail", "Main", "Me", "MeSection",
     "MeetingNotes", "MeetupBoard", "Memberships", "MemeMaker", "Memory", "MemoryJar", "MemoryLane", "MentorMatch", "MentorNotes", "MicroChallenge",
     "MicroChallenges", "MoodDrop", "MoodWeather", "MoodboardPins", "Motion", "MutedAndBlocked", "MyCode", "MyData", "MyReceipt", "MyReceipts", "Nearby",
     "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "Outbox",

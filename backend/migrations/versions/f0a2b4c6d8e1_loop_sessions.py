@@ -1,4 +1,4 @@
-"""R155: shared sessions of the Hush & Glow modules (all OFF). Three new tables; nothing that exists changes.
+"""R155: shared sessions and posts of the Hush & Glow modules (all OFF). Five new tables; nothing that exists changes.
 
 Revision ID: f0a2b4c6d8e1
 Revises: c7d9e1f3a5b8 (ID from vibeloop1. Goes after e9f1a3b5c7d0 once that one is in the base)
@@ -34,7 +34,19 @@ def upgrade() -> None:
         sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='SET NULL'), nullable=True), sa.Column('text', s(300), nullable=False),
         sa.Column('done', sa.Boolean(), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
     op.create_index('ix_loop_session_items_session_id', 'loop_session_items', ['session_id']); op.create_index('ix_loop_session_items_user_id', 'loop_session_items', ['user_id'])
+    op.create_table('loop_posts',
+        sa.Column('id', s(40), primary_key=True), sa.Column('module', s(20), nullable=False), sa.Column('side', s(5), nullable=False), sa.Column('type', s(8), nullable=False), sa.Column('kind', s(20), nullable=False),
+        sa.Column('owner_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), nullable=False), sa.Column('title', s(80), nullable=False), sa.Column('about', s(600), nullable=False),
+        sa.Column('area', s(60), nullable=False), sa.Column('price', sa.Integer(), nullable=True), sa.Column('photo', s(200), nullable=True), sa.Column('status', s(8), nullable=False),
+        sa.Column('chosen_id', s(40), sa.ForeignKey('users.id', ondelete='SET NULL'), nullable=True), sa.Column('expires_at', sa.BigInteger(), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
+    for c in ('owner_id', 'chosen_id'): op.create_index(f'ix_loop_posts_{c}', 'loop_posts', [c])
+    op.create_index('ix_loop_posts_list', 'loop_posts', ['module', 'side', 'status', 'at']); op.create_index('ix_loop_posts_due', 'loop_posts', ['status', 'expires_at'])
+    op.create_table('loop_post_replies',
+        sa.Column('post_id', s(40), sa.ForeignKey('loop_posts.id', ondelete='CASCADE'), primary_key=True), sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True),
+        sa.Column('status', s(8), nullable=False), sa.Column('text', s(300), nullable=False), sa.Column('amount', sa.Integer(), nullable=True), sa.Column('confirmed', sa.Boolean(), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
+    op.create_index('ix_loop_post_replies_user_id', 'loop_post_replies', ['user_id'])
 
 
 def downgrade() -> None:
+    op.drop_table('loop_post_replies'); op.drop_table('loop_posts')
     op.drop_table('loop_session_items'); op.drop_table('loop_session_people'); op.drop_table('loop_sessions')

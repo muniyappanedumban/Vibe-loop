@@ -6,6 +6,8 @@ is not plainly known to both."""
 OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "loop_sessions": "id module side host_id title about kind how area place starts_at minutes seats status at",
+    "loop_posts": "id module side type kind owner_id title about area price photo status expires_at at",
+    "loop_post_replies": "post_id user_id status text amount confirmed at",
     "loop_session_people": "session_id user_id status note rating feedback attended at",
     "loop_session_items": "id session_id user_id done at",
     "loop_battle_votes": "battle_id user_id choice at",
@@ -187,6 +189,7 @@ DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
     "meetings": "application_id reminded pruned",
     "loop_sessions": "conv_id reminded",
+    "loop_posts": "chosen_id",
     "loop_session_items": "text",   # the host's words
     "meeting_participants": "feedback",   # the host's notes about a candidate
     "access_requests": "decided_by",   # R136: the staff member who decided

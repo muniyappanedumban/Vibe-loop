@@ -23,3 +23,14 @@ KINDS = {"companionMatch": {"trek": "Trekking", "photo": "Photography", "sights"
 SESSION_MODULES = ("skillSwap", "companionMatch", "eventPulse", "focusRooms", "learnLive", "volunteerNow")
 ORG_HOSTS = ("volunteerNow",)      # in Glow only a verified organisation publishes; "anyHost" doesn't lift it
 FUNCTIONS: dict[str, dict] = {m: {**{k: v for k, v in _SESSION.items() if not (m in ORG_HOSTS and k == "anyHost")}, **{f"kind_{k}": v for k, v in KINDS.get(m, {}).items()}} for m in SESSION_MODULES}
+
+# Modules on shared posts (loop_posts.py)
+POST_TYPES = {"helpLoop": {"need": "Needs help", "offer": "Offers help"}, "loopMarket": {"sell": "For sale", "swap": "To swap", "give": "To give away"},
+              "findBack": {"lost": "Lost", "found": "Found"}, "reuseLoop": {"give": "To collect", "take": "Collects"}}
+POST_MODULES = tuple(POST_TYPES)
+KINDS |= {"helpLoop": {"tech": "Phones and computers", "study": "Study", "home": "At home", "errand": "Errands", "advice": "Advice"},
+          "loopMarket": {"home": "Home", "books": "Books", "phones": "Phones and computers", "clothes": "Clothes", "sport": "Sports", "other": "Other"},
+          "findBack": {"phone": "Phone", "bag": "Bag", "keys": "Keys", "papers": "Documents", "pet": "Pet", "other": "Other"},
+          "reuseLoop": {"paper": "Paper", "plastic": "Plastic", "metal": "Metal", "glass": "Glass", "ewaste": "Electronics", "cloth": "Clothes", "furniture": "Furniture"}}
+FUNCTIONS |= {m: {"photos": "Photos", "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval",
+                  **{f"kind_{k}": v for k, v in KINDS[m].items()}} for m in POST_MODULES}

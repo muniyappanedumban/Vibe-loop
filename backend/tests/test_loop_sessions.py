@@ -31,8 +31,8 @@ def test_off_by_default_and_each_side_has_its_own_switch(client, riya, admin, u1
     assert client.post(f"/loop-sessions/{s['id']}/cancel", headers=riya).json()["status"] == "cancelled"
 
 def test_a_module_without_screens_stays_closed(client, riya, admin):
-    base(client, admin, {"features": {"helpLoop": True}})
-    assert client.post("/loop-sessions", headers=riya, json=body(module="helpLoop")).status_code == 404
+    base(client, admin, {"features": {"tripCircles": True}})
+    assert client.post("/loop-sessions", headers=riya, json=body(module="tripCircles")).status_code == 404
 
 def test_public_session_from_asking_to_feedback(client, riya, admin, u1, u3):
     on(client, admin, "anyHost")
