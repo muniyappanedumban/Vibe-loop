@@ -20,16 +20,18 @@ def prefs(u):
 
 @router.get("/me/storage/status")
 def summary(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .wm_copy import own_files
     need(db, "summary")
-    rows = db.execute(select(M.MediaFile.kind, func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, __import__("app.wm_copy", fromlist=["own_files"]).own_files()).group_by(M.MediaFile.kind)).all()
+    rows = db.execute(select(M.MediaFile.kind, func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, own_files()).group_by(M.MediaFile.kind)).all()
     tot = storage_of(db, u); p = prefs(u)
     warn = bool(p["warnBytes"]) and on(db, "warning") and tot["bytes"] >= p["warnBytes"]
     return {**tot, "byKind": {k: {"count": int(n), "bytes": int(b)} for k, n, b in rows}, "warnBytes": p["warnBytes"], "warning": warn}
 
 @router.get("/me/storage/large")
 def large(minMb: int = Query(10, ge=1, le=1024), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .wm_copy import own_files
     need(db, "large")
-    q = select(M.MediaFile).where(M.MediaFile.owner_id == u.id, M.MediaFile.size >= minMb * 1048576, __import__("app.wm_copy", fromlist=["own_files"]).own_files()).order_by(M.MediaFile.size.desc()).limit(100)
+    q = select(M.MediaFile).where(M.MediaFile.owner_id == u.id, M.MediaFile.size >= minMb * 1048576, own_files()).order_by(M.MediaFile.size.desc()).limit(100)
     return {"items": [{"id": m.id, "kind": m.kind, "name": m.name, "size": m.size, "at": m.at, "public": m.public} for m in db.scalars(q)]}
 
 @router.get("/me/storage/duplicates")

@@ -33,7 +33,8 @@ def hush_of(u: M.User) -> dict:
     return out
 
 def storage_of(db: Session, u: M.User) -> dict:
-    n, b = db.execute(select(func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, __import__("app.wm_copy", fromlist=["own_files"]).own_files())).one()
+    from .wm_copy import own_files
+    n, b = db.execute(select(func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, own_files())).one()
     return {"uploads": int(n), "bytes": int(b)}
 
 def payload(db: Session, u: M.User) -> dict:
