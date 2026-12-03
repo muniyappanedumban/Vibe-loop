@@ -58,11 +58,11 @@ export function ConnectRoutes({ o, reload }: { o: Conn; reload: () => void }) {
 }
 
 /* ---- Ads desk ---- */
-type Auction = { candidates: { campaignId: string; name: string; ecpm: number; rank: number; freqCapped: boolean; pacedOut: boolean; belowFloor: boolean; belowMinimum: boolean }[]; winner: { campaignId: string } | null };
+type Auction = { candidates: { campaignId: string; name: string; ecpm: number; rank: number; freqCapped: boolean; pacedOut: boolean; cantPay?: boolean; belowFloor: boolean; belowMinimum: boolean }[]; winner: { campaignId: string } | null };
 export const WhichAd = () => <With perm="moderation.read"><AdCard /></With>;
 function AdCard() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState(''); const [r, setR] = useState<Auction | null>(null);
-  const not = (c: Auction['candidates'][number]) => [c.freqCapped && 'seen often enough', c.pacedOut && 'today’s budget is spread out', c.belowFloor && 'below the lowest price', c.belowMinimum && 'bid too low'].filter(Boolean).join(', ');
+  const not = (c: Auction['candidates'][number]) => [c.freqCapped && 'seen often enough', c.pacedOut && 'today’s budget is spread out', c.cantPay && 'can’t pay for a result', c.belowFloor && 'below the lowest price', c.belowMinimum && 'bid too low'].filter(Boolean).join(', ');
   return <Card title="Which ad would this person see?"><p className="note">Nothing is shown or charged.</p>{said}<div className="row"><input aria-label="Person’s number" placeholder="Person’s number" maxLength={40} value={id} onChange={e => { setId(e.target.value); setR(null); }} />
     <button className="btn sm" disabled={busy || !id.trim()} onClick={() => run(async () => { setR(await api<Auction>(`/admin/ads/auction/preview?userId=${encodeURIComponent(id.trim())}`)); })}>Look</button></div>
     {r ? r.candidates.length ? r.candidates.map(c => <div key={c.campaignId} className="frow"><span className="grow"><b>{c.name}</b><span className="small muted" style={{ display: 'block' }}>{rupees(c.ecpm)} for 1,000 views{not(c) ? ` · ${not(c)}` : ''}</span></span>{r.winner?.campaignId === c.campaignId ? <b>Shown</b> : null}</div>) : <p className="empty">No ad is running for this person.</p> : null}</Card>;

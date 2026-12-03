@@ -984,7 +984,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     for c in cands:
         bd = AU.bid_of(db, c); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)
         rows.append({"campaignId": c.id, "name": c.name, "bidType": bd.bid_type, "maxBid": bd.max_bid, "ecpm": round(e), "quality": round(q, 2), "rank": round(e * q),
-                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "belowFloor": e < cfg["floorCpm"], "belowMinimum": bd.max_bid < cfg["bidMin"].get(bd.bid_type, 0)})
+                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "cantPay": AU.cant_pay(db, c, bd, now), "belowFloor": e < cfg["floorCpm"], "belowMinimum": bd.max_bid < cfg["bidMin"].get(bd.bid_type, 0)})
     rows.sort(key=lambda r: -r["rank"])
     return {"placement": place, "floorCpm": cfg["floorCpm"], "candidates": rows,
             "winner": {"campaignId": w["campaign"].id, "price": w["price"], "billing": w["bid"].bid_type, "clearEcpm": w["clearEcpm"], "runnerUpRank": w["runnerUp"]} if w else None}

@@ -16,7 +16,7 @@ from . import models as M
 from .security import current_user
 
 router = APIRouter(tags=["ads"])
-OUTCOMES = ("won", "outranked", "freqCapped", "pacedOut", "belowFloor")
+OUTCOMES = ("won", "outranked", "freqCapped", "pacedOut", "belowFloor", "cantPay")
 IST = timezone(timedelta(hours=5, minutes=30)); KEEP_DAYS = 90; FLOOR = 50
 _buf: dict[tuple[str, str], dict[str, int]] = defaultdict(lambda: dict.fromkeys(OUTCOMES, 0)); _lock = threading.Lock()
 
@@ -78,6 +78,7 @@ def tips(t: dict) -> list[str]:
     out = []
     if t["outranked"] > t["won"]: out.append("Other ads ranked higher more often than yours. A higher bid, or an ad more people respond to, ranks higher.")
     if t["belowFloor"]: out.append("Your bid was sometimes under the minimum price. Raise it to at least the minimum.")
+    if t.get("cantPay"): out.append("There wasn't enough money for one more result. Add money, or raise the daily or total budget.")
     if t["pacedOut"]: out.append("Your budget is spread across the day, so the ad paused at times. A higher daily budget gives it more chances.")
     if t["freqCapped"]: out.append("Some people had already seen your ad as often as your limit allows. That is working as set.")
     return out or ["Your ad wins most of the auctions it enters."]
