@@ -241,6 +241,10 @@ import { GamePrizes, Internships } from '../Winners';
 Object.assign(ADDON_SCREENS, { Competitions, CompetitionView, GamePassport, GamePrizes, Internships });
 import { ChangePassword } from '../ChangePassword';
 Object.assign(ADDON_SCREENS, { ChangePassword });
+import { Passkeys } from '../Passkeys';
+Object.assign(ADDON_SCREENS, { Passkeys });
+import { AppPin } from '../AppPin';
+Object.assign(ADDON_SCREENS, { AppPin });
 import { LOCAL_ROUTE } from '../GamesHub';
 import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
 for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);

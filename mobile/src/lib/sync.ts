@@ -55,7 +55,7 @@ const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.ha
 async function finishLogin(r: any) {
   forgetTicket();   // signed in: the sign-up ticket has done its job
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
+  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await require('./appPin').signedInAgain(r.user.id); await bootstrap(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
@@ -81,6 +81,8 @@ export async function verifyOtp(identifier: string, code: string) { return login
 export async function verifyMfa(ticket: string, code: string) { return finishLogin(await call<any>('POST', '/auth/mfa/verify', { ticket, code: code.trim() })); }
 /** Password login (staff / seeded test users). */
 export async function signIn(email: string, password: string) { return loginStep(await call<any>('POST', '/auth/login', { email, password })); }
+/** Passkey (features.passkeys; browser only: lib/passkeys). */
+export async function signInPasskey() { return loginStep(await require('./passkeys').passkeyAnswer()); }
 export async function switchAccount(id: string) {
   await activateAccount(id); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
 }

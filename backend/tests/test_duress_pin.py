@@ -171,3 +171,24 @@ def test_a_pin_survives_a_new_server_key(client, admin, monkeypatch):
         monkeypatch.delenv("MASTER_KEY_PREVIOUS"); K.reset(); D._dummy_key.cache_clear()
         h, _ = signin(client); client.post("/me/duress", headers=h, json={"pin": "2468"}); assert "cv_u1" not in ids(client, h)
     finally: monkeypatch.undo(); K.reset(); D._dummy_key.cache_clear()
+
+
+def test_the_phone_checked_the_pin_itself(client, admin):
+    """The app keeps its PINs on the phone: no PIN is sent, and it works while the switch is off, because the phone loads nothing until it did."""
+    lock(); real, _ = signin(client); other, _ = signin(client); assert "cv_u1" in ids(client, other)
+    assert client.post("/me/duress", headers=other, json={"here": True}).json() == {"ok": True}
+    assert "cv_u1" not in ids(client, other) and "cv_u1" in ids(client, real)
+    client.post("/me/duress", headers=other, json={"here": True, "signOutOthers": True}); assert client.get("/me", headers=real).status_code == 200     # never chosen beforehand
+
+
+def test_signing_out_others_is_chosen_beforehand_without_sending_a_pin(client, admin, monkeypatch):
+    set_features(client, admin, duressPin=True); real, _ = signin(client); other, _ = signin(client); choose = {"signOutOthers": True}
+    monkeypatch.setattr("app.duress.proved_within", lambda *a: False); assert client.put("/me/duress-pin", headers=real, json=choose).status_code == 403
+    monkeypatch.setattr("app.duress.proved_within", lambda *a: True); assert client.put("/me/duress-pin", headers=real, json=choose).status_code == 200
+    assert client.post("/me/duress", headers=other, json={"here": True}).status_code == 200
+    assert client.get("/me", headers=real).status_code == 401 and client.get("/me", headers=other).status_code == 200
+    fresh, _ = signin(client); client.post("/me/duress", headers=other, json={"here": True}); assert client.get("/me", headers=fresh).status_code == 200      # not again within the hour
+    assert client.post("/me/duress", headers=fresh, json={}).status_code == 422
+    monkeypatch.setattr("app.duress.proved_within", lambda *a: False); assert client.put("/me/duress-pin", headers=fresh, json={"signOutOthers": False}).status_code == 200      # off needs no fresh sign-in
+    with SessionLocal() as db: assert db.get(M.KV, ("duress", "usr_riya")).value["signOutOthers"] is False
+    set_features(client, admin, duressPin=False); assert client.put("/me/duress-pin", headers=fresh, json={"signOutOthers": False}).status_code == 200 and client.put("/me/duress-pin", headers=fresh, json=choose).status_code == 403

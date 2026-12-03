@@ -2,7 +2,7 @@
 // Reconnects with backoff, re-subscribes after network changes, and falls back to polling if the socket can't connect.
 import { create } from 'zustand';
 import { AppState, Platform } from 'react-native';
-import { useSession, online } from './api';
+import { useSession, online, cover } from './api';
 import { feature } from './config';
 import { onLeave } from './accountScope';
 import { inCall, onCallsOver } from './guard';
@@ -21,6 +21,7 @@ export function connectRealtime() {
   if (!online() || !feature('realtime') || away()) return;
   const { apiUrl, token } = useSession.getState(); if (!token) return;
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  { const id = useSession.getState().activeId; if (cover.holds(id)) { cover.clear(id).then(connectRealtime, schedule); return; } }   // lib/appPin
   useRealtime.setState({ status: tries ? 'retrying' : 'connecting' });
   const url = apiUrl.replace(/^http/, 'ws') + `/ws?token=${encodeURIComponent(token)}`;
   try { ws = new WebSocket(url); } catch { return schedule(); }

@@ -28,7 +28,7 @@ import { START, lists, vaultStore, type Deps, type VaultState } from '../lib/vau
 const web = Platform.OS === 'web'; const ls = () => (globalThis as any).localStorage;
 // The slow hash: PBKDF2-SHA512 over the fast one. JavaScript only in this build, so the rounds are measured on this phone (about 0.4 s, the best of three)
 // and stored. It can't save a 6-digit PIN from someone who has read the phone's secure storage; that storage is what protects it.
-const rounds = async () => { let ms = Infinity; for (let i = 0; i < 3; i++) { const t = performance.now(); await deriveKey('x', new Uint8Array(16), 400); ms = Math.min(ms, performance.now() - t); } return Math.round(Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, 400 * 400 / Math.max(0.5, ms)))); };
+export const rounds = async () => { let ms = Infinity; for (let i = 0; i < 3; i++) { const t = performance.now(); await deriveKey('x', new Uint8Array(16), 400); ms = Math.min(ms, performance.now() - t); } return Math.round(Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, 400 * 400 / Math.max(0.5, ms)))); };
 const me = () => useSession.getState().activeId; const started = performance.now();
 // chats: useChat.convsOf says whose completed load its list is (accountScope)
 const deps: Deps = {
@@ -115,7 +115,7 @@ function Reset({ title, onError, mine = false }: { title: string; onError: (m: s
 function Again() { const v = useVault(); const [err, setErr] = useState(''); return <>{v.why === 'read' ? <CBtn kind="ghost" title="Try again" style={{ marginTop: 12 }} onPress={() => { v.load(); }} /> : v.why ? <Reset title="Reset vault" onError={setErr} /> : null}{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</>; }
 
 const WEB = Platform.OS === 'web' ? 'In a browser the vault is kept in this site’s data: anyone who can use this browser can read or clear it. ' : '';
-function PinPad({ title, sub, onDone }: { title: string; sub: string; onDone: (pin: string) => void }) {
+export function PinPad({ title, sub, onDone }: { title: string; sub: string; onDone: (pin: string) => void }) {
   const [pin, setPin] = useState('');
   const press = (d: string) => { const p = (pin + d).slice(0, 6); setPin(p); if (p.length === 6) { onDone(p); setTimeout(() => setPin(''), 150); } };
   return (
