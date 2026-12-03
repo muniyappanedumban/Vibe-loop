@@ -138,6 +138,9 @@ def test_a_reported_staff_member_neither_reads_nor_closes_the_report(client, adm
     assert client.get(f"/admin/speakup/{t}", headers=h).status_code == 404 and "secret words" not in client.get("/admin/speakup", headers=h).text
     for b in ({"status": "closed"}, {"note": "nothing here"}): assert client.patch(f"/admin/speakup/{t}", headers=h, json=b).status_code == 403
     assert client.patch(f"/admin/reports/{r}", headers=h, json={"status": "approved", "reasonCode": "ok"}).status_code == 403
-    assert r not in client.get("/admin/reports", headers=h).text and r in client.get("/admin/reports", headers=admin).text
+    with SessionLocal() as db:
+        s = M.Spark(author_id="u5", hue=1, text="hi"); db.add(s); db.flush(); more = M.Report(reporter_id="usr_riya", target=f"spark:{s.id}", reason="spam"); db.add(more); db.commit(); m = more.id
+    seen = client.get("/admin/reports", headers=h).text; assert m not in seen and m in client.get("/admin/reports", headers=admin).text
+    assert r not in seen and r in client.get("/admin/reports", headers=admin).text
     assert client.patch(f"/admin/speakup/{l}", headers=h, json={"note": "working on it"}).status_code == 200      # a court order they filed
     assert client.get(f"/admin/speakup/{t}", headers=admin).status_code == 200
