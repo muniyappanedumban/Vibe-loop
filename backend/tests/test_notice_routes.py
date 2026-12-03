@@ -15,7 +15,7 @@ APP_ROUTES = {
     "ChangeHandle", "Channel", "Channels", "ChatBackup", "ChatDecisions", "ChatGameRoom", "ChatGamesList", "ChatMain", "ChatMe", "ChatMedia", "ChatRoom",
     "ChatSearch", "ChatSecurity", "Chats", "CheckInCircle", "Cheers", "ChoreRotation", "CollabCanvas", "CollabRequests", "ColorDay", "Comments",
     "ComplimentCards", "ComplimentShelf", "ConfessionBox", "Consents", "ContactSupport", "ContentHub", "Copilot", "Copyright", "CopyrightReport",
-    "DailyDigest", "CountdownTogether", "Create", "CreateHub", "CreateTown", "CreatorGrowth", "CreatorHub", "CreatorInsights", "CreatorMilestone", "CreatorMilestones",
+    "EmergencyInfo", "DailyDigest", "CountdownTogether", "Create", "CreateHub", "CreateTown", "CreatorGrowth", "CreatorHub", "CreatorInsights", "CreatorMilestone", "CreatorMilestones",
     "CreatorPollsBoard", "CreatorPollsOf", "CreatorProfile", "CreatorTools", "CuriousCorner", "CuriousQuestion", "DailyDoodlePrompt", "DailySpark",
     "DataUse", "DeactivateAccount", "DecisionDice", "DeleteAccount", "DeviceApprovals", "DeviceCode", "Devices", "Drafts", "Duet", "DuetSettings",
     "EarnTools", "Earnings", "EditPost", "EditProfile", "Editor", "EmergencyCard", "Emoji", "EventCountdowns", "ExpenseCards", "Explore", "Fame",
