@@ -258,6 +258,8 @@ def on_result(db: Session, g: M.GameSession):
     a draw replays the match; an entry gone meanwhile (erasure) gives the other a walkover."""
     if not g.conv_id.startswith(PREFIX): return
     from . import chat_games as G
+    if G.refereed(g):
+        from . import game_history; game_history.note(db, g)                        # a match played in moves is noted by chat_games
     cid, _, mid = g.conv_id[len(PREFIX):].partition(":")
     c = db.get(Competition, cid, with_for_update=True); m = db.get(CompetitionMatch, mid, with_for_update=True)
     if not c or not m or c.status != "running" or m.winner_entry or m.session_id != g.id or not (G.judged(g.game) or G.refereed(g)): return

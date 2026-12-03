@@ -163,6 +163,7 @@ def cpu_reply(gid: str) -> None:
         if nxt in g.players: g.turn = nxt
         if result:
             g.status = "done"; g.state = {**g.state, "result": {**result, "sig": _GR.sign_result(g.id, g.version, result)}}
+            from . import game_history; game_history.note(db, g)
         db.commit(); _tell(db, g)
 
 
@@ -326,6 +327,8 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
+    if g.status == "done":
+        from . import game_history; game_history.note(db, g)
     if g.status == "done" and g.conv_id.startswith("comp:"):
         from . import competitions; competitions.on_result(db, g)          # R78: the signed result moves the bracket on, same transaction
     db.commit(); _tell(db, g)

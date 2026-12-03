@@ -1203,6 +1203,7 @@ from . import chat_privacy; app.include_router(chat_privacy.router)  # R44 item 
 from . import public_groups; app.include_router(public_groups.router)  # R44 item 2 public groups (features.publicGroups OFF): discover, join, bans
 from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / R51 games in chats (features.chatGames OFF)
 from . import games_tuning as _gtune; app.include_router(_gtune.router)  # R79 admin-only difficulty tuning (never sent to the app)
+from . import game_history; app.include_router(game_history.router)  # R78 match history (features.gameHistory OFF)
 from . import game_play; app.include_router(game_play.router)  # R77 real-time ticks, host snapshot, matchmaking (on game_sessions)
 from . import video_edit; app.include_router(video_edit.router)  # R49 edit document (features.videoTimeline OFF) + SRT/VTT (features.captionExport OFF)
 from . import dual_camera; app.include_router(dual_camera.router)  # M15 (features.dualCamera OFF)
