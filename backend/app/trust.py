@@ -262,7 +262,7 @@ class CheckIn(BaseModel):
     noticeVersion: str = Field(max_length=20)
     orderId: str | None = Field(default=None, max_length=40)
 
-def _sku(b: CheckIn) -> str: return f"trust.trustcheck.{b.slab}" if b.kind == "trusted_business" else f"trust.seal_check.{b.kind}"
+def _sku(b: "CheckIn | TrustCheck") -> str: return f"trust.trustcheck.{b.slab}" if b.kind == "trusted_business" else f"trust.seal_check.{b.kind}"
 
 def _paid_order(db: Session, u: M.User, code: str, oid: str | None) -> str | None:
     from .price_book import PriceItem, OrderLine, ensure
@@ -319,10 +319,13 @@ def _refund_check(db: Session, k: TrustCheck, why: str) -> None:
     that one is the company review's, which is never refunded after a decision."""
     from .price_book import OrderLine
     from .models_recon import Refund
-    o = db.get(M.Order, k.order_id, with_for_update=True)
+    from .routes_recon import refunded_sum, LIVE
+    from .pay_orders import locked
+    o = locked(db, k.order_id)
     if not o or o.status != "paid" or db.scalar(select(Refund.id).where(Refund.order_id == o.id, Refund.reason.like("Trust check%"))): return
-    amount = db.scalar(select(func.coalesce(func.sum(OrderLine.amount), 0)).where(OrderLine.order_id == o.id, OrderLine.status == "paid", OrderLine.code.like("trust.%"))) or 0
-    if amount > 0: db.add(Refund(order_id=o.id, amount=min(int(amount), o.amount), reason=f"Trust check {k.kind}: {why}", requested_by="system:trust")); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}")
+    amount = db.scalar(select(func.coalesce(func.sum(OrderLine.amount), 0)).where(OrderLine.order_id == o.id, OrderLine.status == "paid", OrderLine.code == _sku(k))) or 0      # this check's own line: a plan bought with it stays
+    amount = min(int(amount), o.amount - refunded_sum(db, o.id, LIVE))      # never more than is left after refunds already asked for or paid
+    if amount > 0: db.add(Refund(order_id=o.id, amount=amount, reason=f"Trust check {k.kind}: {why}", requested_by="system:trust")); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}")
 
 @router.post("/me/trust/checks/{cid}/withdraw")
 def withdraw_check(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -93,3 +93,14 @@ def test_two_outcomes_cannot_overspend_the_budget(client, admin, riya):
         a = AO.bill(db, c, "lead", "lead_a"); db.commit()
         b = AO.bill(db, c, "lead", "lead_b"); db.commit()   # same stale object: the lock re-reads spent
     assert a is not None and b is None
+
+
+@pytest.mark.parametrize("off", [{"money": False, "ads": True}, {"money": True, "ads": False}])
+def test_no_payment_page_while_money_or_ads_is_off(client, admin, riya, monkeypatch, off):
+    """An existing business could top up with the admin's switch off: the payment provider was asked for a link."""
+    from app.providers import razorpay
+    setup(client, admin, riya); calls = []
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: calls.append(k) or {"ref": "r" + k["order_id"], "url": "https://rzp.example/x"})
+    assert client.post("/business/wallet/topup", json={"amount": 70000}, headers=riya).status_code == 200 and len(calls) == 1      # on: works
+    client.put("/admin/money/settings", json=off, headers=admin)
+    assert client.post("/business/wallet/topup", json={"amount": 80000}, headers=riya).status_code == 403 and len(calls) == 1
