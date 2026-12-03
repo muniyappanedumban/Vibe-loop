@@ -24,10 +24,10 @@ def by(db: Session, c: A.Campaign) -> str:
     last = db.scalar(select(M.Audit.detail).where(M.Audit.action == "campaign.pause", or_(M.Audit.detail == c.id, M.Audit.detail.startswith(c.id + " ", autoescape=True))).order_by(M.Audit.id.desc()).limit(1))
     return "business" if last == c.id else "staff"
 
-def pause(db: Session, c: A.Campaign, who: str) -> None:
+def pause(db: Session, c: A.Campaign, side: str) -> None:
     """Paused already: whose it is changes, what it was before doesn't."""
     before = kept(db, c.id).get("from", "approved") if c.status == "paused" else "pending" if c.status == "pending" else "approved"
-    r = db.get(M.KV, (NS, c.id)); v = {"by": who, "from": before}
+    r = db.get(M.KV, (NS, c.id)); v = {"by": side, "from": before}
     if r: r.value = v
     else: db.add(M.KV(ns=NS, key=c.id, value=v))
     c.status = "paused"; db.flush()
