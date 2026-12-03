@@ -98,14 +98,15 @@ export function PushPrefsCard() {
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
   const [no, setNo] = useState(''); const keep = useRef(inTurn(saver<any>({ set: r => { setP(r); setNo(''); }, load: () => call('GET', '/me/push-prefs'), fail: e => setNo(e.message) }))).current;
-  const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); keep(() => call<any>('PUT', '/me/push-prefs', { [k]: v })); };
+  const [ok, setOk] = useState(false); useEffect(() => { if (!ok) return; const h = setTimeout(() => setOk(false), 2500); return () => clearTimeout(h); }, [ok]);
+  const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); setOk(false); keep(() => call<any>('PUT', '/me/push-prefs', { [k]: v })).then(setOk); };
   if (!online()) return <Card><Text style={T.small}>{$t("app.screens.System.sign_in_to_choose_which_push_notificatio", "Sign in to choose which push notifications you get.")}</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
   if (!p) return <Card><Text style={T.small}>{$t("app.screens.System.loading", "Loading…")}</Text></Card>;
   return (
     <Card>
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
-      {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : null}
+      {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : ok ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{$t("app.screens.System.saved", "Saved")}</Text> : null}
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
@@ -166,6 +167,7 @@ export function Settings({ route, navigation }: any) {
             <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
             <Row icon="fingerprint" title="Ask before cash-out" sub="This phone’s fingerprint, face or screen lock, each time. Not asked in a browser." right={<Toggle value={asks} onChange={setAsks} label="Ask before cash-out" />} />
             <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
+            {catalogOn(itemId(43, 10, 1), 'glow') ? <Row icon="shield" title="Safety centre" sub="Blocking, reporting, tips and account recovery" onPress={() => navigation.navigate('SafetyCentre')} /> : null}
             {catalogOn(itemId(54, 2, 1), 'glow') ? <Row icon="compass" title="Quick tour" sub="Five cards on what VibeLoop can do" onPress={() => navigation.navigate('FeatureTour')} /> : null}
             {catalogOn(itemId(54, 4, 1), 'glow') ? <Row icon="spark" title="Replay getting started" sub="Walk through the first steps again" onPress={() => navigation.navigate('GetStarted')} /> : null}
             <Row icon="layers" title={$t("app.screens.System.your_devices", "Your devices")} sub={$t("app.screens.System.where_you_re_signed_in", "Where you're signed in")} onPress={() => navigation.navigate('Devices')} />

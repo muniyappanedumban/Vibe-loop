@@ -5,7 +5,7 @@ import { View, Text, Pressable } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { C, T } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { useConfig, useShownLang } from '../lib/config';
 
 type Caps = { speak: boolean; voices: string[]; translate: boolean };
 let caps: Caps | null = null; let pending: Promise<Caps> | null = null;
@@ -26,11 +26,11 @@ export function ReadAloud({ text, lang = 'en' }: { text: string; lang?: string }
   const go = () => { if (url) { try { player.seekTo(0); player.play(); } catch {} return; } setBusy(true); setErr(null);
     call<{ url: string }>('POST', '/speech/say', { text: text.slice(0, 1500), lang: v }).then(r => setUrl(r.url)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   return <Pressable onPress={go} disabled={busy} accessibilityRole="button" accessibilityLabel="Read aloud" hitSlop={8} style={{ marginTop: 4 }}>
-    <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Preparing…' : '🔊 Read aloud'}</Text>{err ? <Text style={T.tiny}>{err}</Text> : null}</Pressable>;
+    <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Preparing…' : 'Read aloud'}</Text>{err ? <Text style={T.tiny}>{err}</Text> : null}</Pressable>;
 }
 
 export function Translate({ text }: { text: string }) {
-  const c = useCaps(); const lang = useConfig(st => st.cfg.resolvedFor?.lang ?? 'en'); const [out, setOut] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const c = useCaps(); const lang = useShownLang(); const [out, setOut] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on('translation') || !c?.translate || !text.trim()) return null;
   const target = /^(en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$/.test(lang) ? lang : 'en';
   const go = () => { if (out) return setOut(null); setBusy(true); setErr(null);

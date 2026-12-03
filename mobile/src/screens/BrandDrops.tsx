@@ -6,6 +6,7 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Tag } from '../components/UI';
 import { call, online } from '../lib/api';
 import { mediaUri } from './Studio';
+import { linkKey } from '../lib/linkKey';
 
 type Drop = { id: string; title: string; body?: string; mediaUrl?: string | null; link?: string | null; launchAt: number; label: string; brand: { id: string; name: string; logoUrl?: string | null; verified?: boolean } };
 const open = (l?: string | null) => { if (l && /^https:\/\//.test(l)) Linking.openURL(l).catch(() => {}); };
@@ -17,7 +18,7 @@ function DropCard({ d, wide, onBrand }: { d: Drop; wide?: boolean; onBrand?: () 
     {d.mediaUrl ? <Image source={{ uri: mediaUri(d.mediaUrl) ?? d.mediaUrl }} style={{ width: '100%', height: wide ? 200 : 120, borderRadius: 10 }} accessibilityLabel={d.title} /> : null}
     <Text style={[T.h3, { marginTop: 6 }]} numberOfLines={2}>{d.title}</Text>
     {d.body ? <Text style={T.small} numberOfLines={wide ? 6 : 2}>{d.body}</Text> : null}
-    {d.link ? <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]} accessibilityRole="link" onPress={() => open(d.link)}>Open</Text> : null}
+    {d.link ? <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]} accessibilityRole="link" {...linkKey(() => open(d.link))} onPress={() => open(d.link)}>Open</Text> : null}
   </Card>);
 }
 
