@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { Icon } from './icons';
 import { defaultName } from './optional';
 import { Tickets } from './support';
 import { feeText, quoteBody, shownRange, type Quote } from './quote';
@@ -32,6 +33,16 @@ import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInSte
 const SUPPORT = 'support@dendo.store';
 
 // ================= sign in (shared VibeLoop identity) =================
+/** One whole literal server call per campaign action (path written out in full), so the r236 API map names every route (vibeloop4). */
+const CAMPAIGN_ACTION = {
+  pause: (id: string) => api(`/business/campaigns/${id}/pause`, { method: 'POST' }),
+  resume: (id: string) => api(`/business/campaigns/${id}/resume`, { method: 'POST' }),
+  archive: (id: string) => api(`/business/campaigns/${id}/archive`, { method: 'POST' }),
+  unarchive: (id: string) => api(`/business/campaigns/${id}/unarchive`, { method: 'POST' }),
+  cancel: (id: string) => api(`/business/campaigns/${id}/cancel`, { method: 'POST' }),
+  submit: (id: string) => api(`/business/campaigns/${id}/submit`, { method: 'POST' }),
+} as const;
+type CampaignAction = keyof typeof CAMPAIGN_ACTION;
 export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
@@ -264,12 +275,12 @@ function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget
     const ok = picked.filter(c => bulkAllowed(action, c.status, canArchive)), skip = picked.length - ok.length;
     if (!ok.length || !window.confirm(`${verb} ${ok.length} ${ok.length === 1 ? 'campaign' : 'campaigns'}?${skip ? ` ${skip} selected can’t be ${verb.toLowerCase()}d in their status and are left as they are.` : ''}`)) return;
     setBusy(true); const out: RowResult[] = [];
-    for (const c of ok) { try { await api(`/business/campaigns/${c.id}/${action}`, { method: 'POST' }); out.push({ name: c.name, ok: true, msg: `${verb}d` }); }
+    for (const c of ok) { try { await CAMPAIGN_ACTION[action](c.id); out.push({ name: c.name, ok: true, msg: `${verb}d` }); }
       catch (e) { out.push({ name: c.name, ok: false, msg: e instanceof Error ? e.message : String(e) }); } }
     setBusy(false); setResults(out); setSel([]); onChanged?.();
   };
   const h = (k: SortKey, children: string) => <th scope="col" aria-sort={ariaSort(sort, k)}>
-    <button type="button" className="th-sort" onClick={() => setSort(nextSort(sort, k))}>{children}<span className="th-sort__arrow" aria-hidden="true">{sort?.key === k ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>;
+    <button type="button" className="th-sort" onClick={() => setSort(nextSort(sort, k))}>{children}<span className="th-sort__arrow" aria-hidden="true"><Icon name={sort?.key === k ? (sort.dir === 'asc' ? 'sortUp' : 'sortDown') : 'sortBoth'} size={14} /></span></button></th>;
   const n = (a: Bulk) => picked.filter(c => bulkAllowed(a, c.status, canArchive)).length;
   return (
     <div data-mscreen="CampaignTable">
@@ -445,7 +456,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
-          {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' ✓' : ''}</option>)}</select></Field> : null}
+          {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
@@ -527,11 +538,11 @@ export function CampaignEdit({ id, adv }: { id: string; adv: Advertiser }) {
 export function CampaignDetail({ id }: { id: string }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
   const a = useAction();
-  const act = (action: string) => a.run(async () => { await api(`/business/campaigns/${id}/${action}`, { method: 'POST' }); q.reload(); });
+  const act = (action: CampaignAction) => a.run(async () => { await CAMPAIGN_ACTION[action](id); q.reload(); });
   return (
     <Gate q={q}>{c => (
       <section data-mscreen="CampaignDetail" className="page">
-        <p><a href="#/campaigns">← Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a> · <span className="muted small">ID {c.id}</span> <CopyButton text={c.id} label="Copy ID" /></p>
+        <p><a href="#/campaigns" className="back-link"><Icon name="back" size={14} /> Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a> · <span className="muted small">ID {c.id}</span> <CopyButton text={c.id} label="Copy ID" /></p>
         <div className="page__head"><h1>{c.name} <Status s={c.status} /></h1>
           <div className="row">
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
@@ -930,7 +941,7 @@ export function InvoiceDetail({ id }: { id: string }) {
   return (
     <Gate q={q}>{i => (
       <section data-mscreen="InvoiceDetail" className="page narrow">
-        <p className="noprint"><a href="#/invoices">← Invoices</a></p>
+        <p className="noprint"><a href="#/invoices" className="back-link"><Icon name="back" size={14} /> Invoices</a></p>
         <article className="card invoice">
           <h1>{i.taxInvoice ? 'Tax invoice' : i.kind === 'credit_note' ? 'Credit note' : 'Invoice'} {i.number}</h1><CopyButton text={i.number} label="Copy number" />
           <div className="grid2">

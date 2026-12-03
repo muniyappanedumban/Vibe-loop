@@ -92,7 +92,7 @@ def failed(db: Session, ident: str, ip: str, users: list[M.User]):
                             body=f"We paused password sign-in for {LOCK_MIN} minutes. You can still sign in with a code. Consider changing your password and turning on 2-step sign-in."))
             try:
                 from .push import queue
-                queue(u.id, "security", "Someone is trying to guess your password", "Password sign-in is paused for a while. Open Settings → Security.", {"route": "Security"}, force=True)
+                queue(u.id, "security", "Someone is trying to guess your password", "Password sign-in is paused for a while. Open Settings → Security.", {"route": "SecurityCenter"}, force=True)
             except Exception: pass
         db.commit()
     if _add("s:" + ip, ident) >= STUFF_IDENTS and not _locked("ip:" + ip):

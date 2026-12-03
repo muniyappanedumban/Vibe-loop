@@ -135,7 +135,7 @@ export function ShotGallery({ items }: { items: Shot[] }) {
         <figure key={it.title} className="shot">
           <Link to={it.to ?? '/features'} className="shot-link">
             <ShotStage it={it} />
-            <figcaption><strong>{it.title}</strong><span>{it.caption}</span><span className="shot-more" aria-hidden="true">Learn more →</span></figcaption>
+            <figcaption><strong>{it.title}</strong><span>{it.caption}</span><span className="shot-more" aria-hidden="true">Learn more <Icon name="arrow" size={14} /></span></figcaption>
           </Link>
         </figure>
       ))}

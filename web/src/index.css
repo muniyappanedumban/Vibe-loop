@@ -181,3 +181,8 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .seal{display:inline-flex;vertical-align:middle}
 .ai-label{margin-left:6px}
 .studio{margin:8px 0 20px}
+/* R135 §1 icons (src/icons.tsx) */
+.icon{display:inline-block;vertical-align:-.15em;flex:none}
+.back-link{display:inline-flex;align-items:center;gap:.3em}
+/* R125 J10 grievance block */
+.grievance-foot{margin-top:32px;padding-top:12px;border-top:1px solid var(--line,#ddd)}

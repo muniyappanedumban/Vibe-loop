@@ -29,6 +29,11 @@ const ONE = {
   addFundsAmountChips: 'select:focus', refundTimelineSteps: '.timeline > li', paymentResultTickDraw: 'h1', invoiceRowExpand: '.inv-more > td > *',
   downloadPdfArrow: '.btn:active', teamMemberInviteRow: '.list > li:last-child', ticketThreadReply: 'ol.list > li:last-child',
   reportRangeShade: '.btn--primary[aria-pressed="true"]', accountSwitchFlip: '.switcher', adCopyVariantsCarousel: 'textarea:focus',
+  // R132/R135/R138 (owner-approved prototype): Trustcheck, advertiser kind, Studio creatives, outcome billing, grievance, Advertiser ID
+  slabCardSelect: '.choice__opt[aria-checked="true"]', vaultDocStateIn: '.table-wrap tbody tr', consentTickReady: 'input[type=checkbox]:checked ~ *',
+  advertiserKindSelect: '.choice__opt[aria-checked="true"]', certificateNoteReveal: '.notice', aiLabelPin: '.ai-label', studioToolCardsRise: '.cards > *',
+  outcomeRowArrive: 'tbody tr', duplicateChargeFlag: '.pill--warn', disputeFormOpen: 'textarea', outcomeTotalsCount: '.stats > *',
+  grievanceBlockReveal: '.grievance, .grievance-foot', advertiserIdCopy: '[data-advertiser-id]',
   interestTreeExpand: 'details[open] > *:not(summary)', funnelStepsNarrow: '.stats > *', devicePreviewRotate: '.preview__label', radiusCircleResize: 'input[type=range]',
 };
 const KF = new Map();      // identical keyframes are written once

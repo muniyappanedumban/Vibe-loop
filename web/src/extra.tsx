@@ -4,6 +4,7 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
+import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
@@ -34,7 +35,7 @@ export function AccountSwitcher({ current }: { current: string }) {
   const others = savedAccounts().filter(a => a.handle !== current);
   return (
     <div data-mscreen="AccountSwitcher" className="switcher">
-      <button className="btn btn--link" aria-expanded={open} onClick={() => setOpen(!open)}>Switch business ▾</button>
+      <button className="btn btn--link" aria-expanded={open} onClick={() => setOpen(!open)}>Switch business <Icon name="chevronDown" size={14} /></button>
       {open && <div className="card switcher__menu" role="menu">
         {others.map(a => <button key={a.handle} role="menuitem" className="btn btn--block" onClick={() => setToken(a.token, a.refresh ?? null)}>{a.name} <span className="muted">{a.handle}</span></button>)}
         {!others.length && <p className="muted small">Only this account is signed in on this tab.</p>}

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Grievance } from './grievance';
+import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Learn } from './learn';
@@ -30,7 +32,7 @@ export default function App() {
   const route = useRoute();
   useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0]>('/app-config').then(applyMotion).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   if (route.startsWith('/hush')) return <HushLanding />;   // separate Hush business landing (no ads)
-  return tok ? <Workspace key={tok} /> : <SignIn />;
+  return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance /></div></>;   // r.3(2): also for people with no account
 }
 
 function Workspace() {
@@ -89,7 +91,7 @@ function Workspace() {
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
+        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu"><Icon name="menu" size={20} /></button>
         <span className="brand">{looks && <Logo />}<span>Glow <b>Adworks</b></span></span>
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
@@ -101,7 +103,7 @@ function Workspace() {
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
       </nav>
-      <main id="main" tabIndex={-1}>{body}</main>
+      <main id="main" tabIndex={-1}>{body}<Grievance /></main>
     </div>
   );
 }

@@ -55,3 +55,15 @@ def test_only_a_known_adult_accepts(client, admin, riya, birth):
     assert client.post(f"/org/invites/{oid}/accept", headers=u1).status_code == 403
     assert len(client.get("/org/invites", headers=u1).json()["items"]) == 1      # still there, to decline
     assert client.post(f"/org/invites/{oid}/decline", headers=u1).json()["status"] == "declined"
+
+def test_a_stale_seat_does_not_take_the_workspace_lock(client, admin, riya):
+    # vibeloop2 nit: membership is checked before the lock, so someone whose seat points at a workspace they are not in gets 404 at once
+    oid, _ = _ws(client, admin, riya); u2 = login(client, "u2@demo.vibeloop.app")
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="org_seat", key="u2", value={"orgId": oid})); db.commit()
+    out = []
+    with SessionLocal() as db:
+        O.lock(db, oid); t = threading.Thread(target=lambda: out.append(client.put("/org/departments", headers=u2, json={"departments": ["X"]}))); t.start(); t.join(5)
+        assert not t.is_alive(), "a non-member waited on the workspace lock"
+        db.rollback()
+    assert out[0].status_code == 404
