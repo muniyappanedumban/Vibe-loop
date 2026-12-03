@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { EMPTY, scopeBody, type Scope, type Tri } from '../staffScope';
+import { istToMs, msToIst } from '../schedules';
 
 type Hit = { id: string; handle: string; name: string; role: string };
 const TRI: [Tri, string][] = [[null, 'as today'], [true, 'yes'], [false, 'no']];
@@ -18,10 +19,10 @@ export function StaffAccess() {
   const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const find = async () => { setMsg(null); try { const r = await api<{ items?: Hit[] } | Hit[]>(`/admin/users?q=${encodeURIComponent(q.trim())}&limit=20`); const list = Array.isArray(r) ? r : r.items ?? [];
     setHits(list.filter(x => x.role && !['user', 'creator', 'owner'].includes(x.role))); } catch (e) { setMsg((e as Error).message); } };
-  const open = async (h: Hit) => { setWho(h); setMsg(null);
+  const open = async (h: Hit) => { setWho(null); setMsg(null);   // nobody is shown until THEIR limits have loaded: a failed load must never leave another person's limits under this name
     try { const v = await api<Scope>(`/admin/staff/${encodeURIComponent(h.id)}/scope`); setS({ ...EMPTY, ...v }); setZones((v.zones ?? []).join(', ')); setCamps((v.campaignIds ?? []).join(', '));
-      setEnds(v.endsAt ? new Date(v.endsAt).toISOString().slice(0, 16) : ''); } catch (e) { setMsg((e as Error).message); } };
-  const save = async () => { if (!who) return; const endsAt = ends ? new Date(ends).getTime() : null; const r = scopeBody({ ...s, endsAt }, zones, camps, why, Date.now());
+      setEnds(msToIst(v.endsAt)); setWho(h); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => { if (!who) return; const endsAt = istToMs(ends); const r = scopeBody({ ...s, endsAt }, zones, camps, why, Date.now());
     if (r.problem) { setMsg(r.problem); return; } setBusy(true); setMsg(null);
     try { await api(`/admin/staff/${encodeURIComponent(who.id)}/scope`, { method: 'PUT', body: r.body }); setMsg(`Saved for ${who.handle} (audited)`); setWhy(''); await open(who); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
@@ -38,7 +39,7 @@ export function StaffAccess() {
         <span className="muted">(none ticked = both)</span></div>
       <div className="row"><input aria-label="Zones" placeholder="Zones, e.g. TN, KA (empty = all)" value={zones} onChange={e => setZones(e.target.value)} />
         <input aria-label="Campaigns" placeholder="Campaign ids (empty = all)" value={camps} onChange={e => setCamps(e.target.value)} />
-        <label className="small">Ends <input type="datetime-local" aria-label="Ends at" value={ends} onChange={e => setEnds(e.target.value)} /></label></div>
+        <label className="small">Ends (India time) <input type="datetime-local" aria-label="Ends at" value={ends} onChange={e => setEnds(e.target.value)} /></label></div>
       <table className="tbl"><tbody>{LIMITS.map(([k, l]) => <tr key={String(k)}><td>{l}</td><td>{tri(k)}</td></tr>)}</tbody></table>
       <div className="row"><input aria-label="Reason" placeholder="Why (goes in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
         <button className="btn sm" disabled={busy} onClick={save}>Save</button></div>

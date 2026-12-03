@@ -183,3 +183,16 @@ export async function downloadCsv(path: string, filename: string) {
   if (!res.ok) throw new ApiError(`Export failed (${res.status})`, res.status);
   const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** POST JSON and save the binary answer (R123 ID files): token and reason in the request, never the URL; step-up asked like api(). */
+export async function postDownload(path: string, body: unknown, filename: string, stepUp?: string): Promise<void> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken() ?? ''}` };
+  if (stepUp) headers['X-Step-Up'] = stepUp;
+  const res = await fetch(API_URL + path, { method: 'POST', headers, body: JSON.stringify(body), cache: 'no-store' });
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({})); const d = j?.detail;
+    if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const t = await stepUpHandler(d); if (t) return postDownload(path, body, filename, t); }
+    throw new ApiError(typeof d === 'string' ? d : d?.message ?? `Request failed (${res.status})`, res.status);
+  }
+  const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

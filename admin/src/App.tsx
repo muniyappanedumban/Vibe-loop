@@ -20,6 +20,8 @@ import { FeatureSchedules } from './pages/FeatureSchedules';
 import { GlowDiscovery } from './pages/GlowDiscovery';
 import { WorkDesk } from './pages/WorkDesk';
 import { StaffAccess } from './pages/StaffAccess';
+import { TrustDesk } from './pages/TrustDesk';
+import { EmergencyDesk } from './pages/EmergencyDesk';
 import { OneTapDesk } from './pages/OneTapDesk';
 import { ThemeModeration } from './pages/ThemeModeration';
 import { PrivacyControls } from './pages/PrivacyControls';
@@ -123,6 +125,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['schedules', 'Scheduled Switches'],
   ['discovery', 'Glow Discovery Limits'],
   ['workdesk', 'Work Desk'],
+  ['trustdesk', 'Trust & Seals'],
+  ['emergency', 'Emergency Info Access'],
   ['onetap', 'OneTap Orders'],
   ['themesmod', 'Shared Themes'],
   ['gamesdesk', 'Games'],
@@ -244,6 +248,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   schedules: 'config.read',
   discovery: 'config.read',
   workdesk: 'moderation.read',
+  trustdesk: 'trust_docs.read',
+  emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
   onetap: 'support.read',
   themesmod: 'moderation.read',
   screens: 'config.read',
@@ -2954,6 +2960,8 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   discovery: GlowDiscovery,
   workdesk: WorkDesk,
   staffaccess: StaffAccess,
+  trustdesk: TrustDesk,
+  emergency: EmergencyDesk,
   onetap: OneTapDesk,
   themesmod: ThemeModeration,
   privacyctl: PrivacyControls,

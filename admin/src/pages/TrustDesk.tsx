@@ -1,0 +1,77 @@
+/* R123 Trust & Seals desk (vibeloop8 server §12): the check queue, the Document centre and the rules. Perm trust_docs, which is in no default
+   role: the owner grants it per named person. Nobody acts on their own. Every decision carries the version read (seen): an edit made meanwhile
+   gets 409 and the list reloads. Opening an ID picture needs a reason (audited, never in the URL) and a confirm-it's-you step; it downloads, never shows inline.
+   Retention changes wait for a second person (202). */
+import { useCallback, useEffect, useState } from 'react';
+import { KIT } from '../App';
+import { api, ApiError, postDownload } from '../api';
+import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type Doc } from '../trustDesk';
+
+const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '-');
+const nFiles = (d: Doc) => (Array.isArray(d.files) ? d.files.length : Number(d.files) || 0);
+
+export function TrustDesk() {
+  const { Card, Pill } = KIT;
+  const [q, setQ] = useState<Check[] | null>(null); const [user, setUser] = useState(''); const [docs, setDocs] = useState<Doc[] | null>(null);
+  const [why, setWhy] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [rules, setRules] = useState<Record<string, unknown> | null>(null); const [keep, setKeep] = useState<Record<string, string>>({});
+  const load = useCallback(async () => {
+    try { setQ((await api<{ items: Check[] }>('/admin/trust/queue?limit=100')).items); } catch (e) { setQ([]); setMsg((e as Error).message); }
+    try { setRules(await api<Record<string, unknown>>('/admin/trust/rules')); } catch { setRules(null); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const findDocs = async (who: string = user) => { setMsg(null); setDocs(null); try { setDocs(await api<Doc[]>(`/admin/trust/docs?user=${encodeURIComponent(who.trim())}`)); } catch (e) { setDocs([]); setMsg((e as Error).message); } };
+  const run = async (f: () => Promise<unknown>, ok: string, after: () => Promise<void>) => { setBusy(true); setMsg(null);
+    try { await f(); setMsg(ok); } catch (e) { setMsg(e instanceof ApiError && e.status === 409 ? 'It changed while you were reading it. Reloaded: read it again.' : (e as Error).message); }
+    finally { await after(); setBusy(false); } };
+  const decideCheck = (k: Check, action: 'approve' | 'refuse' | 'unable') => { const r = checkDecision(k, action, why[k.id] ?? ''); if (r.problem) { setMsg(r.problem); return; }
+    run(() => api(`/admin/trust/checks/${encodeURIComponent(k.id)}/decide`, { method: 'POST', body: r.body }), { approve: 'Check approved', refuse: 'Check refused', unable: 'Marked as unable to check' }[action], load); };
+  const decideDoc = (d: Doc, action: 'accept' | 'refuse' | 'reupload', unmaskedAadhaar = false) => { const r = docDecision(d, action, why[d.id] ?? '', { unmaskedAadhaar }); if (r.problem) { setMsg(r.problem); return; }
+    run(() => api(`/admin/trust/docs/${encodeURIComponent(d.id)}/decide`, { method: 'POST', body: r.body }), unmaskedAadhaar ? 'Refused: unmasked Aadhaar. The picture is deleted now.' : { accept: 'Document accepted', refuse: 'Document refused', reupload: 'Asked for a new upload' }[action], () => findDocs()); };
+  const view = (d: Doc, n: number) => { const reason = why[`v:${d.id}`] ?? ''; const p = viewProblem(reason); if (p) { setMsg(p); return; }
+    run(() => postDownload(`/admin/trust/docs/${encodeURIComponent(d.id)}/file/${n}`, { reason: reason.trim() }, `${d.id}-${n}`), 'Opened (written to the audit log)', async () => {}); };
+  const saveKeep = () => { const body: Record<string, number> = {};
+    for (const k of ['docFileKeepDays', 'consentKeepDays'] as const) { if (!keep[k]) continue; const v = Number(keep[k]); const p = keepProblem(k, v); if (p) { setMsg(`${k}: ${p}`); return; } body[k] = v; }
+    if (!Object.keys(body).length) return;
+    run(() => api('/admin/trust/rules', { method: 'PUT', body }), 'Sent: a second person must approve a retention change', load); };
+  const reasonBox = (key: string, ph: string) => <input aria-label={ph} placeholder={ph} maxLength={300} value={why[key] ?? ''} onChange={e => setWhy({ ...why, [key]: e.target.value })} />;
+  return <div className="grid">
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    <Card title={`Checks waiting · ${q?.length ?? '…'}`}>
+      <p className="muted small">Oldest first. A refusal or "unable" needs a reason the person sees, and refunds any payment. Your name is never shown to them.</p>
+      <table className="tbl"><thead><tr><th>Check</th><th>Person</th><th>Documents</th><th>Asked</th><th>Decide</th></tr></thead><tbody>
+        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{k.scope}</span></td><td><code>{k.userId}</code></td>
+          <td>{k.docs.length} <button className="btn sm ghost" onClick={() => { setUser(k.userId); findDocs(k.userId); }}>Open in Document centre</button></td><td>{day(k.at)}</td>
+          <td><span className="row">{reasonBox(k.id, 'Reason (needed to refuse)')}
+            <button className="btn sm" disabled={busy} onClick={() => decideCheck(k, 'approve')}>Approve</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => decideCheck(k, 'refuse')}>Refuse</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => decideCheck(k, 'unable')}>Unable to check</button></span></td></tr>)}
+        {q && !q.length ? <tr><td colSpan={5} className="muted small">Nothing waiting.</td></tr> : null}
+      </tbody></table>
+    </Card>
+    <Card title="Document centre">
+      <p className="muted small">Masked values only (kind and last 4). Opening a picture needs a reason (10–300 characters) and confirming it's you; it is audited and downloads as a file. An Aadhaar picture showing the full number: use "Unmasked Aadhaar" (refused and deleted now).</p>
+      <div className="row"><input aria-label="Person id" placeholder="Person id" value={user} onChange={e => setUser(e.target.value)} /><button className="btn sm" disabled={!user.trim()} onClick={() => findDocs()}>Show documents</button></div>
+      {docs ? <table className="tbl"><thead><tr><th>Document</th><th>Status</th><th>Pictures</th><th>Decide</th></tr></thead><tbody>
+        {docs.map(d => <tr key={`${d.id}:${d.seen}`}><td>{d.kind} {d.last4 ? <code>••{d.last4}</code> : null}{d.alsoOn ? <> <Pill tone="coral">{`also on ${d.alsoOn} accounts`}</Pill></> : null}</td>
+          <td><Pill tone={d.status === 'accepted' ? 'mint' : d.status === 'refused' ? 'coral' : 'amber'}>{d.status}</Pill>{d.reason ? <span className="small muted"> {d.reason}</span> : null}</td>
+          <td>{nFiles(d) ? <span className="row">{reasonBox(`v:${d.id}`, 'Why you need to open it')}{Array.from({ length: nFiles(d) }, (_, n) => <button key={n} className="btn sm ghost" disabled={busy} onClick={() => view(d, n)}>Open picture {n + 1}</button>)}</span> : <span className="muted small">deleted (retention)</span>}</td>
+          <td><span className="row">{reasonBox(d.id, 'Reason (needed to refuse)')}
+            <button className="btn sm" disabled={busy} onClick={() => decideDoc(d, 'accept')}>Accept</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => decideDoc(d, 'refuse')}>Refuse</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => decideDoc(d, 'reupload')}>Ask again</button>
+            {d.kind === 'aadhaar' ? <button className="btn sm danger" disabled={busy} onClick={() => decideDoc(d, 'refuse', true)}>Unmasked Aadhaar</button> : null}</span></td></tr>)}
+        {!docs.length ? <tr><td colSpan={4} className="muted small">No documents.</td></tr> : null}
+      </tbody></table> : null}
+    </Card>
+    <Card title="Rules and retention">
+      {rules ? <>
+        <p className="small">ID pictures kept <b>{String(rules.docFileKeepDays ?? '-')}</b> days after a decision · consent proof kept <b>{String(rules.consentKeepDays ?? '-')}</b> days · alarm after <b>{String(rules.viewAlarmPerDay ?? '-')}</b> picture views a day per staff member.</p>
+        <div className="row"><input aria-label="ID picture days" placeholder="ID picture days (1–90)" value={keep.docFileKeepDays ?? ''} onChange={e => setKeep({ ...keep, docFileKeepDays: e.target.value })} />
+          <input aria-label="Consent proof days" placeholder="Consent proof days (365–2555)" value={keep.consentKeepDays ?? ''} onChange={e => setKeep({ ...keep, consentKeepDays: e.target.value })} />
+          <button className="btn sm" disabled={busy} onClick={saveKeep}>Ask to change</button></div>
+        <p className="muted small">Changing which documents each purpose needs has no editor here yet; "just me" can never need anything and a paid item can never be Needed (the server refuses).</p>
+      </> : <p className="muted small">Not available (Trust & Seals is switched off, or you lack the permission).</p>}
+    </Card>
+  </div>;
+}
