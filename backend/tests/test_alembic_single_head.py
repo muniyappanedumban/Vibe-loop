@@ -29,7 +29,7 @@ def test_every_parent_exists_and_ids_are_unique():
 
 
 # After c7d9e1f3a5b8, in this order (vibeloop1). The ones that aren't merged yet may be missing.
-ORDER = ["d8e0f2a4b6c9", "e9f1a3b5c7d0", "f0a2b4c6d8e1", "a1c3e5d7f9b2", "b2d4f6a8c0e3", "c4e6f8a0b2d5"]
+ORDER = ["d8e0f2a4b6c9", "e9f1a3b5c7d0", "f0a2b4c6d8e1", "a1c3e5d7f9b2", "b2d4f6a8c0e3", "c4e6f8a0b2d5", "a7d3f1b9c5e2", "d5f7a9b1c3e6"]
 
 def test_the_newest_ones_are_in_the_agreed_order():
     made = [r.revision for r in _script().walk_revisions()][::-1]

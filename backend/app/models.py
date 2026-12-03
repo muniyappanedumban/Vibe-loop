@@ -890,6 +890,7 @@ Index("ix_post_reactions_at", PostReaction.at, postgresql_using="brin")         
 Index("ix_notices_at", Notice.at, postgresql_using="brin")
 Index("ix_spark_views_viewer_at", SparkView.viewer_id, SparkView.at)
 Index("ix_chat_messages_send_at", ChatMsg.send_at, postgresql_where=text("send_at IS NOT NULL"))            # asked every 10 seconds: what is due
+Index("ix_chat_messages_sender_at", ChatMsg.sender, ChatMsg.at)      # the spam check of every first message, the storage page
 Index("ix_chat_messages_expires_at", ChatMsg.expires_at, postgresql_where=text("expires_at IS NOT NULL"))
 Index("ix_media_uses_ref_place", MediaUse.ref_id, MediaUse.place)
 Index("ix_users_created_at", User.created_at)
