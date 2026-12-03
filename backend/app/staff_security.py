@@ -151,7 +151,7 @@ SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles
  features/registry features/modes features/switch/{} feature-schedules academy/lessons academy/lessons/{} ads/brand-safety ads/policy ads/slabs app-family assistant/faq assistant/settings badges/types boosts/settings
  catalog10k catalog10k/item/{} catalog10k/section/{} connect earn/settings earn/gifts games/tuning glow/discovery glow/premiere glow/trails gst/settings help/categories help/{}/rules i18n i18n/{} kyc/settings
  leads/settings legal media/presets moments money/billing-rules money/country-pricing money/methods money/plans money/plans/{}/meta money/settings money/recon/settings motion/assets motion/catalogue
- onboarding/art prices/ranges promotions/settings quality/availability quality/crash-free ranking/config retention/policy risk/settings safety/rules safety/now search/restricted search/sensitive
+ onboarding/art prices/ranges promotions/settings quality/availability quality/crash-free ranking/config retention/policy risk/settings safety/rules safety/words safety/now search/restricted search/sensitive
  search/synonyms site/settings smart-filters/templates speakup/canned status/notices subscriptions/settings support/contacts support/departments support/hours support/reasons support/routing trust/rules
  web-properties break-glass approvals/settings"""      # no people in these
 OPEN = re.compile("/admin/(?:" + "|".join(re.escape(x).replace(r"\{\}", "[^/]+") for x in (PEOPLE_PAGES + " " + SETTINGS_PAGES).split()) + ")/?")
