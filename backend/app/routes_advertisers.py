@@ -729,6 +729,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             from . import ads_goals as _AG
             if not isinstance(v, list) or any(x not in _AG.OBJECTIVES for x in v): raise HTTPException(400, "goalsOff: a list of " + ", ".join(_AG.OBJECTIVES))
             v = [o for o in _AG.OBJECTIVES if o in v]
+        elif k == "windows": v = MEAS.check_windows(v)      # how long an ad gets the credit, per goal
         elif k == "packages":               # R90: admin-set packages (ads_goals)
             from . import ads_goals as _AG; v = _AG.check_packages(v)
         elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
