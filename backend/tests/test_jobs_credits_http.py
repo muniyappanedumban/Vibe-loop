@@ -143,3 +143,11 @@ def test_lists_name_the_job_and_the_applicant_also_after_it_closes(client, riya,
         from app import models as M
         if not db.get(M.Edge, ("u2", "block", "u1")): db.add(M.Edge(user_id="u2", kind="block", target="u1")); db.commit()
     assert next(x for x in client.get("/jobs/applied", headers=b).json()["items"] if x["jobId"] == jid)["ownerId"] is None
+
+
+def test_without_a_date_of_birth_one_can_still_close_ones_own_job(client, admin):
+    cfg(client, admin, jobs=True); a = u(client, "u1"); j = client.post("/jobs", headers=a, json={"title": "Weekend cook", "open": True}).json()["id"]
+    with SessionLocal() as db: x = db.get(M.User, "u1"); x.profile = {**x.profile, "birthDate": None}; db.commit()
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "closed", "title": "Other"}).status_code == 403
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "closed"}).json()["status"] == "closed"
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "open"}).status_code == 403

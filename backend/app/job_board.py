@@ -178,7 +178,9 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 @router.patch("/jobs/{jid}")
 def edit(jid: str, b: JobPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)   # every edit, so a restricted account can't reopen a post
+    _on(db, u)
+    if b.model_dump(exclude_none=True) != {"status": "closed"}: _adult_writer(u)      # taking one's own post down is always possible
+    _clean(b.title, b.body, b.place, b.pay)   # every edit, so a restricted account can't reopen a post
     j = db.get(M.JobPost, jid, with_for_update=True)
     if not j or j.owner_id != u.id: raise HTTPException(404, "Job not found")
     if j.status == "held": raise HTTPException(409, "This job is on hold by moderators")
