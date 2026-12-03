@@ -32,6 +32,7 @@ def put_picture(b: PictureIn, mid: int = Path(ge=1, le=1000), a: M.User = Depend
     if f:
         from .media_publish import publish
         if len(v) >= MAX_PICTURES: raise HTTPException(409, f"At most {MAX_PICTURES} VibeMoji can have their own picture")
-        publish(db, f, a.id); v[str(mid)] = b.mediaUrl
+        from .routes_uploads import ALL_EXT
+        publish(db, f, a.id); v[str(mid)] = f"/media/{f.id}.{ALL_EXT[f.mime]}"      # always with its ending: the app knows a picture by it
     r.value = v; audit(db, a.handle, "vibemoji.picture", f"#{mid} {old} -> {b.mediaUrl} ({b.reason})"[:500]); db.commit()
     return v

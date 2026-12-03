@@ -190,6 +190,7 @@
 /admin/themes/{code}/{action}
 /admin/towns/{tid}
 /admin/towns/{tid}/rules
+/admin/site-look/{site}
 /admin/towns/{tid}/transfer
 /admin/users/by-short-id/{sid}
 /admin/vibemoji/pictures/{mid}

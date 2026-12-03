@@ -1,5 +1,6 @@
 """Server-driven app config: public resolver + owner admin for layers, zones, slabs, languages."""
 import jwt, json, hashlib
+from typing import Literal
 from fastapi.responses import Response
 from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request, Query
 from sqlalchemy import select
@@ -150,8 +151,11 @@ def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(
     before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.get("/admin/config/preview")
-def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    return R.resolve(db, None, country=country[:2], lang=lang[:3], slab=slab[:30] if slab else None)
+def preview(country: str = "IN", slab: str | None = None, lang: str = "en", zone: str = Query("", max_length=60), platform: Literal["", "android", "ios", "web"] = "",
+            version: str = Query("", max_length=12), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    if zone and zone not in R.zones(db): raise HTTPException(404, "Unknown zone")
+    return R.resolve(db, None, country=country[:2], lang=lang[:3], slab=slab[:30] if slab else None, zone=zone or None,
+                     client={"platform": platform or None, "version": version or None} if platform or version else None)
 
 @router.get("/admin/theme/presets")
 def theme_presets(a: M.User = Depends(STAFF)):

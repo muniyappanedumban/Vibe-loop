@@ -1,0 +1,31 @@
+"""C/79: banner, links and search details of each website."""
+from app import models as M
+from app.site_look import EMPTY
+
+def put(client, h, site="pages", was=EMPTY, **b): return client.put(f"/admin/site-look/{site}", headers=h, json={**EMPTY, **b, "was": was, "reason": "festival week"})
+
+def test_the_pages_show_it_and_go_back(client, admin, riya):
+    home = lambda: client.get("/_site/").text; before = home()  # noqa: E731
+    assert put(client, riya).status_code == 403 and client.get("/admin/site-look", headers=riya).status_code == 403 and put(client, admin, "nosuch").status_code == 404
+    new = {"banner": {"text": "Diwali <b>offers</b>", "link": "/help", "until": None}, "header": [{"text": "Jobs", "link": "https://jobs.example.com/all"}],
+           "footer": [{"text": "Press", "link": "/about"}], "note": "Made with care", "title": "VibeLoop for India", "description": "Share & talk"}
+    r = put(client, admin, **new); assert r.status_code == 200, r.text
+    h = home(); assert "Diwali &lt;b&gt;offers" in h and "<b>offers" not in h and 'href="https://jobs.example.com/all">Jobs' in h and '/_site/about">Press' in h
+    assert "<title>VibeLoop for India</title>" in h and 'content="Share &amp; talk"' in h and "/legal/privacy" in h and "Dharmapuri" in h
+    assert "<title>VibeLoop for India</title>" not in client.get("/_site/help").text      # the title is the home page's only
+    assert put(client, admin, note="late").status_code == 409      # it was changed since
+    assert put(client, admin, was=r.json()).status_code == 200 and home() == before
+
+def test_a_banner_ends_and_bad_links_are_refused(client, admin):
+    for bad in ("javascript:alert(1)", "http://example.com", "//example.com", "/\\example.com", "https://user@example.com/", "https://example.com:8443/", 'https://example.com/"x'):
+        assert put(client, admin, footer=[{"text": "x", "link": bad}]).status_code == 422, bad
+    r = put(client, admin, banner={"text": "Old news", "link": "", "until": M.now_ms() - 1}); assert r.status_code == 200 and "Old news" not in client.get("/_site/").text
+    assert put(client, admin, was=r.json()).status_code == 200
+
+def test_a_website_reads_its_own(client, admin):
+    url = "https://www.look-test.in/"
+    for b in ({"url": url, "enabled": True, "reason": "look test"},): assert client.put("/admin/web-properties/landing", headers=admin, json=b).status_code == 200
+    mine = lambda: next(p for p in client.get("/web-properties").json() if p["key"] == "landing")  # noqa: E731
+    assert "look" not in mine(); r = put(client, admin, "landing", hideFromSearch=True); assert mine()["look"]["hideFromSearch"] is True
+    assert client.get("/admin/site-look", headers=admin).json()["pages"] == EMPTY      # only its own
+    assert put(client, admin, "landing", was=r.json()).status_code == 200; client.put("/admin/web-properties/landing", headers=admin, json={"enabled": False, "reason": "look test"})

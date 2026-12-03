@@ -39,7 +39,7 @@ def test_overdue_queue_and_ack(client, admin, riya):
 
 def test_grievance_officer_page(client, admin):
     r = client.get("/speakup/grievance-officer").json()  # public, no sign-in
-    assert r["configured"] is False and r["ackHours"] == 24 and r["resolveDays"] == 7 and r["removalHours"] == 36 and r["intimateImageryHours"] == 2
+    assert r["configured"] is False and r["ackHours"] == 24 and r["resolveDays"] == 7 and r["removalHours"] == 36 and r["intimateImageryHours"] == 2 == r["impersonationHours"]
     body = {"slug": "grievance-officer", "module": "both", "kind": "page", "title": "Grievance Officer", "summary": "Who handles complaints",
             "body": "Write to our Grievance Officer.", "itemsKind": "contacts", "items": [{"label": "Email", "value": "grievance@example.com", "type": "email"}]}
     assert client.post("/admin/pages", headers=admin, json=body).status_code in (200, 201)

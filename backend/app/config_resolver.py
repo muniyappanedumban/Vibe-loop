@@ -498,8 +498,8 @@ def english_only_now(db: Session) -> bool:
 
 
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
-            client: dict | None = None) -> dict:
-    """Layered config for one viewer. Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
+            client: dict | None = None, zone: str | None = None) -> dict:
+    """Layered config for one viewer (zone: only the admin preview says one). Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
     writes invalidate. Output depends only on (version, country, zone, slab, lang), so many users share one cache entry."""
     from .cache import cache
     from .config import CONFIG_CACHE_TTL_SEC as ttl
@@ -511,7 +511,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     eng = english_only(m["layers"])
     if eng: lang = "en"      # R100: no other language's strings while languagePacks is OFF, whatever the profile says
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
-    zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
+    zone = zone if zone in m["zones"] else zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     camp = active_campaign(m.get("camps") or [], zone)
     ls = m["layers"]; c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""          # bounded: never a raw client string in a cache key

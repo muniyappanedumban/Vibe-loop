@@ -13,6 +13,7 @@ def test_a_picture_is_set_shown_and_taken_back(client, admin, riya):
     assert put(7, "https://example.com/a.png").status_code == 400 and put(7, media("vmvid", mime="video/mp4")).status_code == 400 and put(7, media("vmsvg", mime="image/svg+xml")).status_code == 400
     assert put(7, media("vmheld", scan_status="pending")).status_code == 409 and put(7, media("vmbig", size=300_001)).status_code == 413
     with SessionLocal() as db: assert db.get(M.MediaFile, "vmbig").public is False      # refused: nothing was made public
+    assert put(7, "/media/vmart1").json() == {"7": ok}      # a link without its ending gets one
     assert put(7, ok).json() == {"7": ok} == client.get("/admin/vibemoji/pictures", headers=admin).json() and seen() == {}      # OFF: nobody sees it
     base = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
     on = {**base, "features": {**(base.get("features") or {}), "vibemojiPictures": True}}

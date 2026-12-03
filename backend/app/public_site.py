@@ -64,6 +64,7 @@ def site_gate(req: Request, db: Session = Depends(get_db)):
                                  f'<body style="font:18px/1.6 system-ui,sans-serif;max-width:520px;margin:20vh auto;padding:0 20px;text-align:center"><h1>VibeLoop</h1><p>{E(s["message"])}</p></body></html>',
                                  status_code=503, headers={"Cache-Control": "no-store", "Retry-After": "3600"}))
     if sec and not s["sections"][sec]: raise _Stop(not_found(req))
+    from .site_look import shown; req.state.look = shown(db, "pages")
     from .public_discover import discover_on; req.state.discover = discover_on(db)      # the menu shows Watch only then
 
 
@@ -145,7 +146,12 @@ def _ld(obj) -> str: return f'<script type="application/ld+json">{json.dumps(obj
 
 
 def page(req: Request, title: str, desc: str, body: str, path: str = "/", index: bool = True, ld: list | None = None, og_image: str | None = None, status: int = 200) -> HTMLResponse:
-    c = cfg(req); url = c["base"] + path; idx = c["index"] and index
+    look = getattr(req.state, "look", None) or {}; own = lambda v: v if v.startswith("https://") else c["base"] + v      # noqa: E731     C/79 site_look.py
+    c = cfg(req); url = c["base"] + path; idx = c["index"] and index and not look.get("hideFromSearch")
+    if path == "/": title, desc = look.get("title") or title, look.get("description") or desc
+    more = lambda k: "".join(f' <a href="{E(own(x["link"]))}">{E(x["text"])}</a>' for x in look.get(k) or [])      # noqa: E731
+    ban = look.get("banner") or {}; words = E(ban.get("text") or "")
+    if words and ban.get("link"): words = f'<a href="{E(own(ban["link"]))}">{words}</a>'
     img = og_image or (c["base"] + "/og.png")
     org = {"@context": "https://schema.org", "@type": "Organization", "@id": c["base"] + "/#org", "name": "VibeLoop", "brand": "VibeLoop", "url": c["base"] + "/",
            "logo": c["base"] + "/og.png", "address": {"@type": "PostalAddress", "addressLocality": "Dharmapuri", "addressRegion": "Tamil Nadu", "addressCountry": "IN"}}
@@ -158,13 +164,13 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta property="og:type" content="website"><meta property="og:site_name" content="VibeLoop"><meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc[:300])}"><meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(img)}"><meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
-<style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>"""
+<style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>{f'<p class="muted" role="note" style="text-align:center;margin:0;padding:10px">{words}</p>' if words else ""}"""
     watch = f'<a href="{E(c["base"])}/watch">Watch</a>' if getattr(req.state, "discover", False) else ""
     nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">vibe<b>loop</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
-<a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a>{watch}</nav>
+<a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a>{watch}{more("header")}</nav>
 <form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form></header><main>"""
     foot = f"""</main><footer><div><b>VibeLoop</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a> ·
-<a href="{E(c['base'])}/legal/privacy">Privacy</a> · <a href="{E(c['base'])}/legal/terms">Terms</a></div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
+<a href="{E(c['base'])}/legal/privacy">Privacy</a> · <a href="{E(c['base'])}/legal/terms">Terms</a>{more("footer")}</div>{f'<p class="muted">{E(look["note"])}</p>' if look.get("note") else ""}<p class="credit">{E(CREDIT)}</p></footer></body></html>"""
     people = path.startswith(("/p/", "/@", "/search", "/watch", "/trending", "/c/", "/categories", "/communities"))   # someone who goes private is not kept on show for an hour
     hdr = {"Cache-Control": "public, max-age=60" if people else "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
     if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"

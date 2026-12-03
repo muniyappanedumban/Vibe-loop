@@ -91,6 +91,8 @@ import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
 import { VitalsPage } from './pages/Vitals';
 import { WebPropertiesPage } from './pages/WebProperties';
+import { PriceComparePage } from './pages/PriceCompare';
+import { MarketingPlansPage } from './pages/MarketingPlans';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
 /* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
@@ -163,6 +165,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['limits', 'Feature Dials'],
   ['zones', 'Zones'],
   ['websites', 'Websites'],
+  ['compare', 'Price Comparison'],
+  ['mktplans', 'Marketing Plans'],
   ['geo', 'India Locations'],
   ['slabs', 'Tiers'],
   ['languages', 'Lingo'],
@@ -271,6 +275,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   switches: 'config.read',
   schedules: 'config.read',
   discovery: 'config.read',
+  compare: 'marketing.read',
+  mktplans: 'marketing.read',
   workdesk: 'moderation.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
@@ -1778,10 +1784,12 @@ const PREVIEW_DEVICES = [  // CSS px of common Indian phones, shown at half size
 function PreviewPage() {
   useContext(RouteCtx);
   const country = (hp('country') || 'IN').toUpperCase(); const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
+  const zone = hp('zone') || ''; const plat = hp('platform') || ''; const ver = hp('version') || ''; const [vv, setVv] = useState(ver); useEffect(() => setVv(ver), [ver]);
+  const zn = useApi<Record<string, { name?: string }>>('/admin/zones');
   const [cc, setCc] = useState(country);
   useEffect(() => setCc(country), [country]);
   const lg = useApi<Langs>('/admin/languages'); const sl = useApi<Slab[]>('/admin/slabs');
-  const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}`);
+  const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}${zone ? '&zone=' + encodeURIComponent(zone) : ''}${plat ? '&platform=' + plat : ''}${/^\d+(\.\d+){0,2}$/.test(ver) ? '&version=' + ver : ''}`);
   const dev = PREVIEW_DEVICES.find(d => d.key === (hp('device') || 'regular')) ?? PREVIEW_DEVICES[1];  // EM-04-039: several phone sizes
   return <Gate rs={[lg, sl, p]}>{() => {
     const c = p.data;
@@ -1792,6 +1800,9 @@ function PreviewPage() {
         <div className="row">
           <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Z]{2}$/.test(cc)) setHp('country', cc); }}><span className="small muted">Country</span><input className="cc" aria-label="Country" maxLength={2} value={cc} onChange={ev => setCc(ev.target.value.toUpperCase())} /><button className="btn sm ghost">Apply</button></form>
           <span className="small muted">Slab</span><select aria-label="Slab" value={slab} onChange={ev => setHp('slab', ev.target.value || null)}><option value="">auto (new user → {sl.data![0]?.key})</option>{sl.data!.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}</select>
+          <span className="small muted">Zone</span><select aria-label="Zone" value={zone} onChange={ev => setHp('zone', ev.target.value || null)}><option value="">auto (from the country)</option>{Object.entries(zn.data ?? {}).map(([k, z]) => <option key={k} value={k}>{z?.name ?? k}</option>)}</select>
+          <span className="small muted">App</span><select aria-label="App" value={plat} onChange={ev => setHp('platform', ev.target.value || null)}><option value="">any</option><option value="android">Android</option><option value="ios">iPhone</option><option value="web">Web</option></select>
+          <input aria-label="App version" placeholder="Version, e.g. 1.4.0" maxLength={12} value={vv} onChange={ev => setVv(ev.target.value)} onBlur={() => setHp('version', vv.trim() || null)} onKeyDown={ev => { if (ev.key === 'Enter') setHp('version', vv.trim() || null); }} />
           <span className="small muted">Device</span><select aria-label="Device size" value={dev.key} onChange={ev => setHp('device', ev.target.value)}>{PREVIEW_DEVICES.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}</select>
           <span className="small muted">Language</span><select aria-label="Language" value={lang} onChange={ev => setHp('lang', ev.target.value)}>{lg.data!.available.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>
         </div>
@@ -3042,6 +3053,8 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   users: Users,
   zones: ZonesPage,
   websites: WebPropertiesPage,
+  compare: PriceComparePage,
+  mktplans: MarketingPlansPage,
 };
 
 function useAuth() {
@@ -3273,10 +3286,11 @@ function BlogPage() {
     intro={<>Blog posts are <b>The Loopdown</b> in Glow and <b>Hush Notes</b> in Hush; news is <b>Fresh Wire</b>. Switching <code>blog</code> or <code>news</code> off empties the list in the apps and makes the posts answer 403.</>} />;
 }
 
-type ReviewRow = { id: string; type: 'vouch' | 'product'; targetId: string; targetLabel: string; rating: number; text: string; context: string | null; verifiedPurchase: boolean; at: number; status: 'visible' | 'hidden'; author: { handle: string; name: string } | null };
+const REVIEW_NAME = { vouch: 'Vouch', product: 'Real Talk', partner: 'Compared product' };
+type ReviewRow = { id: string; type: 'vouch' | 'product' | 'partner'; targetId: string; targetLabel: string; rating: number; text: string; context: string | null; verifiedPurchase: boolean; at: number; status: 'visible' | 'hidden'; author: { handle: string; name: string } | null };
 const stars = (n: number) => <span className="stars" aria-label={`${n} of 5`}>{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= n ? 'on' : ''} />)}</span>;
 function ReviewsPage() {
-  const [type, setType] = useState<'' | 'vouch' | 'product'>((hp('type') as 'vouch') ?? '');
+  const [type, setType] = useState<'' | 'vouch' | 'product' | 'partner'>((hp('type') as 'vouch') ?? '');
   const [status, setStatus] = useState(hp('status') ?? '');
   const r = useApi<ReviewRow[]>(`/admin/reviews?${type ? 'type=' + type + '&' : ''}${status ? 'status=' + status : ''}`);
   const money = useApi<MoneySettings>('/admin/money/settings');
@@ -3292,11 +3306,11 @@ function ReviewsPage() {
       </div>
       <p className="note">Any switch off → the apps hide the UI and the API answers 403 “Not enabled”.</p>
     </Card>
-    <Card title="Moderation queue" extra={<div className="row"><Tabs v={type} set={setType} opts={[['', 'All'], ['vouch', 'Vouches'], ['product', 'Real Talk']]} />
+    <Card title="Moderation queue" extra={<div className="row"><Tabs v={type} set={setType} opts={[['', 'All'], ['vouch', 'Vouches'], ['product', 'Real Talk'], ['partner', 'Compared products']]} />
       <select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}><option value="">Any status</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select></div>}>
       <Gate rs={[r]}>{() => <table><thead><tr><th>Review</th><th>About</th><th>Rating</th><th>By</th><th>When</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id} className={x.status === 'hidden' ? 'dim' : ''}>
-          <td className="rvtext"><span className="row"><Pill tone={x.type === 'vouch' ? 'violet' : 'gray'}>{x.type === 'vouch' ? 'Vouch' : 'Real Talk'}</Pill>{x.context && <span className="tag">{x.context}</span>}{x.verifiedPurchase && <Pill tone="mint">verified buyer</Pill>}</span><small>{x.text || <i>no text</i>}</small></td>
+          <td className="rvtext"><span className="row"><Pill tone={x.type === 'vouch' ? 'violet' : 'gray'}>{REVIEW_NAME[x.type]}</Pill>{x.context && <span className="tag">{x.context}</span>}{x.verifiedPurchase && <Pill tone="mint">verified buyer</Pill>}</span><small>{x.text || <i>no text</i>}</small></td>
           <td className="small"><b>{x.targetLabel}</b><br /><span className="mono muted">{x.targetId}</span></td><td>{stars(x.rating)}</td>
           <td className="mono small">{x.author?.handle}</td><td className="muted small">{when(x.at)}</td>
           <td>{x.status === 'visible' ? <Pill tone="mint">visible</Pill> : <Pill tone="red">hidden</Pill>}</td>
@@ -3422,7 +3436,7 @@ function useContentSearch(t: string) {
   const g: [string, string, Row[]][] = [
     ['Pages & posts', 'pages', (pg.data ?? []).filter(p => has(p.slug, p.title, p.summary, p.body, p.kind, ...p.items.flatMap(i => Object.values(i)))).slice(0, 10).map(p => ({ k: p.slug, title: p.title, sub: `/${p.slug} · ${p.kind} · ${MODULE_LABEL[p.module]} · v${p.version}`,
       tag: p.published ? <Pill tone="mint">published</Pill> : <Pill tone="amber">draft</Pill>, href: (['blog', 'news'].includes(p.kind) ? '#/blog?edit=' : '#/pages?edit=') + p.slug }))],
-    ['Reviews', 'reviews', (rv.data ?? []).filter(r => has(r.text, r.targetLabel, r.author?.handle, r.type === 'vouch' ? 'vouch' : 'real talk')).slice(0, 8).map(r => ({ k: r.id, title: `${r.type === 'vouch' ? 'Vouch' : 'Real Talk'} · ${r.targetLabel} · ${r.rating}/5`, sub: `${r.author?.handle} · ${r.text.slice(0, 80)}`,
+    ['Reviews', 'reviews', (rv.data ?? []).filter(r => has(r.text, r.targetLabel, r.author?.handle, REVIEW_NAME[r.type])).slice(0, 8).map(r => ({ k: r.id, title: `${REVIEW_NAME[r.type]} · ${r.targetLabel} · ${r.rating}/5`, sub: `${r.author?.handle} · ${r.text.slice(0, 80)}`,
       tag: r.status === 'hidden' ? <Pill tone="red">hidden</Pill> : undefined, href: '#/reviews' + (r.type ? '?type=' + r.type : '') }))],
     ['Speak Up tickets', 'speakup', (su.data?.items ?? []).filter(x => has(x.ticket, x.category, x.details, x.reporter?.handle, x.targetId, x.priority)).slice(0, 8).map(x => ({ k: x.id, title: `${x.ticket} · ${nice(x.category)}`, sub: `${x.reporter?.handle} · ${x.details.slice(0, 80)}`,
       tag: <Pill tone={PRI_TONE[x.priority]}>{x.priority}</Pill>, href: '#/speakup?open=' + x.id }))],
