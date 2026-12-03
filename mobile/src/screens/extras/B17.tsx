@@ -10,6 +10,7 @@ import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, Section, Row, useToas
 import { call, ApiError } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
+import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -26,7 +27,6 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
-const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] ?? 0)).getTime() : NaN; };
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
   const act = (method: string, path: string, body?: any, ok?: string) => { setBusy(true);
@@ -181,7 +181,7 @@ function PollOfPlansScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Poll[]>(cid ? `/addons/b17/convs/${cid}/plan-polls` : null, true); const { busy, act } = useAct(reload, show);
   const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [slots, setSlots] = useState(['', '']);
-  const create = () => { const ts = slots.map(parseWhen); if (ts.some(isNaN)) return show('Use the format 2026-12-24 19:00 for every slot', 'err');
+  const create = () => { const ts = slots.map(s => parseWhen(s, 18)); if (ts.some(isNaN)) return show('Use the format 24-12-2026 19:00 for every slot', 'err');
     act('POST', `/addons/b17/convs/${cid}/plan-polls`, { title: title.trim(), place: place.trim(), slots: ts }, 'Poll posted').then(r => { if (r) { setTitle(''); setPlace(''); setSlots(['', '']); } }); };
   const tick = (p: Poll, i: number) => act('PUT', `/addons/b17/plan-polls/${p.id}/ticks`, { slots: p.myTicks.includes(i) ? p.myTicks.filter(x => x !== i) : [...p.myTicks, i] });
   return <View style={{ flex: 1 }}><Screen>
@@ -189,7 +189,7 @@ function PollOfPlansScreen({ route }: any) {
     <Card>
       <Field label={$t("app.screens.extras.B17.what", "What")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B17.board_game_night", "Board-game night")} />
       <Field label={$t("app.screens.extras.B17.where_optional", "Where (optional)")} value={place} onChangeText={setPlace} maxLength={120} placeholder={$t("app.screens.extras.B17.aarav_s_place", "Aarav’s place")} />
-      {slots.map((s, i) => <Field key={i} label={`Option ${i + 1} (YYYY-MM-DD HH:MM)`} value={s} autoCapitalize="none" placeholder="2026-12-24 19:00"
+      {slots.map((s, i) => <Field key={i} label={`Option ${i + 1} (DD-MM-YYYY HH:MM)`} value={s} autoCapitalize="none" placeholder="24-12-2026 19:00"
         onChangeText={t => setSlots(slots.map((x, j) => j === i ? t : x))} />)}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {slots.length < 4 ? <Btn small kind="ghost" title={$t("app.screens.extras.B17.add_a_time", "Add a time")} icon="plus" onPress={() => setSlots([...slots, ''])} /> : null}

@@ -10,6 +10,7 @@ import { Screen, Header, Card, Btn, Field, Chip, Tag, useToast } from '../../com
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
+import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -27,7 +28,6 @@ const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const clock = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
-const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0)).getTime() : NaN; };
 // "6:30" / "06:30" → the next time that clock time comes round (today or tomorrow); NaN when malformed
 const nextClock = (s: string) => { const m = s.trim().match(/^(\d{1,2}):(\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return NaN;
   const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() <= Date.now() + 60_000) d.setDate(d.getDate() + 1); return d.getTime(); };
@@ -163,13 +163,13 @@ function CountdownTogetherScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ countdowns: Countdown[]; emoji: string[] }>(cid ? `/addons/b15/convs/${cid}/countdowns` : null);
   const { busy, act } = useAct(reload, show); const [title, setTitle] = useState(''); const [at, setAt] = useState(''); const [tick, setTick] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setTick(Date.now()), 1000); return () => clearInterval(t); }, []);
-  const add = () => { const t = parseWhen(at); if (isNaN(t)) return show('Use the format 2026-12-31 23:59', 'err');
+  const add = () => { const t = parseWhen(at, 0); if (isNaN(t)) return show('Use the format 31-12-2026 23:59', 'err');
     act('POST', `/addons/b15/convs/${cid}/countdowns`, { title: title.trim(), targetAt: t }, 'Countdown started').then(r => { if (r) { setTitle(''); setAt(''); } }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B15.countdown_together", "Countdown Together")} sub={$t("app.screens.extras.B15.count_down_as_a_chat_everyone_gets_a_pin", "Count down as a chat — everyone gets a ping at zero")} />
     <Card>
       <Field label={$t("app.screens.extras.B15.counting_down_to", "Counting down to")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B15.goa_trip", "Goa trip")} />
-      <Field label={$t("app.screens.extras.B15.when_yyyy_mm_dd_hh_mm", "When (YYYY-MM-DD HH:MM)")} value={at} onChangeText={setAt} placeholder="2026-12-31 23:59" autoCapitalize="none" />
+      <Field label={$t("app.screens.extras.B15.when_dd_mm_yyyy_hh_mm", "When (DD-MM-YYYY HH:MM)")} value={at} onChangeText={setAt} placeholder="31-12-2026 23:59" autoCapitalize="none" />
       <Btn title={$t("app.screens.extras.B15.start_countdown", "Start countdown")} icon="clock" disabled={busy || !title.trim() || !at.trim() || !cid} onPress={add} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : !d.countdowns.length ? <Empty text="No countdowns yet. Something exciting coming up?" /> : d.countdowns.map(x => { const left = x.targetAt - tick;
