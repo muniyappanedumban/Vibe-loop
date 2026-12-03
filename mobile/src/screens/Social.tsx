@@ -203,7 +203,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         <Pressable onPress={openAuthor} accessibilityRole="button" accessibilityLabel={`Open ${c.name}'s profile`}><MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text><Seals of={c} /></View>
-          <Text style={T.small} numberOfLines={2}>{p.place ? `${p.place} · ` : ''}{ago(p.at)}{p.mood ? ` · ${moodLabel(moods, p.mood)}` : ''}</Text>
+          <Text style={T.small} numberOfLines={2}>{p.place ? `${p.place} · ` : ''}{ago(p.at)}{p.mood ? ` · ${moodLabel(moods, p.mood)}` : ''}{p.aiMade ? ` · ${$t("app.screens.Social.ai_made", "Made with AI")}` : ''}</Text>
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>
         {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel={$t("app.screens.Social.pin_to_profile_pin_3", "Pin to profile (Pin 3)")}><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
@@ -553,6 +553,7 @@ export function Motion({ navigation }: any) {
                 <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable></Ev>
               </View>
               <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }} numberOfLines={REEL_MIN ? 2 : undefined}>{p.text}</Text></Ev>
+              {p.aiMade ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 4 }}>{$t("app.screens.Social.ai_made", "Made with AI")}</Text> : null}
               <Ev motionKey="glow.sound_tag" kind="pop" when={activeId === p.id} trigger={activeId}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></View></Ev>
             </View>
           </Pressable>); }} />

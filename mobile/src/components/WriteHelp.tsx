@@ -37,6 +37,6 @@ function Open({ idea, kinds, use, onUse }: P) {
     {bad ? <Text accessibilityRole="alert" style={[T.small, { marginTop: 8, color: C.danger }]}>{bad}</Text> : null}
     {text !== null ? <View style={{ marginTop: S.md }}>
       <Field label={$t("app.components.WriteHelp.made", "Made with AI. Check it and change what isn't true")} value={text} onChangeText={setText} multiline maxLength={2200} />
-      <Btn small title={use} disabled={!text.trim() || !!busy} onPress={() => { onUse(text.trim()); setText(null); }} style={{ alignSelf: 'flex-start' }} /></View> : null}
+      <Btn small title={use} disabled={!text.trim() || !!busy} onPress={() => onUse(text.trim())} style={{ alignSelf: 'flex-start' }} /></View> : null}
   </Card>;
 }

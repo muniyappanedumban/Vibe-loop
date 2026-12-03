@@ -36,7 +36,7 @@ def url() -> str | None:
     if not u: return None
     try: p = urlsplit(u); h = p.hostname or ""; p.port
     except ValueError: h = ""
-    try: ours = ipaddress.ip_address(h).is_private and not ipaddress.ip_address(h).is_unspecified
+    try: ours = ipaddress.ip_address(h).is_private and not ipaddress.ip_address(h).is_unspecified and not ipaddress.ip_address(h).is_link_local
     except ValueError: ours = bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", h))
     if ours and p.scheme in ("http", "https") and not p.username: return u
     log.error("WRITE_URL is not a private address: not used"); return None
@@ -106,5 +106,5 @@ def write(b: WriteIn, u: M.User = Depends(write_limit("studio_write")), db: Sess
         log.warning("the text model gave no answer: %s", type(e).__name__); raise HTTPException(503, "Writing help didn't answer. Try again in a moment")
     finally: BUSY.release()
     text = tidy(b.kind, idea, raw, lambda s: allowed(db, s))
-    if not text: raise HTTPException(422, "That didn't give a good text. Describe your idea a little differently")
+    if not text or not allowed(db, text): raise HTTPException(422, "That didn't give a good text. Describe your idea a little differently")
     return {"kind": b.kind, "text": text, "aiMade": True}
