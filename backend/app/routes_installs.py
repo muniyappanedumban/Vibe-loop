@@ -15,6 +15,10 @@ DAY, IST_MS, DAYS = 86_400_000, 19_800_000, 14
 
 @router.get("/admin/installs")
 def installs(a: M.User = Depends(perm("analytics.read")), db: Session = Depends(get_db)):
+    from .cache import cache
+    return cache.get_or_set("admin:installs", 600, lambda: _installs(db))      # last_seen has no index: not on every page open
+
+def _installs(db: Session) -> dict:
     now, S, U = M.now_ms(), M.AuthSession, M.User; today = (now + IST_MS) // DAY; start = (today - DAYS + 1) * DAY - IST_MS      # midnight in India
     n = lambda q: db.scalar(q) or 0  # noqa: E731
     active = {k: n(select(func.count(func.distinct(S.device_id))).where(S.device_id != "", S.revoked_at.is_(None), S.last_seen >= now - d * DAY)) for k, d in (("day", 1), ("week", 7), ("month", 30))}

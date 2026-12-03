@@ -47,3 +47,18 @@ def test_a_test_of_two(client, riya, camp):
     camp(); seen(68, "20260302"); seen(9, "20260302", "click")
     with SessionLocal() as db: x = ME.exp_json(db, ME.AdExperiment(advertiser_id="nf_a", name="t", campaign_ids=["nf_c", "nf_c"], metric="click"))
     assert all((a["reach"], a["conversions"], a["rate"]) == (60, None, 0.0) for a in x["arms"]) and x["confidence"] is None
+
+def test_the_post_s_own_page_does_not_say_it(client, riya, camp):
+    """The advertised post's statistics, and the advertiser's growth page: the same few people."""
+    from app import post_insights as I
+    with SessionLocal() as db:
+        db.add(M.Post(id="nf_p", author_id="usr_riya", text="x", kind="text", at=M.now_ms() - 60_000)); db.get(A.Campaign, "nf_c").post_id = "nf_p"
+        for i in range(70): db.add(M.User(id=f"nf{i}", email=f"nf{i}@x.in", handle=f"@nf{i}", name="n", role="creator", hue=1, password_hash="x"))
+        db.commit()
+    def both():
+        with SessionLocal() as db:
+            o, pd, few = I._viewers(db, db.get(M.User, "usr_riya"), ["nf_p"]); g = I._growth(db, db.get(M.User, "usr_riya"), 7)["organicVsPaid"]
+            return I._count(db, pd), few, g["paid"], g["total"]
+    seen(20, "20260301"); assert both() == (20, False, 20, 20)      # OFF: as before
+    camp(); assert both() == (0, True, NUM.FEW, 0)
+    seen(60, "20260302"); assert both() == (60, False, 60, 60)

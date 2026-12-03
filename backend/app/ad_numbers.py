@@ -55,7 +55,8 @@ def quiet(db: Session, c: A.Campaign, r: dict) -> dict:
     if not on(db): return r
     v = campaign(db, c.id); n = v["reach"]; new = {**v, "days": [{k: d[k] for k in ("day", "impressions", "clicks", "spend")} for d in v["byDay"]], "skips": None, "skipRate": None,
                                                    "frequency": round(v["impressions"] / n, 2) if n and v["impressions"] else None}
-    if "invalid" in r and n is None: new["invalid"] = {**r["invalid"], "total": None, "byReason": {}}
+    if "invalid" in r:      # a reason with few events can be one person; the total is the sum of those shown
+        why = {k: x for k, x in r["invalid"]["byReason"].items() if x >= SG.FLOOR and n is not None}; new["invalid"] = {**r["invalid"], "total": sum(why.values()) if why else None, "byReason": why}
     if "breakdowns" in r:
         new["breakdowns"] = {k: [{"key": a, "viewers": b} for a, b in SG.folded({"unknown" if x["key"] == "other" else x["key"]: x["viewers"] for x in rows}).items()] if n is not None else [] for k, rows in r["breakdowns"].items()}
         new["breakdownNote"] = f"Different viewers, rounded; groups under {SG.FLOOR} are in \"other\", or not shown."
