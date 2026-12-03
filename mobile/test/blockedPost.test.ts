@@ -19,3 +19,6 @@ test('suspended: their session is over and Speak Up refuses them, so the way to 
 test('a suspended person without a sign-in gets the way in that works, and the gate is opened first so the next refusal brings them back', () => {
   const s = readFileSync('src/screens/Privacy.tsx', 'utf8'); assert.match(s, /useGate\.setState\(\{ kind: null, message: '' \}\); navigation\.reset\(\{ index: 0, routes: \[\{ name: 'SignIn' \}\] \}\); \}\} \/>\}<\/Card>/);
 });
+test('a refused sign-in never opens the page of the account that is active on the phone', () => {
+  const s = readFileSync('src/lib/api.ts', 'utf8'); const a = s.indexOf("path.startsWith('/auth/')) data.detail = SUSPENDED_SIGN_IN"), b = s.indexOf("useGate.setState({ kind: 'suspended'"); assert.ok(a > 0 && a < b);
+});

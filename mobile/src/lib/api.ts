@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { searchKeys } from './settingsSearch';
 import { moveTo, same, scope } from './accountScope';
-import { readBlocked, useBlocked } from './blockedPost';
+import { readBlocked, SUSPENDED_SIGN_IN, useBlocked } from './blockedPost';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
@@ -108,6 +108,8 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     const data = await r.json().catch(() => ({})); if (gone()) throw changed();
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
+    // a sign-in refused for a suspended account says so on the sign-in screen: the account active on this phone may be another one
+    else if (r.status === 403 && data.detail === 'Account suspended' && path.startsWith('/auth/')) data.detail = SUSPENDED_SIGN_IN;
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
     // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves)
     else if (r.status === 401 && token && data?.detail?.code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path) && retried) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });

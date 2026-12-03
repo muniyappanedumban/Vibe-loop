@@ -11,3 +11,4 @@ export function readBlocked(status: number, detail: any): Blocked | null {
 export const useBlocked = create<{ b: Blocked | null }>(() => ({ b: null }));
 onLeave(() => useBlocked.setState({ b: null }));   // one person's warning is never shown to the next account
 export const appealWords = (b: Blocked) => `My post was blocked${b.rule ? ` (${b.rule})` : ''}. I think this is a mistake because `;
+export const SUSPENDED_SIGN_IN = 'This account is suspended. To see why and to appeal, sign in with a code by SMS or email instead.';
