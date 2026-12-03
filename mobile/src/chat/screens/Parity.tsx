@@ -1,10 +1,12 @@
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
+import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind } from '../callList';
 import { Ev } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
+import { useConfig } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../../lib/holds';
 import { Mo } from '../../lib/motionKit';
@@ -188,17 +190,28 @@ export function CallScreen({ navigation, route }: any) {
 }
 const cs = StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' } });
 
-/** Call log (GET /calls). */
+/** Call log (GET /calls). Filters and older calls: features.callFilters (row 670, OFF). */
 export function CallLog({ navigation }: any) {
   const vault = useVaultView(); const convs = useChat(s => s.convs); useEffect(() => { chat.ensure(); }, []);
-  const [all, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (!online()) { setErr('Offline'); return; } call<any[]>('GET', '/calls?limit=50').then(setRows).catch(e => setErr(e.message)); }, []);
+  const more = useConfig(s => (s.cfg.features as any).callFilters === true); const [kind, setKind] = useState<CallKind>('all'); const [end, setEnd] = useState(true); const [busy, setBusy] = useState(false);
+  const [all, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const turn = useRef(0);
+  const load = (k: CallKind, last?: string) => {
+    if (!online()) { setErr('Offline'); return; }
+    const n = ++turn.current; if (!last) setRows(null); setErr(null); setBusy(true);      // an answer that comes after another choice is ignored
+    call<any[]>('GET', callsPath(k, last)).then(r => { if (n === turn.current) { setRows(o => last ? [...(o ?? []), ...r] : r); setEnd(r.length < CALLS_PAGE); } })
+      .catch(e => { if (n === turn.current) setErr(e.message); }).finally(() => { if (n === turn.current) setBusy(false); });
+  };
+  useEffect(() => { load(more ? kind : 'all'); return () => { turn.current++; }; }, [kind, more]);
   const rows = all && shownCalls(vault, all, convs);
+  const names: Record<CallKind, string> = { all: $t("app.chat.screens.Parity.calls_all", "All"), missed: $t("app.chat.screens.Parity.calls_missed", "Missed"), in: $t("app.chat.screens.Parity.calls_in", "Incoming"), out: $t("app.chat.screens.Parity.calls_out", "Outgoing") };
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Parity.ring_log", "Ring Log")} sub={$t("app.chat.screens.Parity.voice_face_calls", "Voice & Face Calls")} />
+      {more ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{CALL_KINDS.map(k => <CChip key={k} label={names[k]} active={k === kind} onPress={() => setKind(k)} />)}</View> : null}
       {err ? <CNotReady what="Ring Log unavailable" why={err} /> : null}
+      {err && more ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
       {rows?.map(r => <CRow key={r.id} icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? 'Unknown'} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={() => navigation.navigate('Call', { peer: r.peer, media: r.media })} />)}
-      {rows && !rows.length ? <Text style={ct.small}>{$t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.")}</Text> : null}
+      {rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
+      {more && all && !end && !err ? <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.screens.Parity.calls_older", "Show older calls")} style={{ marginTop: 12 }} onPress={() => load(kind, all[all.length - 1]?.id)} /> : null}
     </CScreen>
   );
 }

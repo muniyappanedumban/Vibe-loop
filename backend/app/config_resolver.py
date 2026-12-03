@@ -112,6 +112,7 @@ BASE["features"]["plainMode"] = False  # curated 048: plain mode in the accessib
 BASE["features"]["fontChoice"] = False  # owner: a person chooses the font of the app (fonts of the phone itself, app only), OFF until the admin turns it on
 BASE["features"]["videoControls"] = False  # owner media spec 3: start again and volume on a full-screen video (app only), OFF until the admin turns it on
 BASE["features"]["ghostSchedule"] = False  # owner (row 643): a person chooses hours in which they are shown as offline, OFF until the admin turns it on
+BASE["features"]["callFilters"] = False  # owner (row 670): the call list by missed, incoming and outgoing, and older calls; OFF until the admin turns it on
 BASE["features"]["adCards"] = False  # a carousel ad shows all its cards, an event ad its time and place; OFF until the admin turns it on
 BASE["features"]["adLeadForm"] = False  # a lead-form ad opens its short form inside the app, OFF until the admin turns it on
 BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, off/light/strong (Android), OFF until the admin turns it on

@@ -1,5 +1,6 @@
 """v6 1:1 voice/video calls: WebRTC signaling relayed over /ws, call log, ICE servers (STUN + TURN REST credentials)."""
 import base64, hashlib, hmac, re, time
+from typing import Literal
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, or_, and_, update
@@ -134,10 +135,17 @@ def call_json(c: M.Call, me: M.User, users: dict) -> dict:
             "startedAt": c.started_at, "answeredAt": c.answered_at, "endedAt": c.ended_at}
 
 @router.get("/calls")
-def my_calls(limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_calls(limit: int = Query(50, ge=1, le=100), kind: Literal["all", "missed", "in", "out"] = "all", before: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "calls"): raise HTTPException(403, "Not enabled")
-    rows = db.scalars(select(M.Call).where(or_(M.Call.caller_id == u.id, M.Call.callee_id == u.id)).order_by(M.Call.started_at.desc()).limit(limit)).all()
+    q = select(M.Call).where(or_(M.Call.caller_id == u.id, M.Call.callee_id == u.id))
+    if kind != "all": q = q.where((M.Call.caller_id if kind == "out" else M.Call.callee_id) == u.id)
+    if kind == "missed": q = q.where(or_(M.Call.status == "missed", and_(M.Call.status == "ringing", M.Call.started_at < M.now_ms() - RING_TIMEOUT_MS)))      # the second kind is settled below
+    if before:      # the id of the last call shown; only one of my own
+        b = db.get(M.Call, before)
+        if not b or u.id not in (b.caller_id, b.callee_id): return []
+        q = q.where(or_(M.Call.started_at < b.started_at, and_(M.Call.started_at == b.started_at, M.Call.id < b.id)))
+    rows = db.scalars(q.order_by(M.Call.started_at.desc(), M.Call.id.desc()).limit(limit)).all()
     for c in rows: settle(db, c)
     db.commit()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({c.caller_id for c in rows} | {c.callee_id for c in rows})))} if rows else {}
