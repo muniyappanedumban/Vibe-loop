@@ -77,7 +77,9 @@ def life_read(db: Session, s: M.Subscription) -> SubLifecycle:
 def event(db: Session, s: M.Subscription, kind: str, detail: str = "", by: str = "system"):
     db.add(SubEvent(sub_id=s.id, kind=kind, detail=detail[:300], by=by))
 
-def notify(db: Session, s: M.Subscription, title: str, body: str = ""):
+def notify(db: Session, s: M.Subscription, key: str, **v):
+    from .notice_words import say
+    title, body = say(db, key, **v)
     db.add(M.Notice(user_id=s.user_id, kind="subscription", title=title, body=body[:500], route="Subscription"))
 
 def period_ms(db: Session, plan_id: str) -> int:
@@ -103,12 +105,12 @@ def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscri
             else:
                 s.status = "past_due"; lc.grace_until = s.renews_at + cfg["graceDays"] * DAY; lc.failed_renewals += 1
                 event(db, s, "past_due", f"renewal not paid; grace until {fmt(lc.grace_until)}")
-                notify(db, s, "Renewal payment needed", f"Pay by {fmt(lc.grace_until)} to keep your plan.")
+                notify(db, s, "plan.unpaid", date=fmt(lc.grace_until))
         elif not lc.cancel_at_period_end and now >= s.renews_at - cfg["renewalNoticeDays"] * DAY and not lc.notified_at:
             lc.notified_at = now; event(db, s, "renewal_due", f"renews {fmt(s.renews_at)}")
-            notify(db, s, "Your plan renews soon", f"Renew before {fmt(s.renews_at)} to keep your perks.")
+            notify(db, s, "plan.soon", date=fmt(s.renews_at))
     elif s.status == "past_due" and lc.grace_until and now >= lc.grace_until:
-        s.status = "expired"; event(db, s, "expired", "grace period ended without payment"); notify(db, s, "Your subscription has ended", "Renewal wasn't paid in time.")
+        s.status = "expired"; event(db, s, "expired", "grace period ended without payment"); notify(db, s, "plan.ended")
     db.flush()
     return s
 
@@ -134,7 +136,10 @@ def subs_loop(stop: threading.Event, every_sec: int | None = None):
             finally: db.close()
         if stop.wait(max(30, wait)): return
         db = SessionLocal()
-        try: advance_all(db)
+        try:
+            advance_all(db)
+            from .notice_words import remind
+            if remind(db): db.commit()
         except Exception: log.exception("subscription advance failed"); db.rollback()
         finally: db.close()
 
@@ -150,7 +155,7 @@ def on_renewal_paid(db: Session, o: M.Order) -> bool:
     s.plan_id = o.ref_id; s.status = "active"; s.order_id = o.id
     lc.grace_until = None; lc.renewal_order_id = None; lc.notified_at = None; lc.pending_plan_id = None
     event(db, s, "renewed", f"order {o.id}, next renewal {fmt(s.renews_at)}")
-    notify(db, s, "Subscription renewed", f"Next renewal {fmt(s.renews_at)}.")
+    notify(db, s, "plan.renewed", date=fmt(s.renews_at))
     return True
 
 def current_sub(db: Session, uid: str) -> M.Subscription | None:

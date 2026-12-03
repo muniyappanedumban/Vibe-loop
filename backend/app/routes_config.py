@@ -60,6 +60,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .public_site import cfg as site_cfg
     site = site_cfg(req)["base"]
     cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}"}}
+    from .moods import moods
+    cfg = {**cfg, "moods": moods(db)}
     cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'

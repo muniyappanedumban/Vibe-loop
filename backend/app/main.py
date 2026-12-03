@@ -1233,6 +1233,8 @@ from . import job_board; app.include_router(job_board.router); app.include_route
 from . import credits; app.include_router(credits.router)  # R90 credits wallet: points only, never money (features.credits, OFF; vibeloop8)
 from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4/HD5: Hood rules re-accept, events + RSVP, reputation (features.hoodPlus OFF; vibeloop8)
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
+from . import moods as _moods; app.include_router(_moods.router)  # AD7: the moods of Drops, changed by staff (vibeloop5)
+from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
 from . import legal_settings; app.include_router(legal_settings.router)  # R111a legal.businessName (one admin setting for the registered business name; vibeloop3)
 from . import trust as _trust; app.include_router(_trust.router)  # R123 Trust & Seals server (features.trust, OFF; design .coord/R123_DESIGN_vibeloop8.md)
 from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow

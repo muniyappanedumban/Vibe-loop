@@ -85,6 +85,7 @@ META["imageAlt"] = ("glow", "vibeloop2", "normal", [])
 META["silentMessages"] = ("core", "vibeloop2", "normal", [])
 META["membersPosts"] = ("core", "vibeloop2", "normal", [])
 META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone blind-index lookups (pii.py); OFF until the backfill is verified
+META["moneyReminders"] = ("core", "vibeloop5", "normal", [])   # C/77: a price quote about to end, a campaign that used 80% of its budget; OFF
 META["staff_scopes"] = ("core", "vibeloop5", "protected", [])   # R136 item 6, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary")})   # R132/R114 web, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
