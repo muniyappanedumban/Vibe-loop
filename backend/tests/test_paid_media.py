@@ -44,7 +44,7 @@ def test_a_free_file_made_paid_closes(client, admin, riya):
     url = client.post("/media", headers=riya, files={"file": ("a.png", PNG, "image/png")}).json()["url"]
     pid = client.post("/store/products", json={"title": "Free LUT", "price": 0, "mediaUrl": url}, headers=riya).json()["id"]
     assert client.get(url).status_code == 200                          # free: a normal public file
-    assert client.patch(f"/store/products/{pid}", json={"price": 9900}, headers=riya).status_code == 200
+    assert client.patch(f"/store/products/{pid}", json={"price": 9900, "rightsDeclared": True}, headers=riya).status_code == 200
     assert client.get(url).status_code == 404                          # sold now: the raw URL no longer opens
     assert client.get(url, headers=login(client, "u4@demo.vibeloop.app")).status_code == 404
     assert client.get(url, headers=riya).status_code == 200            # the owner always
