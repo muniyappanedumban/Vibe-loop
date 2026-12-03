@@ -25,6 +25,14 @@ def test_the_author_reviews_what_was_held(client, riya, monkeypatch):
     for h in (u4, u2):                                                                    # not the writer, not anybody else
         assert client.post(f"/comments/{ids[0]}/allow", headers=h).status_code == 404
         assert not [x for x in client.get("/me/comments/held", headers=h).json()["items"] if x["id"] in ids]
+    from app import comment_review as CR
+    monkeypatch.setattr(CR, "PAGE", 1)                                                    # two of the same moment, one page each: none skipped, none twice
+    with SessionLocal() as db:
+        for i in ids: db.get(M.Comment, i).at = 4_000_000_000_000
+        db.commit()
+    a = client.get("/me/comments/held", headers=riya).json(); b = client.get("/me/comments/held", params={"before": a["next"]}, headers=riya).json()
+    assert [a["items"][0]["id"], b["items"][0]["id"]] == sorted(ids)
+    assert client.get("/me/comments/held?before=x", headers=riya).status_code == 422
     seen = lambda: {x["id"] for x in client.get("/posts/cr_p/comments", headers=u2).json()["items"]}
     assert not seen() & set(ids)
     assert client.post(f"/comments/{ids[0]}/allow", headers=riya).status_code == 200 and seen() & set(ids) == {ids[0]}

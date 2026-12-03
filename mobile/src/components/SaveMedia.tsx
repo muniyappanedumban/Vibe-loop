@@ -9,7 +9,7 @@ import { C, S, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 
-type Item = { item: number; kind: string; clean: boolean; uhd: boolean };
+type Item = { item: number; kind: string; clean: boolean; uhd: boolean; review?: boolean };
 type Options = { mine: boolean; downloads: boolean; items: Item[] };
 export function SaveMedia({ postId, done }: { postId: string; done: () => void }) {
   const me = useSession(s => s.activeId); const [o, setO] = useState<Options | null>(null); const [at, setAt] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
@@ -30,6 +30,7 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
     {it ? row(video ? $t("app.components.SaveMedia.save_video", "Save video") : $t("app.components.SaveMedia.save_photo", "Save photo"), () => save('')) : null}
     {it?.uhd ? row($t("app.components.SaveMedia.save_full", "Save in full quality"), () => save('&quality=uhd')) : null}
     {it?.clean ? row($t("app.components.SaveMedia.save_clean", "Save without watermark"), () => save('&clean=1')) : null}
+    {it?.review ? <Text style={[T.small, { paddingHorizontal: S.md, paddingBottom: S.sm }]}>{$t("app.components.SaveMedia.review", "Your payment is under review. You don’t need to pay again.")}</Text> : null}
     {o.mine && o.items.length ? row($t("app.components.SaveMedia.others", "Others may save this"), allow, o.downloads) : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, paddingHorizontal: S.md, paddingBottom: S.sm }]}>{err}</Text> : null}
   </>;

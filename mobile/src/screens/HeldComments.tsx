@@ -1,8 +1,12 @@
 // Comments that wait for the author of a Drop, and who else's comments should wait (features.commentFilters, strict OFF). Server: comment_review.py.
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
-import { S, T } from '../theme/tokens';
+import { Image, Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { isVideoUrl } from '../lib/uploads';
+import { VideoClip } from '../components/VideoClip';
+import { VibeMoji } from '../components/VibeMoji';
+import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { useSocial } from '../store/useSocial';
@@ -31,10 +35,10 @@ export function CommentReviewRows({ navigation, show }: { navigation: any; show:
 
 export function HeldComments({ navigation }: any) {
   const on = useReviewOn(); const me = useSession(s => s.activeId); const blocked = useSocial(s => s.blocked); const { toast, show } = useToast(); const turn = useRef(0);
-  const [all, setAll] = useState<Held[] | null>(null); const [next, setNext] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [sure, setSure] = useState<string | null>(null);
-  const load = useCallback((before?: number) => {
+  const [all, setAll] = useState<Held[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [sure, setSure] = useState<string | null>(null);
+  const load = useCallback((before?: string) => {
     const mine = ++turn.current, who = scope(), wanted = () => mine === turn.current && same(who); setErr(null); if (!on || !online()) return;
-    call<{ items: Held[]; next: number | null }>('GET', `/me/comments/held${before ? `?before=${before}` : ''}`).then(r => { if (wanted()) { setAll(x => (before && x ? [...x, ...r.items] : r.items)); setNext(r.next); } }).catch(e => { if (wanted()) setErr(e.message); });
+    call<{ items: Held[]; next: string | null }>('GET', `/me/comments/held${before ? `?before=${encodeURIComponent(before)}` : ''}`).then(r => { if (wanted()) { setAll(x => (before && x ? [...x, ...r.items] : r.items)); setNext(r.next); } }).catch(e => { if (wanted()) setErr(e.message); });
   }, [on, me]);
   useEffect(() => { setAll(null); setNext(null); setSure(null); load(); return () => { turn.current++; }; }, [load]);
   const act = async (c: Held, method: 'POST' | 'DELETE') => {
@@ -51,7 +55,9 @@ export function HeldComments({ navigation }: any) {
     {(items ?? []).map(c => <Card key={c.id} style={{ marginBottom: S.sm, gap: S.sm }}>
       <Row icon="user" title={c.user?.name ?? ''} sub={c.postText ? `${$t("app.screens.HeldComments.on_drop", "On your Drop")}: ${c.postText}` : $t("app.screens.HeldComments.on_drop", "On your Drop")} onPress={() => navigation.navigate('CreatorProfile', { id: c.by })} />
       {c.text ? <Text selectable style={T.body}>{c.text}</Text> : null}
-      {c.mediaUrl || c.moji ? <Text style={T.small}>{c.mediaUrl ? $t("app.screens.HeldComments.has_media", "With a photo or video") : $t("app.screens.HeldComments.has_moji", "With a VibeMoji")}</Text> : null}
+      {c.moji ? <VibeMoji id={c.moji} size={56} /> : null}
+      {c.mediaUrl ? (isVideoUrl(c.mediaUrl) ? <View accessibilityLabel={$t("app.screens.HeldComments.video", "Video in this comment")} style={{ width: 200, borderRadius: 14, overflow: 'hidden' }}><VideoClip uri={mediaUri(c.mediaUrl)!} h={260} autoPlay={false} /></View>
+        : <Image source={{ uri: mediaUri(c.mediaUrl)! }} accessible accessibilityLabel={$t("app.screens.HeldComments.photo", "Photo in this comment")} style={{ width: 180, height: 180, borderRadius: 14, backgroundColor: C.line }} />) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{sure === c.id
         ? <><Btn small kind="danger" disabled={busy} title={$t("app.screens.HeldComments.yes_delete", "Yes, delete")} onPress={() => act(c, 'DELETE')} /><Btn small kind="ghost" title={$t("app.screens.HeldComments.keep", "Keep")} onPress={() => setSure(null)} /></>
         : <><Btn small disabled={busy} title={$t("app.screens.HeldComments.allow", "Allow")} onPress={() => act(c, 'POST')} /><Btn small kind="ghost" title={$t("app.screens.HeldComments.delete", "Delete")} onPress={() => setSure(c.id)} /></>}</View>

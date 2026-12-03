@@ -167,7 +167,8 @@ def options(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     p = db.get(M.Post, pid)
     if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
     mine = p.author_id == u.id; allowed = bool(_kv(db, "mediadl", pid, {}).get("downloads"))
-    items = [{"item": i, "kind": m.get("kind") or "image", "clean": not mine and has(db, u, p, i, "clean"), "uhd": bool(m.get("uhd")) and has(db, u, p, i, "uhd")}
+    items = [{"item": i, "kind": m.get("kind") or "image", "clean": not mine and has(db, u, p, i, "clean"), "uhd": bool(m.get("uhd")) and has(db, u, p, i, "uhd"),
+              "review": not mine and any(under_review(db, u, p, i, k) for k in ("clean", "uhd"))}
              for i, m in enumerate(_items(p)) if str(m.get("url") or "").startswith("/media/")] if mine or allowed else []
     return {"mine": mine, "downloads": allowed, "items": items}
 

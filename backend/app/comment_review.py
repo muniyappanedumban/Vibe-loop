@@ -3,7 +3,7 @@
   POST /comments/{cid}/allow       let one through: everybody sees it, and whoever it answers or mentions is told now
 Taking one away is DELETE /comments/{cid}, as for every comment. Whoever is blocked or leaving isn't listed."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
@@ -25,14 +25,15 @@ def waiting(db: Session, u: M.User, pid: str) -> int:
     return (db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, *_waiting(u))) or 0) if _on(db, u) else 0
 
 @router.get("/me/comments/held")
-def held(before: int | None = Query(None, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def held(before: str | None = Query(None, pattern=r"^\d{1,15}_.{1,40}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import comment_json
     if not _on(db, u): raise HTTPException(403, "This feature is switched off")
     q = select(M.Comment).where(*_waiting(u))
-    if before: q = q.where(M.Comment.at < before)
+    if before:      # time and id of the last one shown: comments of the same moment aren't skipped
+        at, cid = before.split("_", 1); q = q.where(or_(M.Comment.at < int(at), and_(M.Comment.at == int(at), M.Comment.id > cid)))
     rows = db.scalars(q.order_by(M.Comment.at.desc(), M.Comment.id).limit(PAGE)).all()
     posts = dict(db.execute(select(M.Post.id, M.Post.text).where(M.Post.id.in_({c.post_id for c in rows}))).all()) if rows else {}
-    return {"items": [{**comment_json(db, c, u), "postText": (posts.get(c.post_id) or "")[:80]} for c in rows], "next": rows[-1].at if len(rows) == PAGE else None}
+    return {"items": [{**comment_json(db, c, u), "postText": (posts.get(c.post_id) or "")[:80]} for c in rows], "next": f"{rows[-1].at}_{rows[-1].id}" if len(rows) == PAGE else None}
 
 @router.post("/comments/{cid}/allow")
 def allow(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
