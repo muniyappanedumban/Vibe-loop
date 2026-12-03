@@ -7,10 +7,10 @@ import { call } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { t as $t } from '../lib/config';
 
-type Done = { id: string; status: string; convId?: string | null; again?: string | null };
+type Done = { id: string; status: string; players: string[]; convId?: string | null; again?: string | null };
 export function PlayAgain({ g, other, navigation, route }: { g: Done | null; other: string; navigation: any; route: any }) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
-  if (!g || g.status === 'open' || /^(comp|solo):/.test(g.convId ?? '')) return null;
+  if (!g || g.status === 'open' || g.players.length < 2 || /^(comp|solo):/.test(g.convId ?? '')) return null;
   const ask = async () => { setBusy(true); setMsg(null); const who = scope();
     try { const n = await call<{ id: string }>('POST', `/games/${encodeURIComponent(g.id)}/again`); if (same(who)) navigation.replace(route.name, { ...route.params, gameId: n.id }); }
     catch (e: any) { if (same(who)) setMsg(e?.message ?? 'Could not start'); } finally { setBusy(false); } };

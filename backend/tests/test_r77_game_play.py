@@ -71,9 +71,16 @@ def test_play_again_needs_both(client, riya, monkeypatch):
     again = lambda h, gid=g["id"]: client.post(f"/games/{gid}/again", headers=h)
     assert again(riya).status_code == 409                                                                                         # still being played
     with SessionLocal() as db: db.get(M.GameSession, g["id"]).status = "done"; db.commit()
+    u2 = next(p for p in g["players"] if p != "usr_riya")
+    with SessionLocal() as db: db.merge(M.Edge(user_id="usr_riya", kind="block", target=u2)); db.commit()
+    assert again(two).status_code == 403 and client.get(f"/games/{g['id']}", headers=riya).json()["again"] is None                  # blocked: not asked, not told
+    with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.user_id == "usr_riya", M.Edge.kind == "block", M.Edge.target == u2).delete(); db.commit()
     n = again(riya).json(); assert n["players"] == ["usr_riya"] and again(riya).json()["id"] == n["id"]                                # one new game, only who asked
     assert client.get(f"/games/{g['id']}", headers=two).json()["again"] == n["id"] and again(third).status_code == 404
     j = again(two).json(); assert j["id"] == n["id"] and len(j["players"]) == 2 and j["state"]["kicks"] == [[], []] and j["turn"] == "usr_riya"
+    assert client.get("/games/match/football", headers=two).json()["game"]["id"] == n["id"]
+    with SessionLocal() as db: o = db.get(M.GameSession, g["id"]); o.players = ["usr_riya"]; db.commit()
+    assert again(riya).status_code == 409                                                                                         # the other one left
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([g["id"], n["id"]])).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
 
 
