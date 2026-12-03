@@ -428,4 +428,4 @@ def ad_library(q: str = Query("", max_length=80), before: str = Query("", max_le
                     "startAt": c.start_at, "endAt": c.end_at, "placements": c.placements, "creatives": [cr_json(db, x, full=False) for x in crs],
                     "targeting": {"countries": t.get("countries") or [], "adultsOnly": bool(t.get("adultsOnly")), "interests": bool(t.get("interests"))},
                     "spendRange": "₹" + band(c.spent // 100, (1000, 10000, 100000, 1000000)), "impressionsRange": band(c.impressions, (1000, 10000, 100000, 1000000))})
-    return {"ads": out, "next": nxt, "note": "Every ad shown on VibeLoop in the last 90 days. Ranges, not exact figures."}
+    return {"ads": out, "next": nxt, "note": "Ads shown on VibeLoop in the last 90 days. Ranges, not exact figures."}
