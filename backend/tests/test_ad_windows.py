@@ -2,7 +2,7 @@
 from app import models as M, models_ads as A, routes_ad_measure as ME
 from app.db import SessionLocal
 from tests.conftest import login
-from tests.test_ad_measure import DAY, campaign, fake_provider, pytestmark, setup  # noqa: F401
+from tests.test_ad_measure import DAY, _admin_personalization_on, campaign, fake_provider, pytestmark, setup  # noqa: F401
 
 def test_each_goal_has_its_own_time(client, admin, riya):
     a = setup(client, admin, riya); put = lambda v: client.put("/admin/ads/policy", json={"windows": v}, headers=admin).status_code  # noqa: E731
