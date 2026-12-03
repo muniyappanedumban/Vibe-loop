@@ -6,9 +6,9 @@ export const NOT_GATED: ReadonlySet<string> = new Set(['Call']);
 /** Skips the PIN only while there is a real call for that chat (vaultState.callIsReal). */
 export const RING_SCREEN = 'GroupCall';
 
-/** Hop Back must not lead to the PIN page of a locked vault: that would tell there is one. */
-export const spotHidden = (v: { on: boolean; open: Open; ids: readonly string[] }, spot: { screen: string; params?: unknown } | undefined, chatOfMessage?: (id: string) => string | undefined) =>
-  !!spot && v.on && !v.open && (spot.screen === 'HushVault' || !!vaultChatIn(spot.params, v.ids, chatOfMessage));
+/** Hop Back must not lead to the PIN page of a locked vault (that would tell there is one), nor to a chat the decoy doesn't open. */
+export const spotHidden = (v: { on: boolean; open: Open; ids: readonly string[]; dec?: readonly string[] }, spot: { screen: string; params?: unknown } | undefined, chatOfMessage?: (id: string) => string | undefined) =>
+  !!spot && v.on && ((!v.open && spot.screen === 'HushVault') || !!vaultChatIn(spot.params, v.ids.filter(i => !opens(v, i)), chatOfMessage));
 /** Screens that exist only for one chat: they wait for the list whatever their parameters look like. */
 export const CHAT_SCREENS: ReadonlySet<string> = new Set(['ChatRoom', 'ChatMedia', 'GroupInfo', 'SnapView', 'WatchParty']);
 

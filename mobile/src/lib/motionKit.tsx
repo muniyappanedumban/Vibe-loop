@@ -151,7 +151,7 @@ export function Settle({ motionKey, children, style }: Base) {
 // OFF (the default for every R72 key), Reduce Motion or an unknown key → children render still (same element type, no remount).
 import { Fx } from './motion';
 import { R72 } from './r72Kinds';
-export function Mo({ motionKey, trigger, children, style }: Base & { trigger?: unknown }) {
-  const on = useMotion(motionKey); const r = R72[motionKey]; const appear = !r || r[1] === 'appear';
+export function Mo({ motionKey, trigger, now = false, children, style }: Base & { trigger?: unknown; /** it is mounted BY the tap or the typing: the first one plays too */ now?: boolean }) {
+  const on = useMotion(motionKey); const r = R72[motionKey]; const appear = now || !r || r[1] === 'appear';
   return <Fx on={on && !!r} kind={r ? r[0] : 'rise'} trigger={trigger} changesOnly={!appear} loop={false} style={style}>{children}</Fx>;
 }
