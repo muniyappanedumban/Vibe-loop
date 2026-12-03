@@ -135,7 +135,7 @@ KEPT = {
     ],
     'Hush: chats, groups, rooms, calls and Orbit among people who are in them together; the name stays there': [
         "DELETE /conv/{cid}/members/{uid}", "GET /calls", "GET /calls/group/active", "GET /conv", "GET /conv/{cid}/group", "GET /conv/{cid}/requests", "GET /conv/{cid}/rooms",
-        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner",
+        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner", "POST /conv/{cid}/owner/answer", "POST /conv/{cid}/rooms/template",
         "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community", "PUT /conv/{cid}/wrapup",
     ],
     '_visible_user asks leaving before the page': [

@@ -379,7 +379,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
                         "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
-                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id]) if s.id in boosted else {}), **_looks.get(s.id, {})} for s in sparks],
+                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id], u, "blink", SB.by_seen(db, u)) if s.id in boosted else {}), **_looks.get(s.id, {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": _lives_for(db, u, hide, N),
@@ -751,6 +751,8 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
     held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
+    if not held and not restricted and u.id != p.author_id:
+        from .private_account import guarded; held = guarded(db, author, u)      # audit C4: people who don't follow them, new accounts
     if not held and not restricted and u.id != p.author_id:
         from . import ai_spam; held = ai_spam.should_hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
     if media_url:

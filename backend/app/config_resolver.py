@@ -169,6 +169,10 @@ BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (acce
 BASE["features"]["wallet"] = False  # R136: wallet credits, not cash (wallet.py), OFF
 BASE["wallet"] = {"eligible": []}  # R136: categories credits may pay for (empty = none)
 BASE["features"]["teamSpaces"] = False  # R132 screen 55: a group as a team space (only captains share media, downloads off)
+BASE["features"]["groupOwnerAccept"] = False  # audit B/16: a new group owner accepts, the old one re-confirms identity
+BASE["features"]["commentFilters"] = False  # audit C4: hold comments of non-followers and new accounts
+BASE["features"]["roomTemplates"] = False  # audit B/13: several group rooms from a template
+BASE["features"]["boostSeen"] = False  # owner decision 51: boosts are charged when seen; ON only once the app reports it
 BASE["features"]["soundClips"] = False  # Soundlab: crop a song, take the audio out of a video (sound_clip.py)
 BASE["features"]["studioJobs"] = False  # R132 Studio job queue: exports up to 4K, converters, cutters, import (studio_jobs.py); engines are downloads (owner yes)
 BASE["features"].setdefault("adworks.studioCreatives", False)  # R132: Studio-made creatives in the Ads Manager library (vibeloop3 web)

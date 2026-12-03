@@ -119,7 +119,9 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     if boosts:
         used = SB.limit_page(page, boosts, SB.settings(db))
         for it, p in zip(items, page):
-            if p.id in used: SB.charge(db, boosts[p.id], u); it.update(SB.label(boosts[p.id]))
+            if p.id not in used: continue
+            if not (seen := SB.by_seen(db, u)): SB.charge(db, boosts[p.id], u)
+            it.update(SB.label(boosts[p.id], u, SB.kind_of(p), seen))
         db.commit()
     return {"mode": mode, "items": items, "next": nxt, "rankVersion": cfg["version"]}
 

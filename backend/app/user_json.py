@@ -112,7 +112,7 @@ SETTINGS = {
 RESTRICTIONS = {"restrictedUntil": FAR, "suspendedAt": FAR, "deleteAt": FAR, "deleteRequestedAt": FAR, "deleteMovedAt": FAR, "deletedAt": FAR, "deletedBy": "unknown",
                 "guardianConsent": {}, "totpLastStep": FAR}
 SOCIAL = {
-    "privacy": D({"privateAccount": B, "teenSpace": B, "hideLikes": B, "commentGuard": B, "msgRequests": B, "searchEngines": B, "guardWords": IDS},
+    "privacy": D({"privateAccount": B, "teenSpace": B, "hideLikes": B, "commentGuard": B, "msgRequests": B, "searchEngines": B, "guardWords": IDS, "guardStrangers": B, "guardNew": B},
                  closed={"privateAccount": True, "teenSpace": True, "hideLikes": True, "commentGuard": True, "searchEngines": False}),
     "reactionPack": L(N), "lessons": IDS, "reminders": IDS, "profileMood": N, "interests": IDS, "onboarding": D({"step": S, "doneAt": N}),
     "vibe": D({"key": S, "title": S, "blurb": S}), "vibeQuiz": D({"answers": D(every=S), "at": N}),

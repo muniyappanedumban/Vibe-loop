@@ -82,3 +82,16 @@ def for_app(u: M.User) -> dict | None:
     """What /bootstrap answers. Complete: today's app replaces its whole block with this and reads guardWords without asking whether it is there."""
     pv = (u.social or {}).get("privacy")
     return {**DEMO, **pv, "privateAccount": is_private(u)} if pv else {**DEMO, "privateAccount": True} if is_private(u) else None
+
+NEW_DAYS = 7
+
+def guarded(db: Session, author: M.User, by: M.User) -> bool:
+    """Audit C4 (features.commentFilters OFF): the author asked to review comments of people who don't follow them, or of accounts younger than a week.
+    Friends are never held. The same hold as for guard words: the author lets a comment through or not. Emojis are guard words."""
+    from .realtime import feature
+    pv = (author.social or {}).get("privacy") or {}
+    if not (pv.get("guardStrangers") is True or pv.get("guardNew") is True) or not feature(db, author, "commentFilters"): return False
+    from .v2common import are_friends
+    if are_friends(db, author.id, by.id): return False
+    if pv.get("guardNew") is True and M.now_ms() - (by.created_at or 0) < NEW_DAYS * 86_400_000: return True
+    return pv.get("guardStrangers") is True and db.get(M.Edge, (by.id, "follow", author.id)) is None

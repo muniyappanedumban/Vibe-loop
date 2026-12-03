@@ -78,6 +78,10 @@ META.update({"location_consent": ("glow", "vibeloop2", "normal", []), "location_
 META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
 META.update({"access_v2": ("core", "vibeloop2", "normal", []), "wallet": ("money", "vibeloop2", "normal", [])})   # R136
 META.update({"teamSpaces": ("hush", "vibeloop2", "normal", [])})   # R132 screen 55
+META.update({"groupOwnerAccept": ("hush", "vibeloop2", "normal", [])})
+META.update({"commentFilters": ("glow", "vibeloop2", "normal", [])})
+META.update({"roomTemplates": ("hush", "vibeloop2", "normal", [])})
+META.update({"boostSeen": ("glow", "vibeloop2", "normal", [])})
 META.update({"soundClips": ("glow", "vibeloop2", "normal", [])})   # Soundlab (ONE LIST 639)
 META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
 META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules

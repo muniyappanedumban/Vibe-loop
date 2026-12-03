@@ -75,3 +75,39 @@ def test_team_space_only_captains_share_photos_and_videos(client, riya, monkeypa
     assert client.put(f"/conv/{cid}/admins/{a}", headers=riya, json={"admin": True}).status_code == 200; send(a, photo)      # a captain now
     with pytest.raises(HTTPException): send(b, {**photo, "kind": "file", "mime": "video/mp4"})                              # a video sent as a file
     monkeypatch.setitem(BASE["features"], "teamSpaces", False); cache.clear(); send(b, photo)                               # off: as today
+
+
+def test_a_new_owner_accepts_and_the_old_one_proves_who_they_are(client, riya, monkeypatch):
+    """Audit B/16, features.groupOwnerAccept (OFF: handed over at once, tested above)."""
+    from app import config, stepup
+    from app.cache import cache
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "groupOwnerAccept", True); cache.clear()
+    cid, (a, b) = group_conv(client, riya); ua, ub = hdr(client, a), hdr(client, b)
+    give = lambda: client.post(f"/conv/{cid}/owner", headers=riya, json={"uid": a})
+    answer = lambda h, yes: client.post(f"/conv/{cid}/owner/answer", headers=h, json={"accept": yes})
+    monkeypatch.setattr(stepup, "_on", lambda db: True); monkeypatch.setattr(stepup, "fresh", lambda t: False)
+    assert give().status_code == 401                                                  # not proved: nothing is offered
+    monkeypatch.setattr(stepup, "fresh", lambda t: True)
+    g = give().json(); assert g["pending"] and g["roles"]["usr_riya"] == "owner" and g["ownerOffer"]["to"] == a
+    assert client.get(f"/conv/{cid}/group", headers=ub).json()["ownerOffer"] is None and answer(ub, True).status_code == 404
+    assert answer(riya, True).status_code == 404                                      # the owner can't accept for them
+    assert answer(ua, False).json()["ownerOffer"] is None and answer(ua, True).status_code == 404      # no is no
+    give(); assert answer(riya, False).status_code == 200 and answer(ua, True).status_code == 404      # taken back
+    give(); g = answer(ua, True).json(); assert g["roles"][a] == "owner" and g["roles"]["usr_riya"] == "admin" and g["ownerOffer"] is None
+
+
+def test_rooms_from_a_template(client, riya, monkeypatch):
+    """Audit B/13, features.roomTemplates OFF."""
+    from app import config
+    from app.cache import cache
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    cid, (a, b) = group_conv(client, riya); make = lambda h: client.post(f"/conv/{cid}/rooms/template", headers=h, json={"template": "class"})
+    assert make(riya).status_code == 404
+    monkeypatch.setitem(BASE["features"], "roomTemplates", True); cache.clear()
+    assert make(hdr(client, a)).status_code == 403
+    rooms = make(riya).json()["rooms"]; assert [r["title"] for r in rooms] == ["Announcements", "Homework", "Doubts"]
+    assert make(riya).json()["rooms"] == [] and client.get(f"/conv/{cid}/group", headers=riya).json()["rooms"] == 3
+    assert client.get(f"/conv/{rooms[0]['id']}/group", headers=riya).json()["onlyAdminsPost"] is True
+    assert client.post(f"/conv/{rooms[0]['id']}/rooms/template", headers=riya, json={"template": "club"}).status_code == 400

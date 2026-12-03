@@ -7,7 +7,7 @@ from datetime import datetime, timezone, timedelta
 from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, delete, text
+from sqlalchemy import select, func, delete, or_, text
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
@@ -290,49 +290,57 @@ def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
         day0 = (M.now_ms() + 19_800_000) // 86_400_000 * 86_400_000 - 19_800_000      # midnight in India
         social = [k for k, c in CATEGORY.items() if c not in UNCAPPED]
         n = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == u.id, M.PushSend.status == "sent",
-                                                                         M.PushSend.kind.in_(social), M.PushSend.at >= day0)) or 0
+                                                                         or_(M.PushSend.kind.in_(social), M.PushSend.kind.startswith("c:")), M.PushSend.at >= day0)) or 0
         if n >= cap: return "capped"
     return None
+
+def campaign_kind(cid: str) -> str: return f"c:{cid}"[:20]      # push_sends.kind of one campaign's pushes
+
 
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None, by: str | None = None) -> str:
     """"sent": Expo took it for at least one phone. "stored": a dead letter will try again. "none": nothing went out (no phone, switched off ...).
     strict: a database error is raised, not only logged (Safe Arrival must know). line: shared by several sends; once Expo didn't answer, the next ones are stored at once."""
     db = SessionLocal(); said = "none"
+    camp = (data or {}).get("campaign") if kind == "campaign" else None; as_kind = campaign_kind(camp) if camp else kind
+    def no(why: str) -> str:
+        """Nothing goes out. A campaign writes down why (GET /admin/campaigns/{id}/delivery); other kinds stay out of push_sends. A retry doesn't count the person again."""
+        if camp and not _retrying: db.add(M.PushSend(user_id=uid, kind=as_kind, provider="-", status="skipped", error=why)); db.commit()
+        return said
     try:
         u = db.get(M.User, uid)
         if not u: return said
         from .session_end import live
         toks = live(db, u)   # only phones that are still signed in; suspended and deleted people have none
         from .duress import push_tokens; toks = push_tokens(db, uid, toks, data)   # never a hidden chat's push to a decoy session's phone
-        if not toks: return said
+        if not toks: return no("no_device")
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
             from .v2common import prof
-            if not feature(db, u, "push"): return said
-            if module == "social" and prof(u)["focus_social_muted"]: return said  # Focus Switch
+            if not feature(db, u, "push"): return no("push_off")
+            if module == "social" and prof(u)["focus_social_muted"]: return no("focus")  # Focus Switch
             from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
             vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
             urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
             if not vip and not urgent and in_quiet_hours(u.settings or {}):
-                NR.hold_for_quiet(db, u, kind, title); return said        # R72: delivered after the window (features.quietHoldDeliver), else as before
-            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent: return said  # curated #038: one-tap pause
+                NR.hold_for_quiet(db, u, kind, title); return no("quiet_hours")        # R72: delivered after the window (features.quietHoldDeliver), else as before
+            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent: return no("paused")  # curated #038: one-tap pause
             budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
             if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
                 sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
-                if sent >= int(budget) * ntok: return said  # still in the in-app notifications list
+                if sent >= int(budget) * ntok: return no("hourly_limit")  # still in the in-app notifications list
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
-            if not vip and not FM.gate(db, u, module, data): db.commit(); return said
-            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return said   # per-category switch
-            if (((u.settings or {}).get("activity") or {}).get(kind)) is False and kind not in ESSENTIAL: return said   # per-type switch (§22)
-            if not NR.allow(db, u, kind, module, data): return said
-            if not vip and NR.hold_for_digest(db, u, kind, module, title): return said
+            if not vip and not FM.gate(db, u, module, data): db.commit(); return no("focus")
+            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return no("category_off")   # per-category switch
+            if (((u.settings or {}).get("activity") or {}).get(kind)) is False and kind not in ESSENTIAL: return no("type_off")   # per-type switch (§22)
+            if not NR.allow(db, u, kind, module, data): return no("rules")
+            if not vip and NR.hold_for_digest(db, u, kind, module, title): return no("digest")
             from .routes_wellbeing import quiet_now   # after the digest: what comes in the quiet time stands in it
-            if not vip and quiet_now(db, u, data): return said
+            if not vip and quiet_now(db, u, data): return no("quiet_hours")
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
-                if gate is False: return said
+                if gate is False: return no("hush_off")
                 if gate in ("nopreview", "private"):
                     body = "New message"
                     if kind == "addon" or gate == "private": title = "VibeLoop"  # add-on titles carry chat content; "private" hides the sender/chat too
@@ -342,7 +350,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         try: held = notify_hold(db, u, kind, force)
         except Exception as e: log.warning("push sandbox/cap not checked (%s)", type(e).__name__); held = None   # as before this rule: it goes out
         if held:
-            for t in toks: db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status=held, error=f"{CATEGORY.get(kind, 'account')}: {title[:60]}"))
+            for t in toks: db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status=held, error=f"{CATEGORY.get(kind, 'account')}: {title[:60]}"))
             db.commit(); return said
         from .vault_privacy import push_text   # R114 port: a chat in someone's Hidden Vault is never named in a push
         title, body, data = push_text(db, uid, title, body, data)
@@ -351,7 +359,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
-            if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
+            if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
         if expo:
             from .routes_integrations import get_config
             cfg = get_config(db, "expo") or {}
@@ -376,11 +384,11 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             for t, tk in zip(expo, tickets):
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
-                row = M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
+                row = M.PushSend(user_id=uid, kind=as_kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
                 if ok: said = "sent"
                 if errc == "DeviceNotRegistered": _drop(db, t.token)
                 elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
-                    if _keep_letter(db, uid, kind, title, body, data, module, force, errc, by) and said == "none": said = "stored"
+                    if _keep_letter(db, uid, kind, title, body, {**data, "campaign": camp} if camp else data, module, force, errc, by) and said == "none": said = "stored"
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
             if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, data)   # tests call _receipts directly

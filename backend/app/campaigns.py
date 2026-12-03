@@ -142,3 +142,25 @@ def cancel(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     c = _get(db, cid)
     if c.status not in ("draft", "scheduled"): raise HTTPException(409, f"Campaign is {c.status}")
     c.status = "cancelled"; audit(db, a.handle, "campaign.cancel", c.id); db.commit(); return cj(db, c, a)
+
+
+@router.get("/admin/campaigns/{cid}/delivery")
+def delivery(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    """EM-16: what really happened per channel, counts only. In-app: notices made and opened. Push, per device: accepted (the push service took it),
+    confirmed (its receipt said delivered), failed and skipped, each with reasons. Nothing here says that a person saw it."""
+    from .push import campaign_kind
+    c = db.get(Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    mine = (M.Notice.kind == "campaign", M.Notice.params["campaign"].as_string() == c.id)
+    out = {"campaignId": c.id, "status": c.status, "targeted": c.targeted, "push": None,
+           "inApp": {"created": db.scalar(select(func.count()).select_from(M.Notice).where(*mine)) or 0,
+                     "opened": db.scalar(select(func.count()).select_from(M.Notice).where(*mine, M.Notice.read == True)) or 0}}  # noqa: E712
+    if c.push:
+        rows = db.execute(select(M.PushSend.status, M.PushSend.error, func.count()).where(M.PushSend.kind == campaign_kind(c.id)).group_by(M.PushSend.status, M.PushSend.error)).all()
+        by = lambda *st: sum(n for s, _, n in rows if s in st)  # noqa: E731
+        why = lambda st: {(e or "unknown"): n for s, e, n in rows if s == st}  # noqa: E731
+        people = select(M.Notice.user_id).where(*mine)
+        out["push"] = {"peopleWithDevice": db.scalar(select(func.count(func.distinct(M.PushToken.user_id))).where(M.PushToken.user_id.in_(people))) or 0,
+                       "accepted": by("sent", "delivered"), "confirmedDelivered": by("delivered"), "failed": by("failed"), "failureReasons": why("failed"),
+                       "skipped": by("skipped"), "skipReasons": why("skipped"), "heldBack": by("capped", "sandboxed")}
+    return out

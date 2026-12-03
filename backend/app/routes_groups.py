@@ -13,8 +13,9 @@ community. No new table: group settings live in Conv.state["_g"] (Conv.state is 
 Linking is a pointer only: community membership NEVER grants the private chat, and chat membership never joins the
 community. Every change posts a system message and a realtime `conv.updated` to members.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
+from typing import Literal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -92,7 +93,7 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
     g = settings(c); town = db.get(M.Town, g["townId"]) if g["townId"] else None
     return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "visibility": c.visibility, "category": c.category, "owner": g["owner"], "admins": g["admins"], "photo": g["photo"], "photoView": __import__("app.media_links", fromlist=["link"]).link(db, g["photo"], g["photoBy"]) if g["photoBy"] in c.members else g["photo"],
             "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"], "slowModeSec": g["slowModeSec"], "rules": g["rules"],
-            "slowWaitSec": slow_wait(db, c, u.id), "onlyAdminsMedia": g["onlyAdminsMedia"], "allowDownload": g["allowDownload"],
+            "slowWaitSec": slow_wait(db, c, u.id), "ownerOffer": o if (o := offer(c)) and u.id in (o["to"], o["by"]) else None, "onlyAdminsMedia": g["onlyAdminsMedia"], "allowDownload": g["allowDownload"],
             "openReports": len([r for r in ((c.state or {}).get(G) or {}).get("reports") or [] if not r.get("done")]) if role(c, u.id) in ("owner", "admin") else 0,
             "roles": {i: role(c, i) for i in c.members},
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
@@ -224,13 +225,47 @@ def set_admin(cid: str, uid: str, b: AdminIn, u: M.User = Depends(current_user),
 class OwnerIn(BaseModel): uid: str = Field(max_length=40)
 
 @router.post("/conv/{cid}/owner")
-def transfer(cid: str, b: OwnerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def transfer(cid: str, b: OwnerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db), authorization: str = Header(default=""), x_step_up: str = Header(default="")):
     c = group(db, cid, u)
     if role(c, u.id) != "owner": raise HTTPException(403, "Only the owner can hand over the group")
     if b.uid not in c.members or b.uid == u.id: raise HTTPException(400, "Pick another member")
-    g = {**((c.state or {}).get(G) or {}), **settings(c)}
-    g["owner"] = b.uid; g["admins"] = [a for a in g["admins"] if a != b.uid] + [u.id]; save(c, g)
-    t = db.get(M.User, b.uid); changed(db, c, u, f"{t.name.split()[0] if t else 'A member'} now owns the group"); return out(db, c, u)
+    from .realtime import feature
+    if feature(db, u, "groupOwnerAccept"):      # audit B/16: the owner proves who they are, and nothing changes until the new owner says yes
+        from .stepup import require_step_up
+        require_step_up("owner_transfer")(authorization, x_step_up, u, db)
+        c = _held(db, c); g = {**((c.state or {}).get(G) or {}), **settings(c)}
+        if g["owner"] != u.id or b.uid not in c.members: raise HTTPException(409, "The group changed. Please look again")
+        g["ownerOffer"] = {"to": b.uid, "by": u.id, "until": M.now_ms() + OFFER_MS}; save(c, g)
+        db.add(M.Notice(user_id=b.uid, kind="system", title="You were asked to own a group", body="Open the group to accept or say no.")); db.commit()
+        return {**out(db, c, u), "pending": True}
+    return _hand_over(db, c, u, u.id, b.uid)
+
+
+OFFER_MS = 7 * 86_400_000
+
+def _held(db: Session, c: M.Conv) -> M.Conv: return db.get(M.Conv, c.id, with_for_update=True, populate_existing=True)
+
+def offer(c: M.Conv) -> dict | None:
+    """The open offer to own this group: gone when it ended, when its maker is no longer the owner, or when the person asked left."""
+    o = ((c.state or {}).get(G) or {}).get("ownerOffer")
+    return o if isinstance(o, dict) and o["until"] > M.now_ms() and o["by"] == settings(c)["owner"] and o["to"] in c.members else None
+
+
+def _hand_over(db: Session, c: M.Conv, u: M.User, old: str, new: str) -> dict:
+    g = {**((c.state or {}).get(G) or {}), **settings(c)}; g.pop("ownerOffer", None)
+    g["owner"] = new; g["admins"] = [a for a in g["admins"] if a != new] + [old]; save(c, g)
+    t = db.get(M.User, new); changed(db, c, u, f"{t.name.split()[0] if t else 'A member'} now owns the group"); return out(db, c, u)
+
+
+class OfferIn(BaseModel): accept: bool
+
+@router.post("/conv/{cid}/owner/answer")
+def answer_offer(cid: str, b: OfferIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person asked accepts or says no; the owner can take the offer back (accept: false)."""
+    c = _held(db, group(db, cid, u)); o = offer(c)
+    if not o or u.id not in ((o["to"],) if b.accept else (o["to"], o["by"])): raise HTTPException(404, "There is no open offer for you")
+    if b.accept: return _hand_over(db, c, u, o["by"], o["to"])
+    g = {**((c.state or {}).get(G) or {})}; g.pop("ownerOffer", None); save(c, g); db.commit(); return out(db, c, u)
 
 
 class CommunityIn(BaseModel): townId: str | None = Field(default=None, max_length=40)
@@ -367,6 +402,29 @@ def create_room(cid: str, b: RoomIn, u: M.User = Depends(current_user), db: Sess
     db.add(r); db.flush()
     pg["rooms"] = [*(pg.get("rooms") or []), r.id]; save(p, pg)
     changed(db, p, u, f"{u.name} made the room {r.title}"); return out(db, r, u)
+
+
+# audit B/13 (features.roomTemplates OFF): several rooms at once. (name, only admins post). Members join the rooms they want, as today.
+ROOM_TEMPLATES = {"class": (("Announcements", True), ("Homework", False), ("Doubts", False)), "club": (("Announcements", True), ("Practice", False), ("Matches", False), ("Photos", False)),
+                  "event": (("Announcements", True), ("Planning", False), ("Travel", False)), "work": (("Announcements", True), ("Tasks", False), ("Help", False))}
+
+class TemplateIn(BaseModel): template: Literal["class", "club", "event", "work"]
+
+@router.post("/conv/{cid}/rooms/template")
+def rooms_from_template(cid: str, b: TemplateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "roomTemplates"): raise HTTPException(404, "Not found")
+    p = group(db, cid, u); need_admin(p, u)
+    if parent_of(p): raise HTTPException(400, "Rooms can't hold rooms")
+    p = _held(db, p); pg = {**((p.state or {}).get(G) or {}), **settings(p)}; have = list(pg.get("rooms") or [])
+    names = {r.title for r in db.scalars(select(M.Conv).where(M.Conv.id.in_(have or [""])))}
+    todo = [x for x in ROOM_TEMPLATES[b.template] if x[0] not in names]      # a second tap makes nothing twice
+    if len(have) + len(todo) > 50: raise HTTPException(400, "A group can have up to 50 rooms")
+    made = [M.Conv(title=n, group=True, members=[u.id], created_by=u.id, state={u.id: {}, G: {"owner": u.id, "admins": [], "parent": p.id, "onlyAdminsPost": only}}) for n, only in todo]
+    if made:
+        db.add_all(made); db.flush(); pg["rooms"] = [*have, *(r.id for r in made)]; save(p, pg)
+        changed(db, p, u, f"{u.name} made the rooms {', '.join(r.title for r in made)}")
+    return {"rooms": [{"id": r.id, "title": r.title} for r in made]}
 
 
 @router.get("/conv/{cid}/rooms")
