@@ -132,6 +132,7 @@ META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 Eng
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
 META.update({"transparencyReport": ("core", "vibeloop6", "normal", [])})   # audit A/L3 public transparency report
 META.update({"liveSupport": ("core", "vibeloop6", "normal", [])})   # EM-06-025 live chat with support, in its opening hours
+META.update({"supportProblems": ("core", "vibeloop5", "normal", [])})   # R67: repeated support problems become a help article or a staff task
 META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips
 META.update({k: ("hush", "vibeloop6", "normal", []) for k in ("unreadBrief", "actionInbox")})   # curated 082 / 090
 META.update({k: ("core", "vibeloop6", "normal", []) for k in ("plainMode", "hapticControls")})   # curated 048 / 049

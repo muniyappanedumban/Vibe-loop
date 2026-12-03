@@ -186,6 +186,7 @@
 /admin/stickers/{stid}/responses
 /admin/stickers/{stid}/{action}
 /admin/store/products/{pid}
+/admin/support/problems/{pid}
 /admin/themes/{code}/{action}
 /admin/towns/{tid}
 /admin/towns/{tid}/rules
