@@ -1,8 +1,10 @@
 """Short links for a brand's own page, /l/<code>, with a count of clicks (R114 port of 7a0fdc288, without its tables; features.promoLinks, OFF: 404).
 Never an open redirect: the page is https on the brand's own website, or exactly one of its listed links. Asked when the link is made and again at every click, so a
 brand that changes its website or is archived stops its old links. A click is a number per day: nothing about who clicked is kept.
+Clicks are counted in memory and saved every few seconds: opening a link waits for nothing (a process that dies loses its last seconds).
 KV promo_link/<code> = {brand, url, title, utm, active, by, at, days: {day: clicks}}."""
-import datetime as dt, secrets
+import datetime as dt, logging, secrets, threading
+from collections import Counter
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
@@ -43,11 +45,36 @@ def plain(u: str) -> tuple: p = urlsplit(u); return host(u), p.path.rstrip("/"),
 def allowed(b: Brand, url: str) -> bool:
     h, own = host(url), host(str(b.website or ""))
     if not h or under(h, HOPS): return False
-    if own and not under(own, HOPS | SHARED) and own.count(".") and under(h, [own.removeprefix("www.")]): return True
+    if own and not urlsplit(str(b.website)).path.strip("/") and not under(own, HOPS | SHARED) and own.count(".") and under(h, [own.removeprefix("www.")]): return True
+    # A website with a path may be a page on a site of many (a shop's, a map's): that page only.
     return any(host(str(x)) and plain(str(x)) == plain(url) for x in [b.website, *(b.links or {}).values()])
 
 def live(db: Session, v: dict) -> bool:
     b = db.get(Brand, v["brand"]); return bool(v["active"] and b and b.status == "active" and allowed(b, v["url"]))
+
+_clicks: Counter = Counter(); _lock = threading.Lock(); _waiting = False; EVERY = 5.0
+
+def later() -> None: t = threading.Timer(EVERY, flush); t.daemon = True; t.start()
+
+def count(code: str) -> None:
+    global _waiting
+    with _lock:
+        _clicks[(code, dt.datetime.now(IST).strftime("%Y-%m-%d"))] += 1; start, _waiting = not _waiting, True
+    if start: later()
+
+def flush() -> None:
+    global _waiting
+    from .db import SessionLocal
+    with _lock: todo = dict(_clicks); _clicks.clear(); _waiting = False
+    try:
+        with SessionLocal() as db:
+            for (code, day), n in sorted(todo.items()):
+                r = db.get(M.KV, (NS, code), with_for_update=True, populate_existing=True)
+                if r: days = {**r.value["days"], day: r.value["days"].get(day, 0) + n}; r.value = {**r.value, "days": dict(sorted(days.items())[-KEEP:])}
+                db.commit(); del todo[(code, day)]
+    except Exception:
+        logging.getLogger("vibeloop.promo_links").exception("clicks not saved; kept for the next time")
+        with _lock: _clicks.update(todo)
 
 def on(db: Session) -> bool: return resolve(db, None)["features"].get("promoLinks") is True
 
@@ -55,10 +82,8 @@ def on(db: Session) -> bool: return resolve(db, None)["features"].get("promoLink
 def follow(code: str, req: Request, db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, code[:20])) if on(db) else None
     if not r or not live(db, r.value): raise HTTPException(404, "Link not found")
-    p = urlsplit(r.value["url"]); to = urlunsplit((p.scheme, p.netloc, p.path, urlencode({**dict(parse_qsl(p.query, keep_blank_values=True)), **r.value["utm"]}), p.fragment))
-    if not any(x in req.headers.get("user-agent", "").lower() for x in ("bot", "spider", "crawl", "preview")):
-        r = db.get(M.KV, (NS, code[:20]), with_for_update=True, populate_existing=True)
-        if r: d = dt.datetime.now(IST).strftime("%Y-%m-%d"); days = {**r.value["days"], d: r.value["days"].get(d, 0) + 1}; r.value = {**r.value, "days": dict(sorted(days.items())[-KEEP:])}; db.commit()
+    p = urlsplit(r.value["url"]); utm = r.value["utm"]; to = urlunsplit((p.scheme, p.netloc, p.path, urlencode([x for x in parse_qsl(p.query, keep_blank_values=True) if x[0] not in utm] + list(utm.items())), p.fragment))
+    if not any(x in req.headers.get("user-agent", "").lower() for x in ("bot", "spider", "crawl", "preview")): count(r.key)
     return RedirectResponse(to, status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 def card(db: Session, r: M.KV) -> dict:
