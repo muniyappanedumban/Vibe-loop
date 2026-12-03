@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
+import { DUR } from '../theme/motionTokens';
 import { Btn, Chip } from './UI';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
@@ -23,7 +24,7 @@ export function MotionLibrary({ value, onPick }: { value: string; onPick: (id: s
   const still = useReduceMotion(); const clock = useRef(new Animated.Value(0)).current;
   const [groups, setGroups] = useState<MotionGroup[] | null>(null); const [g, setG] = useState(''); const [bad, setBad] = useState(''); const [again, setAgain] = useState(0);
   useEffect(() => { let live = true; setBad(''); call<{ groups: MotionGroup[] }>('GET', '/studio/motions').then(r => { if (live) { setGroups(r.groups); setG(x => x || r.groups[0]?.id || ''); } }, e => { if (live) setBad(e?.message || ' '); }); return () => { live = false; }; }, [again]);
-  useEffect(() => { if (still || !groups) return; clock.setValue(0); const a = Animated.loop(Animated.timing(clock, { toValue: 1, duration: 3000, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [still, groups, clock]);
+  useEffect(() => { if (still || !groups) return; clock.setValue(0); const a = Animated.loop(Animated.timing(clock, { toValue: 1, duration: DUR.ambient, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [still, groups, clock]);
   if (bad) return <View style={{ marginTop: 8 }}><Text accessibilityRole="alert" style={T.small}>{bad.trim() || $t("app.components.MotionLibrary.no_load", "The movements couldn't be loaded.")}</Text><Btn small kind="ghost" title={$t("app.components.MotionLibrary.again", "Try again")} onPress={() => setAgain(n => n + 1)} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></View>;
   if (!groups) return <Text style={[T.small, { marginTop: 8 }]}>{$t("app.components.MotionLibrary.loading", "Loading")}</Text>;
   const chosen = groups.flatMap(x => x.items).find(i => i.id === value);
