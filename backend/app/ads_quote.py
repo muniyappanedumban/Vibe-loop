@@ -100,4 +100,8 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
         from .routes_ad_measure import AdConversion as V
         n = dict(db.execute(select(V.event, func.count()).where(V.campaign_id == c.id, V.attribution != "none").group_by(V.event)).all())
         out["counts"] = {"clicks": c.clicks, "downloads": n.get("download", 0), "verifiedInstalls": n.get("app_install", 0), "billedOn": {"cpi": "verifiedInstalls", "cpd": "downloads", "cpc": "clicks"}.get(kind)}
+        from . import ad_numbers as NUM, ad_outcomes as AO
+        if NUM.on(db):      # few people must not be told apart: only what was charged stays (None = hidden)
+            paid = AO.outcomes(db, c.id); k = out["counts"]["billedOn"]; real = {"clicks": c.clicks, "downloads": paid["downloads"], "verifiedInstalls": paid["installs"]}
+            out["counts"] = {**{x: real[x] if x == k else None for x in real}, "billedOn": k}
     return out
