@@ -67,13 +67,9 @@ def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
     return sent_shape(to, shown(db, u, code))
 
 def deliver(db: Session, u: M.User, code: str, to: str | None = None):
-    """Email the code via MSG91 when the admin configured + enabled it; otherwise the demo code path (DEMO_OTP) is all there is."""
-    from .routes_integrations import get_config
-    from .providers import msg91
-    cfg = get_config(db, "msg91")
-    if not cfg or not cfg.get("enabled"): return
-    res = msg91.send_email_otp(cfg, to=to or u.email, name=u.name, code=code)
-    if not res["ok"]: log.warning("MSG91 OTP delivery failed for %s: %s", mask_email(u.email), res["message"])
+    """The same senders as every other code (the mail server or MSG91, as the admin set them up). Was MSG91 only: with just a mail server connected, no sign-in code was ever mailed."""
+    from . import auth_otp
+    auth_otp.deliver(db, "email", to or u.email, u.name, code)
 
 def log_limited(db: Session, identifier: str, ip: str):
     db.add(M.OtpRequest(identifier=identifier[:200], ip=ip, rate_limited=True)); db.commit()

@@ -220,3 +220,43 @@ def test_an_erased_account_gets_no_password(client, admin):
     code = issue(client, admin).json()["code"]
     with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.settings = {**(x.settings or {}), "deletedAt": 1}; db.commit()
     assert use(client, code).status_code == 400
+
+
+# ---------- the published demo password at sign-in: refused for everybody alike, and nobody is locked out by it ----------
+@pytest.fixture()
+def published(client, admin, riya, monkeypatch):
+    """The seeded password counts as published from here on (admin and riya signed in before)."""
+    import hashlib
+    monkeypatch.setattr(security, "RETIRED", {hashlib.sha256(seed.DEMO_PASSWORD.encode()).hexdigest()})
+
+def answer(c, email, pw): limiter.reset(); return c.post("/auth/login", json={"email": email, "password": pw})
+
+def test_the_published_password_is_refused_the_same_way_for_everybody(client, published):
+    with SessionLocal() as db: db.get(M.User, "u1").password_hash = hash_password("Another1pass"); mail = db.get(M.User, "u1").email; db.commit()
+    got = [answer(client, e, seed.DEMO_PASSWORD) for e in ("admin@vibeloop.app", "@vibeloop.staff", "riya@vibeloop.app", mail, "nobody@example.com", "@nobody_here")]
+    assert {(r.status_code, r.text) for r in got} == {(403, got[0].text)} and "Sign in with a code" in got[0].text and "app.set_password" in got[0].text
+    assert answer(client, mail, "Another1pass").status_code == 200 and answer(client, "riya@vibeloop.app", "Wrong1pass").status_code == 401
+
+def test_the_owner_comes_back_with_the_server_command(client, published):
+    from app import seed_password as SP, set_password as CMD
+    new = SP.generate()
+    with SessionLocal() as db: CMD.set_password(db, "@vibeloop.staff", new)
+    assert answer(client, "admin@vibeloop.app", seed.DEMO_PASSWORD).status_code == 403 and answer(client, "admin@vibeloop.app", new).status_code == 200
+
+def test_the_owner_comes_back_with_a_code_and_changes_the_password(client, published, monkeypatch):
+    from app import auth_otp
+    sent = []; monkeypatch.setattr(auth_otp, "deliver", lambda db, channel, target, name, code, kind="": sent.append(code)); limiter.reset()
+    assert client.post("/auth/otp/request", json={"identifier": "admin@vibeloop.app"}).status_code == 200 and sent
+    r = client.post("/auth/otp/verify", json={"identifier": "admin@vibeloop.app", "code": sent[-1]}); assert r.status_code == 200 and "token" in r.json(), r.text
+    assert change(client, {"Authorization": "Bearer " + r.json()["token"]}).status_code == 200 and answer(client, "admin@vibeloop.app", NEW).status_code == 200
+
+def test_anybody_else_comes_back_with_a_reset_code(client, admin, published):
+    r = issue(client, admin); assert r.status_code == 200, r.text
+    assert use(client, r.json()["code"]).status_code == 200 and answer(client, "riya@vibeloop.app", NEW).status_code == 200
+
+def test_a_sign_in_code_is_mailed_by_a_mail_server_alone(client, monkeypatch):
+    """No MSG91: the code goes out by SMTP."""
+    from app.providers import smtp
+    got = []; monkeypatch.setattr(smtp, "config", lambda db: {"fromEmail": "a@b.co"}); limiter.reset()
+    monkeypatch.setattr(smtp, "send_email_otp", lambda cfg, *, to, name, code, **k: got.append((to, code)) or {"ok": True, "message": "sent"})
+    assert client.post("/auth/otp/request", json={"identifier": "admin@vibeloop.app"}).status_code == 200 and [t for t, _ in got] == ["admin@vibeloop.app"]
