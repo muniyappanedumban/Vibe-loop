@@ -219,7 +219,7 @@ class DocIn(BaseModel):
 FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank": {"name", "ifsc"}, "passport": {"name", "dob"}, "driving_licence": {"name", "dob"},
           "voter_id": {"name"}, "aadhaar": {"name", "yob"}, "business_reg": {"legalName"}, "professional_licence": {"name", "council"},
           "charity_reg": {"legalName"}, "selfie": set(),
-          "public_proof": {"name"}, "mcmc_certificate": {"legalName"}, "regulator_licence": {"legalName", "council"}}
+          "public_proof": {"name"}, "shop_proof": {"legalName"}, "mcmc_certificate": {"legalName"}, "regulator_licence": {"legalName", "council"}}
 NUMBER = {"pan": r"[A-Z]{5}\d{4}[A-Z]", "udyam": r"UDYAM-[A-Z]{2}-\d{2}-\d{7}", "gstin": r"\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]", "bank": r"\d{9,18}", "passport": r"[A-Z][0-9]{7}",
           "driving_licence": r"[A-Z0-9-]{8,20}", "voter_id": r"[A-Z]{3}\d{7}", "business_reg": r"[A-Z0-9-]{5,30}", "professional_licence": r"[A-Z0-9/-]{3,30}",
           "charity_reg": r"[A-Z0-9/-]{3,30}",
@@ -242,7 +242,9 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
         if b.number: raise HTTPException(422, "For Aadhaar only the last 4 digits are kept: send last4, never the number")
         if not b.last4: raise HTTPException(400, "The last 4 digits of the Aadhaar number")
         number, last4 = None, b.last4
-    elif b.kind in ("selfie", "public_proof"): number, last4 = None, None
+    elif b.kind in ("selfie", "public_proof", "shop_proof"):
+        if b.kind == "shop_proof" and len(set(b.files)) != 2: raise HTTPException(400, "Add two pictures: the shop, and a bill or bank statement")
+        number, last4 = None, None
     else:
         number = re.sub(r"\s", "", (b.number or "")).upper()
         if not re.fullmatch(NUMBER[b.kind], number): raise HTTPException(400, "That number doesn't look right")

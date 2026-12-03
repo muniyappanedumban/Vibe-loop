@@ -8,7 +8,7 @@ from .db import Base
 from .models import now_ms, nid
 
 DOC_KINDS = ("pan", "aadhaar", "passport", "driving_licence", "voter_id", "gstin", "udyam", "bank", "business_reg", "professional_licence", "charity_reg", "selfie",
-             "public_proof", "mcmc_certificate", "regulator_licence")      # R132 screen 16: news or official proof · ECI/MCMC pre-certificate · SEBI, IRDAI or drug licence
+             "public_proof", "mcmc_certificate", "regulator_licence", "shop_proof")      # R132 screen 16: news or official proof · ECI/MCMC pre-certificate · SEBI, IRDAI or drug licence · screen 8: a small shop's photo with a bill or bank statement
 NEVER_NEEDED = ("gstin", "udyam")   # R128 (owner): GST and Udyam are optional only, never asked of everyone
 CHECK_KINDS = ("realmark", "maker", "inner_circle", "trusted_business", "seva", "pro", "payout", "selling", "job_post", "regulated_ad")
 SEAL_TYPES = ("realmark", "maker", "inner_circle", "trusted_business", "seva", "pro")
