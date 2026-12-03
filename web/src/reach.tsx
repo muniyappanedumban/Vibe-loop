@@ -101,6 +101,7 @@ function FormInbox({ id }: { id: string }) {
       <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
         <button className="btn" onClick={() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`).catch(() => undefined)}>Export CSV</button>
+        {(['xlsx', 'pdf'] as const).map(x => <button key={x} className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.${x}`, `lead-form-${id}.${x}`))}>{x === 'xlsx' ? 'Excel' : 'PDF'}</button>)}
         <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Close this form? People can no longer answer.')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
       {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
       <FormError err={a.err} />
