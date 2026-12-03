@@ -200,6 +200,8 @@ import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
+from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
+SETTINGS += _SES
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
 def _rate_settings():
     """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""

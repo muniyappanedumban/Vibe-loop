@@ -156,6 +156,8 @@ for _k in ("noticeGrouping", "chatCopy", "chatExport", "emojiSuggest", "hopBack"
 for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "priceCompare", "partnerReviews", "oneTap", "oneTapFood", "oneTapRide", "oneTapParcel", "oneTapGrocery", "oneTapFlights",
            "oneTapHotels", "oneTapGifts", "oneTapDeals", "oneTapOrders", "location",
            "hinglishTyping", "ticketAutoCategory", "learnReadNext", "mediaHelpers"): BASE["features"].setdefault(_k, False)
+from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155
+for _k in _LOOP_MODULES: BASE["features"].setdefault(_k, False)
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on

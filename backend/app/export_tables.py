@@ -5,6 +5,8 @@ is not plainly known to both."""
 # The row is the person's own: the columns they get. Every column is here or in DROP (a new one is left out, and the test fails until it is placed).
 OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
+    "loop_sessions": "id module side host_id title about how area place starts_at minutes seats status at",
+    "loop_session_people": "session_id user_id status note rating feedback at",
     "loop_battle_votes": "battle_id user_id choice at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "b10_countdowns": "id owner_id title event_at reminded at",
@@ -183,6 +185,7 @@ OWN = {t: cols.split() for t, cols in {
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
     "meetings": "application_id reminded pruned",
+    "loop_sessions": "conv_id reminded",
     "meeting_participants": "feedback",   # the host's notes about a candidate
     "access_requests": "decided_by",   # R136: the staff member who decided
     "badges": "verified_by",  # R78: a staff handle or "server"

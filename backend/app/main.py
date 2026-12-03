@@ -1181,6 +1181,7 @@ from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organ
 from . import models_hiring  # noqa: E402,F401  hiring tables
 from . import routes_hiring; app.include_router(routes_hiring.router)  # HGV2-19/20 hiring: jobs, applications, pipeline, reports
 from . import routes_meetings; app.include_router(routes_meetings.router)  # HGV2-21 official meetings + interviews
+from . import loop_sessions; app.include_router(loop_sessions.router)  # R155 shared sessions (OFF)
 from . import routes_services; app.include_router(routes_services.router)  # EM-21-013 professional service offerings → meeting bookings
 from . import routes_company_enquiry; app.include_router(routes_company_enquiry.router)  # EM-15-011 business enquiry form
 from . import routes_directory; app.include_router(routes_directory.router)  # EM-11-017 regional business directory
