@@ -163,6 +163,7 @@ from .middleware import AdmissionMiddleware
 app.add_middleware(AdmissionMiddleware)  # PERF-2: off unless MAX_INFLIGHT>0 (tune after the production load test)
 app.add_middleware(RequestContextMiddleware)
 from .api_version import ApiVersionMiddleware
+from .db_held import FreeDb; app.add_middleware(FreeDb)
 app.add_middleware(ApiVersionMiddleware)   # audit A: /v1/<path> = /<path> (outermost: everything inside sees the plain path)
 from . import observability; observability.install(app); app.include_router(observability.router)  # ENT-2: metrics, error ring, /client-errors, alerts, optional Sentry
 from .routes_media import router as media_router

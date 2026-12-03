@@ -128,6 +128,7 @@ def fetch(db: Session, url: str, pool=None) -> dict:
         for _ in range(MAX_REDIRECTS + 1):
             left = TIMEOUT_S - (time.monotonic() - start)
             if left <= 0: raise HTTPException(422, "That page took too long")
+            db.commit()      # nothing is held while the page is fetched
             t = {"connect": left, "read": left, "write": left, "pool": left}
             try:
                 with pool.stream("GET", cur, headers=[(b"User-Agent", UA.encode()), (b"Accept", b"text/html")], extensions={"timeout": t}) as r:

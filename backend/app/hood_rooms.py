@@ -49,7 +49,7 @@ def clear(rooms: list[str], tid: str, uid: str | None = None):
             if uid and member(db, tid, uid): return      # back already
             cfg = get_config(db, "livekit")
             for v in db.scalars(select(M.LiveEvent).where(M.LiveEvent.id.in_(rooms), M.LiveEvent.status == "live")).all():
-                if uid in (None, v.author_id): L._finish(db, v, "ended", close=False); close.append(v.room)
+                if uid in (None, v.author_id): L._finish(db, v, "ended"); close.append(v.room)
                 else: out.append(v.room)
             db.commit()
         for r in close if cfg else []: L.close_room(cfg, r)      # no database connection is held while the media server answers

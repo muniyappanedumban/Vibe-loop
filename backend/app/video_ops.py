@@ -119,6 +119,7 @@ def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Sessi
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"]}
     from . import render as R
     from .routes_uploads import probe_duration
+    db.commit()      # nothing is held while the file is fetched and read
     path = R.path_of(p.media_url or "")
     est = int(probe_duration(path) or 0) if path else 0          # the server's own measure of the file, not the app's word
     est = max(est, 1)

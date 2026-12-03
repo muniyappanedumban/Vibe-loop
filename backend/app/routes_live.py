@@ -115,11 +115,12 @@ def sweep(db: Session) -> int:
         b = db.get(M.KV, ("live_beat", lid))
         if b and int((b.value or {}).get("at") or 0) >= now - HOST_GONE_MS: continue
         if not b and db.get(M.LiveEvent, lid).started_at > now - HOST_SILENT_MS: continue
-        v = _get(db, lid, lock=True)
-        if v.status == "live":
+        v = _get(db, lid, lock=True); ours = v.status == "live"
+        if ours:
             _finish(db, v, "ended"); n += 1; audit(db, "system", "live.host_gone", lid)
             db.add(M.Notice(user_id=v.author_id, kind="live", title="Your live has ended", body="The connection to your phone was lost for a few minutes.", route="LiveRoom", params={"id": lid}))
         db.commit()
+        if ours: _close(db, v.room)
     return n
 
 class StartIn(BaseModel):
@@ -202,21 +203,28 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
     away = Leaving(db, but=u.id).load(c.user_id for c, _ in rows)
     return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if c.user_id not in away and not blocked_between(db, u.id, c.user_id)]
 
-def _finish(db: Session, v: M.LiveEvent, status: str, close: bool = True) -> bool:
+def _finish(db: Session, v: M.LiveEvent, status: str) -> None:
+    """The caller saves, then closes the room (_close)."""
     v.status = status; v.ended_at = now_ms()
     if beat := db.get(M.KV, ("live_beat", v.id)): db.delete(beat)
     if v.audience == HR.HOOD and (r := db.get(M.KV, (HR.NS, v.id))): db.delete(r)
-    if not close: return False      # the caller does it
+
+def _close(db: Session, room: str) -> bool:
+    """After it is saved: nothing is held while the media server answers."""
     from .routes_integrations import get_config
-    cfg = get_config(db, "livekit")
-    return close_room(cfg, v.room) if cfg else False
+    cfg = get_config(db, "livekit"); db.commit()
+    return close_room(cfg, room) if cfg else False
+
+def drop_person(db: Session, room: str, uid: str) -> None:
+    """After it is saved, like _close."""
+    cfg = _server(db); db.commit(); remove_participant(cfg, room, uid)
 
 @router.post("/live/{lid}/end")
 def end(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); v = _get(db, lid, lock=True)      # a stop by staff at the same moment stays a stop
     if v.author_id != u.id and not HR.staff(db, v, u.id): raise HTTPException(403, "Only the host can end this live")
     if v.status != "live": return _live_json(v)
-    closed = _finish(db, v, "ended"); audit(db, u.handle, "live.end", v.id); db.commit()
+    _finish(db, v, "ended"); audit(db, u.handle, "live.end", v.id); db.commit(); closed = _close(db, v.room)
     return {**_live_json(v), "roomClosed": closed}
 
 class StopIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
@@ -226,9 +234,9 @@ def emergency_stop(lid: str, b: StopIn, a: M.User = Depends(MOD), db: Session = 
     """Moderator emergency stop: ends the broadcast and closes the media room; the host is told why."""
     v = _get(db, lid, lock=True)
     if v.status != "live": raise HTTPException(409, "This live isn't running")
-    closed = _finish(db, v, "stopped")
+    _finish(db, v, "stopped")
     db.add(M.Notice(user_id=v.author_id, kind="safety", title="Your live was stopped", body=b.reason.strip(), route="AccountStanding"))
-    audit(db, a.handle, "live.stop", f"{v.id} {b.reason[:120]}"); db.commit()
+    audit(db, a.handle, "live.stop", f"{v.id} {b.reason[:120]}"); db.commit(); closed = _close(db, v.room)
     return {**_live_json(v), "roomClosed": closed}
 
 @router.get("/admin/live")
@@ -464,7 +472,7 @@ def remove_viewer(lid: str, b: HandleIn, u: M.User = Depends(current_user), db: 
     m["removed"] = sorted(set(m.get("removed", [])) | {p.id}); m["guests"] = [g for g in m.get("guests", []) if g != p.id]
     m["mods"] = [x for x in m.get("mods", []) if x != p.id]   # a removed person stops being a moderator too
     row.value = m; audit(db, u.handle, "live.remove", f"{lid}:{p.id}"); db.commit()
-    remove_participant(_server(db), v.room, p.id)
+    drop_person(db, v.room, p.id)
     return _mod_out(db, m)
 
 @router.post("/live/{lid}/unremove")
@@ -494,7 +502,7 @@ def set_guest(lid: str, b: GuestIn, u: M.User = Depends(current_user), db: Sessi
     else:
         guests = [g for g in guests if g != p.id]
     m["guests"] = guests; row.value = m; audit(db, u.handle, "live.guest.on" if b.on else "live.guest.off", f"{lid}:{p.id}"); db.commit()
-    if not b.on: remove_participant(_server(db), v.room, p.id)   # drops their publishing token; they can re-join as a viewer
+    if not b.on: drop_person(db, v.room, p.id)   # drops their publishing token; they can re-join as a viewer
     return _mod_out(db, m)
 
 class WordsIn(BaseModel): words: list[str] = Field(max_length=MAX_WORDS)

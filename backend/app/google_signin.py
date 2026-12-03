@@ -67,7 +67,7 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     ids = [x.strip() for x in str(cfg.get("clientIds") or "").split(",") if x.strip()]
     if not (cfg.get("enabled") and ids): raise HTTPException(503, "Sign in with Google isn't switched on")
     enforce("login", ip=client_ip(req))      # per connection only: a fixed word here was one limit for everybody together
-    claims = verify(b.idToken, ids)
+    db.commit(); claims = verify(b.idToken, ids)      # nothing is held while Google is asked for its keys
     email = claims["email"].strip().lower()
     from .routes_deactivate import refused
     users = sorted((u for u in db.scalars(select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, email)).order_by(M.User.created_at)) if not refused(u)), key=lambda u: u.suspended)   # active first; a self-deactivated one may come back

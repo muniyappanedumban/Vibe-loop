@@ -133,6 +133,7 @@ def run(cmd: list[str]):
     left = TIMEOUT_SEC
     if getattr(_job, "deadline", None): left = min(left, max(1.0, _job.deadline - time.monotonic()))
     if cmd and cmd[0] == FFMPEG and "-threads" not in cmd: cmd = [cmd[0], "-threads", THREADS, *cmd[1:]]
+    from .db_held import slow; slow("FFmpeg")
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=left)
     if r.returncode != 0: raise FFmpegError((r.stderr or "ffmpeg failed").strip()[-400:])
 

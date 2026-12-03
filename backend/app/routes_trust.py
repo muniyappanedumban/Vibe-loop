@@ -613,9 +613,9 @@ def sha256_file(path: str) -> str:
         for blk in iter(lambda: f.read(1 << 20), b""): h.update(blk)
     return h.hexdigest()
 
-def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User):
-    """Called right after a file is stored, before commit. Refuses blocklisted files; holds others when scanning is on."""
-    mf.sha256 = sha256_file(path)
+def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User, sha: str | None = None):
+    """Called right after a file is stored, before commit. sha: of the original bytes, when they were changed since. Refuses blocklisted files; holds others when scanning is on."""
+    mf.sha256 = sha or sha256_file(path)
     if ua(db, "safety.hashBlocklist") and (bh := db.get(M.BlockedHash, mf.sha256)):
         try: os.remove(path)
         except OSError: pass
@@ -647,8 +647,11 @@ def scan_media(db: Session, mid: str) -> str | None:
     # A scanner-only link (10 min): the media is held for this very check, so an ordinary attachment signature can't read it.
     body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": scan_link(media_name(mf))}
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
+    db.commit()      # nothing is held while the scanner is asked
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
+    mf = db.get(M.MediaFile, mid, populate_existing=True)
+    if not mf or mf.scan_status != "pending": return None      # erased, or decided by staff meanwhile
     v = data.get("verdict"); labels = ",".join(map(str, data.get("labels") or []))[:150]
     if v == "clean": mf.scan_status, mf.scan_note = "clean", "scanner: clean"
     elif v == "block":

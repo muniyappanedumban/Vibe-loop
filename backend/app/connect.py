@@ -141,6 +141,7 @@ def run(db: Session, capability: str, module: str | None, attempt: dict, zone: s
         if (why := allow(db, plug, module, zone, cost_paise)):
             last["refused"].append({"plug": plug, "reason": why}); continue
         tries = 1 + max(0, int(policy(db, plug)["retries"]))
+        db.commit()      # nothing is held while the provider is asked. Every caller has saved its code before
         for _ in range(tries):
             t0 = time.perf_counter()
             try: res = attempt[plug]() or {"ok": False, "message": "no result"}

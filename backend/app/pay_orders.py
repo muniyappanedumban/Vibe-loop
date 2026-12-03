@@ -82,8 +82,8 @@ def alert(db: Session, o: M.Order, why: str):
         db.add(M.Notice(user_id=u.id, kind="system", title="A payment needs checking", body=f"Order {o.id}: {why}"[:200], route="Admin"))
     db.flush()
 
-def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = False) -> dict:
-    """What the gateway itself says. state: paid | open | dead | absent | mismatch | down. Writes nothing."""
+def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = False, free: bool = False) -> dict:
+    """free: the caller holds nothing, so no transaction is open during the call. What the gateway itself says. state: paid | open | dead | absent | mismatch | down. Writes nothing."""
     from . import sandbox
     from .providers.adapters import adapter
     from .providers.common import ProviderError
@@ -94,6 +94,7 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
     try:
         mod, cfg = adapter(o.provider), get_config(db, o.provider) or {}
         if not cfg: return {"state": "down", "why": "gateway not configured"}   # never call without a key
+        if free: db.commit()
         if o.provider_ref and not by_order:
             paid = mod.link_paid(cfg, o.provider_ref)
             return {"state": "paid" if paid >= o.amount else "open", "ref": o.provider_ref}
@@ -141,7 +142,7 @@ def check(db: Session, oid: str, by: str, by_order: bool = False) -> tuple[M.Ord
     by_order = by_order or (o.status == "created" and M.now_ms() - o.at > LINK_TTL_MS)   # past its end the question is also whether the link is dead
     db.commit()             # no transaction is open while the gateway is asked
     before = o.status
-    ans = ask(db, o, by_order=by_order); db.rollback()
+    ans = ask(db, o, by_order=by_order, free=True); db.rollback()
     o = apply(db, oid, ans, by)
     if o.status != before: audit(db, by, "order.rechecked", f"{oid} {before} -> {o.status}")
     db.commit(); return o, ans

@@ -105,8 +105,8 @@ def _tell_left(call_id: str, conv_id: str, uid: str, others: list[str]) -> None:
         publish(_seen_by(db, uid, others), {"type": "call.group.left", "callId": call_id, "userId": uid})
         if c and c.ended_at is not None and (conv := db.get(M.Conv, conv_id)): publish(list(conv.members), {"type": "call.group.ended", "callId": call_id, "convId": conv_id})
         if c and sfu_ready(db):
-            from .routes_live import remove_participant, _server
-            remove_participant(_server(db), _room(c), uid)
+            from .routes_live import drop_person
+            drop_person(db, _room(c), uid)
 
 
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
