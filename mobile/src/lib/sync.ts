@@ -101,7 +101,7 @@ export async function signOut() { const id = useSession.getState().activeId; awa
 export async function signOutEverywhere() { const id = useSession.getState().activeId; await call('POST', '/auth/logout-all'); await leave(id); }
 /** `id`: the account they asked for. Somebody may have switched while the server was asked: the account on screen then stays as it is. */
 async function leave(id: string | null) {
-  if (id) { await dropPhoneKey(s.activeId); await forgetAccount(id); }      // forgetAccount drops the account's local lists too
+  if (id) { await dropPhoneKey(id); await forgetAccount(id); }      // forgetAccount drops the account's local lists too
   if (useSession.getState().activeId) return;
   if (useGate.getState().kind === 'session') useGate.setState({ kind: null, message: '' });      // they asked to sign out: no "You were signed out" over the next account
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.

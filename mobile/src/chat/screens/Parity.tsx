@@ -88,9 +88,9 @@ function CallRoom({ navigation, route }: any) {
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
   const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
   const tries = useRef(0);   // left while the camera was still opening: it must not stay on
-  const held = useRef<null | (() => void)>(null);   // from before the microphone question: Android counts that as leaving the app, and the live connection must stay
+  const keepOn = useRef<null | (() => void)>(null);   // from before the microphone question: Android counts that as leaving the app, and the live connection must stay
   const screen = useRef<any>(null); const [sharing, setSharing] = useState(false);
-  const cleanup = () => { held.current?.(); held.current = null; tries.current++; clearTimers(); try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
+  const cleanup = () => { keepOn.current?.(); keepOn.current = null; tries.current++; clearTimers(); try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
   const end = (send = true, showMs = 900) => { if (stateRef.current === 'ended') return; if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); closing.current = setTimeout(() => navigation.canGoBack() && navigation.goBack(), showMs); };
   const tell = (st: PeerState) => rtSend({ type: 'call.state', callId: callId.current, state: st });
   /** ICE restart: the caller re-offers with iceRestart; the callee asks the caller to (avoids offer glare). */
@@ -110,7 +110,7 @@ function CallRoom({ navigation, route }: any) {
   };
   const setup = async () => {
     if (!RTC?.RTCPeerConnection) throw new Error("This version of VibeLoop can't make calls. Please update it.");
-    held.current ??= holdCall(); const mine = tries.current; const ice = await call<any>('GET', '/rtc/ice'); if (mine !== tries.current) throw new Error('The call has ended');
+    keepOn.current ??= holdCall(); const mine = tries.current; const ice = await call<any>('GET', '/rtc/ice'); if (mine !== tries.current) throw new Error('The call has ended');
     const p = new RTC.RTCPeerConnection(rtcConfig(ice)); pc.current = p;
     const saver = useHushPrefs.getState().prefs.callDataSaver;  // Hush: Call data saver → 320x240@15fps video, capped bitrates
     const video = media === 'video' ? (saver ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } } : { facingMode: 'user' }) : false;

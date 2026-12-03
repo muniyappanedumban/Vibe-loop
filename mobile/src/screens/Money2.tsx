@@ -17,7 +17,6 @@ import { uploadMedia } from '../lib/uploads';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
-import { uploadMedia } from '../lib/uploads';
 import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
