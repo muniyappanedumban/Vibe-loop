@@ -4,7 +4,7 @@
 // - singleFlight: concurrent 401s share ONE refresh (each refresh token works once; a replay ends the session server-side).
 // - after401: refresh once and retry, or sign out once. A refused refresh never loops.
 export function shouldRefresh(status: number, hasToken: boolean, retried: boolean, code: unknown, path: string): boolean {
-  return status === 401 && hasToken && !retried && code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path);
+  return status === 401 && hasToken && !retried && code !== 'step_up_required' && !/^\/(auth(?!\/logout-all$)|login|otp)/.test(path);
 }
 export function singleFlight<T>(fn: () => Promise<T>): () => Promise<T> {
   let p: Promise<T> | null = null;
