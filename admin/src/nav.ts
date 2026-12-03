@@ -166,6 +166,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   openwork: 'Security & Staff',
   accounttools: 'Security & Staff',
   commission: 'Pricing & Finance',
+  systemcheck: 'Security & Staff',
   breaches: 'Security & Staff',
 };
 
@@ -312,6 +313,7 @@ export const HELP: Record<string, string> = {  // one page per line
   openwork: 'Money problems, disputed ad charges, gifts, balance corrections, follower reviews, questions and undelivered messages.',
   accounttools: 'Agreed documents, nominee, one-time password code, chats to keep, and the location gate.',
   commission: 'What share of tips, memberships, gifts and sales a creator keeps.',
+  systemcheck: 'Crashes, failed requests, which switches one person has and why, and encryption of contact data.',
   breaches: 'Personal-data breaches: tell the Data Protection Board within 72 hours and tell the affected people.',
 };
 

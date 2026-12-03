@@ -30,6 +30,7 @@ import { WordRules } from './pages/WordRules';
 import { OpenWork } from './pages/OpenWork';
 import { AccountTools } from './pages/AccountTools';
 import { Commission } from './pages/Commission';
+import { SystemCheck } from './pages/SystemCheck';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
@@ -161,6 +162,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['openwork', 'Open Work'],
   ['accounttools', 'Account Tools'],
   ['commission', 'Creator Shares'],
+  ['systemcheck', 'App Quality & Switch Check'],
   ['breaches', 'Personal-Data Breaches'],
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
@@ -2973,6 +2975,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   openwork: OpenWork,
   accounttools: AccountTools,
   commission: Commission,
+  systemcheck: SystemCheck,
   breaches: Breaches,
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
