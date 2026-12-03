@@ -35,6 +35,7 @@ def test_post_apply_review_interview_withdraw(client, riya, admin):
     at = int(time.time() * 1000) + 86_400_000
     r = client.post(f"/jobs/applications/{aid}/interview", headers=a, json={"at": at}); assert r.status_code == 200, r.text
     assert r.json()["status"] == "interview"
+    assert any(n["title"] == "Interview scheduled" and "IST" in n["body"] for n in client.get("/notices?kind=jobs", headers=b).json()["items"])      # it stays after the push is gone
     db = SessionLocal()
     try:
         from app.call_links import link_allows

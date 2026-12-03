@@ -292,10 +292,12 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
     if r: r.value = v
     else: db.add(M.KV(ns="calllink", key=key, value=v))
     a.interview_at, a.call_link_id, a.status = b.at, key, "interview"
+    text = f"{j.title[:80]} · {_ist(b.at)}"
+    db.add(M.Notice(user_id=a.applicant_id, kind="jobs", title="Interview scheduled", body=text))      # stays in the list when the push is gone; "jobs" sends no push by itself
     audit(db, u.handle, "jobs.interview", f"{aid} {b.at}"); db.commit()
     try:
         from .push import queue
-        queue(a.applicant_id, "jobs", "Interview scheduled", f"{j.title[:80]} · {_ist(b.at)}", {"route": "Notifications"})      # the app has no screen for these applications (MyApplications lists /hiring ones)
+        queue(a.applicant_id, "jobs", "Interview scheduled", text, {"route": "Notifications"})      # the app has no screen for these applications (MyApplications lists /hiring ones)
     except Exception: pass
     return _app_json(a, contact=True)
 
