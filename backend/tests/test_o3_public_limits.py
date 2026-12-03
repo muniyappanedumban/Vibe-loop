@@ -3,7 +3,8 @@ to 2 here; the real ones (ratelimit.IP_LIMITS) are generous because many people 
 import pytest
 from app import ratelimit as RL
 
-CALLS = [("help_search", "get", "/support/help/search?q=pay", None),
+CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),      # R143 (vibeloop8)
+         ("help_search", "get", "/support/help/search?q=pay", None),
          ("trust_catalogue", "get", "/trust/seals/catalogue", None),   # R123 (vibeloop8), CE 4 Dec
          ("theme_preview", "get", "/themes/ABCDEF", None),   # R114 Appearance (92bc8640f), CE 4 Dec
          ("geo", "get", "/geo/pin/636701", None),

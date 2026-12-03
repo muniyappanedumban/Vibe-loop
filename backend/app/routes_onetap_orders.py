@@ -100,6 +100,21 @@ def place(app: App, b: PlaceIn, u: M.User = Depends(write_limit("post")), db: Se
         db.rollback(); log.error("onetap %s: no answer (%s)", app, type(e).__name__); o = db.get(O, got, populate_existing=True); return out(o) if o else {"id": got, "state": "gone"}      # unknown: asked by its key
     o = take(db, got, a); db.commit(); return out(o, True) if o else {"id": got, "state": "gone"}      # erased meanwhile: the other app has it, VibeLoop keeps nothing
 
+class Spot(BaseModel): lat: float = Field(ge=-90, le=90); lng: float = Field(ge=-180, le=180)
+class RideIn(BaseModel):
+    start: Spot = Field(alias="from"); to: Spot
+
+@router.post("/onetap/ride/quote")      # POST: an address never stands in a web server's log
+def ride_quote(b: RideIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    """What the ride partner asks for this trip. Nothing is kept, nothing is ordered and no price is made up here."""
+    need(db, u, "ride"); c = K.connector("ride")
+    if not c.connected: raise HTTPException(503, str(NotConnectedError("ride")))
+    name = K.name_of(db, "ride"); db.rollback()      # no connection to the database is held while the other server thinks
+    try: rows = c.quote(start=(b.start.lat, b.start.lng), to=(b.to.lat, b.to.lng))
+    except Refused as e: raise HTTPException(409, str(e))
+    except Exception as e: log.error("onetap ride: quote failed (%s)", type(e).__name__); raise HTTPException(502, f"{name} didn't answer. Please try again.")
+    return {"options": [{"partner": name, **{k: r[k] for k in ("product", "etaMin", "priceMinor", "currency", "asOf")}} for r in rows[:20]]}
+
 @router.post("/onetap/orders/{oid}/ask")
 def ask(oid: str, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     """What became of it. Works after a switch-off too. Never places anything."""
