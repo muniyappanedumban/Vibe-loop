@@ -87,3 +87,6 @@ def test_a_sound_among_the_photos(client, riya, monkeypatch):
     for urls in ((snd, pic), (snd,), (pic, long), (pic, other)): assert post(*urls).status_code == 400, urls
     r = post(pic, snd); assert r.status_code == 200, r.text
     with SessionLocal() as db: p = db.get(M.Post, r.json()["id"]); assert p.kind == "carousel" and p.media_kind == "image" and [m["kind"] for m in p.media] == ["image", "audio"]
+    monkeypatch.setitem(BASE["features"], "audioSlides", False); cache.clear()          # OFF again: what is in the post may stay, nothing new comes in
+    edit = lambda *urls: client.patch(f"/posts/{r.json()['id']}", headers=riya, json={"media": [{"url": x} for x in urls]}).status_code  # noqa: E731
+    assert edit(pic, snd) == 200 and edit(pic, _audio("slidenew")) == 400

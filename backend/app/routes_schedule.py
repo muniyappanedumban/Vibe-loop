@@ -24,7 +24,7 @@ DAY = 86_400_000
 MIN_LEAD_MS = 60_000  # a scheduled time must be at least a minute ahead
 
 
-def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: int, video_max_sec: int, publish: bool = True) -> list[dict] | None:
+def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: int, video_max_sec: int, publish: bool = True, had: list[str] | None = None) -> list[dict] | None:
     """publish=False: a scheduled post. Its files are only checked now and published when the post goes live (publish_files). Validate an ordered media list: own uploads only, image/video, no duplicates, no snap media, ≤ admin limit."""
     if not urls: return None
     if len(urls) > max_items: raise HTTPException(400, f"Posts can have at most {max_items} photos")
@@ -36,7 +36,7 @@ def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: 
     for url in urls:
         mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
-        if mf.kind == "audio" and audio_on:      # M3: a sound between the photos; the first item is the cover, so it can be seen
+        if mf.kind == "audio" and (audio_on or url in (had or [])):      # M3: a sound between the photos (one that was in the post already may stay); the first item is the cover, so it can be seen
             from .routes_sounds import _audio_file, _max_sec
             if not out: raise HTTPException(400, "The first item must be a photo or a video")
             _audio_file(db, u, url, _max_sec(db, u))
