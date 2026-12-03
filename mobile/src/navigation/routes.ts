@@ -258,6 +258,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'EmergencyInfo', folder: '30u-emergency-info' },
   { name: 'Compare', folder: '30v-compare' },
   { name: 'CompareProduct', folder: '30w-compare-product' },
+  { name: 'FindByNumber', folder: '30x-find-by-number' },
   { name: 'GameConsole', folder: '207a-game-console' },
   { name: 'ChatGamesList', folder: '207f-chat-games' },
   { name: 'GameGrid', folder: '207b-game-grid' },

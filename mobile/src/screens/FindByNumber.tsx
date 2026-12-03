@@ -1,0 +1,39 @@
+// O3: find people you know by their phone number (features.contactMatch, strict OFF). Both sides have to want it; numbers are typed here, the phone's contacts are never read.
+import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
+import React, { useEffect, useState } from 'react';
+import { View, Text } from 'react-native';
+import { T } from '../theme/tokens';
+import { Screen, Header, Card, Row, Field, Btn, Toggle, LoadState, useToast } from '../components/UI';
+import { call } from '../lib/api';
+import { typedNumbers } from '../lib/typedNumbers';
+
+type P = { id: string; handle: string; name: string; verified: boolean };
+export function FindByNumber({ navigation }: any) {
+  const [on, setOn] = useState<boolean | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [text, setText] = useState(''); const [found, setFound] = useState<P[] | null>(null); const { toast, show } = useToast();
+  const load = () => { setErr(null); call<any>('GET', '/me/contacts/findable').then(r => setOn(r.on)).catch(e => setErr(e.message)); };
+  usePulled(load); useEffect(load, []);
+  const change = (v: boolean) => { if (busy) return; setBusy(true); call<any>('PUT', '/me/contacts/findable', { on: v }).then(r => { setOn(r.on); if (!r.on) setFound(null); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const phones = typedNumbers(text);
+  const find = () => { setBusy(true); setFound(null); call<any>('POST', '/me/contacts/match', { phones }).then(r => { setFound(r.items); setText(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const label = $t("app.screens.FindByNumber.let_people_find_me", "Let people find me by my number");
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title={$t("app.screens.FindByNumber.title", "Find people by number")} />
+      {on === null ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
+        <Card style={{ marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Text style={[T.body, { flex: 1 }]}>{label}</Text><Toggle label={label} value={on} onChange={change} /></View>
+          <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.FindByNumber.both_ways", "It works both ways: you can find people who turned this on too. Nobody sees your number.")}</Text>
+        </Card>
+        {on ? <Card style={{ marginBottom: 12 }}>
+          <Field label={$t("app.screens.FindByNumber.numbers", "Phone numbers")} multiline keyboardType="numbers-and-punctuation" value={text} onChangeText={setText} placeholder={$t("app.screens.FindByNumber.one_per_line", "One per line")} />
+          <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.FindByNumber.not_stored", "We look the numbers up once and don't store them. Your contacts aren't read.")}</Text>
+          <Btn small title={$t("app.screens.FindByNumber.find", "Find")} disabled={busy || !phones.length} onPress={find} />
+        </Card> : null}
+        {on && found ? <Card>{found.length ? found.map(p => <Row key={p.id} icon="user" title={p.name + (p.verified ? ' ✓' : '')} sub={'@' + p.handle.replace(/^@/, '')} onPress={() => navigation.push('CreatorProfile', { id: p.id })} />)
+          : <Text style={T.small}>{$t("app.screens.FindByNumber.nobody", "Nobody found. They may not be on VibeLoop, or haven't turned this on.")}</Text>}</Card> : null}
+      </>}
+    </Screen>{toast}</View>
+  );
+}

@@ -204,6 +204,8 @@ import { MyAccess, Wallet } from '../MyAccess';   // R136 app half, strict OFF
 Object.assign(ADDON_SCREENS, { MyAccess, Wallet });
 import { EmergencyInfo } from '../EmergencyInfo';   // R138, strict OFF
 Object.assign(ADDON_SCREENS, { EmergencyInfo });
+import { FindByNumber } from '../FindByNumber';   // O3, strict OFF
+Object.assign(ADDON_SCREENS, { FindByNumber });
 import { Compare, CompareProduct } from '../Compare';   // R143, strict OFF
 Object.assign(ADDON_SCREENS, { Compare, CompareProduct });
 // CAT10K M086 wellbeing extras: focus streak, weekly balance, mindful pause (R114 port)
