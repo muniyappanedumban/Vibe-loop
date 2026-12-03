@@ -413,7 +413,7 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
     for key in (f"country:{country}", f"zone:{zone}"):      # C/13: a country or zone may offer fewer of them, never more, and always the default one
         few = ((ls.get(key) or {}).get("languages") or {}).get("available")
-        if isinstance(few, list): cfg["languages"]["available"] = [c for c in cfg["languages"]["available"] if c in few or c == cfg["languages"]["default"]]
+        if few and isinstance(few, list): cfg["languages"]["available"] = [c for c in cfg["languages"]["available"] if c in few or c == cfg["languages"]["default"]]
     strings = cfg["languages"].setdefault("strings", {})
     lang_strings = ((ls.get(f"lang:{lang}") or {}).get("languages") or {}).get("strings") or {}
     from . import i18n_packs as _packs  # code-shipped packs are the floor; the DB lang layer (admin) wins
@@ -621,7 +621,8 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
             if not isinstance(i, dict) or not isinstance(i.get("key"), str): return "Each nav item needs a key"
             if "label" in i and (not isinstance(i["label"], str) or not 1 <= len(i["label"]) <= 30): return "Nav labels are 1–30 characters"
     few = override.get("languages", {}).get("available")
-    if few is not None and (not isinstance(few, list) or any(c not in ALL_LANGS for c in few)): return "languages.available must be a list of known language codes"
+    was = ((existing.get(key) or {}).get("languages") or {}).get("available")      # one saved earlier never blocks other changes to the layer
+    if few is not None and few != was and (not isinstance(few, list) or any(c not in ALL_LANGS for c in few)): return "languages.available must be a list of known language codes"
     strings = override.get("languages", {}).get("strings", {})
     if not isinstance(strings, dict) or any(not isinstance(v, str) or len(v) > 200 or len(k) > 80 for k, v in strings.items()): return "strings must map keys to text (≤200 chars)"
     for k in ("module.social", "module.chat"):
