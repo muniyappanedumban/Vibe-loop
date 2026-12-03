@@ -6,7 +6,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Section, Toggle, useToast } from '../components/UI';
 import { TrimBar } from '../components/TrimBar';
 import { mediaUri } from '../components/AudioPlayer';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
@@ -21,7 +21,8 @@ const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 } as 
 
 export function StudioTools() {
   const on = useConfig(c => (c.cfg.features as any).studioJobs === true);
-  return on ? <Open /> : <Screen><Header title={$t("app.screens.StudioTools.title", "Studio tools")} /><Card><Text style={T.body}>{$t("app.screens.StudioTools.off", "Studio tools are switched off right now.")}</Text></Card></Screen>;
+  const me = useSession(s => s.activeId);      // another account starts with a fresh page
+  return on ? <Open key={me ?? ''} /> : <Screen><Header title={$t("app.screens.StudioTools.title", "Studio tools")} /><Card><Text style={T.body}>{$t("app.screens.StudioTools.off", "Studio tools are switched off right now.")}</Text></Card></Screen>;
 }
 
 function Time({ label, value, onSet }: { label: string; value: number; onSet: (n: number) => void }) {
@@ -33,7 +34,7 @@ function Time({ label, value, onSet }: { label: string; value: number; onSet: (n
 function Open() {
   const { toast, show } = useToast(); const [info, setInfo] = useState<Tools | null>(null); const [bad, setBad] = useState(''); const [again, setAgain] = useState(0);
   const [tool, setTool] = useState<ToolId>('export'); const [src, setSrc] = useState<Src | null>(null); const [p, setP] = useState<Picks | null>(null);
-  const [busy, setBusy] = useState(''); const lock = useRef(false); const [jobs, setJobs] = useState<StudioJob[] | null>(null);
+  const [busy, setBusy] = useState(''); const lock = useRef(false); const [shown, setShown] = useState(20); const [jobs, setJobs] = useState<StudioJob[] | null>(null);
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const fail = (e: any) => { if (here.current) show(e?.message ?? $t("app.screens.StudioTools.did_not_work", "That didn't work. Try again."), 'err'); };
   const list = useCallback(() => call<{ items: StudioJob[] }>('GET', '/studio/jobs').then(r => { if (here.current) setJobs(r.items); }), []);
@@ -59,8 +60,12 @@ function Open() {
   });
   const start = () => run($t("app.screens.StudioTools.starting", "Starting"), async () => {
     await call('POST', '/studio/jobs', jobBody(tool, src!, p!));
-    const also = tool === 'export' && p!.sound ? soundBody(src!, info!) : null; if (also) await call('POST', '/studio/jobs', also).catch(fail); if (!here.current) return;
-    show($t("app.screens.StudioTools.started", "Started. You can leave this page; the file waits below.")); asked.current = 0; await list().catch(() => {});
+    const also = tool === 'export' && p!.sound ? soundBody(src!, info!) : null; let no = '';
+    if (!here.current) return;
+    if (also) await call('POST', '/studio/jobs', also).catch(e => { no = e?.message || $t("app.screens.StudioTools.did_not_work", "That didn't work. Try again."); });
+    if (!here.current) return;
+    if (no) show(`${$t("app.screens.StudioTools.sound_not_started", "The video has started, but its sound hasn't:")} ${no}`, 'err');
+    else show($t("app.screens.StudioTools.started", "Started. You can leave this page; the file waits below.")); asked.current = 0; await list().catch(() => {});
   });
   const save = (j: StudioJob) => run($t("app.screens.StudioTools.opening", "Opening"), async () => {
     const r = await call<StudioJob>('GET', `/studio/jobs/${encodeURIComponent(j.id)}`); if (!here.current) return;
@@ -69,7 +74,7 @@ function Open() {
   const set = (x: Partial<Picks>) => setP(v => (v ? { ...v, ...x } : v));
   const why = p && info ? problem(tool, src, p, info.maxSec) : 'file';
   const whyText = !src ? '' : why === 'long' ? $t("app.screens.StudioTools.too_long", "This file is longer than 2 hours.") : why === 'time' ? $t("app.screens.StudioTools.bad_time", "The start must come before the end, and the end inside the file.")
-    : why === 'all' ? $t("app.screens.StudioTools.removes_all", "That would remove everything.") : why === 'quality' ? $t("app.screens.StudioTools.no_quality", "No quality is open to you right now.") : why === 'short' ? $t("app.screens.StudioTools.too_short", "This file is too short for that many parts.") : '';
+    : why === 'all' ? $t("app.screens.StudioTools.leave_second", "Leave at least a second.") : why === 'quality' ? $t("app.screens.StudioTools.no_quality", "No quality is open to you right now.") : why === 'length' ? $t("app.screens.StudioTools.no_length", "The length of this file isn't known, so it can't be split.") : why === 'short' ? $t("app.screens.StudioTools.too_short", "This file is too short for that many parts.") : '';
 
   return <View style={{ flex: 1 }}><Screen onRefresh={async () => setAgain(n => n + 1)}>
     <Header title={$t("app.screens.StudioTools.title", "Studio tools")} sub={$t("app.screens.StudioTools.sub", "Your original is never changed")} />
@@ -107,9 +112,10 @@ function Open() {
           <Btn title={name(tool)} disabled={!!busy || !!why} onPress={start} style={{ marginTop: S.md }} /></View> : null}
         {busy ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}
       </Card>}
-    {jobs?.length ? <Section title={$t("app.screens.StudioTools.your_files", "Your files")}>{jobs.slice(0, 20).map(j => <Card key={j.id} style={{ marginBottom: 8 }}>
+    {jobs?.length ? <Section title={$t("app.screens.StudioTools.your_files", "Your files")}>{jobs.slice(0, shown).map(j => <Card key={j.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{name(j.type)}{j.parts ? ` · ${j.part}/${j.parts}` : ''}</Text>
       <Text style={T.small}>{says(j)}{j.size ? ` · ${(j.size / 1_048_576).toFixed(1)} MB` : ''}</Text>
-      {j.status === 'done' ? <Btn small kind="ghost" icon="download" title={$t("app.screens.StudioTools.open_file", "Open to save")} disabled={!!busy} onPress={() => save(j)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>)}</Section> : null}
+      {j.status === 'done' ? <Btn small kind="ghost" icon="download" title={$t("app.screens.StudioTools.open_file", "Open to save")} disabled={!!busy} onPress={() => save(j)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>)}
+      {jobs.length > shown ? <Btn small kind="ghost" title={$t("app.screens.StudioTools.more", "Show more")} onPress={() => setShown(n => n + 20)} style={{ alignSelf: 'flex-start' }} /> : null}</Section> : null}
   </Screen>{toast}</View>;
 }

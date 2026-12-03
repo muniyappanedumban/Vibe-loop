@@ -127,7 +127,7 @@ def test_the_right_kind_checked_files_and_something_left(client, riya, monkeypat
     assert ask(type="export", src=media(kind="audio", ext="mp3"), quality="720p", format="mp4") == 400
     assert ask(type="convert_audio", src=media(kind="image", ext="png"), format="wav") == 400
     src = media()
-    assert ask(type="cut_video", src=src, start=0, end=60, cut="remove") == 400 and ask(type="cut_video", src=src, start=0, end=59, cut="remove") == 200
+    assert ask(type="cut_video", src=src, start=0, end=60, cut="remove") == 400 and ask(type="cut_video", src=src, start=0, end=59.5, cut="remove") == 400 and ask(type="cut_video", src=src, start=0, end=59, cut="remove") == 200
     with SessionLocal() as db: db.get(M.MediaFile, src[7:].split(".")[0]).scan_status = "pending"; db.commit()
     assert ask(type="cut_video", src=src, start=1, end=5) == 409
 

@@ -112,11 +112,12 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
         if b.format and b.format not in AUDIO_FORMATS: raise HTTPException(400, f"Audio format: {', '.join(AUDIO_FORMATS)}")
         if b.bitrate and b.bitrate not in BITRATES: raise HTTPException(400, "Audio quality: 128, 192 or 320 kbps")
     if b.type in ("cut_video", "cut_audio") and b.cut == "split":
+        if not mf.duration_sec: raise HTTPException(400, "The length of this file isn't known, so it can't be split")
         if (b.parts or 0) < 2 or (mf.duration_sec or 0) < b.parts: raise HTTPException(400, "Choose 2 to 10 parts of at least a second each")
     elif b.type in ("cut_video", "cut_audio") and b.cut != "silence":
         if b.start is None or b.end is None or b.end <= b.start: raise HTTPException(400, "Choose a start before the end")
         if mf and mf.duration_sec and b.end > mf.duration_sec + 0.5: raise HTTPException(400, "The end is after the video ends")
-        if b.cut == "remove" and b.start <= 0 and mf and mf.duration_sec and b.end >= mf.duration_sec: raise HTTPException(400, "That would remove everything")
+        if b.cut == "remove" and mf and mf.duration_sec and mf.duration_sec - (min(b.end, mf.duration_sec) - b.start) < 1: raise HTTPException(400, "Leave at least a second")
     if b.type == "tts" and not (b.text or "").strip(): raise HTTPException(400, "Write the text to read out")
     return mf
 

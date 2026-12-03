@@ -25,16 +25,16 @@ export function seconds(text: string): number | null {
 /** The best quality this person may use, never above 1080p by itself. */
 export const firstQuality = (i?: ToolInfo) => { const ok = (i?.qualities ?? []).filter(q => !q.why).map(q => q.id); return ['1080p', '720p', '480p'].find(q => ok.includes(q)) ?? ok[0] ?? ''; };
 export const firstPicks = (i: ToolInfo, t: Tools, dur: number): Picks => ({ quality: firstQuality(i), format: i.formats[0], fps: 0, bitrate: t.bitrates.includes(192) ? 192 : t.bitrates[0], start: 0, end: dur, cut: 'keep', parts: 1, plain: false, sound: false });
-export type Problem = 'file' | 'long' | 'time' | 'all' | 'quality' | 'short' | null;
+export type Problem = 'file' | 'long' | 'time' | 'all' | 'quality' | 'short' | 'length' | null;
 export function problem(tool: ToolId, src: Src | null, p: Picks, maxSec: number): Problem {
   if (!src) return 'file';
   if (src.dur > maxSec) return 'long';
   if (tool === 'export' && !p.quality) return 'quality';
   if (tool === 'photos') return src.dur > 0 && p.start >= src.dur || (p.parts > 1 && !(p.end > p.start)) || (src.dur > 0 && p.end > src.dur + 0.5) ? 'time' : null;
-  if (isCut(tool) && p.cut === 'split') return src.dur >= p.parts ? null : 'short';
+  if (isCut(tool) && p.cut === 'split') return !src.dur ? 'length' : src.dur >= p.parts ? null : 'short';
   if (isCut(tool) && p.cut !== 'silence') {
     if (!(p.end > p.start) || (src.dur > 0 && p.end > src.dur + 0.5)) return 'time';
-    if (p.cut === 'remove' && p.start <= 0 && src.dur > 0 && p.end >= src.dur) return 'all';
+    if (p.cut === 'remove' && src.dur > 0 && src.dur - (Math.min(p.end, src.dur) - p.start) < 1) return 'all';      // under a second left
   }
   return null;
 }

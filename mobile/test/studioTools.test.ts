@@ -32,7 +32,8 @@ test('split, cut silence and photos', () => {
   assert.deepEqual(jobBody('cut_video', src, { ...s, cut: 'silence' }), { type: 'cut_video', src: '/media/a.mp4', format: 'mp4', cut: 'silence' });
   assert.deepEqual(jobBody('photos', src, { ...s, format: 'jpg' }), { type: 'photos', src: '/media/a.mp4', format: 'jpg', start: 5, parts: 3, end: 9 });
   assert.deepEqual(jobBody('photos', src, { ...s, format: 'png', parts: 1 }), { type: 'photos', src: '/media/a.mp4', format: 'png', start: 5, parts: 1 });
-  assert.equal(problem('cut_video', { ...src, dur: 2 }, { ...s, cut: 'split' }, 7200), 'short'); assert.equal(problem('cut_video', src, { ...s, start: 9, end: 1, cut: 'silence' }, 7200), null);
+  assert.equal(problem('cut_video', { ...src, dur: 2 }, { ...s, cut: 'split' }, 7200), 'short'); assert.equal(problem('cut_video', { ...src, dur: 0 }, { ...s, cut: 'split' }, 7200), 'length');
+  assert.equal(problem('cut_video', { ...src, dur: 10.04 }, { ...s, start: 0, end: 10, cut: 'remove' }, 7200), 'all'); assert.equal(problem('cut_video', src, { ...s, start: 9, end: 1, cut: 'silence' }, 7200), null);
   assert.equal(problem('photos', src, { ...s, start: 100, parts: 1 }, 7200), 'time'); assert.equal(problem('photos', src, { ...s, end: 4 }, 7200), 'time'); assert.equal(problem('photos', src, { ...s, end: 4, parts: 1 }, 7200), null);
 });
 test('the sound is saved beside the video only when that tool is open', () => {
@@ -41,6 +42,6 @@ test('the sound is saved beside the video only when that tool is open', () => {
 });
 test('asks often at first, then rarely, and only while something is open', () => { assert.equal(nextAsk(0), 4); assert.equal(nextAsk(500), 60); assert.ok(waits({ id: '1', type: 'x', status: 'queued' }) && !waits({ id: '1', type: 'x', status: 'failed' })); });
 test('strictly OFF, and the Studio page leaves it out then', () => {
-  assert.match(readFileSync('src/screens/StudioTools.tsx', 'utf8'), /features as any\)\.studioJobs === true\);\n  return on \? <Open \/>/);
+  assert.match(readFileSync('src/screens/StudioTools.tsx', 'utf8'), /features as any\)\.studioJobs === true\);\n  const me = .*\n  return on \? <Open key=\{me/);
   assert.match(readFileSync('src/screens/StudioHub.tsx', 'utf8'), /route: tools \? 'StudioTools' : undefined/);
 });
