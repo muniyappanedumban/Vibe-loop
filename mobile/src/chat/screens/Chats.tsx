@@ -53,6 +53,7 @@ import { StickerStudio, StickerView, useStickersOn } from '../../components/Stic
 import { customToken, parseCustom } from '../../lib/stickerRules';
 import { shortWords } from '../shortWords';
 import { hasOwnControls, pressableWords } from '../ownControls';
+import { MessageInfo } from '../MessageInfo';
 import { EditHistory, EditNotice, forwardedWords } from '../EditHistory';
 import { behindLock, starBox } from '../starRules';
 import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, suggestOn, useChatPrefs } from '../smart';
@@ -218,7 +219,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const hinglishOn = useConfig(x => x.cfg.features.hinglishTyping === true);   // R71 #71 (OFF): Roman → हिंदी suggestion, on the phone only
   const copyOn = useFlag('chatCopy'); const notesOn = useConfig(x => (x.cfg.features as any).myPlans === true); const chipsOn = useFlag('smartChips'); const slashOn = useFlag('slashCommands'); const polishOn = useFlag('quickPolish'); const phraseOn = useFlag('phrasebook');
-  useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null); const [hist, setHist] = useState<string | null>(null); const histOf = hist ? msgs.find(x => x.id === hist) : undefined;
+  useEffect(() => { if (id) prefs.toggleUnread(id, false); }, [id]); const [settings, setSettings] = useState(false); const [fwd, setFwd] = useState<Msg | null>(null); const [hist, setHist] = useState<string | null>(null); const infoOn = useConfig(x => (x.cfg.features as any).messageInfo === true && x.cfg.features.readReceipts !== false); const [infoId, setInfoId] = useState<string | null>(null); const infoOf = infoId ? msgs.find(x => x.id === infoId && !x.deleted) : undefined; const histOf = hist ? msgs.find(x => x.id === hist) : undefined;
   const { toast, show } = useCToast(); const scroll = useRef<any>(null); const ins = useSafeAreaInsets(); const insTop = ins.top + 8; const kbOpen = useKeyboardOpen(); const lockOn = useFeature('chatLock');
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const groupCallsOn = useFlag('groupCalls'); const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
   const callTypes = useDefaults()?.hush?.callTypes; const audioOk = !Array.isArray(callTypes) || callTypes.includes('audio'); const videoOk = !Array.isArray(callTypes) || callTypes.includes('video');
@@ -370,8 +371,8 @@ function ChatRoomScreen({ navigation, route }: any) {
             {sel.from !== 'me' && !sel.deleted ? <CChip icon="close" label={$t("app.chat.screens.Chats.report", "Report")} onPress={() => { setReporting(sel); setSel(null); }} /> : null}
             {c.group && sel.from !== 'me' && !sel.deleted ? <CChip icon="friends" label={$t("app.chat.screens.Chats.tell_group_admins", "Tell group admins")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', `/conv/${id}/group/reports`, { messageId: m.id, reason: 'spam' }), 'Group admins will review it — they won\'t see that it was you'); }} /> : null}
             {remindOn && !sel.deleted && (sel.plain ?? sel.text) ? <CChip icon="bell" label={$t("app.chat.screens.Chats.remind_me", "Remind me")} onPress={() => { setRemindFor(sel); setSel(null); }} /> : null}
-            {sel.editCount && !sel.deleted ? <CChip icon="edit" label={$t("app.chat.EditHistory.title", "Edit history")} onPress={() => { setHist(sel.id); setSel(null); }} /> : null}
-            <CChip icon="clock" label={$t("app.chat.screens.Chats.info", "Info")} onPress={() => { show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString('en-IN')}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} />
+            {sel.editCount && !sel.deleted ? <CChip icon="edit" label={$t("app.chat.EditHistory.title", "Edit history")} onPress={() => { setHist(sel.id); setInfoId(null); setSel(null); }} /> : null}
+            <CChip icon="clock" label={$t("app.chat.screens.Chats.info", "Info")} onPress={() => { if (infoOn && sel.from === 'me' && !sel.deleted && !sel.pending && !sel.failed) { setInfoId(sel.id); setHist(null); } else show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString('en-IN')}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} />
             {sel.from === 'me' && sel.kind === 'text' && !sel.enc && !sel.deleted ? <CChip icon="edit" label={`Edit (${editMin} min)`} onPress={() => { setEditing(sel); setTxt(sel.text); setSel(null); }} /> : null}
             {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Delete for everyone (${undoMin} min)`} onPress={() => { run(() => chat.undo(id, sel.id), 'Message unsent'); setSel(null); }} /> : null}
             <CChip icon="close" label={hideSure ? 'Tap again: delete for me' : 'Delete for me'} onPress={() => { if (!hideSure) return setHideSure(true); run(() => chat.hideForMe(id, sel.id), 'Deleted for you'); setHideSure(false); setSel(null); }} />
@@ -403,6 +404,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         </View>) : null}
       <ReactionSheet kind="bubble" open={!!lib} onClose={() => setLib(null)} onPick={m => { if (!lib) return; useRecentReactions.getState().use(m); run(() => chat.msgAction(id, lib.id, 'react', { moji: m })); }} />
       {tr ? <View style={s.sheet}><Text style={ct.h3}>{$t("app.chat.screens.Chats.phrasebook", "Phrasebook")}</Text><Text style={[ct.small, { marginVertical: 6 }]}>“{tr.text}”</Text><Text style={{ fontWeight: '700', lineHeight: 22, color: CC.ink }}>{tr.out ?? 'Not in the phrasebook. Full translation needs a translation service, which isn\'t connected yet.'}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.Chats.close", "Close")} style={{ marginTop: 10 }} onPress={() => setTr(null)} /></View> : null}
+      {infoOf ? <View style={s.sheet}><MessageInfo m={infoOf} onClose={() => setInfoId(null)} /></View> : null}
       {histOf ? <View style={s.sheet}><EditHistory m={histOf} copy={copyOn} onClose={() => setHist(null)} /></View> : null}
       {fwd ? (
         <View style={s.sheet}><Text style={[ct.h3, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.forward_to", "Forward to…")}</Text>
