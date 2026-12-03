@@ -55,7 +55,7 @@ export function AdsPricing() {
         {msg ? <p className="muted">{msg}</p> : null}
       </Card>
       <Card title="Ads in Hush">
-        <p className="muted">Paid business ads only, and never inside chats, calls or the Vault. Nothing shows while ads are off for the first release, whatever is set here.</p>
+        <p className="muted">Paid business ads only, and never inside chats, calls or the Vault. Nothing shows while ads are off for the first release, whatever is set here. Before you turn the first one on, check that the website's "no ads in private chats" text is still true.</p>
         {HUSH_PLACES.map(([k, l]) => { const is = !!pol.placements?.includes(k); return <div key={k} className="frow"><div className="grow">{l}</div>
           <Toggle label={`Ads in Hush: ${l}`} on={is} disabled={busy} onClick={() => hushPlace(k, !is)} /></div>; })}
       </Card>

@@ -190,3 +190,15 @@ def test_a_quarterly_reminder_comes_back_after_three_months(client, admin, riya)
         age()
     assert g in pend(client, riya)
     with SessionLocal() as db: assert db.query(AnnouncementAck).filter_by(announcement_id=g).count() == 1
+
+
+def test_the_reminder_is_corrected_and_turned_off_the_way_the_admin_page_does_it(client, admin, riya):
+    """The page sends back the rules it was given with one change: the others stay as they were."""
+    g = gated(client, admin, priority="security", requireAck=True, once="quarter", segment={"states": ["TN"], "includeTeens": False})
+    row = lambda: next(x for x in client.get("/admin/announcements/rules", headers=admin).json() if x["id"] == g)  # noqa: E731
+    keep = lambda r: {k: v for k, v in r.items() if k not in ("version", "active", "by", "at")}  # noqa: E731
+    was = row()["rules"]
+    assert client.put(f"/admin/announcements/{g}/rules", json={**was, "body": "Corrected text"}, headers=admin).status_code == 200
+    assert row()["body"] == "Corrected text" and row()["rules"]["active"] and keep(row()["rules"]) == keep(was)
+    assert client.put(f"/admin/announcements/{g}/rules", json={**row()["rules"], "active": False}, headers=admin).status_code == 200
+    assert not row()["rules"]["active"] and keep(row()["rules"]) == keep(was) and g not in pend(client, riya)
