@@ -13,7 +13,7 @@ export function DeviceCode({ navigation }: any) {
   const [c, setC] = useState<{ code: string; expiresIn: number; handle: string } | null>(null); const [left, setLeft] = useState(0);
   const [err, setErr] = useState<string | null>(null); const timer = useRef<any>(null);
   const load = () => call<any>('POST', '/me/device-code').then(r => { setC(r); setLeft(r.expiresIn ?? 60); setErr(null); AccessibilityInfo.announceForAccessibility?.('New sign-in code shown'); })
-    .catch(e => setErr(e.status === 404 ? 'Device sign-in arrives with the next server update.' : e.message));
+    .catch(e => setErr(e.status === 404 ? 'Device sign-in isn’t available right now.' : e.message));
   useEffect(() => { load(); return () => clearInterval(timer.current); }, []);
   useEffect(() => { clearInterval(timer.current); timer.current = setInterval(() => setLeft(l => { if (l <= 1) { load(); return 0; } return l - 1; }), 1000); return () => clearInterval(timer.current); }, [c?.code]);
   return (
@@ -38,7 +38,7 @@ export function DeviceCode({ navigation }: any) {
 type Req = { id: string; device?: string; ip?: string; at: number; expiresAt: number };
 export function DeviceApprovals() {
   const [items, setItems] = useState<Req[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => call<{ items: Req[] }>('GET', '/me/device-approvals').then(r => { setItems(r.items ?? []); setErr(null); }).catch(e => setErr(e.status === 404 ? 'Device sign-in arrives with the next server update.' : e.message));
+  const load = () => call<{ items: Req[] }>('GET', '/me/device-approvals').then(r => { setItems(r.items ?? []); setErr(null); }).catch(e => setErr(e.status === 404 ? 'Device sign-in isn’t available right now.' : e.message));
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, []);
   const act = async (id: string, approve: boolean) => {
     setBusy(id);

@@ -18,7 +18,7 @@ export function Consents({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Consents.consents", "Consents")} sub={$t("app.screens.Consents.what_you_agreed_to_and_when", "What you agreed to, and when")} />
-      {!loaded ? <SkeletonCard media={false} /> : !c ? <Card><Text style={T.small}>{$t("app.screens.Consents.consent_records_arrive_with_the_next_ser", "Consent records arrive with the next server update.")}</Text></Card> : (<>
+      {!loaded ? <SkeletonCard media={false} /> : !c ? <Card><Text style={T.small}>{$t("app.screens.Consents.consent_records_arrive_with_the_next_ser", "Consent records aren’t available right now.")}</Text></Card> : (<>
         {(Object.keys(DOCS) as DocKey[]).map(d => { const x = c.documents[d]; if (!x) return null; return (
           <Card key={d} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

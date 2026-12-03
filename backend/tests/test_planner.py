@@ -19,6 +19,8 @@ def test_calendar_tasks_timers(client, riya, admin):
     items = client.get("/me/planner/tasks", headers=riya).json()["items"]
     assert any(not x["done"] and x["due"] == t0 + 86400000 for x in items)  # recurring rolled
     assert client.get("/me/planner/tasks?q=charger", headers=riya).json()["items"]
+    for x in items: assert client.delete(f"/me/planner/tasks/{x['id']}", headers=riya).status_code == 200
+    assert client.get("/me/planner/tasks", headers=riya).json()["items"] == [] and client.delete(f"/me/planner/tasks/{tk['id']}", headers=riya).status_code == 404
     client.post("/me/planner/timers", json={"kind": "focus", "minutes": 25, "sound": "rain"}, headers=riya)
     client.put("/me/planner/goal", json={"dailyMin": 20}, headers=riya)
     w = client.get("/me/planner/weekly", headers=riya).json(); assert w["totalMin"] == 25 and w["daysMetGoal"] == 1

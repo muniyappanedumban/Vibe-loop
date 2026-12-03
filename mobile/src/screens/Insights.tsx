@@ -162,7 +162,6 @@ export function Highlights({ navigation, route }: any) {
 // ---------------------------------------------------------------- Creator insights
 const WINDOWS = [7, 30, 90];
 export function CreatorInsights() {
-  const [web, setWeb] = useState<Record<string, { webViews: number; appViews: number }>>({});  // #368 web vs app split (site341 /posts/{pid}/web-views)
   const [days, setDays] = useState(30); const a = useLoad<any>(`/me/creator/analytics?days=${days}`, [days]);
   const d = a.data;
   const stat = (label: string, v: string | number) => <View style={st2.stat}><Text style={T.h3}>{v}</Text><Text style={T.tiny}>{label.toUpperCase()}</Text></View>;
@@ -187,7 +186,7 @@ export function CreatorInsights() {
           </Card>
         </CollapsibleSection>
         <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title={$t("app.screens.Insights.top_posts", "Top posts")}>
-          {(loadWeb(d.topPosts, web, setWeb), d.topPosts.length) ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${webSplit(web[p.id])}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
+          {d.topPosts.length ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
         </CollapsibleSection>
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
       </>)}
@@ -319,14 +318,3 @@ const st2 = StyleSheet.create({
   dataGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   dataCell: { width: '33%' },
 });
-
-/** #368: views split web vs app, only once the website has recorded web views (it records only while admin show.webViews is ON). */
-const webSplit = (w?: { webViews: number; appViews: number }) => (w && w.webViews > 0 ? ` (${w.appViews} app · ${w.webViews} web)` : '');
-const asked = new Set<string>();
-function loadWeb(posts: any[], have: Record<string, any>, set: (f: (x: Record<string, any>) => Record<string, any>) => void) {
-  if (!online()) return;
-  for (const p of posts.slice(0, 10)) {
-    if (have[p.id] || asked.has(p.id)) continue; asked.add(p.id);
-    call<any>('GET', `/posts/${encodeURIComponent(p.id)}/web-views`).then(r => set(x => ({ ...x, [p.id]: r }))).catch(() => {});
-  }
-}
