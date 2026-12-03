@@ -72,6 +72,7 @@ def _page(db: Session, rows: list[LoopBattle], u: M.User) -> list[dict]:
              "canVote": r.status == "live" and (r.ends_at or 0) > now and u.id not in (r.a_user, r.b_user) and r.id not in mine} for r in rows]
 
 
+def _one(db: Session, r: LoopBattle, u: M.User) -> dict: return next(iter(_page(db, [r], u)), {"ok": True})      # saved already: a Drop hidden at this very moment is no error
 def _waiting(r: LoopBattle) -> bool: return r.status == "asked" and r.at > M.now_ms() - ASK_ENDS
 
 
@@ -109,7 +110,7 @@ def ask(b: AskIn, req: Request, u: M.User = Depends(on), _: M.User = Depends(req
     r = LoopBattle(a_user=u.id, b_user=them.id, a_post=mine.id, b_post=theirs.id, a_loop=loops[mine.id].id, b_loop=loops[theirs.id].id); db.add(r); db.flush()
     from .social_notify import activity      # follows Restrict and their own notification choices
     activity(db, them.id, u, "loop", "asks for a Loop Battle", route="LoopBattles", params={"id": r.id}, body="It starts only if you say yes.")
-    audit(db, u.handle, "loop_battle.ask", r.id); db.commit(); return _page(db, [r], u)[0]
+    audit(db, u.handle, "loop_battle.ask", r.id); db.commit(); return _one(db, r, u)
 
 
 def _mine(db: Session, bid: str, u: M.User) -> LoopBattle:
@@ -129,7 +130,7 @@ def answer(bid: str, b: AnswerIn, u: M.User = Depends(on), db: Session = Depends
     if not b.accept: _end(db, r); db.commit(); return {"ok": True}
     if not _waiting(r) or not _page(db, [r], u) or not _page(db, [r], db.get(M.User, r.a_user)): raise HTTPException(409, "This battle isn't available any more")
     r.status, r.ends_at = "live", M.now_ms() + HOURS * 3_600_000
-    audit(db, u.handle, "loop_battle.start", r.id); db.commit(); return _page(db, [r], u)[0]
+    audit(db, u.handle, "loop_battle.start", r.id); db.commit(); return _one(db, r, u)
 
 
 @router.post("/loop-battles/{bid}/vote")
@@ -142,7 +143,7 @@ def vote(bid: str, b: VoteIn, req: Request, u: M.User = Depends(on), db: Session
     db.add(LoopBattleVote(battle_id=r.id, user_id=u.id, choice=b.choice))
     try: db.commit()
     except IntegrityError: db.rollback(); raise HTTPException(409, "You already voted")
-    return _page(db, [r], u)[0]
+    return _one(db, r, u)
 
 
 @router.delete("/loop-battles/{bid}")
