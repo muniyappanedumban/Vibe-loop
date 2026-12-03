@@ -181,7 +181,8 @@ def told(r: dict) -> dict:
 @router.post("/measure/conversions", dependencies=[Depends(_ip_limit("measure"))])
 def conversions(b: BatchIn, x_vl_key: str = Header(default=""), db: Session = Depends(get_db)):
     adv = _adv_by_key(db, x_vl_key)
-    out = [told(record(db, adv, e.model_dump(), "api")) for e in b.events]; db.commit()
+    out = []
+    for e in b.events: out.append(told(record(db, adv, e.model_dump(), "api"))); db.commit()      # one by one: a charge holds its campaign and the business, never two campaigns at once (vibeloop5)
     return {"results": out, "accepted": sum(r["status"] == "accepted" for r in out)}
 
 @router.get("/measure/px.gif", dependencies=[Depends(_ip_limit("measure"))])
