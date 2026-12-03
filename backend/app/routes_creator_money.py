@@ -387,8 +387,8 @@ def set_split(pid: str, parts: list[SplitPart], u: M.User = Depends(current_user
 @router.get("/store/products/{pid}/split")
 def get_split(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Product, pid)
-    if not p: raise HTTPException(404, "Product not found")
-    parts = _get(db, f"split:{p.creator_id}:{pid}") or []
+    parts = (_get(db, f"split:{p.creator_id}:{pid}") or []) if p else []
+    if not p or (u.id != p.creator_id and u.id not in [x["userId"] for x in parts]): raise HTTPException(404, "Product not found")      # between the seller and the people it is shared with
     names = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_([x["userId"] for x in parts] or [""])))}
     return {"creator": p.creator_id, "parts": [{**x, "handle": names.get(x["userId"])} for x in parts],
             "creatorKeepsBps": 10000 - sum(x["bps"] for x in parts if x["accepted"]), "note": "Shares are of the creator's share, after the platform fee."}

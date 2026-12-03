@@ -21,6 +21,7 @@ from ..security import current_user, require, audit
 from ..kvutil import insert_once
 from ..routes_addons import on, need, push, who, DAY
 from ..leaving import blocked_between
+from ..follow_only import personal_hidden, personal_sql
 
 router = APIRouter()
 from ..perms import perm
@@ -176,7 +177,7 @@ def fit_json(db: Session, f: B12Fit, u: M.User) -> dict:
 
 def get_fit(db: Session, fid: str, u: M.User) -> B12Fit:
     f = gone(db.get(B12Fit, fid), "Fit Check")
-    if blocked_between(db, u.id, f.user_id): raise HTTPException(404, "Fit Check not found")
+    if personal_hidden(db, u.id, f.user_id): raise HTTPException(404, "Fit Check not found")
     return f
 
 @router.get("/addons/b12/fits")
@@ -184,7 +185,7 @@ def fit_list(mine: bool = False, cursor: int = Query(0, ge=0), u: M.User = Depen
     need(db, u, F_FIT, "Fit Check"); bl = blocked_ids(db, u.id)
     q = select(B12Fit).order_by(B12Fit.at.desc())
     if mine: q = q.where(B12Fit.user_id == u.id)
-    elif True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Fit.user_id, bl.uid))
+    elif True: q = q.where(personal_sql(B12Fit.user_id, bl.uid))
     rows = db.scalars(q.offset(cursor).limit(20)).all()
     return {"items": [fit_json(db, f, u) for f in rows], "nextCursor": cursor + 20 if len(rows) == 20 else None}
 
@@ -314,14 +315,14 @@ def pet_json(db: Session, p: B12Pet, u: M.User, week: int | None = None) -> dict
 
 def get_pet(db: Session, pid: str, u: M.User) -> B12Pet:
     p = gone(db.get(B12Pet, pid), "Pet")
-    if blocked_between(db, u.id, p.owner_id): raise HTTPException(404, "Pet not found")
+    if personal_hidden(db, u.id, p.owner_id): raise HTTPException(404, "Pet not found")
     return p
 
 def pet_of_week(db: Session, u: M.User):
     bl = blocked_ids(db, u.id)
     q = (select(B12PetLike.pet_id, func.count().label("n")).join(B12Pet, B12Pet.id == B12PetLike.pet_id)
          .where(B12PetLike.at >= now_ms() - 7 * DAY).group_by(B12PetLike.pet_id).order_by(func.count().desc(), func.min(B12PetLike.at)).limit(1))
-    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Pet.owner_id, bl.uid))
+    if True: q = q.where(personal_sql(B12Pet.owner_id, bl.uid))
     top = db.execute(q).first()
     return pet_json(db, db.get(B12Pet, top[0]), u, top[1]) if top else None
 
@@ -329,7 +330,7 @@ def pet_of_week(db: Session, u: M.User):
 def pet_list(species: str | None = Query(None, pattern=r"^(" + "|".join(SPECIES) + r")$"), following: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_PET, "Pet Corner"); bl = blocked_ids(db, u.id)
     q = select(B12Pet).order_by(B12Pet.at.desc())
-    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Pet.owner_id, bl.uid))
+    if True: q = q.where(personal_sql(B12Pet.owner_id, bl.uid))
     if species: q = q.where(B12Pet.species == species)
     if following: q = q.join(B12PetFollow, B12PetFollow.pet_id == B12Pet.id).where(B12PetFollow.user_id == u.id)
     mine = db.scalars(select(B12Pet).where(B12Pet.owner_id == u.id).order_by(B12Pet.at)).all()
@@ -475,7 +476,7 @@ def doodle_day(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), u:
     from ..leaving import away_ids
     bl = __import__("app.leaving", fromlist=["Away"]).Away(db, u)   # blocked either way, or leaving (test_leaving_sweep): asked about the people in hand
     q = select(B12Doodle).where(B12Doodle.day == d).order_by(B12Doodle.at.desc()).limit(100)
-    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Doodle.user_id, bl.uid))
+    if True: q = q.where(personal_sql(B12Doodle.user_id, bl.uid))
     rows = db.scalars(q).all(); mine = db.scalar(select(B12Doodle).where(B12Doodle.day == d, B12Doodle.user_id == u.id))
     from ..leaving import gone_for   # suspended and erased authors too (test_leaving_sweep slice 2)
     people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({x.user_id for x in rows} or {""})))}
@@ -494,7 +495,7 @@ def doodle_submit(b: DoodleIn, u: M.User = Depends(current_user), db: Session = 
 @router.post("/addons/b12/doodles/{did}/like")
 def doodle_like(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_DOO, "Daily Doodle Prompt"); x = gone(db.get(B12Doodle, did), "Doodle")
-    if blocked_between(db, u.id, x.user_id): raise HTTPException(404, "Doodle not found")
+    if personal_hidden(db, u.id, x.user_id): raise HTTPException(404, "Doodle not found")
     if x.user_id == u.id: raise HTTPException(400, "You can't like your own doodle")
     x.likes, added = toggle(x.likes, u.id); db.commit()
     if added and len(x.likes) in (1, 10, 50): push(x.user_id, "Your doodle got likes", f"{len(x.likes)} like{'s' if len(x.likes) > 1 else ''} on today's doodle", "DailyDoodlePrompt")
@@ -559,7 +560,7 @@ def progress(db: Session, uid: str) -> dict:
 
 def get_ms(db: Session, mid: str, u: M.User) -> B12Milestone:
     m = gone(db.get(B12Milestone, mid), "Milestone")
-    if blocked_between(db, u.id, m.user_id): raise HTTPException(404, "Milestone not found")
+    if personal_hidden(db, u.id, m.user_id): raise HTTPException(404, "Milestone not found")
     return m
 
 @router.get("/addons/b12/milestones")
