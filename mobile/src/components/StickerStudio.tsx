@@ -1,10 +1,10 @@
 // Sticker studio (owner doc V2): make a sticker from your own words, keep it, send it. Server switch: features.stickerStudio (off by default).
-import { t as $t, useFeature } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Btn, Field } from './UI';
-import { MAX_WORDS, PAINTS, SHAPES, Sticker, tidy } from '../lib/stickerRules';
+import { MAX_WORDS, PAINTS, SHAPES, Sticker, tidy, valid as hasWords } from '../lib/stickerRules';
 import { useMyStickers, useStickers } from '../lib/stickers';
 
 export function StickerView({ s, size = 120 }: { s: Sticker; size?: number }) {
@@ -15,7 +15,8 @@ export function StickerView({ s, size = 120 }: { s: Sticker; size?: number }) {
   </View>;
 }
 export function StickerStudio({ onSend }: { onSend: (s: Sticker) => void }) {
-  const on = useFeature('stickerStudio'); const mine = useMyStickers(); const { add, remove } = useStickers.getState();
+  const on = useConfig(s => (s.cfg as any)?.features?.stickerStudio === true);   // missing (older server) = off
+  const mine = useMyStickers(); const { add, remove } = useStickers.getState();
   const [words, setWords] = useState(''); const [shape, setShape] = useState(0); const [paint, setPaint] = useState(0);
   if (!on) return null;
   const s: Sticker = { shape, paint, words: words.trim() };
@@ -29,7 +30,7 @@ export function StickerStudio({ onSend }: { onSend: (s: Sticker) => void }) {
     <Field label={`${$t("app.components.StickerStudio.words", "Words on your sticker")} (${Array.from(words).length}/${MAX_WORDS})`} value={words} onChangeText={v => setWords(tidy(v))} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{SHAPES.map((k, i) => <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: shape === i }} accessibilityLabel={`${k} shape`} onPress={() => setShape(i)} style={[pick(shape === i), { justifyContent: 'center' }]}><StickerView s={{ shape: i, paint, words: 'Aa' }} size={48} /></Pressable>)}</View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{PAINTS.map(([bg, ink], i) => <Pressable key={bg} accessibilityRole="radio" accessibilityState={{ selected: paint === i }} accessibilityLabel={`Colour ${i + 1}`} onPress={() => setPaint(i)} style={pick(paint === i)}><View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: bg, borderWidth: 2, borderColor: ink }} /></Pressable>)}</View>
-    {s.words ? <View style={{ alignItems: 'center', marginBottom: 12 }}><StickerView s={s} /></View> : null}
-    <Btn title={$t("app.components.StickerStudio.save_send", "Save and send")} icon="send" disabled={!s.words} onPress={() => { add(s); onSend(s); setWords(''); }} />
+    {hasWords(s) ? <View style={{ alignItems: 'center', marginBottom: 12 }}><StickerView s={s} /></View> : null}
+    <Btn title={$t("app.components.StickerStudio.save_send", "Save and send")} icon="send" disabled={!hasWords(s)} onPress={() => { add(s); onSend(s); setWords(''); }} />
   </View>;
 }
