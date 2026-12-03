@@ -7,6 +7,7 @@ with a Hush and a Glow side (features.<module>, OFF); who may use it and its fun
 
   POST /loop-sessions · GET /loop-sessions?module=&side=&view=open|mine · GET /loop-sessions/{id}
   POST /loop-sessions/{id}/ask {note} · /answer {accept} (invited) · /people/{uid} {action: accept|decline|remove} (host) · /leave
+  POST /loop-sessions/{id}/swap {on} (a worker wants somebody else to take the shift; they keep it until the host accepts another person)
   POST /loop-sessions/{id}/start · /finish · /cancel (host) · /feedback {rating, text}
   POST /loop-sessions/{id}/update {text} (host) · /people/{uid}/attended {attended} (host) · /items {text, who?} (host) · /items/{item} {done} · DELETE /items/{item} (host)
   Staff: GET /admin/loop-sessions?status= · POST /admin/loop-sessions/{id} {action: approve|refuse|stop, reason} · GET /admin/loop-sessions/stats
@@ -54,7 +55,7 @@ class LoopSessionPerson(Base):
     status: Mapped[str] = mapped_column(String(10))      # invited | asked | accepted | declined | left | removed
     note: Mapped[str] = mapped_column(String(200), default="")
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True); feedback: Mapped[str] = mapped_column(String(400), default="")
-    attended: Mapped[bool | None] = mapped_column(Boolean, nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    swap: Mapped[bool] = mapped_column(Boolean, default=False); attended: Mapped[bool | None] = mapped_column(Boolean, nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 
 class LoopSessionItem(Base):
@@ -130,6 +131,8 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
     taken = sum(p.status == "accepted" for p in ps)
     out = {"id": s.id, "module": s.module, "side": s.side, "title": s.title, "about": s.about, "kind": KINDS.get(s.module, {}).get(s.kind), "how": s.how, "area": s.area, "startsAt": s.starts_at,
            "minutes": s.minutes, "seats": s.seats, "taken": taken, "status": s.status, "isHost": host, "my": mine.status if mine else None,
+           "mySwap": bool(mine and mine.swap), "swapOpen": any(p.swap and p.status == "accepted" for p in ps),      # that a place can be taken over, never whose
+           "swaps": full and s.module == "shiftConnect" and fn(db, me, s.module, s.side, "swaps"),
            "myRating": mine.rating if mine else None, "host": user_json(db.get(M.User, s.host_id))}
     if inside:
         listed = [p for p in ps if p.status == "accepted" or (host and p.status in ("asked", "invited"))]
@@ -274,8 +277,12 @@ def one(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 def seat(db: Session, s: LoopSession, uid: str):
     """One more accepted person: a place is left, and nobody inside is in a block with them (asked of the locked session)."""
-    inside = [p.user_id for p in people(db, s.id, "accepted")]
-    if len(inside) >= s.seats: raise HTTPException(409, "This session is full")
+    ps = people(db, s.id, "accepted")
+    if len(ps) >= s.seats:
+        out = next((p for p in ps if p.swap), None) if s.status == "open" else None
+        if not out: raise HTTPException(409, "This session is full")
+        out.status, out.swap = "left", False; ps.remove(out); tell(db, s, out.user_id, "Somebody else took your shift")
+    inside = [p.user_id for p in ps]
     from .v2common import blocked_with
     if blocked_with(db, uid, inside): raise HTTPException(409, "This person can't join this session")
 
@@ -325,9 +332,20 @@ def decide(sid: str, uid: str, b: ActIn, u: M.User = Depends(current_user), db: 
 def leave(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s, p = get(db, u, sid, lock=True, gate=False)      # also across a block, and with the module switched off
     if not p or p.status not in ("asked", "accepted"): raise HTTPException(409, "You aren't in this session")
-    was = p.status; p.status = "left"; db.flush(); chat_members(db, s)
+    was = p.status; p.status, p.swap = "left", False; db.flush(); chat_members(db, s)
     if was == "accepted" and s.status in ACTIVE: tell(db, s, s.host_id, f"{u.name} left your session", by=u.id)
     done(db); return {"id": sid, "my": "left"}
+
+class SwapIn(BaseModel): on: bool
+
+@router.post("/loop-sessions/{sid}/swap")
+def swap(sid: str, b: SwapIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    s, p = get(db, u, sid, lock=True, gate=b.on)      # taking it back always works
+    if b.on and not (s.module == "shiftConnect" and fn(db, u, s.module, s.side, "swaps")): raise HTTPException(404, "Not available")
+    if not p or p.status != "accepted" or s.status != "open" or s.starts_at <= M.now_ms(): raise HTTPException(409, "This shift can't be swapped")
+    new = p.swap != b.on; p.swap = b.on; db.flush()
+    if new: tell(db, s, s.host_id, f"{u.name} {'wants somebody else to take the shift' if b.on else 'keeps the shift'}", by=u.id)
+    done(db); return show(db, s, u)
 
 @router.post("/loop-sessions/{sid}/start")
 def start(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -14,7 +14,7 @@ OWN = {t: cols.split() for t, cols in {
     "loop_record_people": "record_id user_id step status text at",
     "loop_post_replies": "post_id user_id status text amount confirmed at",
     "loop_post_comments": "id post_id user_id text at",
-    "loop_session_people": "session_id user_id status note rating feedback attended at",
+    "loop_session_people": "session_id user_id status swap note rating feedback attended at",
     "loop_session_items": "id session_id user_id done at",
     "loop_battle_votes": "battle_id user_id choice at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",

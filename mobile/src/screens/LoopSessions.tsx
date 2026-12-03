@@ -14,7 +14,7 @@ type Side = 'hush' | 'glow'; type How = 'video' | 'audio' | 'in_person';
 type U = { id: string; name: string; handle: string };
 type Status = 'review' | 'open' | 'live' | 'done' | 'cancelled';
 type Session = { id: string; module: string; side: Side; title: string; about: string; kind: string | null; how: How; area: string; place?: string; startsAt: number; minutes: number; seats: number; taken: number; status: Status;
-  blockedComing?: boolean; products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
+  blockedComing?: boolean; products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; mySwap?: boolean; swapOpen?: boolean; swaps?: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
 type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; maxPeople: number; adult: boolean; reviewed: boolean; mayPublish: boolean; orgOnly: boolean; tasks: boolean; kinds: Record<string, string>; hasKinds: boolean };
 
 const K = 'app.screens.LoopSessions.';
@@ -125,12 +125,14 @@ export function LoopSession({ navigation, route }: any) {
         {s.my === 'invited' && (s.status === 'open' || s.status === 'live') ? <><Btn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => run(() => post('answer', { accept: true }), $t(K + 'in', 'You’re in'))} />
           <Btn small kind="ghost" title={$t(K + 'decline', 'Decline')} disabled={busy} onPress={() => run(async () => { await post('answer', { accept: false }); navigation.goBack(); })} /></> : null}
         {(s.my === 'asked' || s.my === 'accepted') && (s.status === 'open' || s.status === 'live') ? <Btn small kind="ghost" title={s.my === 'asked' ? $t(K + 'take_back', 'Take back request') : $t(K + 'leave', 'Leave')} disabled={busy} onPress={() => run(() => post('leave'), $t(K + 'left', 'Done'))} /> : null}
+        {s.my === 'accepted' && s.status === 'open' && s.startsAt > Date.now() && (s.swaps || s.mySwap) ? <Btn small kind="ghost" title={s.mySwap ? $t(K + 'swap_off', 'Keep my shift') : $t(K + 'swap_on', 'Ask for a swap')} disabled={busy} onPress={() => run(() => post('swap', { on: !s.mySwap }))} /> : null}
       </View>
+      {s.mySwap ? <Text style={[T.small, { marginTop: 8 }]}>{$t(K + 'swap_yours', 'This is still your shift until the host accepts somebody else.')}</Text> : s.swapOpen && !s.my && !s.isHost ? <Text style={[T.small, { marginTop: 8 }]}>{$t(K + 'swap_open', 'Somebody is looking for a replacement.')}</Text> : null}
       {s.isHost && s.status === 'open' && !(ready && joined.length) ? <Text style={[T.small, { marginTop: 8 }]}>{!joined.length ? $t(K + 'need_people', 'You can start once somebody has joined.') : $t(K + 'early', 'You can start 15 minutes before the time.')}</Text> : null}
     </Card>
     {!s.isHost && s.side === 'glow' && s.status === 'open' && (!s.my || s.my === 'left') ? <Card style={{ marginTop: S.md }}>
       <Field label={$t(K + 'note', 'Message to the host (optional)')} value={note} onChangeText={setNote} maxLength={200} />
-      <Btn title={s.taken >= s.seats ? $t(K + 'full', 'Full') : $t(K + 'ask', 'Ask to join')} disabled={busy || s.taken >= s.seats} onPress={() => run(() => post('ask', { note: note.trim() }), $t(K + 'asked', 'Request sent'))} />
+      <Btn title={s.taken >= s.seats && !s.swapOpen ? $t(K + 'full', 'Full') : $t(K + 'ask', 'Ask to join')} disabled={busy || (s.taken >= s.seats && !s.swapOpen)} onPress={() => run(() => post('ask', { note: note.trim() }), $t(K + 'asked', 'Request sent'))} />
     </Card> : s.my === 'asked' ? <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'wait', 'The host has not answered yet.')}</Text> : null}
     {s.how === 'in_person' && (s.isHost || s.my === 'accepted') && (s.status === 'open' || s.status === 'live') ? <Card style={{ marginTop: S.md }}>
       <Text style={[T.body, { marginBottom: 8 }]}>{$t(K + 'safe', 'Meet in a public place and tell someone you trust where you are going.')}</Text>

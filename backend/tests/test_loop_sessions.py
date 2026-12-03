@@ -170,3 +170,15 @@ def test_who_blocked_the_host_after_a_yes_is_not_put_in_the_chat(client, riya, a
     with SessionLocal() as db: db.add(M.Edge(kind="block", user_id="u1", target=me)); db.commit()
     cid = client.post(f"/loop-sessions/{sid}/start", headers=riya).json()["convId"]
     with SessionLocal() as db: assert set(db.get(M.Conv, cid).members) == {me, "u3"}
+
+def test_a_shift_is_kept_until_the_host_accepts_somebody_else(client, riya, admin, u1, u3, monkeypatch):
+    monkeypatch.setattr("app.routes_hiring.poster_org", lambda db, u: True); rule(client, admin, "shiftConnect", "video", "noReview", "kind_shop")
+    sid = client.post("/loop-sessions", headers=riya, json=body(module="shiftConnect", kind="shop", startsAt=M.now_ms() + 60 * MIN)).json()["id"]
+    go = lambda h, path, j=None: client.post(f"/loop-sessions/{sid}/{path}", headers=h, json=j or {})      # noqa: E731
+    go(u1, "ask"); go(riya, "people/u1", {"action": "accept"}); go(u3, "ask")
+    assert go(riya, "people/u3", {"action": "accept"}).status_code == 409 and go(u1, "swap", {"on": True}).status_code == 404      # full; swaps are off
+    rule(client, admin, "shiftConnect", "video", "noReview", "kind_shop", "swaps")
+    assert go(u3, "swap", {"on": True}).status_code == 409 and go(u1, "swap", {"on": True}).json()["mySwap"] is True
+    seen = client.get(f"/loop-sessions/{sid}", headers=u3).json(); assert seen["swapOpen"] and seen["taken"] == 1 and "people" not in seen
+    assert go(riya, "people/u3", {"action": "accept"}).json()["taken"] == 1
+    assert client.get(f"/loop-sessions/{sid}", headers=u1).json()["my"] == "left" and client.get(f"/loop-sessions/{sid}", headers=u3).json()["my"] == "accepted"

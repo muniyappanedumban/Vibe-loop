@@ -27,7 +27,7 @@ def upgrade() -> None:
     op.create_table('loop_session_people',
         sa.Column('session_id', s(40), sa.ForeignKey('loop_sessions.id', ondelete='CASCADE'), primary_key=True), sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True),
         sa.Column('status', s(10), nullable=False), sa.Column('note', s(200), nullable=False), sa.Column('rating', sa.Integer(), nullable=True),
-        sa.Column('feedback', s(400), nullable=False), sa.Column('attended', sa.Boolean(), nullable=True), sa.Column('at', sa.BigInteger(), nullable=False))
+        sa.Column('feedback', s(400), nullable=False), sa.Column('swap', sa.Boolean(), nullable=False), sa.Column('attended', sa.Boolean(), nullable=True), sa.Column('at', sa.BigInteger(), nullable=False))
     op.create_index('ix_loop_session_people_user_id', 'loop_session_people', ['user_id'])
     op.create_table('loop_session_items',
         sa.Column('id', s(40), primary_key=True), sa.Column('session_id', s(40), sa.ForeignKey('loop_sessions.id', ondelete='CASCADE'), nullable=False),
