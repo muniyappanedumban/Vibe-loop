@@ -77,3 +77,25 @@ def test_the_app_gets_core_features_too_and_can_undo_its_choices(client, riya, m
         v = db.get(M.KV, (F.LAYOUT, "usr_riya")); assert "hiddenVault" not in str(v.value)                # not stored either
         v.value = {**v.value, "recent": ["hiddenVault", K]}; db.commit(); assert F._layout(db, "usr_riya")["recent"] == [K]
     hush = {x["id"]: x for x in client.get("/me/extensions?mode=hush", headers=riya).json()["items"]}; assert hush["addons.hush.safeArrival"]["canSwitchOff"] is False
+
+def test_only_the_latest_bulk_off_comes_back():
+    closed = {"a": 5, "b": 5, "c": 8}
+    assert F.back_on(closed, {"a", "b", "c", "alone"}) == {"c"} and F.back_on(closed, {"a", "b", "alone"}) == {"a", "b"} and F.back_on(closed, {"alone"}) == set() == F.back_on({}, {"a"})
+    assert F.shown(None) == {} and F.shown("broken") == {"enabled": False} and F.shown({"minAge": 18}) == {"minAge": 18}
+
+def test_nothing_comes_back_on_by_accident(client, admin):      # needs a database
+    C, why = "/admin/features/center", "a test of going back"
+    A, B, D = "addons.glow.kudos", "addons.hush.pacts", "addons.glow.vibeMeter"
+    def now(): r = client.get(C, headers=admin).json(); return r["version"], {x["id"]: x["rule"] for x in r["items"]}
+    put = lambda k, rule, was: client.put(f"{C}/{k}", headers=admin, json={"rule": rule, "was": was, "reason": why}).status_code  # noqa: E731
+    bulk = lambda **b: client.post(f"{C}/bulk", headers=admin, json={"reason": why, **b}).json()  # noqa: E731
+    back = lambda v, seen: client.post(f"{C}/rollback", headers=admin, json={"version": v, "seen": seen, "reason": why}).status_code  # noqa: E731
+    assert put(A, {"enabled": False}, {}) == 200                                          # switched off alone
+    v1, _ = now(); off = bulk(category="nonessential", enabled=False)["changed"]; assert B in off and D in off and A not in off
+    assert put(B, {"minAge": 18}, {}) == 409 and back(v1, v1) == 409                      # a page opened before the bulk OFF
+    assert now()[1][B] == {"enabled": False}
+    assert put(D, {"enabled": False, "minAge": 18}, {"enabled": False}) == 200            # another feature, seen as it is now
+    on = bulk(category="nonessential", enabled=True); assert set(on["changed"]) == set(off) and A in on["skipped"]
+    v, rules = now(); assert rules[A] == {"enabled": False} and rules[B] == {} and rules[D] == {"minAge": 18}
+    assert bulk(category="nonessential", enabled=True)["changed"] == [] and client.put(f"{C}/{A}", headers=admin, json={"rule": {}, "reason": why}).status_code == 422
+    assert back(v1, v) == 200 and now()[1][D] == {}

@@ -339,15 +339,28 @@ class Rule(Strict):
     minAge: int | None = Field(default=None, ge=13, le=99); plans: dict[str, bool] | None = Field(default=None, max_length=20)
     limits: dict[str, int] | None = Field(default=None, max_length=20); functions: dict[str, bool] | None = Field(default=None, max_length=40)
 REASON = Field(min_length=5, max_length=300)
-class RuleIn(Strict): rule: Rule; reason: str = REASON
+class RuleIn(Strict): rule: Rule; was: dict; reason: str = REASON      # was: this feature's rule as the page had it
 class BulkIn(Strict):
     ids: list[str] | None = Field(default=None, min_length=1, max_length=500); category: Literal["social", "utility", "future", "nonessential"] | None = None
     enabled: bool; reason: str = REASON; dryRun: bool = False
-class BackIn(Strict): version: int = Field(ge=0); reason: str = REASON
+class BackIn(Strict): version: int = Field(ge=0); seen: int = Field(ge=0); reason: str = REASON      # seen: the version the page had
 
 def _doc(db: Session) -> tuple[int, dict]:
     r = db.get(M.KV, ("appcfg", "featureRules"), populate_existing=True); v = r.value if r and isinstance(r.value, dict) else {}
     return int(v.get("version") or 0), readable(v)
+
+def _closed(db: Session) -> dict:
+    """{id: version}: what a bulk OFF closed and nobody has opened since."""
+    r = db.get(M.KV, ("appcfg", "featureRules"), populate_existing=True); v = r.value.get("bulkOff") if r and isinstance(r.value, dict) else None
+    return v if isinstance(v, dict) else {}
+
+def back_on(closed: dict, want) -> set:
+    """Of these, what the latest bulk OFF that closed any of them closed. What somebody switched off alone, or an earlier bulk OFF closed, stays off."""
+    mine = {k: closed[k] for k in want if k in closed}; last = max(mine.values(), default=None); return {k for k, v in mine.items() if v == last}
+
+def shown(r) -> dict: return {} if r is None else r if isinstance(r, dict) else {"enabled": False}      # a rule nobody can read closes its feature (why)
+
+def _changed_since() -> None: raise HTTPException(409, "Somebody changed this after you opened the page. Nothing was saved: load it again")
 
 def no_platforms(key: str) -> bool: return (key in NO_CLIENT_LIMIT and not (key in NEW_OFF and key in PLATFORM_OK)) or key in NEVER_LIFTED
 
@@ -362,13 +375,13 @@ def _guard(db: Session, a: M.User, key: str, old, new) -> None:
         raise HTTPException(422, "The server also uses this without a person, so it can only be on or off for everybody")
     if new: protect_key(db, a, key)
 
-def _save(db: Session, a: M.User, rules: dict, reason: str, what: str) -> int:
+def _save(db: Session, a: M.User, rules: dict, reason: str, what: str, closed: dict | None = None) -> int:
     from .feature_registry import _put
-    ver, old = _doc(db)
+    ver, old = _doc(db); now = _closed(db); closed = {k: v for k, v in (now if closed is None else closed).items() if isinstance(rules.get(k), dict) and rules[k].get("enabled") is False}
     for k in {*old, *rules}: _guard(db, a, k, old.get(k), rules.get(k))
-    log = db.get(M.KV, ("appcfg", "featureRulesLog"), populate_existing=True); items = list((log.value or {}).get("items") or []) if log else [{"version": ver, "rules": old, "at": 0, "by": None, "reason": "before the first change"}]
-    items = [{"version": ver + 1, "rules": rules, "at": M.now_ms(), "by": a.handle, "reason": reason, "what": what}, *items][:KEEP_VERSIONS]
-    db.merge(M.KV(ns="appcfg", key="featureRulesLog", value={"items": items})); _put(db, "featureRules", {"version": ver + 1, "rules": rules})
+    log = db.get(M.KV, ("appcfg", "featureRulesLog"), populate_existing=True); items = list((log.value or {}).get("items") or []) if log else [{"version": ver, "rules": old, "at": 0, "by": None, "reason": "before the first change", "bulkOff": now}]
+    items = [{"version": ver + 1, "rules": rules, "at": M.now_ms(), "by": a.handle, "reason": reason, "what": what, "bulkOff": closed}, *items][:KEEP_VERSIONS]
+    db.merge(M.KV(ns="appcfg", key="featureRulesLog", value={"items": items})); _put(db, "featureRules", {"version": ver + 1, "rules": rules, "bulkOff": closed})
     audit(db, a.handle, "feature.rules", f"v{ver + 1} {what}: {reason}"[:300]); db.commit(); return ver + 1
 
 @router.get("/admin/features/center")
@@ -377,7 +390,7 @@ def center(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .config_resolver import resolve
     ver, rules = _doc(db); cfg = resolve(db, None, narrow=False); hs, md, items = FR.holds(db), FR.modes(db), []
     for k in sorted(ids()):
-        r = rules.get(k) or {}; b = k.split(".")
+        r = shown(rules.get(k)); b = k.split(".")
         on = ((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)
         items.append({**about(k, r), "module": side(k) or "core", "essential": essential(k), "controls": [*controls(k), *([] if no_platforms(k) else ["platforms"]), *([] if k in NOBODY else ["people"])], "switchOn": on is True, "rule": r, "hold": hs.get(k), "mode": (md.get(k) or {}).get("mode", "on")})
     return {"version": ver, "supports": sorted(Rule.model_fields), "items": items, "counts": {c: sum(i["category"] == c for i in items) for c in CATEGORIES}}
@@ -393,7 +406,9 @@ def put_rule(key: str, b: RuleIn, a: M.User = Depends(STAFF), db: Session = Depe
     for c in ("cities", "notCities"):
         if c in new: new[c] = sorted({x.strip().lower()[:80] for x in new[c]})
     if bad := [p for p in {**new.get("plans", {}), **new.get("limits", {})} if p != "free" and not db.get(M.Plan, p)]: raise HTTPException(422, f"Unknown plan: {', '.join(bad)[:100]}")
-    _, rules = _doc(db); rules = {**rules, key: new}
+    _, rules = _doc(db)
+    if b.was != shown(rules.get(key)): _changed_since()
+    rules = {**rules, key: new}
     if not new: rules.pop(key)
     return {"version": _save(db, a, rules, b.reason, key), "rule": new}
 
@@ -413,21 +428,23 @@ def own_switch(key: str, b: SwitchIn, a: M.User = Depends(STAFF), db: Session = 
 
 @router.post("/admin/features/center/bulk")
 def bulk(b: BulkIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """dryRun: only what would change. Off never touches an essential or a core feature, nor money (payouts, cancelling): those are switched one by one."""
+    """dryRun: only what would change. Off never touches an essential or a core feature, nor money (payouts, cancelling), nor what protects people (QUIET): those are switched one by one.
+    On brings back only what the latest bulk OFF closed (back_on)."""
     from .settings_guard import hold_settings, money_switches
     if (b.ids is None) == (b.category is None): raise HTTPException(422, "Give ids or a category")
-    hold_settings(db); _, rules = _doc(db); rules = dict(rules); money = {*money_switches(), "payouts", "earn", "subscriptions", "wallet", "credits", "money"}; cat = {k: about(k, rules.get(k))["category"] for k in ids()}
+    hold_settings(db); ver, rules = _doc(db); rules, closed = dict(rules), _closed(db); money = {*money_switches(), "payouts", "earn", "subscriptions", "wallet", "credits", "money"}; cat = {k: about(k, shown(rules.get(k)))["category"] for k in ids()}
     if bad := [k for k in b.ids or [] if k not in cat]: raise HTTPException(404, f"Unknown feature: {', '.join(bad)[:100]}")
-    want = b.ids or [k for k, c in cat.items() if (c != "core" if b.category == "nonessential" else c == b.category)]; changed, skipped = [], []
+    want = b.ids or [k for k, c in cat.items() if (c != "core" if b.category == "nonessential" else c == b.category)]; changed, skipped = [], []; again = back_on(closed, want)
     for k in sorted(set(want)):
-        cur = rules.get(k) or {}
-        if essential(k) or (not b.enabled and (cat[k] == "core" or k in money)): skipped.append(k); continue
+        cur = shown(rules.get(k))
+        if essential(k) or (not b.enabled and (cat[k] == "core" or k in money or k in QUIET)): skipped.append(k); continue
         if (cur.get("enabled") is not False) == b.enabled: continue
+        if b.enabled and k not in again: skipped.append(k); continue
         new = {x: y for x, y in cur.items() if x != "enabled"} | ({} if b.enabled else {"enabled": False}); changed.append(k)
         if new: rules[k] = new
         else: rules.pop(k)
     if b.dryRun or not changed: return {"changed": changed, "skipped": skipped, "dryRun": b.dryRun}
-    return {"changed": changed, "skipped": skipped, "dryRun": False, "version": _save(db, a, rules, b.reason, f"{'on' if b.enabled else 'off'} {len(changed)} features")}
+    return {"changed": changed, "skipped": skipped, "dryRun": False, "version": _save(db, a, rules, b.reason, f"{'on' if b.enabled else 'off'} {len(changed)} features", closed if b.enabled else {**closed, **{k: ver + 1 for k in changed}})}
 
 @router.get("/admin/features/center/versions")
 def versions(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -437,10 +454,12 @@ def versions(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.post("/admin/features/center/rollback")
 def rollback(b: BackIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .settings_guard import hold_settings
-    hold_settings(db); r = db.get(M.KV, ("appcfg", "featureRulesLog"))
+    hold_settings(db)
+    if b.seen != _doc(db)[0]: _changed_since()
+    r = db.get(M.KV, ("appcfg", "featureRulesLog"))
     old = next((i for i in ((r.value or {}).get("items") or [] if r else []) if i["version"] == b.version), None)
     if not old: raise HTTPException(404, "That version isn't kept any more")
-    return {"version": _save(db, a, {k: v for k, v in old["rules"].items() if k in ids()}, b.reason, f"back to v{b.version}")}
+    return {"version": _save(db, a, {k: v for k, v in old["rules"].items() if k in ids()}, b.reason, f"back to v{b.version}", old.get("bulkOff") or {})}
 
 @router.get("/admin/features/center/check")
 def check_one(user: str = Query(max_length=40), id: str = Query(max_length=80), mode: Literal["glow", "hush"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
