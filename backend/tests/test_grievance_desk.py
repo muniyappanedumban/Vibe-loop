@@ -26,6 +26,13 @@ def test_assign_queue_report_canned(client, admin, riya):
     db = SessionLocal(); acts = {a.action for a in db.query(M.Audit).filter(M.Audit.action.like("speakup.%"))}; db.close()
     assert {"speakup.assign", "speakup.report", "speakup.canned"} <= acts
 
+def test_template_versions(client, admin):
+    put = lambda text, **q: client.put("/admin/speakup/canned", params=q, json=[{"id": "ack", "title": "Ack", "text": text}], headers=admin).status_code  # noqa: E731
+    see = lambda: client.get("/admin/speakup/canned/history", headers=admin).json()  # noqa: E731
+    assert put("first") == 200; n = see()["version"]
+    assert put("second", was=n) == 200 and put("late", was=n) == 409                          # somebody saved in between
+    h = see(); assert (h["version"], h["current"][0]["text"], h["earlier"][0]["version"], h["earlier"][0]["items"][0]["text"]) == (n + 1, "second", n, "first")
+
 def test_rbac(client, admin, riya):
     db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "marketing_admin"; db.commit(); email = u.email; db.close()
     h = login(client, email)
