@@ -57,7 +57,8 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         new = no_coords((b.place or "").strip()) or None
         if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
     if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
-    if b.audience == "members" or (p.audience == "members" and "minTier" in b.model_fields_set):
+    if b.audience in (None, "members") and p.audience == "members" and "minTier" not in b.model_fields_set: pass      # stays as it is, with its tier
+    elif b.audience == "members" or (b.audience is None and p.audience == "members"):
         from .members_posts import check_create, remember
         if p.collab: raise HTTPException(400, "Remove the collaborator before making it members-only")
         meta = check_create(db, u, b.minTier); p.audience = "members"; remember(db, p, meta)

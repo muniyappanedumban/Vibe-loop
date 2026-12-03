@@ -805,25 +805,18 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     reply = b.get("replyTo")
     if reply is not None and (not isinstance(reply, str) or len(reply) > 40): raise HTTPException(400, "Invalid replyTo")
     if reply and (not isinstance(reply, str) or not (rc := db.get(M.Comment, reply)) or rc.post_id != pid): raise HTTPException(400, "Reply target not on this post")
-    from .private_account import DEMO
     if reply:
         from .routes_feed import comment_shown
         comment_shown(db, rc, u)
-    author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
-    held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
-    restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
-    if not held and not restricted and u.id != p.author_id:
-        from .private_account import guarded; held = guarded(db, author, u)      # audit C4: people who don't follow them, new accounts
-    if not held and not restricted and u.id != p.author_id:
-        from . import ai_spam; held = ai_spam.should_hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
+    from .private_account import holds; held = holds(db, db.get(M.User, p.author_id), u, text)
     if media_url:
         from .routes_media import mark_public
         mark_public(db, media_url, u)
-    cm = M.Comment(id=cid or M.nid("cm"), post_id=pid, by=u.id, text=text[:1000], held=held or restricted, reply_to=reply or None, media_url=media_url, moji=moji); db.add(cm)
+    cm = M.Comment(id=cid or M.nid("cm"), post_id=pid, by=u.id, text=text[:1000], held=held, reply_to=reply or None, media_url=media_url, moji=moji); db.add(cm)
     db.flush(); from . import safety_words; safety_words.comment(db, u, p, cm)
     from .social_notify import comment as _notify_comment; _notify_comment(db, u, p, cm)   # author, reply target, @mentions
     db.commit()
-    return {"post": post_json(db, p, u), "held": held or restricted, "comment": {"id": cm.id}}
+    return {"post": post_json(db, p, u), "held": held, "comment": {"id": cm.id}}
 @app.post("/posts/{pid}/share")
 def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = viewable_post(db, pid, u)

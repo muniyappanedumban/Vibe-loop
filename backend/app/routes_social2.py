@@ -22,8 +22,12 @@ def edit_comment(cid: str, b: CommentEdit, u: M.User = Depends(current_user), db
     if c.by != u.id: raise HTTPException(403, "Only the author can edit a comment")
     text = b.text.strip()
     if not text: raise HTTPException(400, "Comment can't be empty")
+    from .routes_feed import viewable_post
+    p = viewable_post(db, c.post_id, u)
+    if text != c.text and not c.held:      # a new text passes what a new comment passes
+        from .private_account import holds; c.held = holds(db, db.get(M.User, p.author_id), u, text)
     c.text, c.edited_at = text, M.now_ms()
-    from . import safety_words; safety_words.comment(db, u, db.get(M.Post, c.post_id), c)
+    from . import safety_words; safety_words.comment(db, u, p, c)
     db.commit(); return comment_json(db, c, u)
 
 @router.post("/comments/{cid}/pin")
