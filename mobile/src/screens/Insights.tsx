@@ -2,6 +2,7 @@ import { t as $t } from '../lib/config';
 import { CollapsibleSection } from '../components/Collapsible';
 // vibeloop3 feature screens: Wellbeing, Blink archive + highlights, Creator insights, Privacy dashboard, Copyright.
 // All talk to the server (signed in only); offline they show a short explanation instead of fake data.
+import { TravelKept } from './Travel';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -230,6 +231,7 @@ export function PrivacyDashboard({ navigation }: any) {
         </CollapsibleSection>
         {x.notes.map((n: string) => <Text key={n} style={[T.small, { marginTop: 8 }]}>{n}</Text>)}
       </>)}
+      <TravelKept navigation={navigation} />
     </Screen>
   );
 }

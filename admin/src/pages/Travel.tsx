@@ -11,7 +11,7 @@ type View = { switches: Row[]; areas: { area: string; places: number; at: number
 export function TravelPage() {
   const { Card, Pill, Toggle, Gate } = KIT;
   const r = useApi<View>('/admin/travel');
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [who, setWho] = useState('');
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [who, setWho] = useState(''); const [sure, setSure] = useState('');
   const run = async (f: () => Promise<unknown>, ok: string) => {
     if (busy) return;
     setBusy(true); setMsg('');
@@ -46,11 +46,11 @@ export function TravelPage() {
           </div>
         </Card>
         <Card title="Places">
-          <p className="note">Public places from OpenStreetMap files. A new file for an area replaces the old one.</p>
+          <p className="note">Public places from OpenStreetMap files. A new file for an area replaces the old one. One file holds up to 5,000 places (1 MB).</p>
           <table><tbody>
             {r.data!.areas.map(a => <tr key={a.area}><td><b>{a.area}</b></td><td>{a.places.toLocaleString('en-IN')} places</td>
               <td className="muted">{new Date(a.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })}</td>
-              <td className="r"><button className="btn sm danger" disabled={busy} onClick={() => { if (confirm(`Remove all places of ${a.area}?`)) void run(() => api(`/admin/travel/places?area=${encodeURIComponent(a.area)}`, { method: 'DELETE' }), `${a.area} removed`); }}>Remove</button></td></tr>)}
+              <td className="r"><button className="btn sm danger" disabled={busy} onClick={() => { if (sure !== a.area) { setSure(a.area); return; } setSure(''); void run(() => api(`/admin/travel/places?area=${encodeURIComponent(a.area)}`, { method: 'DELETE' }), `${a.area} removed`); }}>{sure === a.area ? `Yes, remove all places of ${a.area}` : 'Remove'}</button></td></tr>)}
             {!r.data!.areas.length && <tr><td className="empty">No places yet. Posts show no place details until you load some.</td></tr>}
           </tbody></table>
           <div className="row mt">

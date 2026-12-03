@@ -130,3 +130,21 @@ def test_the_place_picker_finds_imported_places_only_when_on(client, riya, admin
     find = lambda: [x["name"] for x in client.get("/places/search?q=sunset v", headers=riya).json()["items"]]
     assert find() == ["Sunset View"]
     client.put("/travel/me", headers=riya, json={"side": "glow", "key": "travel", "on": False}); assert "Sunset View" not in find()
+
+
+def test_what_was_saved_can_be_seen_and_removed_with_everything_off(client, riya, admin, on):
+    sid = client.post("/travel/list", headers=riya, json={"place": "Goa"}).json()["id"]
+    assert client.put("/admin/travel/switch", headers=admin, json={"key": "travelList", "on": False}).status_code == 200
+    r = client.get("/travel/list", headers=riya).json(); assert [x["place"] for x in r["items"]] == ["Goa"] and r["open"] is False
+    assert client.post("/travel/list", headers=riya, json={"place": "Ooty"}).status_code == 403
+    assert client.delete(f"/travel/list/{sid}", headers=riya).status_code == 200 and client.get("/travel/list", headers=riya).status_code == 403
+
+
+def test_the_admin_switches_really_save_and_one_account_closes_and_opens(client, riya, admin, on):
+    for side in (None, "hush"):
+        b = {"key": "travelFood", "on": False, **({"side": side} if side else {})}
+        r = client.put("/admin/travel/switch", headers=admin, json=b); assert r.status_code == 200, r.text
+    row = next(x for x in r.json()["switches"] if x["key"] == "travelFood"); assert row["on"] is False and row["hush"] is False
+    for closed in (True, False):
+        r = client.put("/admin/travel/account", headers=admin, json={"userId": "usr_riya", "closed": closed}); assert r.status_code == 200, r.text
+        assert bool(client.get("/travel/me", headers=riya).json()["glow"][0]["key"] == "travel") is not closed

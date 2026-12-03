@@ -77,15 +77,15 @@ const monthName = (m: string | null) => (m ? new Date(`${m}-15T00:00:00Z`).toLoc
 const nextMonths = () => { const d = new Date(); return Array.from({ length: 12 }, (_, i) => { const x = new Date(Date.UTC(d.getFullYear(), d.getMonth() + i, 15)); return x.toISOString().slice(0, 7); }); };
 export function TravelList({ route }: any) {
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const at = `?side=${side}`;
-  const [items, setItems] = useState<Save[] | null>(null); const [err, setErr] = useState<string | null>(null); const [name, setName] = useState(''); const [edit, setEdit] = useState<Save | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<{ items: Save[] }>('GET', `/travel/list${at}`).then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load your list')); };
+  const [items, setItems] = useState<Save[] | null>(null); const [open, setOpen] = useState(true); const [err, setErr] = useState<string | null>(null); const [name, setName] = useState(''); const [edit, setEdit] = useState<Save | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const load = () => { setErr(null); call<{ items: Save[]; open: boolean }>('GET', `/travel/list${at}`).then(r => { setItems(r.items); setOpen(r.open); }).catch(e => setErr(e?.message ?? 'Could not load your list')); };
   useEffect(load, []);
   const run = (f: () => Promise<unknown>, done?: () => void) => { if (busy) return; setBusy(true); f().then(() => { done?.(); load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const change = (s: Save, b: object) => run(() => call('PATCH', `/travel/list/${s.id}${at}`, b), () => setEdit(null));
   const total = (items ?? []).filter(i => !i.visited).reduce((n, i) => n + (i.budget ?? 0), 0);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.Travel.travel_list", "Travel list")} sub={$t("app.screens.Travel.places_you_want_to_see_only_you_can_see_", "Places you want to see. Only you can see this list.")} />
-    <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Travel.add_a_place", "Add a place")} value={name} onChangeText={setName} maxLength={120} /></View><Btn small title={$t("app.screens.Travel.add", "Add")} disabled={busy || name.trim().length < 2} onPress={() => run(() => call('POST', `/travel/list${at}`, { place: name.trim() }), () => setName(''))} /></View>
+    {!open ? <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Travel.list_closed", "The travel list is off. You can still see and remove what you saved.")}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Travel.add_a_place", "Add a place")} value={name} onChangeText={setName} maxLength={120} /></View><Btn small title={$t("app.screens.Travel.add", "Add")} disabled={busy || name.trim().length < 2} onPress={() => run(() => call('POST', `/travel/list${at}`, { place: name.trim() }), () => setName(''))} /></View>}
     <LoadState loading={!items && !err} err={err} onRetry={load} empty={items && !items.length ? 'Your list is empty. Add a place, or save one from a Drop.' : null} />
     {total ? <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Travel.planned_budget", "Planned budget: ₹")}{total.toLocaleString('en-IN')}</Text> : null}
     {items?.map(i => <Card key={i.id} style={{ marginBottom: 10 }}>
@@ -96,12 +96,18 @@ export function TravelList({ route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{nextMonths().map(m => <Chip key={m} label={monthName(m)} active={edit.month === m} onPress={() => setEdit({ ...edit, month: edit.month === m ? null : m })} />)}</View>
         <Field label={$t("app.screens.Travel.budget_in_rupees", "Budget in rupees")} keyboardType="number-pad" value={edit.budget == null ? '' : String(edit.budget)} onChangeText={t => setEdit({ ...edit, budget: t.replace(/\D/g, '') ? Number(t.replace(/\D/g, '').slice(0, 8)) : null })} />
         <Field label={$t("app.screens.Travel.note", "Note")} value={edit.note} maxLength={300} multiline onChangeText={t => setEdit({ ...edit, note: t })} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={$t("app.screens.Travel.save", "Save")} disabled={busy} onPress={() => change(i, { note: edit.note, budget: edit.budget, month: edit.month })} />
-          <Btn small kind="ghost" title={i.visited ? 'Not visited yet' : 'I was there'} disabled={busy} onPress={() => change(i, { visited: !i.visited })} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{!open ? null : <><Btn small title={$t("app.screens.Travel.save", "Save")} disabled={busy} onPress={() => change(i, { note: edit.note, budget: edit.budget, month: edit.month })} />
+          <Btn small kind="ghost" title={i.visited ? 'Not visited yet' : 'I was there'} disabled={busy} onPress={() => change(i, { visited: !i.visited })} /></>}
           <Btn small kind="danger" title={$t("app.screens.Travel.remove", "Remove")} disabled={busy} onPress={() => run(() => call('DELETE', `/travel/list/${i.id}`), () => setEdit(null))} /></View>
       </View> : null}
     </Card>)}
   </Screen>{toast}</View>;
+}
+
+/** On the privacy page: what is left on the list, also when the list is off. Nothing saved = nothing shown. */
+export function TravelKept({ navigation }: any) {
+  const [n, setN] = useState(0); useEffect(() => { call<{ items: Save[] }>('GET', '/travel/list').then(r => setN(r.items.length)).catch(() => {}); }, []);
+  return n ? <Card style={{ marginTop: S.md }}><Row icon="pin" title={$t("app.screens.Travel.travel_list", "Travel list")} sub={n === 1 ? '1 place' : `${n} places`} onPress={() => navigation.navigate('TravelList')} /></Card> : null;
 }
 
 export function TravelSettings() {

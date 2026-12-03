@@ -81,10 +81,11 @@ def _json(p: TravelPlace, d: float | None = None) -> dict:
     return {"id": p.id, "name": p.name, "kind": p.kind, "hours": p.hours, "phone": p.phone, "site": p.site, "lat": p.lat, "lng": p.lng, **({} if d is None else {"km": round(d, 2)})}
 
 def near(db: Session, lat: float, lng: float, kinds: tuple, reach: float, skip: str | None = None, n: int = SHOWN) -> list[dict]:
-    """The nearest ones. Reads only the squares around the place, at most 2,000 rows."""
+    """The nearest ones. Looks only in the squares around the place."""
     y, x = _cell(lat, lng); r = math.ceil(reach / 2)
     cells = [f"{a}:{b}" for a in range(y - r, y + r + 1) for b in range(x - r, x + r + 1)]
-    rows = db.scalars(select(TravelPlace).where(TravelPlace.cell.in_(cells), TravelPlace.kind.in_(kinds)).limit(2000))
+    dy, dx = TravelPlace.lat - lat, (TravelPlace.lng - lng) * math.cos(math.radians(lat))
+    rows = db.scalars(select(TravelPlace).where(TravelPlace.cell.in_(cells), TravelPlace.kind.in_(kinds)).order_by(dy * dy + dx * dx).limit(n + 5))
     out = sorted(((km(lat, lng, p.lat, p.lng), p.name, p) for p in rows if p.id != skip), key=lambda t: t[:2])
     return [_json(p, d) for d, _, p in out if d <= reach][:n]
 
@@ -163,8 +164,10 @@ def _save_json(s: TravelSave) -> dict: return {"id": s.id, "place": s.place, "ar
 
 @router.get("/travel/list")
 def saves(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "travelList", side)
-    return {"items": [_save_json(s) for s in db.scalars(select(TravelSave).where(TravelSave.user_id == u.id).order_by(TravelSave.visited, TravelSave.at.desc()).limit(SAVES))], "max": SAVES}
+    """Who has something on the list can always see and remove it, also with the switch off."""
+    items = [_save_json(s) for s in db.scalars(select(TravelSave).where(TravelSave.user_id == u.id).order_by(TravelSave.visited, TravelSave.at.desc()).limit(SAVES))]
+    if not items: _need(db, u, "travelList", side)
+    return {"items": items, "max": SAVES, "open": may(db, u, "travelList", side)}
 
 class SaveIn(BaseModel):
     place: str = Field(min_length=2, max_length=120); area: str = Field("", max_length=60)
@@ -177,12 +180,12 @@ class EditIn(BaseModel):
 def add_save(b: SaveIn, side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from sqlalchemy.exc import IntegrityError
     from .serial import no_coords
-    _need(db, u, "travelList", side); name = no_coords(" ".join(b.place.split()))
+    _need(db, u, "travelList", side); name, area = no_coords(" ".join(b.place.split())), no_coords(" ".join(b.area.split()))
     if len(name) < 2: raise HTTPException(422, "Write a place")
-    same = lambda: db.scalar(select(TravelSave).where(TravelSave.user_id == u.id, TravelSave.place == name, TravelSave.area == b.area.strip()))
+    same = lambda: db.scalar(select(TravelSave).where(TravelSave.user_id == u.id, TravelSave.place == name, TravelSave.area == area))
     if s := same(): return _save_json(s)
     if (db.scalar(select(func.count()).select_from(TravelSave).where(TravelSave.user_id == u.id)) or 0) >= SAVES: raise HTTPException(409, f"Your list holds {SAVES} places. Remove one first.")
-    s = TravelSave(user_id=u.id, place=name, area=b.area.strip()); db.add(s)
+    s = TravelSave(user_id=u.id, place=name, area=area); db.add(s)
     try: db.commit()
     except IntegrityError: db.rollback(); s = same()   # two taps at once
     if not s: raise HTTPException(409, "Please try again")
@@ -218,13 +221,16 @@ def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
 
 class SwitchIn(BaseModel): key: str; side: Side | None = None; on: bool
 
-def _set(db: Session, layer: str, name: str, on: bool, a: M.User):
-    """Through the one place that saves settings: checks, history, undo and the audit log are its own."""
+def _set(db: Session, layer: str, name: str, on: bool | None, a: M.User):
+    """Through the one place that saves settings: its lock, checks, history, undo and audit log. on None = take the switch out, so it is as for everybody."""
     from .config_resolver import USER_NS
-    from .routes_config import put_layer
-    ns, key = (USER_NS, layer[5:]) if layer.startswith("user:") else ("config", layer)
-    row = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True); v = dict(row.value) if row and isinstance(row.value, dict) else {}
-    put_layer(layer, {**v, "features": {**(v.get("features") or {}), name: on}}, a, db)
+    from .routes_config import save_layer
+    from .settings_guard import hold_settings
+    hold_settings(db); ns, key = (USER_NS, layer[5:]) if layer.startswith("user:") else ("config", layer)
+    row = db.get(M.KV, (ns, key), populate_existing=True); v = dict(row.value) if row and isinstance(row.value, dict) else {}
+    f = {k: x for k, x in (v.get("features") or {}).items() if k != name}
+    if on is not None: f[name] = on
+    save_layer(db, a, layer, {**v, "features": f})
 
 @router.put("/admin/travel/switch")
 def switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -237,11 +243,7 @@ class CloseIn(BaseModel): userId: str = Field(min_length=2, max_length=40, patte
 @router.put("/admin/travel/account")
 def account(b: CloseIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """One account: closed, or as everybody else again. It can't open what is off for all."""
-    from .config_resolver import USER_NS
-    if b.closed: _set(db, "user:" + b.userId, "travel", False, a)
-    elif row := db.get(M.KV, (USER_NS, b.userId), with_for_update=True):
-        row.value = {**(row.value or {}), "features": {k: v for k, v in ((row.value or {}).get("features") or {}).items() if k != "travel"}}
-        audit(db, a.handle, "travel.account", f"{b.userId} open again"); db.commit()
+    _set(db, "user:" + b.userId, "travel", False if b.closed else None, a)
     return {"userId": b.userId, "closed": b.closed}
 
 class PlaceIn(BaseModel):
@@ -250,7 +252,7 @@ class PlaceIn(BaseModel):
     hours: str = Field("", max_length=120); phone: str = Field("", max_length=40); site: str = Field("", max_length=200, pattern=r"^(https?://.*)?$")
     about: str = Field("", max_length=500); about_url: str = Field("", max_length=200, pattern=r"^(https://.*)?$")
 
-class FileIn(BaseModel): area: str = Field(min_length=2, max_length=60); places: list[PlaceIn] = Field(min_length=1, max_length=20_000)
+class FileIn(BaseModel): area: str = Field(min_length=2, max_length=60); places: list[PlaceIn] = Field(min_length=1, max_length=5_000)   # about what fits in one request (1 MB)
 
 def _load(db: Session, f: FileIn) -> int:
     if bad := {p.kind for p in f.places} - ALL_KINDS - {"area"}: raise HTTPException(422, f"Unknown kind: {', '.join(sorted(bad))[:100]}")
