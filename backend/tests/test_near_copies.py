@@ -35,11 +35,13 @@ def test_held_for_staff_and_forgotten(client, admin, riya, tmp_path, monkeypatch
     monkeypatch.setattr(N._pool, "submit", lambda fn, *a: fn(*a)); N.forget_cache()
     up = lambda p: client.post("/media", files={"file": (p.name, p.read_bytes())}, headers=riya).json()   # noqa: E731
     def held(i):
-        with SessionLocal() as db: m = db.get(M.MediaFile, i); return m.scan_status == "pending" and (m.scan_note or "").startswith(N.NOTE)
+        with SessionLocal() as db: m = db.get(M.MediaFile, i); return m.scan_status == "pending" and N.held(db, i)
     bad = up(pic(tmp_path / "a.png")); r = client.post(f"/admin/media/{bad['id']}/scan", headers=admin, json={"verdict": "blocked", "addToBlocklist": True, "label": "rules"}); assert r.status_code == 200, r.text
     small = pic(tmp_path / "b.png", vf="scale=300:225"); assert not held(up(small)["id"])       # switched off
     set_features(client, admin, nearCopies=True); N.forget_cache(); again = up(small)["id"]; assert held(again) and not held(up(pic(tmp_path / "c.png", OTHER))["id"])
-    assert any(x["id"] == again for x in client.get("/admin/scan-queue", headers=admin).json())
+    assert next(x for x in client.get("/admin/scan-queue", headers=admin).json() if x["id"] == again)["looksLike"] == "rules"
+    assert "rules" not in str([x for x in client.get("/me/standing", headers=riya).json()["heldMedia"] if x["id"] == again])      # the uploader isn't told what it looks like
+    with SessionLocal() as db: assert not db.query(M.SpamFlag).filter_by(kind="near_copy").count()      # a wrong match costs nobody anything
     assert client.post(f"/admin/media/{again}/scan", headers=admin, json={"verdict": "clean"}).json()["status"] == "clean"      # staff decide
     with SessionLocal() as db: sha = db.query(M.KV).filter_by(ns=N.NS).one().key
     client.delete(f"/admin/hash-blocklist/{sha}", headers=admin); assert not held(up(small)["id"])

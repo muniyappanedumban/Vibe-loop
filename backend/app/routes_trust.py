@@ -606,9 +606,9 @@ def scan_media(db: Session, mid: str) -> str | None:
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
     v = data.get("verdict"); labels = ",".join(map(str, data.get("labels") or []))[:150]
-    from .near_copies import NOTE, remember
-    db.refresh(mf)
-    if v == "clean" and not (mf.scan_note or "").startswith(NOTE): mf.scan_status, mf.scan_note = "clean", "scanner: clean"
+    from .near_copies import held, remember
+    db.refresh(mf, with_for_update=True)
+    if v == "clean" and not held(db, mid): mf.scan_status, mf.scan_note = "clean", "scanner: clean"
     elif v == "block":
         mf.scan_status, mf.scan_note = "blocked", f"scanner: {labels or 'blocked'}"
         u = db.get(M.User, mf.owner_id)
@@ -640,19 +640,21 @@ def can_view_held(db: Session, m: M.MediaFile, authorization: str) -> bool:
 def scan_queue(status: str = "pending", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.MediaFile, M.User.handle).join(M.User, M.User.id == M.MediaFile.owner_id).order_by(M.MediaFile.at.desc()).limit(200)
     q = q.where(M.MediaFile.scan_status == status) if status != "all" else q.where(M.MediaFile.scan_status != "clean")
-    return [{"id": m.id, "owner": h, "kind": m.kind, "mime": m.mime, "size": m.size, "status": m.scan_status, "note": m.scan_note, "sha256": m.sha256, "at": m.at,
-             "url": "/media/" + media_name(m)} for m, h in db.execute(q).all()]
+    from .near_copies import HELD
+    rows = db.execute(q).all(); like = {k: v.get("label") or "a removed file" for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == HELD, M.KV.key.in_([m.id for m, _ in rows])))}
+    return [{"looksLike": like.get(m.id), "id": m.id, "owner": h, "kind": m.kind, "mime": m.mime, "size": m.size, "status": m.scan_status, "note": m.scan_note, "sha256": m.sha256, "at": m.at,
+             "url": "/media/" + media_name(m)} for m, h in rows]
 
 class ScanIn(BaseModel): verdict: str = Field(pattern=r"^(clean|blocked)$"); addToBlocklist: bool = False; label: str = Field(default="", max_length=120)
 @router.post("/admin/media/{mid}/scan")
 def admin_scan(mid: str, b: ScanIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     m = db.get(M.MediaFile, mid)
     if not m: raise HTTPException(404, "No such file")
-    m.scan_status = b.verdict; m.scan_note = f"{'cleared' if b.verdict == 'clean' else 'blocked'} by {a.handle}" + (f": {b.label}" if b.label else "")
+    from . import near_copies as near
+    near.decided(db, m.id); m.scan_status = b.verdict; m.scan_note = f"{'cleared' if b.verdict == 'clean' else 'blocked'} by {a.handle}" + (f": {b.label}" if b.label else "")
     if b.verdict == "blocked":
         for p in db.scalars(select(M.Post).where(M.Post.media_url.like(f"/media/{m.id}.%"))): p.hidden = True
-        from .near_copies import remember as from_near
-        if b.addToBlocklist and m.sha256 and not db.get(M.BlockedHash, m.sha256): db.add(M.BlockedHash(sha256=m.sha256, label=b.label or "moderator block", added_by=a.handle)); from_near(db, m, b.label or "moderator block")
+        if b.addToBlocklist and m.sha256 and not db.get(M.BlockedHash, m.sha256): db.add(M.BlockedHash(sha256=m.sha256, label=b.label or "moderator block", added_by=a.handle)); near.remember(db, m, b.label or "moderator block")
         notify(m.owner_id, "A file you uploaded was removed", "It broke the House Rules. You can appeal from Account standing.")
     audit(db, a.handle, f"media.{b.verdict}", m.id); db.commit()
     return {"id": m.id, "status": m.scan_status}

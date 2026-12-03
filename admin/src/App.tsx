@@ -803,7 +803,7 @@ function CaseFile({ url, label }: { url: string; label: string }) {
     : src.kind.startsWith('video/') ? <video src={src.u} controls style={{ maxWidth: 220 }} /> : <a className="tag" href={src.u} download={label}>Download {label}</a>;
   return <button className="btn sm ghost" disabled={state === 'loading'} onClick={open}>{state === 'loading' ? 'Loading…' : state === 'gone' ? 'Not available' : `Show ${label} (blurred)`}</button>;
 }
-type ScanRow = { id: string; owner: string; kind: string; mime: string; size: number; status: string; note: string | null; sha256: string | null; at: number; url: string };
+type ScanRow = { looksLike?: string | null; id: string; owner: string; kind: string; mime: string; size: number; status: string; note: string | null; sha256: string | null; at: number; url: string };
 function ScanQueue() {
   const [status, setStatus] = useState('pending'); const r = useApi<ScanRow[]>('/admin/scan-queue?status=' + status);
   const hl = useApi<{ sha256: string; label: string; addedBy: string; at: number }[]>('/admin/hash-blocklist'); const { run, busy } = useAct();
@@ -816,7 +816,7 @@ function ScanQueue() {
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
-            <div className="grow"><b>{m.owner}</b> <small className="muted">{m.kind} · {(m.size / 1024).toFixed(0)} KB · {ago(m.at)}</small><small>{m.note}</small><small className="mono muted">{m.sha256?.slice(0, 24)}…</small><St v={m.status} /></div>
+            <div className="grow"><b>{m.owner}</b> <small className="muted">{m.kind} · {(m.size / 1024).toFixed(0)} KB · {ago(m.at)}</small><small>{m.note}</small>{m.looksLike ? <small>Looks like a removed file: {m.looksLike}</small> : null}<small className="mono muted">{m.sha256?.slice(0, 24)}…</small><St v={m.status} /></div>
             <div className="row">{m.status !== 'clean' && <button className="btn sm ghost" disabled={busy} onClick={() => verdict(m, 'clean')}>Clear</button>}{m.status !== 'blocked' && <><button className="btn sm danger" disabled={busy} onClick={() => verdict(m, 'blocked')}>Block</button><button className="btn sm danger" disabled={busy} onClick={() => verdict(m, 'blocked', true)}>Block + blocklist</button></>}</div>
           </div>)}
           {!r.data.length && <p className="empty">Nothing {status}.</p>}
