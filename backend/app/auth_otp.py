@@ -227,7 +227,8 @@ class PhoneStartIn(BaseModel): phone: str = Field(min_length=6, max_length=24)
 
 @router.post("/me/phone/start")
 def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db), _su=Depends(require_step_up("phone_change", always=True))):
-    """A number signs in by SMS. So a session alone (a phone left open) can't put one on the account: the person confirms it's them, whatever security.stepUp says."""
+    """A number signs in by SMS. So a session alone can't put one on the account: it takes a recent sign-in or a confirmation, whatever security.stepUp says.
+    Whoever holds the unlocked phone may still get a code on it: that's why the person is told of every new number (confirm)."""
     p = normalize_phone(b.phone)
     if not p: raise HTTPException(400, "Enter a valid mobile number")
     if p == u.phone and u.phone_verified: raise HTTPException(400, "That's already your verified number")
@@ -254,7 +255,9 @@ def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_u
         from .routes_sealed import forget_device
         for x in end(db, u.id, keep=sid, by=sid): forget_device(db, u.id, x)
         if not sid: u.token_version = (u.token_version or 0) + 1      # a token from before sessions can't be told from the others
-        db.add(M.Notice(user_id=u.id, kind="system", title="Your phone number changed", body="You can now sign in with the new number. Every other device was signed out. Payouts pause for 72 hours as a safety check. If this wasn't you, open Speak Up → Account recovery now."))
+    if old != r.target:
+        pause = "Every other device was signed out. Payouts pause for 72 hours as a safety check. " if old else ""
+        db.add(M.Notice(user_id=u.id, kind="system", title="Your phone number changed" if old else "A phone number was added", body=f"You can now sign in with {mask_phone(r.target)}. {pause}If this wasn't you, open Speak Up → Account recovery now."))
     audit(db, u.handle, "account.phone_changed" if old else "account.phone_added", mask_phone(r.target)); db.commit()
     return {"phone": mask_phone(u.phone), "phoneVerified": True}
 
