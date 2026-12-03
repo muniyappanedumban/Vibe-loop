@@ -15,7 +15,7 @@ from typing import Literal
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, func, select
+from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, case, func, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -207,7 +207,10 @@ def emergency_stop(lid: str, b: StopIn, a: M.User = Depends(MOD), db: Session = 
 
 @router.get("/admin/live")
 def admin_live(status: Literal["live", "ended", "stopped"] = "live", a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == status, M.LiveEvent.room.is_not(None)).order_by(M.LiveEvent.at.desc()).limit(200)).all()
+    reported = select(M.Ticket.id).where(M.Ticket.target_type == "user", M.Ticket.target_id == M.LiveEvent.author_id, M.Ticket.status.not_in(("closed", "actioned"))).exists()
+    flagged = select(M.SpamFlag.id).where(M.SpamFlag.user_id == M.LiveEvent.author_id, M.SpamFlag.status == "open").exists()
+    first = [case((or_(reported, flagged), 0), else_=1)] if status == "live" else []  # with more than 200 running, a reported host is never cut off
+    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == status, M.LiveEvent.room.is_not(None)).order_by(*first, M.LiveEvent.at.desc()).limit(200)).all()
     ids = [v.author_id for v in rows]; hosts = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
     if status != "live": return [_live_json(v, hosts.get(v.author_id)) for v in rows]
     why = _look_first(db, hosts)

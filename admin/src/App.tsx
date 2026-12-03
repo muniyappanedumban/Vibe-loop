@@ -11,7 +11,6 @@ import { Retention } from './pages/Retention';
 import { WorkPricing } from './pages/WorkPricing';
 import { AdsPricing } from './pages/AdsPricing';
 import { GamesDesk } from './pages/GamesDesk';
-import { LiveDesk } from './pages/LiveDesk';
 import { SmartFilters } from './pages/SmartFilters';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { GameRewards } from './pages/GameRewards';
@@ -120,7 +119,6 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['abuse', 'Spam Shield'],
   ['appeals', 'Appeals'],
   ['scan', 'Scan Queue'],
-  ['livedesk', 'Live streams'],
   ['incidents', 'Incidents'],
   ['extras', 'Extras'],
   ['revenue', 'Revenue Pulse'],
@@ -275,7 +273,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   abuse: 'security.read',
   appeals: 'moderation.read',
   scan: 'moderation.read',
-  livedesk: 'moderation.read',
   incidents: 'moderation.read',
   extras: 'moderation.read',
   revenue: 'finance.read',
@@ -2952,7 +2949,6 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   workpricing: WorkPricing,
   adspricing: AdsPricing,
   gamesdesk: GamesDesk,
-  livedesk: LiveDesk,
   smartfilters: SmartFilters,
   switchdesk: SwitchDesk,
   gamerewards: GameRewards,
