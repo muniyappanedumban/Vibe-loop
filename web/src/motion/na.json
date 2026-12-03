@@ -342,5 +342,57 @@
  "ads.r72_ads_manager_web_window_report_copied_chip": {
   "screen": "WindowReport",
   "reason": "no Copy action on this screen"
+ },
+ "ads.r132_ads_manager_web_trustcheck_hint_bubble": {
+  "screen": "Trustcheck",
+  "reason": "no field with a hint on this screen"
+ },
+ "ads.r132_ads_manager_web_trustcheck_copied_chip": {
+  "screen": "Trustcheck",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r132_ads_manager_web_advertiser_type_hint_bubble": {
+  "screen": "AdvertiserType",
+  "reason": "no field with a hint on this screen"
+ },
+ "ads.r132_ads_manager_web_advertiser_type_primary_ready": {
+  "screen": "AdvertiserType",
+  "reason": "no main action button on this screen"
+ },
+ "ads.r132_ads_manager_web_advertiser_type_copied_chip": {
+  "screen": "AdvertiserType",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r132_ads_manager_web_studio_creatives_hint_bubble": {
+  "screen": "StudioCreatives",
+  "reason": "no field with a hint on this screen"
+ },
+ "ads.r132_ads_manager_web_studio_creatives_primary_ready": {
+  "screen": "StudioCreatives",
+  "reason": "no main action button on this screen"
+ },
+ "ads.r132_ads_manager_web_studio_creatives_copied_chip": {
+  "screen": "StudioCreatives",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r132_ads_manager_web_studio_creatives_focus_ring": {
+  "screen": "StudioCreatives",
+  "reason": "nothing on this screen takes keyboard focus"
+ },
+ "ads.r132_ads_manager_web_outcome_billing_copied_chip": {
+  "screen": "OutcomeBilling",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r132_ads_manager_web_grievance_hint_bubble": {
+  "screen": "Grievance",
+  "reason": "no field with a hint on this screen"
+ },
+ "ads.r132_ads_manager_web_grievance_primary_ready": {
+  "screen": "Grievance",
+  "reason": "no main action button on this screen"
+ },
+ "ads.r132_ads_manager_web_grievance_copied_chip": {
+  "screen": "Grievance",
+  "reason": "nothing to copy on this screen"
  }
 }

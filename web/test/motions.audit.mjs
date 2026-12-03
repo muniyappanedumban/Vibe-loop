@@ -12,9 +12,9 @@ const acc = { id: 'a', businessName: 'Demo', status: 'verified', wallet: 250000,
 let slowLeads = false, onboard = false, stepup = false, radiusPick = false;   // R113 radiusPick: a second /campaigns/new visit that picks a radius centre (a radius hides the polygon picker)   // stepup: the billing read asks to confirm it's you (StepUpSheet)
 async function stub(p, motion) {
   await p.route(/:8787\//, r => { const u = new URL(r.request().url()), path = u.pathname; const j = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
-    if (path === '/app-config') return j({ motion: { places: motion ? ALL : {}, areas: {} }, features: { 'adworks.learn': true, 'adworks.ai': true } });
-    if (path === '/me') return j({ handle: '@d', name: 'D' });
-    if (path === '/business/account') return onboard ? j({ detail: 'No business account' }, 404) : j(acc);
+    if (path === '/app-config') return j({ motion: { places: motion ? ALL : {}, areas: {} }, features: { 'adworks.learn': true, 'adworks.ai': true, 'adworks.trustcheck': true, 'adworks.advertiserType': true, 'adworks.studioCreatives': true, 'adworks.trustedSeal': true, adsOutcomeBilling: true, short_id: true } });   // R132/R135/R138 screens on too
+    if (path === '/me') return j({ handle: '@d', name: 'D', shortId: 'K7M2Q' });
+    if (path === '/business/account') return onboard ? j({ detail: 'No business account' }, 404) : j({ ...acc, trustedBusiness: true, trustcheckSlab: 'local', advertiserKind: 'political' });
     if (path === '/business/campaigns') return j([camp(0), camp(1, 'paused'), camp(2, 'draft')]);
     if (/^\/business\/campaigns\/c\d\/report$/.test(path)) { const w = u.searchParams.get('window'); const c = camp(+path.split('/')[3].slice(1), path.includes('c2') ? 'draft' : 'active'); return j(w ? { ...c, window: w, reach: 12000, impressions: 22800, clicks: 412, videoViews: 10, frequency: 1.9, cpm: 13300, cpc: 780 } : c); }
     if (path === '/me/refund-requests') return j([{ id: 'rq1', ticket: 'T-1001', orderId: 'o1', orderAmount: 50000, orderKind: 'ad_topup', reason: 'duplicate_charge', status: 'approved', refund: { id: 'rf1', amount: 50000, status: 'processing', providerRef: null }, message: 'Approved: ₹500 will be returned to your original payment method.', at: now }]);   // R113: refund request steps (refund_requests.rj shape)
@@ -36,6 +36,14 @@ async function stub(p, motion) {
     if (path === '/business/account' && onboard) return j({ detail: 'No business account' }, 404);
     if (path === '/business/leads' && slowLeads) return new Promise(res => setTimeout(res, 1500)).then(() => j({ leads: [], retentionDays: 90 }));   // R113: the export's page read, held so its progress shows
     if (path === '/business/leads') return j({ leads: [{ id: 'l1', campaignId: 'c0', creativeId: 'cr1', fields: { name: 'Asha', phone: '+919876543210' }, at: now, stage: 'contacted' }], retentionDays: 90 });   // R113: stage (vibeloop5 23d605a16)
+    // R132/R135: Trustcheck, Studio creatives, outcome billing, grievance (vibeloop8 / vibeloop2 shapes)
+    if (path === '/trust/seals/catalogue') return j({ seals: [], lengths: [1], prices: {}, notice: 'v1', noticeText: 'Notice' });
+    if (path === '/me/trust/docs') return j([{ id: 'd1', kind: 'pan', status: 'accepted' }]);
+    if (path === '/trust/needs') return j({ purpose: 'ads_manager', items: [] });
+    if (path === '/business/studio-creatives') return j({ items: [{ id: 's1', title: 'Buns', madeWith: 'AutoCut', status: 'ready', ai: true }] });
+    if (/\/bid$/.test(path)) return j({ bidType: 'cpl', maxBid: 1000 });
+    if (/\/billing-events$/.test(path)) return j({ items: ['1', '2'].map(id => ({ id, kind: 'lead', ref: 'l' + id, amount: 1000, status: 'billed', at: Date.now() - 864e5, dedupKey: 'lead:x' })), next: null });
+    if (path === '/speakup/grievance-officer') return j({ configured: false, ackHours: 24, resolveDays: 15, contacts: [] });
     if (path === '/geo/states') return j([{ code: 'TN', name: 'Tamil Nadu' }]);
     if (path === '/org') return j({ orgId: 'o', name: 'Demo', businessStatus: 'verified', myRole: 'owner', seats: 5, seatsUsed: 1, members: [{ userId: 'u', handle: '@d', name: 'D', role: 'owner', department: null }], invites: [], verification: {} });
     if (path === '/me/sessions') return j({ items: [{ id: 's1', device: 'Chrome on Mac', ip: '10.0.0.1', createdAt: now, lastSeen: now, current: true }, { id: 's2', device: 'Glow app on Android', ip: '10.0.0.2', createdAt: now - 864e5, lastSeen: now - 36e5, current: false }] });   // R113: Settings' signed-in devices list
@@ -44,8 +52,8 @@ async function stub(p, motion) {
     return j([]); });
 }
 const ROUTES = ['/', '/campaigns', '/campaigns/new', '/campaigns/c0', '/campaigns/c0/edit', '/campaigns/c2/edit', '/campaigns/c2', '/campaigns/c0/duplicate', '/campaigns/c0/preview', '/library', '/leads', '/billing', '/billing/result?order=o1',
-  '/invoices', '/invoices/i1', '/profile', '/settings', '/support', '/support/t1', '/learn', '/learn/a1', '/create', '/audiences', '/forms', '/analytics', '/installs', '/compose', '/team'];
-const strip = s => s.replace(/:(hover|focus-within|focus-visible|focus|active|checked)\b/g, '').replace(/:not\(:disabled\)/g, '').replace(/^html\.mo-scrolled:has\([^)]*\]\)\s*/, '').replace(/\.copied\b/, '.copy').replace(/:is\(\.field, label, form\)/, ':is(.field, label, form)').trim();   // shadow → the header; Copied → the copy button it comes from
+  '/invoices', '/invoices/i1', '/profile', '/settings', '/support', '/support/t1', '/learn', '/learn/a1', '/create', '/audiences', '/forms', '/analytics', '/installs', '/compose', '/team', '/trustcheck'];
+const strip = s => s.replaceAll(':focus-visible', ':is(a[href], button, input, select, textarea)').replace(/:(hover|focus-within|focus-visible|focus|active|checked)\b/g, '').replace(/:not\(:disabled\)/g, '').replace(/^html\.mo-scrolled:has\([^)]*\]\)\s*/, '').replace(/\.copied\b/g, '.copy').replace(/:is\(\.field, label, form\)/, ':is(.field, label, form)').trim();   // shadow → the header; Copied → the copy button it comes from
 const seen = {}, found = {}; let animOn = 0, animReduce = 0, animOff = 0;
 const b = await chromium.launch();
 for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', true, 'reduce'], ['off', false, 'no-preference']]) {
@@ -70,9 +78,11 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
     if (route === '/campaigns/c2') { await p.getByRole('button', { name: /add creative|new creative/i }).first().click().catch(() => {}); await p.getByLabel('Headline').fill('Fresh filter coffee').catch(() => {}); await p.waitForTimeout(80); }   // R113: a headline shows the live preview
     if (route === '/campaigns') { await p.getByRole('tab', { name: 'paused' }).click().catch(() => {}); await p.getByLabel('Select all campaigns').check().catch(() => {}); await p.waitForTimeout(80); }   // R113: a selection shows the bulk bar   // R113: a status filter shows its chip
     if (route === '/campaigns/c2/edit') { await p.getByLabel('Campaign name').fill('Campaign 2 renamed').catch(() => {}); await p.waitForTimeout(80); }   // R113: an edit shows the unsaved-changes dot
+    if (route === '/trustcheck') await p.locator('[data-mscreen="Trustcheck"] input[type=checkbox]').check({ timeout: 1500 }).catch(() => {});                                     // consent ticked
+    if (route === '/campaigns/c0') { await p.locator('[data-mscreen="OutcomeBilling"]').getByRole('button', { name: /dispute/i }).first().click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(80); }   // dispute form open
     const n = await p.evaluate(() => document.getAnimations().length); slowLeads = false;
     if (label === 'on') { animOn += n; const r = await p.evaluate(([sel, strip]) => { const f = new Function('s', 'return (' + strip + ')(s)'); const out = {};
-        for (const [k, s, q] of sel) { if (!document.querySelector(`[data-mscreen="${s}"]`)) continue; out[k] = out[k] || { seen: true, found: false }; try { if (q && q.split(', ').some(x => document.querySelector(f(x)))) out[k].found = true; } catch { } } return out; }, [sel, strip.toString()]);
+        for (const [k, s, q] of sel) { if (!document.querySelector(`[data-mscreen="${s}"]`)) continue; out[k] = out[k] || { seen: true, found: false }; try { if (q && document.querySelector(f(q))) out[k].found = true; } catch { } } return out; }, [sel, strip.toString()]);
       for (const [k, v] of Object.entries(r)) { seen[k] = true; if (v.found) found[k] = true; } }
     else if (label === 'reduce') animReduce += n; else animOff += n;
   } catch (e) { console.log('VISIT FAIL', label, route, String(e).slice(0, 140)); } };
@@ -85,7 +95,7 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
   await ctx.close();
 }
 { const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage(); await stub(p, true);       // signed out: SignIn, HushLanding
-  for (const r of ['/', '/hush']) { await p.goto(base + '/#' + r, { waitUntil: 'networkidle' }); const r2 = await p.evaluate(sel => { const o = {}; for (const [k, s, q] of sel) if (document.querySelector(`[data-mscreen="${s}"]`)) o[k] = !!(q && q.split(', ').some(x => { try { return document.querySelector(x.replace(/:(hover|focus-within|focus-visible|focus|active)\b/g, '').replace(/:not\(:disabled\)/g, '').replace(/^html\.mo-scrolled:has\([^)]*\]\)\s*/, '').replace(/\.copied\b/, '.copy')); } catch { return false; } })); return o; }, sel);
+  for (const r of ['/', '/hush']) { await p.goto(base + '/#' + r, { waitUntil: 'networkidle' }); const r2 = await p.evaluate(([sel, strip]) => { const f = new Function('s', 'return (' + strip + ')(s)'); const o = {}; for (const [k, s, q] of sel) if (document.querySelector(`[data-mscreen="${s}"]`)) { try { o[k] = !!(q && document.querySelector(f(q))); } catch { o[k] = false; } } return o; }, [sel, strip.toString()]);
     for (const [k, v] of Object.entries(r2)) { seen[k] = true; if (v) found[k] = true; } }
   await ctx.close(); }
 await b.close();
