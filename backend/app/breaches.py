@@ -31,8 +31,9 @@ def told(m: dict) -> int:
     return m.get("sentTo", len(m.get("userIds") or []) if m.get("usersNotifiedAt") else 0)
 
 def bj(db: Session, i: M.Incident) -> dict:
+    """Without who is affected: up to 100,000 ids, and no page shows them. "usersListed" says how many."""
     m = meta(db, i.id); now = M.now_ms(); disc = m.get("discoveredAt") or i.at
-    return {"id": i.id, "title": i.title, "detail": i.detail, "status": i.status, "severity": i.severity, **m, "discoveredAt": disc,
+    return {"id": i.id, "title": i.title, "detail": i.detail, "status": i.status, "severity": i.severity, **m, "userIds": None, "discoveredAt": disc,
             "boardDueAt": disc + 72 * H, "boardOverdue": not m.get("boardNotifiedAt") and now > disc + 72 * H,
             "usersPending": len(m.get("userIds") or []) > told(m), "usersListed": len(m.get("userIds") or []), "timeline": i.timeline or [], "at": i.at}
 
@@ -62,7 +63,7 @@ def open_breach(b: BreachIn, a: M.User = Depends(PRIV), db: Session = Depends(ge
 @router.get("/admin/privacy/breaches")
 def list_breaches(a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
     rows = db.scalars(select(M.Incident).where(M.Incident.kind == "data_breach").order_by(M.Incident.at.desc()).limit(200))
-    return [{**bj(db, i), "userIds": None} for i in rows]
+    return [bj(db, i) for i in rows]
 
 class BreachPatch(BaseModel):
     containedAt: int | None = Field(default=None, ge=0); boardNotifiedAt: int | None = Field(default=None, ge=0)

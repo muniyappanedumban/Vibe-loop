@@ -25,7 +25,7 @@ def test_dsar_due_and_scheduled_run(client, admin, monkeypatch):
 def test_breach_register(client, admin, riya):
     b = client.post("/admin/privacy/breaches", json={"title": "Leaked export bucket", "dataTypes": ["email", "phone"], "userIds": ["usr_riya"],
                                                       "discoveredAt": M.now_ms() - 80 * 3_600_000}, headers=admin).json()
-    assert b["boardOverdue"] and b["usersPending"] and b["usersAffected"] == 1
+    assert b["boardOverdue"] and b["usersPending"] and b["usersAffected"] == 1 == b["usersListed"] and b["userIds"] is None      # who is affected isn't repeated
     from app import alert_sink as AS
     db = SessionLocal(); assert any(a["key"] == "breach_board_notice" and a["firing"] for a in AS.current_alerts(db)); db.close()
     assert client.patch(f"/admin/privacy/breaches/{b['id']}", json={"status": "resolved"}, headers=admin).status_code == 400
