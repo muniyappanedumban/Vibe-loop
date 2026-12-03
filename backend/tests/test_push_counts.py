@@ -48,3 +48,21 @@ def test_a_locked_chat_a_stranger_and_a_missing_chat_get_no_count(client, admin,
             monkeypatch.setattr(PCx, "no_preview", lambda *a: True); assert P.waiting_words(db, me, d) is None
             db.rollback()
     finally: _cfg(client, admin, False)
+
+
+def test_the_count_stops_at_100_and_a_failed_count_still_sends(client, admin, riya, expo, monkeypatch):
+    from app import models as M, push as P
+    from app.db import SessionLocal
+    from app.routes_chat import unread_count
+    _cfg(client, admin, True)
+    try:
+        a1 = u(client, "u1"); client.post("/push/token", headers=a1, json={"token": "ExponentPushToken[pc2]", "platform": "ios"})
+        with SessionLocal() as db:
+            c = db.get(M.Conv, "cv_u1"); me = db.get(M.User, "u1"); now = M.now_ms()
+            db.add_all([M.ChatMsg(id=M.nid("m"), conv_id=c.id, sender="usr_riya", kind="text", text="x", at=now - 200 + i) for i in range(130)]); db.flush()
+            assert unread_count(db, c, me) >= 130 and P.waiting_words(db, me, {"params": {"id": c.id}}) == "99+ new messages"
+            db.rollback()
+        def boom(*a): raise RuntimeError("count failed")
+        monkeypatch.setattr(P, "waiting_words", boom)
+        n = len(expo); _say(client, riya, "hi"); assert _bodies(expo, n)[-1:] == ["New message"]
+    finally: _cfg(client, admin, False)

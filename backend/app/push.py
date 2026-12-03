@@ -293,8 +293,11 @@ def waiting_words(db, u: M.User, data: dict) -> str | None:
     if c is None or u.id not in (c.members or []): return None
     from . import private_chats as PCx
     if PCx.no_preview(db, u, c): return None
-    from .routes_chat import unread_count
-    n = unread_count(db, c, u)
+    from .routes_chat import live_filter, my_state
+    # the rows of routes_chat.unread_count, but never more than 100 of them: this runs for each push, and above 99 the words are the same
+    rows = (select(M.ChatMsg.id).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at > my_state(c, u.id).get("lastRead", 0),
+                                       M.ChatMsg.deleted == False, live_filter(M.now_ms())).limit(100).subquery())  # noqa: E712
+    n = db.scalar(select(func.count()).select_from(rows)) or 0
     return None if n < 2 else "99+ new messages" if n > 99 else f"{n} new messages"
 
 
@@ -382,7 +385,10 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         system = (force and kind != "digest") or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
         full = data      # what it is about (an alarm, whose arrival) is read from this one, here and at a retry; Expo gets only the minimised copy
         title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
-        if kind == "message" and body == "New message": body = waiting_words(db, u, data) or body
+        if kind == "message" and body == "New message":
+            try:
+                with db.begin_nested(): body = waiting_words(db, u, data) or body
+            except Exception as e: log.warning("waiting messages not counted (%s)", type(e).__name__)      # the push still goes out
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo" and not _retrying: db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
