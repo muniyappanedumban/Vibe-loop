@@ -1,10 +1,10 @@
 """Cricket (2 players on two phones): two overs, three wickets each. The same rules as mobile/src/lib/games16/cricket.ts (tests keep
 them equal): the balls come in a fixed order, and the tap's timing decides the shot. Move: {"tap": ms from the release, or null}
 The batter sends each ball of their innings, then the other side bats. The tap is timed on the phone, so a changed app could send a
-perfect one: ON_PHONE keeps the game out of competitions and prizes."""
+perfect one: never for a competition or a prize (competitions.GAMES)."""
 from . import Illegal, need_turn
 
-V, OVERS, WICKETS, ON_PHONE = 1, 2, 3, True
+V, OVERS, WICKETS = 1, 2, 3
 LINES = ("off", "middle", "off", "leg", "wide", "middle", "off", "leg", "middle", "off", "wide", "leg")
 LENGTHS = ("good", "full", "short", "good", "good", "full", "short", "good", "full", "good", "short", "full")
 

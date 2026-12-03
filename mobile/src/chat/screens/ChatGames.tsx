@@ -16,11 +16,12 @@ import { GAME_NAMES, MAX_OPEN, STALE, validMove, myTurn, waitingForPlayers, minP
 
 function ChatGamesListScreen({ navigation, route }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const cid: string = route?.params?.convId ?? ''; const { toast, show } = useCToast();
-  const [games, setGames] = useState<ChatGame[] | null>(null); const [busy, setBusy] = useState(false); const me = useSession(s => s.activeId); const conv = useChat(s => s.convs.find(c => c.id === cid)); const feats = useConfig(x => x.cfg.features) as Record<string, unknown>;
+  const [games, setGames] = useState<ChatGame[] | null>(null); const [busy, setBusy] = useState(false); const me = useSession(s => s.activeId); const conv = useChat(s => s.convs.find(c => c.id === cid)); const [mayPlay, setMayPlay] = useState<string[]>([]);   // on for the admin and for this person
+  useEffect(() => { if (on) call<any[]>('GET', '/games/registry').then(r => setMayPlay((Array.isArray(r) ? r : []).filter(x => x.open).map(x => x.id))).catch(() => {}); }, [on]);
   const load = () => call<ChatGame[]>('GET', `/conv/${cid}/games`).then(r => setGames(Array.isArray(r) ? r : (r as any)?.items ?? [])).catch(e => show(e?.message ?? 'Could not load', true));
   useEffect(() => { if (on && cid) { load(); const off = onEvent('game.updated', ev => { if (ev?.convId === cid) load(); }); return () => { off(); }; } }, [on, cid]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
-  const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => feats[`game_${k}`] === true);
+  const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(k));
   const nameOf = (id?: string) => conv?.members.find(m => m.id === id)?.name; const act = (go: Promise<ChatGame>, then?: (g: ChatGame) => void) => { setBusy(true); go.then(g => { then?.(g); return load(); }).catch(e => show(e?.message ?? 'Could not start', true)).finally(() => setBusy(false)); };
   const play = (g: ChatGame) => navigation.navigate(boardOf(g.game)!.route, { gameId: g.id, other: nameOf(g.players.find(p => p !== me)) });
   const start = (game: ChatGame['game']) => call<ChatGame>('POST', `/conv/${cid}/games`, { game }).then(g => navigation.navigate('ChatGameRoom', { id: g.id })).catch(e => show(e?.message ?? 'Could not start', true));
@@ -28,7 +29,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
     <CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} sub={$t("app.chat.screens.ChatGames.everyone_plays_on_their_own_phone_games_", "Everyone plays on their own phone. Games end after 24 hours.")} />
     {open.filter(g => boardOf(g.game)).map(g => { const step = boardStep(g, me), by = nameOf(g.players[0]); return <CCard key={g.id} style={{ marginBottom: 8 }}>
       <Text style={ct.h3}>{boardOf(g.game)!.name}</Text>
-      <Text style={ct.small}>{step === 'play' ? (g.turn === me ? 'Your turn' : `${nameOf(g.turn ?? undefined) ?? 'The other player'} plays now`) : step === 'wait' ? 'Waiting for somebody in this chat to join' : step === 'join' ? `${by ?? 'Somebody'} wants to play` : 'Two people are playing'}</Text>
+      <Text style={ct.small}>{step === 'play' ? (g.turn === me ? 'Your turn' : `${nameOf(g.turn ?? undefined) ?? 'The other player'} plays now`) : step === 'wait' ? 'Waiting for somebody in this chat to join' : step === 'join' ? `${by ?? 'Somebody'} wants to play` : 'Every seat is taken'}</Text>
       {step === 'play' ? <CBtn small title={$t("app.chat.screens.ChatGames.open_board", "Open the board")} onPress={() => play(g)} style={{ marginTop: 6 }} />
         : step === 'join' ? <CBtn small title={$t("app.chat.screens.ChatGames.join_board", "Join")} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/games/${g.id}/join`), play)} style={{ marginTop: 6 }} />
         : step === 'wait' ? <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.cancel_board", "Cancel")} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/games/${g.id}/leave`))} style={{ marginTop: 6 }} /> : null}</CCard>; })}

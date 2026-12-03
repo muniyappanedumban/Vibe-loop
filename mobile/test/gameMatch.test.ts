@@ -28,6 +28,7 @@ test('the line above the board', () => {
 test('what a person can do with a game in their chat', () => {
   assert.equal(boardOf('toString'), null); assert.equal(boardOf('line3'), null); assert.equal(boardOf('football')?.route, 'GameFootball');
   assert.deepEqual([['a'], ['b'], ['a', 'b'], ['b', 'c']].map(players => boardStep({ players, seats: 2 }, 'a')), ['wait', 'join', 'play', 'full']);
+  assert.deepEqual([['a'], ['a', 'b'], ['b', 'c'], ['b', 'c', 'd', 'e']].map(players => boardStep({ players, seats: 4, minPlayers: 2 }, 'a')), ['wait', 'play', 'join', 'full']);   // Ludo
 });
 test('every two-phone game offers Find a player on its own screen', () => {
   for (const [id, f] of Object.entries({ chess: 'games16/Chess', ludo: 'games16/Ludo', carrom: 'games16/Carrom', football: 'games16/Football', cricket: 'games16/Cricket', mokshapatam: 'MokshaPatam' })) { assert.ok(id in PHONE_SCREEN, id); assert.ok(readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8').includes(`<FindPlayer game="${id}"`), f); }

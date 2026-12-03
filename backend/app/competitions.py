@@ -121,7 +121,7 @@ class CompIn(BaseModel):
 @router.post("/admin/competitions")
 def create(b: CompIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from . import chat_games as G
-    if b.game not in GAMES or b.game not in G.REG or not G.judged(b.game) or getattr(G.RULES[b.game], "ON_PHONE", False): raise HTTPException(422, "Pick chess or carrom")
+    if b.game not in GAMES or b.game not in G.REG or not G.judged(b.game): raise HTTPException(422, "Pick chess or carrom")
     if b.kind == "solo" and (b.teamMin, b.teamMax) != (1, 1): raise HTTPException(422, "A solo competition has teams of one")
     if b.teamMin > b.teamMax: raise HTTPException(422, "teamMin is more than teamMax")
     c = Competition(game=b.game, title=" ".join(b.title.split()), kind=b.kind, team_min=b.teamMin, team_max=b.teamMax, entry_max=b.entryMax,

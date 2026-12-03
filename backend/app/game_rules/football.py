@@ -1,10 +1,10 @@
 """Football penalty shoot-out (2 players on two phones). The same rules as mobile/src/lib/games16/football.ts (tests keep them equal):
 the keeper is worked out from the shot, never random. Move: {"col": 0-2, "row": 0-2, "power": 0-1}
 Five kicks each, then sudden death; still level after MAX kicks each is a draw. The power is measured on the phone, so a changed app
-could send a perfect one: ON_PHONE keeps the game out of competitions and prizes."""
+could send a perfect one: never for a competition or a prize (competitions.GAMES)."""
 from . import Illegal, need_turn
 
-V, MAX, ON_PHONE = 1, 20, True
+V, MAX = 1, 20
 
 
 def start(players: list[str], rng=None) -> dict:

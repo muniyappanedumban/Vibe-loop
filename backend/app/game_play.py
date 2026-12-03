@@ -20,7 +20,7 @@ from .security import current_user
 
 router = APIRouter()
 QNS, WAIT_MS, TICK_BYTES, SNAP_BYTES = "gmatchq", 120_000, 512, 32_000
-FOUND, FOUND_MS = "gmatched", 24 * 3600_000   # person -> the last game they were paired into: one lookup finds it again
+FOUND, FOUND_MS = "gmatched", 24 * 3600_000   # person:game -> the last one they were paired into: one lookup finds it again
 G.BASE["features"].setdefault("gameMatch", False)   # pairing people who do not know each other has its own switch
 
 
@@ -114,7 +114,7 @@ def _match_on(db: Session, u: M.User):
 @router.get("/games/match/{game}")
 def matched(game: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     G._on(db, u); G._game_on(db, u, game); _match_on(db, u)
-    f = db.get(M.KV, (FOUND, u.id)); g = db.get(M.GameSession, f.value["gid"]) if f else None
+    f = db.get(M.KV, (FOUND, f"{u.id}:{game}")); g = db.get(M.GameSession, f.value["gid"]) if f else None
     if g and g.game == game and g.status == "open" and g.expires_at > M.now_ms() and u.id in (g.players or []): return {"status": "matched", "game": G.game_json(g, u)}
     w = db.get(M.KV, (QNS, u.id)); v = (w.value or {}) if w else {}
     return {"status": "waiting" if v.get("game") == game and M.now_ms() - int(v.get("at", 0)) <= WAIT_MS else "none"}
@@ -158,7 +158,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     g = M.GameSession(conv_id=f"{G.MATCH}{M.nid('mq')}"[:40], game=b.game, players=players, state=st, turn=players[0], created_by=players[0],
                       expires_at=now + 2 * 3600_000)
     db.add(g); db.flush()
-    for p in players: db.merge(M.KV(ns=FOUND, key=p, value={"gid": g.id, "at": now}))
+    for p in players: db.merge(M.KV(ns=FOUND, key=f"{p}:{b.game}", value={"gid": g.id, "at": now}))
     db.commit(); G._tell(db, g); return {"status": "matched", "game": G.game_json(g, u)}
 
 
