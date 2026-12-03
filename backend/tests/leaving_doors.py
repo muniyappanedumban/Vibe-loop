@@ -138,6 +138,9 @@ KEPT = {
         "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner", "POST /conv/{cid}/owner/answer",
         "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community", "PUT /conv/{cid}/wrapup",
     ],
+    "shown() asks gone_for about each post's author, also for kept lists (test_public_discover: leaving, erased, suspended)": [
+        "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch",
+    ],
     '_visible_user asks leaving before the page': [
         "GET /_site/@{handle}", "GET /_site/p/{pid}",
     ],

@@ -85,3 +85,16 @@ def test_many_private_people_in_a_row_do_not_empty_the_page(client, admin):
         u = db.get(M.User, "u6"); u.profile = {**(u.profile or {}), "social_private": True}; t = M.now_ms()
         db.add_all([M.Post(author_id="u6", kind="motion", media_kind="video", text="private", audience="public", at=t + i) for i in range(120)]); db.commit()
     r = client.get("/_site/watch"); assert "Public Flick" in r.text and "stale" not in r.headers["cache-control"]
+
+
+@pytest.mark.parametrize("gone", ["leaving", "erased", "suspended"])
+def test_somebody_leaving_or_removed_is_gone_at_once_though_the_list_is_kept(client, admin, gone):
+    pid = seed(); put(client, admin, **{"publicSite.discover": True, "publicSite.embed": True}); pages = ("/_site/watch", "/_site/trending", "/_site/c/Food")
+    for path in pages: assert "Public Flick" in client.get(path).text, path
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); s = dict(u.settings or {}); name, handle = u.name, u.handle
+        if gone == "suspended": u.suspended = True
+        else: u.settings = {**s, **({"deleteAt": M.now_ms() + 10**9} if gone == "leaving" else {"deletedAt": M.now_ms()})}
+        db.commit()
+    for path in pages: r = client.get(path); assert r.status_code == 200 and "Public Flick" not in r.text and name not in r.text and handle not in r.text, path
+    assert client.get(f"/_site/embed/p/{pid}").status_code == 404 and "Open Hood QA" not in client.get("/_site/communities").text
