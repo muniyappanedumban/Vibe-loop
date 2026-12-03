@@ -38,7 +38,7 @@ export function RiskFlags() {
   const decide = async (f: Flag) => { if (act === 'suspend' && !await sure(`Suspend ${f.subjectHandle ?? 'this account'}?`)) return;
     void go(async () => { await api(`/admin/risk/flags/${encodeURIComponent(f.id)}/resolve`, { method: 'POST', body: { action: act, note: note.trim() } }); setOpen(null); setNote(''); return 'Saved'; }); };
   return <Card title="Fraud flags" extra={<div className="row">
-    {sum.data ? <>{(['high', 'medium', 'low'] as const).map(s => sum.data!.open[s] ? <Pill key={s} tone={TONE[s]}>{sum.data!.open[s]} {s}</Pill> : null)}<span className="small muted">{sum.data.payoutHolds} payout holds</span></> : null}
+    {sum.data ? <>{(['high', 'medium', 'low'] as const).map(s => sum.data!.open[s] ? <Pill key={s} tone={TONE[s]}>{sum.data!.open[s]} {s}</Pill> : null)}<span className="small muted">{sum.data.payoutHolds} payout hold{sum.data.payoutHolds === 1 ? '' : 's'}</span></> : null}
     {can ? <button className="btn sm" disabled={busy} onClick={scan}>Check now</button> : null}
     <button className="btn sm ghost" aria-expanded={limits} onClick={() => setLimits(!limits)}>Limits</button></div>}>
     {limits ? <Limits can={can} /> : null}
@@ -46,7 +46,7 @@ export function RiskFlags() {
       <select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option value="">Every kind</option>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       {likely || list.data?.some(f => f.likely) ? <button className={'btn sm ' + (likely ? '' : 'ghost')} aria-pressed={likely} onClick={() => setLikely(!likely)}>Likeliest first</button> : null}</div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    <Gate rs={[list]}>{() => list.data!.length ? <table className="mt"><thead><tr><th>What</th><th>Account</th><th>When</th><th /></tr></thead><tbody>{list.data!.map(f => <tr key={f.id}>
+    <Gate rs={[list]}>{() => list.data!.length ? <table className="mt stack"><thead><tr><th>What</th><th>Account</th><th>When</th><th /></tr></thead><tbody>{list.data!.map(f => <tr key={f.id}>
       <td><Pill tone={TONE[f.severity] ?? 'gray'}>{f.severity}</Pill> <b>{KINDS[f.kind] ?? f.kind}</b><br /><small className="muted">{evidence(f.evidence)}</small>
         {f.likely ? <><br /><small>{Math.round(f.likely.score * 100)}% likely real{f.likely.why.length ? `: ${f.likely.why.join(', ')}` : ''}</small></> : null}
         {f.action === 'auto_hold' ? <><br /><small>Payouts were put on hold by the check</small></> : null}{f.reviewedBy ? <><br /><small>{f.reviewedBy}: {f.note}</small></> : null}</td>

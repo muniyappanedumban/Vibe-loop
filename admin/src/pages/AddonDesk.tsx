@@ -26,7 +26,7 @@ function List({ sec, can, del }: { sec: Section; can: boolean; del: boolean }) {
   return <>
     {msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null}
     {can && sec.set && !sec.set.keep ? form(null) : null}
-    {!q.data.length ? <p className="empty">Nothing here.</p> : <table><tbody>{q.data.map(r => { const id = String(r[sec.id]); const [head, ...more] = sec.say(r);
+    {!q.data.length ? <p className="empty">Nothing here.</p> : <table className="stack"><tbody>{q.data.map(r => { const id = String(r[sec.id]); const [head, ...more] = sec.say(r);
       return <tr key={id}><td><b>{head}</b>{more.filter(Boolean).map((t, i) => <div key={i} className="small muted">{t}</div>)}{edit === id ? form(r) : null}</td>
         <td className="r"><div className="row end">
           {can && sec.set?.keep ? <button className="btn sm ghost" aria-expanded={edit === id} onClick={() => setEdit(edit === id ? null : id)}>{sec.set.label}</button> : null}

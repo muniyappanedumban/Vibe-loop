@@ -15,6 +15,6 @@ export function ReconDaily({ ran }: { ran: () => void }) {
   return <Card title="Every day" extra={can ? <button className="btn sm" disabled={busy} onClick={() => go(async () => { await api('/admin/money/recon/run-now', { method: 'POST' }); ran(); }, 'Done. The result is in the list.')}>Run it now</button> : undefined}>
     <Gate rs={[r]}>{() => <div className="row" style={{ flexWrap: 'wrap' }}><Toggle label="Check the books every day" on={r.data!.enabled} disabled={busy || !can} onClick={() => put({ enabled: !r.data!.enabled })} /><span className="small">Check the books every day at</span>
       <select aria-label="Time in India" disabled={busy || !can} value={r.data!.hourUtc} onChange={e => put({ hourUtc: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, i) => (i + 19) % 24).map(h => <option key={h} value={h}>{india(h)}</option>)}</select>
-      <Toggle label="First ask the gateway about refunds still on their way" on={r.data!.syncRefunds} disabled={busy || !can} onClick={() => put({ syncRefunds: !r.data!.syncRefunds })} /><span className="small">First ask the gateway about refunds still on their way</span></div>}</Gate>
+      <span className="row" style={{ flexWrap: 'nowrap' }}><Toggle label="First ask the gateway about refunds still on their way" on={r.data!.syncRefunds} disabled={busy || !can} onClick={() => put({ syncRefunds: !r.data!.syncRefunds })} /><span className="small">First ask the gateway about refunds still on their way</span></span></div>}</Gate>
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
