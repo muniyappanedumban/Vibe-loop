@@ -12,7 +12,7 @@ Rollout lifecycle: draft → review → published ⇄ paused → archived → (r
 member (maker ≠ checker). Every publish is versioned; rollback restores the previous published version and
 "last known good" is the version staff marked good. Stored in KV (appcfg / featureRollouts, featureHolds): no migration.
 """
-import hashlib, logging, re, secrets, time
+import contextvars, hashlib, logging, re, secrets, time
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 from . import models as M
@@ -21,6 +21,7 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["feature-registry"])
+CLIENT: contextvars.ContextVar = contextvars.ContextVar("vl_client", default=None)      # {platform, version} of the request being answered (flags_enforce)
 STAFF = perm("config")
 
 # key → (module, owner lane, sensitivity, depends on). Anything in BASE["features"] not listed is module "core",
@@ -355,6 +356,8 @@ def inspect(uid: str | None = None, country: str | None = None, lang: str | None
     u = db.get(M.User, uid) if uid else None
     if uid and not u: raise HTTPException(404, "No such user")
     layered = R.resolve(db, u, country=country, lang=lang, narrow=False)
+    from .feature_center import narrow; CLIENT.set(None)      # the platform asked about, not the admin's own
+    layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None)
     eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
                      {"platform": platform, "version": appVersion} if platform or appVersion else None)
     return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}

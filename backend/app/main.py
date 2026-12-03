@@ -172,7 +172,7 @@ app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
 from . import ai_stop as _ai_stop; app.include_router(_ai_stop.router)  # a person's own AI switch
-from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
+from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router); from . import feature_center as _fc; app.include_router(_fc.router)  # §04 feature registry + rollouts
 from . import person_billing as _person_billing; app.include_router(_person_billing.router)  # R67 one person's billing for staff (OFF)
 from . import settings_health as _settings_health; app.include_router(_settings_health.router)  # R67 settings health (OFF)
 from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
