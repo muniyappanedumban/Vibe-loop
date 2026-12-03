@@ -348,18 +348,19 @@ def admin_jobs(status: str = "pending_review", a: M.User = Depends(ADMIN), db: S
     elif status != "all": s = s.where(H.Job.status == status)
     return {"items": [{**job_json(j, db, True), "reportList": j.reports, "waits": waits(j)} for j in db.scalars(s)]}
 
-class ReviewIn(BaseModel): decision: str = Field(pattern="^(approve|reject|remove)$"); note: str = Field(min_length=3, max_length=300)
+class ReviewIn(BaseModel): decision: str = Field(pattern="^(approve|reject|remove|hold)$"); note: str = Field(min_length=3, max_length=300)
 
 @router.post("/admin/hiring/jobs/{jid}/review")
 def admin_review(jid: str, b: ReviewIn, a: M.User = Depends(ADMIN), db: Session = Depends(get_db)):
     j = db.get(H.Job, jid, with_for_update=True)
     if not j: raise HTTPException(404, "Job not found")
     if j.poster_id == a.id: raise HTTPException(403, "You can't review your own job")
-    if b.decision == "approve" and not waits(j) and j.status not in ("pending_review", "rejected", "removed", "open"): raise HTTPException(409, f"This job is {j.status}. Only its employer can open it again")
-    j.status = {"approve": "open", "reject": "rejected", "remove": "removed"}[b.decision]
+    if b.decision == "approve" and not waits(j) and j.status not in ("pending_review", "rejected", "removed", "open", "held"): raise HTTPException(409, f"This job is {j.status}. Only its employer can open it again")
+    if b.decision == "hold" and j.status != "open" and not waits(j): raise HTTPException(409, f"This job is {j.status}: there is nothing to hold")      # hidden while staff look into it; its employer can't reopen it
+    j.status = {"approve": "open", "reject": "rejected", "remove": "removed", "hold": "held"}[b.decision]
     j.review_note, j.reviewed_by, j.updated_at = b.note, a.handle, M.now_ms()
     if b.decision == "approve": j.reports = []
-    said = {"approve": "is live", "reject": "was rejected", "remove": "was removed"}[b.decision]
+    said = {"approve": "is live", "reject": "was rejected", "remove": "was removed", "hold": "is on hold while we check it"}[b.decision]
     db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"'{j.title}' {said}", body=b.note))
     if b.decision == "remove":
         for ap in db.scalars(select(H.Application).where(H.Application.job_id == j.id, H.Application.status.in_(("applied", "shortlisted", "interview", "offer")))):
@@ -371,7 +372,7 @@ def admin_review(jid: str, b: ReviewIn, a: M.User = Depends(ADMIN), db: Session 
 # ---------- retention (owner decision: resumes 180 days after the job closes) ----------
 def prune_closed(db: Session) -> int:
     cut = M.now_ms() - RESUME_KEEP_MS; n = 0
-    for j in db.scalars(select(H.Job).where(H.Job.status.in_(("closed", "removed", "rejected")), H.Job.closed_at.is_not(None), H.Job.closed_at < cut)):
+    for j in db.scalars(select(H.Job).where(H.Job.status.in_(("closed", "removed", "rejected")), func.coalesce(H.Job.closed_at, H.Job.updated_at) < cut)):
         for a in db.scalars(select(H.Application).where(H.Application.job_id == j.id, H.Application.pruned == False)):  # noqa: E712
             a.resume_url, a.answers, a.cover_note, a.pruned = None, [], "", True; n += 1
     db.commit(); return n
@@ -381,7 +382,7 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
         db = SessionLocal()
         try:
             # deadline passed → closed (so retention can start counting)
-            for j in db.scalars(select(H.Job).where(H.Job.status.in_(("open", "paused")), H.Job.deadline_at < M.now_ms())): j.status, j.closed_at = "closed", M.now_ms()
+            for j in db.scalars(select(H.Job).where(H.Job.status.in_(("open", "paused", "held")), H.Job.deadline_at < M.now_ms())): j.status, j.closed_at = "closed", M.now_ms()
             db.commit(); prune_closed(db)
             from .routes_meetings import remind_meetings, prune_meetings
             remind_meetings(db); prune_meetings(db)

@@ -27,21 +27,21 @@ function Decide({ busy, onDecide }: { busy: boolean; onDecide: (d: 'verified' | 
 const Files = ({ urls, of }: { urls?: string[]; of: string }) => { const { CaseFile } = KIT; return <>{(urls ?? []).map((u, i) => u.startsWith('/media/') ? <div key={u}><CaseFile url={`/admin/case-files/${of}/${encodeURIComponent(u.slice(7))}`} label={`file ${i + 1}`} /></div>
   : u.startsWith('https://') ? <div key={u}><a className="small" href={u} target="_blank" rel="noreferrer">Link {i + 1}</a></div> : null)}</>; };
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-const JOB_TABS = [['pending_review', 'Waiting'], ['reported', 'Reported'], ['open', 'Open'], ['all', 'All']] as const;
+const JOB_TABS = [['pending_review', 'Waiting'], ['reported', 'Reported'], ['open', 'Open'], ['held', 'On hold'], ['all', 'All']] as const;
 
 function Jobs() {
   const { Card, Gate } = KIT; const [status, setStatus] = useState('pending_review'); const r = useApi<{ items: Job[] }>(`/admin/hiring/jobs?status=${status}`);
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const decide = async (j: Job, decision: 'approve' | 'reject' | 'remove') => { setBusy(true); setMsg(''); try { await api(`/admin/hiring/jobs/${encodeURIComponent(j.id)}/review`, { method: 'POST', body: { decision, note: notes[j.id].trim() } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); r.reload(); } finally { setBusy(false); } };
+  const decide = async (j: Job, decision: 'approve' | 'reject' | 'remove' | 'hold') => { setBusy(true); setMsg(''); try { await api(`/admin/hiring/jobs/${encodeURIComponent(j.id)}/review`, { method: 'POST', body: { decision, note: notes[j.id].trim() } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); r.reload(); } finally { setBusy(false); } };
   return <Card title="Job posts" extra={<div className="tabs">{JOB_TABS.map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Gate rs={[r]}>{() => !r.data!.items.length ? <p className="muted small">Nothing here.</p> : <table className="tbl"><thead><tr><th>Job</th><th>Employer</th><th>Pay and type</th><th>Reports</th><th>Status</th><th>Decide</th></tr></thead><tbody>
-      {r.data!.items.map(j => { const ok = (notes[j.id] ?? '').trim().length >= 3 && !busy; const btn = (d: 'approve' | 'reject' | 'remove', l: string) => <button className={d === 'approve' ? 'btn sm' : 'btn sm ghost'} disabled={!ok} onClick={() => decide(j, d)}>{l}</button>;
+      {r.data!.items.map(j => { const ok = (notes[j.id] ?? '').trim().length >= 3 && !busy; const btn = (d: 'approve' | 'reject' | 'remove' | 'hold', l: string) => <button className={d === 'approve' ? 'btn sm' : 'btn sm ghost'} disabled={!ok} onClick={() => decide(j, d)}>{l}</button>;
         return <tr key={j.id}><td><b>{j.title}</b><div className="small muted">{(j.description ?? '').slice(0, 240)}</div></td><td>{j.employer?.name ?? '—'}{j.employer?.verified ? ' (verified)' : ''}</td>
           <td className="small">{[j.salaryMin ? inr(j.salaryMin) + (j.salaryMax ? `–${inr(j.salaryMax)}` : '') : '', j.jobType, j.workMode, j.state].filter(Boolean).join(' · ')}</td>
           <td className="small">{j.reportList?.length ? j.reportList.map((x, i) => <div key={i}>{x.reason}{x.details ? `: ${x.details}` : ''}</div>) : '—'}</td><td>{j.status.replace(/_/g, ' ')}<div className="small muted">{day(j.at)}</div></td>
           <td><span className="row"><input aria-label={`Note for ${j.title}`} placeholder="Note (3–300)" maxLength={300} value={notes[j.id] ?? ''} onChange={e => setNotes({ ...notes, [j.id]: e.target.value })} />
-            {['pending_review', 'rejected', 'removed'].includes(j.status) ? btn('approve', 'Approve') : j.waits || (j.status === 'open' && j.reportList?.length) ? btn('approve', 'Keep it') : null}{j.status === 'pending_review' ? btn('reject', 'Reject') : null}{j.status === 'open' || j.status === 'paused' ? btn('remove', 'Remove') : null}</span></td></tr>; })}</tbody></table>}</Gate></Card>;
+            {['pending_review', 'rejected', 'removed', 'held'].includes(j.status) ? btn('approve', j.status === 'held' ? 'End the hold' : 'Approve') : j.waits || (j.status === 'open' && j.reportList?.length) ? btn('approve', 'Keep it') : null}{j.status === 'pending_review' ? btn('reject', 'Reject') : null}{j.status === 'open' || j.waits ? btn('hold', 'Hold') : null}{['open', 'paused', 'held'].includes(j.status) ? btn('remove', 'Remove') : null}</span></td></tr>; })}</tbody></table>}</Gate></Card>;
 }
 
 export function WorkDesk() {

@@ -95,6 +95,24 @@ def test_resume_retention_180_days(client, admin, riya):
         assert prune_closed(db) == 1
         x = db.get(H.Application, a["id"]); assert x.resume_url is None and x.answers == [] and x.pruned and x.status == "applied"
 
+def test_the_cvs_of_a_removed_job_go_too(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); u1 = candidate(client); cv = upload(client, u1, "cv.png", PNG)["url"]
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True, "resumeUrl": cv}).json()
+    client.post(f"/admin/hiring/jobs/{j['id']}/review", headers=admin, json={"decision": "remove", "note": "asked for fees"})
+    with SessionLocal() as db:
+        assert prune_closed(db) == 0
+        db.get(H.Job, j["id"]).updated_at = M.now_ms() - RESUME_KEEP_MS - 1; db.commit()
+        assert prune_closed(db) == 1 and db.get(H.Application, a["id"]).resume_url is None
+
+def test_staff_hold_a_job_while_they_check_it(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); u1 = candidate(client)
+    say = lambda d: client.post(f"/admin/hiring/jobs/{j['id']}/review", headers=admin, json={"decision": d, "note": "checking a complaint"})  # noqa: E731
+    assert say("hold").json()["status"] == "held" and say("hold").status_code == 409
+    assert client.get("/hiring/jobs", headers=u1).json()["items"] == [] and client.post(f"/hiring/jobs/{j['id']}/resume", headers=riya).status_code == 409
+    assert [x["id"] for x in client.get("/admin/hiring/jobs?status=held", headers=admin).json()["items"]] == [j["id"]]
+    assert say("approve").json()["status"] == "open"
+    client.post(f"/hiring/jobs/{j['id']}/pause", headers=riya); assert say("hold").status_code == 409      # the employer paused it: ending a hold would reopen it
+
 def test_company_page(client, admin, riya):
     oid = verified_employer(client, admin, riya); j = live_job(client, admin, riya)
     c = client.get(f"/companies/{oid}", headers=login(client, "u1@demo.vibeloop.app")).json()
