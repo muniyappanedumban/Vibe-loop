@@ -32,7 +32,7 @@ def test_it_ends_by_itself(client, admin):
     r = give(client, admin); assert r.status_code == 200 and r.json()["until"] > M.now_ms() + 6 * SD.DAY, r.text
     with SessionLocal() as db: assert SD.lift_due(db) == 0
     assert state() == (True, True, True) and over() == 1 and state() == (False, False, False)
-    with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id="u1", title="Your account is open again").count() == 1
+    with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id="u1", title="Your suspension is over").count() == 1
 
 def test_a_block_after_it_stays(client, admin):
     assert give(client, admin).status_code == 200
@@ -42,3 +42,16 @@ def test_a_block_after_it_stays(client, admin):
 def test_a_suspension_without_an_end_gets_none(client, admin):
     assert client.post(P, headers=admin, json={"action": "suspend", "reason": "Serious threats"}).status_code == 200
     assert give(client, admin).status_code == 409 and state() == (True, True, False)
+
+def test_suspending_again_takes_the_end_away(client, admin):
+    assert give(client, admin).status_code == 200
+    r = client.post("/admin/users/suspend", headers=admin, json={"ids": ["u1"], "suspended": True, "reason": "Again and worse"}); assert r.json()["done"] == ["u1"], r.text
+    assert state() == (True, True, False)
+    with SessionLocal() as db: assert SD.lift_due(db) == 0
+    assert client.post("/admin/users/suspend", headers=admin, json={"ids": ["u1"], "suspended": True, "reason": "Once more"}).json()["done"] == []
+
+def test_who_was_away_stays_away(client, admin):
+    from app.routes_deactivate import KEY, is_deactivated
+    with SessionLocal() as db: u = db.get(M.User, "u1"); u.suspended = True; u.settings = {**(u.settings or {}), KEY: M.now_ms()}; db.commit()
+    assert give(client, admin).status_code == 200 and over() == 1
+    with SessionLocal() as db: u = db.get(M.User, "u1"); assert is_deactivated(u) and "suspendedAt" not in u.settings

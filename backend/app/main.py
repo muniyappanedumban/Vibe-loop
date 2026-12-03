@@ -978,7 +978,12 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
     for uid in dict.fromkeys(b.ids):
         x = db.get(M.User, uid)
         if not x or x.id == a.id or x.role in STAFF_ROLES: failed[uid] = "Staff accounts are changed one by one" if x else "Not found"; continue
-        if x.suspended == b.suspended: continue
+        if x.suspended == b.suspended:
+            try:
+                if b.suspended and suspend_days.no_end(db, x): audit(db, a.handle, "safety.no_end", f"{uid} {b.reason[:200]}"); done.append(uid)
+                db.commit()
+            except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
+            continue
         if uid in kept: failed[uid] = "Restore one by one"; continue      # a child-safety report is on record
         try: admin_user(uid, {"suspended": b.suspended}, a, db, None); done.append(uid)
         except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)

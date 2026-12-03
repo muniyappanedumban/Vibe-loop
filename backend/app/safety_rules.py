@@ -153,8 +153,9 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
         w = db.get(M.KV, (NS_WARN, u.id), with_for_update=True); n = int(((w.value if w else None) or {}).get("n") or 0) + 1
         db.merge(M.KV(ns=NS_WARN, key=u.id, value={"n": n, "at": M.now_ms()}))
     elif b.action in ("suspend", "block"):
+        away = SD.away_since(u) if b.days else None
         _suspend(db, u, b.reason)
-        if b.days: until = SD.end_after(db, u, b.days)
+        if b.days: until = SD.end_after(db, u, b.days, away)
         if b.action == "block": db.merge(M.KV(ns="safety_blocked", key=u.id, value={"at": M.now_ms(), "by": a.id}))   # a block has no appeal window
     if b.action != "dismiss":
         db.add(M.Notice(user_id=u.id, kind="system", title={"warn": "A warning on your account", "suspend": "Your account is suspended", "block": "Your account is blocked"}[b.action], body=b.reason + (f" It ends after {b.days} days." if b.days else "")))
