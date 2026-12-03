@@ -3,5 +3,5 @@
 export const shortWords = (text: string | null | undefined): string => {
   const t = (text ?? '').trim();
   if (/^\[\[(v|b):\d{1,4}\]\]$|^\[\[s:\d\.\d\.[^\]]+\]\]$/.test(t)) return 'Sticker';
-  return /^\[\[(mystery|timer|place|id):/.test(t) && (t.endsWith(']]') || !t.includes(']]')) ? 'Special card' : text ?? '';
+  return /^\[\[(mystery|timer|place|id):/.test(t) && (t.startsWith('[[mystery:') || t.endsWith(']]') || !t.includes(']]')) ? 'Special card' : text ?? '';
 };
