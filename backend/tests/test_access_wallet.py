@@ -182,11 +182,13 @@ def test_a_group_rule_reaches_the_people_staff_put_in_it(client, riya, admin, mo
     on(monkeypatch, "access_v2"); url = "/admin/access/people/usr_riya/groups"
     may = lambda: client.get("/me/access", headers=riya).json()["items"]
     hd = lambda: next(i for i in may() if i["feature"] == "hd_export")["allowed"]
-    put = lambda g, uid="usr_riya", h=admin: client.put(f"/admin/access/people/{uid}/groups", headers=h, json={"groups": g, "reason": "licence seen by staff"})
+    put = lambda g, uid="usr_riya", h=admin: client.put(f"/admin/access/people/{uid}/groups", headers=h, json={"groups": g, "reason": "licence seen by staff", "was": client.get(f"/admin/access/people/{uid}/groups", headers=admin).json().get("groups") or []})
     grant(client, admin, subject="group", subjectId="doctors", feature="hd_export", model="free"); assert hd() is False
     assert put(["doctors"]).json()["groups"] == ["doctors"] and hd() is True and client.get(url, headers=admin).json()["groups"] == ["doctors"]
     assert put([]).json()["groups"] == [] and hd() is False
     assert put(["Not A Group"]).status_code == 422 and put(["doctors"], uid="usr_admin").status_code == 403 and put(["doctors"], uid="nobody").status_code == 404
+    old = {"groups": ["doctors"], "was": ["lawyers"], "reason": "an old open page"}
+    assert client.put(url, headers=admin, json=old).status_code == 409 and client.get(url, headers=admin).json()["groups"] == []
     assert put(["doctors"], h=riya).status_code == 403 and client.get(url, headers=riya).status_code == 403
 
 
@@ -196,6 +198,29 @@ def test_joining_a_group_with_a_paid_feature_asks_for_the_money_permission(clien
     def no(db, a, feature, model, req): asked.append((feature, model)); raise HTTPException(403, "finance")
     grant(client, admin, subject="group", subjectId="doctors", feature="hd_export", model="free")
     monkeypatch.setattr(AC, "may_give", no)
-    r = client.put("/admin/access/people/usr_riya/groups", headers=admin, json={"groups": ["doctors"], "reason": "licence seen by staff"})
+    r = client.put("/admin/access/people/usr_riya/groups", headers=admin, json={"groups": ["doctors"], "was": [], "reason": "licence seen by staff"})
     assert r.status_code == 403 and asked == [("hd_export", "free")]
     assert client.get("/admin/access/people/usr_riya/groups", headers=admin).json()["groups"] == []
+
+
+def test_a_group_rule_fits_its_people_and_is_never_for_yourself(client, admin, monkeypatch):
+    on(monkeypatch, "access_v2")
+    add = lambda g: client.post("/admin/access/grants", headers=admin, json={"subject": "group", "subjectId": g, "feature": "hd_export", "model": "free", "reason": "test grant reason"}).status_code
+    assert add("Doctors") == 400 and add("doctors") == 200
+    with SessionLocal() as db: db.add(M.KV(ns="access_groups", key="usr_admin", value={"groups": ["doctors"]})); db.commit()
+    assert add("doctors") == 403 and add("lawyers") == 200
+
+
+def test_the_rules_count_where_a_paid_feature_is_used(client, riya, admin, monkeypatch):
+    """Was: shown on My access, and refused at the export."""
+    def may():
+        with SessionLocal() as db: return EN.export_allowed(db, db.get(M.User, "usr_riya"), "1080p") is None
+    on(monkeypatch, "access_v2"); assert may() is False
+    grant(client, admin, subject="user", subjectId="usr_riya", feature="hd_export", model="free"); assert may() is True
+    client.put("/me/access/hd_export", headers=riya, json={"mode": "glow", "on": False}); assert may() is False
+    client.put("/me/access/hd_export", headers=riya, json={"mode": "glow", "on": True}); assert may() is True
+    grant(client, admin, subject="user", subjectId="usr_riya", feature="ad_free_glow", model="free")
+    assert client.get("/me/features", headers=riya).json()["features"]["ad_free_glow"] is True
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "access_v2", False); cache.clear()
+    assert may() is False and client.get("/me/features", headers=riya).json()["features"]["ad_free_glow"] is False      # off = today

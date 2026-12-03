@@ -61,8 +61,8 @@ def _month() -> str:
 
 def limit_sec(db: Session, u: M.User) -> int:
     from .user_app import setting
-    from .routes_subs import has_feature
-    key = "limits.autoEditMinutesPlus" if has_feature(db, u, "auto_edits") else "limits.autoEditMinutes"
+    from .entitlements import has
+    key = "limits.autoEditMinutesPlus" if has(db, u, "auto_edits") else "limits.autoEditMinutes"
     v = setting(db, key, u); return int(v) * 60 if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
 
 

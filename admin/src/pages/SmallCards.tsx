@@ -72,7 +72,7 @@ export function PersonGroups() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState(''); const [p, setP] = useState<Groups | null>(null); const [add, setAdd] = useState('');
   const path = (uid: string) => `/admin/access/people/${encodeURIComponent(uid)}/groups`;
   const save = (groups: string[]) => run(async () => { if (!p) return; const reason = await why('Why do their groups change?', 5); if (!reason) return;
-    setP(await api<Groups>(path(p.userId), { method: 'PUT', body: { groups, reason } })); setAdd(''); return 'Saved'; });
+    setP(await api<Groups>(path(p.userId), { method: 'PUT', body: { groups, was: p.groups, reason } })); setAdd(''); return 'Saved'; });
   const name = add.trim().toLowerCase().replace(/\s+/g, '-');
   return <Card title="Groups of one person"><p className="note">An access rule for a group counts for everyone in it. Put somebody in a profession’s group only after their papers were checked.</p>{said}
     <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Person id for groups" placeholder="Person id" maxLength={40} value={id} onChange={e => { setId(e.target.value); setP(null); }} />

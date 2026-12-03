@@ -411,4 +411,9 @@ def has_feature(db: Session, u: M.User | None, key: str) -> bool:
 def my_features(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     settle_time(db, u.id); db.commit(); s = current_sub(db, u.id)
     keys = plan_features(db, s.plan_id) if s and entitled(s) else []
+    from .realtime import feature
+    if feature(db, u, "access_v2"):      # the admin's access rules count too
+        from .entitlements import has
+        from .access import touched
+        ruled = touched(db, u); return {"features": {k: has(db, u, k) if k in ruled else k in keys for k in FEATURE_KEYS}}
     return {"features": {k: k in keys for k in FEATURE_KEYS}}
