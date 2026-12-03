@@ -44,6 +44,25 @@ It also fills the email and phone indexes of people who never had them: the same
 
 The version of 27 Nov 2026 has its own way back: `rollback/`. If an upgrade stops halfway, start it again: it goes on where it stopped.
 
+### Coming back from a backup
+What there is: RDS keeps 7 days and can go back to any minute in them. The nightly dump (`s3://$BACKUP_BUCKET/db/`, encrypted by S3) is kept 35 days, deleted versions 7 more.
+Take RDS whenever it still works. The dump loses up to a day, also blocks and privacy settings made in it.
+Not in either: photos and videos (S3 media bucket, one copy, no old versions), ID documents (the `trust-data` volume, on purpose), and the keys of `.env` (Secrets Manager `vibeloop/prod/app`, and the owner's private keys folder).
+Without the same MASTER_KEY the stored provider keys can't be read; without the same PII_INDEX_KEY people aren't found by email or phone.
+
+1. Stop the API and the worker: `docker compose ... stop api worker`.
+2. RDS: restore to a point in time as a NEW instance, and put its address in `.env` as DB_HOST.
+   Dump: copy it and its `.sha256` from S3, then `KEEP=1 ADMIN_URL='postgresql://USER:PASSWORD@DB_HOST:5432/postgres?sslmode=require' scripts/ops/restore-test.sh FILE.dump`.
+   The host needs the PostgreSQL 16 tools; without them run it inside the `postgres:16` image.
+   It makes a new database, checks it and prints its name: put that in `.env` as DB_NAME. The old database stays as it is.
+3. Upgrade it to this version: `docker compose ... run --rm api alembic upgrade head` (step 4 needs every table).
+4. `docker compose ... run --rm api python -m app.after_restore --check`, read it, then the same without `--check`. It erases again who was erased since, hides who asked for it, and stops
+   planned messages, pushes and campaigns that went out already. Sending real payouts is off afterwards: compare with the provider first, then the owner allows it again.
+   Add `--sign-out` if a stolen phone or account may have been signed out since the backup. Everybody then signs in again, which costs one code by SMS for each phone sign-in.
+5. Start: `docker compose ... up -d api worker`. Until step 4 is done the background jobs wait by themselves.
+
+Every host does steps 1 and 5; steps 2 to 4 are done once, on one host. All hosts need the same `.env`.
+
 ## Depends on
 - `ERASURE_HOLD` stays 1 until the unsettled-money check (39) is live.
 - Worker split (`WORKER_MODE=off` + `python -m app.worker`) — #203.

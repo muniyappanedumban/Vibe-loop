@@ -53,12 +53,7 @@ Turn on User App Settings → Global → **Maintenance mode** with a message. St
   DATABASE_URL=postgresql://… BACKUP_DIR=./backups scripts/ops/backup-db.sh
   ADMIN_URL=postgresql://…/postgres BACKUP_DIR=./backups scripts/ops/restore-test.sh
   ```
-- **Real restore:**
-  1. Turn on maintenance mode.
-  2. `pg_restore --clean --no-owner -d $DATABASE_URL <dump>`
-  3. `alembic upgrade head`
-  4. Check `/health/ready`.
-  5. Turn off maintenance mode.
+- **Real restore:** always into a new database, then `python -m app.after_restore`. The steps are in `deploy/production/README.md`, "Coming back from a backup". Never `pg_restore --clean` into the live database: it can stop halfway and leave neither.
 - **Staging drill (26 Nov 2026, 21:26:37–21:26:47 UTC):** `restore-test.sh` was run inside the staging `backup` container
   against the newest dump (`vibeloop-predeploy-20261125-211330.dump`, 0.6 MB). Result: **restore ok** (users=23, posts=9,
   messages=14, schema b5c9e3f7a1d4) in **7 s**; the throwaway database was dropped afterwards.
