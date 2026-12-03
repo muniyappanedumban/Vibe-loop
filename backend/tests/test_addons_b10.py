@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
-from app import routes_addons_b10 as B
+from app.addons import routes_addons_b10 as B
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text

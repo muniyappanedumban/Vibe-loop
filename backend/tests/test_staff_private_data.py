@@ -1,0 +1,153 @@
+"""EM-19-033 / EM-12-062: no admin role — not even the owner — can read private message text through the admin API by
+default. We plant a unique phrase in a Hush chat, then call every parameter-free GET under /admin/ as the owner and as a
+platform admin and check the phrase never comes back (stats and counts are fine; content is not)."""
+import pytest
+from fastapi.routing import APIRoute
+from app.main import app
+from tests.conftest import login
+
+SECRET = "zq7-private-phrase-913"
+
+def admin_gets():
+    out = []
+    def walk(items):
+        for r in items:
+            if isinstance(r, APIRoute) or (getattr(r, "endpoint", None) and getattr(r, "methods", None)):
+                if "GET" in r.methods and r.path.startswith("/admin/") and "{" not in r.path: out.append(r.path)
+            elif hasattr(r, "effective_candidates"): walk(r.effective_candidates())
+    walk(app.routes); return sorted(set(out))
+
+def test_no_admin_route_returns_private_messages(client, riya):
+    assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
+    assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
+    assert SECRET in client.post("/chats/c1/messages", headers=riya, json={"text": "ping"}).text          # the phrase really is stored and readable by its owner
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:                                           # a platform admin (super_admin) besides the owner account
+        u = db.get(M.User, client.get("/me", headers=login(client, "u1@demo.vibeloop.app")).json()["id"]); u.role = "super_admin"; db.commit()
+    paths = admin_gets(); assert len(paths) > 100
+    leaks = []
+    for who in ("admin@vibeloop.app", "u1@demo.vibeloop.app"):
+        h = login(client, who)
+        for p in paths:
+            r = client.get(p, headers=h)
+            if SECRET in r.text: leaks.append(f"{who} {p}")
+    assert not leaks, leaks
+
+
+# ---------- the routes with parameters: every one is asked with every kind of real id ----------
+DESIGNED = set()   # a route that may show message text must be named here with its reason; none today
+
+
+def admin_param_gets():
+    out = []
+    def walk(items):
+        for r in items:
+            if hasattr(r, "effective_candidates"): c = r.effective_candidates; walk(c() if callable(c) else c)
+            elif getattr(r, "methods", None) and "GET" in r.methods and r.path.startswith("/admin/") and "{" in r.path: out.append(r.path)
+    walk(app.routes); return sorted(set(out))
+
+
+def real_ids(client, admin):
+    """One id of every kind a staff page can be opened with, the private message's own among them."""
+    from app.db import SessionLocal, Base
+    from app import models as M
+    from sqlalchemy import String, select
+    with SessionLocal() as db:
+        ids = {"usr_riya", "u1", "cv_u1", "c1", "base", "IN", "en", "hi", "social", "chat"}
+        ids |= set(db.scalars(select(M.ChatMsg.id).where(M.ChatMsg.text == SECRET))) | set(db.scalars(select(M.Message.id).where(M.Message.text == SECRET)))
+        for t in Base.metadata.sorted_tables:
+            pk = list(t.primary_key.columns)
+            if len(pk) == 1: ids |= {str(x) for x in db.scalars(select(pk[0]).limit(1))}
+    mid = next(i for i in ids if i.startswith("cm"))
+    assert client.put("/admin/config/base/draft", headers=admin, json={"features": {"chatGames": False}}).status_code == 200   # a real draft: /draft/preview opens with "base"
+    r = client.post("/admin/speakup/legal-order", headers=admin, json={"authority": "Test court", "reference": "R-1", "orderDate": "2026-11-29", "targetType": "message", "targetId": mid})
+    assert r.status_code == 200, r.text
+    return sorted(ids | {r.json()["id"], mid})
+
+
+def fill_empty_tables():
+    """One made-up row in every empty table with a single key, so pages that need an id have one. Rows a table refuses are skipped."""
+    from app.db import SessionLocal, Base
+    from sqlalchemy import Boolean, BigInteger, Float, Integer, JSON, Numeric, func, select, text
+    made = []
+    with SessionLocal() as db:
+        for t in Base.metadata.sorted_tables:
+            pk = list(t.primary_key.columns)
+            if len(pk) != 1 or db.scalar(select(func.count()).select_from(t)): continue
+            row = {}
+            for c in t.c:
+                if c.primary_key: row[c.name] = 987654 if isinstance(c.type, (Integer, BigInteger)) else f"zz{t.name}"[: getattr(c.type, "length", None) or 40]
+                elif c.default is not None or c.nullable: continue
+                elif any(fk.column.table.name == "users" for fk in c.foreign_keys): row[c.name] = "usr_riya"
+                elif isinstance(c.type, Boolean): row[c.name] = False
+                elif isinstance(c.type, (Integer, BigInteger, Float, Numeric)): row[c.name] = 1
+                elif isinstance(c.type, JSON): row[c.name] = {}
+                else: row[c.name] = "x"
+            sp = db.begin_nested()
+            try: db.execute(text("SET LOCAL session_replication_role = replica")); db.execute(t.insert().values(**row)); sp.commit(); made.append(str(row[pk[0].name]))
+            except Exception: sp.rollback()
+        db.commit()
+    return made
+
+
+def plant_r78_details():
+    """R78 winner details for a real member (KV, so no table gives the route an id): staff may read them with a reason; the canary must not be there."""
+    import json
+    from app.db import SessionLocal
+    from app import models as M
+    from app.crypto_store import encrypt
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="r78prof", key="usr_riya", value={"name": "Riya", "location": "", "skills": [], "profession": "", "consentAt": 1, "consentVersion": "r78-1",
+                                                          "private": encrypt(json.dumps({"address": "12 Main Road, Coimbatore 641001", "phone": "", "email": ""}))})); db.commit()
+    return "usr_riya"
+
+
+def plant_dispute():
+    """A payment dispute kept under its own key (KV, so no table gives its id): in it what staff may see, and the private phrase wherever the page has no business to look."""
+    from app.db import SessionLocal
+    from app import models as M
+    from app.disputes import NS as DISPUTES
+    did = "razorpay:dp_canary"
+    with SessionLocal() as db:
+        db.merge(M.KV(ns=DISPUTES, key=did, value={"id": did, "provider": "razorpay", "providerRef": "dp_canary", "orderId": None, "amount": 100, "status": "unmatched", "reason": "canary", "at": 1,
+                                                    "history": [{"at": 1, "by": "t", "what": "opened"}], "message": SECRET, "evidence": [{"text": SECRET, "conv": {"last": SECRET}}]})); db.commit()
+    return did
+
+
+# Ids also include "live", a switch key, so /admin/features/switch/{key} is opened and checked too (Q98).
+NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
+    # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
+    # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
+    "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}"}
+PARTS = 23      # 45 addresses after the develop merge (2 Dec), about 30-55 s each with the larger id list: two per part, under the 300 s mark below
+def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
+
+def test_the_parts_are_every_address_once():
+    every = admin_param_gets(); parts = [part_of(every, n) for n in range(PARTS)]
+    assert all(parts) and sorted(p for ps in parts for p in ps) == sorted(every) and len(set(every)) == len(every)
+
+
+@pytest.mark.timeout(300)   # a crawl of every admin address with every id: slow by nature, not stuck
+@pytest.mark.parametrize("part", range(PARTS))
+def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part):
+    import itertools, re
+    from app import catalog10k as C
+    assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
+    assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details()] + ["00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    paths = part_of(every, part)
+    client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
+    for p in paths:
+        names = re.findall(r"\{[^}]+\}", p)
+        for combo in (itertools.product(ids, repeat=1) if len(names) == 1 else itertools.product(ids[:12] + [i for i in ids if i.startswith("cm")], repeat=len(names))):
+            u = p
+            for n, v in zip(names, combo): u = u.replace(n, v, 1)
+            for q in ("", "?reason=Access request 12"):
+                r = client.get(u + q, headers=admin)
+                if r.status_code == 200: opened.add(p)
+                if SECRET in r.text and p not in DESIGNED: leaks.append(u)
+    never = set(paths) - opened; print("never opened with any id:", sorted(never))
+    assert not leaks, leaks[:20]
+    assert never <= NOT_OPENED, f"no id opens these, so nothing is proven about them: {sorted(never - NOT_OPENED)}"
+    assert opened >= {p for p in paths if p in ("/admin/privacy/users/{uid}/export", "/admin/speakup/{tid}")}, "the known ways to message text were not reached"

@@ -1,36 +1,68 @@
 """Server-driven app config: public resolver + owner admin for layers, zones, slabs, languages."""
 import jwt, json, hashlib
 from fastapi.responses import Response
-from fastapi import APIRouter, Depends, HTTPException, Header, Body
+from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import require, audit
+from .security import require, audit, current_user
 from . import config_resolver as R
 
 router = APIRouter()
+from . import media_presets as _MP  # noqa: E402
+router.include_router(_MP.router)
+from . import i18n_admin as _I18N  # noqa: E402  ADMIN-1 translations (PUT /keys declared before /{lang})
+router.include_router(_I18N.router)
 from .perms import perm
 STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
-    if not authorization.startswith("Bearer "): return None
-    from .security import decode_access
-    try: data = decode_access(authorization[7:])
-    except jwt.PyJWTError: return None
-    u = db.get(M.User, data.get("sub"))
-    return u if u and not u.suspended and data.get("tv", 0) == (u.token_version or 0) else None
+    from .security import signed_in
+    return signed_in(db, authorization)
+
+def _has(routes, path: str, method: str, param: str | None = None) -> bool:
+    for r in routes:
+        if getattr(r, "path", None) == path and method in (getattr(r, "methods", None) or ()):   # first match is the one that answers
+            return param is None or param in [p.alias for p in r.dependant.query_params]
+        sub = getattr(getattr(r, "original_router", None), "routes", None) or getattr(r, "routes", None)
+        if sub and _has(sub, path, method, param): return True
+    return False
+
+def capabilities(app) -> dict:
+    """Read from the routes themselves, so a button can't be shown for a route this server doesn't have (and appears by itself once it does)."""
+    if not hasattr(app.state, "capabilities"): app.state.capabilities = {
+        "deactivate": _has(app.routes, "/me/deactivate", "POST"),
+        "chatPeek": _has(app.routes, "/conv/{cid}/messages", "GET", "peek")}   # an older server ignores peek=1 and would mark the chat read
+    return app.state.capabilities
 
 @router.get("/app-config")
-def app_config(country: str | None = None, lang: str | None = None, authorization: str = Header(default=""), x_country: str | None = Header(default=None),
+def app_config(req: Request, country: str | None = None, lang: str | None = None, authorization: str = Header(default=""), x_country: str | None = Header(default=None),
                if_none_match: str | None = Header(default=None), db: Session = Depends(get_db)):
     if country and (len(country) != 2 or not country.isalpha()): raise HTTPException(400, "country must be ISO2")
     if lang and (not 2 <= len(lang) <= 3 or not lang.isalpha()): raise HTTPException(400, "lang must be a 2–3 letter code")
     u = optional_user(db, authorization)
     hdr = x_country if x_country and len(x_country) == 2 and x_country.isalpha() else None
     c = country or ((u.profile or {}).get("country") if u else None) or hdr
-    cfg = R.resolve(db, u, country=c, lang=lang)
+    plat = (req.headers.get("x-platform") or "").lower()[:10] or None; ver = (req.headers.get("x-app-version") or "")[:12] or None
+    cfg = R.resolve(db, u, country=c, lang=lang, client={"platform": plat, "version": ver} if plat or ver else None)
+    from . import media_presets as MP  # ADMIN-5: per-zone, teen-aware presets
+    from . import pay_methods as PMx  # ADMIN-4: enabled payment methods for the app
+    from . import i18n_admin as I18Nx  # ADMIN-1: per-pack coverage / source / reviewed for the language picker
+    cfg = {**cfg, "languages": {**(cfg.get("languages") or {}), "meta": I18Nx.all_meta(db)}}
+    from . import promo_settings as PSx  # Promotion Centre: kill switch + format switches (contract §4)
+    cfg = {**cfg, "promotions": PSx.public(db)}
+    from . import catalog10k as CATx  # CAT10K: server-side on/off for the 10,000-entry catalogue
+    cfg = {**cfg, "catalog": CATx.public(db)}
+    cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
+    # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
+    # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
+    from .public_site import cfg as site_cfg
+    site = site_cfg(req)["base"]
+    cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}"}}
+    cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
-    hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country"}
+    hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country, X-Platform, X-App-Version"}
     if if_none_match and etag in [x.strip() for x in if_none_match.split(",")]: return Response(status_code=304, headers=hdr)
     return Response(body, media_type="application/json", headers=hdr)
 
@@ -41,21 +73,67 @@ def bump(db: Session) -> int:
 @router.get("/admin/config/layers")
 def get_layers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {"version": R.version(db), "layers": R.layers(db)}
 
+# EM-24-010 / EM-25-026: every layer change keeps a snapshot of the layer before it, so any change can be rolled back.
+HIST_NS = "config_hist"; HIST_KEEP = 50
+
+def _snapshot(db: Session, layer_key: str, before, after, a: M.User, v: int, action: str):
+    db.merge(M.KV(ns=HIST_NS, key=f"{layer_key}:{v}", value={"layer": layer_key, "version": v, "action": action, "before": before, "after": after,
+                                                          "by": a.handle, "at": M.now_ms()}))
+    keys = sorted((r.key for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))), key=lambda k: int(k.rsplit(":", 1)[1]))
+    for k in keys[:-HIST_KEEP]: db.delete(db.get(M.KV, (HIST_NS, k)))
+
+@router.get("/admin/config/{layer_key}/history")
+def layer_history(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))]
+    return sorted(rows, key=lambda x: -x["version"])
+
+@router.post("/admin/config/{layer_key}/rollback/{version}")
+def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Put the layer back the way it was just before change `version` (validated like any other write; itself undoable)."""
+    h = db.get(M.KV, (HIST_NS, f"{layer_key}:{version}"))
+    if not h: raise HTTPException(404, "No such change for this layer")
+    target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    if target is None:
+        if layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
+        if cur: db.delete(cur)
+    else:
+        if err := R.validate_layer(layer_key, target, R.layers(db)): raise HTTPException(400, f"Can't roll back: {err}")
+        db.merge(M.KV(ns="config", key=layer_key, value=target))
+    v = bump(db); _snapshot(db, layer_key, before, target, a, v, f"rollback of v{version}")
+    audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
+
 @router.put("/admin/config/{layer_key}")
-def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), commit: bool = True):
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
+    if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
+        uid = layer_key[5:]
+        if not db.get(M.User, uid): raise HTTPException(404, "No such person")
+        db.merge(M.KV(ns=R.USER_NS, key=uid, value=override)); audit(db, a.handle, "config.user_layer", f"{uid} {sorted(override)}"[:200])
+        if commit: db.commit()
+        return {"ok": True, "version": R.version(db)}
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
-    db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db)
-    audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
+    cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    from .media_publish import files_in, goes_live
+    old = set(files_in(before))
+    for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
+        if f not in old: goes_live(db, f, a.id, "A picture in the settings")
+    db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
+    audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}")
+    if commit: db.commit()
+    return {"ok": True, "version": v}
 
 @router.delete("/admin/config/{layer_key}")
 def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if layer_key == "base": raise HTTPException(400, "The base layer can't be deleted")
+    if layer_key.startswith("user:"):
+        r = db.get(M.KV, (R.USER_NS, layer_key[5:]))
+        if not r: raise HTTPException(404, "No such layer")
+        db.delete(r); audit(db, a.handle, "config.user_layer_delete", layer_key[5:]); db.commit(); return {"ok": True, "version": R.version(db)}
     r = db.get(M.KV, ("config", layer_key))
     if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
     if "base" in rest and (err := R.validate_layer("base", rest["base"], rest)): raise HTTPException(400, err)
-    db.delete(r); v = bump(db); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
+    before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.get("/admin/config/preview")
 def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -65,12 +143,50 @@ def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M
 def theme_presets(a: M.User = Depends(STAFF)):
     return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
+from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
+router.include_router(_FS.router)
+
+@router.get("/admin/theme/campaigns")
+def get_theme_campaigns(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
+
+@router.put("/admin/theme/campaigns")
+def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """EM-04-036 festival themes: [{key, name, startAt, endAt, zones?, enabled?, theme}] — each theme is validated and its
+    contrast checked on top of every existing layer, exactly like a theme layer."""
+    import re as _re
+    if not isinstance(items, list) or len(items) > 30: raise HTTPException(400, "Up to 30 theme campaigns")
+    keys = set(); ex = R.layers(db)
+    for c in items:
+        if not isinstance(c, dict) or set(c) - {"key", "name", "startAt", "endAt", "zones", "enabled", "theme"}: raise HTTPException(400, "Fields: key, name, startAt, endAt, zones, enabled, theme")
+        if not _re.match(r"^[a-z0-9_-]{2,30}$", str(c.get("key", ""))) or c["key"] in keys: raise HTTPException(400, "Each campaign needs a unique key (a-z, 0-9, _ -)")
+        keys.add(c["key"])
+        if not isinstance(c.get("startAt"), int) or not isinstance(c.get("endAt"), int) or c["endAt"] <= c["startAt"]: raise HTTPException(400, f"{c['key']}: startAt < endAt (ms)")
+        if c["endAt"] - c["startAt"] > 60 * 86_400_000: raise HTTPException(400, f"{c['key']}: a festival theme runs at most 60 days")
+        if not isinstance(c.get("zones", []), list): raise HTTPException(400, f"{c['key']}: zones is a list")
+        if err := R.validate_theme_layer(f"zone:campaign-{c['key']}"[:35], {"theme": c.get("theme")}, ex): raise HTTPException(422, f"{c['key']}: {err}")
+    db.merge(M.KV(ns="appcfg", key="themeCampaigns", value={"items": items})); bump(db); audit(db, a.handle, "config.theme_campaigns", ",".join(keys)); db.commit()
+    return items
+
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
 def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
+        if set(v.get("countries", [])) - {"IN", "*"}: raise HTTPException(400, f"Zone {k}: VibeLoop is India-only — use states, districts or PIN codes, not other countries")
+        # EM-11 hierarchy: level region|zone|city|town|local_area, parent zone, and states / districts / PIN codes it covers
+        if v.get("level", "region") not in R.ZONE_LEVELS: raise HTTPException(400, f"Zone {k}: level is one of {', '.join(R.ZONE_LEVELS)}")
+        if v.get("parent") and (v["parent"] not in z or v["parent"] == k): raise HTTPException(400, f"Zone {k}: parent must be another zone in this list")
+        for f in ("states", "districts", "pins"):
+            if not isinstance(v.get(f, []), list) or len(v.get(f, [])) > 5000: raise HTTPException(400, f"Zone {k}: {f} must be a list (≤ 5000)")
+        if any(not _re.match(r"^[1-9][0-9]{5}$", str(p)) for p in v.get("pins", [])): raise HTTPException(400, f"Zone {k}: PIN codes are 6 digits")
+    seen, cur = set(), None
+    for k in z:  # no parent loops
+        cur, seen = k, set()
+        while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
+        if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
     db.merge(M.KV(ns="appcfg", key="zones", value=z)); bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
 
 @router.get("/admin/slabs")
@@ -88,3 +204,101 @@ def put_langs(l: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
     if not isinstance(av, list) or not av or any(not isinstance(x, str) or not 2 <= len(x) <= 3 for x in av) or l.get("default") not in av: raise HTTPException(400, "available must list codes and include default")
     v = {"available": av, "default": l["default"]}
     db.merge(M.KV(ns="appcfg", key="languages", value=v)); bump(db); audit(db, a.handle, "config.languages", ",".join(av)); db.commit(); return v
+
+
+# ---------------- R67 part 1: effective value, drafts with a reason, the control tree ----------------
+def _at(cfg: dict, path: str):
+    cur = cfg
+    for part in path.split("."):
+        if not isinstance(cur, dict) or part not in cur: return None, False
+        cur = cur[part]
+    return cur, True
+
+
+def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> dict:
+    """The value this person gets for `path`, and what decided it: a layer key, or a hold / mode / schedule / rollout / release lock."""
+    ls = R.layers(db); m = R._meta(db)
+    p = u.profile or {}
+    country = (p.get("country") or "IN").upper()[:2]; lang = (p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
+    slab = R.slab_for(R.followers(db, u.id), m["slabs"]); zone = R.zone_for(country, m["zones"], u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""))
+    c = client or {}
+    plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""
+    cver = c.get("version") if isinstance(c.get("version"), str) and R.APPVER_RE.match(c["version"]) else ""
+    c = {"platform": plat or None, "version": cver or None}; client = c if plat or cver else None
+    ul = R.user_layer(db, u.id)
+    ls = {**ls, **({f"user:{u.id}": ul} if ul else {})}
+    keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], plat, cver), f"user:{u.id}"]
+    decided = "default"
+    for k in keys:
+        if k not in ls: continue
+        v, has = _at(R._expand(ls[k]), path)
+        if has and (not k.startswith("user:") or v is False): decided = k       # a person's layer only ever decides an OFF
+    final, found = _at(R.resolve(db, u, client=client), path)
+    layered, _ = _at(R.resolve_with({k: v for k, v in ls.items() if not k.startswith("user:")}, country, zone, slab, lang, m["ver"], m["langs"], None, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], c.get("platform") or "", c.get("version") or ""), path)
+    if found and decided.startswith("user:"): pass
+    elif found and final != layered: decided = "hold / mode / schedule / rollout / release lock"
+    return {"path": path, "value": final if found else None, "decidedBy": decided, "layersAsked": [k for k in keys if k in ls]}
+
+
+@router.get("/admin/config/effective")
+def admin_effective(userId: str, path: str, platform: str | None = None, appVersion: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Staff only: what one person gets (R67). Viewing someone's effective config is audited."""
+    t = db.get(M.User, userId[:40])
+    if not t: raise HTTPException(404, "No such person")
+    out = effective(db, t, path[:200], {"platform": platform, "version": appVersion} if platform or appVersion else None)
+    audit(db, a.handle, "config.effective_view", f"{t.id} {path[:80]}"); db.commit(); return out
+
+
+@router.get("/me/config/effective")
+def my_effective(path: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A person sees only their OWN effective value, never anybody else's (and not other people's layers)."""
+    out = effective(db, u, path[:200])
+    return {"path": out["path"], "value": out["value"], "decidedBy": "you" if out["decidedBy"] == f"user:{u.id}" else ("app settings" if out["decidedBy"] != "default" else "default")}
+
+
+@router.get("/admin/config/{layer_key}/draft")
+def get_draft(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    r = db.get(M.KV, ("config_draft", layer_key)); return {"layer": layer_key, "draft": (r.value or {}).get("override") if r else None, "by": (r.value or {}).get("by") if r else None}
+
+
+@router.put("/admin/config/{layer_key}/draft")
+def put_draft(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Saved, not live (R67): checked now, published later with a reason. Preview it with GET /admin/config/{layer}/draft/preview."""
+    if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
+    db.merge(M.KV(ns="config_draft", key=layer_key, value={"override": override, "by": a.handle, "at": M.now_ms()}))
+    audit(db, a.handle, "config.draft", layer_key); db.commit(); return {"ok": True}
+
+
+@router.get("/admin/config/{layer_key}/draft/preview")
+def preview_draft(layer_key: str, userId: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    r = db.get(M.KV, ("config_draft", layer_key))
+    if not r: raise HTTPException(404, "No draft")
+    ls = {**R.layers(db), layer_key: r.value["override"]}; m = R._meta(db)
+    t = db.get(M.User, userId) if userId else None
+    return R.resolve_with(ls, "IN", "GLOBAL", "starter", m["langs"].get("default", "en"), m["ver"], m["langs"], None, (t.role if t else "") or "")
+
+
+@router.post("/admin/config/{layer_key}/publish")
+def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The draft goes live with a reason (≥ 5 characters), audited with the version; the draft is cleared."""
+    reason = str(b.get("reason") or "").strip()
+    if len(reason) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
+    r = db.get(M.KV, ("config_draft", layer_key))
+    if not r: raise HTTPException(404, "No draft")
+    out = put_layer(layer_key, r.value["override"], a, db, commit=False)        # one commit for the layer, the cleared draft and the audit row
+    db.delete(r); audit(db, a.handle, "config.publish", f"{layer_key} v{out['version']}: {reason}"[:300]); db.commit()
+    return out
+
+
+@router.get("/admin/config/tree")
+def control_tree(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Read-only (R67): module → feature → screen → component → action, from what the app already has (registry, sections, screens,
+    blueprint). Nothing new is stored."""
+    from . import feature_registry as FR
+    reg = FR.registry(); cfg = R.resolve(db, None, narrow=False)
+    mods: dict = {}
+    for r in reg:
+        mod = r.get("module") or "app"
+        mods.setdefault(mod, {"module": mod, "on": (cfg.get("modules") or {}).get(mod, True), "features": []})["features"].append(
+            {"key": r["key"], "on": bool((cfg.get("features") or {}).get(r["key"])), "dependsOn": r.get("dependsOn") or [], "sides": r.get("sides") or []})
+    return {"modules": list(mods.values()), "screens": cfg.get("screens") or {}, "sections": cfg.get("sections") or {}}

@@ -85,7 +85,7 @@ Content gap detection from personal history only|
 Non-destructive multi-track timeline editor|Editor
 Frame-accurate trim, split, and speed ramps|Editor
 Fully editable style presets saved by creator|
-Cinema, Shorts, Comedy, Educational, Podcast, Series presets|
+Cinema, Flicks, Comedy, Educational, Podcast, Series presets|
 Automatic scene and shot detection with labels|
 Beat-sync suggestions from audio track|
 Subtitle system keeping original language separate from translation|Audio
@@ -172,7 +172,7 @@ One-time signed approval token required for every publish|ReleaseGate
 Full publishing recovery states with proof|
 Always-available manual export fallback|
 Sequential public storytelling mode|
-Creator-controlled visibility (public / unlisted / supporters only)|ReleaseGate
+Creator-controlled visibility (public / unlisted / supporters only)|
 Different captions per distribution surface|
 Auto-generated release notes from Loop insights|
 Public content remains linked to original private learnings|

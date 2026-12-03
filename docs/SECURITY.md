@@ -63,7 +63,7 @@ JSON request log (request id, method, path without query, status, ms, user id). 
 - No MFA for owner accounts (the `mfa_required` flag exists but is not enforced); the admin console uses the same password/OTP login.
 - Staff is a single `owner` role; no fine-grained admin permissions or 4-eyes approval beyond approval tokens.
 - No antivirus/malware scanning or image re-encoding (EXIF/location metadata is not stripped). Video length relies on `ffprobe` when installed.
-- Signed attachment links are bearer links until they expire (1–2 × `MEDIA_LINK_TTL_SEC`); anyone a member forwards the link to can open it.
+- Signed links are bearer links until they expire: chat files between 225 s and 1125 s (`MEDIA_LINK_TTL_SEC` 900, at least a quarter window, at most 1.25 windows), paid files 75–375 s (`STORE_LINK_TTL_SEC` 300), other private files 300 s; the S3 link they lead to never outlives them. Whoever loses access stops within that time. Anyone a link is forwarded to can open it until then.
 - Rate limits are fixed in code (not admin-tunable); the in-memory backend is per process.
 - No WAF / bot detection / CAPTCHA; no automated dependency or container scanning in CI.
 - Account deletion requests are recorded but fulfilment is manual; retention is dry-run only.
@@ -82,7 +82,7 @@ JSON request log (request id, method, path without query, status, ms, user id). 
 9. Payment webhook secrets set in Admin → Plugs; provider dashboards point at `https://…/webhooks/{razorpay|cashfree}`; test with a sandbox payment.
 10. Change the seeded demo passwords / remove demo accounts (`seed.py` is for dev only).
 11. Ship logs to a central store with retention limits; alert on 5xx rate, 429 spikes, webhook 401s, `rate limiter: redis unavailable`.
-12. Run `pytest` against a staging DB before each release.
+12. Run `pytest` before each release against a **throwaway local** Postgres only. The tests drop and recreate every table: never point them at staging, production or any database you want to keep (`backend/tests/db_guard.py` refuses other machines).
 
 ## v6 realtime parity (see API_V6_REALTIME_PARITY.md)
 - `/ws` authenticates exactly like REST (signature, expiry, token version, suspension); frames ≤ 64 KB, 30/s per socket.

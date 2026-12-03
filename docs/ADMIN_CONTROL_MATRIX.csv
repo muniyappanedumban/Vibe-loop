@@ -1,0 +1,674 @@
+kind,key,group,module,default,scopes,server_enforced,admin_page,audited
+config,modules.social,modules,both,true,"base,country,zone,tier,language",yes,Switchboard,yes (config.layer_put)
+config,modules.chat,modules,both,true,"base,country,zone,tier,language",yes,Switchboard,yes (config.layer_put)
+config,nav,nav,both,"{""social"": [{""key"": ""Home"", ""label"": ""Hub"", ""icon"": ""home"", ""enabled"": true, ""order"": 1}, {""key"": ""Explore"", ""label"": ""D","base,country,zone,tier,language",app-only / read where used,Nav Builder,yes (config.layer_put)
+config,screens.Live,screens,both,false,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Payout,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Copilot,screens,both,false,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Earnings,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.ReleaseGate,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.LoopDetail,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Towns,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Vibes,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.ChatThread,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Friends,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Security,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Settings,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.CreatorHub,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.CreateHub,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Vault,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Loops,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.NewLoop,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.FanReact,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Archive,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Editor,screens,both,false,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Audio,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Library,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Memory,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Features,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.Learn,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,screens.IconKit,screens,both,true,"base,country,zone,tier,language",app-only / read where used,Screen Switches,yes (config.layer_put)
+config,features.dswitch,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.swipeWorlds,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.chatBubble,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.post2chat,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.draftBridge,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.focusSwitch,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.statuses,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.towns,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.viewOnce,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.sendLater,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.polls,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.fadeChat,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.chatLock,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.payouts,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.paidLoops,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.live,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.promos,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.blog,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.news,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.appLinks,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.reviews,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.productReviews,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.vouches,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.speakUp,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.realtime,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.readReceipts,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.typing,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.voiceNotes,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.calls,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.push,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.e2ee,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.snaps,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.storyViewers,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.followRequests,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.liveCamera,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.demoMode,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.chatMedia,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.moodMedia,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.hushSettings,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.money,features,both,false,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.subscriptions,features,both,false,"base,country,zone,tier,language",money gate,Switchboard / All Switches,yes (config.layer_put)
+config,features.store,features,both,false,"base,country,zone,tier,language",money gate,Switchboard / All Switches,yes (config.layer_put)
+config,features.tips,features,both,false,"base,country,zone,tier,language",money gate,Switchboard / All Switches,yes (config.layer_put)
+config,features.ads,features,both,false,"base,country,zone,tier,language",money gate,Switchboard / All Switches,yes (config.layer_put)
+config,features.platformFees,features,both,false,"base,country,zone,tier,language",money gate,Switchboard / All Switches,yes (config.layer_put)
+config,features.showNotReady,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.feedDial,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.moodRing,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.echoes,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.hiddenVault,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.blinkChains,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.canvasPosts,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.watchParty,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.personas,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.videoRender,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.callsV2,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.moodCircle,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.richReplies,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.hoodWatch,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.darkroom,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.searchV2,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.highlights,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.blinkStickers,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.wellbeing,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.copyrightFlow,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.commentsV2,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.notInterested,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.watchEvents,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.drafts,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.audioPosts,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.sounds,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.places,features,both,true,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.orbit,features,both,false,"base,country,zone,tier,language",yes,Switchboard / All Switches,yes (config.layer_put)
+config,features.groupCalls,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.onboardingV2,features,both,true,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.rtlLayout,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.autoCaptions,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,features.qrTokens,features,both,false,"base,country,zone,tier,language",app-only / read where used,Switchboard / All Switches,yes (config.layer_put)
+config,limits.maxAccounts,limits,both,5,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.maxGroupSize,limits,both,50,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.statusHours,limits,both,24,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.editWindowMin,limits,both,15,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.undoWindowMin,limits,both,60,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.soundMaxSec,limits,both,300,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.noticeGroupWindowMin,limits,both,360,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.nearbyMaxKm,limits,both,25,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.orbitTtl1Min,limits,both,15,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.orbitTtl2Min,limits,both,60,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.orbitTtl3Min,limits,both,480,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.orbitMaxViewers,limits,both,20,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.groupCallMax,limits,both,4,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.blinkHours,limits,both,24,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.postVideoMaxSec,limits,both,60,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.blinkVideoMaxSec,limits,both,60,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.maxPhotosPerPost,limits,both,10,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.maxDrafts,limits,both,50,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.scheduleMaxDays,limits,both,30,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.uploadMaxMB,limits,both,1024,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.fileMaxMB,limits,both,100,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.voiceNoteMaxSec,limits,both,300,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.chatVideoMaxSec,limits,both,60,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.otpResendSec,limits,both,0,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,limits.autoHideReports,limits,both,5,"base,country,zone,tier,language",app-only / read where used,Feature Dials,yes (config.layer_put)
+config,fees.platformFee,fees,both,0.08,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,languages,languages,both,"{""default"": ""en"", ""available"": [""en"", ""as"", ""bn"", ""brx"", ""doi"", ""gu"", ""hi"", ""kn"", ""ks"", ""kok"", ""mai"", ""ml"", ""mni"", ""mr"",","base,country,zone,tier,language",app-only / read where used,Languages,yes (config.layer_put)
+config,banner,banner,both,null,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,moduleNames,moduleNames,both,"{""social"": ""Glow"", ""chat"": ""Hush""}","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,rtc.iceServers,rtc,both,"[{""urls"": [""stun:stun.l.google.com:19302""]}]","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.glow.privateProfile,defaults,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.glow.whoCanComment,defaults,both,"""everyone""","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.glow.schedulePosts,defaults,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.glow.lenses,defaults,both,"[""arctic"", ""aurora"", ""blush"", ""chai"", ""cinema"", ""cinematic"", ""citrus"", ""city"", ""cocoa"", ""cool"", ""diwali"", ""dusk"", ""eid"",","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.glow.feedTabs,defaults,both,"[""forYou"", ""circle"", ""trending"", ""fresh"", ""mood"", ""interests""]","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.glow.reactions,defaults,both,"[""heart"", ""fire"", ""laugh"", ""wow"", ""sad"", ""clap"", ""hundred"", ""sparkle""]","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.glow.hashtags,defaults,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.glow.mentions,defaults,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.onboarding.steps,defaults,both,"[""welcome"", ""profile"", ""vibeQuiz"", ""interests"", ""privacy"", ""feedPrefs"", ""follow"", ""hushIntro"", ""notifications"", ""done""]","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.hush.whoCanMessage,defaults,both,"""everyone""","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.hush.readReceipts,defaults,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.hush.lastSeen,defaults,both,"""everyone""","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.hush.typing,defaults,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.hush.fadeTimer,defaults,both,"""off""","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,defaults.hush.callTypes,defaults,both,"[""audio"", ""video""]","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,addons.glow.dailySpark,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.capsules,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.capsuleMaxDays,addons,both,3650,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.kudos,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.kudosPerDay,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.vibeMeter,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.streakGarden,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.streakFreezesPerMonth,addons,both,2,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.microChallenges,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.spotlightWall,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.hotTakeDuels,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.gratitudeJar,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.gratitudePerDay,addons,both,3,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.localPulse,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.localPulseHours,addons,both,24,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.localPulseHideAt,addons,both,3,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.skillSwap,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.askBox,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.askBoxPerDay,addons,both,20,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.memoryLane,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.goalLadder,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.goalLadderActive,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.wishShelf,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.photoPrompt,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.photoVotesPerWeek,addons,both,3,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.mentorMatch,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.mentorCapacity,addons,both,3,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.hiddenGems,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.recipeBox,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.bookNook,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.meetupBoard,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.meetupMaxCapacity,addons,both,50,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.collabCanvas,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.collabCanvasMaxAuthors,addons,both,8,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.officeHours,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.officeHoursMaxOpen,addons,both,20,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.fanMissions,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.fanMissionsMaxActive,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.moodboards,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.moodboardMaxPins,addons,both,200,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.timeLockPolls,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.timeLockMaxDays,addons,both,30,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.thankYouStories,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.thankYouPerDay,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.sunriseNotes,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.sunriseNotesPending,addons,both,2,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.remixRelay,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.remixRelayMaxLinks,addons,both,20,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.neighbourNod,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.neighbourNodsPerDay,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.creatorPollsBoard,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.creatorPollsMaxPinned,addons,both,3,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.complimentCards,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.complimentCardsPerDay,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.complimentShelfMax,addons,both,12,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.eventCountdowns,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.eventCountdownsMax,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.playlistPins,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.playlistPinsPerDay,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.twoTruths,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.twoTruthsRevealAt,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.bucketBoard,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.bucketMaxItems,addons,both,100,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.throwbackThursday,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.throwbackMinAgeDays,addons,both,30,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.vibeSwap,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.shoutoutSwap,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.shoutoutRangePct,addons,both,50,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.shoutoutRequestsPerDay,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.fitCheck,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.fitCheckMaxItems,addons,both,8,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.studyNotes,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.studyNotesPerDay,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.petCorner,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.petCornerMaxPets,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.localDeals,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.localDealsPerDay,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.localDealsMaxDays,addons,both,30,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.localDealsHideAt,addons,both,3,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.dailyDoodle,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.creatorMilestones,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.curiousCorner,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.curiousQuestionsPerDay,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.curiousBestPoints,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.wanderLists,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.wanderListMaxStops,addons,both,15,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.tongueSwap,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.tongueSwapRequestsPerDay,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.lendAHand,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.glow.lendAHandMaxSlots,addons,both,50,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.pacts,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.tab,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.safeArrival,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.safeArrivalMaxHours,addons,both,12,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.checkInCircle,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.planBoard,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.birthdayBuddy,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.rideRota,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.rideMaxSeats,addons,both,6,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.decisionDice,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.diceMaxOptions,addons,both,8,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.giftPool,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.giftMaxTarget,addons,both,100000,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.choreRotation,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.choresPerChat,addons,both,30,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.watchQueue,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.secretSanta,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.lendLog,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.habitBuddies,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.habitBuddiesMax,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.tripPlanner,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.tripMaxDays,addons,both,30,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.emergencyCard,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.remindThem,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.remindMaxDays,addons,both,60,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.remindPerDay,addons,both,20,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.meetingNotes,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.memoryJar,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.memoryJarMax,addons,both,500,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.kindnessStreak,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.quietReply,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.confessionBox,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.confessionsPerDay,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.timeZoneBoard,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.readLaterShelf,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.shelfMaxItems,addons,both,200,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.studySprint,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.sharedBudget,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.voteToPin,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.nightOwl,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.nightOwlMaxHours,addons,both,14,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.groupRoles,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.groupRolesMax,addons,both,30,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.shopList,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.shopListMaxItems,addons,both,100,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.deadlinePolls,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.deadlinePollMaxDays,addons,both,14,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.voiceNoteNotes,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.voiceNoteNoteMaxChars,addons,both,500,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.chatStreak,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.expenseCards,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.expenseCardsMax,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.houseRules,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.houseRulesMax,addons,both,20,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.placeNoteDrop,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.placeNoteMaxHours,addons,both,12,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.countdownTogether,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.countdownMaxDays,addons,both,365,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.countdownsPerChat,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.wakeUpBuddy,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.wakePerDay,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.wakeGraceMinutes,addons,both,15,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.gratitudeRound,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.recipeSwap,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.recipeSwapPerDay,addons,both,20,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.workoutPair,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.workoutLogsPerDay,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.workoutNudgesPerDay,addons,both,3,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.packingKits,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.packingKitsMax,addons,both,20,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.packingItemsMax,addons,both,80,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.moodWeather,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.nightQuestion,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.nightQuestionFromHour,addons,both,19,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.lostFound,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.lostFoundOpenMax,addons,both,30,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.silentCheck,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.silentCheckPerDay,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.silentCheckMaxHelpers,addons,both,5,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.sharedNotesPad,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.notesPadMaxChars,addons,both,5000,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.groupAnniversary,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.pollOfPlans,addons,both,true,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,addons.hush.pollOfPlansMaxOpen,addons,both,10,"base,country,zone,tier,language",app-only / read where used,Extras,yes (config.layer_put)
+config,access.signupOpen,access,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,access.maintenance,access,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,access.maintenanceMessage,access,both,"""We're tuning things up — back soon.""","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,access.minAppVersion,access,both,"""0.0.0""","base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,access.forceUpdate,access,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,auth.requirePhone,auth,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,security.twoFactor,security,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,security.stepUp,security,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,security.newDeviceAlerts,security,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,security.staffMfaRequired,security,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,security.granularRoles,security,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,security.sessionList,security,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,privacy.selfDelete,privacy,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,privacy.deletionGraceDays,privacy,both,30,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,privacy.selfExport,privacy,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,privacy.nominee,privacy,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,safety.ageGate,safety,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,safety.minAge,safety,both,13,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,safety.teenDefaults,safety,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,safety.parentalConsent,safety,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,safety.appeals,safety,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,safety.appealWindowDays,safety,both,30,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,safety.scanUploads,safety,both,false,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,safety.hashBlocklist,safety,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,spam.newAccountHours,spam,both,24,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,spam.newAccountDmPerHour,spam,both,10,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,spam.bulkSameText,spam,both,8,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,spam.autoRestrict,spam,both,true,"base,country,zone,tier,language",app-only / read where used,Config layers,yes (config.layer_put)
+config,theme,theme,both,"{""social"": {""preset"": ""studio"", ""primary"": ""#1B2A7A"", ""secondary"": ""#3A3FB8"", ""accent"": ""#E5488A"", ""bg"": ""#F3F4F8"", ""sur","base,country,zone,tier,language",app-only / read where used,Theme Studio,yes (config.layer_put)
+user_app_setting,defaults.glow.privateProfile,defaults,glow,false,"base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,defaults.glow.whoCanComment,defaults,glow,"""everyone""","base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,limits.blinkHours,limits,glow,24,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.postVideoMaxSec,limits,glow,60,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.blinkVideoMaxSec,limits,glow,60,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.maxPhotosPerPost,limits,glow,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,defaults.onboarding.steps,defaults,global,"[""welcome"", ""profile"", ""vibeQuiz"", ""interests"", ""privacy"", ""feedPrefs"", ""follow"", ""hushIntro"", ""notifications"", ""done""]","base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.maxDrafts,limits,glow,50,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,defaults.glow.schedulePosts,defaults,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.scheduleMaxDays,limits,glow,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.uploadMaxMB,limits,glow,1024,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,defaults.glow.lenses,defaults,glow,"[""arctic"", ""aurora"", ""blush"", ""chai"", ""cinema"", ""cinematic"", ""citrus"", ""city"", ""cocoa"", ""cool"", ""diwali"", ""dusk"", ""eid"",","base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,defaults.glow.feedTabs,defaults,glow,"[""forYou"", ""circle"", ""trending"", ""fresh"", ""mood"", ""interests""]","base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,defaults.glow.reactions,defaults,glow,"[""heart"", ""fire"", ""laugh"", ""wow"", ""sad"", ""clap"", ""hundred"", ""sparkle""]","base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,defaults.glow.hashtags,defaults,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,defaults.glow.mentions,defaults,glow,true,"base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,addons.glow.dailySpark,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.capsules,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.capsuleMaxDays,addons,glow,3650,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.kudos,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.kudosPerDay,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,defaults.hush.whoCanMessage,defaults,hush,"""everyone""","base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,defaults.hush.readReceipts,defaults,hush,true,"base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,defaults.hush.lastSeen,defaults,hush,"""everyone""","base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,defaults.hush.typing,defaults,hush,true,"base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,defaults.hush.fadeTimer,defaults,hush,"""off""","base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,addons.hush.pacts,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.tab,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.safeArrival,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.safeArrivalMaxHours,addons,hush,12,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.maxGroupSize,limits,hush,50,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.fileMaxMB,limits,hush,100,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.voiceNoteMaxSec,limits,hush,300,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.chatVideoMaxSec,limits,hush,60,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,defaults.hush.callTypes,defaults,hush,"[""audio"", ""video""]","base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.statusHours,limits,hush,24,"base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,limits.editWindowMin,limits,hush,15,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.undoWindowMin,limits,hush,60,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,access.signupOpen,access,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,auth.requirePhone,auth,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.otpResendSec,limits,global,0,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,security.twoFactor,security,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,security.stepUp,security,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,security.newDeviceAlerts,security,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,security.staffMfaRequired,security,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,security.granularRoles,security,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,security.sessionList,security,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,privacy.selfDelete,privacy,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,privacy.deletionGraceDays,privacy,global,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,privacy.selfExport,privacy,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,privacy.nominee,privacy,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,safety.ageGate,safety,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,safety.minAge,safety,global,13,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,safety.teenDefaults,safety,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,safety.parentalConsent,safety,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,safety.appeals,safety,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,safety.appealWindowDays,safety,global,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,safety.scanUploads,safety,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,safety.hashBlocklist,safety,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,spam.newAccountHours,spam,global,24,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,spam.newAccountDmPerHour,spam,global,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,spam.bulkSameText,spam,global,8,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,spam.autoRestrict,spam,global,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.maxAccounts,limits,global,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,access.maintenance,access,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,access.maintenanceMessage,access,global,"""We're tuning things up \u2014 back soon.""","base,country,zone,tier,language",app-only,User App Settings,yes
+user_app_setting,access.minAppVersion,access,global,"""0.0.0""","base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,access.forceUpdate,access,global,false,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,limits.autoHideReports,limits,global,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.vibeMeter,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.streakGarden,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.streakFreezesPerMonth,addons,glow,2,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.microChallenges,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.spotlightWall,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.hotTakeDuels,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.gratitudeJar,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.gratitudePerDay,addons,glow,3,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.localPulse,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.localPulseHours,addons,glow,24,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.localPulseHideAt,addons,glow,3,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.skillSwap,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.askBox,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.askBoxPerDay,addons,glow,20,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.memoryLane,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.goalLadder,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.goalLadderActive,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.wishShelf,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.photoPrompt,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.photoVotesPerWeek,addons,glow,3,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.mentorMatch,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.mentorCapacity,addons,glow,3,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.hiddenGems,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.recipeBox,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.bookNook,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.meetupBoard,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.meetupMaxCapacity,addons,glow,50,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.collabCanvas,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.collabCanvasMaxAuthors,addons,glow,8,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.officeHours,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.officeHoursMaxOpen,addons,glow,20,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.fanMissions,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.fanMissionsMaxActive,addons,glow,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.moodboards,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.moodboardMaxPins,addons,glow,200,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.timeLockPolls,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.timeLockMaxDays,addons,glow,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.thankYouStories,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.thankYouPerDay,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.checkInCircle,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.planBoard,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.birthdayBuddy,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.rideRota,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.rideMaxSeats,addons,hush,6,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.decisionDice,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.diceMaxOptions,addons,hush,8,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.giftPool,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.giftMaxTarget,addons,hush,100000,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.choreRotation,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.choresPerChat,addons,hush,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.watchQueue,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.secretSanta,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.lendLog,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.habitBuddies,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.habitBuddiesMax,addons,hush,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.tripPlanner,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.tripMaxDays,addons,hush,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.emergencyCard,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.remindThem,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.remindMaxDays,addons,hush,60,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.remindPerDay,addons,hush,20,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.meetingNotes,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.memoryJar,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.memoryJarMax,addons,hush,500,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.kindnessStreak,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.quietReply,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.confessionBox,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.confessionsPerDay,addons,hush,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.timeZoneBoard,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.readLaterShelf,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.shelfMaxItems,addons,hush,200,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.studySprint,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.sharedBudget,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.voteToPin,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.sunriseNotes,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.sunriseNotesPending,addons,glow,2,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.remixRelay,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.remixRelayMaxLinks,addons,glow,20,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.neighbourNod,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.neighbourNodsPerDay,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.creatorPollsBoard,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.creatorPollsMaxPinned,addons,glow,3,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.complimentCards,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.complimentCardsPerDay,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.complimentShelfMax,addons,glow,12,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.eventCountdowns,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.eventCountdownsMax,addons,glow,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.playlistPins,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.playlistPinsPerDay,addons,glow,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.twoTruths,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.twoTruthsRevealAt,addons,glow,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.bucketBoard,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.bucketMaxItems,addons,glow,100,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.throwbackThursday,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.throwbackMinAgeDays,addons,glow,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.vibeSwap,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.shoutoutSwap,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.shoutoutRangePct,addons,glow,50,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.shoutoutRequestsPerDay,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.fitCheck,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.fitCheckMaxItems,addons,glow,8,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.studyNotes,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.studyNotesPerDay,addons,glow,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.petCorner,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.petCornerMaxPets,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.localDeals,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.localDealsPerDay,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.localDealsMaxDays,addons,glow,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.localDealsHideAt,addons,glow,3,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.dailyDoodle,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.creatorMilestones,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.curiousCorner,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.curiousQuestionsPerDay,addons,glow,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.curiousBestPoints,addons,glow,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.wanderLists,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.wanderListMaxStops,addons,glow,15,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.tongueSwap,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.tongueSwapRequestsPerDay,addons,glow,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.lendAHand,addons,glow,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.glow.lendAHandMaxSlots,addons,glow,50,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.nightOwl,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.nightOwlMaxHours,addons,hush,14,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.groupRoles,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.groupRolesMax,addons,hush,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.shopList,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.shopListMaxItems,addons,hush,100,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.deadlinePolls,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.deadlinePollMaxDays,addons,hush,14,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.voiceNoteNotes,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.voiceNoteNoteMaxChars,addons,hush,500,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.chatStreak,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.expenseCards,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.expenseCardsMax,addons,hush,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.houseRules,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.houseRulesMax,addons,hush,20,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.placeNoteDrop,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.placeNoteMaxHours,addons,hush,12,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.countdownTogether,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.countdownMaxDays,addons,hush,365,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.countdownsPerChat,addons,hush,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.wakeUpBuddy,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.wakePerDay,addons,hush,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.wakeGraceMinutes,addons,hush,15,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.gratitudeRound,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.recipeSwap,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.recipeSwapPerDay,addons,hush,20,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.workoutPair,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.workoutLogsPerDay,addons,hush,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.workoutNudgesPerDay,addons,hush,3,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.packingKits,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.packingKitsMax,addons,hush,20,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.packingItemsMax,addons,hush,80,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.moodWeather,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.nightQuestion,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.nightQuestionFromHour,addons,hush,19,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.lostFound,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.lostFoundOpenMax,addons,hush,30,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.silentCheck,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.silentCheckPerDay,addons,hush,10,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.silentCheckMaxHelpers,addons,hush,5,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.sharedNotesPad,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.notesPadMaxChars,addons,hush,5000,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.groupAnniversary,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.pollOfPlans,addons,hush,true,"base,country,zone,tier,language",yes,User App Settings,yes
+user_app_setting,addons.hush.pollOfPlansMaxOpen,addons,hush,10,"base,country,zone,tier,language",yes,User App Settings,yes
+admin_page,dashboard,page,,Mission Control,,RBAC (perms.py),Mission Control,writes audited
+admin_page,users,page,,Members,,RBAC (perms.py),Members,writes audited
+admin_page,moderation,page,,Mod Queue,,RBAC (perms.py),Mod Queue,writes audited
+admin_page,payouts,page,,Cashouts,,RBAC (perms.py),Cashouts,writes audited
+admin_page,health,page,,Vitals,,RBAC (perms.py),Vitals,writes audited
+admin_page,costs,page,,Burn Rate,,RBAC (perms.py),Burn Rate,writes audited
+admin_page,flags,page,,Switchboard,,RBAC (perms.py),Switchboard,writes audited
+admin_page,audit,page,,Paper Trail,,RBAC (perms.py),Paper Trail,writes audited
+admin_page,privacy,page,,Privacy Desk,,RBAC (perms.py),Privacy Desk,writes audited
+admin_page,retention,page,,Retention,,RBAC (perms.py),Retention,writes audited
+admin_page,abuse,page,,Spam Shield,,RBAC (perms.py),Spam Shield,writes audited
+admin_page,appeals,page,,Appeals,,RBAC (perms.py),Appeals,writes audited
+admin_page,scan,page,,Scan Queue,,RBAC (perms.py),Scan Queue,writes audited
+admin_page,incidents,page,,Incidents,,RBAC (perms.py),Incidents,writes audited
+admin_page,extras,page,,Extras,,RBAC (perms.py),Extras,writes audited
+admin_page,revenue,page,,Revenue Pulse,,RBAC (perms.py),Revenue Pulse,writes audited
+admin_page,analytics,page,,Pulse Analytics,,RBAC (perms.py),Pulse Analytics,writes audited
+admin_page,bi,page,,Business Intel,,RBAC (perms.py),Business Intel,writes audited
+admin_page,trends,page,,Regional Trends,,RBAC (perms.py),Regional Trends,writes audited
+admin_page,feedsearch,page,,Feed & Search,,RBAC (perms.py),Feed & Search,writes audited
+admin_page,sounds,page,,Sound Library,,RBAC (perms.py),Sound Library,writes audited
+admin_page,location,page,,Maps & Location,,RBAC (perms.py),Maps & Location,writes audited
+admin_page,announcements,page,,Megaphone,,RBAC (perms.py),Megaphone,writes audited
+admin_page,campaigns,page,,Campaigns,,RBAC (perms.py),Campaigns,writes audited
+admin_page,roles,page,,Role Matrix,,RBAC (perms.py),Role Matrix,writes audited
+admin_page,navigation,page,,Nav Builder,,RBAC (perms.py),Nav Builder,writes audited
+admin_page,themes,page,,Theme Studio,,RBAC (perms.py),Theme Studio,writes audited
+admin_page,presets,page,,Filter Presets,,RBAC (perms.py),Filter Presets,writes audited
+admin_page,userapp,page,,User App Settings,,RBAC (perms.py),User App Settings,writes audited
+admin_page,switches,page,,All Switches,,RBAC (perms.py),All Switches,writes audited
+admin_page,screens,page,,Screen Switches,,RBAC (perms.py),Screen Switches,writes audited
+admin_page,limits,page,,Feature Dials,,RBAC (perms.py),Feature Dials,writes audited
+admin_page,zones,page,,Zones,,RBAC (perms.py),Zones,writes audited
+admin_page,geo,page,,India Locations,,RBAC (perms.py),India Locations,writes audited
+admin_page,slabs,page,,Tiers,,RBAC (perms.py),Tiers,writes audited
+admin_page,languages,page,,Lingo,,RBAC (perms.py),Lingo,writes audited
+admin_page,i18n,page,,Translations,,RBAC (perms.py),Translations,writes audited
+admin_page,preview,page,,Preview Room,,RBAC (perms.py),Preview Room,writes audited
+admin_page,otp,page,,Login Watch,,RBAC (perms.py),Login Watch,writes audited
+admin_page,identity,page,,ID Desk,,RBAC (perms.py),ID Desk,writes audited
+admin_page,chat,page,,Hush & Hoods,,RBAC (perms.py),Hush & Hoods,writes audited
+admin_page,channels,page,,Channels,,RBAC (perms.py),Channels,writes audited
+admin_page,realtime,page,,Realtime Monitor,,RBAC (perms.py),Realtime Monitor,writes audited
+admin_page,render,page,,Render Queue,,RBAC (perms.py),Render Queue,writes audited
+admin_page,calls,page,,Call Log,,RBAC (perms.py),Call Log,writes audited
+admin_page,push,page,,Push Center,,RBAC (perms.py),Push Center,writes audited
+admin_page,e2ee,page,,E2EE & Keys,,RBAC (perms.py),E2EE & Keys,writes audited
+admin_page,finance,page,,Finance Centre,,RBAC (perms.py),Finance Centre,writes audited
+admin_page,sparkboost,page,,Spark Boost,,RBAC (perms.py),Spark Boost,writes audited
+admin_page,adsdesk,page,,Ads Desk,,RBAC (perms.py),Ads Desk,writes audited
+admin_page,promocentre,page,,Promotion Centre,,RBAC (perms.py),Promotion Centre,writes audited
+admin_page,approvals,page,,Approvals,,RBAC (perms.py),Approvals,writes audited
+admin_page,txmon,page,,Tx Monitor,,RBAC (perms.py),Tx Monitor,writes audited
+admin_page,kyc,page,,KYC Desk,,RBAC (perms.py),KYC Desk,writes audited
+admin_page,cashflow,page,,Cashflow,,RBAC (perms.py),Cashflow,writes audited
+admin_page,refunds,page,,Refund Desk,,RBAC (perms.py),Refund Desk,writes audited
+admin_page,recon,page,,Reconcile,,RBAC (perms.py),Reconcile,writes audited
+admin_page,earn,page,,Earn & Books,,RBAC (perms.py),Earn & Books,writes audited
+admin_page,money,page,,Money switches,,RBAC (perms.py),Money switches,writes audited
+admin_page,paymethods,page,,Payment Methods,,RBAC (perms.py),Payment Methods,writes audited
+admin_page,plans,page,,Backstage Pass,,RBAC (perms.py),Backstage Pass,writes audited
+admin_page,countries,page,,Country pricing,,RBAC (perms.py),Country pricing,writes audited
+admin_page,boosts,page,,Boosts,,RBAC (perms.py),Boosts,writes audited
+admin_page,stash,page,,Stash,,RBAC (perms.py),Stash,writes audited
+admin_page,plugs,page,,Plugs,,RBAC (perms.py),Plugs,writes audited
+admin_page,allkeys,page,,All Keys,,RBAC (perms.py),All Keys,writes audited
+admin_page,promos,page,,Promos,,RBAC (perms.py),Promos,writes audited
+admin_page,uploads,page,,Uploads,,RBAC (perms.py),Uploads,writes audited
+admin_page,pages,page,,Page Studio,,RBAC (perms.py),Page Studio,writes audited
+admin_page,blog,page,,The Loopdown / Fresh Wire,,RBAC (perms.py),The Loopdown / Fresh Wire,writes audited
+admin_page,reviews,page,,Reviews Desk,,RBAC (perms.py),Reviews Desk,writes audited
+admin_page,speakup,page,,Speak Up Desk,,RBAC (perms.py),Speak Up Desk,writes audited
+admin_page,grievance,page,,Grievance Desk,,RBAC (perms.py),Grievance Desk,writes audited
+admin_page,helpcentre,page,,Help Centre,,RBAC (perms.py),Help Centre,writes audited
+admin_page,supportdesk,page,,Vibe Desk,,RBAC (perms.py),Vibe Desk,writes audited
+admin_page,copyright,page,,Copyright Desk,,RBAC (perms.py),Copyright Desk,writes audited
+admin_page,rights,page,,Rights Registry,,RBAC (perms.py),Rights Registry,writes audited
+admin_page,uploadrights,page,,Upload Rights,,RBAC (perms.py),Upload Rights,writes audited
+admin_page,stickers,page,,Sticker Watch,,RBAC (perms.py),Sticker Watch,writes audited
+admin_page,settings,page,,Cockpit,,RBAC (perms.py),Cockpit,writes audited
+admin_page,emoji,page,,VibeMoji Vault,,RBAC (perms.py),VibeMoji Vault,writes audited
+admin_page,features,page,,Trendcheck,,RBAC (perms.py),Trendcheck,writes audited
+admin_page,search,page,,Seek,,RBAC (perms.py),Seek,writes audited
+admin_page,learn,page,,Levelup,,RBAC (perms.py),Levelup,writes audited

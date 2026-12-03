@@ -1,7 +1,8 @@
-// Chat module icon set — duotone (soft fill + stroke), distinct from the Social module's line icons.
+// Hush (chat module) icon set — duotone: stroke over an aqua-gradient fill, distinct from Glow's prism duotone.
 import React from 'react';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
-export type ChatIconName = 'chats' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
+import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { AQUA } from './theme';
+export type ChatIconName = 'chats' | 'speaker' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
   | 'unlock' | 'poll' | 'forward' | 'search' | 'mute' | 'bell' | 'plus' | 'back' | 'qr' | 'wave' | 'heart' | 'shield' | 'switch' | 'eye' | 'check' | 'close' | 'clock'
   | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark';
 const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
@@ -26,6 +27,7 @@ const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   forward: (c) => <Path d="M14 6l5.5 5.5L14 17M19 11.5h-8.5a6 6 0 0 0-6 6V19" stroke={c} />,
   search: (c, f) => <><Circle cx="10.5" cy="10.5" r="6" fill={f} stroke={c} /><Path d="m15 15 5 5" stroke={c} /></>,
   mute: (c, f) => <><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill={f} stroke={c} /><Path d="m16 9.5 5 5M21 9.5l-5 5" stroke={c} /></>,
+  speaker: (c, f) => <><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill={f} stroke={c} /><Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" stroke={c} /></>,
   bell: (c, f) => <><Path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" fill={f} stroke={c} /><Path d="M10 20.5h4" stroke={c} /></>,
   plus: (c) => <Path d="M12 5v14M5 12h14" stroke={c} />,
   back: (c) => <Path d="M14.5 5.5 8 12l6.5 6.5" stroke={c} />,
@@ -56,5 +58,12 @@ const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   spark: (c, f) => <Path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z" fill={f} stroke={c} />,
 };
 export function ChatIcon({ name, size = 22, color = '#0B1F24', fill }: { name: ChatIconName; size?: number; color?: string; fill?: string }) {
-  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">{(D[name] ?? D.spark)(color, fill ?? color + '2E')}</Svg>;
+  const gid = 'hi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const light = /^#f|^#e|^white|^rgba\(255/i.test(color);
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      {fill ? null : <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={light ? '#FFFFFF' : AQUA[0]} stopOpacity={0.38} /><Stop offset="1" stopColor={light ? '#FFFFFF' : AQUA[1]} stopOpacity={0.12} /></LinearGradient></Defs>}
+      {(D[name] ?? D.spark)(color, fill ?? `url(#${gid})`)}
+    </Svg>
+  );
 }

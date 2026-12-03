@@ -8,6 +8,14 @@ ENV = os.environ.get("ENV", "dev").strip().lower()
 if ENV not in ("dev", "prod"): raise RuntimeError(f"ENV must be dev or prod (got {ENV!r})")
 IS_PROD = ENV == "prod"
 
+def api_docs_settings(is_prod: bool, override: str | None = None) -> dict:
+    """FastAPI docs/schema URLs. DP-04 (decided 27 Nov 2026, owner may override): off in prod (/docs, /redoc,
+    /openapi.json return 404) so the full API surface isn't published; on in dev/staging for testers and validate_api.py.
+    Owner override: API_DOCS_IN_PROD=1 turns them back on in prod."""
+    if is_prod and (override if override is not None else os.environ.get("API_DOCS_IN_PROD", "")) != "1":
+        return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    return {}
+
 PROD_REQUIRED = ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS")
 MIN_SECRET_LEN = 32
 
@@ -20,6 +28,7 @@ def production_problems(env) -> list[str]:
     if len({env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET") if env.get(k)}) < len([k for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET") if env.get(k)]):
         out.append("JWT_SECRET, APPROVAL_SECRET and OTP_SECRET must all be different")
     if env.get("DEMO_OTP", "") != "0": out.append("DEMO_OTP must be 0 (demo codes would be returned in API responses)")
+    if env.get("SANDBOX_MONEY", "") == "1": out.append("SANDBOX_MONEY must be 0 (the built-in payment sandbox would accept fake payments)")
     origins = [o.strip() for o in (env.get("CORS_ORIGINS") or "").split(",") if o.strip()]
     if "*" in origins: out.append('CORS_ORIGINS must list explicit origins, not "*"')
     return out
@@ -48,18 +57,22 @@ JWT_SECRET = os.environ.get("JWT_SECRET") or _dev_secret("JWT_SECRET")
 APPROVAL_SECRET = os.environ.get("APPROVAL_SECRET") or _dev_secret("APPROVAL_SECRET")
 OTP_SECRET = (os.environ.get("OTP_SECRET") or _dev_secret("OTP_SECRET")).encode()
 DEMO_OTP = os.environ.get("DEMO_OTP", "0" if IS_PROD else "1") == "1"
+# Staging/dev money sandbox: with no provider keys configured, payments, refunds and payouts run through a built-in
+# simulator (every order is test mode). Prod refuses to start with it on. PUBLIC_API_URL builds absolute sandbox links.
+SANDBOX_MONEY = os.environ.get("SANDBOX_MONEY", "0" if IS_PROD else "1") == "1"
+PUBLIC_API_URL = os.environ.get("PUBLIC_API_URL", "").rstrip("/")
 # Access tokens: 12 h by default, never more than 24 h. Clock-skew leeway for exp/iat checks.
 ACCESS_TTL_MIN = max(5, min(int(os.environ.get("ACCESS_TTL_MIN", "720")), 1440))
 JWT_LEEWAY_SEC = int(os.environ.get("JWT_LEEWAY_SEC", "30"))
 APPROVAL_TTL_SEC = 300
-PLATFORM_FEE = float(os.environ.get("PLATFORM_FEE", "0.08"))
+PLATFORM_FEE = float(os.environ.get("PLATFORM_FEE", "0"))
 CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
 
 # Database pool (per API process). Total connections ≈ replicas × workers × (POOL_SIZE + MAX_OVERFLOW) — keep below Postgres max_connections / PgBouncer.
 POOL_SIZE = int(os.environ.get("POOL_SIZE", "10"))
 MAX_OVERFLOW = int(os.environ.get("MAX_OVERFLOW", "20"))
 POOL_RECYCLE = int(os.environ.get("POOL_RECYCLE", "1800"))
-POOL_TIMEOUT = int(os.environ.get("POOL_TIMEOUT", "30"))
+POOL_TIMEOUT = int(os.environ.get("POOL_TIMEOUT", "5"))   # LOAD-1: wait at most 5 s for a DB connection, then shed with 503 (was 30 s → 504 pile-ups)
 STATEMENT_TIMEOUT_MS = int(os.environ.get("STATEMENT_TIMEOUT_MS", "15000"))
 
 # Shared rate-limit store. Unset → in-memory (single process only).
@@ -67,7 +80,8 @@ REDIS_URL = os.environ.get("REDIS_URL", "").strip() or None
 # Set to 1 only when the API sits behind a proxy/load balancer you control that sets X-Forwarded-For.
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
 # Signed links for private chat attachments (opened outside the app, without the bearer header).
-MEDIA_LINK_TTL_SEC = int(os.environ.get("MEDIA_LINK_TTL_SEC", "86400"))
+MEDIA_LINK_TTL_SEC = int(os.environ.get("MEDIA_LINK_TTL_SEC", "900"))      # chat files: a link lives at most this long (one window, no grace); 15 min
+STORE_LINK_TTL_SEC = int(os.environ.get("STORE_LINK_TTL_SEC", "300"))      # a paid file's link: 5 min
 
 # Optional read replica (streaming replica / PgBouncer pool pointing at it). Unset → reads use the primary.
 # Only endpoints that explicitly depend on get_read_db use it; replicas lag, so never read-your-own-writes paths.

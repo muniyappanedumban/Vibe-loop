@@ -5,6 +5,7 @@ from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 from tests.test_v4 import upload, PNG
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 PDF = b"%PDF-1.4\n% private attachment\n"
@@ -137,6 +138,7 @@ def test_production_config_guard():
     assert any("DEMO_OTP" in p for p in production_problems({**good, "DEMO_OTP": "1"}))
     assert any("DEMO_OTP" in p for p in production_problems({k: v for k, v in good.items() if k != "DEMO_OTP"}))
     assert any("CORS" in p for p in production_problems({**good, "CORS_ORIGINS": "*"}))
+    assert any("SANDBOX_MONEY" in p for p in production_problems({**good, "SANDBOX_MONEY": "1"}))
     assert any("different" in p for p in production_problems({**good, "APPROVAL_SECRET": "j" * 40}))
     assert any("32" in p for p in production_problems({**good, "JWT_SECRET": "short"}))
 
@@ -196,10 +198,13 @@ def test_redis_backend_when_available():
     retry = b.hit("k", 2, 60); assert retry and 1 <= retry <= 60
     b.reset()
     dead = RedisBackend("redis://localhost:1/0")
-    assert dead.hit("k", 1, 60) is None  # fail-open when redis is down
+    assert dead.hit("k", 1, 60) is None  # redis down: counted in-process (ENT-03), first hit allowed
+    assert dead.hit("k", 1, 60)  # …and the second is limited, not waved through
 
 # ---------- webhooks ----------
-def test_webhook_replay_and_timestamp(client, admin):
+def test_webhook_replay_and_timestamp(client, admin, monkeypatch):
+    from app.providers import cashfree, razorpay
+    for g in (razorpay, cashfree): monkeypatch.setattr(g, "link_paid", lambda cfg, ref: 10**9)   # the gateway is asked before an order is paid; never over the network
     from tests.test_v3 import _order, _status
     client.put("/admin/integrations", json={"razorpay": {"keyId": "k", "keySecret": "s", "webhookSecret": "whsec_r"},
                                             "cashfree": {"appId": "a", "secretKey": "s", "webhookSecret": "cf_s"}}, headers=admin)
@@ -239,7 +244,8 @@ def test_pages_refuse_html(client, admin):
 
 def test_non_media_files_download_as_attachment(client, riya):
     mp3 = upload(client, riya, "song.mp3", b"ID3" + b"\x00" * 64)
-    g = client.get(mp3["url"]); assert g.status_code == 200 and g.headers["content-disposition"].startswith("attachment")
+    assert client.get(mp3["url"]).status_code == 404      # not published: nobody else's (media piece two)
+    g = client.get(mp3["url"], headers=riya); assert g.status_code == 200 and g.headers["content-disposition"].startswith("attachment")
     assert "sandbox" in g.headers["content-security-policy"]
     exe = client.post("/uploads", headers=riya, json={"filename": "x.exe", "size": 10}); assert exe.status_code == 415
     sid = client.post("/uploads", headers=riya, json={"filename": "fake.pdf", "size": 10}).json()["uploadId"]

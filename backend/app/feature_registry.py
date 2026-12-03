@@ -1,0 +1,473 @@
+"""Feature registry (India-only Admin Control §04): one typed list of every `features.<key>` switch, plus staged
+percentage rollouts, safety/legal holds and rollback, on top of the existing config layers (config_resolver).
+
+It does not add a second config system. Layers (base → country → zone → slab → lang) still decide a switch; this module
+only *narrows* the result, after the layers, in this order (deny wins):
+  1. protected keys (security / consent / E2EE / safety reporting) are always on — no layer, hold or rollout turns them off;
+  2. a hold (kind safety | legal | parent) turns a key off everywhere;
+  3. a key whose dependency is off is off;
+  4. a published or paused rollout keeps the key on only for a stable cohort (sha256(salt:key:user) % 100 < pct);
+     signed-out viewers count as outside the cohort until the rollout reaches 100 %.
+Rollout lifecycle: draft → review → published ⇄ paused → archived → (restore) draft. Publishing needs a second staff
+member (maker ≠ checker). Every publish is versioned; rollback restores the previous published version and
+"last known good" is the version staff marked good. Stored in KV (appcfg / featureRollouts, featureHolds): no migration.
+"""
+import hashlib, logging, re, secrets, time
+from fastapi import APIRouter, Body, Depends, HTTPException
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .perms import perm
+from .security import audit
+
+router = APIRouter(tags=["feature-registry"])
+STAFF = perm("config")
+
+# key → (module, owner lane, sensitivity, depends on). Anything in BASE["features"] not listed is module "core",
+# sensitivity "normal". Sensitivity: normal | money | protected.
+# Money sub-switches have no dependsOn here on purpose: app-config mirrors each admin setting as stored, and the
+# money master switch is enforced server-side by the money gate ("Not enabled"), see tests/test_v3.py.
+# E2EE and safety reporting: holds, rollouts, modes (with their platform and version limits) and timed schedules can't touch them. An admin's own ON/OFF in the layers works exactly as before
+# this registry (test_v5 speak up off, test_v6 e2ee off). Whether OFF should be refused altogether (spec §04) is the owner's decision.
+PROTECTED = {"e2ee", "speakUp"}
+META = {
+    "groupInvites": ("hush", "vibeloop2", "normal", []), "collabRequests": ("glow", "vibeloop2", "normal", []), "discover": ("glow", "vibeloop2", "normal", []),
+    "recall": ("glow", "vibeloop2", "normal", []), "postArchive": ("glow", "vibeloop2", "normal", []),
+    **{k: ("glow", "vibeloop4", "normal", []) for k in ("createHub", "feedPrefs", "loops", "studioFx", "addonsHub", "catalog", "insights", "keepers", "levelUp", "memeMaker", "posterMaker", "socOriginals", "nearby")},
+    **{k: ("money", "vibeloop3", "normal", []) for k in ("earn",)}, **{k: ("reach", "vibeloop3", "normal", []) for k in ("brandEnquiries",)},
+    "chatExport": ("hush", "vibeloop4", "normal", []),  # R21; keep OFF until the Noto font pack (Indian scripts) is added
+    "e2ee": ("hush", "vibeloop4", "protected", []), "speakUp": ("core", "vibeloop6", "protected", []),
+    "money": ("money", "vibeloop3", "money", []), "tips": ("money", "vibeloop3", "money", []),
+    "subscriptions": ("money", "vibeloop3", "money", []), "store": ("money", "vibeloop3", "money", []),
+    "payouts": ("money", "vibeloop3", "money", []), "paidLoops": ("money", "vibeloop3", "money", []),
+    "platformFees": ("money", "vibeloop3", "money", []), "ads": ("reach", "vibeloop3", "money", []),
+    "promos": ("reach", "vibeloop3", "normal", []),
+    "calls": ("hush", "vibeloop2", "normal", []), "callsV2": ("hush", "vibeloop2", "normal", ["calls"]),
+    "groupCalls": ("hush", "vibeloop2", "normal", ["calls"]), "chatLock": ("hush", "vibeloop2", "normal", []),
+    "hiddenVault": ("hush", "vibeloop2", "normal", []), "chatMedia": ("hush", "vibeloop2", "normal", []),
+    "viewOnce": ("hush", "vibeloop2", "normal", []), "sendLater": ("hush", "vibeloop2", "normal", []),
+    "fadeChat": ("hush", "vibeloop2", "normal", []), "readReceipts": ("hush", "vibeloop2", "normal", []),
+    "typing": ("hush", "vibeloop2", "normal", []), "voiceNotes": ("hush", "vibeloop2", "normal", []),
+    "hushSettings": ("hush", "vibeloop2", "normal", []), "chatBackup": ("hush", "vibeloop2", "normal", ["e2ee"]),
+    "live": ("glow", "vibeloop1", "normal", []), "liveCamera": ("glow", "vibeloop1", "normal", ["live"]),
+    "watchParty": ("glow", "vibeloop1", "normal", ["live"]), "searchV2": ("glow", "vibeloop2", "normal", []),
+    "highlights": ("glow", "vibeloop2", "normal", []), "blinkStickers": ("glow", "vibeloop2", "normal", []),
+    "commentsV2": ("glow", "vibeloop2", "normal", []), "echoes": ("glow", "vibeloop2", "normal", []),
+    "autoCaptions": ("glow", "vibeloop6", "normal", ["videoRender"]), "cutroomMix": ("glow", "vibeloop6", "normal", ["videoRender"]),
+    "orbit": ("glow", "vibeloop4", "normal", ["places"]), "qrTokens": ("core", "vibeloop4", "normal", []),
+    # V2 Glow discovery (#349, vibeloop5) — owner names in ALIASES point here; listed once their module adds them to BASE
+    **{k: ("glow", "vibeloop5", "normal", []) for k in ("timeBox", "discoveryReset", "moodDiscovery", "loopTrails", "loopPulse", "communityQuestions",
+                                                         "momentCards", "dailyDigest", "skillJourney", "creatorRequests", "focusViewing", "communityPremiere", "library")},
+}
+# New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
+NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
+           "oneTap": [], "location": [], "hinglishTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [],   # R71 (vibeloop4 app items)
+           **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
+META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
+# R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
+META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
+META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})   # audit A: Hood rules re-accept, events, reputation
+META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
+# Keys the app asks for and no server code does: ON today because nothing said OFF. Listed so that staff can switch them.
+APP_ONLY_ON = ("chatCopy", "emojiSuggest",   # chatExport left: OFF by default since R21 (config_resolver), until the font pack
+               "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips")
+SIDES = ("glow", "hush")
+PAIRED = {k for k in NEW_OFF if k != "location"}
+PAIR_KEYS = [f"{s}.{k}" for k in sorted(PAIRED) for s in SIDES]   # only narrows its key: no value of its own = the key's value
+
+log = logging.getLogger("vibeloop.features")
+_told: set = set()
+def _tell(what: str, key):
+    """Once per process, the key only: never a person or a stored value."""
+    k = (what, str(key)[:60])
+    if k not in _told and len(_told) < 500: _told.add(k); log.error("feature switch %s: %s", *k)
+
+def asked(features: dict, key: str, side: str | None = None) -> bool:
+    """The one answer for a switch. A key nobody registered is OFF; so is a section nobody knows."""
+    if side is not None:
+        if side not in SIDES: _tell("unknown section", side); return False
+        if key not in PAIRED: _tell("has no switch per section", key); return False
+        return asked(features, key) and features.get(f"{side}.{key}") is True
+    if key not in _known() and key not in ALIASES: _tell("asked but not registered", key); return False
+    return features.get(key) is True
+
+# Their OFF is the open side: a value, hold, mode or rollout nobody can read must not lift them. Safe search is also out of reach of every hold,
+# mode and rollout (minors always have it while staff have it ON); staff's own ON/OFF in the layers decides.
+PROTECTS = {"safeSearch", "hoodWatch", "copyrightFlow", "chatLock", "hiddenVault", "wellbeing"}
+NEVER_LIFTED = PROTECTED | {"safeSearch"}
+STATES = ("draft", "review", "published", "paused", "archived")
+HOLD_KINDS = ("emergency", "safety", "legal", "parent")  # V2 §0.5: emergency deny first, then legal/entitlement
+MODES = ("on", "off", "read_only", "maintenance")
+PLATFORMS = ("android", "ios", "web")
+# V2 §0.3 registry (owner 28 Nov, .coord/OWNER_SPEC_V2_FEATURE_REGISTRY.md): F001–F029. New features default OFF.
+# Keys that already exist as a working switch are ALIASES (one switch, two names) — "reuse existing equivalent keys".
+V2 = {"F001": "glow.discovery.mood", "F002": "glow.discovery.timebox", "F003": "glow.trails", "F004": "glow.local", "F005": "glow.spaces",
+      "F006": "glow.pulse", "F007": "glow.passport", "F008": "glow.questions", "F009": "glow.moments", "F010": "glow.digest",
+      "F011": "glow.skills", "F012": "glow.requests", "F013": "glow.focus", "F014": "glow.premiere", "F015": "glow.reset",
+      "F016": "hush.connect", "F017": "glow.video.long", "F018": "glow.video.short", "F019": "glow.video.live", "F020": "glow.audio",
+      "F021": "glow.library", "F022": "glow.download", "F023": "hush.work", "F024": "hush.vault", "F025": "glow.comments",
+      "F026": "glow.reactions", "F027": "glow.follow", "F028": "glow.embed", "F029": "glow.remix"}
+# The owner's dotted name → the ONE real switch (camelCase, like every other features.* key). Built by vibeloop5 (#349) or
+# already existing. A target that isn't on the server yet resolves OFF (fail closed) until its module ships.
+ALIASES = {"glow.video.live": "live", "glow.follow": "followRequests", "hush.vault": "hiddenVault",          # existing core switches
+           "glow.discovery.mood": "moodDiscovery", "glow.discovery.timebox": "timeBox", "glow.trails": "loopTrails",
+           "glow.local": "places", "glow.spaces": "towns", "glow.pulse": "loopPulse", "glow.questions": "communityQuestions",
+           "glow.moments": "momentCards", "glow.digest": "dailyDigest", "glow.skills": "skillJourney", "glow.requests": "creatorRequests",
+           "glow.focus": "focusViewing", "glow.premiere": "communityPremiere", "glow.reset": "discoveryReset",
+           "glow.library": "library"}  # F021 (vibeloop5 #371)
+V2_KEYS = [k for k in V2.values() if k not in ALIASES]
+
+def parents(key: str) -> list[str]:
+    """glow.discovery.mood → [glow.discovery] (registry keys only); the module switch is checked separately."""
+    bits = key.split("."); return [".".join(bits[:i]) for i in range(len(bits) - 1, 1, -1)]
+
+def module_of(key: str) -> str | None: return "social" if key.startswith("glow.") else "chat" if key.startswith("hush.") else None
+
+def version_lt(a: str, b: str) -> bool:
+    def t(v): return tuple(int(x) for x in (v or "0").split(".")[:3] if x.isdigit())
+    return t(a) < t(b)
+KEY_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9]{1,39}(\.[a-z][a-zA-Z0-9]{1,30}){0,3}|game_[a-z0-9]{2,30})$")   # R51: game_<id> switches too
+MAX_HISTORY = 20
+
+
+def _now() -> int: return int(time.time() * 1000)
+
+def registry() -> list[dict]:
+    """Every feature key the app knows, typed. Default = BASE value; allowed scopes = the config layer kinds."""
+    from .config_resolver import BASE
+    out = []
+    for fid, k in V2.items():
+        if k in ALIASES: continue
+        out.append({"key": k, "module": "glow" if k.startswith("glow.") else "hush", "platform": "all", "owner": "", "default": False,
+                    "allowed": [True, False], "scopes": ["base", "country", "zone", "slab", "lang"], "dependsOn": parents(k),
+                    "sensitivity": "normal", "testId": fid, "aliasOf": None})
+    for k in sorted(BASE["features"]):
+        mod, owner, sens, deps = META.get(k, ("core", "", "normal", []))
+        out.append({"key": k, "module": mod, "platform": "all", "owner": owner, "default": bool(BASE["features"][k]),
+                    "allowed": [True, False], "scopes": ["base", "country", "zone", "slab", "lang"],
+                    "dependsOn": deps, "sensitivity": sens, "testId": f"FR-{k}",
+                    "aliases": [a for a, t in ALIASES.items() if t == k], **({"sides": [f"{s}.{k}" for s in SIDES]} if k in PAIRED else {})})
+    return out
+
+def _known() -> set[str]:
+    from .config_resolver import BASE
+    return set(BASE["features"]) | set(V2_KEYS) | set(PAIR_KEYS)
+
+def _kv(db: Session, key: str) -> dict:
+    row = db.get(M.KV, ("appcfg", key)); return dict(row.value) if row and isinstance(row.value, dict) else {}
+
+def _put(db: Session, key: str, value: dict):
+    db.merge(M.KV(ns="appcfg", key=key, value=value))
+    from .routes_config import bump
+    bump(db)
+
+def rollouts(db: Session) -> dict: return _kv(db, "featureRollouts")
+def holds(db: Session) -> dict: return _kv(db, "featureHolds")
+
+def in_cohort(salt: str, key: str, uid: str | None, pct: int) -> bool:
+    if pct >= 100: return True
+    if not uid or pct <= 0: return False
+    return int(hashlib.sha256(f"{salt}:{key}:{uid}".encode()).hexdigest()[:8], 16) % 100 < pct
+
+def only_true(d, known) -> dict:
+    return {**{k: False for k in known}, **{k: v is True for k, v in d.items()}} if isinstance(d, dict) else {k: False for k in known}
+
+def _live(r: dict) -> bool:
+    """Published or paused; a change waiting for review leaves the published cohort as it is."""
+    st = r.get("state")
+    if st == "review": st = (r.get("review") or {}).get("from") if isinstance(r.get("review"), dict) else "published"
+    return st in ("published", "paused")
+
+def _in(r: dict, key: str, uid: str | None) -> bool:
+    pct, salt = r.get("pct"), r.get("salt")
+    if isinstance(pct, float) and pct.is_integer(): pct = int(pct)
+    if not isinstance(pct, int) or isinstance(pct, bool) or not isinstance(salt, str): _tell("rollout can't be read", key); return False
+    return in_cohort(salt, key, uid, pct)
+
+def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | None = None, modules: dict | None = None,
+          client: dict | None = None) -> tuple[dict, dict]:
+    """Narrow resolved layer values. Returns (features, why) where why[key] says what changed it (for the inspector).
+    V2 §0.5 precedence, deny wins: emergency > legal/entitlement > master OFF (mode off / module off / parent off) >
+    platform & version > layers (zone > country > base). A child ON never bypasses a parent OFF; unknown V2 keys fail closed."""
+    f, why = dict(features), {}
+    for k in V2_KEYS: f.setdefault(k, False)          # fail closed: a new feature nobody switched on is OFF
+    from .config_resolver import BASE
+    for k, v in BASE["features"].items(): f.setdefault(k, v)                      # no layer says anything: the registry's default
+    for k in [*BASE["features"], *V2_KEYS, *PAIR_KEYS]:                             # a value nobody can read is OFF (e2ee and Speak Up: their default)
+        if k in f and not isinstance(f[k], bool): f[k] = k in PROTECTS or (k in PROTECTED and BASE["features"][k] is True); why[k] = "unreadable"; _tell("value can't be read", k)
+    for k in PAIR_KEYS: f.setdefault(k, True)                                       # says nothing = its key decides, at the end
+    def rows(d, what):                                                              # a hold, mode or rollout nobody can read closes its key
+        out = {}
+        for k, v in (d if isinstance(d, dict) else {}).items():
+            if k in NEVER_LIFTED: continue
+            ok = isinstance(v, dict) and (what != "mode" or v.get("mode") in MODES) and (what != "rollout" or v.get("state") in STATES)
+            if ok: out[k] = v
+            elif k in PROTECTS: _tell(f"{what} can't be read", k)
+            elif f.get(k): f[k] = False; why[k] = f"unreadable {what}"; _tell(f"{what} can't be read", k)
+        return out
+    hs, rolls, modes = rows(hs, "hold"), rows(rolls, "rollout"), rows(modes, "mode")
+    for k in sorted(hs, key=lambda k: HOLD_KINDS.index(hs[k].get("kind")) if hs[k].get("kind") in HOLD_KINDS else 9):
+        h = hs[k]
+        if k in f and k not in PROTECTED and f[k]: f[k] = False; why[k] = f"hold:{h.get('kind')}"
+    for k, md in (modes or {}).items():                # master switch: OFF; READ_ONLY / MAINTENANCE keep the key on (enforced per request)
+        if k not in f or k in PROTECTED or not f[k]: continue
+        if md.get("mode") == "off": f[k] = False; why[k] = "mode:off"; continue
+        c = client or {}
+        if md.get("platforms") and c.get("platform") and c["platform"] not in md["platforms"]: f[k] = False; why[k] = f"platform:{c['platform']}"
+        elif md.get("minAppVersion") and c.get("version") and version_lt(c["version"], md["minAppVersion"]): f[k] = False; why[k] = f"version<{md['minAppVersion']}"
+    for k in V2_KEYS:                                   # module OFF and parent OFF win over a child ON
+        if not f.get(k): continue
+        mod = module_of(k)
+        if mod and modules is not None and mod in modules and modules[mod] is not True: f[k] = False; why[k] = f"module:{mod}:off"; continue
+        if any(p in f and not f[p] for p in parents(k)): f[k] = False; why[k] = "parent:" + next(p for p in parents(k) if p in f and not f[p])
+    for k, r in rolls.items():
+        if k in f and k not in PROTECTED and f[k] and _live(r) and not _in(r, k, uid):
+            f[k] = False; why[k] = f"rollout:{r.get('pct')}%"
+    changed = True
+    while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
+        changed = False
+        for k in V2_KEYS:
+            off = next((p for p in parents(k) if p in f and not f[p]), None) if f.get(k) else None
+            if off: f[k] = False; why[k] = f"parent:{off}"; changed = True
+        for k, (_, _, _, deps) in META.items():
+            if f.get(k) and any(f.get(d) is False for d in deps): f[k] = False; why[k] = "dependency:" + ",".join(d for d in deps if f.get(d) is False); changed = True
+    for k in PAIR_KEYS:                                 # narrows only: the section's own switch, the section itself, the key
+        side, key = k.split(".", 1)
+        if not f.get(key): f[k] = False; why.setdefault(k, f"key:{key}:off")
+        elif modules is not None and module_of(k) in modules and modules[module_of(k)] is not True: f[k] = False; why[k] = f"module:{module_of(k)}:off"
+        else: f[k] = f.get(k, True) is True
+    for a, t in ALIASES.items(): f[a] = bool(f.get(t))  # one switch, two names
+    return f, why
+
+def modes_out(modes: dict, f: dict) -> dict:
+    """Non-ON modes the app should honour (read-only / maintenance banners), for keys that are on."""
+    return {k: m["mode"] for k, m in (modes if isinstance(modes, dict) else {}).items() if isinstance(m, dict) and m.get("mode") in ("read_only", "maintenance") and f.get(k)}
+
+
+# ---------------------------------------------------------------- admin API
+
+def _key(key: str) -> str:
+    if not KEY_RE.match(key) or key not in _known(): raise HTTPException(404, "Unknown feature key")
+    return key
+
+def _reason(b: dict) -> str:
+    r = str(b.get("reason") or "").strip()
+    if not 5 <= len(r) <= 300: raise HTTPException(422, "A reason (5–300 characters) is required")
+    return r
+
+def _snap(r: dict) -> dict: return {k: r[k] for k in ("pct", "version", "publishedBy", "publishedAt") if k in r}
+
+@router.get("/admin/features/registry")
+def get_registry(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from . import config_resolver as R
+    base = R.resolve(db, None)["features"]
+    rs, hs = rollouts(db), holds(db)
+    return [{**e, "baseValue": base.get(e["key"]), "rollout": rs.get(e["key"]), "hold": hs.get(e["key"])} for e in registry()]
+
+@router.get("/admin/features/inspect")
+def inspect(uid: str | None = None, country: str | None = None, lang: str | None = None, platform: str | None = None, appVersion: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Effective-config inspector: the value one viewer gets for each key and what decided it."""
+    from . import config_resolver as R
+    u = db.get(M.User, uid) if uid else None
+    if uid and not u: raise HTTPException(404, "No such user")
+    layered = R.resolve(db, u, country=country, lang=lang, narrow=False)
+    eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
+                     {"platform": platform, "version": appVersion} if platform or appVersion else None)
+    return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}
+                         for k, v in eff.items()}, "modes": modes_out(modes(db), eff)}
+
+@router.put("/admin/features/rollouts/{key}")
+def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    key = _key(key)
+    if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be rolled out partially")
+    pct = b.get("pct")
+    if not isinstance(pct, int) or isinstance(pct, bool) or not 0 <= pct <= 100: raise HTTPException(422, "pct must be a whole number 0–100")
+    reason = _reason(b); rs = rollouts(db); cur = rs.get(key) or {}
+    if cur.get("state") == "review": raise HTTPException(409, "A change is waiting for review; approve or withdraw it first")
+    nxt = {**cur, "salt": cur.get("salt") or secrets.token_hex(8), "state": "draft" if cur.get("state") not in ("published", "paused") else cur["state"],
+           "pending": {"pct": pct, "by": a.id, "reason": reason, "at": _now()}}
+    nxt.setdefault("pct", 0); nxt.setdefault("version", 0); nxt.setdefault("history", [])
+    rs[key] = nxt; _put(db, "featureRollouts", rs); audit(db, a.id, "feature.rollout.draft", f"{key} → {pct}% ({reason})"); db.commit()
+    return nxt
+
+def _transition(db, a, key, b, allowed_from, fn, action):
+    key = _key(key); reason = _reason(b); rs = rollouts(db); r = rs.get(key)
+    if not r: raise HTTPException(404, "No rollout for this feature")
+    if r.get("state") not in allowed_from: raise HTTPException(409, f"Not allowed from state {r.get('state')}")
+    fn(r, a, reason); rs[key] = r; _put(db, "featureRollouts", rs)
+    audit(db, a.id, f"feature.rollout.{action}", f"{key} v{r.get('version')} {r.get('pct')}% {r.get('state')} ({reason})"); db.commit()
+    return r
+
+@router.post("/admin/features/rollouts/{key}/submit")
+def submit(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    def fn(r, a, reason):
+        if not r.get("pending"): raise HTTPException(409, "Nothing to submit")
+        r["review"] = {"from": r["state"], "by": a.id, "at": _now()}; r["state"] = "review"
+    return _transition(db, a, key, b, ("draft", "published", "paused"), fn, "submit")
+
+@router.post("/admin/features/rollouts/{key}/withdraw")
+def withdraw(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    def fn(r, a, reason): r["state"] = r.pop("review", {}).get("from", "draft")
+    return _transition(db, a, key, b, ("review",), fn, "withdraw")
+
+@router.post("/admin/features/rollouts/{key}/publish")
+def publish(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    def fn(r, a, reason):
+        p = r.get("pending") or {}
+        if p.get("by") == a.id: raise HTTPException(403, "A second staff member must approve this rollout")
+        if r.get("version"): r["history"] = ([_snap(r)] + r.get("history", []))[:MAX_HISTORY]
+        r.update(pct=p["pct"], version=r.get("version", 0) + 1, publishedBy=a.id, publishedAt=_now(), state="published")
+        r.pop("pending", None); r.pop("review", None)
+    return _transition(db, a, key, b, ("review",), fn, "publish")
+
+@router.post("/admin/features/rollouts/{key}/pause")
+def pause(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Pause: the cohort stays where it is (no further widening) until resumed."""
+    return _transition(db, a, key, b, ("published",), lambda r, a, why: r.update(state="paused"), "pause")
+
+@router.post("/admin/features/rollouts/{key}/resume")
+def resume(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return _transition(db, a, key, b, ("paused",), lambda r, a, why: r.update(state="published"), "resume")
+
+@router.post("/admin/features/rollouts/{key}/archive")
+def archive(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Archive: the rollout stops narrowing; the key is whatever the layers say."""
+    return _transition(db, a, key, b, ("draft", "published", "paused"), lambda r, a, why: (r.update(state="archived"), r.pop("pending", None)), "archive")
+
+@router.post("/admin/features/rollouts/{key}/restore")
+def restore(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return _transition(db, a, key, b, ("archived",), lambda r, a, why: r.update(state="draft"), "restore")
+
+@router.post("/admin/features/rollouts/{key}/mark-good")
+def mark_good(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return _transition(db, a, key, b, ("published", "paused"), lambda r, a, why: r.update(lastKnownGood=_snap(r)), "mark-good")
+
+@router.post("/admin/features/rollouts/{key}/rollback")
+def rollback(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """to = "previous" (default) or "good" (last known good). Rollback is a safety action: one person, audited."""
+    to = b.get("to", "previous")
+    if to not in ("previous", "good"): raise HTTPException(422, "to must be previous or good")
+    def fn(r, a, reason):
+        tgt = r.get("lastKnownGood") if to == "good" else (r.get("history") or [None])[0]
+        if not tgt: raise HTTPException(409, "No last-known-good version" if to == "good" else "No earlier version to roll back to")
+        r["history"] = ([_snap(r)] + [h for h in r.get("history", []) if h is not tgt])[:MAX_HISTORY]
+        r.update(pct=tgt["pct"], version=r["version"] + 1, publishedBy=a.id, publishedAt=_now(), state="published", rolledBackTo=tgt.get("version"))
+    return _transition(db, a, key, b, ("published", "paused"), fn, "rollback")
+
+@router.put("/admin/features/holds/{key}")
+def put_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    key = _key(key)
+    if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")
+    if b.get("kind") not in HOLD_KINDS: raise HTTPException(422, "kind must be safety, legal or parent")
+    reason = _reason(b); hs = holds(db); before = hs.get(key); hs[key] = {"kind": b["kind"], "reason": reason, "by": a.id, "at": _now()}
+    _put(db, "featureHolds", hs); log_change(db, key, "hold", before, hs[key], a, reason); audit(db, a.id, "feature.hold", f"{key} {b['kind']} ({reason})"); db.commit()
+    return hs[key]
+
+@router.delete("/admin/features/holds/{key}")
+def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    key = _key(key); reason = _reason(b); hs = holds(db)
+    if key not in hs: raise HTTPException(404, "No hold on this feature")
+    before = hs.pop(key); _put(db, "featureHolds", hs); log_change(db, key, "hold", before, None, a, reason); audit(db, a.id, "feature.hold.release", f"{key} ({reason})"); db.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- V2 §0.5 modes (ON / OFF / READ_ONLY / MAINTENANCE)
+# A platform or version limit is a display setting: a client that doesn't say what it is isn't limited, and most server gates
+# (realtime.feature) don't look at the client at all. So keys that guard money, privacy or safety can't carry one.
+NO_CLIENT_LIMIT = {"sealed", "readReceipts", "followRequests", "safeSearch", "saathiVoice", "snaps", "fadeChat", "chatMedia", "calls", "groupCalls", "callLinks",
+                   "hoodWatch", "watchEvents", "qrTokens", "moodCircle", "moodMedia", "orbit", "places", "lifeReel", "broadcastChannels", "personas",
+                   "hiddenVault", "storyViewers", "copyrightFlow", "voiceNotes", "push", "leadForms", "store", "shoppingTags", "money", "subscriptions", "tips", "payouts", "ads"} | set(NEW_OFF) | set(PAIR_KEYS)
+
+def modes(db: Session) -> dict: return _kv(db, "featureModes")
+
+def _check_mode(key: str, md, pl, mv):
+    """The one set of rules for a mode, used when it is set and when a history entry is put back (vibeloop2 MED)."""
+    if md not in MODES: raise HTTPException(422, "mode must be on, off, read_only or maintenance")
+    if key in NEVER_LIFTED and md != "on": raise HTTPException(400, "This feature is protected and cannot be switched off or limited")
+    if pl is not None and (not isinstance(pl, list) or not pl or any(x not in PLATFORMS for x in pl)): raise HTTPException(422, "platforms: android, ios, web")
+    if (pl is not None or mv is not None) and (key in NO_CLIENT_LIMIT or ALIASES.get(key) in NO_CLIENT_LIMIT or key in PROTECTED):
+        raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform or version limit. Use OFF or a hold.")
+    if mv is not None and (not isinstance(mv, str) or not re.fullmatch(r"\d{1,3}(\.\d{1,3}){0,2}", mv)): raise HTTPException(422, "minAppVersion like 1.4.0")
+
+@router.get("/admin/features/modes")
+def get_modes(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return modes(db)
+
+@router.put("/admin/features/modes/{key}")
+def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """mode on = the layers decide; off = master OFF everywhere; read_only = reads keep working, writes 423;
+    maintenance = the feature answers 503 with a notice. Optional platforms [android|ios|web] and minAppVersion."""
+    key = _key(key); reason = _reason(b); md, pl, mv = b.get("mode"), b.get("platforms"), b.get("minAppVersion")
+    _check_mode(key, md, pl, mv)
+    ms = modes(db); prev = ms.get(key)
+    if md == "on" and not pl and not mv: ms.pop(key, None)
+    else: ms[key] = {"mode": md, **({"platforms": pl} if pl else {}), **({"minAppVersion": mv} if mv else {}), "reason": reason, "by": a.id, "at": _now(),
+                     "previous": {k: v for k, v in (prev or {}).items() if k != "previous"} or None}
+    _put(db, "featureModes", ms); log_change(db, key, "mode", {k: v for k, v in (prev or {}).items() if k != "previous"} or None,
+                                             {k: v for k, v in (ms.get(key) or {}).items() if k != "previous"} or None, a, reason)
+    audit(db, a.id, "feature.mode", f"{key} → {md} {pl or ''} {mv or ''} ({reason})"[:300]); db.commit()
+    return ms.get(key) or {"mode": "on"}
+
+
+# ---------------------------------------------------------------- R44 switch desk: one page per switch (vibeloop5)
+# Every change to a switch's mode, hold or "the person may toggle it" is kept with who, when, why, before and after (the last
+# HISTORY_PER_KEY per key), and any of them can be put back. The layers (base → … → lang) keep their own versioned history
+# (routes_config /admin/config/{layer}/history and /rollback); this covers what sits on top of them.
+HISTORY_PER_KEY = 50
+KINDS = {"mode": "featureModes", "hold": "featureHolds", "userToggle": "featureUserToggle"}
+
+def history(db: Session) -> dict: return _kv(db, "featureHistory")
+
+def log_change(db: Session, key: str, kind: str, before, after, a: M.User, reason: str):
+    h = history(db); rows = list(h.get(key) or [])
+    rows.insert(0, {"kind": kind, "before": before, "after": after, "by": a.id, "byHandle": a.handle, "at": _now(), "reason": reason})
+    h[key] = rows[:HISTORY_PER_KEY]; _put(db, "featureHistory", h)
+
+def user_toggles(db: Session) -> dict: return _kv(db, "featureUserToggle")
+
+def user_may_toggle(db: Session, key: str) -> bool:
+    """R44: a person gets their own switch for a feature only where the admin allows it. Not set = not allowed."""
+    return bool((user_toggles(db).get(key) or {}).get("allowed"))
+
+@router.put("/admin/features/user-toggle/{key}")
+def put_user_toggle(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    key = _key(key); reason = _reason(b); allowed = b.get("allowed")
+    if not isinstance(allowed, bool): raise HTTPException(422, "allowed must be true or false")
+    ut = user_toggles(db); before = ut.get(key)
+    if allowed: ut[key] = {"allowed": True, "by": a.id, "at": _now()}
+    else: ut.pop(key, None)
+    _put(db, "featureUserToggle", ut); log_change(db, key, "userToggle", before, ut.get(key), a, reason)
+    audit(db, a.id, "feature.user_toggle", f"{key} → {'allowed' if allowed else 'not allowed'} ({reason})"[:300]); db.commit()
+    return {"key": key, "allowed": allowed}
+
+@router.get("/admin/features/switch/{key}")
+def switch_view(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Everything about one switch on one page: what it is, its master default, its Hush/Glow sides, mode and platforms, hold,
+    rollout, whether people may toggle it, and its change history."""
+    key = _key(key)
+    from .config_resolver import BASE
+    reg = next((r for r in registry() if r["key"] == key), {"key": key})
+    sides = {s: f"{s}.{key}" for s in SIDES if f"{s}.{key}" in _known()}
+    return {"key": key, "registry": reg, "default": bool(BASE["features"].get(key, False)), "protected": key in NEVER_LIFTED,
+            "clientLimitAllowed": not (key in NO_CLIENT_LIMIT or ALIASES.get(key) in NO_CLIENT_LIMIT or key in PROTECTED),
+            "sides": sides, "mode": modes(db).get(key) or {"mode": "on"}, "sideModes": {s: modes(db).get(k) or {"mode": "on"} for s, k in sides.items()},
+            "hold": holds(db).get(key), "rollout": rollouts(db).get(key), "userToggle": user_may_toggle(db, key),
+            "history": history(db).get(key, [])}
+
+@router.post("/admin/features/history/{key}/rollback")
+def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Put back what one history entry changed (its "before"). The putting back is itself a new history entry."""
+    key = _key(key); reason = _reason(b); rows = history(db).get(key) or []
+    i = b.get("index")
+    if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
+    e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
+    bf = e["before"] or {}
+    if e["kind"] == "hold" and e["before"]:   # the same rules as setting it now, not as they were then
+        if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")
+        if bf.get("kind") not in HOLD_KINDS: raise HTTPException(422, "kind must be safety, legal or parent")
+    if e["kind"] == "mode" and e["before"]: _check_mode(key, bf.get("mode"), bf.get("platforms"), bf.get("minAppVersion"))
+    if e["kind"] == "userToggle" and e["before"] and not isinstance(bf.get("allowed"), bool): raise HTTPException(422, "allowed must be true or false")
+    if e["before"] is None: cur.pop(key, None)
+    else: cur[key] = {**e["before"], "by": a.id, "at": _now(), **({"reason": reason} if e["kind"] != "userToggle" else {})}
+    _put(db, store, cur); log_change(db, key, e["kind"], now, cur.get(key), a, f"rollback of {e['at']}: {reason}")
+    audit(db, a.id, "feature.rollback_change", f"{key} {e['kind']} to before {e['at']} ({reason})"[:300]); db.commit()
+    return switch_view(key, a, db)

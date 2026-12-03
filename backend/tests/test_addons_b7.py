@@ -34,7 +34,7 @@ def test_chore_rotation(client, riya, admin):
     assert client.post(f"/addons/b7/chores/{x['id']}/done", headers=o).status_code == 403          # not their turn
     x = client.post(f"/addons/b7/chores/{x['id']}/done", headers=riya).json(); assert not x["myTurn"] and x["onDuty"]["id"] == other
     db = SessionLocal()
-    try: from app.routes_addons_b7 import B7Chore; db.get(B7Chore, x["id"]).due_at = 1; db.commit()
+    try: from app.addons.routes_addons_b7 import B7Chore; db.get(B7Chore, x["id"]).due_at = 1; db.commit()
     finally: db.close()
     assert client.get(f"/addons/b7/convs/{cid}/chores", headers=o).json()[0]["overdue"]
     assert client.post(f"/addons/b7/chores/{x['id']}/done", headers=o).json()["onDuty"]["id"] == "usr_riya"

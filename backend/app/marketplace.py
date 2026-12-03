@@ -1,0 +1,254 @@
+"""HGV2-29 (vlq #180) · Creator and promoter marketplace (owner decision 17): briefs, applications, deliverables,
+payment on verified completion, disclosure label. Glow only — Hush stays ad-free.
+
+Flow
+  business posts a brief (needs a verified Adworks business) → creators apply with a pitch → business accepts up to
+  `slots` → the creator publishes the deliverable as a normal public post that carries the disclosure (#ad or
+  #paidpartnership, ASCI-style) and submits its id → the business checks it and marks it verified (or asks for a fix)
+  → the business pays that creator's fee through a normal payment order (kind "brief", creator = the creator). Only the
+  verified provider webhook marks it paid; the ledger then books the creator's share and our commission like any sale.
+  Nothing is "paid" from the client, and no money is held for anyone before the work is verified.
+
+  POST /briefs                       business: create (draft) · POST /briefs/{id}/open|close|cancel
+  GET  /briefs                       creators: open briefs · GET /briefs/mine (business) · GET /briefs/{id}
+  POST /briefs/{id}/apply {pitch}    creator (not teens, not the business owner) · POST /applications/{id}/withdraw
+  POST /applications/{id}/accept|reject {note}     business
+  POST /applications/{id}/deliver {postId}         creator: own public post with the disclosure tag
+  POST /applications/{id}/verify|request_fix {note}  business
+  POST /applications/{id}/pay {provider}           business → payment link; status "paid" only after the webhook
+  GET  /me/applications              creator's applications
+  GET  /admin/briefs, POST /admin/briefs/{id}/remove {reason}   moderation perm, audited"""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, Text, select, func
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from . import models_ads as A
+from .security import audit, current_user
+from .perms import perm
+
+router = APIRouter()
+DISCLOSURE = ("ad", "paidpartnership")
+DELIVERABLES = ("post", "photo", "reel", "carousel")
+MAX_OPEN = 20
+
+
+class Brief(Base):
+    __tablename__ = "marketplace_briefs"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("brf"))
+    owner_id: Mapped[str] = mapped_column(String(40), index=True); advertiser_id: Mapped[str] = mapped_column(String(40), index=True)
+    title: Mapped[str] = mapped_column(String(120)); body: Mapped[str] = mapped_column(Text, default="")
+    deliverable: Mapped[str] = mapped_column(String(10), default="post"); fee: Mapped[int] = mapped_column(Integer)  # paise per creator
+    slots: Mapped[int] = mapped_column(Integer, default=1); deadline: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(10), default="draft", index=True)  # draft|open|closed|cancelled|removed
+    note: Mapped[str] = mapped_column(String(300), default=""); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+class Application(Base):
+    __tablename__ = "marketplace_applications"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("bap"))
+    brief_id: Mapped[str] = mapped_column(String(40), index=True); creator_id: Mapped[str] = mapped_column(String(40), index=True)
+    pitch: Mapped[str] = mapped_column(String(1000), default="")
+    status: Mapped[str] = mapped_column(String(10), default="applied", index=True)  # applied|accepted|rejected|withdrawn|delivered|fix|verified|paid
+    post_id: Mapped[str | None] = mapped_column(String(40), nullable=True); order_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    note: Mapped[str] = mapped_column(String(300), default=""); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    updated_at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+def bj(b: Brief, db: Session, viewer: M.User | None = None) -> dict:
+    taken = db.scalar(select(func.count()).select_from(Application).where(Application.brief_id == b.id, Application.status.in_(("accepted", "delivered", "fix", "verified", "paid")))) or 0
+    adv = db.get(A.Advertiser, b.advertiser_id)
+    d = {"id": b.id, "title": b.title, "body": b.body, "deliverable": b.deliverable, "fee": b.fee, "slots": b.slots, "taken": taken, "deadline": b.deadline,
+         "status": b.status, "business": adv.business_name if adv else None, "disclosure": "#ad or #paidpartnership on the post", "at": b.at}
+    if viewer and viewer.id == b.owner_id: d["mine"] = True
+    return d
+
+def aj(x: Application, db: Session) -> dict:
+    c = db.get(M.User, x.creator_id)
+    return {"id": x.id, "briefId": x.brief_id, "creator": {"id": x.creator_id, "handle": c.handle if c else None}, "pitch": x.pitch, "status": x.status,
+            "postId": x.post_id, "orderId": x.order_id, "note": x.note, "at": x.at, "updatedAt": x.updated_at}
+
+def _brief(db: Session, bid: str) -> Brief:
+    b = db.get(Brief, bid, with_for_update=True)
+    if not b or b.status == "removed": raise HTTPException(404, "Brief not found")
+    return b
+
+def _mine(db: Session, u: M.User, bid: str) -> Brief:
+    b = _brief(db, bid)
+    if b.owner_id != u.id: raise HTTPException(404, "Brief not found")
+    return b
+
+def _app(db: Session, aid: str) -> tuple[Application, Brief]:
+    x = db.get(Application, aid, with_for_update=True)
+    if not x: raise HTTPException(404, "Application not found")
+    return x, _brief(db, x.brief_id)
+
+def _set(x: Application, status: str, note: str = ""): x.status, x.note, x.updated_at = status, note.strip()[:300], M.now_ms()
+
+def _notice(db: Session, uid: str, title: str, body: str = ""):
+    db.add(M.Notice(user_id=uid, kind="business", title=title, body=body[:300], route="Marketplace"))
+
+
+class BriefIn(BaseModel):
+    title: str = Field(min_length=5, max_length=120); body: str = Field(min_length=20, max_length=4000)
+    deliverable: Literal[DELIVERABLES] = "post"  # type: ignore[valid-type]
+    fee: int = Field(ge=10_000, le=10_000_000); slots: int = Field(default=1, ge=1, le=100); deadline: int
+
+@router.post("/briefs")
+def create(b: BriefIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_advertisers import my_adv
+    a = my_adv(db, u)
+    # /briefs isn't under /business, so no role is asked here (biz_access). A brief commits the business to pay creators: owner only, like /boosts.
+    if a.owner_id != u.id: raise HTTPException(403, "Only the owner of the business can post a brief")
+    if a.status != "verified": raise HTTPException(403, "Verify your business first")
+    if b.deadline <= M.now_ms(): raise HTTPException(400, "The deadline must be in the future")
+    x = Brief(owner_id=u.id, advertiser_id=a.id, title=b.title.strip(), body=b.body.strip(), deliverable=b.deliverable, fee=b.fee, slots=b.slots, deadline=b.deadline)
+    db.add(x); db.flush(); audit(db, u.handle, "brief.create", f"{x.id} {b.fee}x{b.slots}"); db.commit(); return bj(x, db, u)
+
+@router.get("/briefs")
+def open_briefs(limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    now = M.now_ms()
+    return [bj(b, db, u) for b in db.scalars(select(Brief).where(Brief.status == "open", Brief.deadline > now).order_by(Brief.at.desc()).limit(limit))]
+
+@router.get("/briefs/mine")
+def my_briefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    out = []
+    for b in db.scalars(select(Brief).where(Brief.owner_id == u.id).order_by(Brief.at.desc()).limit(200)):
+        out.append({**bj(b, db, u), "applications": [aj(x, db) for x in db.scalars(select(Application).where(Application.brief_id == b.id).order_by(Application.at))]})
+    return out
+
+@router.get("/briefs/{bid}")
+def one(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    b = _brief(db, bid)
+    if b.status != "open" and b.owner_id != u.id and not db.scalar(select(Application.id).where(Application.brief_id == bid, Application.creator_id == u.id)): raise HTTPException(404, "Brief not found")
+    mine = db.scalar(select(Application).where(Application.brief_id == bid, Application.creator_id == u.id))
+    return {**bj(b, db, u), "myApplication": aj(mine, db) if mine else None}
+
+class ApplyIn(BaseModel): pitch: str = Field(min_length=20, max_length=1000)
+
+@router.post("/briefs/{bid}/apply")
+def apply(bid: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    br = _brief(db, bid)
+    if br.status != "open" or br.deadline <= M.now_ms(): raise HTTPException(409, "This brief isn't taking applications")
+    if br.owner_id == u.id: raise HTTPException(400, "That's your own brief")
+    if (u.profile or {}).get("teen") or u.suspended: raise HTTPException(403, "Paid partnerships aren't available on this account")
+    if db.scalar(select(Application.id).where(Application.brief_id == bid, Application.creator_id == u.id)): raise HTTPException(409, "You already applied")
+    x = Application(brief_id=bid, creator_id=u.id, pitch=b.pitch.strip()); db.add(x); db.flush()
+    _notice(db, br.owner_id, f"New application: {br.title}", f"@{u.handle.lstrip('@')}")
+    audit(db, u.handle, "brief.apply", f"{bid} {x.id}"); db.commit(); return aj(x, db)
+
+@router.get("/me/applications")
+def my_apps(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    out = []
+    for x in db.scalars(select(Application).where(Application.creator_id == u.id).order_by(Application.updated_at.desc()).limit(200)):
+        b = db.get(Brief, x.brief_id); out.append({**aj(x, db), "brief": bj(b, db) if b else None})
+    return out
+
+class NoteIn(BaseModel): note: str = Field(default="", max_length=300)
+
+@router.post("/applications/{aid}/withdraw")
+def withdraw(aid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    x, b = _app(db, aid)
+    if x.creator_id != u.id: raise HTTPException(404, "Application not found")
+    if x.status not in ("applied", "accepted"): raise HTTPException(409, f"Can't withdraw once {x.status}")
+    _set(x, "withdrawn"); db.commit(); return aj(x, db)
+
+def _check_post(db: Session, pid: str | None, creator_id: str):
+    p = db.get(M.Post, pid or "")
+    if not p or p.author_id != creator_id or p.hidden or p.publish_at is not None or p.audience != "public": raise HTTPException(400, "Deliver one of your own live public posts")
+    tags = {str(t).lower().lstrip("#") for t in (p.tags or [])}
+    words = {w.lower().lstrip("#").rstrip(".,!") for w in (p.text or "").split() if w.startswith("#")}
+    if not (tags | words) & set(DISCLOSURE): raise HTTPException(400, "Add #ad or #paidpartnership to the post so people know it's paid")
+
+class DeliverIn(BaseModel): postId: str = Field(max_length=40)
+
+@router.post("/applications/{aid}/deliver")
+def deliver(aid: str, b: DeliverIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    x, br = _app(db, aid)
+    if x.creator_id != u.id: raise HTTPException(404, "Application not found")
+    if x.status not in ("accepted", "fix"): raise HTTPException(409, f"Can't deliver a {x.status} application")
+    _check_post(db, b.postId, u.id)
+    x.post_id = b.postId; _set(x, "delivered"); _notice(db, br.owner_id, f"Work delivered: {br.title}", f"@{u.handle.lstrip('@')}")
+    audit(db, u.handle, "brief.deliver", f"{x.id} {b.postId}"); db.commit(); return aj(x, db)
+
+class PayIn(BaseModel): provider: Literal["razorpay", "cashfree"] = "razorpay"
+
+@router.post("/applications/{aid}/pay")
+def pay(aid: str, b: PayIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    x, br = _app(db, aid)
+    if br.owner_id != u.id: raise HTTPException(404, "Application not found")
+    if x.status != "verified": raise HTTPException(409, "Verify the work before paying")
+    if x.order_id and (o := db.get(M.Order, x.order_id)) and o.status in ("created", "paid"): raise HTTPException(409, "A payment is already open for this work")
+    from .routes_money import create_order
+    r = create_order(db, u, kind="brief", ref_id=x.id, creator_id=x.creator_id, amount=br.fee, currency="INR", provider=b.provider, description=f"Paid partnership: {br.title}"[:120])
+    x2 = db.get(Application, aid); x2.order_id = r["orderId"]; db.commit(); return r
+
+@router.post("/applications/{aid}/{action}")
+def decide(aid: str, action: Literal["accept", "reject", "verify", "request_fix"], b: NoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    x, br = _app(db, aid)
+    if br.owner_id != u.id: raise HTTPException(404, "Application not found")
+    if action == "accept":
+        if x.status != "applied": raise HTTPException(409, f"Can't accept a {x.status} application")
+        taken = db.scalar(select(func.count()).select_from(Application).where(Application.brief_id == br.id, Application.status.in_(("accepted", "delivered", "fix", "verified", "paid")))) or 0
+        if taken >= br.slots: raise HTTPException(409, "All slots are filled")
+        _set(x, "accepted", b.note); _notice(db, x.creator_id, f"You're in: {br.title}", "Publish the post with #ad or #paidpartnership, then submit it.")
+    elif action == "reject":
+        if x.status not in ("applied", "accepted"): raise HTTPException(409, f"Can't reject a {x.status} application")
+        _set(x, "rejected", b.note); _notice(db, x.creator_id, f"Not selected: {br.title}", b.note)
+    elif action == "verify":
+        if x.status != "delivered": raise HTTPException(409, "Nothing delivered to verify")
+        _check_post(db, x.post_id, x.creator_id)  # still live, public and disclosed at the moment of verification
+        _set(x, "verified", b.note); _notice(db, x.creator_id, f"Work verified: {br.title}", "The business pays you next.")
+    else:
+        if x.status != "delivered": raise HTTPException(409, "Nothing delivered")
+        if len(b.note.strip()) < 5: raise HTTPException(400, "Say what needs fixing")
+        _set(x, "fix", b.note); _notice(db, x.creator_id, f"Changes requested: {br.title}", b.note)
+    audit(db, u.handle, f"brief.{action}", f"{x.id} {b.note}"[:300]); db.commit(); return aj(x, db)
+
+def on_paid(db: Session, o: M.Order):
+    """routes_money.mark_paid (verified webhook only): the application becomes paid; the ledger already booked the split."""
+    x = db.get(Application, o.ref_id)
+    if x and x.status == "verified":
+        _set(x, "paid"); _notice(db, x.creator_id, "Payment received for your partnership", f"₹{o.amount / 100:g} (before our commission)")
+
+
+# generic brief actions last, so /briefs/{id}/apply isn't swallowed by /briefs/{id}/{action}
+@router.post("/briefs/{bid}/{action}")
+def brief_action(bid: str, action: Literal["open", "close", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    b = _mine(db, u, bid)
+    if action == "open":
+        if b.status != "draft": raise HTTPException(409, f"Can't open a {b.status} brief")
+        if (db.scalar(select(func.count()).select_from(Brief).where(Brief.owner_id == u.id, Brief.status == "open")) or 0) >= MAX_OPEN: raise HTTPException(409, f"At most {MAX_OPEN} open briefs")
+        b.status = "open"
+    elif action == "close":
+        if b.status != "open": raise HTTPException(409, "Only open briefs close")
+        b.status = "closed"
+    else:
+        if db.scalar(select(Application.id).where(Application.brief_id == b.id, Application.status.in_(("delivered", "fix", "verified"))).limit(1)):
+            raise HTTPException(409, "Someone has delivered work — verify and pay it (or ask for a fix) before cancelling")
+        b.status = "cancelled"
+        for x in db.scalars(select(Application).where(Application.brief_id == b.id, Application.status.in_(("applied", "accepted")))):
+            _set(x, "rejected", "Brief cancelled"); _notice(db, x.creator_id, f"Brief cancelled: {b.title}")
+    audit(db, u.handle, f"brief.{action}", b.id); db.commit(); return bj(b, db, u)
+
+# ---------------- admin ----------------
+MOD = perm("moderation")
+
+@router.get("/admin/briefs")
+def admin_list(status: str | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    q = select(Brief).order_by(Brief.at.desc()).limit(300)
+    if status: q = q.where(Brief.status == status)
+    return [bj(b, db) for b in db.scalars(q)]
+
+class RemoveIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
+
+@router.post("/admin/briefs/{bid}/remove")
+def admin_remove(bid: str, b: RemoveIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    br = db.get(Brief, bid)
+    if not br: raise HTTPException(404, "Brief not found")
+    br.status, br.note = "removed", b.reason.strip()
+    for x in db.scalars(select(Application).where(Application.brief_id == bid, Application.status.in_(("applied", "accepted")))):
+        _set(x, "rejected", "Brief removed by VibeLoop"); _notice(db, x.creator_id, f"Brief removed: {br.title}")
+    _notice(db, br.owner_id, f"Brief removed: {br.title}", b.reason)
+    audit(db, a.handle, "brief.remove", f"{bid} {b.reason}"); db.commit(); return bj(br, db)

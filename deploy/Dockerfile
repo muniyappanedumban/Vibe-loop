@@ -2,12 +2,16 @@
 FROM python:3.12-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /src
-COPY backend/requirements.txt .
-RUN python -m venv /opt/venv && /opt/venv/bin/pip install -r requirements.txt
+# requirements.lock = exact versions + SHA-256 hashes (pip-compile --generate-hashes from requirements.txt); a
+# tampered or substituted package fails the build.
+COPY backend/requirements.lock .
+RUN python -m venv /opt/venv && /opt/venv/bin/pip install --require-hashes --no-deps -r requirements.lock
 
 FROM python:3.12-slim
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     ENV=prod MEDIA_DIR=/var/lib/vibeloop/media WEB_CONCURRENCY=4
+# ffmpeg: the render worker (trim/speed, faststart H.264, poster frames) shells out to it
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r -g 10001 app && useradd -r -u 10001 -g app -d /app -s /usr/sbin/nologin app \
  && mkdir -p /var/lib/vibeloop/media && chown -R app:app /var/lib/vibeloop
 COPY --from=build /opt/venv /opt/venv

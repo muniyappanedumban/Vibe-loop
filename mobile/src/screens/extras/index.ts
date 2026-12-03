@@ -5,5 +5,212 @@ import * as B10 from './B10'; import * as B11 from './B11'; import * as B12 from
 import * as B14 from './B14'; import * as B15 from './B15'; import * as B16 from './B16'; import * as B17 from './B17';
 import type { AddonEntry } from './B2';
 const ALL = [B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17];
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS));
+import { GetStarted } from '../GetStarted';
+import { Consents } from '../Consents';
+import { MemeMaker } from '../MemeMaker';
+import { StudioHub } from '../StudioHub';
+import { PosterMaker } from '../PosterMaker';
+// GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
+export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, MemeMaker, StudioHub, PosterMaker, Consents });
 export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
+
+// #137: add / change phone (own line so it doesn't collide with other registry edits)
+import { AddPhone } from '../AddPhone';
+Object.assign(ADDON_SCREENS, { AddPhone });
+
+// device sign-in (Security → Sign in another device; notices route to DeviceApprovals)
+import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
+Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
+
+// Stream preferences (feed/search/interests spec, app side)
+import { FeedPrefs } from '../FeedPrefs';
+Object.assign(ADDON_SCREENS, { FeedPrefs });
+
+// Account mode (dendo-01 #254)
+import { AccountMode } from '../AccountMode';
+Object.assign(ADDON_SCREENS, { AccountMode });
+// Store: files you bought (#259)
+import { Purchases, RefundRequests } from '../Money2';
+Object.assign(ADDON_SCREENS, { Purchases, RefundRequests });
+// My plan (the server's notices about a plan lead to "Subscription")
+import { MyPlan } from '../MyPlan';
+Object.assign(ADDON_SCREENS, { Subscription: MyPlan });
+// Memberships: joined, my tiers, my members
+import { Memberships } from '../Memberships';
+Object.assign(ADDON_SCREENS, { Memberships });
+// Tip jar, pausing tips, refund policy, gifts
+import { EarnTools } from '../EarnTools';
+Object.assign(ADDON_SCREENS, { EarnTools });
+// Hush group info (HGV2-08)
+import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
+Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
+
+// Glow Live room (ENT-6)
+import { LiveRoom } from '../LiveRoom';
+Object.assign(ADDON_SCREENS, { LiveRoom });
+// Post archive (EM-13-022)
+import { PostArchive } from '../PostArchive';
+Object.assign(ADDON_SCREENS, { PostArchive });
+// Hush privacy checkup (EM-12-059)
+import { PrivacyCheckup } from '../../chat/screens/PrivacyCheckup';
+Object.assign(ADDON_SCREENS, { PrivacyCheckup });
+// Jobs (EM-17-101..106) — screens for the hiring module
+import { Jobs, JobDetail, MyApplications, MyMeetings } from '../Jobs';
+Object.assign(ADDON_SCREENS, { Jobs, JobDetail, MyApplications, MyMeetings });
+ADDON_ENTRIES.push({ route: 'Jobs', title: 'Jobs', sub: 'Find work from verified employers', icon: 'user', module: 'glow', flag: 'glow.jobs' });
+
+// Vibe Work professional section (dendo-01; EM-17-098/099/100/105/107, EM-11-012/017, EM-15-004/005/017, EM-21-013)
+import * as PRO from '../pro/Pro';
+Object.assign(ADDON_SCREENS, { ProHome: PRO.ProHome, ProProfile: PRO.ProProfile, ProVerify: PRO.ProVerify, BusinessRegister: PRO.BusinessRegister,
+  EmployerJobs: PRO.EmployerJobs, PostJob: PRO.PostJob, Applicants: PRO.Applicants, LocalJobs: PRO.LocalJobs, Companies: PRO.Companies,
+  CompanyPage: PRO.CompanyPage, CompanyEnquiry: PRO.CompanyEnquiry, OrgEnquiries: PRO.OrgEnquiries, ProServices: PRO.ProServices, BookService: PRO.BookService });
+ADDON_ENTRIES.push({ route: 'ProHome', title: 'Vibe Work', sub: 'Professional profile, jobs, companies, meetings', icon: 'user', module: 'glow', flag: 'glow.jobs' });
+// Local Business Buzz (SOC-125, API vibeloop4 routes_business_buzz.py)
+import { LocalBuzz, OrgUpdates } from '../BusinessBuzz';
+Object.assign(ADDON_SCREENS, { LocalBuzz, OrgUpdates });
+ADDON_ENTRIES.push({ route: 'LocalBuzz', title: 'Local business', sub: 'News, offers and events from verified businesses near you', icon: 'shop', module: 'glow', flag: 'glow.businessBuzz' });
+// Gatecode QR join (HGV2-10)
+import { QrJoin } from '../../chat/screens/QrJoin';
+Object.assign(ADDON_SCREENS, { QrJoin });
+
+// Take a break — temporary deactivation (EM-17-044)
+import { DeactivateAccount } from '../Privacy';
+Object.assign(ADDON_SCREENS, { DeactivateAccount });
+// Helpdesk article (EM-08, #343)
+import { HelpArticle } from '../Hub';
+Object.assign(ADDON_SCREENS, { HelpArticle });
+// Vibe Desk support tickets (EM-07, #337)
+import { ContactSupport, SupportTicket } from '../SupportTickets';
+Object.assign(ADDON_SCREENS, { ContactSupport, SupportTicket });
+// Cutroom · Join clips (#49)
+import { JoinClips } from '../JoinClips';
+Object.assign(ADDON_SCREENS, { JoinClips });
+// Studio effects (server FFmpeg; Creator PRD video tools)
+import { StudioFx } from '../StudioFx';
+Object.assign(ADDON_SCREENS, { StudioFx });
+// Brand enquiry forms (EM-13-112)
+import { WorkWithMe, BrandEnquiries } from '../BrandEnquiry';
+Object.assign(ADDON_SCREENS, { WorkWithMe, BrandEnquiries });
+ADDON_ENTRIES.push({ route: 'BrandEnquiries', title: 'Brand enquiries', sub: '“Work with me” requests from brands', icon: 'send', module: 'glow', flag: 'glow.brandEnquiries' });
+// Question + Link posts (EM-13-008 / EM-13-009)
+import { AskOrShare } from '../AskOrShare';
+Object.assign(ADDON_SCREENS, { AskOrShare });
+ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Question posts and link posts', icon: 'bulb', module: 'glow', flag: 'glow.askOrShare' });
+// Regional Hoods (EM-13-120)
+import { RegionalHoods } from '../../chat/screens/RegionalHoods';
+Object.assign(ADDON_SCREENS, { RegionalHoods });
+ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Communities in your state or district', icon: 'towns', module: 'hush', flag: 'hush.regionalHoods' });
+// Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
+import { ChatBackup } from '../../chat/screens/ChatBackup';
+Object.assign(ADDON_SCREENS, { ChatBackup });
+ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
+// Creator PRD tools without AI (vlq #225–#230)
+import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
+Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
+ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
+// Nearby public posts (EM-23-010 audit: the screen had no entry point). Server enforces features.places.
+ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged around you (opt-in)', icon: 'pin', module: 'glow', flag: 'glow.places' });
+// Followers / Following lists (EM-17-086/087)
+import { FollowList } from '../FollowList';
+Object.assign(ADDON_SCREENS, { FollowList });
+// Muted, hidden, restricted & blocked in one place (EM-17-039/040)
+import { MutedAndBlocked } from '../MutedAndBlocked';
+Object.assign(ADDON_SCREENS, { MutedAndBlocked });
+// Safe search (EM-13-098)
+import { SafeSearch } from '../SafeSearch';
+Object.assign(ADDON_SCREENS, { SafeSearch });
+ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
+// Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
+import { Duet, DuetSettings } from '../Duet';
+Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
+
+// Recall — recently viewed (EM-14-009)
+import { Recall } from '../Recall';
+Object.assign(ADDON_SCREENS, { Recall });
+
+// Collab requests (EM-13-111)
+import { CollabRequests } from '../CollabRequests';
+Object.assign(ADDON_SCREENS, { CollabRequests });
+// Hush call links (EM-12-043, 1:1; group-call link is in Group info)
+import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
+Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
+// Social roadmap originals (vlq #248): Secret Cheer, First 100 Club, Color Day, 60-Second Fame
+import { Cheers, First100, ColorDay, Fame } from '../SocOriginals';
+Object.assign(ADDON_SCREENS, { Cheers, First100, ColorDay, Fame });
+// Service status (EM-17-128)
+import { ServiceStatus } from '../ServiceStatus';
+Object.assign(ADDON_SCREENS, { ServiceStatus });
+
+// vlq #374 Me page sections (own line)
+import { MeSection, Saved } from '../MeSections';
+Object.assign(ADDON_SCREENS, { MeSection, Saved });
+
+// R44 #8 in-chat mini-games (features.chatGames, OFF)
+import { GameConsole, GameGrid, GameGuess, GameMemory, GameQuiz } from '../Games';
+Object.assign(ADDON_SCREENS, { GameConsole, GameGrid, GameGuess, GameMemory, GameQuiz });
+
+// R44 #10 chatbot = existing Saathi (features.chatbot, OFF)
+import { Saathi } from '../Saathi';
+Object.assign(ADDON_SCREENS, { Saathi });
+
+// R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
+import { ScreenProtection } from '../ScreenProtection';
+Object.assign(ADDON_SCREENS, { ScreenProtection });
+
+// R44 #2 public group chats (features.publicGroups, OFF)
+import { PublicGroups } from '../../chat/screens/PublicGroups';
+Object.assign(ADDON_SCREENS, { PublicGroups });
+
+// R44 #8 games across phones in a chat (features.chatGames, OFF)
+import { ChatGamesList, ChatGameRoom } from '../../chat/screens/ChatGames';
+Object.assign(ADDON_SCREENS, { ChatGamesList, ChatGameRoom });
+
+// R51 Games section (features.chatGames + game_<id>, OFF)
+import { GamesHub } from '../GamesHub';
+Object.assign(ADDON_SCREENS, { GamesHub });
+
+// R51 batch 1 games (each OFF unless game_<id>)
+import { GameDots, GameSnakes, GameReaction, GameColours, GameMaze } from '../Games5';
+Object.assign(ADDON_SCREENS, { GameDots, GameSnakes, GameReaction, GameColours, GameMaze });
+
+// R51 batch 2 games
+import { GamePallanguzhi, GameThisOrThat, GameEmoji, GameRiddles, GameDuel } from '../Games5b';
+Object.assign(ADDON_SCREENS, { GamePallanguzhi, GameThisOrThat, GameEmoji, GameRiddles, GameDuel });
+
+// R51 batch 3 games
+import { GameGilli, GameLattu, GamePlane, GameFiveStones, GameNondi, GameKancha, GameCarromTarget, GamePocketCarrom, GameBoat, GameAshta, GameChowka, GameKabaddi, GameKhoKho, GameLagori, GameAntakshari, GameDraw, GameWordChain } from '../Games5c';
+Object.assign(ADDON_SCREENS, { GameGilli, GameLattu, GamePlane, GameFiveStones, GameNondi, GameKancha, GameCarromTarget, GamePocketCarrom, GameBoat, GameAshta, GameChowka, GameKabaddi, GameKhoKho, GameLagori, GameAntakshari, GameDraw, GameWordChain });
+
+// R49 timeline (features.videoTimeline, OFF)
+import { VideoTimeline } from '../VideoTimeline';
+Object.assign(ADDON_SCREENS, { VideoTimeline });
+
+// R62 Creator Growth (sections OFF per mode)
+import { CreatorGrowth, GuideList, ReachWindows, AudienceGrowth } from '../CreatorGrowth';
+Object.assign(ADDON_SCREENS, { CreatorGrowth, GuideList, ReachWindows, AudienceGrowth });
+// R77 new games (first playables; each OFF behind chatGames AND game_<id>)
+import { GameLudo } from '../games16/Ludo';
+import { GameCarrom } from '../games16/Carrom';
+import { GameChess } from '../games16/Chess';
+import { GameGilliDanda } from '../games16/GilliDanda';
+import { GameCricket } from '../games16/Cricket';
+import { GameFootball } from '../games16/Football';
+import { GameBadminton } from '../games16/Badminton';
+import { GameVolleyball } from '../games16/Volleyball';
+Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameBadminton, GameVolleyball });
+// R67: the person's own receipts (/me/invoices)
+import { MyReceipts, MyReceipt } from '../MyReceipts';
+Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
+// Brand Drops (SOC-122, API vibeloop3 task/brand-drops)
+import { BrandPage } from '../BrandDrops';
+Object.assign(ADDON_SCREENS, { BrandPage });
+// Safety centre hub (CAT10K M043.A10, with recovery guide A07 and tips A06)
+import { SafetyCentre } from '../SafetyCentre';
+Object.assign(ADDON_SCREENS, { SafetyCentre });
+// Quick tour (CAT10K M054.A02)
+import { FeatureTour } from '../FeatureTour';
+Object.assign(ADDON_SCREENS, { FeatureTour });
+// How long we keep things (CAT10K M044.A08)
+import { RetentionView } from '../RetentionView';
+Object.assign(ADDON_SCREENS, { RetentionView });

@@ -5,14 +5,17 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.vibeloop.mobile"
+      "bundleIdentifier": "app.vibeloop.mobile",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "VibeLoop uses Face ID only to unlock your Hidden Vault and to confirm payouts, when you turn that on."
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#6C3BFF",
+        "backgroundColor": "#1B2A7A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -50,6 +53,12 @@
       ],
       "expo-video",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "VibeLoop uses Face ID only to unlock your Hidden Vault and to confirm payouts, when you turn that on."
+        }
+      ],
+      [
         "expo-audio",
         {
           "microphonePermission": "VibeLoop uses the microphone for voice notes and calls."
@@ -58,7 +67,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "VibeLoop uses the camera for photos, Blinks, snaps and video calls.",
+          "cameraPermission": "VibeLoop uses the camera for photos, Blinks, Zaps and video calls.",
           "microphonePermission": "VibeLoop uses the microphone for videos, voice notes and calls.",
           "recordAudioAndroid": true
         }
@@ -66,7 +75,8 @@
       [
         "expo-notifications",
         {
-          "color": "#5B4CF5"
+          "icon": "./assets/notification-icon.png",
+          "color": "#2541B2"
         }
       ],
       [
@@ -75,13 +85,40 @@
           "cameraPermission": "VibeLoop uses the camera for video calls.",
           "microphonePermission": "VibeLoop uses the microphone for calls."
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Night",
+            "ios": "./assets/icon-night.png",
+            "android": {
+              "foregroundImage": "./assets/icon-night-foreground.png",
+              "backgroundColor": "#0E1838"
+            }
+          },
+          {
+            "name": "Sunrise",
+            "ios": "./assets/icon-sunrise.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#FF9F3D"
+            }
+          }
+        ]
       ]
     ],
     "scheme": "vibeloop",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#120F24"
-    }
+      "backgroundColor": "#0F1D57"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9dbd734a-3ef7-48bf-aadc-292c2e13a9f8"
+      }
+    },
+    "owner": "dendo2462"
   }
 }

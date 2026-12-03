@@ -1,0 +1,468 @@
+"""Public website: server-rendered HTML, no JavaScript. It is built for search engines (SEO), AI answer engines (GEO:
+ChatGPT search, Perplexity, Gemini, Copilot) and slow phones.
+
+Served by the API under /_site/… Caddy maps the public host there with `rewrite * /_site{uri}`, so on the public host
+the URLs are clean (/, /glow, /@handle, /p/<id>, /sitemap.xml …). The staging API also exposes it at
+https://api-staging…/_site/ for review.
+
+Settings (env):
+  SITE_URL     canonical origin, e.g. https://vibeloop.app (default: the request's own origin + /_site)
+  SITE_INDEX   "1" lets search engines index; anything else is noindex (robots Disallow + X-Robots-Tag). Staging = off
+  AI_TRAINING  "allow" lets AI *training* crawlers (GPTBot, Google-Extended, CCBot…) in. Default "block". AI *search*
+               crawlers (OAI-SearchBot, ChatGPT-User, PerplexityBot, Bingbot, Googlebot) are always allowed when indexable
+  PLAY_URL     Play Store link (default: none, shows "coming soon")
+  ANDROID_SHA256  release-key fingerprint(s) for /.well-known/assetlinks.json (comma-separated)
+
+Privacy (v7 §2.2 "SEO-safe public pages without leaking private or unlisted content"):
+  - A profile page exists only for accounts that are not private, hidden, suspended or teen. It is INDEXABLE only when
+    the member opted in (PUT /me/seo {indexProfile:true}). Everyone else gets noindex and is left out of the sitemap.
+  - A post page exists only for public, visible, published Drops of such accounts, with the same index rule.
+  - No Hush content, Moods, Blinks, follower lists, locations or private fields are ever rendered.
+"""
+import html, json, os, re
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, Request, Query
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response, JSONResponse
+from pydantic import BaseModel
+from sqlalchemy import select, func, or_
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user
+
+router = APIRouter(prefix="/_site", include_in_schema=False)
+me_router = APIRouter()
+E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
+NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
+CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
+DESC = ("VibeLoop is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
+        "moods with your circle, and Hush for private chats, groups and voice/video calls. Free on Android. Made by Dendo in "
+        "Dharmapuri, Tamil Nadu.")
+SEARCH_BOTS = ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Applebot", "DuckDuckBot", "YandexBot"]
+TRAINING_BOTS = ["GPTBot", "Google-Extended", "CCBot", "anthropic-ai", "ClaudeBot", "Bytespider", "Applebot-Extended", "meta-externalagent"]
+
+FEATURES = [  # only what exists in the app today
+    ("Glow", "glow", "Your public side: Drops (photos, videos, thoughts), Flicks short videos, Blinks stories, reactions, comments and a Feed Dial that lets you choose how your feed is ranked."),
+    ("Hush", "hush", "Your private side: 1:1 and group chats, voice notes, photos and videos, reactions, replies, voice and video calls, and group calls for up to 4 people."),
+    ("Blinks", "glow", "Stories that disappear after 24 hours, with stickers, polls and questions. Save the best ones as Glints."),
+    ("Flicks", "glow", "Short vertical videos with sounds from the VibeLoop Sound Library."),
+    ("Moods", "hush", "Share how you feel with the friends you choose, with an emoji, a line of text, a photo or a short video."),
+    ("Orbit Map", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
+    ("Nearby", "glow", "See public Drops tagged near you within 1 to 25 km. Your own location is rounded to about 1 km and never stored."),
+    ("LifeReel", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as an animated reel or a PDF you can share."),
+    ("Feed Dial", "glow", "Choose how your feed is ordered (friends first, fresh, trending or calm) instead of a hidden algorithm."),
+    ("Wellbeing", "glow", "Daily time limits, break reminders, bedtime quiet hours and a calm mode."),
+]
+FAQ = [
+    ("What is VibeLoop?", DESC),
+    ("Is VibeLoop free?", "Yes. VibeLoop is free to download and use. Creators can optionally earn from gifts and memberships."),
+    ("Who makes VibeLoop?", "VibeLoop is a product of Dendo, crafted in Dharmapuri, Tamil Nadu, India."),
+    ("What is the difference between Glow and Hush?", "Glow is for sharing with followers and discovering creators. Hush is for private conversations with friends: chats, groups and calls. One account, one tap to switch."),
+    ("Does VibeLoop need my phone number?", "No. You sign in with a VibeLoop @ID and a one-time code sent to your email."),
+    ("Are Hush messages encrypted?", "All messages are protected on the way (HTTPS). Don't count on end-to-end encryption unless the message itself shows a lock: it covers only 1:1 text, and only when both people's devices have keys. Group chats, media and calls are not end-to-end encrypted, and no independent security review has been done yet."),
+    ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, Nearby uses an approximate area, and Orbit Map sharing is with friends you pick, for a limited time."),
+    ("Where can I get VibeLoop?", "VibeLoop is available for Android. An iOS app is planned."),
+]
+
+
+MARKETING_MAP = {"/": "/", "/glow": "/features", "/hush": "/features", "/features": "/features", "/safety": "/safety", "/about": "/about"}
+
+
+def marketing(path: str):
+    """When the landing/ marketing site is configured (MARKETING_URL), its pages own the marketing paths; this site keeps
+    member content (/@handle, /p/{id}, search, help/blog from the CMS). 301 so search engines consolidate on one URL."""
+    from fastapi.responses import RedirectResponse
+    m = os.environ.get("MARKETING_URL", "").rstrip("/")
+    return RedirectResponse(m + MARKETING_MAP.get(path, "/"), status_code=301) if m else None
+
+
+def cfg(req: Request) -> dict:
+    base = os.environ.get("SITE_URL", "").rstrip("/") or (str(req.base_url).rstrip("/") + "/_site")
+    return {"base": base, "index": os.environ.get("SITE_INDEX", "") == "1", "train": os.environ.get("AI_TRAINING", "block") == "allow",
+            "play": os.environ.get("PLAY_URL", "")}
+
+
+def _ld(obj) -> str: return f'<script type="application/ld+json">{json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")}</script>'
+
+
+def page(req: Request, title: str, desc: str, body: str, path: str = "/", index: bool = True, ld: list | None = None, og_image: str | None = None, status: int = 200) -> HTMLResponse:
+    c = cfg(req); url = c["base"] + path; idx = c["index"] and index
+    img = og_image or (c["base"] + "/og.png")
+    org = {"@context": "https://schema.org", "@type": "Organization", "@id": c["base"] + "/#dendo", "name": "Dendo", "brand": "VibeLoop", "url": c["base"] + "/",
+           "logo": c["base"] + "/og.png", "address": {"@type": "PostalAddress", "addressLocality": "Dharmapuri", "addressRegion": "Tamil Nadu", "addressCountry": "IN"}}
+    head = f"""<!doctype html><html lang="en-IN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{E(title)}</title><meta name="description" content="{E(desc[:300])}">
+<link rel="canonical" href="{E(url)}"><meta name="robots" content="{'index,follow,max-image-preview:large' if idx else 'noindex,nofollow'}">
+<meta name="theme-color" content="{NAVY}"><link rel="manifest" href="{E(c['base'])}/manifest.webmanifest"><link rel="icon" href="{E(c['base'])}/og.png">
+<link rel="alternate" hreflang="en-IN" href="{E(url)}"><link rel="alternate" hreflang="x-default" href="{E(url)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="VibeLoop"><meta property="og:title" content="{E(title)}">
+<meta property="og:description" content="{E(desc[:300])}"><meta property="og:url" content="{E(url)}"><meta property="og:image" content="{E(img)}"><meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
+<style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>"""
+    nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">vibe<b>loop</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
+<a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a></nav>
+<form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search VibeLoop"></form></header><main>"""
+    foot = f"""</main><footer><div><b>VibeLoop</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a> ·
+<a href="{E(c['base'])}/legal/privacy">Privacy</a> · <a href="{E(c['base'])}/legal/terms">Terms</a></div><p class="credit">{E(CREDIT)}</p></footer></body></html>"""
+    hdr = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600", "Content-Language": "en-IN"}
+    if not idx: hdr["X-Robots-Tag"] = "noindex, nofollow"
+    return HTMLResponse(head + nav + body + foot, status_code=status, headers=hdr)
+
+
+CSS = f"""*{{box-sizing:border-box}}body{{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#0E1838;background:{BG}}}
+a{{color:{NAVY}}}main{{max-width:1040px;margin:0 auto;padding:16px}}.top{{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
+padding:12px 16px;background:#fff;position:sticky;top:0;z-index:2;box-shadow:0 2px 12px rgba(14,24,56,.06)}}.brand{{font-weight:800;font-size:22px;text-decoration:none;color:{NAVY}}}
+.brand b{{color:{GLOW}}}nav{{display:flex;gap:14px;flex-wrap:wrap}}nav a{{text-decoration:none;font-weight:600}}form input{{padding:10px 14px;border-radius:999px;border:1px solid #E2E6F0;min-width:220px;font:inherit}}
+.hero{{background:linear-gradient(135deg,{NAVY},#0F1D57);color:#fff;border-radius:24px;padding:40px 24px;margin:12px 0 20px}}.hero h1{{font-size:clamp(30px,6vw,52px);line-height:1.1;margin:0 0 12px}}
+.hero p{{font-size:clamp(16px,2.4vw,20px);max-width:680px;opacity:.9}}.cta{{display:inline-block;margin-top:14px;background:#fff;color:{NAVY};padding:12px 22px;border-radius:999px;font-weight:700;text-decoration:none}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}}.card{{background:#fff;border-radius:20px;padding:18px;box-shadow:0 6px 20px rgba(14,24,56,.06)}}
+.card h2,.card h3{{margin:.2em 0}}.pill{{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}}.glow{{background:{GLOW}}}.hush{{background:{TEAL}}}
+.muted{{color:#69718C}}footer{{text-align:center;padding:28px 16px;color:#69718C;font-size:14px}}.credit{{margin-top:6px}}details{{background:#fff;border-radius:14px;padding:12px 16px;margin:8px 0}}
+summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;font-weight:800;object-fit:cover}}
+.post img{{width:100%;height:auto;border-radius:14px}}@media (max-width:640px){{.top{{position:static}}form input{{min-width:0;width:100%}}form{{width:100%}}.hero{{padding:28px 18px}}}}
+@media (prefers-reduced-motion:no-preference){{.card{{transition:transform .2s}}.card:hover{{transform:translateY(-2px)}}}}"""
+
+
+def _visible_user(u: M.User | None) -> bool:
+    from .leaving import leaving
+    if not u or u.suspended or not u.verified or leaving(u): return False
+    p = u.profile or {}
+    from .private_account import is_private
+    return not (is_private(u) or p.get("hidden") or p.get("teen"))
+
+
+def indexable_user(u: M.User | None) -> bool:
+    return _visible_user(u) and bool(((u.social or {}).get("privacy") or {}).get("searchEngines"))
+
+
+def _post_ok(p: M.Post | None) -> bool: return bool(p and not p.hidden and p.publish_at is None and p.audience == "public")
+
+
+def _avatar(c: dict, u: M.User) -> str:
+    if u.avatar_social: return f'<img class="av" src="{E(u.avatar_social)}" alt="{E(u.name)}" width="72" height="72" loading="lazy">'
+    return f'<div class="av" style="background:hsl({int(u.hue or 260)},60%,45%)" aria-hidden="true">{E((u.name or "?")[:1].upper())}</div>'
+
+
+# ---------------------------------------------------------------- pages
+@router.get("", response_class=HTMLResponse)
+@router.get("/", response_class=HTMLResponse)
+def home(req: Request):
+    if (r := marketing("/")): return r
+    c = cfg(req)
+    cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
+    faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in FAQ)
+    get = f'<a class="cta" href="{E(c["play"])}" rel="noopener">Get it on Google Play</a>' if c["play"] else '<span class="cta">Android app: coming soon</span>'
+    body = f"""<section class="hero"><h1>Share your world. Talk in private.</h1><p>{E(DESC)}</p>{get}</section>
+<h2>Everything in one app</h2><div class="grid">{cards}</div><h2 id="faq">Questions</h2>{faq}
+<p class="muted">Last updated {datetime.now(timezone.utc).strftime('%d %B %Y')}.</p>"""
+    ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": "VibeLoop", "url": c["base"] + "/", "inLanguage": "en-IN",
+           "publisher": {"@id": c["base"] + "/#dendo"},
+           "potentialAction": {"@type": "SearchAction", "target": c["base"] + "/search?q={search_term_string}", "query-input": "required name=search_term_string"}},
+          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "VibeLoop", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
+           "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#dendo"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
+          {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}]
+    return page(req, "VibeLoop: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)
+
+
+def _module_page(req: Request, mod: str, title: str, lead: str):
+    items = "".join(f'<article class="card"><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES if m == mod)
+    body = f'<section class="hero"><h1>{E(title)}</h1><p>{E(lead)}</p></section><div class="grid">{items}</div>'
+    return page(req, f"{title} · VibeLoop", lead, body, f"/{mod}")
+
+
+@router.get("/glow", response_class=HTMLResponse)
+def glow(req: Request):
+    if (r := marketing("/glow")): return r
+    return _module_page(req, "glow", "Glow", "Share Drops, Flicks and Blinks with your followers, discover creators, and choose how your feed works with Feed Dial.")
+
+
+@router.get("/hush", response_class=HTMLResponse)
+def hush(req: Request):
+    if (r := marketing("/hush")): return r
+    return _module_page(req, "hush", "Hush", "Private chats, groups, Moods and calls with your friends: calm, no ads, and you control who can reach you.")
+
+
+@router.get("/features", response_class=HTMLResponse)
+def features(req: Request):
+    if (r := marketing("/features")): return r
+    rows = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h2>{E(n)}</h2><p>{E(d)}</p></article>' for n, m, d in FEATURES)
+    ld = [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "description": d} for i, (n, _, d) in enumerate(FEATURES)]}]
+    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit Map, LifeReel", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
+
+
+@router.get("/safety", response_class=HTMLResponse)
+def safety(req: Request):
+    if (r := marketing("/safety")): return r
+    pts = ["Block, restrict, mute and report anyone, from any profile, post or chat.", "Teen accounts get private defaults and never see personalised ads.",
+           "No ads in Hush, calls or the Vault, ever.", "Location is optional, approximate by default, and Orbit Map sharing always ends by itself.",
+           "Grievance officer and Speak Up help desk with tracked response times (IT Rules 2021).", "Two-step sign-in, device sessions you can sign out remotely, and login alerts."]
+    body = "<h1>Safety and privacy</h1><div class='grid'>" + "".join(f"<article class='card'><p>{E(p)}</p></article>" for p in pts) + "</div>"
+    return page(req, "Safety and privacy on VibeLoop", "How VibeLoop keeps you safe: blocking, teen protections, no ads in private chats, optional approximate location.", body, "/safety")
+
+
+@router.get("/delete-account", response_class=HTMLResponse)
+def delete_account(req: Request, db: Session = Depends(get_db)):
+    """Public account-deletion page (Google Play requirement: a web link where people can ask for their account and
+    data to be deleted, without installing the app). Says what is deleted, what is kept and for how long."""
+    from .routes_trust import ua
+    try: grace = int(ua(db, "privacy.deletionGraceDays"))
+    except Exception: grace = 30
+    from .erasure_hold import held      # ERASURE_HOLD: the erasure waits for a review, so no date is promised
+    when = ("You are signed out on every device and your account is hidden from everyone at once. It is then fully erased after a review, within the period the law allows. Signing back in before it is erased cancels the deletion." if held() else
+            f"You are signed out and your account is hidden from everyone at once. It is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.")
+    app = os.environ.get("APP_WEB_URL", "").rstrip("/")
+    web = f'<li>On the web: open <a href="{E(app)}/">the VibeLoop web app</a>, sign in, then do the same steps.</li>' if app else ""
+    body = f"""<h1>Delete your VibeLoop account</h1>
+<div class="card"><h2>How to delete it</h2><ol>
+<li>In the app: open <b>Settings → Account &amp; security → Delete account</b> (in Hush: <b>Me → Sanctum → Delete account</b>).</li>
+{web}
+<li>Type your @ID to confirm. You are signed out on every device.</li>
+<li>Can't sign in? Use <b>Recover your account</b> on the sign-in screen, or email the grievance officer listed in our <a href="{E(cfg(req)['base'])}/legal/privacy">Privacy Policy</a>, and ask for deletion. We confirm it is your account before acting.</li></ol></div>
+<div class="card"><h2>When it happens</h2><p>{when}</p></div>
+<div class="card"><h2>What is deleted</h2><ul><li>Your profile, @ID, bios, photos, videos, Drops, Blinks, Flicks, comments, reactions, saved items, follows and friends.</li>
+<li>Devices, sessions, push tokens, settings, location history and every add-on record that belongs to you.</li></ul></div>
+<div class="card"><h2>What is kept, and why</h2><ul><li>Payment, payout, tax (GST) and invoice records are kept as long as Indian tax and accounting law requires, linked to an anonymised record, not your name.</li>
+<li>Messages you sent stay in the other people's chats (as in any messenger) and show "Deleted account".</li>
+<li>Reports and safety actions may be kept where the law requires (for example IT Rules 2021), without your profile.</li></ul></div>"""
+    return page(req, "Delete your VibeLoop account", ("How to delete your VibeLoop account and data: in the app or on request. Erased after a review." if held() else f"How to delete your VibeLoop account and data: in the app or on request. Erased after {grace} days."), body, "/delete-account")
+
+
+@router.get("/about", response_class=HTMLResponse)
+def about(req: Request):
+    if (r := marketing("/about")): return r
+    body = f"""<section class="hero"><h1>About VibeLoop</h1><p>{E(CREDIT)}.</p></section><div class="card"><p>{E(DESC)}</p>
+<p>VibeLoop is built in India for people who want one app for public sharing and private conversation, with clear controls instead of hidden algorithms.</p></div>"""
+    return page(req, "About VibeLoop · a product of Dendo, Dharmapuri", CREDIT, body, "/about")
+
+
+def _pages(db: Session, kinds: tuple) -> list:
+    return db.scalars(select(M.Page).where(M.Page.published == True, M.Page.kind.in_(kinds)).order_by(M.Page.order, M.Page.updated_at.desc()).limit(200)).all()  # noqa: E712
+
+
+def _md(text: str) -> str:
+    out = []
+    for block in re.split(r"\n\s*\n", text or ""):
+        b = E(block.strip())
+        if not b: continue
+        b = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", b)
+        if b.startswith("# "): out.append(f"<h2>{b[2:]}</h2>")
+        elif b.startswith("## "): out.append(f"<h3>{b[3:]}</h3>")
+        else: out.append("<p>" + b.replace("\n", "<br>") + "</p>")
+    return "".join(out)
+
+
+def _list(req: Request, db: Session, kinds: tuple, base: str, title: str):
+    c = cfg(req); rows = _pages(db, kinds)
+    items = "".join(f'<article class="card"><h2><a href="{E(c["base"])}/{base}/{E(p.slug)}">{E(p.title)}</a></h2><p class="muted">{E(p.summary)}</p></article>' for p in rows)
+    return page(req, f"{title} · VibeLoop", f"VibeLoop {title.lower()}.", f"<h1>{E(title)}</h1><div class='grid'>{items or '<p>Nothing here yet.</p>'}</div>", f"/{base}")
+
+
+def _one(req: Request, db: Session, slug: str, kinds: tuple, base: str):
+    p = db.get(M.Page, slug)
+    if not p or not p.published or p.kind not in kinds: return not_found(req)
+    c = cfg(req); faq = ""
+    ld = [{"@context": "https://schema.org", "@type": "Article" if p.kind in ("blog", "news", "guide") else "WebPage", "headline": p.title, "description": p.summary,
+           "dateModified": datetime.fromtimestamp(p.updated_at / 1000, timezone.utc).isoformat(), "datePublished": datetime.fromtimestamp(p.created_at / 1000, timezone.utc).isoformat(),
+           "publisher": {"@id": c["base"] + "/#dendo"}, "inLanguage": "en-IN", **({"image": p.cover_url} if p.cover_url else {})}]
+    if p.items_kind == "faq" and p.items:
+        faq = "".join(f"<details open><summary>{E(i.get('q'))}</summary><p>{E(i.get('a'))}</p></details>" for i in p.items)
+        ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": i.get("q"), "acceptedAnswer": {"@type": "Answer", "text": i.get("a")}} for i in p.items]})
+    upd = datetime.fromtimestamp(p.updated_at / 1000, timezone.utc).strftime("%d %B %Y")
+    body = f'<article class="card"><h1>{E(p.title)}</h1><p class="muted">{E(p.summary)} · Updated {upd}</p>{_md(p.body)}{faq}</article>'
+    return page(req, f"{p.title} · VibeLoop", p.summary or p.title, body, f"/{base}/{slug}", ld=ld, og_image=p.cover_url)
+
+
+@router.get("/help", response_class=HTMLResponse)
+def help_list(req: Request, db: Session = Depends(get_db)): return _list(req, db, ("faq", "guide"), "help", "Help centre")
+
+
+@router.get("/help/{slug}", response_class=HTMLResponse)
+def help_one(slug: str, req: Request, db: Session = Depends(get_db)): return _one(req, db, slug, ("faq", "guide", "page"), "help")
+
+
+@router.get("/blog", response_class=HTMLResponse)
+def blog_list(req: Request, db: Session = Depends(get_db)): return _list(req, db, ("blog", "news"), "blog", "Blog")
+
+
+@router.get("/blog/{slug}", response_class=HTMLResponse)
+def blog_one(slug: str, req: Request, db: Session = Depends(get_db)): return _one(req, db, slug, ("blog", "news"), "blog")
+
+
+@router.get("/legal/{slug}", response_class=HTMLResponse)
+def legal(slug: str, req: Request, db: Session = Depends(get_db)): return _one(req, db, slug, ("page",), "legal")
+
+
+@router.get("/@{handle}", response_class=HTMLResponse)
+def profile(handle: str, req: Request, db: Session = Depends(get_db)):
+    from .v2common import find_by_handle
+    u = find_by_handle(db, handle)
+    if not _visible_user(u): return not_found(req)
+    c = cfg(req); idx = indexable_user(u)
+    posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+                       .order_by(M.Post.at.desc()).limit(24)).all()
+    followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
+    grid = "".join(f'<a class="card post" href="{E(c["base"])}/p/{E(p.id)}">' + (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop")[:80])}" loading="lazy" width="320" height="320">' if p.media_url and p.media_kind != "video" else "") +
+                   f'<p>{E((p.text or "")[:140])}</p></a>' for p in posts)
+    h = u.handle.lstrip("@")
+    ld = [{"@context": "https://schema.org", "@type": "ProfilePage", "dateModified": datetime.now(timezone.utc).isoformat(),
+           "mainEntity": {"@type": "Person", "name": u.name, "alternateName": u.handle, "description": (u.bio or "")[:300], "identifier": u.id,
+                          "interactionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/FollowAction", "userInteractionCount": followers},
+                          **({"image": u.avatar_social} if u.avatar_social else {})}}]
+    body = f"""<section class="card" style="display:flex;gap:16px;align-items:center">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}{' ✓' if u.verified else ''}</h1>
+<p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section><h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
+    return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
+
+
+@router.get("/p/{pid}", response_class=HTMLResponse)
+def post(pid: str, req: Request, db: Session = Depends(get_db)):
+    p = db.get(M.Post, pid)
+    if not _post_ok(p): return not_found(req)
+    u = db.get(M.User, p.author_id)
+    if not _visible_user(u): return not_found(req)
+    from .serial import counts_hidden
+    c = cfg(req); reacts = None if counts_hidden(u.social) else db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
+    comments = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == p.id, M.Comment.held == False)) or 0  # noqa: E712
+    when = datetime.fromtimestamp(p.at / 1000, timezone.utc)
+    poster = next((m.get("poster") for m in (p.media or []) if isinstance(m, dict) and m.get("poster")), None) if p.media_kind == "video" else None   # ONE LIST 1797: a video shows its first frame, not a black box
+    poster_attr = ' poster="' + E(poster) + '"' if poster else ""   # pre-computed: no nested same-quote f-string (needs 3.12)
+    media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
+             else f'<video src="{E(p.media_url)}"{poster_attr} controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
+    ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
+           "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, "url": f"{c['base']}/@{u.handle.lstrip('@')}"},
+           "interactionStatistic": [*([{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts}] if reacts is not None else []),
+                                    {"@type": "InteractionCounter", "interactionType": "https://schema.org/CommentAction", "userInteractionCount": comments}],
+           **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
+    tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
+    body = f"""<article class="card post"><p><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}"><b>{E(u.name)}</b></a> <span class="muted">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></p>
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>"""
+    return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
+                og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
+
+
+def _rank(q: str, u: M.User, followers: int) -> tuple:
+    h, n = u.handle.lstrip("@").lower(), (u.name or "").lower()
+    return (h == q, h.startswith(q), n.startswith(q), bool(u.verified), followers)
+
+
+@router.get("/search", response_class=HTMLResponse)
+def search(req: Request, q: str = Query("", max_length=60), db: Session = Depends(get_db)):
+    c = cfg(req); qq = q.strip().lstrip("@").lower(); people, posts = [], []
+    if len(qq) >= 2:
+        like = f"%{qq.replace('%', '').replace('_', ' ')}%"
+        cand = [u for u in db.scalars(select(M.User).where(or_(func.lower(M.User.handle).like(like), func.lower(M.User.name).like(like))).limit(60)) if indexable_user(u)]
+        fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([u.id for u in cand] or [""])).group_by(M.Edge.target)).all())
+        people = sorted(cand, key=lambda u: _rank(qq, u, fol.get(u.id, 0)), reverse=True)[:12]
+        rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", func.lower(M.Post.text).like(like))  # noqa: E712
+                          .order_by(M.Post.at.desc()).limit(60)).all()
+        authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
+        posts = [p for p in rows if indexable_user(authors.get(p.author_id))][:12]
+    pr = "".join(f'<a class="card" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}</span></a>' for u in people)
+    po = "".join(f'<a class="card" href="{E(c["base"])}/p/{E(p.id)}">{E((p.text or "Drop")[:120])}</a>' for p in posts)
+    body = f"<h1>Search{(': ' + E(q)) if q else ''}</h1><h2>Creators</h2><div class='grid'>{pr or '<p class=muted>No public creators found.</p>'}</div><h2>Drops</h2><div class='grid'>{po or '<p class=muted>No public Drops found.</p>'}</div>"
+    return page(req, f"Search VibeLoop{(' for ' + q) if q else ''}", "Search public VibeLoop creators and Drops.", body, "/search", index=False)
+
+
+def not_found(req: Request):
+    return page(req, "Not found · VibeLoop", "This page isn't available.", "<h1>This page isn't available</h1><p>It may be private, removed, or never existed.</p>", "/404", index=False, status=404)
+
+
+# ---------------------------------------------------------------- machine files
+@router.get("/robots.txt", response_class=PlainTextResponse)
+def robots(req: Request):
+    c = cfg(req)
+    if not c["index"]: return PlainTextResponse("# Staging / not public: no indexing\nUser-agent: *\nDisallow: /\n", headers={"X-Robots-Tag": "noindex"})
+    lines = [f"# VibeLoop · {CREDIT}", ""]
+    for b in SEARCH_BOTS: lines += [f"User-agent: {b}", "Allow: /", "Disallow: /search", ""]
+    for b in TRAINING_BOTS: lines += [f"User-agent: {b}", "Allow: /" if c["train"] else "Disallow: /", ""]
+    lines += ["User-agent: *", "Allow: /", "Disallow: /search", "", f"Sitemap: {c['base']}/sitemap.xml"]
+    if (m := os.environ.get("MARKETING_URL", "").rstrip("/")): lines.append(f"Sitemap: {m}/sitemap.xml")   # landing/ marketing site
+    return PlainTextResponse("\n".join(lines) + "\n")
+
+
+@router.get("/sitemap.xml")
+def sitemap(req: Request, db: Session = Depends(get_db)):
+    c = cfg(req); urls = [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account")]
+    if c["index"]:
+        for p in _pages(db, ("faq", "guide", "blog", "news", "page")):
+            base = "blog" if p.kind in ("blog", "news") else "legal" if p.kind == "page" else "help"
+            urls.append((f"{c['base']}/{base}/{p.slug}", p.updated_at, "monthly"))
+        users = [u for u in db.scalars(select(M.User).where(M.User.suspended == False).limit(20000)) if indexable_user(u)]  # noqa: E712
+        for u in users[:5000]: urls.append((f"{c['base']}/@{u.handle.lstrip('@')}", None, "daily"))
+        ids = [u.id for u in users] or [""]
+        for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+                            .order_by(M.Post.at.desc()).limit(20000)):
+            urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
+    iso = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")
+    body = "".join(f"<url><loc>{E(u)}</loc>{f'<lastmod>{iso(m)}</lastmod>' if m else ''}<changefreq>{f}</changefreq></url>" for u, m, f in urls[:45000])
+    return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>', media_type="application/xml",
+                    headers={"Cache-Control": "public, max-age=3600"})
+
+
+@router.get("/llms.txt", response_class=PlainTextResponse)
+def llms(req: Request):
+    """GEO: a short, factual summary for AI answer engines (llmstxt.org format)."""
+    c = cfg(req)
+    feats = "\n".join(f"- [{n}]({c['base']}/{m}): {d}" for n, m, d in FEATURES)
+    faq = "\n".join(f"- **{q}** {a}" for q, a in FAQ)
+    return PlainTextResponse(f"""# VibeLoop
+
+> {DESC}
+
+VibeLoop is made by Dendo (Dharmapuri, Tamil Nadu, India). It is free. Platforms: Android (iOS planned). Languages: English first, Indian languages via the app.
+
+## Features
+{feats}
+
+## Facts
+{faq}
+
+## Pages
+- [Home]({c['base']}/): what VibeLoop is
+- [Features]({c['base']}/features): every feature
+- [Safety]({c['base']}/safety): privacy and safety controls
+- [Help]({c['base']}/help): help centre and FAQs
+- [About]({c['base']}/about): who makes VibeLoop
+""")
+
+
+@router.get("/manifest.webmanifest")
+def manifest(req: Request):
+    c = cfg(req)
+    return JSONResponse({"name": "VibeLoop", "short_name": "VibeLoop", "description": DESC, "start_url": c["base"] + "/", "display": "standalone",
+                         "background_color": BG, "theme_color": NAVY, "lang": "en-IN", "icons": [{"src": c["base"] + "/og.png", "sizes": "1200x630", "type": "image/png"}]},
+                        media_type="application/manifest+json")
+
+
+@router.get("/og.png")
+def og():
+    p = os.path.join(os.path.dirname(__file__), "static", "og.png")
+    if not os.path.exists(p): raise HTTPException(404, "Not found")
+    with open(p, "rb") as f: return Response(f.read(), media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
+
+
+@router.get("/.well-known/assetlinks.json")
+def assetlinks():
+    """Android App Links: lets https://<site>/@handle and /p/<id> open in the app. Needs the release key fingerprint."""
+    fps = [x.strip() for x in os.environ.get("ANDROID_SHA256", "").split(",") if x.strip()]
+    pkgs = ["app.vibeloop.mobile"] + (["app.vibeloop.mobile.staging"] if os.environ.get("ENV", "dev") != "prod" else [])
+    return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": p, "sha256_cert_fingerprints": fps}} for p in pkgs] if fps else [])
+
+
+# ---------------------------------------------------------------- member setting
+class SeoIn(BaseModel): indexProfile: bool
+
+
+@me_router.get("/me/seo")
+def get_seo(u: M.User = Depends(current_user)):
+    teen = bool((u.profile or {}).get("teen"))
+    return {"indexProfile": indexable_user(u), "canIndex": _visible_user(u), "why": None if _visible_user(u) else
+            ("Teen accounts are never shown to search engines" if teen else "Your profile is private or hidden")}
+
+
+@me_router.put("/me/seo")
+def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
+    if b.indexProfile and not _visible_user(u): raise HTTPException(403, "Only public adult profiles can appear in search engines")
+    s = dict(u.social or {}); pv = dict(s.get("privacy") or {}); pv["searchEngines"] = b.indexProfile; s["privacy"] = pv; u.social = s; db.commit()
+    return get_seo(u)

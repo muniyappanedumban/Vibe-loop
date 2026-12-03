@@ -10,7 +10,7 @@ def run(reset=False):
     if reset: Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     db = SessionLocal()
-    if db.get(M.User, "usr_riya"): print("already seeded"); return
+    if db.get(M.User, "usr_riya"): db.close(); print("already seeded"); return   # close: an open read would hold its locks for the life of the process
     t = int(time.time() * 1000); pw = hash_password(DEMO_PASSWORD)
     U = lambda id, email, handle, name, role, hue=280, **k: M.User(id=id, email=email, handle=handle, name=name, role=role, hue=hue, password_hash=pw, verified=True, **k)
     db.add_all([
@@ -43,8 +43,7 @@ def run(reset=False):
                + R("l2", o2, [(2, "A", "share", "Super useful, clear breakdown", 1), (3, "A", "share", "Saving this, best budget guide", 2), (4, "A", "forme", "Exactly what I needed", 3), (5, "A", "work", "Add bus timings", 4), (6, "A", "share", "Clear and fresh", 6), (7, "A", "share", "wow great shots", 8)])
                + R("l3", o3, [(0, "A", "skip", "Slow and boring start", 1), (1, "A", "work", "Too long, cut to the gear", 2), (2, "A", "skip", "Seen this format a lot", 3), (3, "A", "work", "Lighting is nice but slow", 4), (4, "A", "share", "Nice lamp", 5)]))
     db.add(M.Publish(loop_id="l2", visibility="public", approver="@riya.makes", token_id="apr_seed", at=t - 3 * D))
-    for i, (k, f, g, h) in enumerate([("tip", "Meera", 150, 2 * H), ("paid_loop", "Kabir", 99, D), ("product", "Zoya", 499, 2 * D), ("membership", "Arjun", 199, 3 * D), ("ticket", "Tara", 299, 6 * D), ("tip", "Dev", 50, 8 * D)]):
-        db.add(M.Txn(id=f"t{i+1}", creator_id="usr_riya", kind=k, from_name=f, gross=g, fee=round(g * 0.08), at=t - h, demo=True))
+    # (no seeded earnings: balances come only from the ledger — real or provider test-mode payments)
     for id, title, kind, hue, syn, core, vs in [("a1", "Chai cold open", "video", 265, False, True, ["Original upload", "Trimmed 3s", "Audio cleanup"]), ("a2", "Hampi drone b-roll", "video", 160, False, False, ["Original upload"]),
                                                 ("a3", "Voiceover — travel", "audio", 30, False, False, ["Recorded", "Noise cleanup"]), ("a4", "Thumbnail concept", "image", 320, True, False, ["Generated · labelled synthetic"]), ("a5", "Ep 5 script", "script", 200, False, False, ["Draft"])]:
         db.add(M.Asset(id=id, owner_id="usr_riya", title=title, kind=kind, hue=hue, synthetic=syn, core_identity=core, versions=[{"v": i + 1, "at": t - (len(vs) - i) * D, "note": n} for i, n in enumerate(vs)]))
@@ -81,7 +80,6 @@ def run(reset=False):
     db.add_all([M.LiveEvent(id="v1", author_id="u3", title="Budgeting Q&A for first jobbers", at=t + 2 * H, hue=160), M.LiveEvent(id="v2", author_id="u1", title="Street food crawl — Live Together", at=t + 26 * H, hue=25), M.LiveEvent(id="v3", author_id="u4", title="Color Day live sketch", at=t + 50 * H, hue=320)])
     db.add_all([M.Edge(user_id="usr_riya", kind="follow", target=x) for x in ["u1", "u3", "u4"]] + [M.Edge(user_id="usr_riya", kind="save", target="p3"), M.Edge(user_id="usr_riya", kind="join", target="t1")])
     db.add_all([M.Report(reporter_id="u3", target="p5", reason="Spam"), M.Report(reporter_id="u1", target="x1", reason="Spam message request")])
-    db.add(M.Payout(creator_id="usr_riya", amount=500, status="pending_review", token_id="apr_seed2", at=t - 20 * H))
     for k in ["publishing", "payouts", "ai_generation", "signups", "chat", "social", "otp"]: db.add(M.KV(ns="kill", key=k, value={"on": False}))
     seed_v2(db, t)
     seed_v3(db, t)
@@ -164,15 +162,15 @@ def seed_v3(db, t):
     from .routes_integrations import DEFAULTS as INTEG
     db.add_all([M.KV(ns="money", key="settings", value=DEFAULT_SETTINGS), M.KV(ns="money", key="countries", value=DEFAULT_COUNTRIES),
                 M.KV(ns="ads", key="slabs", value=AD_SLABS)] + [M.KV(ns="integrations", key=k, value=dict(v)) for k, v in INTEG.items()])
-    db.add_all([M.Plan(id="plan_backstage", name="Backstage Pass", period="month", prices={"IN": 9900, "US": 199}, demo=True, sort=1,
+    db.add_all([M.Plan(id="plan_backstage", name="Backstage Pass", period="month", prices={"IN": 9900}, demo=True, active=False, sort=1,
                        perks=["Demo plan — set real perks in admin", "Members-only Drops", "Early Flicks"]),
-                M.Plan(id="plan_creator_pro", name="Creator Pro", period="month", prices={"IN": 29900, "US": 499}, demo=True, sort=2,
+                M.Plan(id="plan_creator_pro", name="Creator Pro", period="month", prices={"IN": 29900}, demo=True, active=False, sort=2,
                        perks=["Demo plan — set real perks in admin", "Lower platform fee", "Stash analytics"])])
     db.add_all([M.Product(id="prod_u1_presets", creator_id="u1", title="Street-food preset pack (demo)", desc="Demo listing · 12 warm photo presets", price=14900, demo=True, at=t - 3 * D),
                 M.Product(id="prd_zine", creator_id="u4", title="Color Day sticker zine (demo)", desc="Demo listing · printable sticker zine", price=49900, demo=True, at=t - 2 * D),
                 M.Product(id="prd_guide", creator_id="u4", title="Free sketching guide (demo)", desc="Demo listing · free PDF guide", price=0, demo=True, at=t - D)])
     db.add_all([M.Ad(id="ad_demo_chai", title="Chai Co. — demo ad", body="Demo Boost · shown labelled Sponsored", cta="Learn more", url="https://example.com/demo-chai", sponsor="Demo Sponsor", places=["feed", "explore"], demo=True),
-                M.Ad(id="ad_demo_bus", title="City Bus Pass — demo ad", body="Demo Boost · shown labelled Sponsored", cta="See more", url="https://example.com/demo-bus", sponsor="Demo Sponsor", places=["feed", "chat_list"], demo=True)])
+                M.Ad(id="ad_demo_bus", title="City Bus Pass — demo ad", body="Demo Boost · shown labelled Sponsored", cta="See more", url="https://example.com/demo-bus", sponsor="Demo Sponsor", places=["feed"], demo=True)])
 
 def seed_v4(db, t):
     """v4: profiles (avatars stay null → app shows initials), promos, post poll, Pin 3, Friend Flame, Mood Drop."""
@@ -193,7 +191,7 @@ def seed_v4(db, t):
         M.Promo(id="promo_in_week", title="Made in India creators week", body="Seven days of homegrown creators on your feed.", kind="card", url="https://vibeloop.app/made-in-india", cta="See creators",
                 placement=["feed"], target={"global": False, "countries": ["IN"], "zones": [], "states": []}, priority=5, by="@vibeloop.staff", at=t - D),
         M.Promo(id="promo_kovai", title="Kovai creators meetup", body="Coimbatore creators — meet up this Sunday at Race Course.", kind="card", url="https://vibeloop.app/kovai", cta="I'm in",
-                placement=["chat_list"], target={"global": False, "countries": ["IN"], "zones": [], "states": ["TN"]}, priority=5, by="@vibeloop.staff", at=t - 12 * H)])
+                placement=["feed"], target={"global": False, "countries": ["IN"], "zones": [], "states": ["TN"]}, priority=5, by="@vibeloop.staff", at=t - 12 * H)])
 
 
 def seed_v6(db, t):

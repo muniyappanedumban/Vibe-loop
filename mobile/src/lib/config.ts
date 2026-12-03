@@ -1,3 +1,4 @@
+import { lensWith } from './recipe';
 // Server-driven app config: nav bars, modules, screens, features, limits and UI language come from GET /app-config.
 // The last good config is cached so the app still renders offline; built-in defaults apply before first fetch.
 import React from 'react';
@@ -6,6 +7,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, useSession } from './api';
 import { syncTheme } from '../theme/applyTheme';
+import { navShown } from './sectionSwitches';
 
 export type NavItem = { key: string; label: string; icon: string; enabled: boolean; order: number };
 export type AppConfig = {
@@ -14,17 +16,24 @@ export type AppConfig = {
   screens: Record<string, boolean>; features: Record<string, boolean>; limits: Record<string, number>; fees: { platformFee: number };
   /** User App Settings (admin → User App Settings). Optional so older cached configs still type-check. */
   defaults?: UserAppDefaults; access?: UserAppAccess;
+  /** APPEAR-2: admin-controlled light/dark/system per module, chat wallpapers, keyboard look. */
+  appearance?: AppearanceCfg;
   languages: { default: string; available: string[]; strings: Record<string, string> }; theme?: import('../theme/applyTheme').Theme; banner: { id: string; text: string; tone?: string; suggestLang?: string } | string | null;
 };
+export type Wallpaper = { id: string; name: string; kind: 'plain' | 'color' | 'gradient' | 'photo' | 'dark' | 'filter'; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
+export type AppearanceCfg = { modes: Record<'social' | 'chat', ('light' | 'dark' | 'system' | 'schedule')[]>; split: boolean; defaults: Record<'social' | 'chat', 'light' | 'dark' | 'system' | 'schedule'>;
+  amoled?: { enabled: boolean }; schedule?: { from: string; to: string };
+  colorStudio?: { enabled: boolean }; sharedThemes?: { enabled: boolean; maxPublished: number };
+  wallpapers: { enabled: boolean; kinds: Record<string, boolean>; presets: Wallpaper[] }; keyboard: { enabled: boolean } };
 export type Aud3 = 'everyone' | 'friends' | 'nobody';
 export type UserAppDefaults = {
-  glow: { privateProfile: boolean; whoCanComment: 'everyone' | 'followers' | 'nobody'; lenses: string[]; feedTabs: string[]; reactions: string[]; hashtags: boolean; mentions: boolean; schedulePosts?: boolean };
+  glow: { privateProfile: boolean; whoCanComment: 'everyone' | 'followers' | 'nobody'; lenses: string[]; feedTabs: string[]; reactions: string[]; hashtags: boolean; mentions: boolean; schedulePosts?: boolean; videoTypes?: string[] };
   hush: { whoCanMessage: Aud3; readReceipts: boolean; lastSeen: Aud3; typing: boolean; fadeTimer: 'off' | '1h' | '24h' | '7d'; callTypes: ('audio' | 'video')[] };
 };
-export type UserAppAccess = { signupOpen: boolean; maintenance: boolean; maintenanceMessage: string; minAppVersion: string; forceUpdate: boolean };
+export type UserAppAccess = { signupOpen: boolean; maintenance: boolean; maintenanceMessage: string; minAppVersion: string; forceUpdate: boolean; latestAppVersion?: string; updateMessage?: string };
 /** Numeric keys in cfg.limits (all optional on the client; server defaults in backend/app/user_app.py). */
-export type LimitKey = 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
-  | 'maxPhotosPerPost' | 'uploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays';
+export type LimitKey = 'shortVideoMaxSec' | 'videoMinSec' | 'postExpiryMinMin' | 'postExpiryMaxDays' | 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
+  | 'maxPhotosPerPost' | 'uploadMaxMB' | 'uploadMaxBytes' | 'photoUploadMaxMB' | 'videoUploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays';
 const nav = (keys: [string, string, string][]) => keys.map(([key, label, icon], i) => ({ key, label, icon, enabled: true, order: i + 1 }));
 export const DEFAULT_CONFIG: AppConfig = {
   version: 0, resolvedFor: { country: 'IN', zone: 'IN', slab: 'starter', lang: 'en' }, modules: { social: true, chat: true },
@@ -33,12 +42,30 @@ export const DEFAULT_CONFIG: AppConfig = {
   screens: {}, features: {}, limits: { maxAccounts: 5, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 },
   languages: { default: 'en', available: ['en'], strings: {} }, banner: null,
 };
-export const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', mr: 'मराठी', bn: 'বাংলা' };
+export const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', mr: 'मराठी', bn: 'বাংলা',
+  as: 'অসমীয়া', brx: 'बड़ो', doi: 'डोगरी', gu: 'ગુજરાતી', ks: 'کٲشُر', kok: 'कोंकणी', mai: 'मैथिली', mni: 'ꯃꯤꯇꯩꯂꯣꯟ', ne: 'नेपाली', or: 'ଓଡ଼ିଆ', pa: 'ਪੰਜਾਬੀ',
+  sa: 'संस्कृतम्', sat: 'ᱥᱟᱱᱛᱟᱲᱤ', sd: 'سنڌي', ur: 'اردو' };
+/** How much of the app is translated. Honest labels for the picker: only Hindi, Tamil and Telugu have a (partial) string
+ *  pack today (backend config_seed lang:hi/ta/te); every other language shows English text for now. Update when a pack ships. */
+export const LANG_COVERAGE: Record<string, 'full' | 'partial' | 'english'> = { en: 'full', hi: 'partial', ta: 'partial', te: 'partial' };
+/** Coverage label for the picker. Prefers the server's real numbers (/app-config languages.meta, vibeloop3 ADMIN-1);
+ *  falls back to the static table when the server doesn't send meta yet. */
+export const langCoverage = (l: string): 'full' | 'partial' | 'english' => {
+  const m = (useConfig.getState().cfg.languages as any).meta?.[l];
+  if (m && typeof m.coverage === 'number') return l === 'en' || m.coverage >= 0.98 ? 'full' : m.coverage > 0 ? 'partial' : 'english';
+  return LANG_COVERAGE[l] ?? 'english';
+};
+/** True when the pack is machine-drafted or not yet reviewed by a native speaker (shown honestly in the picker). */
+export const langNeedsReview = (l: string) => { const m = (useConfig.getState().cfg.languages as any).meta?.[l]; return !!m && l !== 'en' && (m.source === 'machine' || m.reviewed === false); };
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
 export async function loadConfig() {
-  try { const lang = useConfig.getState().cfg.resolvedFor.lang; const cfg = await call<AppConfig>('GET', `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); await syncTheme(cfg.theme); }
+  try { const lang = useConfig.getState().cfg.resolvedFor.lang;
+    // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
+    // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
+    const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(cfg.resolvedFor?.lang ?? 'en', (cfg.features as any)?.rtlLayout === true).catch(() => {}); await syncTheme(cfg.theme); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */
@@ -48,7 +75,8 @@ export const useT = () => { const strings = useConfig(s => s.cfg.languages.strin
 export const useFeature = (key: string) => useConfig(s => s.cfg.features[key] !== false);
 export const feature = (key: string) => useConfig.getState().cfg.features[key] !== false;
 export const useScreenOn = (key: string) => useConfig(s => s.cfg.screens[key] !== false);
-export const navItems = (cfg: AppConfig, m: 'social' | 'chat') => [...cfg.nav[m]].filter(n => n.enabled).sort((a, b) => a.order - b.order);
+// Explore (Drift) is the discover section: its admin switch hides the tab (sectionSwitches covers stack routes).
+export const navItems = (cfg: AppConfig, m: 'social' | 'chat') => [...cfg.nav[m]].filter(n => navShown(n, cfg.features)).sort((a, b) => a.order - b.order);
 export const _session = useSession; // keep import used (config refetch happens after sign-in)
 /** Numeric limit from /app-config with a local fallback (missing / non-numeric → fallback). */
 export const limit = (key: LimitKey, fallback: number) => { const v = useConfig.getState().cfg.limits?.[key]; return typeof v === 'number' && isFinite(v) ? v : fallback; };
@@ -57,3 +85,9 @@ export const useAccess = () => useConfig(s => s.cfg.access);
 export const useDefaults = () => useConfig(s => s.cfg.defaults);
 /** Semver-ish compare: true when a < b. */
 export const versionLt = (a: string, b: string) => { const p = (v: string) => String(v).split('.').map(n => parseInt(n, 10) || 0); const x = p(a), y = p(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0); } return false; };
+
+/** Draws a Drop's or Blink's lens at the strength its author chose. Exactly true is needed: off or missing = as before. */
+export const looksOn = () => (useConfig.getState().cfg.features as any).lookRecipes === true;
+export const useLooksOn = () => useConfig(s => (s.cfg.features as any).lookRecipes === true);
+/** p: a Drop (recipe inside edit) or a Blink (recipe on it). */
+export const lensOf = (p: any): string | null => lensWith(p?.lens, p?.edit?.recipe ?? p?.recipe, looksOn());

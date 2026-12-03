@@ -1,0 +1,157 @@
+"""Bulk group invitations from a lead form (owner 28 Nov, Enterprise Ads spec §11; vlq — vibeloop6). Builds on lead_billing's
+consented join (same target group/Town, same admin cap, same block and ban rules). Nobody is ever added without accepting.
+
+Form owner (signed in, owns the form):
+  POST   /lead-forms/{fid}/invites {responseIds?: [...], all?: true}   queue invitations, at most 1,000 per operation
+         → {queued, skipped: {already_member, blocked, no_account, no_consent, duplicate, over_limit, full}}
+  GET    /lead-forms/{fid}/invites                                    counts: pending / accepted / declined / expired / revoked / failed
+  DELETE /lead-forms/{fid}/invites                                    revoke every pending invitation of this form
+Invitee:
+  GET    /me/group-invites                                            my pending invitations (who invites, to what, expiry)
+  POST   /me/group-invites/{fid}/accept | decline                     accept = joins now (cap / block / ban re-checked)
+Rules: only respondents who are signed-in VibeLoop users, whose lead is not invalid/withdrawn and who agreed to be contacted
+(marketing opt-in) are invited; phone numbers are never shown to the group; one invitation per person per form; invitations
+expire after 7 days; existing members count toward the group cap. Storage: KV ns "leadinv" key "<userId>:<formId>" (no migration)."""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user, audit
+
+router = APIRouter(tags=["leads"])
+NS = "leadinv"
+MAX_PER_OP = 1000
+TTL_MS = 7 * 86_400_000
+
+
+def _key(uid: str, fid: str) -> str: return f"{uid}:{fid}"
+
+def _form(db: Session, fid: str, u: M.User):
+    from .routes_leadforms import LeadForm
+    f = db.get(LeadForm, fid)
+    if not f or f.owner_id != u.id: raise HTTPException(404, "Form not found")
+    j = (f.spec or {}).get("join")
+    if not j: raise HTTPException(409, "This form has no group or Town to invite people to")
+    return f, j
+
+def _target_ok(db: Session, j: dict, uid: str) -> str | None:
+    """None = may be invited / may join now; otherwise the reason."""
+    from .v2common import blocked_between
+    if j["kind"] == "group":
+        c = db.get(M.Conv, j["refId"])
+        if not c or not c.group: return "blocked"
+        if uid in (c.members or []): return "already_member"
+        from .routes_groups import may_join
+        if not may_join(db, c, uid): return "blocked"   # a room: only for members of its group
+        from .routes_groups import settings as gset
+        g = gset(c)
+        if any(x and blocked_between(db, x, uid) for x in [g["owner"], *g["admins"]]): return "blocked"
+        return None
+    t = db.get(M.Town, j["refId"])
+    if not t or t.suspended or db.get(M.TownBan, (t.id, uid)): return "blocked"
+    if db.get(M.TownMember, (t.id, uid)): return "already_member"
+    owner = db.scalar(select(M.TownMember.user_id).where(M.TownMember.town_id == t.id, M.TownMember.role == "owner").limit(1))
+    if owner and blocked_between(db, owner, uid): return "blocked"
+    return None
+
+def _room_left(db: Session, j: dict) -> int:
+    from sqlalchemy import func
+    from .lead_billing import settings
+    cap = int(settings(db)["joinCaps"][j["kind"]])
+    if j["kind"] == "group":
+        c = db.get(M.Conv, j["refId"]); n = len(c.members or []) if c else cap
+    else: n = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == j["refId"])) or 0
+    return max(0, cap - n)
+
+
+class InviteIn(BaseModel):
+    responseIds: list[str] | None = Field(default=None, max_length=MAX_PER_OP + 1)
+    all: bool = False
+
+
+@router.post("/lead-forms/{fid}/invites")
+def invite(fid: str, b: InviteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_leadforms import LeadResponse
+    f, j = _form(db, fid, u)
+    q = select(LeadResponse).where(LeadResponse.form_id == fid)
+    if not b.all:
+        if not b.responseIds: raise HTTPException(400, "Pick responses, or all: true")
+        if len(b.responseIds) > MAX_PER_OP: raise HTTPException(400, f"At most {MAX_PER_OP:,} people per invitation batch")
+        q = q.where(LeadResponse.id.in_(b.responseIds))
+    rows = db.scalars(q.order_by(LeadResponse.at)).all()
+    skipped = {k: 0 for k in ("already_member", "blocked", "no_account", "no_consent", "duplicate", "over_limit", "full")}
+    room = _room_left(db, j); queued = 0; seen: set[str] = set(); now = M.now_ms()
+    group_title = (db.get(M.Conv, j["refId"]).title if j["kind"] == "group" and db.get(M.Conv, j["refId"]) else
+                   (db.get(M.Town, j["refId"]).name if j["kind"] == "town" and db.get(M.Town, j["refId"]) else "a group"))
+    for r in rows:
+        if not r.user_id: skipped["no_account"] += 1; continue
+        if r.status in ("invalid", "disputed") or not r.marketing_opt_in: skipped["no_consent"] += 1; continue
+        if r.user_id in seen or (db.get(M.KV, (NS, _key(r.user_id, fid))) and (db.get(M.KV, (NS, _key(r.user_id, fid))).value or {}).get("status") in ("pending", "accepted")):
+            skipped["duplicate"] += 1; continue
+        if queued >= MAX_PER_OP: skipped["over_limit"] += 1; continue
+        if (why := _target_ok(db, j, r.user_id)): skipped[why] += 1; continue
+        if queued >= room: skipped["full"] += 1; continue
+        seen.add(r.user_id); queued += 1
+        db.merge(M.KV(ns=NS, key=_key(r.user_id, fid), value={"form": fid, "kind": j["kind"], "ref": j["refId"], "from": u.id, "title": group_title,
+                                                                "status": "pending", "at": now, "exp": now + TTL_MS}))
+        db.add(M.Notice(user_id=r.user_id, kind="system", title=f"You're invited to join {group_title}"[:120],
+                        body=f"{u.name} invited you after you answered their form. Accept or decline in Invitations — nothing changes until you choose.",
+                        route="GroupInvites"))
+    audit(db, u.handle, "leadform.invites", f"{fid} queued={queued} skipped={skipped}"[:300]); db.commit()
+    return {"queued": queued, "skipped": skipped, "roomLeft": max(0, room - queued), "maxPerOperation": MAX_PER_OP}
+
+
+def _form_rows(db: Session, fid: str):
+    return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"%:{fid}")))]
+
+def _status(v: dict) -> str:
+    return "expired" if v.get("status") == "pending" and v.get("exp", 0) < M.now_ms() else v.get("status", "pending")
+
+@router.get("/lead-forms/{fid}/invites")
+def counts(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _form(db, fid, u)
+    out = {k: 0 for k in ("pending", "accepted", "declined", "expired", "revoked", "failed")}
+    for r in _form_rows(db, fid): out[_status(r.value)] = out.get(_status(r.value), 0) + 1
+    return out
+
+@router.delete("/lead-forms/{fid}/invites")
+def revoke(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _form(db, fid, u); n = 0
+    for r in _form_rows(db, fid):
+        if _status(r.value) == "pending": r.value = {**r.value, "status": "revoked"}; n += 1
+    audit(db, u.handle, "leadform.invites_revoke", f"{fid} {n}"); db.commit(); return {"revoked": n}
+
+
+@router.get("/me/group-invites")
+def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    out = []      # stays open when the section is off: a person must see what they can decline (only accepting is switched)
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{u.id}:%"))):
+        v = r.value or {}
+        if _status(v) == "pending": out.append({"formId": v["form"], "kind": v["kind"], "title": v.get("title"), "expiresAt": v["exp"], "at": v["at"]})
+    return out
+
+
+@router.post("/me/group-invites/{fid}/{action}")
+def answer(fid: str, action: Literal["accept", "decline"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if action == "accept": from .realtime import section_on; section_on(db, u, "groupInvites")      # declining always works
+    r = db.get(M.KV, (NS, _key(u.id, fid)), with_for_update=True)
+    if not r or _status(r.value) != "pending": raise HTTPException(404, "No open invitation")
+    v = dict(r.value)
+    if action == "decline":
+        r.value = {**v, "status": "declined", "answeredAt": M.now_ms()}; db.commit(); return {"status": "declined"}
+    j = {"kind": v["kind"], "refId": v["ref"]}
+    if (why := _target_ok(db, j, u.id)):
+        r.value = {**v, "status": "accepted" if why == "already_member" else "failed", "result": why}; db.commit()
+        if why == "already_member": return {"status": "accepted", "result": "already"}
+        raise HTTPException(409, "You can't join this group")
+    if _room_left(db, j) <= 0: r.value = {**v, "status": "failed", "result": "full"}; db.commit(); raise HTTPException(409, "This group is full")
+    from .routes_leadforms import LeadForm
+    from .lead_billing import do_join
+    res = do_join(db, db.get(LeadForm, fid), u, True)   # the same join path (cap, blocks, bans) as a consented join on the form
+    r.value = {**v, "status": "accepted" if res in ("joined", "already") else "failed", "result": res, "answeredAt": M.now_ms()}
+    audit(db, u.handle, "leadform.invite_accept", f"{fid} {res}"); db.commit()
+    if res not in ("joined", "already"): raise HTTPException(409, "You can't join this group")
+    return {"status": "accepted", "result": res}

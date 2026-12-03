@@ -1,0 +1,72 @@
+"""EM-17-128 public service status: what people can check when something seems broken.
+
+  GET  /status/public                 no sign-in; overall + per-part status + staff notices (never internal incident text)
+  GET  /admin/status/notices          staff (ops)
+  PUT  /admin/status/notices          staff (ops): [{title, body, level: info|degraded|outage, part, until?}] — audited
+
+Parts are measured live where we can (API answering this request, database reachable, realtime/Redis when configured,
+maintenance switch from the access config); anything else comes only from notices staff post. Cached 20 s.
+"""
+import time
+from typing import Literal
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db, SessionLocal
+from .perms import perm
+from .security import audit
+
+router = APIRouter(tags=["status"])
+OPS = perm("ops")
+PARTS = ("api", "database", "realtime", "media", "payments", "notifications", "calls")
+_cache: dict = {"at": 0.0, "v": None}
+
+class Notice(BaseModel):
+    title: str = Field(min_length=3, max_length=120); body: str = Field(default="", max_length=600)
+    level: Literal["info", "degraded", "outage"] = "info"; part: Literal[PARTS] | None = None  # type: ignore[valid-type]
+    until: int | None = None
+
+def _notices(db: Session) -> list[dict]:
+    r = db.get(M.KV, ("status", "notices")); now = M.now_ms()
+    return [n for n in ((r.value if r else None) or []) if not n.get("until") or n["until"] > now]
+
+@router.get("/status/public")
+def public_status():
+    if _cache["v"] and time.time() - _cache["at"] < 20: return _cache["v"]
+    db = SessionLocal(); parts = {p: "operational" for p in PARTS}
+    try:
+        notices, maint = [], False
+        try: db.execute(select(1))
+        except Exception: parts["database"] = "outage"; db.rollback()
+        from .config import REDIS_URL
+        if REDIS_URL:
+            try:
+                from .cache import cache
+                if not cache.ping(): parts["realtime"] = "degraded"
+            except Exception: parts["realtime"] = "degraded"
+        from .config_resolver import resolve
+        try:
+            if parts["database"] == "operational":
+                notices = _notices(db)
+                maint = bool((resolve(db, None).get("access") or {}).get("maintenance"))   # same switch the access gate uses
+        except Exception: parts["database"] = "outage"      # lost between the two: this page answers, above all then
+    finally: db.close()
+    rank = {"operational": 0, "info": 0, "degraded": 1, "outage": 2}
+    for n in notices:
+        if n.get("part") in parts and rank[n["level"]] > rank[parts[n["part"]]]: parts[n["part"]] = n["level"]
+    worst = max([rank[v] for v in parts.values()] + [rank[n["level"]] for n in notices if not n.get("part")] + [0])
+    overall = "maintenance" if maint else ("outage" if worst == 2 else "degraded" if worst == 1 else "operational")
+    out = {"overall": overall, "parts": parts, "notices": [{k: n.get(k) for k in ("title", "body", "level", "part", "until", "at")} for n in notices],
+           "checkedAt": M.now_ms()}
+    _cache.update(at=time.time(), v=out); return out
+
+@router.get("/admin/status/notices")
+def get_notices(a: M.User = Depends(OPS), db: Session = Depends(get_db)): return _notices(db)
+
+@router.put("/admin/status/notices")
+def put_notices(b: list[Notice], a: M.User = Depends(OPS), db: Session = Depends(get_db)):
+    now = M.now_ms(); v = [{**n.model_dump(), "at": now} for n in b[:20]]
+    db.merge(M.KV(ns="status", key="notices", value=v)); audit(db, a.id, "status.notices", f"{len(v)} notices"); db.commit()
+    _cache.update(at=0.0, v=None); return v

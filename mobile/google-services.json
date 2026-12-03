@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "163232461003",
+    "project_id": "vibeloop-fddeb",
+    "storage_bucket": "vibeloop-fddeb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:163232461003:android:c80e4aaa1bf222a3116b4e",
+        "android_client_info": {
+          "package_name": "app.vibeloop.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAU-h3iUCDn9K3squ-Imq393Qru8G_lNU4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:163232461003:android:27866ad41ab36477116b4e",
+        "android_client_info": {
+          "package_name": "app.vibeloop.mobile.staging"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAU-h3iUCDn9K3squ-Imq393Qru8G_lNU4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

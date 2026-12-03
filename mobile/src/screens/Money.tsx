@@ -1,12 +1,18 @@
+import { t as $t } from '../lib/config';
+import { lensOf } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { call } from '../lib/api';
-import { isVideoUrl } from '../lib/uploads';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { isVideoUrl, posterOf } from '../lib/uploads';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect } from 'react-native-svg';
-import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Row, Field, Toggle, NotReady, useToast, IconBtn } from '../components/UI';
+import { C, PRISM, R, S, T, VIVID } from '../theme/tokens';
+import { MeSectionCards } from './MeSections';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Row, Field, Toggle, NotReady, useToast, IconBtn, Segmented, LoadState } from '../components/UI';
+import { ProfileHero } from '../components/ProfileHero';
+import { GetStartedCard } from './GetStarted';
 import { Icon } from '../components/Icon';
 import { useStore, balanceOf, PLATFORM_FEE } from '../store/useStore';
 import { loopScore } from '../lib/score';
@@ -16,7 +22,10 @@ import { ago, money, DAY } from '../lib/util';
 import { online } from '../lib/api';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
-import { useConfig } from '../lib/config';
+import { openLink } from '../lib/guard';
+import { useConfig, useFeature } from '../lib/config';
+import { useViewer, useViewerOn } from '../components/MediaViewer';
+import { gridSet, postOf } from '../lib/viewerSet';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { useChat } from '../chat/useChat';
@@ -29,90 +38,85 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
   const [holding, setHolding] = useState(false);
   return (
     <Pressable disabled={disabled} delayLongPress={900} onPressIn={() => setHolding(true)} onPressOut={() => setHolding(false)} onLongPress={() => { setHolding(false); onSigned(); }} accessibilityRole="button" accessibilityLabel={title} style={{ opacity: disabled ? 0.4 : 1 }}>
-      <LinearGradient colors={holding ? ['#C8F45A', '#C8F45A'] : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
+      <LinearGradient colors={holding ? ['#2FB67C', '#2FB67C'] : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
         <Icon name="fingerprint" color={holding ? C.ink : '#fff'} size={22} />
-        <Text style={{ color: holding ? C.ink : '#fff', fontWeight: '900', fontSize: 15 }}>{holding ? 'Keep holding…' : title}</Text>
+        <Text style={{ color: holding ? C.ink : '#fff', fontWeight: '700', fontSize: 15 }}>{holding ? 'Keep holding…' : title}</Text>
       </LinearGradient>
     </Pressable>
   );
 }
 
+// EM-04 variants.profile: grid (3 across, default) · cover (2 across, bigger) · list (one per row)
+const PROFILE_W = (() => { try { const v = require('../theme/applyTheme').TOKENS.social?.variants?.profile; return v === 'list' ? '100%' : v === 'cover' ? '49%' : '32%'; } catch { return '32%'; } })() as any;
 export function Profile({ navigation }: any) {
-  const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
-  const released = st.loops.filter(l => l.status === 'released').length;
+  const narrowMe = useWindowDimensions().width < 400;  // vlq #374: keep 'New Drop' on one line on small phones
+  const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
+  const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useConfig(s => (s.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  // same switches the hard-coded rows use: money for Cash Flow, screen switches, follow requests and live camera features
+  const gateRoute = (it: any) => !it.route ? true : it.route === 'CashFlow' ? moneyOn : it.route === 'FollowRequests' ? feats.followRequests !== false : it.route === 'LiveCamera' ? feats.liveCamera !== false : scr(it.route);
+  const released = st.loops.filter(l => l.status === 'released').length; const personasOn = useFeature('personas'); const reelOn = useFeature('lifeReel');
   // Signed in: the Drops grid + counts come from the server (/users/me/posts), not the local feed cache.
   const [srv, setSrv] = useState<{ items: any[]; user: any } | null>(null);
-  useFocusEffect(React.useCallback(() => { if (online()) call<any>('GET', '/users/me/posts').then(setSrv).catch(() => {}); }, [so.posts.length]));
+  const [postsLoading, setPostsLoading] = useState(false); const [postsErr, setPostsErr] = useState<string | null>(null);
+  const loadPosts = React.useCallback(() => { if (!online()) return; setPostsLoading(true); call<any>('GET', '/users/me/posts').then(r => { setSrv(r); setPostsErr(null); }).catch((e: any) => setPostsErr(e?.message || 'Could not load your Drops')).finally(() => setPostsLoading(false)); }, []);
+  useFocusEffect(React.useCallback(() => { loadPosts(); }, [so.posts.length, loadPosts]));
   const local = so.posts.filter(p => p.mine);
   const mine = srv ? srv.items : local;
-  const grid = mine; const dropCount = srv?.user?.posts ?? mine.length;
+  const [tab, setTab] = useState<'all' | 'motion' | 'photo'>('all');
+  const grid = tab === 'all' ? mine : mine.filter((p: any) => (tab === 'motion' ? p.kind === 'motion' || p.mediaKind === 'video' : p.kind === 'photo' || p.kind === 'carousel')); const dropCount = srv?.user?.posts ?? mine.length;
+  const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(grid, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
+  const acct = useSess(x => x.accounts.find(a => a.id === x.activeId));
+  const [hl, setHl] = useState<any[]>([]);  // real highlights (saved Blinks); the old hard-coded "Forever Sparks" row is gone
+  const [hlErr, setHlErr] = useState<string | null>(null);
+  const loadHl = React.useCallback(() => { if (online()) call<any[]>('GET', '/users/me/highlights').then(r => { setHl((r ?? []).filter(h => h.count > 0)); setHlErr(null); }).catch((e: any) => setHlErr(e?.message || 'Could not load Glints')); }, []);
+  useFocusEffect(React.useCallback(() => { loadHl(); }, [loadHl]));  // refresh after saving a highlight elsewhere
   return (
-    <Screen pad={false}>
-      <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.cover}>
-        {(prof?.cover ?? srv?.user?.cover) ? <Image source={{ uri: base + (prof?.cover ?? srv?.user?.cover) }} style={StyleSheet.absoluteFill} /> : null}
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-          <IconBtn dark name="search" label="Search" onPress={() => navigation.navigate('Search')} />
-          <IconBtn dark name="gear" label="Settings" onPress={() => navigation.navigate('SettingsHub')} />
-        </View>
-      </LinearGradient>
-      <View style={{ paddingHorizontal: 20, marginTop: -52 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-          <View><Avatar name={st.user.name} hue={280} size={100} ring uri={prof?.avatar_social ?? srv?.user?.avatar} /><View style={s.mood}><VibeMoji id={so.profileMood} size={34} /></View></View>
-          <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-around', paddingBottom: 6 }}>
-            {[[dropCount, 'Drops'], ...(srv ? [[srv.user.followers, 'Followers']] : [[so.saved.length, 'Saved']]), [srv?.user?.following ?? so.following.length, 'Following']].map(([n, t]) => (
-              <View key={t as string} style={{ alignItems: 'center' }}><Text style={{ fontWeight: '900', fontSize: 20 }}>{n}</Text><Text style={T.small}>{t}</Text></View>))}
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}><Text style={T.h2}>{st.user.name}</Text><Tag label="CREATOR" /></View>
-        <Text style={T.small}>{st.user.handle}</Text>
-        <Text style={[T.body, { marginTop: 8, lineHeight: 20 }]}>{prof?.social_bio || so.bio}</Text>
-        {(prof?.links?.length || (moneyOn && feats.store)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+    <Screen pad={false} bottom={170}>
+      <ProfileHero tag={((prof as any)?.tagline || 'CREATOR').toUpperCase()} onStat={k => navigation.navigate('FollowList', { uid: useSess.getState().activeId, tab: k === 'following' ? 'following' : 'followers', name: 'You' })}
+        user={{ name: prof?.name ?? acct?.name ?? st.user.name, handle: prof?.handle ?? acct?.handle ?? st.user.handle, hue: acct?.hue ?? 280, avatar: prof?.avatar_social ?? srv?.user?.avatar, cover: prof?.cover ?? srv?.user?.cover,
+          profileVideo: prof?.profile_video ?? srv?.user?.profileVideo, pronouns: prof?.pronouns, posts: dropCount, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? so.following.length }}
+        top={<><IconBtn dark name="search" label={$t("app.screens.Money.search", "Search")} onPress={() => navigation.navigate('Search')} /><IconBtn dark name="gear" label={$t("app.screens.Money.settings", "Settings")} onPress={() => navigation.navigate('SettingsHub')} /></>} />
+      <View style={{ paddingHorizontal: 20 }}>
+        <Text style={[T.body, { marginTop: S.sm, lineHeight: 20 }]}>{prof?.social_bio || so.bio}</Text>
+        {(prof?.links?.length || (moneyOn && feats.store)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 10 }}>
           {(prof?.links ?? []).map((l: string) => <Chip key={l} icon="link" label={l.replace(/^https?:\/\//, '').slice(0, 28)} onPress={() => Linking.openURL(/^https?:/.test(l) ? l : 'https://' + l).catch(() => {})} />)}
-          {moneyOn && feats.store ? <Chip icon="shop" label="My Stash" onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-          <Btn small title="Edit profile" kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
-          <Btn small title="New Moment" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('NewPost')} />
+          {moneyOn && feats.store ? <Chip icon="shop" label={$t("app.screens.Money.my_stash", "My Stash")} onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
+        {/* vlq #374: one even row — same 42 px height for buttons and icon buttons; "New Drop" never wraps */}
+        <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 14, alignItems: 'center' }}>
+          <Btn small title={$t("app.screens.Money.edit_profile", "Edit profile")} kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
+          {personasOn && online() ? <IconBtn size={42} name="users" label={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
+          {reelOn && online() ? <IconBtn size={42} name="spark" label={$t("app.screens.Money.lifereel", "LifeReel")} onPress={() => navigation.navigate('LifeReel')} /> : null}
+          {adsOn && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
+          <Btn small title={narrowMe ? 'New' : 'New Drop'} icon="plus" style={{ flex: 1, minWidth: 92 }} onPress={() => navigation.navigate('NewPost')} />
         </View>
-        <Section title="Forever Sparks">
-          <View style={{ flexDirection: 'row', gap: 14 }}>{['Chai eps', 'BTS', 'Fans', 'Travel'].map((h, i) => (
-            <Pressable key={h} style={{ alignItems: 'center' }} onPress={() => navigation.navigate('Sparks', { start: i })}><View style={s.hl}><VibeMoji id={[42, 118, 203, 311][i]} size={40} /></View><Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }}>{h}</Text></Pressable>))}</View>
+        <GetStartedCard navigation={navigation} />
+        {hl.length ? <Section title={$t("app.screens.Money.highlights", "Glints")} action="Manage" onAction={() => navigation.navigate('Highlights')}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>{hl.map(h => (
+            <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
+              <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: 3 }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
+              <Text style={{ fontSize: 11, fontWeight: '700', marginTop: S.xs }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView>
+        </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ Save your Blinks as Glints</Text></Pressable> : null}
+        <Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: 'Drops' }, { key: 'motion', label: 'Flicks' }, { key: 'photo', label: 'Photos' }]} value={tab} onChange={setTab} />
+        <Section title={`${tab === 'motion' ? 'Flicks' : tab === 'photo' ? 'Photos' : 'Drops'} · ${tab === 'all' ? dropCount : grid.length}`}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{grid.map(p => (
+            <Pressable key={p.id} style={{ width: PROFILE_W }} accessibilityRole="button" accessibilityLabel={`Open Drop ${p.text.slice(0, 20)}`} onPress={() => online() && openDrop(p)}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={150} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
+          {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>{$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")}</Text> : null}
         </Section>
-        <Section title={`Drops · ${dropCount}`}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{grid.map(p => (
-            <Pressable key={p.id} style={{ width: '32%' }} accessibilityRole="button" accessibilityLabel={`Open Drop ${p.text.slice(0, 20)}`} onPress={() => online() && navigation.navigate('Comments', { id: p.id })}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? null : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={150} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
-          {!mine.length ? <Text style={T.small}>Your Drops show up here. Tap + to make your first one.</Text> : null}
-        </Section>
-        <Card style={{ marginTop: S.lg }}>
-          {moneyOn ? <Row icon="cash" title="Cash Flow" sub="Stash · Backstage Pass · Props" onPress={() => navigation.navigate('CashFlow')} tint={C.violet} /> : null}
-          {scr('CreatorHub') ? <Row icon="wand" title="Creator Studio" sub="Loop Lab, Cut Room, Brain Map, Bag Check & more" onPress={() => navigation.navigate('CreatorHub')} tint={C.violet} /> : null}
-          <Row icon="chart" title="Insights" sub="Views, reactions & shares on your Drops" onPress={() => navigation.navigate('Growth')} tint="#2B7BF0" />
-          <Row icon="chat" title="Open Hush" sub="Your messages live in Hush" onPress={() => switchModule(navigation, 'chat')} tint="#12A27C" />
-          <Row icon="clock" title="Scheduled" sub="Drops set to go live later" onPress={() => navigation.navigate('Scheduled')} tint={C.violet} />
-          <Row icon="bookmark" title="Saved" sub="Saved Drops & collections" onPress={() => navigation.navigate('SaveStack')} />
-          {scr('Vault') ? <Row icon="bookmark" title="Keepers" sub="Quick-saved Drops" onPress={() => navigation.navigate('Vault')} /> : null}
-          {feats.followRequests !== false ? <Row icon="users" title="Follow Knocks" sub="Approve followers for your private profile" onPress={() => navigation.navigate('FollowRequests')} /> : null}
-          {feats.liveCamera !== false ? <Row icon="camera" title="Live Lens" sub="Live camera with lenses" onPress={() => navigation.navigate('LiveCamera')} /> : null}
-          <Row icon="heart" title="Love Trail" sub="Everything you reacted to" onPress={() => navigation.navigate('LoveTrail')} tint={C.pink} />
-          <Row icon="smile" title="Mood Drop" sub="Today's vibe · 24h" onPress={() => navigation.navigate('MoodDrop')} tint={C.tangerine} />
-          <Row icon="shield" title="Privacy & Safety" onPress={() => navigation.navigate('Trust')} tint={C.danger} />
-          {scr('Learn') ? <Row icon="book" title="Level Up" sub="Short lessons" onPress={() => navigation.navigate('Learn')} tint="#12A27C" /> : null}
-          {scr('Features') ? <Row icon="star" title="What's In" sub="Every feature and its status" onPress={() => navigation.navigate('Features')} /> : null}
-          <Row icon="bulb" title="Help & Support" sub="Help Hub, House Rules, Privacy Promise, SOS Lane" onPress={() => navigation.navigate('ContentHub')} />
-          <Row icon="gear" title="Control Room" onPress={() => navigation.navigate('SettingsHub')} tint={C.inkSoft} />
-        </Card>
+        {/* vlq #374: section cards (config menus.meSections) instead of one long list; Open Hush lives in the Glow⇄Hush switch */}
+        <MeSectionCards module="social" navigation={navigation} title={$t("app.screens.Money.tools", "Tools")} />
       </View>
     </Screen>
   );
 }
 
 const s = StyleSheet.create({
-  sign: { height: 60, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  sign: { height: 60, borderRadius: R.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   prof: { borderRadius: 32, padding: 18, overflow: 'hidden' },
   glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: C.pink, opacity: 0.22, left: -80, bottom: -120 },
   cover: { height: 170, paddingTop: 50, paddingHorizontal: 20 },
   mood: { position: 'absolute', right: -6, bottom: -4, backgroundColor: C.bg, borderRadius: 20, padding: 2 },
   hl: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: C.line, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-  play: { position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 10, padding: 4 },
+  play: { position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: R.sm, padding: S.xs },
   gridT: { height: 150, borderRadius: 14, padding: 10, justifyContent: 'center' },
   go: { width: 52, height: 52, borderRadius: 18, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   bal: { borderRadius: 30, padding: 20 },

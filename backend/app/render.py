@@ -1,0 +1,245 @@
+"""Video render worker (FFmpeg).
+
+Every new video Drop gets a render job. The worker:
+  1. applies the creator's non-destructive edit for real — trim window + speed (0.5×–2×) — instead of at playback,
+  2. re-encodes to H.264/AAC MP4 with `+faststart` (starts playing before the whole file downloads), max 1280 px tall,
+  3. grabs a poster frame (JPEG) for grids, previews and the player's first frame.
+The original upload is never modified; the Drop is switched to the rendered file only when the render succeeds.
+Timed captions stay as overlay metadata, with their timings shifted to match the rendered clip.
+
+Jobs live in the `kv` table (ns="render", key=post id) — no extra table. Workers in several processes/pods are safe:
+each job is taken with SELECT … FOR UPDATE SKIP LOCKED. Admin switch: features.videoRender. Without ffmpeg installed
+the job is marked "skipped" and the Drop keeps playback-time edits (nothing breaks).
+"""
+import json, logging, os, secrets, shutil, subprocess, threading
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import SessionLocal
+
+log = logging.getLogger("vibeloop.render")
+NS = "render"
+FFMPEG, FFPROBE = shutil.which("ffmpeg"), shutil.which("ffprobe")
+MAX_ATTEMPTS = 3
+TIMEOUT_SEC = int(os.environ.get("RENDER_TIMEOUT_SEC", "300"))
+MAX_HEIGHT = 1280
+
+def media_dir() -> str:
+    from .routes_media import MEDIA_DIR
+    return MEDIA_DIR
+
+def path_of(url: str) -> str | None:
+    name = (url or "").split("/")[-1]
+    p = os.path.join(media_dir(), name)
+    if "/" in name or not name: return None
+    if os.path.isfile(p): return p
+    from . import storage
+    return storage.fetch_temp(name)   # s3 mode: a private temp copy for this job — pair every path_of() with release()
+
+def release(path: str | None):
+    """Drop a path_of() temp copy (s3 mode). Never removes a real MEDIA_DIR file."""
+    from . import storage
+    storage.release_temp(path)
+
+def enabled(db: Session, u: M.User | None) -> bool:
+    from .realtime import feature
+    return feature(db, u, "videoRender")
+
+def enqueue(db: Session, p: M.Post, u: M.User | None = None) -> bool:
+    """Queue a render for a video Drop (call before commit). Returns True if queued."""
+    if p.media_kind != "video" or not p.media_url or not enabled(db, u): return False
+    job = {"postId": p.id, "src": p.media_url, "status": "queued", "attempts": 0, "at": M.now_ms(), "error": None}
+    row = db.get(M.KV, (NS, p.id))
+    if row: row.value = job
+    else: db.add(M.KV(ns=NS, key=p.id, value=job))
+    p.edit = {**(p.edit or {}), "render": "queued"}
+    return True
+
+# ---------- ffmpeg ----------
+def has_audio(path: str) -> bool:
+    if not FFPROBE: return True
+    try:
+        out = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "json", path], capture_output=True, text=True, timeout=20)
+        return bool(json.loads(out.stdout or "{}").get("streams"))
+    except Exception: return False
+
+def atempo(speed: float) -> str:
+    """ffmpeg's atempo takes 0.5–2.0 per filter; chain for anything outside (not needed for 0.5/1/1.5/2, kept for safety)."""
+    parts, s = [], speed
+    while s > 2.0: parts.append("atempo=2.0"); s /= 2.0
+    while s < 0.5: parts.append("atempo=0.5"); s /= 0.5
+    parts.append(f"atempo={s:g}"); return ",".join(parts)
+
+def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
+    e = edit or {}
+    start = float(e.get("trimStart") or 0); end = float(e.get("trimEnd") or 0); speed = float(e.get("speed") or 1)
+    cmd = [FFMPEG, "-y", "-v", "error"]
+    if start > 0: cmd += ["-ss", f"{start:.3f}"]
+    if end > start: cmd += ["-t", f"{end - start:.3f}"]
+    cmd += ["-i", src]
+    v = f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic,setpts=PTS/{speed:g}" if speed != 1 else f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic"
+    cmd += ["-vf", v]
+    if audio:
+        from .media_helpers import audio_filters   # R71 #21: noise clean-up / loudness (keys present only while mediaHelpers is ON)
+        af = ([atempo(speed)] if speed != 1 else []) + audio_filters(e)
+        if af: cmd += ["-af", ",".join(af)]
+        cmd += ["-c:a", "aac", "-b:a", "128k"]
+    else: cmd += ["-an"]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+    return cmd
+
+def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, audio_r: bool) -> list[str]:
+    """Duet (EM-13-052): original + new clip side by side (or stacked), each scaled to the same height/width, length of
+    the new clip; both audio tracks mixed when present."""
+    h = 640 if layout == "side" else 360
+    if layout == "side":
+        v = f"[0:v]scale=-2:{h},setsar=1[a];[1:v]scale=-2:{h},setsar=1[b];[a][b]hstack=inputs=2,scale='trunc(iw/2)*2':'trunc(ih/2)*2'[v]"
+    else:
+        v = f"[0:v]scale={h}:-2,setsar=1[a];[1:v]scale={h}:-2,setsar=1[b];[a][b]vstack=inputs=2,scale='trunc(iw/2)*2':'trunc(ih/2)*2'[v]"
+    tracks = [f"[{i}:a]" for i, ok in ((0, audio_l), (1, audio_r)) if ok]
+    fc = v + (f";{''.join(tracks)}amix=inputs={len(tracks)}:duration=shortest[aout]" if len(tracks) > 1 else "")
+    cmd = [FFMPEG, "-y", "-v", "error", "-i", left, "-i", right, "-filter_complex", fc, "-map", "[v]"]
+    if len(tracks) > 1: cmd += ["-map", "[aout]", "-c:a", "aac", "-b:a", "128k"]
+    elif tracks: cmd += ["-map", tracks[0][1:-1], "-c:a", "aac", "-b:a", "128k"]
+    else: cmd += ["-an"]
+    cmd += ["-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+    return cmd
+
+def poster_cmd(src: str, out: str, at: float = 0.3) -> list[str]:
+    return [FFMPEG, "-y", "-v", "error", "-ss", f"{max(0.0, at):.3f}", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
+
+def cover_at(edit: dict) -> float:
+    """#366: the chosen cover frame (source seconds) mapped onto the rendered clip (after trim + speed); default 0.3 s."""
+    c = edit.get("coverAt")
+    if c is None: return 0.3
+    return max(0.0, (float(c) - float(edit.get("trimStart") or 0)) / float(edit.get("speed") or 1))
+
+def run(cmd: list[str]):
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_SEC)
+    if r.returncode != 0: raise RuntimeError((r.stderr or "ffmpeg failed").strip()[-400:])
+
+def shift_captions(edit: dict | None) -> list:
+    from .caption_range import keep
+    e = edit or {}; return keep(e.get("captions"), e.get("trimStart"), e.get("trimEnd"), e.get("speed"), shift=True)
+
+# ---------- worker ----------
+def _new_media(db: Session, owner: str, path: str, kind: str, mime: str, ext: str, src: M.MediaFile | None) -> tuple[M.MediaFile, str]:
+    mid = secrets.token_hex(12); dest = os.path.join(media_dir(), f"{mid}.{ext}"); os.replace(path, dest)
+    dur = None
+    if kind == "video":
+        from .routes_uploads import probe_duration
+        dur = probe_duration(dest)
+    mf = M.MediaFile(id=mid, owner_id=owner, mime=mime, size=os.path.getsize(dest), kind=kind, public=True, duration_sec=dur,
+                     scan_status=(src.scan_status if src else "clean"), name=None)
+    db.add(mf); return mf, f"/media/{mid}.{ext}"
+
+def process(db: Session, job_row: M.KV) -> str:
+    """Render one job. Returns the final status."""
+    job = dict(job_row.value); p = db.get(M.Post, job["postId"])
+    def finish(status: str, error: str | None = None, **extra):
+        job.update(status=status, error=error, at=M.now_ms(), **extra); job_row.value = job
+        if p: p.edit = {**(p.edit or {}), "render": status}
+        db.commit(); return status
+    if not p or p.hidden: return finish("dropped", "Post removed")
+    if not FFMPEG: return finish("skipped", "ffmpeg isn't installed on this server — edits apply at playback")
+    from .media_publish import may_publish
+    duet = job.get("duet")
+    for url in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else []):   # what comes out is public, so what goes in must be allowed to be
+        mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+        if not mf or may_publish(db, mf, p.author_id): return finish("failed", "This video can't be used. Upload it again")
+    src_path = path_of(job["src"])
+    if not src_path: return finish("failed", "Source video file is missing")
+    src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
+    tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
+    edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
+    from . import media_helpers
+    if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
+    other_path = None
+    try:
+        if duet:
+            other_path = path_of(duet.get("other") or "")
+            if not other_path: raise RuntimeError("The original video of this duet is missing")
+            run(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
+        else:
+            run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
+            from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
+            timeline_render.apply(db, p, tmp_vid, has_audio(src_path), run, path_of, FFMPEG, media_dir())
+        run(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
+    except Exception as e:
+        for f in (tmp_vid, tmp_jpg):
+            try: os.remove(f)
+            except FileNotFoundError: pass
+        job["attempts"] = int(job.get("attempts", 0)) + 1
+        log.warning("render failed for %s (attempt %s): %s", p.id, job["attempts"], e)
+        return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", str(e)[:300])
+    finally:
+        release(src_path)   # s3 mode: drop the temp copy of the source
+        if other_path: release(other_path)
+    vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
+    # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
+    from .user_app import setting as _ua
+    _fmt = (p.canvas or {}).get("videoFormat"); _au = db.get(M.User, p.author_id)
+    _lim = _ua(db, "limits.shortVideoMaxSec" if _fmt == "short" else "limits.postVideoMaxSec", _au)
+    if vid_mf.duration_sec and vid_mf.duration_sec > _lim + 1:
+        db.delete(vid_mf); db.flush()
+        try: os.remove(path_of(vid_url) or "")
+        except Exception: pass
+        return finish("failed", f"Rendered video is {round(vid_mf.duration_sec)} s — longer than the {_lim} s allowed")
+    _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)
+    p.media_url, p.media_kind = vid_url, "video"
+    media = list(p.media or [{"url": job["src"], "kind": "video"}])
+    if media: media[0] = {**media[0], "url": vid_url, "kind": "video", "poster": poster_url}
+    p.media = media
+    # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
+    p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
+              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k == "recipe"}}
+    status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
+    from . import storage
+    for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket
+        name = url_.split("/")[-1]; storage.commit(os.path.join(media_dir(), name), name, mime)
+    try:
+        from . import hls
+        hls.queue_after_render(db, db.get(M.User, p.author_id), vid_url)   # features.hlsRenditions: adaptive ladder for the rendered file
+    except Exception as e: log.warning("hls queue failed for %s: %s", p.id, e)
+    return status
+
+def take_job(db: Session) -> M.KV | None:
+    q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)
+    row = db.scalars(q).first()
+    if row: row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.flush()
+    return row
+
+def run_pending(limit: int = 5) -> int:
+    """Process up to `limit` queued jobs. Each job runs in its own transaction."""
+    n = 0
+    for _ in range(limit):
+        db = SessionLocal()
+        try:
+            row = take_job(db)
+            if not row: db.rollback(); break
+            process(db, row); n += 1
+        except Exception:
+            log.exception("render worker error"); db.rollback()
+        finally: db.close()
+    return n
+
+def requeue_stale(db: Session, older_ms: int = 15 * 60_000) -> int:
+    """Jobs stuck in "running" (worker died mid-render) go back to the queue."""
+    n = 0
+    for row in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "running")):
+        if M.now_ms() - int(row.value.get("at", 0)) > older_ms: row.value = {**row.value, "status": "queued"}; n += 1
+    db.commit(); return n
+
+def render_loop(stop: threading.Event, every_sec: float = 3.0):
+    ticks = 0
+    while not stop.wait(every_sec):
+        try:
+            run_pending()
+            from . import captions; captions.run_pending()  # #98 auto captions share the render worker
+            from . import video_ops; video_ops.run_pending()  # R49 automatic edit suggestions share it too
+            ticks += 1
+            if ticks % 100 == 0:
+                db = SessionLocal()
+                try: requeue_stale(db)
+                finally: db.close()
+        except Exception: log.exception("render loop failed")

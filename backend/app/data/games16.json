@@ -1,0 +1,146 @@
+[
+  {
+    "id": "mokshapatam",
+    "name": "Moksha Patam (Snakes & Ladders)",
+    "min": 1,
+    "max": 4,
+    "minutes": 15,
+    "play": "turn",
+    "rules": [
+      "Roll the die and move that many squares.",
+      "A ladder's foot takes you up; Naga's head takes you down.",
+      "A 6 rolls again.",
+      "Land exactly on 100 to win."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "ludo",
+    "name": "Ludo",
+    "min": 2,
+    "max": 4,
+    "minutes": 25,
+    "play": "turn",
+    "rules": [
+      "Roll a 6 to bring a piece out.",
+      "Move round the board and up your home lane.",
+      "Landing on another colour sends it back home, except on a star square.",
+      "Get all four pieces home first."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "carrom",
+    "name": "Carrom",
+    "min": 2,
+    "max": 4,
+    "minutes": 15,
+    "play": "realtime",
+    "rules": [
+      "Flick the striker from your baseline.",
+      "Pocket your colour; the queen must be covered by your next piece.",
+      "Pocketing the striker is a foul: one of your pieces comes back.",
+      "Clear your pieces first to win."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "chess",
+    "name": "Chess",
+    "min": 2,
+    "max": 2,
+    "minutes": 30,
+    "play": "turn",
+    "rules": [
+      "Each piece moves its own way; you may not leave your king in check.",
+      "Castling, en passant and promotion are allowed.",
+      "Checkmate wins; stalemate is a draw."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "gillidanda2",
+    "name": "Gilli-Danda",
+    "min": 1,
+    "max": 4,
+    "minutes": 10,
+    "play": "turn",
+    "rules": [
+      "Tap to pop the gilli up, then tap again to strike it.",
+      "Distance scores runs.",
+      "A catch or a miss ends your turn."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "cricket",
+    "name": "Cricket",
+    "min": 1,
+    "max": 2,
+    "minutes": 15,
+    "play": "realtime",
+    "rules": [
+      "Two overs a side.",
+      "Tap as the ball reaches you; timing picks the shot.",
+      "Hit the stumps' line or get caught and you're out.",
+      "Most runs wins."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "kabaddi2",
+    "name": "Kabaddi",
+    "min": 2,
+    "max": 2,
+    "minutes": 15,
+    "play": "realtime",
+    "rules": [
+      "The raider touches defenders and returns over the line before the breath bar ends.",
+      "Each touched defender is a point.",
+      "Defenders who catch the raider score instead."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "football",
+    "name": "Football",
+    "min": 1,
+    "max": 2,
+    "minutes": 10,
+    "play": "realtime",
+    "rules": [
+      "Penalty shoot-out: aim and set power, the keeper guesses.",
+      "Five shots each, then sudden death.",
+      "More goals wins."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "volleyball",
+    "name": "Volleyball",
+    "min": 1,
+    "max": 2,
+    "minutes": 15,
+    "play": "realtime",
+    "rules": [
+      "Keep the ball off your side: bump, set and spike with taps.",
+      "Three touches per side.",
+      "First to 15, two clear."
+    ],
+    "group": "r77"
+  },
+  {
+    "id": "badminton",
+    "name": "Badminton",
+    "min": 1,
+    "max": 2,
+    "minutes": 15,
+    "play": "realtime",
+    "rules": [
+      "Swipe to play clear, drop or smash.",
+      "The shuttle must land in court.",
+      "First to 21, two clear."
+    ],
+    "group": "r77"
+  }
+]

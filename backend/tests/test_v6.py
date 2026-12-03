@@ -1,4 +1,4 @@
-import base64, os, hmac, hashlib
+import base64, os, hmac, hashlib, time
 import pytest
 from starlette.websockets import WebSocketDisconnect
 from app import push
@@ -271,6 +271,25 @@ def test_e2ee_keys_and_encrypted_messages(client, riya, admin, expo):
     set_features(client, admin, e2ee=False)
     assert client.put("/keys", headers=riya, json={"publicKey": key(3), "deviceId": "tab"}).status_code == 403
 
+def test_e2ee_v2_multi_device_reply_and_schedule(client, riya, admin, expo):
+    """v2 seals one box per device (peer's + sender's own); replies and scheduled sends stay encrypted."""
+    a1 = u(client, "u1")
+    client.put("/keys", headers=riya, json={"publicKey": key(1), "deviceId": "phone"})
+    client.put("/keys", headers=a1, json={"publicKey": key(2), "deviceId": "pixel"})
+    client.put("/keys", headers=a1, json={"publicKey": key(4), "deviceId": "web"})
+    assert len(client.get("/users/u1/keys", headers=riya).json()) == 2
+    n, bx = base64.b64encode(b"n" * 24).decode(), base64.b64encode(b"c" * 40).decode()
+    enc = {"v": 2, "nonce": n, "boxes": {key(1): bx, key(2): bx, key(4): bx}, "senderKey": key(1)}
+    first = client.post("/conv/cv_u1/messages", headers=riya, json={"enc": enc}).json()
+    assert first["enc"] == enc and first["text"] == "[encrypted]"
+    r = client.post("/conv/cv_u1/messages", headers=a1, json={"enc": {**enc, "senderKey": key(2)}, "replyTo": first["id"]}).json()
+    assert r["enc"]["boxes"] == enc["boxes"] and r["replyTo"]["id"] == first["id"]
+    later = client.post("/conv/cv_u1/messages", headers=riya, json={"enc": enc, "sendAt": int(time.time() * 1000) + 3_600_000})
+    assert later.status_code == 200 and later.json()["enc"] == enc
+    bad = [{**enc, "box": bx}, {**enc, "boxes": {}}, {**enc, "boxes": {"short": bx}}, {**enc, "boxes": {key(n % 200 + 5): bx for n in range(11)}}, {"v": 1, "nonce": n, "boxes": {key(1): bx}, "senderKey": key(1)}]
+    for b in bad: assert client.post("/conv/cv_u1/messages", headers=riya, json={"enc": b}).status_code == 422
+    assert client.post("/conv/cv_u1/messages", headers=riya, json={"enc": enc, "viewOnce": True}).status_code == 400
+
 # ---------- story viewers ----------
 def test_spark_viewers_and_reply(client, riya, admin):
     a1 = u(client, "u1")
@@ -315,5 +334,5 @@ def test_private_posts_hidden(client, riya, admin):
     assert pid not in {q["id"] for q in client.get("/feed?mode=fresh", headers=a5).json()["items"]}
     assert client.post(f"/posts/{pid}/share", headers=a5, json={}).status_code == 404
     set_features(client, admin, followRequests=False)
-    assert pid in ids(a5)
-    assert client.post("/edges/follow/usr_riya", headers=a5).json() == {"on": True, "state": "following"}
+    assert pid not in ids(a5)      # a feature switch opens nobody's private account
+    assert client.post("/edges/follow/usr_riya", headers=a5).status_code == 403 and pid not in ids(a5)

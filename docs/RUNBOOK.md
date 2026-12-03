@@ -38,7 +38,7 @@ Auto-opened incidents (admin → **Incidents**): blocklisted-file upload (critic
 2. If it keeps growing: User App Settings → Global → lower `spam.bulkSameText` and `spam.newAccountDmPerHour`, or turn off **Sign-up open** for a while.
 
 ### Bad deploy
-1. `kubectl rollout undo deployment/vibeloop-api` restores the previous image.
+1. **Staging (Docker Compose):** on the server, `git reset --hard <previous good sha>` in `~/vibeloop`, then `docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --build` (see `deploy/staging/README.md`). **Kubernetes (production plan):** `kubectl rollout undo deployment/vibeloop-api` restores the previous image.
 2. If a migration broke data: stop writes (User App Settings → Maintenance mode on), then restore (section 4).
 
 ### Outage or maintenance
@@ -59,6 +59,15 @@ Turn on User App Settings → Global → **Maintenance mode** with a message. St
   3. `alembic upgrade head`
   4. Check `/health/ready`.
   5. Turn off maintenance mode.
+- **Staging drill (26 Nov 2026, 21:26:37–21:26:47 UTC):** `restore-test.sh` was run inside the staging `backup` container
+  against the newest dump (`vibeloop-predeploy-20261125-211330.dump`, 0.6 MB). Result: **restore ok** (users=23, posts=9,
+  messages=14, schema b5c9e3f7a1d4) in **7 s**; the throwaway database was dropped afterwards.
+  - **RPO (staging):** ≤ 24 h from the nightly dump, and ≈ 0 for deploys that add migrations, because the deploy takes a
+    `vibeloop-predeploy-*` dump first (`deploy/staging/README.md`).
+  - **RTO (staging):** ≈ 5 min end to end: maintenance on → `pg_restore --clean` (seconds at current size) →
+    `alembic upgrade head` → api restart (≈ 30 s) → `/health/ready`. This grows with data size; re-measure monthly.
+  - Gaps: backups live on the same EC2 volume as the database (no off-box copy until S3 access is set up: AWS connector
+    re-auth, BLOCKED_EXTERNAL). Media volume snapshots are not configured on staging.
 - Media files live in `MEDIA_DIR`. Back that volume up with your storage provider's snapshots, on the same 14-day schedule.
 
 ## 5. Privacy requests

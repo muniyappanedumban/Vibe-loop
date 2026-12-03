@@ -1,5 +1,5 @@
 """v2 identity: @handle registration, OTP login, multi-account, profile, friends, pings, pulse, identity/OTP admin."""
-import hashlib, hmac, os, secrets
+import hashlib, hmac, os, re, secrets
 from datetime import datetime, timezone
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -8,7 +8,7 @@ from sqlalchemy import select, func, or_, and_, delete
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import make_access, current_user, require, audit
+from .security import make_access, current_user, current_sid, require, audit
 from .ratelimit import enforce, write_limit
 from .v2common import (bare_handle, stored_handle, handle_problem, find_by_handle, mask_email, mask_ip, prof, user_json, are_friends,
                        blocked_between, can_message, chat_notice, mood_drop, EMAIL_RE, MAX_ACCOUNTS_PER_EMAIL, DAY, HANDLE_RE)
@@ -26,14 +26,18 @@ from .ratelimit import client_ip  # X-Forwarded-For honoured only with TRUST_PRO
 def otp_hash(otp_id: str, code: str) -> str: return hmac.new(OTP_SECRET, f"{otp_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 def resolve(db: Session, identifier: str) -> M.User | None:
-    """@handle → that account. email → newest unverified account (just registered) else oldest verified account."""
+    """@handle → that account. email → the oldest finished account, else the newest unfinished sign-up (signup_proof)."""
     ident = identifier.strip()
+    from .auth_otp import detect
+    try: kind, norm = detect(ident)
+    except HTTPException: return None
+    if kind == "phone":  # #137: phone login only reaches an account whose phone was verified
+        u = db.scalar(select(M.User).where(M.User.phone == norm, M.User.phone_verified == True))  # noqa: E712
+        return u if u and not (u.settings or {}).get("deletedAt") else None
     if "@" in ident[1:]:
         # suspended accounts can still sign in — every endpoint except appeals / standing / export / delete answers 403
-        accts = db.scalars(select(M.User).where(M.User.email == ident.lower()).order_by(M.User.created_at)).all()
-        accts = [a for a in accts if not (a.settings or {}).get("deletedAt")]
-        unv = [a for a in accts if not a.verified]
-        return unv[-1] if unv else (accts[0] if accts else None)
+        from .signup_proof import account_for
+        return account_for(db, ident)
     u = find_by_handle(db, ident)
     return u if u and not (u.settings or {}).get("deletedAt") else None
 
@@ -45,10 +49,10 @@ def sent_shape(to: str, code: str | None) -> dict:
 def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
-        for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None)):  # noqa: E711
+        for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None, M.OtpRequest.purpose == "login")):  # noqa: E711
             old.used_at = M.now_ms()  # a new code supersedes older unused ones
-        r = M.OtpRequest(user_id=u.id, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS)
-        db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); to = mask_email(u.email)
+        r = M.OtpRequest(user_id=u.id, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, target=u.email[:200])
+        db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); mail = u.email; to = mask_email(mail)
     else:
         # No account: identical response shape, nothing verifiable stored (code_hash stays NULL).
         db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip))
@@ -57,16 +61,16 @@ def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
             hsh = hashlib.sha256(OTP_SECRET + identifier.lower().encode()).digest()
             to = f"{bare_handle(identifier)[:1] or 'x'}***@{FAKE_DOMAINS[hsh[0] % len(FAKE_DOMAINS)]}"
     db.commit()
-    if u: deliver(db, u, code)
+    if u: deliver(db, u, code, mail)
     return sent_shape(to, code)
 
-def deliver(db: Session, u: M.User, code: str):
+def deliver(db: Session, u: M.User, code: str, to: str | None = None):
     """Email the code via MSG91 when the admin configured + enabled it; otherwise the demo code path (DEMO_OTP) is all there is."""
     from .routes_integrations import get_config
     from .providers import msg91
     cfg = get_config(db, "msg91")
     if not cfg or not cfg.get("enabled"): return
-    res = msg91.send_email_otp(cfg, to=u.email, name=u.name, code=code)
+    res = msg91.send_email_otp(cfg, to=to or u.email, name=u.name, code=code)
     if not res["ok"]: log.warning("MSG91 OTP delivery failed for %s: %s", mask_email(u.email), res["message"])
 
 def log_limited(db: Session, identifier: str, ip: str):
@@ -76,8 +80,12 @@ def log_limited(db: Session, identifier: str, ip: str):
 class RegisterIn(BaseModel):
     handle: str = Field(min_length=1, max_length=21); name: str = Field(min_length=1, max_length=60); email: str = Field(min_length=5, max_length=200)
     birthDate: str | None = Field(default=None, max_length=10)
+    phone: str | None = Field(default=None, max_length=24)  # #137: with a phone, both email and phone must be verified before the account is active
+    bot: dict | None = None; website: str | None = Field(default=None, max_length=200)   # sign-up bot check (botcheck.py)
 @router.post("/auth/register")
 def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
+    from .botcheck import check as bot_check
+    bot_check(db, req, b.bot, b.website, b.email)
     from .v2common import kill_on
     if kill_on(db, "signups"): raise HTTPException(503, "Sign-ups are paused by the platform (kill switch)")
     from .user_app import setting as ua_setting
@@ -85,23 +93,51 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     email = b.email.strip().lower()
     if not EMAIL_RE.match(email): raise HTTPException(400, "Enter a valid email")
     if err := handle_problem(db, b.handle): raise HTTPException(*err)
-    if db.scalar(select(func.count()).select_from(M.User).where(M.User.email == email)) >= (mx := ua_setting(db, "limits.maxAccounts")):
-        raise HTTPException(409, f"This email already has {mx} accounts")
+    phone = None
+    if b.phone:
+        from .auth_otp import normalize_phone, free_phone_from_pending
+        phone = normalize_phone(b.phone)
+        if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
+        if not free_phone_from_pending(db, phone, take=False): raise HTTPException(409, "This number is already used by another account")      # taken below, after the rate limit
+    from . import signup_proof as SP
+    SP.room(db, email)
     from .routes_trust import check_age, apply_age
     age = check_age(db, b.birthDate)
     ip = client_ip(req)
     try: enforce("register", email, ip)
     except HTTPException: log_limited(db, email, ip); raise
+    if phone and not free_phone_from_pending(db, phone, why="freed at a new sign-up, not yet proved"): raise HTTPException(409, "This number is already used by another account")
     u = M.User(email=email, handle=stored_handle(b.handle), name=b.name.strip(), password_hash="!otp-only", role="creator", verified=False,
-               hue=secrets.randbelow(360), profile={})
+               hue=secrets.randbelow(360), profile={}, settings={})
     apply_age(db, u, b.birthDate, age)
-    db.add(u); db.flush(); audit(db, u.handle, "auth.register")
-    return issue_otp(db, u, email, ip)
+    from .new_accounts import apply_defaults
+    apply_defaults(db, u)
+    if phone: u.phone = phone
+    db.add(u); db.flush(); ticket = SP.remember(db, u, req); audit(db, u.handle, "auth.register")
+    from . import ai_signup; ai_signup.assess(db, u)   # R71: staff review list only (features.ai_signup OFF); never blocks
+    if not phone: return {**issue_otp(db, u, email, ip), "signupTicket": ticket}  # older apps: email-only sign-up, unchanged
+    from .auth_otp import issue
+    e = issue(db, u, channel="email", purpose="reg_email", target=email, identifier=email, ip=ip)
+    ph = issue(db, u, channel="sms", purpose="reg_phone", target=phone, identifier=phone, ip=ip)
+    return {"sent": True, "signupTicket": ticket, "channel": "both", "to": e["to"], "expiresIn": e["expiresIn"], "email": e, "phone": ph,
+            **({"demoCode": e["demoCode"]} if "demoCode" in e else {})}
 
 class OtpReqIn(BaseModel): identifier: str = Field(min_length=3, max_length=200)
 @router.post("/auth/otp/request")
 def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
+    from .auth_otp import detect, issue
+    kind, norm = detect(ident)  # 400 for something that's neither a phone, an email nor an @ID
+    if kind == "phone":  # #137: SMS code; unknown or unverified numbers get the same answer and nothing is sent
+        from .user_app import setting as ua_setting
+        if (cd := ua_setting(db, "limits.otpResendSec")) > 0:
+            last = db.scalar(select(func.max(M.OtpRequest.expires_at)).where(M.OtpRequest.identifier == norm, M.OtpRequest.expires_at > 0))
+            if last and (wait := last - OTP_TTL_MS + cd * 1000 - M.now_ms()) > 0:
+                raise HTTPException(429, f"Wait {wait // 1000 + 1} s before asking for a new code", headers={"Retry-After": str(wait // 1000 + 1)})
+        try: return issue(db, resolve(db, norm), channel="sms", purpose="login", target=norm, identifier=norm, ip=ip)
+        except HTTPException as e:
+            if e.status_code == 429: log_limited(db, norm, ip)
+            raise
     try: enforce("otp_request", ident.lower(), ip)
     except HTTPException: log_limited(db, ident, ip); raise
     from .user_app import setting as ua_setting
@@ -109,33 +145,56 @@ def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
         last = db.scalar(select(func.max(M.OtpRequest.expires_at)).where(M.OtpRequest.identifier == ident[:200], M.OtpRequest.expires_at > 0))
         if last and (wait := last - OTP_TTL_MS + cd * 1000 - M.now_ms()) > 0:
             raise HTTPException(429, f"Wait {wait // 1000 + 1} s before asking for a new code", headers={"Retry-After": str(wait // 1000 + 1)})
-    return issue_otp(db, resolve(db, ident), ident, ip)
+    u = resolve(db, ident)
+    from .signup_proof import by_phone_only
+    return issue_otp(db, None if u and by_phone_only(u) else u, ident, ip)   # also by its @ID: a code mailed to an address it never proved would make it the address's. The same answer, no code
 
-class OtpVerifyIn(BaseModel): identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10)
+class OtpVerifyIn(BaseModel):
+    identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10); ticket: str | None = Field(default=None, max_length=60)
+    # Only for a sign-up that wasn't surely begun on this phone: whoever proves the address gives their own (SP.own_details)
+    birthDate: str | None = Field(default=None, max_length=10); name: str | None = Field(default=None, max_length=60); handle: str | None = Field(default=None, max_length=21)
 @router.post("/auth/otp/verify")
 def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
     enforce("otp_verify", ident.lower(), ip)
     bad = HTTPException(400, "Invalid or expired code")
-    u = resolve(db, ident)
-    if not u: raise bad
-    r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1))  # noqa: E711
-    if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
-    if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
-    code = b.code.strip()
-    ok = len(code) == 6 and code.isdigit() and hmac.compare_digest(otp_hash(r.id, code), r.code_hash)
-    if not ok:
-        r.attempts += 1; db.commit()
-        if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
-        raise bad
-    r.used_at, r.verified = M.now_ms(), True
-    u.verified = True; audit(db, u.handle, "auth.otp_login")
-    accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
+    from . import signup_proof as SP
+    from .auth_otp import detect
+    channel = "sms" if detect(ident)[0] == "phone" else "email"
+    if channel == "email" and "@" in ident[1:]: SP.hold(db, ident); users = SP.accounts(db, ident)
+    else:
+        u = resolve(db, ident); users = [u] if u else []
+        if u:
+            asked = u.email; SP.hold(db, asked, u.id); users = [u] if u.email == asked and not (u.settings or {}).get("deletedAt") else []   # by its id as well; moved to another address meanwhile: as a wrong code
+    # An unfinished sign-up by email only: the code decides. One of another phone: not. An account made with a password has no phone to ask for; the first proof cleans it (proved).
+    users = [a for a in users if (a.verified and (channel != "email" or not SP.by_phone_only(a))) or not a.verified and (not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket))]
+    # A phone proved earlier on a sign-up that isn't surely this one's may be a stranger's: the address's code alone doesn't finish it, or that phone could sign in to it.
+    if channel == "email": users = [a for a in users if a.verified or not a.phone_verified or not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket) == "sure"]
+    if not users: raise bad
+    r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
+    if channel == "email" and r.target and r.target.lower() != u.email.lower(): db.rollback(); raise bad   # mailed to the address the account had; asked for while a change was on its way it isn't among the ones that change used up
+    if channel == "email": SP.own_details(db, u, req, b)      # begun elsewhere: date, name and @ID of whoever proves the address, never the stranger's
+    SP.of_age(db, u)      # before a ticket for the second step, too
+    if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
+        db.commit(); raise HTTPException(403, "Finish sign-up: verify your phone number too")  # a phone sign-up is active only when both are verified
+    if not u.verified: SP.room(db, u.email)
+    if not u.verified and channel != "email" and not u.email_verified: db.rollback(); raise HTTPException(403, "Finish sign-up: confirm your email too")      # no session, the code is left as it was
+    if channel == "email" and SP.waits_for_second_step(db, u):
+        from .routes_security import sign_in_or_challenge
+        audit(db, u.handle, "auth.otp_login", channel); return sign_in_or_challenge(db, u, req, "email code", proved=True)   # a ticket for the second step, never a token
+    if channel == "email": SP.proved(db, u, ip)
+    SP.done(db, u); audit(db, u.handle, "auth.otp_login", channel)
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) and not SP.given_back(db, u) else [u]
     from .routes_security import sign_in_or_challenge
-    return sign_in_or_challenge(db, u, req, "email code", {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts]})
+    from .auth_otp import login_extras
+    return sign_in_or_challenge(db, u, req, "phone code" if channel == "sms" else "email code",
+                                {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)}, proved=True)
 
 @router.post("/auth/logout-all")
 def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .session_end import end
+    end(db, u.id)   # the asking phone is told too: a copied sign-in shares its session
+    # every phone is signed out; each registers again when it signs in
     u.token_version = (u.token_version or 0) + 1; audit(db, u.handle, "auth.logout_all"); db.commit(); return {"ok": True}
 
 # ---------- identity ----------
@@ -144,7 +203,11 @@ def lookup(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     if len(handle) > 30: raise HTTPException(400, "Invalid @ID")
     t = find_by_handle(db, handle)
     if not t or t.suspended or not (t.verified or t.id == u.id): raise HTTPException(404, "No one with that @ID")
+    from .v2common import pending_deletion_ids
+    if t.id != u.id and t.id in pending_deletion_ids(db): raise HTTPException(404, "No one with that @ID")   # deletion waiting: as if gone
     friends = are_friends(db, u.id, t.id)
+    from .leaving import hidden_from
+    if hidden_from(u, t) and not friends: raise HTTPException(404, "No one with that @ID")
     if t.id != u.id and ((prof(t)["hidden"] and not friends) or db.get(M.Edge, (t.id, "block", u.id))): raise HTTPException(404, "No one with that @ID")
     pending = db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id))))
     return {**user_json(t), "friend": friends, "pending": bool(pending), "me": t.id == u.id}
@@ -166,18 +229,36 @@ class ProfilePatch(BaseModel):
     country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$"); lang: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
     # v4
     avatar_social: str | None = Field(default=None, max_length=200); avatar_chat: str | None = Field(default=None, max_length=200); cover: str | None = Field(default=None, max_length=200)
+    profile_video: str | None = Field(default=None, max_length=200)  # V7: own ≤30 s clip on the Glow profile
     state: str | None = Field(default=None, pattern=r"^[A-Za-z]{0,3}$"); pronouns: str | None = Field(default=None, max_length=30)
     links: list[str] | None = Field(default=None, max_length=3); last_seen_visible: bool | None = None
+    tagline: str | None = Field(default=None, max_length=40)  # owner device test #330: Digital Creator / Content Writer / custom
 @router.patch("/me/profile")
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    from .user_app import setting
+    for k, key in (("name", "limits.nameMax"), ("social_bio", "limits.bioMax"), ("chat_bio", "limits.chatBioMax")):   # R96: admin may lower (model = ceiling)
+        mx = setting(db, key, u)
+        if isinstance(d.get(k), str) and mx is not None and len(d[k].strip()) > int(mx): raise HTTPException(422, f"{k.replace('_', ' ')}: at most {int(mx)} characters")
+    from .adult import keep_teen_safe
+    keep_teen_safe(db, u, d)
     if "name" in d and d["name"] is not None: u.name = d.pop("name").strip()
     else: d.pop("name", None)
     if "social_bio" in d: u.bio = d.pop("social_bio") or ""
     if d.get("country"): d["country"] = d["country"].upper()
+    if "tagline" in d:
+        t = " ".join((d["tagline"] or "").split())
+        if re.search(r"https?:|www\.|@|\.(com|in|net|org)\b", t, re.I): raise HTTPException(400, "Taglines can't contain links or @IDs — add links under Links")
+        d["tagline"] = t
     from .routes_profile import apply_v4_profile
     apply_v4_profile(db, u, d)
-    u.profile = {**(u.profile or {}), **d}; db.commit(); return profile_json(u)
+    private = d.pop("social_private", None)   # null is no answer: it must not make anybody public
+    u.profile = {**(u.profile or {}), **d}
+    if private is not None:
+        from .private_account import set_private
+        set_private(u, private)
+    db.commit(); return profile_json(u)
 
 class HandleIn(BaseModel): handle: str = Field(min_length=1, max_length=21)
 @router.post("/me/handle")
@@ -193,18 +274,23 @@ def change_handle(b: HandleIn, u: M.User = Depends(current_user), db: Session = 
 
 @router.get("/me/accounts-for-email")
 def accounts_for_email(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    accts = db.scalars(select(M.User).where(M.User.email == u.email).order_by(M.User.created_at)).all()
-    return {"email": mask_email(u.email), "count": len(accts), "max": MAX_ACCOUNTS_PER_EMAIL, "accounts": [user_json(a) for a in accts if a.verified]}
+    from .signup_proof import theirs
+    accts = theirs(db, u.email)
+    if u.id not in {a.id for a in accts}: accts = [u]   # it carries the address but never proved it: who else is there, and how many, is nothing to it
+    from .user_app import setting
+    return {"email": mask_email(u.email), "count": len(accts), "max": int(setting(db, "limits.maxAccounts", u) or MAX_ACCOUNTS_PER_EMAIL), "accounts": [user_json(a) for a in accts]}   # R96: the number signup enforces
 
 # ---------- friends ----------
 @router.get("/friends")
 def friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id).order_by(M.Friend.since.desc())).all()
-    inc = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.from_id).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
-    out = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    from .v2common import _not_blocked, friends_of
+    rows = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(friends_of(db, u.id))).order_by(M.Friend.since.desc())).all()
+    inc = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.from_id).where(M.FriendRequest.to_id == u.id, _not_blocked(M.FriendRequest.from_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    out = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, _not_blocked(M.FriendRequest.to_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    from .leaving import gone_for
     from .routes_micro import flame_of
     return {"friends": [{**user_json(x), "close": f.close, "bestie": f.bestie, "since": f.since, "flame": flame_of(f)} for f, x in rows],
-            "incoming": [{"id": r.id, "from": user_json(x), "at": r.at} for r, x in inc], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out]}
+            "incoming": [{"id": r.id, "from": user_json(x), "at": r.at} for r, x in inc if not gone_for(u, x)], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out if not gone_for(u, x)]}
 
 class FriendReqIn(BaseModel): handle: str = Field(min_length=3, max_length=30)
 @router.post("/friends/request")
@@ -212,6 +298,8 @@ def friend_request(b: FriendReqIn, u: M.User = Depends(write_limit("friend_reque
     t = find_by_handle(db, b.handle)
     if not t or t.suspended or not t.verified or (prof(t)["hidden"] and not are_friends(db, u.id, t.id)): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "That's you")
+    from .leaving import leaving
+    if leaving(t): raise HTTPException(404, "No one with that @ID")
     can_message(db, u, t)
     if are_friends(db, u.id, t.id): raise HTTPException(409, "You're already friends")
     if db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id)))):
@@ -238,6 +326,9 @@ def friend_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     r.status = "accepted" if action == "accept" else "declined"
     if action == "accept":
         if blocked_between(db, u.id, r.from_id): raise HTTPException(403, "Unblock first")
+        from .leaving import gone_for
+        # asked without the person's row: a deletion begun in this very moment can slip between; friends keep each other, so it costs one friend
+        if gone_for(u, db.get(M.User, r.from_id)): db.rollback(); raise HTTPException(404, "Request not found")
         make_friends(db, u.id, r.from_id); chat_notice(db, r.from_id, "friend", f"{u.name} accepted your friend request", u.handle, "Friends")
     db.commit(); return {"ok": True, "status": r.status}
 
@@ -251,7 +342,7 @@ class FriendPatch(BaseModel): close: bool | None = None; bestie: bool | None = N
 @router.patch("/friends/{uid}")
 def patch_friend(uid: str, b: FriendPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     f = db.get(M.Friend, (u.id, uid))
-    if not f: raise HTTPException(404, "Not friends")
+    if not f or blocked_between(db, u.id, uid): raise HTTPException(404, "Not friends")
     if b.close is not None: f.close = b.close
     if b.bestie is not None: f.bestie = b.bestie
     db.commit(); t = db.get(M.User, uid); return {**user_json(t), "close": f.close, "bestie": f.bestie, "since": f.since}
@@ -269,12 +360,13 @@ def ping(b: PingIn, u: M.User = Depends(write_limit("ping")), db: Session = Depe
 # ---------- pulse ----------
 @router.get("/pulse")
 def pulse(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_chat import unread_count, my_convs
+    from .routes_chat import my_convs, my_state, prefetch_convs
     social = db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == False, M.Notice.module == "social"))  # noqa: E712
-    chat_n = db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == False, M.Notice.module == "chat"))  # noqa: E712
+    chat_n = db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == False, M.Notice.module == "chat",  # noqa: E712
+                                                                        M.Notice.kind.not_in(("message", "mention"))))   # the chat itself already counts these
     reqs = db.scalar(select(func.count()).select_from(M.FriendRequest).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending"))
-    convs = my_convs(db, u)
-    msgs = sum(unread_count(db, c, u) for c in convs)
+    convs = [c for c in my_convs(db, u) if not any(my_state(c, u.id).get(k) for k in ("muted", "archived", "request"))]
+    msgs = sum(prefetch_convs(db, convs, u)["unread"].values())   # one query for all chats
     return {"social": social, "chat": msgs + reqs + chat_n, "detail": {"messages": msgs, "requests": reqs, "notices": chat_n}}
 
 # ---------- admin additions (owner) ----------
@@ -296,6 +388,9 @@ def admin_identity(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return {"accountsPerEmail": [{"email": mask_email(e), "count": n} for e, n in per],
             "handleChanges": [{"id": h.id, "userId": h.user_id, "old": h.old, "new": h.new, "at": h.at} for h in hc],
             "reserved": sorted([k.key for k in db.scalars(select(M.KV).where(M.KV.ns == "reserved")) if (k.value or {}).get("on", True)])}
+
+from . import community_desk as _CMD  # noqa: E402  EM-02-020 Hood management (detail, rules, remove, transfer)
+router.include_router(_CMD.router)
 
 @router.get("/admin/towns")
 def admin_towns(limit: int = 100, offset: int = 0, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

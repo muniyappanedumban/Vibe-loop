@@ -1,0 +1,67 @@
+// Integration tests for the production server (node --test). Needs a build in dist/.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApp, validateContact, rateLimited } from '../../server/index.mjs';
+
+let server, base, dataDir;
+before(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), 'vl-contact-'));
+  server = createApp({ port: 0, host: '127.0.0.1', dist: new URL('../../dist', import.meta.url).pathname, dataDir, apiOrigin: '', webhook: '', allowedOrigins: [], trustProxy: false });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(async () => { server.close(); await rm(dataDir, { recursive: true, force: true }); });
+
+const post = (body, headers = {}) => fetch(base + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const good = { name: 'Asha', email: 'asha@example.in', topic: 'support', message: 'Hello, I need help with Hush.', company: '', page: '/contact' };
+
+test('serves prerendered routes with security headers and CSP', async () => {
+  const r = await fetch(base + '/features/hush', { headers: { 'Accept-Encoding': 'br' } });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-security-policy'), /script-src 'self' 'sha256-/);
+  assert.equal(r.headers.get('x-frame-options'), 'DENY');
+  assert.match(await r.text(), /The quiet side, for the people who matter/);
+});
+test('unknown paths return the 404 page with HTTP 404; traversal is blocked', async () => {
+  assert.equal((await fetch(base + '/nope')).status, 404);
+  assert.notEqual((await fetch(base + '/..%2f..%2fpackage.json')).status, 200);
+});
+test('trailing slash redirects to canonical URL', async () => {
+  const r = await fetch(base + '/about/', { redirect: 'manual' });
+  assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/about');
+});
+test('hashed assets are immutable; ETag gives 304', async () => {
+  const html = await (await fetch(base + '/')).text();
+  const asset = html.match(/\/assets\/[^"]+\.js/)[0];
+  const r = await fetch(base + asset);
+  assert.match(r.headers.get('cache-control'), /immutable/);
+  const r2 = await fetch(base + asset, { headers: { 'If-None-Match': r.headers.get('etag') } });
+  assert.equal(r2.status, 304);
+});
+test('contact: stores a valid message', async () => {
+  const r = await post(good);
+  assert.equal(r.status, 201);
+  const lines = (await readFile(join(dataDir, 'contact-messages.jsonl'), 'utf8')).trim().split('\n');
+  const rec = JSON.parse(lines.at(-1));
+  assert.equal(rec.email, 'asha@example.in'); assert.ok(rec.id); assert.ok(!('ip' in rec));
+});
+test('contact: rejects invalid, honeypot, cross-origin and non-JSON', async () => {
+  assert.equal((await post({ ...good, email: 'nope' })).status, 422);
+  assert.equal((await post({ ...good, company: 'spam inc' })).status, 400);
+  assert.equal((await post(good, { Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await fetch(base + '/api/contact', { method: 'POST', body: 'x' })).status, 415);
+  assert.equal((await fetch(base + '/api/contact')).status, 405);
+});
+test('contact: unit validation and rate limiting', () => {
+  assert.equal(validateContact(good).ok, true);
+  assert.equal(validateContact({ ...good, topic: 'x' }).ok, false);
+  for (let i = 0; i < 5; i++) assert.equal(rateLimited('1.2.3.4', 5, 1000, 1000 + i), false);
+  assert.equal(rateLimited('1.2.3.4', 5, 1000, 1006), true);
+});
+test('vibeloop proxy reports not connected and only allows auth paths', async () => {
+  assert.equal((await fetch(base + '/api/vibeloop/auth/login', { method: 'POST' })).status, 503);
+  assert.equal((await fetch(base + '/healthz')).status, 200);
+});

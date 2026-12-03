@@ -1,0 +1,41 @@
+// Read aloud + translate, both on our own server (Piper / LibreTranslate; nothing goes to an outside company).
+// Buttons show only when the switch is on AND the server says the engine is installed (GET /speech/capabilities).
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable } from 'react-native';
+import { useAudioPlayer } from 'expo-audio';
+import { C, T } from '../theme/tokens';
+import { call, useSession } from '../lib/api';
+import { useConfig } from '../lib/config';
+
+type Caps = { speak: boolean; voices: string[]; translate: boolean };
+let caps: Caps | null = null; let pending: Promise<Caps> | null = null;
+function useCaps() {
+  const [c, setC] = useState<Caps | null>(caps);
+  useEffect(() => { if (caps) return; pending = pending ?? call<Caps>('GET', '/speech/capabilities').then(r => (caps = r)).catch(() => (caps = { speak: false, voices: [], translate: false }));
+    pending.then(setC); }, []);
+  return c;
+}
+const on = (k: string) => useConfig.getState().cfg.features?.[k] === true;
+
+export function ReadAloud({ text, lang = 'en' }: { text: string; lang?: string }) {
+  const c = useCaps(); const [url, setUrl] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const player = useAudioPlayer(url ? useSession.getState().apiUrl + url : null);
+  useEffect(() => { if (url) try { player.play(); } catch {} }, [url]);
+  const v = c?.voices.includes(lang) ? lang : c?.voices.includes('en') ? 'en' : null;
+  if (!on('speechOutput') || !c?.speak || !v || !text.trim()) return null;
+  const go = () => { if (url) { try { player.seekTo(0); player.play(); } catch {} return; } setBusy(true); setErr(null);
+    call<{ url: string }>('POST', '/speech/say', { text: text.slice(0, 1500), lang: v }).then(r => setUrl(r.url)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  return <Pressable onPress={go} disabled={busy} accessibilityRole="button" accessibilityLabel="Read aloud" hitSlop={8} style={{ marginTop: 4 }}>
+    <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Preparing…' : '🔊 Read aloud'}</Text>{err ? <Text style={T.tiny}>{err}</Text> : null}</Pressable>;
+}
+
+export function Translate({ text }: { text: string }) {
+  const c = useCaps(); const lang = useConfig(st => st.cfg.resolvedFor?.lang ?? 'en'); const [out, setOut] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  if (!on('translation') || !c?.translate || !text.trim()) return null;
+  const target = /^(en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$/.test(lang) ? lang : 'en';
+  const go = () => { if (out) return setOut(null); setBusy(true); setErr(null);
+    call<{ text: string; source: string }>('POST', '/translate', { text: text.slice(0, 5000), target }).then(r => setOut(r.source === target ? text : r.text)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  return <View style={{ marginTop: 4 }}>
+    <Pressable onPress={go} disabled={busy} accessibilityRole="button" hitSlop={8}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Translating…' : out ? 'Show original' : 'See translation'}</Text></Pressable>
+    {out ? <Text style={[T.body, { marginTop: 4 }]}>{out}<Text style={T.tiny}>{'\n'}Machine translation</Text></Text> : null}{err ? <Text style={T.tiny}>{err}</Text> : null}</View>;
+}

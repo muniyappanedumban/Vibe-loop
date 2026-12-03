@@ -1,20 +1,37 @@
-# CD: every push to develop -> run CI -> if green, deploy to the staging server over SSH.
+# Branch flow: parthiban --PR--> develop --deploy--> STAGING --PR--> main --deploy production--> production (deploy-production.yml)
+# CD (manual only): owner runs it -> run CI -> if green, deploy to the staging server over SSH
+# and build a signed staging APK (download it from the run's Artifacts).
 name: Deploy staging
 
+# Owner rule (27 Nov 2026): merging into develop never deploys. Staging is deployed ONLY when the owner says "deploy":
+# Actions → Deploy staging → Run workflow (or `gh workflow run deploy-staging.yml --ref develop`). CI still runs first.
 on:
-  push:
-    branches: [develop]
-  workflow_dispatch:      # also allows a manual "Run workflow" button
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY to deploy develop to staging'
+        required: true
 
-concurrency: { group: deploy-staging, cancel-in-progress: false }   # never two deploys at once
+# Least privilege: the token can only read the repo. Checkout, cache and upload-artifact need nothing more;
+# deploys use the SSH key secret, not the GitHub token.
+permissions:
+  contents: read
+
 
 jobs:
   ci:
+    if: ${{ github.ref == 'refs/heads/develop' && inputs.confirm == 'DEPLOY' }}
     uses: ./.github/workflows/ci.yml
 
+  quality:
+    if: ${{ github.ref == 'refs/heads/develop' && inputs.confirm == 'DEPLOY' }}
+    uses: ./.github/workflows/quality.yml   # R43: code-quality checks must also pass before a deploy
+
   deploy:
-    needs: ci
+    needs: [ci, quality]
+    if: ${{ github.ref == 'refs/heads/develop' && inputs.confirm == 'DEPLOY' }}   # staging = develop only
     runs-on: ubuntu-latest
+    concurrency: { group: deploy-staging, cancel-in-progress: false }   # never two server deploys at once
     steps:
       - name: Set up SSH key
         run: |
@@ -31,8 +48,56 @@ jobs:
             docker image prune -f'
       - name: Health check
         run: |
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl -fsS https://api-staging.vibeloop.dendoadd.in/health/ready && exit 0
             sleep 10
           done
           echo "Staging did not become healthy"; exit 1
+
+  android:
+    name: Staging APK
+    needs: ci
+    if: ${{ github.ref == 'refs/heads/develop' && inputs.confirm == 'DEPLOY' }}   # staging = develop only
+    runs-on: ubuntu-latest
+    concurrency: { group: staging-apk, cancel-in-progress: true }       # a newer merge supersedes an older APK build
+    timeout-minutes: 60
+    defaults: { run: { working-directory: mobile } }
+    env:
+      APP_VARIANT: staging
+      EXPO_PUBLIC_API_URL: https://api-staging.vibeloop.dendoadd.in
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }   # no gradle cache: android/ is generated later by prebuild
+      - run: npm ci
+      - name: Generate the Android project (staging variant)
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Cache Gradle (dependencies + build cache)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Decode signing key
+        run: |
+          echo "${{ secrets.STAGING_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/staging.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/staging.jks" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.STAGING_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.STAGING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.STAGING_KEYSTORE_PASSWORD }}
+        # arm64 only: every phone from ~2017 on; skips 3 other CPU builds (~halves time and APK size).
+        # Emulators on Intel/AMD PCs need x86_64 — build those locally if ever needed.
+        run: ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VibeLoop-Staging-${{ github.run_number }}
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30

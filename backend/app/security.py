@@ -18,9 +18,13 @@ def password_ok(pw: str) -> str | None:
     if pw.lower() == pw or not any(c.isdigit() for c in pw): return "Use upper & lower case letters and a number"
     return None
 
-def make_access(user: M.User, sid: str | None = None) -> str:
+def _time(t) -> bool: return isinstance(t, int) and not isinstance(t, bool) and 0 < t <= time.time() + JWT_LEEWAY_SEC
+
+def make_access(user: M.User, sid: str | None = None, auth: int | None = None) -> str:
+    """auth: when the person really proved who they are (seconds). A renewal copies it; nothing but a sign-in makes a new one."""
     claims = {"sub": user.id, "role": user.role, "tv": user.token_version or 0, "exp": int(time.time()) + ACCESS_TTL_MIN * 60, "iat": int(time.time())}
     if sid: claims["sid"] = sid
+    if _time(auth): claims["auth"] = auth
     return jwt.encode(claims, JWT_SECRET, "HS256")
 
 def decode_access(token: str) -> dict:
@@ -28,12 +32,36 @@ def decode_access(token: str) -> dict:
     if len(token) > 2048: raise jwt.InvalidTokenError("token too long")
     return jwt.decode(token, JWT_SECRET, ["HS256"], leeway=JWT_LEEWAY_SEC, options={"require": ["exp", "iat", "sub"]})
 
+def auth_of(token: str) -> int | None:
+    """The proof time of a valid token. None: not there, not a number, in the future, or the token isn't ours. None is never fresh."""
+    try: t = decode_access(token).get("auth")
+    except jwt.PyJWTError: return None
+    return t if _time(t) else None
+
+def proved_within(authorization: str, seconds: int) -> bool:
+    """The ONE place that decides whether a sign-in is recent. iat says when a token was made, and a renewal makes one."""
+    t = auth_of(authorization[7:]) if authorization.startswith("Bearer ") else None
+    return t is not None and time.time() - t <= seconds
+
 def current_user(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> M.User:
     return _auth(authorization, db, allow_suspended=False)
 
 def current_user_any(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> M.User:
     """Like current_user but lets a suspended account through — only for appeals, account standing, export and deletion."""
     return _auth(authorization, db, allow_suspended=True)
+
+def signed_in(db: Session, authorization: str) -> M.User | None:
+    """For routes that also answer people who aren't signed in: the person, by the same rules as _auth, or None. Writes nothing."""
+    if not authorization.startswith("Bearer "): return None
+    try: data = decode_access(authorization[7:])
+    except jwt.PyJWTError: return None
+    u = db.get(M.User, str(data.get("sub") or ""))
+    if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0) or (u.settings or {}).get("deletedAt"): return None
+    if sid := data.get("sid"):
+        ses = db.get(M.AuthSession, str(sid))
+        if not ses or ses.user_id != u.id or ses.revoked_at: return None
+    db.info["vl_sid"] = str(data.get("sid") or "") or None   # decoy PIN: every way of signing a request in tells which session it is
+    return u
 
 def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
     """Every authenticated request: valid signature + expiry, user exists, token version current (logout-all / suspension
@@ -46,11 +74,16 @@ def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
     if data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Session ended — sign in again")
     if (u.settings or {}).get("deletedAt"): raise HTTPException(401, "Account deleted")
     if u.suspended and not allow_suspended: raise HTTPException(403, "Account suspended")
+    if u.role != "creator":
+        from .review_account import NO, marked
+        if marked(db, u.id): raise HTTPException(403, NO)      # a review account that was made staff by hand reads nothing as staff either
+    db.info["vl_sid"] = str(data.get("sid") or "") or None   # which session asks (decoy PIN, ONE LIST 192); on the request's session, shared with the route
     if sid := data.get("sid"):
         ses = db.get(M.AuthSession, str(sid))
         if not ses or ses.user_id != u.id or ses.revoked_at: raise HTTPException(401, "Session ended — sign in again")
         now = M.now_ms()
         if now - (ses.last_seen or 0) > 60_000: ses.last_seen = now; db.commit()  # throttled: one write per minute per session
+    from .activity import touch; touch(db, u.id)  # analytics: at most one write per user per day per process
     return u
 
 def current_sid(authorization: str = Header(default="")) -> str | None:
@@ -78,7 +111,8 @@ def consume_approval(db: Session, user: M.User, signed: str, action: str, payloa
     try: data = jwt.decode(signed, APPROVAL_SECRET, ["HS256"], leeway=JWT_LEEWAY_SEC)
     except jwt.ExpiredSignatureError: raise HTTPException(403, "Approval token expired")
     except jwt.PyJWTError: raise HTTPException(403, "Invalid approval token")
-    tok = db.get(M.ApprovalToken, data.get("jti"))
+    from .locks import took
+    db.flush(); took(db, "token", str(data.get("jti"))); tok = db.get(M.ApprovalToken, data.get("jti"), with_for_update=True, populate_existing=True)   # two uses at once: the second sees the first
     if not tok: raise HTTPException(403, "Unknown approval token")
     if tok.used_at: raise HTTPException(403, "Approval token already used")
     if tok.actor_id != user.id or data["sub"] != user.id: raise HTTPException(403, "Token belongs to another user")

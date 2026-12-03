@@ -1,0 +1,63 @@
+"""EM-19: new staff roles, module/zone scope, admin session lifetime, IP allow-list, break-glass, no private-content permission."""
+import time, jwt
+from app import models as M, perms as P
+from app.config import JWT_SECRET
+from app.db import SessionLocal
+from tests.conftest import login
+from tests.test_trust_safety import cfg
+
+
+def staff(client, email, role, totp=False):
+    with SessionLocal() as db:
+        u = db.query(M.User).filter_by(email=email).first(); u.role = role; uid = u.id; db.commit()
+    h = login(client, email)
+    if totp:   # 2FA turned on after sign-in (signing in with 2FA would need the code step)
+        with SessionLocal() as db: db.get(M.User, uid).totp_secret = "x"; db.commit()
+    return h, uid
+
+def aged(h, hours):
+    c = jwt.decode(h["Authorization"][7:], JWT_SECRET, ["HS256"]); c["iat"] = c["auth"] = int(time.time()) - hours * 3600
+    return {"Authorization": "Bearer " + jwt.encode(c, JWT_SECRET, "HS256")}
+
+
+def test_new_roles_have_least_privilege():
+    for r in P.NEW_ROLES:
+        assert r in P.EDITABLE_ROLES and r in P.DEFAULT_MATRIX and len(r) <= 20
+        assert set(P.DEFAULT_MATRIX[r]) <= P.ALL and "roles.manage" not in P.DEFAULT_MATRIX[r]
+    assert "finance.write" not in P.DEFAULT_MATRIX["support_manager"] and "config.write" not in P.DEFAULT_MATRIX["brand_manager"]
+    # no permission anywhere reads private (E2EE) message content: the area simply doesn't exist
+    assert not any(p.startswith(("messages.", "private", "e2ee.")) for p in P.ALL)
+
+def test_session_lifetime_and_ip_allowlist(client, admin):
+    h, _ = staff(client, "u1@demo.vibeloop.app", "support_manager")
+    assert client.get("/admin/users", headers=h).status_code == 200
+    assert client.get("/admin/users", headers=aged(h, 13)).status_code == 401           # older than 12 h
+    assert client.get("/admin/users", headers=aged(admin, 13)).status_code == 401       # owner too
+    cfg(client, admin, {"security": {"adminIpAllow": "10.9.9.0/24"}})
+    assert client.get("/admin/users", headers=h).status_code == 403                      # test client isn't on that network
+    assert client.get("/admin/users", headers=admin).status_code == 200                  # owner never locked out
+    cfg(client, admin, {"security": {"adminIpAllow": "testclient, 127.0.0.1"}})
+
+def test_module_and_zone_scope(client, admin):
+    h, uid = staff(client, "u1@demo.vibeloop.app", "hush_admin")
+    assert client.put(f"/admin/staff/{uid}/scope", headers=h, json={"modules": ["hush"], "reason": "self"}).status_code == 403
+    assert client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"modules": ["hush"], "zones": ["tn"], "reason": "Hush team TN"}).json() == {"userId": uid, "modules": ["hush"], "zones": ["TN"]}
+    assert client.get("/admin/users?module=glow", headers=h).status_code == 403
+    assert client.get("/admin/users?module=hush", headers=h).status_code == 200
+    assert client.get("/admin/users?state=KA", headers=h).status_code == 403
+
+def test_break_glass(client, admin):
+    h, _ = staff(client, "u1@demo.vibeloop.app", "security_admin")
+    assert client.post("/admin/break-glass", headers=h, json={"reason": "payments incident at night"}).status_code == 403   # needs 2FA
+    h, uid = staff(client, "u1@demo.vibeloop.app", "security_admin", totp=True)
+    assert client.get("/admin/money/settings", headers=h).status_code == 403            # finance isn't theirs
+    r = client.post("/admin/break-glass", headers=h, json={"reason": "payments incident at night", "minutes": 10}).json(); assert r["active"]
+    assert client.get("/admin/money/settings", headers=h).status_code == 200
+    with SessionLocal() as db:
+        owner = db.query(M.User).filter_by(role="owner").first()
+        assert db.query(M.Notice).filter_by(user_id=owner.id).filter(M.Notice.title.like("Emergency admin access%")).count() == 1
+        assert db.query(M.Audit).filter_by(action="staff.break_glass").count() == 1
+    client.delete("/admin/break-glass", headers=h)
+    assert client.get("/admin/money/settings", headers=h).status_code == 403
+    h2, _ = staff(client, "u2@demo.vibeloop.app", "support")
+    assert client.post("/admin/break-glass", headers=h2, json={"reason": "I want everything please"}).status_code == 403

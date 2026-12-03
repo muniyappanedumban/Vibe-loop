@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
-from app.routes_addons_b6 import B6Birthday, remind_due
+from app.addons.routes_addons_b6 import B6Birthday, remind_due
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def off(client, admin, key): r = client.put("/admin/config/base", json={"addons": {"hush": {key: False}}}, headers=admin); assert r.status_code == 200, r.text
@@ -39,7 +39,7 @@ def test_plan_board(client, riya, admin):
     off(client, admin, "planBoard"); assert client.get(f"/addons/b6/convs/{cid}/plans", headers=riya).status_code == 403
 
 def test_birthday_buddy(client, riya, admin):
-    cid = group(); tmr = datetime.now(timezone.utc).date() + timedelta(days=1)
+    cid = group(); from app.activity import today_date; tmr = today_date() + timedelta(days=1)      # the app's day is an India day (DUP-backend-1)
     assert client.put(f"/addons/b6/convs/{cid}/birthdays", headers=riya, json={"month": 2, "day": 31}).status_code == 400
     assert client.put(f"/addons/b6/convs/{cid}/birthdays", headers=riya, json={"month": 13, "day": 1}).status_code == 422
     d = client.put(f"/addons/b6/convs/{cid}/birthdays", headers=riya, json={"month": tmr.month, "day": tmr.day}).json()

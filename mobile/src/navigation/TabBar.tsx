@@ -1,48 +1,48 @@
+import { t as $t } from '../lib/config';
 import React from 'react';
-import { View, Pressable, Text, StyleSheet } from 'react-native';
+import { View, Pressable, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Icon, IconName } from '../components/Icon';
-import { C, PRISM } from '../theme/tokens';
+import { C, PRISM, VIVID } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { NAV } from '../theme/applyTheme';
+import { FloatDock } from '../components/FloatDock';
 
 const ICONS: Record<string, { icon: IconName; label: string }> = {
   Home: { icon: 'home', label: 'Hub' }, Explore: { icon: 'compass', label: 'Drift' }, Create: { icon: 'plus', label: 'Make' },
   Motion: { icon: 'motion', label: 'Flicks' }, Profile: { icon: 'user', label: 'Me' },
+  Today: { icon: 'home', label: 'Today' }, Spaces: { icon: 'users', label: 'Nooks' }, Me: { icon: 'user', label: 'Me' },  // V2 §0.2 (features.navV2)
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
-  const ins = useSafeAreaInsets(); const strings = useConfig(s => s.cfg.languages.strings); const cfgNav = useConfig(s => s.cfg.nav.social);
+  const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useConfig(s => s.cfg.languages.strings); const cfgNav = useConfig(s => s.cfg.nav.social);
   if (NAV.social === 'dock') return (
-    <View style={[s.dock, { paddingBottom: Math.max(ins.bottom, 10) }]}>
-      {state.routes.map((r, i) => {
-        const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name }; const label = strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label;
-        const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
-        return (
-          <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} style={s.dockItem}>
-            {r.name === 'Create' ? <LinearGradient colors={PRISM as any} style={s.dockOrb}><Icon name="plus" size={22} color="#fff" stroke={2.6} /></LinearGradient>
-              : <><Icon name={base.icon} size={22} color={focused ? C.violet : C.inkSoft} /><Text style={[s.dockLbl, focused && { color: C.violet }]}>{label}</Text>{focused ? <View style={s.dockDot} /> : null}</>}
-          </Pressable>);
-      })}
-    </View>
+    <FloatDock primary={C.lime} ink={C.ink} muted={C.inkSoft} canvas={C.bg} surface={C.surface} items={state.routes.map((r, i) => {
+      const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
+      const label = strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label;
+      const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
+      return { key: r.key, label, focused, onPress: go, icon: (color: string, size: number) => r.name === 'Create' && !focused
+        ? <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size + 12, height: size + 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={size - 4} color="#fff" stroke={2.4} duo={false} /></LinearGradient>
+        : <Icon name={base.icon} size={size} color={color} duo={false} stroke={focused ? 2.2 : 1.9} /> };
+    })} />
   );
   return (
-    <View pointerEvents="box-none" style={[s.wrap, { bottom: Math.max(ins.bottom, 14) }]}>
-      <View style={s.bar}>
+    <View pointerEvents="box-none" style={[s.wrap, compact && s.wrapC, { bottom: Math.max(ins.bottom, 14) }]}>
+      <View style={s.bar} accessibilityRole="tablist" role="tablist">
         {state.routes.map((r, i) => {
           const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name }; const m = { icon: base.icon, label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label };
           const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
           if (r.name === 'Create') return (
-            <Pressable key={r.key} onPress={go} accessibilityRole="button" accessibilityLabel="Create" style={s.orbWrap}>
-              <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.orb}><Icon name="plus" size={26} color="#fff" stroke={2.6} /></LinearGradient>
+            <Pressable key={r.key} onPress={go} accessibilityRole="button" accessibilityLabel={$t("app.navigation.TabBar.create", "Create")} style={[s.orbWrap, compact && s.orbWrapC]}>
+              <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.orb, compact && s.orbC]}><Icon name="plus" size={26} color="#fff" stroke={2.6} /></LinearGradient>
             </Pressable>
           );
           return (
-            <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={m.label} style={[s.item, focused && s.itemOn]}>
+            <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
               <Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} />
-              {focused ? <Text style={s.lbl}>{m.label}</Text> : null}
+              {focused ? <Text maxFontSizeMultiplier={1.3} style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
             </Pressable>
           );
         })}
@@ -52,13 +52,16 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 }
 const s = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 },
-  dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: 11, fontWeight: '800', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
+  dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: 11, fontWeight: '700', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
   dockOrb: { width: 50, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.ink, borderRadius: 999, padding: 7, width: '100%', maxWidth: 420, shadowColor: '#120F24', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.night, borderRadius: 999, padding: 7, width: '100%', maxWidth: 420, shadowColor: '#0E1838', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 },
   item: { height: 50, minWidth: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
   itemOn: { backgroundColor: C.lime, paddingHorizontal: 16 },
-  lbl: { color: C.ink, fontWeight: '800', fontSize: 13 },
+  lbl: { color: C.ink, fontWeight: '700', fontSize: 13, maxWidth: 72 },
+  // Small phones (< 380dp wide, e.g. 320–360dp Androids): tighter pills so all five tabs fit inside the bar.
+  wrapC: { left: 10, right: 10 }, itemC: { minWidth: 44, height: 46, paddingHorizontal: 10, gap: 5 }, itemOnC: { paddingHorizontal: 12 },
+  lblC: { fontSize: 12, maxWidth: 56 }, orbWrapC: { marginTop: -22 }, orbC: { width: 56, height: 56, borderRadius: 28, borderWidth: 4 },
   orbWrap: { marginTop: -26 },
   orb: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: C.bg },
 });

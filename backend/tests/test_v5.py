@@ -23,7 +23,7 @@ def test_seeded_pages_by_module(client):
     assert len(client.get("/pages?kind=news").json()) == 2
     assert glow["help-hub"]["kind"] == "faq" and len(glow["help-hub"]["items"]) >= 8
     assert glow["house-rules"]["body"].startswith("**Draft — review with your lawyer before launch.**")
-    assert "replace" in glow["hit-us-up"]["items"][0]["value"]
+    assert "@" in glow["hit-us-up"]["items"][0]["value"]  # #495 seeds the real support@dendo.store (was a "replace me" placeholder)
     sos = client.get("/pages/sos-lane").json()
     assert {"112", "1930", "181"} <= {i["value"] for i in sos["items"]}
     assert "end-to-end" not in client.get("/pages/privacy-promise").json()["body"].lower().replace("end-to-end encryption for hush chats is planned", "")
@@ -65,7 +65,9 @@ def test_vouch_requires_interaction(client, riya, admin):
     assert r2.json()["id"] == r.json()["id"] and client.get("/users/u3/vouches", headers=riya).json()["count"] == 1
     assert client.post("/vouches", headers=riya, json={"userId": "u3", "rating": 6}).status_code == 422
     assert client.post("/vouches", headers=riya, json={"userId": "u3", "rating": 3, "text": "x" * 501}).status_code == 422
-    # buyer of u1's product (m3, seeded paid order) may vouch even without friendship
+    # a buyer of u1's product may vouch even without friendship (the order is created here — no seeded payments)
+    assert client.post("/vouches", headers=fan(client, 3), json={"userId": "u1", "rating": 5}).status_code == 403
+    db = SessionLocal(); db.add(M.Order(user_id="m3", kind="product", ref_id="prod_u1_presets", creator_id="u1", amount=14900, provider="razorpay", status="paid", paid_at=M.now_ms())); db.commit(); db.close()
     assert client.post("/vouches", headers=fan(client, 3), json={"userId": "u1", "rating": 5}).status_code == 200
     set_features(client, admin, vouches=False)
     assert client.get("/users/u1/vouches", headers=riya).status_code == 403 and client.post("/vouches", headers=riya, json={"userId": "u3", "rating": 5}).status_code == 403
@@ -80,12 +82,16 @@ def test_real_talk_verified_buyers_and_claimers(client, riya, admin):
     assert client.get("/store/products/prod_u1_presets/reviews", headers=riya).status_code == 403  # store off → productReviews off
     money_on(client, admin)
     r = client.get("/store/products/prod_u1_presets/reviews", headers=riya).json()
-    assert r["count"] == 1 and r["avg"] == 5 and r["items"][0]["verifiedPurchase"] is True
+    assert r["count"] == 1 and r["avg"] == 5 and r["items"][0]["verifiedPurchase"] is False  # seeded demo review: no seeded payment
     assert client.post("/store/products/prod_u1_presets/reviews", headers=riya, json={"rating": 5, "text": "nice"}).status_code == 403  # no order
     assert client.post("/store/products/prod_u1_presets/reviews", headers=u(client, "u1"), json={"rating": 5}).status_code == 400  # own product
     # created-but-unpaid order doesn't count
     db = SessionLocal(); db.add(M.Order(user_id="usr_riya", kind="product", ref_id="prod_u1_presets", creator_id="u1", amount=14900, provider="razorpay", status="created")); db.commit(); db.close()
     assert client.post("/store/products/prod_u1_presets/reviews", headers=riya, json={"rating": 4}).status_code == 403
+    # a paid order makes riya a verified buyer
+    db = SessionLocal(); db.add(M.Order(user_id="usr_riya", kind="product", ref_id="prod_u1_presets", creator_id="u1", amount=14900, provider="razorpay", status="paid", paid_at=M.now_ms())); db.commit(); db.close()
+    vr = client.post("/store/products/prod_u1_presets/reviews", headers=riya, json={"rating": 4, "text": "solid"})
+    assert vr.status_code == 200 and vr.json()["verifiedPurchase"] is True
     # free claimer
     assert client.post("/store/products/prd_guide/reviews", headers=riya, json={"rating": 4}).status_code == 403
     assert client.post("/store/orders", headers=riya, json={"productId": "prd_guide"}).json()["status"] == "free"
@@ -155,13 +161,13 @@ def test_module_names_layers(client, admin):
     cfg = client.get("/app-config?country=IN&lang=en").json()
     assert cfg["moduleNames"] == {"social": "Glow", "chat": "Hush"} and cfg["languages"]["strings"]["module.chat"] == "Hush"
     for bad in ({"social": ""}, {"social": "x" * 17}, {"chat": " Hush"}, {"chat": "🔥🔥"}, {"other": "Nope"}):
-        assert client.put("/admin/config/country:US", json={"moduleNames": bad}, headers=admin).status_code == 400
-    assert client.put("/admin/config/country:US", json={"moduleNames": {"chat": "Whisper"}}, headers=admin).status_code == 200
-    us = client.get("/app-config?country=US&lang=en").json()
+        assert client.put("/admin/config/country:IN", json={"moduleNames": bad}, headers=admin).status_code == 400
+    assert client.put("/admin/config/country:IN", json={"moduleNames": {"chat": "Whisper"}}, headers=admin).status_code == 200
+    us = client.get("/app-config?lang=en").json()
     assert us["moduleNames"] == {"social": "Glow", "chat": "Whisper"} and us["languages"]["strings"]["module.chat"] == "Whisper"
     assert us["languages"]["strings"]["module.social"] == "Glow"
     # a lang layer override wins over moduleNames; lang layers may not set moduleNames
     assert client.put("/admin/config/lang:ta", json={"moduleNames": {"chat": "X"}}, headers=admin).status_code == 400
     assert client.put("/admin/config/lang:ta", json={"languages": {"strings": {"module.chat": "Ragasiyam"}}}, headers=admin).status_code == 200
-    assert client.get("/app-config?country=US&lang=ta").json()["languages"]["strings"]["module.chat"] == "Ragasiyam"
-    client.delete("/admin/config/lang:ta", headers=admin); client.delete("/admin/config/country:US", headers=admin)
+    assert client.get("/app-config?lang=ta").json()["languages"]["strings"]["module.chat"] == "Ragasiyam"
+    client.delete("/admin/config/lang:ta", headers=admin); client.delete("/admin/config/country:IN", headers=admin)

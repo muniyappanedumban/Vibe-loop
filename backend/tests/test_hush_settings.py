@@ -16,7 +16,7 @@ def test_patch_persists_and_partial_merge(client, riya):
     client.patch("/me/hush-settings", headers=riya, json={"notif": {"calls": False}})
     j = client.get("/me/hush-settings", headers=riya).json(); s = j["settings"]
     assert s["typingVisible"] is False and s["whoCanCall"] == "nobody" and s["defaultFadeSec"] == 86400 and s["bubbleTheme"] == "grape"
-    assert s["notif"] == {"messages": True, "groups": False, "calls": False, "moods": True, "previews": True}
+    assert s["notif"] == {"messages": True, "groups": False, "calls": False, "moods": True, "previews": True, "senders": True}
     assert s["autoDownload"] == {"wifi": True, "cellular": True}
     assert j["quietHours"]["on"] is True and j["quietHours"]["from"] == 23 and j["quietHours"]["to"] == 6
     client.patch("/me/hush-settings", headers=riya, json={"defaultFadeSec": None})
@@ -32,7 +32,8 @@ def test_blocked_list_and_unblock(client, riya):
     tid = other.json()["id"] if other.status_code == 200 else client.get("/friends", headers=riya).json()["friends"][0]["id"]
     assert client.post(f"/edges/block/{tid}", headers=riya).json()["on"] is True
     assert [x["id"] for x in client.get("/me/blocked", headers=riya).json()] == [tid]
-    client.post(f"/edges/block/{tid}", headers=riya)
+    assert client.post(f"/edges/block/{tid}", headers=riya).json()["on"] is True      # a bare repeat at once is not an unblock
+    assert client.post(f"/edges/block/{tid}", headers=riya, json={"on": False}).json()["on"] is False
     assert client.get("/me/blocked", headers=riya).json() == []
 
 def test_archive_and_export(client, riya):

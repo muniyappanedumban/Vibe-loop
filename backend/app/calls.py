@@ -2,7 +2,7 @@
 import base64, hashlib, hmac, re, time
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, and_, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -13,11 +13,17 @@ router = APIRouter()
 RING_TIMEOUT_MS = 60_000
 CALL_ID = re.compile(r"^[\w-]{3,40}$")
 
+def silenced(db: Session, a: M.User, b: M.User) -> bool:
+    """b asked for unknown callers to be silenced and a isn't b's friend (a call link or an open chat lets a ring, but quietly)."""
+    return bool(((b.settings or {}).get("hush") or {}).get("silenceUnknown")) and not are_friends(db, a.id, b.id)
+
 def can_call(db: Session, a: M.User, b: M.User) -> bool:
     if a.id == b.id or b.suspended or blocked_between(db, a.id, b.id): return False
     who = (((b.settings or {}).get("hush") or {}).get("whoCanCall")) or "friends"  # Hush Control Room
     if who == "nobody": return False
     if are_friends(db, a.id, b.id): return True
+    from .call_links import link_allows  # EM-12-043: a redeemed call link lets this caller ring b for 10 minutes
+    if link_allows(db, a, b): return True
     if who != "everyone": return False
     if prof(b)["who_can_message"] != "everyone": return False
     for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, a.id), M.has_member(M.Conv.members, b.id))):  # noqa: E712
@@ -34,9 +40,24 @@ def missed(db: Session, c: M.Call):
     caller = db.get(M.User, c.caller_id)
     chat_notice(db, c.callee_id, "call", f"Missed {'video' if c.media == 'video' else 'voice'} call from {caller.name if caller else 'someone'}", "", "Calls", {"callId": c.id})
 
+def end_between(db: Session, a: str, b: str) -> int:
+    """A block ends any live 1:1 call between the two, for both. One UPDATE on status, so it can't lose to an answer arriving at the
+    same moment. No missed-call notice: nobody should be told about a call from someone they blocked. Media is peer to peer, so the
+    server can only tell the apps to hang up."""
+    from .realtime import publish
+    rows = db.execute(update(M.Call).where(M.Call.status.in_(("ringing", "answered")),
+                                           or_(and_(M.Call.caller_id == a, M.Call.callee_id == b), and_(M.Call.caller_id == b, M.Call.callee_id == a)))
+                      .values(status="ended", ended_at=M.now_ms()).returning(M.Call.id).execution_options(synchronize_session=False)).all()
+    db.commit()
+    for (cid,) in rows: publish([a, b], {"type": "call.end", "callId": cid, "status": "ended"})   # no "by": the app shows an ordinary hang-up
+    return len(rows)
+
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, publish, err, hub
     if not feature(db, u, "calls"): return err("disabled", "Not enabled", t)
+    if t.startswith("call.group."):
+        from . import group_calls
+        return group_calls.handle(db, u, t, msg)   # mesh group calls in Hush groups (features.groupCalls)
     if t == "call.invite":
         to = db.get(M.User, str(msg.get("to", ""))[:40]); media = msg.get("media")
         if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
@@ -48,25 +69,49 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         sdp = msg.get("sdp")
         if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
         c = M.Call(id=cid, caller_id=u.id, callee_id=to.id, media=media); db.add(c); db.commit()
-        publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp})
-        if not hub.online(to.id):
+        if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved (end_between commits: it ends this transaction)
+            end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
+        silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
+        publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent})
+        if not hub.online(to.id) and not silent:
             from . import push
             push.queue(to.id, "call_invite", f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "callId": cid, "route": "Call"})
         return {"type": "call.ringing", "callId": cid}
     c = db.get(M.Call, str(msg.get("callId", ""))[:40])
     if not c or u.id not in (c.caller_id, c.callee_id): return err("not_found", "Call not found", t)
-    settle(db, c)
     peer = c.callee_id if u.id == c.caller_id else c.caller_id
+    if blocked_between(db, u.id, peer):   # nothing more reaches the other person; hanging up still works
+        end_between(db, u.id, peer)
+        if t in ("call.end", "call.reject"):
+            db.refresh(c); publish([u.id], {"type": t, "callId": c.id, "by": u.id, "status": c.status}); return None
+        return err("bad_state", "Call is ended", t)
+    settle(db, c)
     if t == "call.ice":
+        if c.status not in ("ringing", "answered"): return None   # late candidates after a hang-up are normal; just don't relay them
         publish([peer], {"type": "call.ice", "callId": c.id, "candidate": msg.get("candidate")}); db.commit(); return None
     if t == "call.answer":
         if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
-        c.status, c.answered_at = "answered", M.now_ms(); db.commit()
+        n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == "ringing").values(status="answered", answered_at=M.now_ms())
+                       .execution_options(synchronize_session=False)).rowcount
+        db.commit(); db.refresh(c)
+        if not n: return err("bad_state", f"Call is {c.status}", t)   # ended (hang-up or block) while this answer was on its way
         publish([peer, u.id], {"type": "call.answer", "callId": c.id, "sdp": msg.get("sdp"), "by": u.id}); return None
     if t == "call.reject":
         if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
         c.status, c.ended_at = "rejected", M.now_ms(); db.commit()
         publish([peer, u.id], {"type": "call.reject", "callId": c.id, "by": u.id, "status": c.status}); return None
+    if t in ("call.reoffer", "call.reanswer", "call.state"):
+        # Calls v2 (features.callsV2): ICE-restart renegotiation after a network drop, plus in-call status
+        # (muted / camera off / reconnecting) — relayed to the peer only while the call is live.
+        if c.status != "answered": return err("bad_state", f"Call is {c.status}", t)
+        if t != "call.state" and not feature(db, u, "callsV2"): return err("disabled", "Not enabled", t)
+        if t == "call.state":
+            st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
+            out = {k: bool(st[k]) for k in ("muted", "camOff", "reconnecting") if k in st}
+            publish([peer], {"type": "call.state", "callId": c.id, "by": u.id, "state": out}); return None
+        sdp = msg.get("sdp")
+        if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
+        publish([peer], {"type": t, "callId": c.id, "sdp": sdp, "by": u.id}); return None
     if t == "call.end":
         if c.status == "ringing": missed(db, c)
         elif c.status == "answered": c.status, c.ended_at = "ended", M.now_ms()
@@ -123,3 +168,6 @@ def admin_calls(status: str | None = Query(None, max_length=10), media: str | No
     mini = lambda i: {"id": i, "handle": users[i].handle, "name": users[i].name} if i in users else {"id": i}
     return [{"id": c.id, "caller": mini(c.caller_id), "callee": mini(c.callee_id), "media": c.media, "status": c.status,
              "startedAt": c.started_at, "answeredAt": c.answered_at, "endedAt": c.ended_at} for c in rows]
+
+from .group_calls import router as _group_router  # noqa: E402  group-call REST (active call banner, admin totals)
+router.include_router(_group_router)

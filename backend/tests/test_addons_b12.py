@@ -4,7 +4,7 @@ from sqlalchemy import delete
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
-from app.routes_addons_b12 import B12Doodle, B12Milestone
+from app.addons.routes_addons_b12 import B12Doodle, B12Milestone
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text
@@ -106,7 +106,7 @@ def test_local_deals(client, riya, admin):
     assert client.get("/admin/addons/b12/deals/reported", headers=riya).status_code == 403
     client.post(f"/admin/addons/b12/deals/{d['id']}", headers=admin, json={"action": "restore"})
     assert len(client.get("/addons/b12/deals", headers=q).json()["items"]) == 1
-    from app.routes_addons_b12 import B12Deal
+    from app.addons.routes_addons_b12 import B12Deal
     db = SessionLocal(); db.get(B12Deal, d["id"]).expires_at = now() - 1; db.commit(); db.close()
     assert client.get("/addons/b12/deals", headers=q).json()["items"] == []  # expired automatically
     assert client.post(f"/addons/b12/deals/{d['id']}/upvote", headers=q).status_code == 409
@@ -115,7 +115,7 @@ def test_local_deals(client, riya, admin):
     assert client.delete(f"/addons/b12/deals/{d['id']}", headers=riya).status_code == 403
 
 def test_daily_doodle(client, riya, admin):
-    from app.routes_addons_b12 import today
+    from app.addons.routes_addons_b12 import today
     assert client.put("/admin/addons/b12/doodle-words", headers=riya, json={"day": today(), "word": "Kite"}).status_code == 403
     assert client.put("/admin/addons/b12/doodle-words", headers=admin, json={"day": "2020-01-01", "word": "Kite"}).status_code == 400
     assert client.put("/admin/addons/b12/doodle-words", headers=admin, json={"day": today(), "word": "Paper kite"}).status_code == 200

@@ -3,7 +3,7 @@ from sqlalchemy import select
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
-from app.routes_addons_b11 import B11SwapPair
+from app.addons.routes_addons_b11 import B11SwapPair
 
 DAY = 86_400_000
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")

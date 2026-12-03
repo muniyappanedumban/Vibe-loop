@@ -1,0 +1,92 @@
+/* FSI-8 Feed & Search control (config perm; every save audited and versioned server-side). Separate settings for Glow
+   and Hush. Ranking: weights, windows, cold start, seen penalty, discovery share, history + rollback
+   (/admin/ranking/*). Search: synonym groups (Kovai / கோவை / Coimbatore), restricted words, and a test tool that runs
+   the real search as you (/admin/search/*). */
+import { useEffect, useState } from 'react';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+import { Interests } from './Interests';
+import { FsiAnalytics } from './FsiAnalytics';
+
+type Cfg = { version: number; weights: Record<string, number> } & Record<string, unknown>;
+type CfgRes = { module: string; current: Cfg; defaults: Cfg; limits: Record<string, [number, number]> };
+type Hist = { version: number; by: string; at: number; note: string };
+type Hit = { type: string; id: string; title: string; sub: string; match: string };
+type Test = { normalized: string; expandedWith: string[]; results: Hit[]; related: Hit[]; restricted?: boolean };
+const WEIGHT_HELP: Record<string, string> = { recency: 'Fresh posts', relationship: 'People you know', interaction: 'Authors you engage with', engagement: 'Good conversations',
+  completion: 'Watched to the end', category: 'Matches chosen interests', search: 'Matches recent searches', skip: 'Penalty: authors you keep skipping' };
+const NUM_HELP: Record<string, string> = { activityDays: 'Activity window (days of history used)', seenDays: 'Treat as already seen for (days)', seenPenalty: 'How much seen posts sink (0–1)',
+  coldStartViews: 'New-user threshold (views)', discoveryShare: 'Page share for people you don’t follow (0–0.8)', halfLifeHours: 'Freshness half-life (hours)',
+  maxPerAuthorPerPage: 'Max posts per author per page', maxSameCategoryRun: 'Max same-topic run', pageSize: 'Page size', windowDays: 'Candidate window (days)' };
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+export function FeedSearch() {
+  const { Card, Pill } = KIT;
+  const [module, setModule] = useState<'glow' | 'hush'>('glow'); const [tab, setTab] = useState<'ranking' | 'search' | 'interests' | 'analytics'>('ranking');
+  const [msg, setMsg] = useState<string | null>(null);
+  const cfg = useApi<CfgRes>(`/admin/ranking/config?module=${module}`);
+  const hist = useApi<Hist[]>(`/admin/ranking/history?module=${module}`);
+  const syn = useApi<{ groups: string[][] }>(`/admin/search/synonyms?module=${module}`);
+  const res = useApi<{ words: string[] }>(`/admin/search/restricted?module=${module}`);
+  const [edit, setEdit] = useState<Record<string, number>>({}); const [w, setW] = useState<Record<string, number>>({}); const [note, setNote] = useState('');
+  const [synText, setSynText] = useState(''); const [resText, setResText] = useState(''); const [q, setQ] = useState(''); const [test, setTest] = useState<Test | null>(null);
+  useEffect(() => { setEdit({}); setW({}); setTest(null); }, [module]);
+  useEffect(() => { if (syn.data) setSynText(syn.data.groups.map(g => g.join(', ')).join('\n')); }, [syn.data]);
+  useEffect(() => { if (res.data) setResText(res.data.words.join('\n')); }, [res.data]);
+  const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { await fn(); setMsg(ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
+  const c = cfg.data?.current;
+  return (
+    <div className="grid">
+      <Card title="Feed & Search" extra={<div className="row">
+        {(['glow', 'hush'] as const).map(m => <button key={m} className={'btn sm ' + (module === m ? 'prism' : 'ghost')} onClick={() => setModule(m)}>{m === 'glow' ? 'Glow' : 'Hush'}</button>)}
+        <span className="muted small">|</span>
+        {(['ranking', 'search', 'interests', 'analytics'] as const).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t === 'ranking' ? 'Recommendations' : t === 'search' ? 'Search' : t === 'interests' ? 'Interests' : 'Analytics'}</button>)}</div>}>
+        <p className="muted small">Glow and Hush are tuned separately; one never changes the other. Every save is a new version you can roll back.</p>
+        {msg ? <p className="small">{msg}</p> : null}
+      </Card>
+      {tab === 'analytics' ? <FsiAnalytics module={module} /> : tab === 'interests' ? <Interests module={module} /> : tab === 'ranking' ? <>
+        <Card title={`Ranking weights · v${c?.version ?? '…'}`}>
+          {!c ? <p className="muted">{cfg.error ?? 'Loading…'}</p> : <table><tbody>
+            {Object.keys(c.weights).map(k => <tr key={k}><td><b>{k}</b><div className="small muted">{WEIGHT_HELP[k] ?? ''}</div></td>
+              <td><input type="range" min={0} max={5} step={0.1} value={w[k] ?? c.weights[k]} onChange={e => setW({ ...w, [k]: +e.target.value })} aria-label={k} /></td>
+              <td className="num">{(w[k] ?? c.weights[k]).toFixed(1)}</td></tr>)}
+            {Object.keys(NUM_HELP).filter(k => k in c).map(k => <tr key={k}><td><b>{k}</b><div className="small muted">{NUM_HELP[k]}</div></td>
+              <td colSpan={2}><input type="number" step="any" min={cfg.data!.limits[k]?.[0]} max={cfg.data!.limits[k]?.[1]} value={edit[k] ?? (c[k] as number)} onChange={e => setEdit({ ...edit, [k]: +e.target.value })} aria-label={k} />
+                <span className="small muted"> {cfg.data!.limits[k]?.join('–')}</span></td></tr>)}
+          </tbody></table>}
+          <div className="row mt"><input placeholder="What changed and why" value={note} onChange={e => setNote(e.target.value)} />
+            <button className="btn sm prism" disabled={!Object.keys(edit).length && !Object.keys(w).length} onClick={() => go(() => api('/admin/ranking/config', { method: 'PUT', body: { module, note, changes: { ...edit, ...(Object.keys(w).length ? { weights: w } : {}) } } }),
+              'Saved as a new version', () => { setEdit({}); setW({}); setNote(''); cfg.reload(); hist.reload(); })}>Save</button></div>
+        </Card>
+        <Card title="History">
+          {!hist.data?.length ? <p className="muted small">No changes yet — defaults are in use.</p> : <table><thead><tr><th>Version</th><th>By</th><th>When</th><th>Note</th><th /></tr></thead><tbody>
+            {hist.data.map(h => <tr key={h.version}><td>v{h.version} {c && h.version === c.version ? <Pill tone="green">current</Pill> : null}</td><td>{h.by}</td><td className="small">{when(h.at)}</td><td className="small">{h.note}</td>
+              <td>{c && h.version !== c.version ? <button className="btn sm ghost" onClick={() => go(() => api(`/admin/ranking/rollback/${h.version}?module=${module}`, { method: 'POST' }), `Rolled back to v${h.version}`, () => { cfg.reload(); hist.reload(); })}>Roll back</button> : null}</td></tr>)}
+          </tbody></table>}
+        </Card>
+      </> : <>
+        <Card title="Test a search">
+          <div className="row"><input placeholder="e.g. kovai, கோவை, @handle" value={q} onChange={e => setQ(e.target.value)} />
+            <button className="btn sm prism" disabled={!q.trim()} onClick={() => go(async () => setTest(await api<Test>(`/admin/search/test?module=${module}&q=${encodeURIComponent(q.trim())}`)), 'Results below')}>Run</button></div>
+          {test ? <>
+            <p className="small muted mt">Normalised: <code>{test.normalized}</code>{test.expandedWith.length ? <> · also searched: {test.expandedWith.join(', ')}</> : null}{test.restricted ? <> · <Pill tone="red">restricted word</Pill></> : null}</p>
+            <table><thead><tr><th>Result</th><th>Type</th><th>Match</th></tr></thead><tbody>
+              {test.results.map(r => <tr key={r.type + r.id}><td><b>{r.title}</b><div className="small muted">{r.sub}</div></td><td>{r.type}</td><td><Pill tone={r.match === 'exact' ? 'green' : 'amber'}>{r.match}</Pill></td></tr>)}
+              {!test.results.length ? <tr><td colSpan={3} className="muted small">No direct results.</td></tr> : null}</tbody></table>
+            {test.related.length ? <><p className="small mt"><b>Related (shown apart)</b></p><ul className="small">{test.related.map(r => <li key={r.type + r.id}>{r.title} · {r.type} · {r.match}</li>)}</ul></> : null}
+          </> : null}
+        </Card>
+        <Card title="Synonyms and spellings">
+          <p className="muted small">One group per line, words separated by commas. Searching any word also searches the others (labelled “synonym”, ranked after exact matches).</p>
+          <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={synText} onChange={e => setSynText(e.target.value)} />
+          <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/synonyms?module=${module}`, { method: 'PUT', body: { groups: synText.split('\n').map(l => l.split(',').map(x => x.trim()).filter(Boolean)).filter(g => g.length) } }), 'Synonyms saved', syn.reload)}>Save synonyms</button></div>
+        </Card>
+        <Card title="Restricted words">
+          <p className="muted small">One per line. A search containing one returns nothing.</p>
+          <textarea rows={6} style={{ width: '100%', fontFamily: 'monospace' }} value={resText} onChange={e => setResText(e.target.value)} />
+          <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/restricted?module=${module}`, { method: 'PUT', body: { words: resText.split('\n').map(x => x.trim()).filter(Boolean) } }), 'Restricted words saved', res.reload)}>Save</button></div>
+        </Card>
+      </>}
+    </div>
+  );
+}

@@ -1,0 +1,126 @@
+"""Vibe Reach §03 / §21 — advertiser team roles and brand-level permissions (vibeloop4, vlq #303).
+
+A business account (Advertiser) is used by its owner and by the members of its organisation workspace (#292). Each member
+has one role; every /business/* request needs a permission, decided centrally from the method + path (RULES), so all
+existing and future /business endpoints are covered without editing each one. Money changes and exports also need a
+fresh identity check (step-up) when security.stepUp is on.
+
+  role               permissions
+  owner / admin      everything (team changes stay owner/admin in /org)
+  campaign_manager   campaigns + creatives (read/write), reports, leads (read)
+  creative_editor    campaigns (read), creatives (read/write)
+  analyst            campaigns + creatives (read), reports (read + export)
+  lead_operator      campaigns (read), leads (read/write/export)
+  billing_manager    billing (read/write: wallet, recharge, invoices, billing profile), campaigns + reports (read)
+  read_only / viewer campaigns, creatives, reports, billing (read)
+  manager            = campaign_manager (earlier #292 role) · member = campaigns (read)
+"""
+import contextvars, re
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
+from . import models as M
+
+AD_ROLES = ("campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only")
+ALL = {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "reports.export",
+       "leads.read", "leads.write", "leads.export", "billing.read", "billing.write", "measure.write", "brands.read", "brands.write"}
+GRANTS = {
+    "owner": ALL, "admin": ALL,
+    "campaign_manager": {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "leads.read", "measure.write", "brands.read", "brands.write"},
+    "creative_editor": {"campaigns.read", "creatives.read", "creatives.write", "brands.read"},
+    "analyst": {"campaigns.read", "creatives.read", "reports.read", "reports.export", "brands.read"},
+    "lead_operator": {"campaigns.read", "leads.read", "leads.write", "leads.export", "brands.read"},
+    "billing_manager": {"billing.read", "billing.write", "campaigns.read", "reports.read", "brands.read"},
+    "read_only": {"campaigns.read", "creatives.read", "reports.read", "billing.read", "brands.read"},
+}
+GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_manager"]; GRANTS["member"] = {"campaigns.read", "brands.read"}
+
+# (methods, path regex, permission). First match wins; anything else under /business needs owner/admin.
+R = re.compile
+RULES = [
+    ({"GET"}, R(r"^/business/account$"), "campaigns.read"),
+    ({"GET"}, R(r"^/business/brands(/[^/]+)?$"), "brands.read"),                       # A01 brands under one advertiser (#490)
+    ({"POST", "PUT"}, R(r"^/business/brands(/[^/]+(/archive)?)?$"), "brands.write"),
+    ({"POST"}, R(r"^/business/(wallet/topup|billing/recharge)$"), "billing.write"),
+    ({"PUT"}, R(r"^/business/billing$"), "billing.write"),
+    ({"GET"}, R(r"^/business/(billing|invoices)(/.*)?$"), "billing.read"),
+    ({"GET"}, R(r"^/business/leads(\.csv|/export.*)$"), "leads.export"),
+    ({"GET"}, R(r"^/business/leads(/.*)?$"), "leads.read"),
+    ({"POST", "PUT", "PATCH", "DELETE"}, R(r"^/business/leads(/.*)?$"), "leads.write"),
+    ({"GET"}, R(r"^/business/.*(\.csv|/export)$"), "reports.export"),
+    ({"GET"}, R(r"^/business/campaigns/[^/]+/(report|measurement|audience)$"), "reports.read"),
+    ({"GET"}, R(r"^/business/(measure|experiments)(/.*)?$"), "reports.read"),
+    ({"POST"}, R(r"^/business/(measure/keys|experiments)(/.*)?$"), "measure.write"),
+    ({"GET"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.read"),
+    ({"POST", "PUT", "DELETE"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.write"),
+    ({"GET"}, R(r"^/business/campaigns(/.*)?$"), "campaigns.read"),
+    ({"POST", "PUT", "PATCH", "DELETE"}, R(r"^/business/campaigns(/.*)?$"), "campaigns.write"),
+]
+STEP_UP = {"billing.write": "payment", "leads.export": "export", "reports.export": "export"}
+
+_need: contextvars.ContextVar[tuple | None] = contextvars.ContextVar("biz_need", default=None)
+
+
+def need_for(method: str, path: str) -> str:
+    for ms, rx, perm in RULES:
+        if method in ms and rx.match(path): return perm
+    return "owner"
+
+class BusinessAccessMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        tok = None
+        from .route_path import route_path
+        path = route_path(request.scope)
+        if path.startswith("/business/"):
+            tok = _need.set((need_for(request.method, path.rstrip("/")), request.headers.get("authorization", ""), request.headers.get("x-step-up", "")))
+        try: return await call_next(request)
+        finally:
+            if tok is not None: _need.reset(tok)
+
+
+def role_in(db: Session, u: M.User):
+    """(advertiser, role) for the owner or a workspace member; (None, None) if neither."""
+    from . import models_ads as A
+    a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id))
+    if a: return a, "owner"
+    seat = db.get(M.KV, ("org_seat", u.id)); oid = (seat.value or {}).get("orgId") if seat else None
+    if not oid or not (a := db.get(A.Advertiser, oid)): return None, None
+    org = db.get(M.KV, ("org", oid)); mem = ((org.value or {}).get("members") or {}).get(u.id) if org else None
+    return (a, mem.get("role")) if mem else (None, None)
+
+def resolve(db: Session, u: M.User):
+    """Used by routes_advertisers.my_adv: the business this person may act for, checked against the request's permission."""
+    a, role = role_in(db, u)
+    if not a: raise HTTPException(404, "No business account — create one first")
+    ctx = _need.get()
+    if ctx is None: return a                                   # called outside a /business request (internal use)
+    perm, auth, x_step = ctx
+    if perm == "owner":
+        if role not in ("owner", "admin"): raise HTTPException(403, "Only the business owner or an admin can do that")
+    elif perm not in GRANTS.get(role, set()):
+        raise HTTPException(403, f"Your role ({role.replace('_', ' ')}) can't do this — ask the business owner")
+    if perm in STEP_UP: _step_up(db, u, STEP_UP[perm], auth, x_step)
+    return a
+
+def _step_up(db: Session, u: M.User, scope: str, auth: str, x_step: str):
+    from . import stepup
+    if not stepup._on(db): return
+    if stepup.fresh(auth): return
+    if x_step and stepup._token_ok(x_step, u, scope): return
+    raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
+
+
+# ---------- explicit helpers for code outside /business/* (e.g. #269 lead-form export) ----------
+def biz_can(db: Session, u: M.User, adv_id: str, perm: str) -> bool:
+    """True when `u` is the owner of business `adv_id` or a workspace member whose role grants `perm` (see GRANTS)."""
+    a, role = role_in(db, u)
+    return bool(a and a.id == adv_id and perm in GRANTS.get(role, set()))
+
+def require_biz(db: Session, u: M.User, adv_id: str, perm: str, authorization: str = "", x_step_up: str = ""):
+    """403 unless biz_can; for money/export permissions also runs the step-up check (pass the request's Authorization and
+    X-Step-Up headers). 404 when the person has nothing to do with that business, so ids don't leak."""
+    a, role = role_in(db, u)
+    if not a or a.id != adv_id: raise HTTPException(404, "Not found")
+    if perm not in GRANTS.get(role, set()): raise HTTPException(403, f"Your role ({(role or '').replace('_', ' ')}) can't do this — ask the business owner")
+    if perm in STEP_UP: _step_up(db, u, STEP_UP[perm], authorization, x_step_up)

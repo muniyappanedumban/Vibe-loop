@@ -2,6 +2,7 @@
 The schema seeds config_resolver.BASE, validates config layers, drives the admin form (GET /admin/user-app/schema),
 and `setting(db, path, user)` is how routers enforce a value server-side."""
 import copy
+from .config import IS_PROD as _IS_PROD  # ENT-02: staff MFA is required by default in production
 from fastapi import HTTPException
 from .v2common import LENS_KEYS
 
@@ -9,6 +10,9 @@ FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
 REACTIONS = ["heart", "fire", "laugh", "wow", "sad", "clap", "hundred", "sparkle"]
 LENSES = sorted(LENS_KEYS)
+# Owner 2 Dec (R52): new looks start OFF; the admin allows each one in "Allowed lenses". Saved admin lists keep what they had.
+NEW_LENSES = {"movie", "zoomin", "softblur", "portraitblur"}
+LENSES_ON = [k for k in LENSES if k not in NEW_LENSES]
 AUD3 = ["everyone", "friends", "nobody"]
 
 def _s(path, module, label, type, default, enforced=False, help="", **kw):
@@ -19,13 +23,47 @@ SETTINGS = [
     _s("defaults.glow.privateProfile", "glow", "New profiles are private", "bool", False, help="Default for new accounts; users can change it."),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
-    _s("limits.postVideoMaxSec", "glow", "Post video max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.postVideoMaxSec", "glow", "Full video max length (s)", "int", 60, True, "vlq #378: longest 'Full video' Drop after trimming (also the cap for videos in carousels).", min=5, max=3600),
+    _s("limits.shortVideoMaxSec", "glow", "Short (Flick) max length (s)", "int", 60, True, "vlq #378: longest Short after trimming; the app's trim slider stops here.", min=5, max=180),
+    _s("limits.videoMinSec", "glow", "Video min length (s)", "int", 1, True, "vlq #378: shortest video Drop after trimming.", min=1, max=30),
     _s("limits.blinkVideoMaxSec", "glow", "Blink video max length (s)", "int", 60, True, min=5, max=600),
+    # Video types (owner, 30 Nov): which a video Drop may be, and each one's longest length. No type: limits.postVideoMaxSec, as before.
+    _s("defaults.glow.videoTypes", "glow", "Video types people can post", "multi", ["shorts", "story", "vlog", "other"], True,
+       "Untick a type to switch it off. A video without a type uses \"Post video max length\"; a type may be longer than that. Promotion and Job are off until the owner decides (no paid-partnership disclosure or job checks yet).", options=["shorts", "story", "vlog", "promotion", "job", "other"]),
+    _s("limits.shortsVideoMaxSec", "glow", "Flicks: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.storyVideoMaxSec", "glow", "Story video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.vlogVideoMaxSec", "glow", "Vlog: max length (s)", "int", 600, True, min=5, max=600),
+    _s("limits.promotionVideoMaxSec", "glow", "Promotion video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.jobVideoMaxSec", "glow", "Job video: max length (s)", "int", 120, True, min=5, max=600),
+    _s("limits.otherVideoMaxSec", "glow", "Other video: max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.maxPhotosPerPost", "glow", "Max photos per post", "int", 10, True, min=1, max=20),
+    _s("limits.postTextMax", "glow", "Post caption length (at most 2200)", "int", 2200, True, "R96: admins may lower it under the 2200 ceiling", min=100, max=2200),
+    _s("limits.postTagsMax", "glow", "Hashtags per post (at most 20)", "int", 20, True, "R96", min=0, max=20),
+    _s("defaults.onboarding.steps", "global", "Onboarding v2 steps (new accounts)", "multi", ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"], True,
+       "Untick a step to skip it for new sign-ups. Master switch: feature onboardingV2.", options=["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"]),
+    _s("limits.maxDrafts", "glow", "Drafts kept per account (Draftbox)", "int", 50, True, min=1, max=500),
     _s("defaults.glow.schedulePosts", "glow", "Scheduled posts (pick a future publish time)", "bool", True, True, "Off: new posts can't be scheduled; already-scheduled posts still go out."),
     _s("limits.scheduleMaxDays", "glow", "Furthest a post can be scheduled (days)", "int", 30, True, min=1, max=30),
-    _s("limits.uploadMaxMB", "glow", "Upload size cap (MB)", "int", 1024, True, "Resumable uploads; direct photo/video uploads keep their 5/50 MB hard caps.", min=1, max=1024),
-    _s("defaults.glow.lenses", "glow", "Allowed lenses", "multi", LENSES, True, options=LENSES),
+    _s("limits.uploadMaxMB", "glow", "Upload size cap, general accounts (MB, 1 GB = 1000)", "int", 1000, True, "Resumable uploads and transfers; direct photo/video uploads use limits.photoUploadMaxMB / limits.videoUploadMaxMB.", min=1, max=4000),
+    _s("limits.photoUploadMaxMB", "glow", "Direct photo upload max (MiB)", "int", 5, True, "R96: POST /media photos. Read into memory, so bounded at 50; bigger files go through resumable uploads.", min=1, max=50),
+    _s("limits.videoUploadMaxMB", "glow", "Direct video upload max (MiB)", "int", 50, True, "R96: POST /media videos. Read into memory, so bounded at 200; bigger files go through resumable uploads.", min=1, max=200),
+    _s("limits.assessmentsMinAge", "global", "Assessment Centre: youngest age", "int", 18, True, "R78: follows the platform's minimum age; at 18 or more it needs a confirmed adult.", min=13, max=99),
+    _s("limits.assessmentQuestions", "global", "Assessment: questions per test", "int", 10, True, "R78.", min=3, max=50),
+    _s("limits.assessmentRetakeHours", "global", "Assessment: hours before the same test again", "int", 24, True, "R78.", min=0, max=720),
+    _s("limits.reactRatePerUser10m", "global", "Reactions + comment likes per person per 10 min", "int", 300, True, "Scale suite (vibeloop8): over this a person gets 429.", min=10, max=100_000),
+    _s("limits.reactRatePerIp10m", "global", "Reactions + comment likes per IP per 10 min", "int", 30000, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=100, max=10_000_000),
+    _s("limits.edgeRatePerUser10m", "global", "Follows / likes / saves per person per 10 min", "int", 300, True, "Block and restrict are never counted.", min=10, max=100_000),
+    _s("limits.edgeRatePerIp10m", "global", "Follows / likes / saves per IP per 10 min", "int", 30000, True, "Many people share one IP: keep high.", min=100, max=10_000_000),
+    _s("limits.creditsMaxBalance", "global", "Credits: most one person can hold (points, never money)", "int", 100000, True, "R90 credits (vibeloop5).", min=1, max=10_000_000),
+    _s("limits.uploadOpenSessions", "glow", "Unfinished resumable uploads per person", "int", 20, True, "R96: each reserves disk until finished or the 24 h cleanup.", min=1, max=100),
+    _s("limits.transferMaxFiles", "glow", "Files per folder transfer", "int", 500, True, "R96.", min=1, max=5000),
+    _s("limits.profileVideoMaxSec", "glow", "Profile video max length (s)", "int", 30, True, "R96: the clip on a Glow profile.", min=5, max=120),
+    _s("limits.cutroomMaxSec", "glow", "Joined video (Cut Room) max length (s)", "int", 180, True, "R96: total length after joining clips. At most 10 min: the render worker's FFmpeg timeout is fixed, so longer joins could fail.", min=10, max=600),
+    _s("limits.uploadMaxBytes", "glow", "Upload size maximum in bytes, above 4 GB (0 = off: the MB caps below apply)", "int", 0, True, "R96 owner: admin-set maximum for resumable uploads (per plan/role/section through config layers). When above 0 it replaces the MB caps and the 4 GB ceiling; checked at start and again at completion.", min=0, max=1_000_000_000_000),
+    _s("limits.uploadMaxProMB", "glow", "Upload size cap, verified professionals (MB)", "int", 4000, True, "Verified professional profile or a seat in a verified organisation. Owner decision 6: 4 GB at launch.", min=1, max=4000),
+    _s("limits.storageQuotaGB", "glow", "Storage per account, general (GB)", "int", 20, True, "Stored files plus uploads in progress.", min=1, max=10000),
+    _s("limits.storageQuotaProGB", "glow", "Storage per account, verified professionals (GB)", "int", 100, True, min=1, max=10000),
+    _s("defaults.glow.lenses", "glow", "Allowed lenses", "multi", LENSES_ON, True, options=LENSES),
     _s("defaults.glow.feedTabs", "glow", "Feed tabs shown", "multi", FEED_TABS, options=FEED_TABS),
     _s("defaults.glow.reactions", "glow", "Reaction set", "multi", REACTIONS, options=REACTIONS),
     _s("defaults.glow.hashtags", "glow", "Hashtags", "bool", True, True, "Off: tags are dropped from new posts."),
@@ -41,6 +79,14 @@ SETTINGS = [
     _s("defaults.hush.lastSeen", "hush", "Default: who sees last seen", "enum", "everyone", options=AUD3),
     _s("defaults.hush.typing", "hush", "Default: typing indicators on", "bool", True),
     _s("defaults.hush.fadeTimer", "hush", "Default fade timer", "enum", "off", options=["off", "1h", "24h", "7d"]),
+    _s("limits.autoEditMinutes", "glow", "Automatic edits: minutes of video a month (free)", "int", 0, True, "R49. 0 = none without a plan.", min=0, max=6000),
+    _s("limits.autoEditMinutesPlus", "glow", "Automatic edits: minutes of video a month (plan with auto_edits)", "int", 120, True, min=0, max=60000),
+    _s("limits.fadeMinSec", "hush", "Chat privacy mode: shortest removal time (s)", "int", 3600, True, "Options are 1 h / 24 h / 7 d; only those inside min…max are offered (R44).", min=3600, max=604800),
+    _s("limits.fadeMaxSec", "hush", "Chat privacy mode: longest removal time (s)", "int", 604800, True, min=3600, max=604800),
+    _s("defaults.hush.screenshotProtection", "hush", "Screenshot protection offered in Hush chats", "bool", False, True,
+       "Layer 1 (admin): off = not offered. On = each person may turn it on for themselves (layer 2). In force = admin on AND person on. Android blocks; iPhone only tells the sender (R44)."),
+    _s("defaults.glow.screenshotProtection", "glow", "Screenshot protection offered on Glow", "bool", False, True,
+       "Layer 1 (admin): off = not offered. On = each person may turn it on for themselves (layer 2). In force = admin on AND person on. Android blocks; iPhone only tells the author (R44)."),
     _s("addons.hush.pacts", "hush", "Add-on: Pacts (shared checklists in chats)", "bool", True, True),
     _s("addons.hush.tab", "hush", "Add-on: Hush Tab (split expenses in chats)", "bool", True, True),
     _s("addons.hush.safeArrival", "hush", "Add-on: Safe Arrival (check-in timer that alerts friends)", "bool", True, True),
@@ -55,17 +101,30 @@ SETTINGS = [
     _s("limits.undoWindowMin", "hush", "Unsend window (min)", "int", 60, True, min=0, max=10080),
     # ---------------- Global ----------------
     _s("access.signupOpen", "global", "Sign-up open", "bool", True, True),
+    _s("auth.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
     _s("limits.otpResendSec", "global", "OTP resend cooldown (s, 0 = off; the rate limiter still applies)", "int", 0, True, min=0, max=600),
     _s("security.twoFactor", "global", "Two-factor sign-in (authenticator app)", "bool", True, True, "Off: users can't turn it on and sign-in skips the 2FA step (existing setups are kept)."),
+    _s("security.signupBotCheck", "global", "Bot check at sign-up (proof-of-work + honeypot + throwaway email block)", "bool", False, True, "Turn on once the app version that solves /auth/challenge is live; older apps then can't sign up."),
+    _s("security.signupPowBits", "global", "Bot check difficulty (bits)", "int", 18, True, "Higher = slower for bots and phones. 18 ≈ under a second on a mid-range phone.", min=12, max=24),
+    _s("hiring.enabled", "global", "Hiring (job posts, applications, employer pipeline)", "bool", True, True, "Off: no new jobs or applications; existing data is kept."),
+    _s("security.stepUp", "global", "Confirm it's you before sensitive actions (export, payment, owner transfer, staff changes)", "bool", False, True, "Sign-ins in the last 5 minutes pass. Turn on once the app and admin show the step-up prompt."),
+    _s("security.atoDetection", "global", "Account-takeover detection on password sign-in", "bool", True, True, "Pauses password sign-in for an account under distributed guessing, and for a network trying many accounts; alerts the account owner."),
+    _s("security.staffSessionHours", "global", "Admin session lifetime (hours)", "int", 12, True, "Staff must sign in again after this long (owner included).", min=1, max=72),
+    _s("security.adminIpAllow", "global", "Admin console IP allow-list", "str", "", True, "Comma-separated IPs or CIDRs; empty = any network. The owner is never blocked."),
+    _s("privacy.shieldHiddenChecks", "global", "Vibe Shield: checks to hide", "multi", [], True, "Hide checks that don't apply in a region or app version.",
+       options=["two_step", "recent_alerts", "devices", "who_can_message", "glow_visibility", "last_seen", "location", "recovery_email", "blocked"]),
     _s("security.newDeviceAlerts", "global", "New-device sign-in alerts", "bool", True, True, "Push + Account activity entry when an account signs in on a new device."),
+    _s("security.staffMfaRequired", "global", "Staff must use two-factor sign-in to open the admin console", "bool", _IS_PROD, True, "On: staff accounts without an authenticator get 403 on every admin API until they turn on 2FA in the app (Settings → Login & security). Turn on before production."),
     _s("security.granularRoles", "global", "Granular staff roles (moderator, support, finance… per Role Matrix)", "bool", True, True, "Off: every admin page and API is owner-only again."),
     _s("security.sessionList", "global", "Users can see and sign out their devices", "bool", True, True),
     _s("privacy.selfDelete", "global", "Users can delete their own account", "bool", True, True),
     _s("privacy.deletionGraceDays", "global", "Days before a deleted account is erased (can cancel meanwhile)", "int", 30, True, min=0, max=90),
     _s("privacy.selfExport", "global", "Users can download their data", "bool", True, True),
-    _s("safety.ageGate", "global", "Ask birth date at sign-up", "bool", True, True, "Set per country with a country layer."),
-    _s("safety.minAge", "global", "Minimum age to sign up", "int", 13, True, min=13, max=21),
+    _s("privacy.nominee", "global", "Users can nominate someone to exercise their data rights (DPDP Act s14)", "bool", True, True),
+    _s("safety.ageGate", "global", "Ask birth date at sign-up", "bool", True, True, "Always on: sign-up asks for a date and 18+ whatever is set here. Keep it on, older apps hide the field when it is off."),
+    _s("safety.minAge", "global", "Minimum age to sign up", "int", 18, True, min=18, max=21),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
+    _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
     _s("safety.appeals", "global", "Users can appeal bans, removed posts and blocked media", "bool", True, True),
     _s("safety.appealWindowDays", "global", "Days to appeal after an action", "int", 30, True, min=1, max=365),
     _s("safety.scanUploads", "global", "Hold new uploads until scanned or reviewed", "bool", False, True, "Uses the Scanner plug when connected; otherwise uploads wait in the admin Scan Queue."),
@@ -75,16 +134,58 @@ SETTINGS = [
     _s("spam.bulkSameText", "global", "Flag same message sent to this many chats in 10 min (0 = off)", "int", 8, True, min=0, max=500),
     _s("spam.autoRestrict", "global", "Auto-restrict flagged spammers for 24 h", "bool", True, True),
     _s("limits.maxAccounts", "global", "Max accounts per email", "int", 5, True, min=1, max=10),
+    _s("limits.maxDevices", "hush", "Linked devices per account", "int", 5, True, "R96: was MAX_DEVICES in code", min=1, max=20),
+    _s("limits.echoMaxSec", "glow", "Echo voice reply length (s)", "int", 10, True, "R96: was ECHO_MAX_SEC in code", min=3, max=60),
+    _s("limits.highlightsMax", "glow", "Glints per profile", "int", 30, True, "R96: was MAX_HIGHLIGHTS", min=1, max=200),
+    _s("limits.pinnedPostsMax", "glow", "Pinned posts per profile", "int", 3, True, "R96: was MAX_PINS", min=0, max=12),
+    _s("limits.blinkStickersMax", "glow", "Stickers per Blink", "int", 3, True, "R96: was MAX_PER_BLINK", min=0, max=10),
+    _s("limits.mentionsNotifyMax", "glow", "@mentions in one post/comment that notify", "int", 10, True, "R96: was MAX_MENTIONS (extra mentions stay as text, unnotified)", min=0, max=50),
+    _s("limits.messageTextMax", "hush", "Chat message length (characters; at most 4000)", "int", 4000, True, "R96: admins may lower it; 4000 stays the hard ceiling", min=100, max=4000),
+    _s("limits.nameMax", "global", "Display name length (at most 60)", "int", 60, True, "R96: admins may lower it under the 60 ceiling", min=10, max=60),
+    _s("limits.bioMax", "glow", "Glow bio length (at most 300)", "int", 300, True, "R96", min=20, max=300),
+    _s("limits.chatBioMax", "hush", "Hush bio length (at most 140)", "int", 140, True, "R96", min=20, max=140),
+    _s("limits.chatExportMaxMsgs", "hush", "Chat export: newest messages included (at most 20000)", "int", 5000, True, "R96: was MAX_MSGS (the export keeps the newest ones)", min=100, max=20000),
+    _s("limits.liveGuestsMax", "glow", "Guests on a live (at most 6)", "int", 3, True, "R96: was MAX_GUESTS", min=0, max=6),
+    _s("limits.liveScheduledMax", "glow", "Upcoming scheduled lives per person", "int", 5, True, "R96: was MAX_PENDING", min=0, max=20),
+    _s("limits.speakupPerDay", "global", "Speak Up reports per person per day (urgent ones always go through)", "int", 20, True, "R96: was DAILY_CAP in code", min=1, max=200),
     _s("access.maintenance", "global", "Maintenance mode", "bool", False, True, "On: non-staff API calls get 503; the app shows the message."),
     _s("access.maintenanceMessage", "global", "Maintenance message", "str", "We're tuning things up — back soon.", maxLen=200),
+    _s("access.readOnly", "global", "Read-only mode", "bool", False, True, "On: everyone can browse and sign in; posting, messaging and payments wait (503). Staff exempt. Gentler than maintenance."),
+    _s("access.readOnlyMessage", "global", "Read-only message", "str", "VibeLoop is read-only for a short while — you can browse, posting will be back soon.", maxLen=200),
     _s("access.minAppVersion", "global", "Minimum app version", "version", "0.0.0", True, "Clients sending X-App-Version below this get 426 when force update is on."),
     _s("access.forceUpdate", "global", "Force update", "bool", False, True),
+    _s("access.latestAppVersion", "global", "Latest app version (optional update)", "version", "0.0.0", False, "Apps older than this see a dismissible 'update available' note (EM-17-146). Use Minimum + Force update for required updates."),
+    _s("access.updateMessage", "global", "Optional update message", "str", "A new version of VibeLoop is available.", maxLen=160),
+    _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]
+# R96 (owner: everything admin-controlled) — vibeloop5's lane; defaults equal the old constants, bounds keep them sane
+SETTINGS += [
+    _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),
+    _s("limits.shopTagsMax", "glow", "Product tags per post", "int", 5, True, "R96: was MAX_TAGS", min=1, max=20),
+    _s("limits.bookingHoldMin", "global", "Minutes an unpaid booking holds its slot", "int", 30, True, "R96: was HOLD_MS", min=5, max=240),
+    _s("limits.adsMaxBrands", "global", "Active brands per business", "int", 20, True, "R96: was MAX_BRANDS", min=1, max=200),
+    _s("limits.campaignMaxAudience", "global", "Most people one notification campaign may reach", "int", 200000, True, "R96: was MAX_AUDIENCE (marketing consent still required)", min=100, max=5000000),
+    _s("limits.adLeadRetentionDays", "global", "Days ad leads are kept before deletion", "int", 90, True, "R96: was LEAD_DAYS; 90 is the most (DPDP). Lowering it deletes older leads at the next purge, which cannot be undone", min=7, max=90),
+]
+# R78 (owner 2 Dec): games competition / rewards / passports / internships, per mode; each also needs its master features.<key> (r78_rewards).
+for _m in ("hush", "glow"):
+    for _k, _l in (("competitions", "Competitions"), ("gameRewards", "Game rewards"), ("rewardBadge", "Badge rewards"), ("rewardSkin", "Skin rewards"),
+                   ("rewardCoupon", "Coupon rewards"), ("rewardGift", "Gift rewards"), ("rewardCash", "Wallet cash rewards (legal check first)"),
+                   ("gamingPassport", "Gaming passport"), ("proPassport", "Professional passport"), ("internships", "Internship programme"),
+                   ("assessments", "Assessment centre"), ("winnerDetails", "Winner details collection")):
+        SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", False))
 import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
-    try: SETTINGS += _il.import_module(f".addon_settings_b{_n}", __package__).SETTINGS
+    try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
+# R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
+SETTINGS += [_s(f"defaults.{m}.smartFilters.{t}", m, f"Smart filters in {m.title()}: {t}", "bool", False, True,
+                "Shown in this mode only while the master and this collection are on too (Admin → Smart Filters).")
+             for m in ("hush", "glow") for t in ("smartText", "time", "location", "mood", "weather", "date", "festival")]
+# R62 sections of the Creator Growth hub, per mode (vibeloop5): shown only while the master features.<key> is on too. All OFF.
+SETTINGS += [_s(f"defaults.{m}.sections.{k}", m, f"{m.title()}: {k} section", "bool", False, True, "Shown in this mode only while its master switch is on (Admin → Sections).")
+             for m in ("hush", "glow") for k in ("creatorGrowth", "learningCentre", "videoGuide", "captionGuide", "algorithmGuide", "creatorAnalytics", "audienceGrowth", "adsGuide")]
 BY_PATH = {s["path"]: s for s in SETTINGS}
 OWNED_TOP = ("defaults", "access", "security", "privacy", "safety", "spam", "addons")  # top-level keys this module owns entirely; "limits" is shared (fees etc. stay elsewhere)
 LEGACY_LIMITS = {"maxAccounts", "maxGroupSize", "statusHours", "editWindowMin", "undoWindowMin"}
@@ -136,9 +237,31 @@ def validate(override: dict) -> str | None:
 def get(cfg: dict, path: str):
     d = cfg
     for k in path.split("."):
-        if not isinstance(d, dict) or k not in d: return copy.deepcopy(BY_PATH[path]["default"])
+        if not isinstance(d, dict): return unreadable(path)
+        if k not in d: return copy.deepcopy(BY_PATH[path]["default"])
         d = d[k]
+    t, want = BY_PATH[path]["type"], {"bool": bool, "int": int, "str": str}
+    if t in want and (not isinstance(d, want[t]) or (t == "int" and isinstance(d, bool))): return unreadable(path)   # only a hand-written row can be like this
+    if t == "multi":   # what staff left out stays out: names nobody knows are dropped, the rest counts. Old tab names are translated by their readers
+        if not isinstance(d, list): return unreadable(path)
+        ok = [x for x in d if x in BY_PATH[path]["options"] or (path == "defaults.glow.feedTabs" and isinstance(x, str) and x in LEGACY_TABS)]
+        if len(ok) != len(d): unreadable(path)
+        return ok
+    if t in ("int", "enum", "version", "str") and check_value(BY_PATH[path], d): return unreadable(path)   # outside its limits or its list
     return d
+
+# A yes/no setting nobody can read: which answer protects people? Named one by one. Those that could shut out the very staff who repair the row
+# (or everybody: apps and senders that aren't there) keep their default, and it is logged. Everything else: off.
+PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
+              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival", "security.atoDetection"}
+KEEP_DEFAULT = {"security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
+def unreadable(path: str):
+    from .feature_registry import _tell
+    _tell("setting can't be read", path)
+    if path == "defaults.hush.callTypes": return []   # its default allows everything
+    if path == "security.adminIpAllow": return "unreadable"   # no network matches it; the owner is never held to the list (staff_security)
+    return safe_side(path) if BY_PATH[path]["type"] == "bool" else copy.deepcopy(BY_PATH[path]["default"])
+def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
 
 def setting(db, path: str, user=None):
     """Resolved value for this user (layers: base → country → zone → slab → lang)."""
@@ -146,3 +269,12 @@ def setting(db, path: str, user=None):
     return get(resolve(db, user), path)
 
 def deny(code: int, msg: str): raise HTTPException(code, msg)
+
+
+VIDEO_TYPES = ("shorts", "story", "vlog", "promotion", "job", "other")
+
+def video_limit(cfg: dict, video_type: str | None) -> int:
+    """The longest video allowed for this type (seconds). None: an ordinary video Drop (limits.postVideoMaxSec). A type that is off or unknown is refused."""
+    if video_type is None: return get(cfg, "limits.postVideoMaxSec")
+    if video_type not in VIDEO_TYPES or video_type not in (get(cfg, "defaults.glow.videoTypes") or []): deny(403, "This video type is turned off")
+    return get(cfg, f"limits.{video_type}VideoMaxSec")

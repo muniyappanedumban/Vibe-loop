@@ -1,0 +1,155 @@
+import { t as $t } from '../lib/config';
+import { FixedFooter, FooterHost } from '../components/UI';
+// Signature screens: Blink Chain player, Watch-party, Personas editor.
+import { lensOf } from '../lib/config';
+import React, { useEffect, useRef, useState } from 'react';
+import { withParams } from '../components/RouteGuard';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { C, S, T, R } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast } from '../components/UI';
+import { Icon } from '../components/Icon';
+import { Media } from '../components/Lens';
+import { VideoClip } from '../components/VideoClip';
+import { CanvasText } from '../components/CanvasText';
+import { VibeMoji } from '../components/VibeMoji';
+import { MoodAvatar } from '../components/Signature';
+import { isVideoUrl } from '../lib/uploads';
+import { mediaUri } from './Studio';
+import { call, online } from '../lib/api';
+import { useFeature } from '../lib/config';
+import { rtSend, onEvent } from '../lib/realtime';
+import { ago } from '../lib/util';
+
+// ---------- Blink Chain: frames from friends play back-to-back as one group story ----------
+export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Blink Chain');
+function BlinkChainScreen({ navigation, route }: any) {
+  const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
+  const [i, setI] = useState(0); const [prog, setProg] = useState(0); const [held, setHeld] = useState(false);
+  useEffect(() => { call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); }, [route?.params?.id]);
+  useEffect(() => { setProg(0); }, [i]);
+  useEffect(() => { if (!chain || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [chain, i, held]);
+  useEffect(() => { if (prog >= 1 && chain) (i < chain.frames.length - 1 ? setI(i + 1) : setProg(1)); }, [prog]);
+  if (err || !chain) return <Screen><Header title={$t("app.screens.Chains.blink_chain", "Blink Chain")} /><Text style={T.small}>{err || 'Loading…'}</Text></Screen>;
+  const f = chain.frames[i]; const last = i === chain.frames.length - 1 && prog >= 1;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={lensOf(f)} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={lensOf(f)} city={f.place} h={2000} />}<CanvasText stickers={f.layers} base={30} play={!held} /></View>
+      <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
+        onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < chain.frames.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
+      <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
+        <View style={{ flexDirection: 'row', gap: 3 }}>{chain.frames.map((_, j) => <View key={j} style={st.progBg}><View style={[st.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+          <MoodAvatar userId={f.user?.id} name={f.user?.name ?? 'You'} hue={f.user?.hue} size={36} uri={f.user?.avatar} />
+          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{f.by === 'me' ? 'You' : f.user?.name}</Text>
+            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Chains.blink_chain_frame", "Blink Chain · frame")} {i + 1} {$t("app.screens.Chains.of", "of")} {chain.frames.length} · {ago(f.at)}</Text></View>
+          <IconBtn dark name="close" label={$t("app.screens.Chains.close", "Close")} size={38} onPress={() => navigation.goBack()} />
+        </View>
+      </View>
+      <View style={st.center} pointerEvents="none"><Text style={st.text}>{f.text}</Text></View>
+      {chain.open ? <View style={[st.bottom, { bottom: ins.bottom + 24 }]}>
+        <Btn title={last ? 'Add your frame to the chain' : 'Add your frame'} icon="plus" onPress={() => navigation.navigate('NewPost', { mode: 'story', chainOf: chain.rootId })} />
+      </View> : null}
+    </View>
+  );
+}
+
+// ---------- Watch-party: a Flick played in sync for everyone in a Hush chat ----------
+const PARTY_MOJI = [7, 42, 118, 203, 311];
+export const WatchParty = withParams(WatchPartyScreen, ['convId'], 'Watch party');
+function WatchPartyScreen({ navigation, route }: any) {
+  const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
+  const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
+  const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
+  useEffect(() => {
+    if (!on) return;
+    call<any>('GET', `/conv/${convId}/party`).then(s => { if (s) setState(s); else if (startPost) rtSend({ type: 'party.start', convId, postId: startPost }); }).catch(e => show(e.message, 'err'));
+    const offs = [
+      onEvent('party.state', e => e.convId === convId && setState(e.state)), onEvent('party.start', e => e.convId === convId && setState(e.state)),
+      onEvent('party.sync', e => { if (e.convId !== convId) return; setState(e.state); playerRef.current?.apply?.(e.state); }),
+      onEvent('party.react', e => e.convId === convId && burst(e.moji)), onEvent('party.end', e => { if (e.convId === convId) { show('The host ended the watch-party'); setTimeout(() => navigation.goBack(), 900); } }),
+      onEvent('error', e => String(e.ref ?? '').startsWith('party.') && show(e.message, 'err')),
+    ];
+    return () => offs.forEach(f => f());
+  }, [convId, on]);
+  const burst = (moji: number) => { const k = Date.now() + Math.random(); setBursts(b => [...b.slice(-6), { k, moji }]); setTimeout(() => setBursts(b => b.filter(x => x.k !== k)), 1600); };
+  const sync = (playing: boolean, pos: number) => rtSend({ type: 'party.sync', convId, playing, pos });
+  if (!on) return <Screen><Header title={$t("app.screens.Chains.watch_party", "Watch-party")} /><Text style={T.small}>{$t("app.screens.Chains.watch_party_is_switched_off", "Watch-party is switched off.")}</Text></Screen>;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <IconBtn dark name="back" label={$t("app.screens.Chains.back", "Back")} size={40} onPress={() => navigation.goBack()} />
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }}>{$t("app.screens.Chains.watch_party", "Watch-party")}</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
+        {state ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : null}
+      </View>
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        {state?.mediaUrl ? <SyncedVideo ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={state} onUser={sync} /> : <Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.screens.Chains.waiting_for_the_host_to_pick_a_flick", "Waiting for the host to pick a Flick…")}</Text>}
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 60 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View>
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingBottom: ins.bottom + 16, paddingTop: 12 }}>
+        {PARTY_MOJI.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); }} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
+      </View>
+      {toast}
+    </View>
+  );
+}
+
+/** Video whose play/pause/seek are mirrored to the party. Remote updates call ref.apply(state). */
+const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser }: { uri: string; initial: any; onUser: (playing: boolean, pos: number) => void }, ref) {
+  const { useVideoPlayer, VideoView } = require('expo-video');
+  const player = useVideoPlayer(uri, (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); });
+  const applying = useRef(false);
+  React.useImperativeHandle(ref, () => ({ apply: (s: any) => {
+    applying.current = true;
+    const drift = Math.abs((player.currentTime ?? 0) - s.pos);
+    if (drift > 1.2) player.currentTime = s.pos;  // only jump when we're noticeably out of sync
+    if (s.playing && !player.playing) player.play(); if (!s.playing && player.playing) player.pause();
+    setTimeout(() => { applying.current = false; }, 300);
+  } }), [player]);
+  const toggle = () => { const playing = !player.playing; playing ? player.play() : player.pause(); if (!applying.current) onUser(playing, player.currentTime ?? 0); };
+  const jump = (d: number) => { player.currentTime = Math.max(0, (player.currentTime ?? 0) + d); onUser(player.playing, player.currentTime); };
+  return (
+    <View>
+      <VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 520 }} contentFit="contain" nativeControls={false} />
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 }}>
+        <IconBtn dark name="undo" label={$t("app.screens.Chains.back_10_seconds", "Back 10 seconds")} onPress={() => jump(-10)} />
+        <IconBtn dark name="play" label={$t("app.screens.Chains.play_or_pause_for_everyone", "Play or pause for everyone")} size={56} onPress={toggle} />
+        <IconBtn dark name="redo" label={$t("app.screens.Chains.forward_10_seconds", "Forward 10 seconds")} onPress={() => jump(10)} />
+      </View>
+    </View>
+  );
+});
+
+// ---------- Personas: one account, three faces ----------
+export function Personas({ navigation }: any) {
+  const on = useFeature('personas'); const [d, setD] = useState<any>(null); const { toast, show } = useToast();
+  const [closeOn, setCloseOn] = useState(false); const [workOn, setWorkOn] = useState(false);
+  useEffect(() => { if (on && online()) call<any>('GET', '/me/personas').then(r => { setD(r); setCloseOn(!!r.close); setWorkOn(!!r.work); }).catch(e => show(e.message, 'err')); }, [on]);
+  if (!on) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{$t("app.screens.Chains.personas_are_switched_off", "Personas are switched off.")}</Text></Screen>;
+  if (!d) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{online() ? 'Loading…' : 'Go online to edit your Personas.'}</Text></Screen>;
+  const face = (k: 'close' | 'work') => d[k] ?? { name: '', bio: '' };
+  const set = (k: 'close' | 'work', patch: any) => setD({ ...d, [k]: { ...face(k), ...patch } });
+  const save = () => call<any>('PUT', '/me/personas', { close: closeOn && face('close').name.trim() ? face('close') : null, work: workOn && face('work').name.trim() ? face('work') : null, workIds: d.workIds })
+    .then(r => { setD(r); show('Personas saved'); }).catch(e => show(e.message, 'err'));
+  return (
+    <FooterHost><Screen>
+      <Header title={$t("app.screens.Chains.personas", "Personas")} sub={$t("app.screens.Chains.one_account_the_right_face_for_each_audi", "One account · the right face for each audience")} />
+      <Card style={{ marginBottom: S.md }}><Row icon="globe" title={$t("app.screens.Chains.public_face", "Public face")} sub={`${d.public.name} · everyone else sees this (edit it in Edit profile)`} /></Card>
+      {(['close', 'work'] as const).map(k => (
+        <Card key={k} style={{ marginBottom: S.md }}>
+          <Row icon={k === 'close' ? 'heart' : 'shop'} tint={k === 'close' ? C.pink : C.violet} title={k === 'close' ? 'Inner Circle face' : 'Work face'}
+            sub={k === 'close' ? 'Only your Inner Circle sees this name and bio' : `People on your work list (${d.workIds.length}) see this`}
+            right={<Toggle value={k === 'close' ? closeOn : workOn} onChange={v => (k === 'close' ? setCloseOn(v) : setWorkOn(v))} label={`${k} face`} />} />
+          {(k === 'close' ? closeOn : workOn) ? <><Field label={$t("app.screens.Chains.name", "Name")} value={face(k).name} onChangeText={v => set(k, { name: v })} maxLength={60} placeholder={k === 'close' ? 'e.g. Riyu' : 'e.g. Riya K. · Creator'} />
+            <Field label={$t("app.screens.Chains.bio", "Bio")} value={face(k).bio} onChangeText={v => set(k, { bio: v })} maxLength={300} multiline /></> : null}
+        </Card>))}
+      <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Chains.add_people_to_your_work_list_from_their_", "Add people to your work list from their profile (“Show my work face”).")}</Text>
+    </Screen><FixedFooter><Btn style={{ flex: 1 }} title={$t("app.screens.Chains.save_personas", "Save Personas")} icon="check" onPress={save} /></FixedFooter>{toast}</FooterHost>
+  );
+}
+
+const st = StyleSheet.create({
+  progBg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }, progFg: { height: 3, backgroundColor: '#fff' },
+  center: { position: 'absolute', top: '32%', left: 24, right: 24, alignItems: 'center' }, text: { color: '#fff', fontSize: 28, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
+  bottom: { position: 'absolute', left: 20, right: 20 },
+});

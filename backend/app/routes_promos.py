@@ -12,27 +12,45 @@ from .security import require, audit
 from . import config_resolver as R
 
 router = APIRouter()
+from . import brands as _BRANDS  # noqa: E402  Promotion Centre brand directory
+from . import brand_drops as _DROPS  # noqa: E402  SOC-122 Brand Drops — mounted first: /admin/brands/{bid}/{action} would swallow /drops
+router.include_router(_DROPS.router)
+router.include_router(_BRANDS.router)
+from . import promo_settings as _PS, announce_rules as _AR  # noqa: E402  Promotion Centre: kill switch + announcement rules
+router.include_router(_PS.router); router.include_router(_AR.router)
+from . import promotions as _PROMO  # noqa: E402  unified promotion (slot, in-app, events, review states)
+router.include_router(_PROMO.router)
 from .perms import perm
-STAFF = perm("finance")
-PLACEMENTS = ("home_banner", "feed", "chat_list", "splash", "explore")
+STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
+PLACEMENTS = ("home_banner", "feed", "splash", "explore")  # never in Hush (chat_list removed: no ads/promos in private chat)
 KINDS = ("banner", "card", "video", "image", "link", "post")
 LABEL = "From VibeLoop"
 
+from .india_states import hit
+
 def zones_for(db: Session, country: str, state: str) -> set[str]:
-    zs = R.zones(db); out = {R.zone_for(country, zs)} if country else set()
+    """Zones a viewer matches. With a known state, a zone limited to other states never matches: sharing the country is not
+    enough (it used to be, so a South promo reached every IN viewer). Without a state the config default zone still applies."""
+    zs = R.zones(db); out: set[str] = set()
+    if country and not state: out.add(R.zone_for(country, zs))
     for k, z in zs.items():
-        if (state and state in (z.get("states") or []) and (not z.get("countries") or country in z["countries"] or "*" in z["countries"])) or (country and country in (z.get("countries") or [])):
-            out.add(k)
+        cs = z.get("countries") or []
+        regional = bool(z.get("states") or z.get("districts") or z.get("pins"))
+        if hit(state, z.get("states")) and (not cs or country in cs or "*" in cs): out.add(k)
+        elif country and country in cs and not regional: out.add(k)
+    if country and not out:   # nothing more specific: the catch-all
+        out |= {k for k, z in zs.items() if "*" in (z.get("countries") or []) and not z.get("states")}
     return out
 
 def matches(p: M.Promo, country: str, state: str, zones: set[str], now: int, placement: str | None) -> bool:
     if not p.active or (p.start_at and p.start_at > now) or (p.end_at and p.end_at < now): return False
+    if not set(p.placement or []) & set(PLACEMENTS): return False  # e.g. legacy rows placed only in chat_list
     if placement and placement not in (p.placement or []): return False
     t = p.target or {}
     if t.get("global"): return True
     cs, zz, ss = t.get("countries") or [], t.get("zones") or [], t.get("states") or []
     if not (cs or zz or ss): return False
-    return (not cs or country in cs) and (not zz or bool(zones & set(zz))) and (not ss or state in ss)
+    return (not cs or country in cs) and (not zz or bool(zones & set(zz))) and (not ss or hit(state, ss))
 
 def promo_json(p: M.Promo, admin: bool = False) -> dict:
     d = {"id": p.id, "title": p.title, "body": p.body, "kind": p.kind, "mediaUrl": p.media_url, "url": p.url, "cta": p.cta, "placement": p.placement or [],
@@ -49,18 +67,21 @@ def select_promos(db: Session, country: str, state: str, placement: str | None) 
 @router.get("/promos")
 def promos(placement: str | None = None, country: str | None = None, state: str | None = None, authorization: str = Header(default=""),
            x_country: str | None = Header(default=None), db: Session = Depends(get_db)):
+    from .promo_settings import live
+    if not live(db): return []  # kill switch
     from .routes_config import optional_user
+    if placement == "chat_list": return []  # older app builds still ask; Hush never shows promos
     if placement and placement not in PLACEMENTS: raise HTTPException(400, f"placement must be one of {', '.join(PLACEMENTS)}")
     u = optional_user(db, authorization)
     c = ((u.profile or {}).get("country") if u else None) or country or x_country or ("IN" if u else "")
     s = (u.state if u else None) or (state if not u else "") or ""
-    if not R.resolve(db, u, country=c or None)["features"].get("promos", True): return []
+    if not R.resolve(db, u, country=c or None)["features"].get("promos") is True: return []
     return [promo_json(p) for p in select_promos(db, c, s, placement)]
 
 # ---------- admin ----------
 class Target(BaseModel):
     global_: bool = Field(default=False, alias="global"); countries: list[str] = Field(default_factory=list, max_length=250)
-    zones: list[str] = Field(default_factory=list, max_length=50); states: list[str] = Field(default_factory=list, max_length=100)
+    zones: list[str] = Field(default_factory=list, max_length=50); states: list[__import__('app.india_types', fromlist=['INState']).INState] = Field(default_factory=list, max_length=100)
     model_config = {"populate_by_name": True}
     def out(self) -> dict:
         return {"global": self.global_, "countries": sorted({c.strip().upper()[:2] for c in self.countries if c.strip()}),
@@ -95,6 +116,7 @@ def admin_create(b: PromoIn, a: M.User = Depends(STAFF), db: Session = Depends(g
     t = b.target.out(); check_target(t)
     p = M.Promo(title=b.title.strip(), body=b.body.strip(), kind=b.kind, media_url=b.mediaUrl, url=b.url, cta=b.cta, placement=list(dict.fromkeys(b.placement)),
                 target=t, start_at=b.startAt, end_at=b.endAt, active=b.active, priority=b.priority, by=a.handle)
+    if p.active: from .media_publish import goes_live; goes_live(db, p.media_url, a.id)
     db.add(p); db.flush(); audit(db, a.handle, "promo.create", f"{p.id} {p.title}"); db.commit(); return promo_json(p, True)
 
 @router.patch("/admin/promos/{pid}")
@@ -110,6 +132,7 @@ def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session
         elif k in ("kind", "active", "priority") and v is None: continue
         else: setattr(p, m.get(k, k), v)
     if p.start_at and p.end_at and p.end_at <= p.start_at: raise HTTPException(400, "endAt must be after startAt")
+    if p.active: from .media_publish import goes_live; goes_live(db, p.media_url, a.id)
     audit(db, a.handle, "promo.update", f"{p.id} {','.join(d)}"); db.commit(); return promo_json(p, True)
 
 @router.delete("/admin/promos/{pid}")
@@ -122,6 +145,6 @@ def admin_delete(pid: str, a: M.User = Depends(STAFF), db: Session = Depends(get
 def admin_preview(country: str = "IN", state: str = "", placement: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if placement and placement not in PLACEMENTS: raise HTTPException(400, "Unknown placement")
     c, s = country.upper()[:2], state.upper()[:3]
-    enabled = R.resolve(db, None, country=c or None)["features"].get("promos", True)
+    enabled = R.resolve(db, None, country=c or None)["features"].get("promos") is True
     return {"country": c, "state": s, "zones": sorted(zones_for(db, c, s)), "enabled": enabled, "placement": placement,
             "items": [promo_json(p, True) for p in select_promos(db, c, s, placement)]}

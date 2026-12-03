@@ -1,0 +1,98 @@
+id,requirement,screen,api,db,permission,admin_switch,test,evidence,pr,status,not_on_develop
+EM-03-032,Advertisement cards (SDUI),Glow + Hush (owner 28 Nov),,,,,,native advertisement cards hard-coded where feature exists,,PARTIAL,
+EM-11-010,Local advertisements (region),web zone selector (Glow),,targeting.zone,business owner (current_user + owned_campaign check),,,Boosts (Adworks ads),#309,IN PR,
+EM-11-011,Brand promotions by region,admin Promotion Centre zone,POST /admin/promotions,promotions.zone,marketing,,backend/tests/test_promotions.py,code: POST /admin/promotions,,VERIFIED,
+EM-13-112,Brand enquiry forms.,app creator profile enquiry,,,signed-in,,,in open PR #385; was MISSING (grep brand enquir — none (brands.py is admin brands)),#385 (vibeloop2),IN PR,
+EM-15-010,Lead generation forms.,web Lead forms,POST /lead-forms,lead_forms,verified adult,features.leadForms,,ad lead forms /ads/creatives/{crid}/lead,#269 #482,IN PR,POST /lead-forms
+EM-16-001,Create a dedicated multi-brand promotional management system.,admin Vibe Reach overview,GET /admin/reach/overview,"ad_campaigns, ad_events, promotion_events, campaigns",marketing.read,,backend/tests/test_reach_overview.py (in PR),"Three parallel systems: Adworks (routes_advertisers), Promos 'From VibeLoop' (routes_promos), notify campaigns (campaigns.py) + Brand directory",#420,IN PR,GET /admin/reach/overview
+EM-16-002,Admin must be able to promote VibeLoop-owned brands and approved third-party brands.,admin Promotion Centre / Brands,POST /admin/promotions ; GET /admin/brands,"promotions, brands",marketing,promotions/settings,backend/tests/test_promotions.py,"code: POST /admin/promotions, GET /admin/brands",,VERIFIED,
+EM-16-003,Text advertisements.,admin Promotion Centre (format text),POST /admin/promotions,promotions.format,marketing,promotions formats.text,backend/tests/test_promotions.py,code: POST /admin/promotions,,VERIFIED,
+EM-16-004,Image advertisements.,web creatives · app SponsoredCard,POST /business/campaigns/{cid}/creatives,ad_creatives,creatives.write: owner/admin/campaign_manager/creative_editor [#292],ads brand-safety,backend/tests/test_ad_creatives.py,code: POST /business/campaigns/{cid}/creatives,#409,VERIFIED,
+EM-16-005,Video advertisements.,web creatives,POST /business/campaigns/{cid}/creatives,ad_creatives,creatives.write: owner/admin/campaign_manager/creative_editor [#292],,backend/tests/test_ad_creatives.py,code: POST /business/campaigns/{cid}/creatives,,VERIFIED,
+EM-16-006,Reel advertisements.,app between Flicks,GET /ads/slot,ad_creatives,signed-in viewer,,backend/tests/test_ad_creatives.py,code: GET /ads/slot,,VERIFIED,
+EM-16-007,Story advertisements.,app between Blinks,GET /ads/slot,ad_creatives,signed-in viewer,,backend/tests/test_ad_creatives.py,code: GET /ads/slot,,VERIFIED,
+EM-16-008,Feed advertisements.,app feed,GET /ads/slot,ad_campaigns,signed-in viewer,,backend/tests/test_adworks.py,code: GET /ads/slot,,VERIFIED,
+EM-16-009,Banner advertisements.,app PromoSlot banner,GET /promos/slot ; POST /promos/events,"promotions, promotion_events",signed-in viewer,promotions formats,backend/tests/test_promotions.py,"code: GET /promos/slot, POST /promos/events",,VERIFIED,
+EM-16-010,Sponsored cards.,,,,,,,Boosts (sponsored cards) / SponsoredCard,,VERIFIED,
+EM-16-011,Promotional links.,admin Short links,GET /l/{code} ; POST /admin/promo-links,"promo_links, promo_link_clicks (migration 07525f6eaabd)",marketing,promo_links/settings (off),backend/tests/test_promo_links.py (in PR),Promo kind link + CTA url; Adworks landing url with vlclid,#424,IN PR,GET /l/{code} ; POST /admin/promo-links
+EM-16-012,App installation campaigns.,web App installs · app,GET /ads/campaigns/{cid}/store,app_install events,business owner (current_user + owned_campaign check),,,app_install conversion event,#311 (vibeloop3),IN PR,GET /ads/campaigns/{cid}/store
+EM-16-013,Lead generation campaigns.,web Leads · app BusinessLeads,GET /business/leads ; POST /ads/creatives/{crid}/lead,ad_leads (encrypted),leads.read: owner/admin/campaign_manager/lead_operator [#292],,backend/tests/test_ad_creatives.py,"code: GET /business/leads, POST /ads/creatives/{crid}/lead",#409,VERIFIED,
+EM-16-014,Skippable advertisements.,app full-screen ad swipe,POST /ads/campaigns/{cid}/event,ad_events.kind=skip,viewer + sealed token,,backend/tests/test_ad_skip_delete.py (in PR),code: POST /ads/campaigns/{cid}/event,#478,IN PR,
+EM-16-015,Non-skippable in-app placements within reasonable limits.,,,,,,,mobile/src/components/PromoInterstitial.tsx:31 — launch interstitial exists but /promos/slot not in backend,,BLOCKED,
+EM-16-016,Mandatory service announcements.,app AnnouncementHost,GET /announcements/pending ; POST /announcements/{aid}/ack,"announcements, acks",staff + signed-in,,backend/tests/test_promo_center.py,"code: GET /announcements/pending, POST /announcements/{aid}/ack",,VERIFIED,
+EM-16-017,Push notifications (campaigns),admin Campaigns push,POST /admin/campaigns,campaigns.push,marketing,campaign push + marketing consent,backend/tests/test_campaigns.py,code: POST /admin/campaigns,#306 (consent),VERIFIED,
+EM-16-018,In-app notifications.,,,,,,,Notice kind 'campaign' → Notifications screen,,VERIFIED,
+EM-16-019,Toast notifications.,app InAppHost toasts,GET /inapp/messages,promotions(channel inapp),viewer,promotions formats.toast,backend/tests/test_promo_center.py,code: GET /inapp/messages,,PARTIAL,
+EM-16-020,Announcement inbox.,app Notifications / announcements,GET /announcements/pending,"notices, announcements",signed-in,,backend/tests/test_promo_center.py,code: GET /announcements/pending,,VERIFIED,
+EM-16-021,Campaign creation.,web #/campaigns/new · app BusinessCampaignNew · admin Campaigns,POST /business/campaigns,ad_campaigns,campaigns.write: owner/admin/campaign_manager [#292],features.ads; ads/policy,backend/tests/test_adworks.py,code: POST /business/campaigns,#409,VERIFIED,
+EM-16-022,Brand selection.,admin Promotion Centre brand picker,POST /admin/promotions,promotions.brand_id,marketing,,backend/tests/test_promotions.py,code: POST /admin/promotions,,VERIFIED,
+EM-16-023,Module selection.,admin Promotion Centre modules (glow/hush),POST /admin/promotions,promotions.modules,marketing,,backend/tests/test_promotions.py,code: POST /admin/promotions,,VERIFIED,
+EM-16-024,Placement selection.,web wizard step 2,POST /business/campaigns,ad_campaigns.placements,campaigns.write: owner/admin/campaign_manager [#292],ads/policy.placements,backend/tests/test_adworks.py,code: POST /business/campaigns,#409,VERIFIED,
+EM-16-025,Start and end dates.,web wizard step 3 (IST),POST /business/campaigns,ad_campaigns.start_at/end_at,campaigns.write: owner/admin/campaign_manager [#292],,backend/tests/test_adworks.py,code: POST /business/campaigns,#409,VERIFIED,
+EM-16-026,Daily schedules.,web targeting hours,,ad_campaigns.targeting.hours,business owner (current_user + owned_campaign check),,,daily_cap (budget pacing),#384 (vibeloop3),IN PR,
+EM-16-027,Audience selection.,web Audiences,GET /business/audiences,kv adAudiences,campaigns.read: all roles [#292],,,"Segment all|creators, includeTeens; ad interests/adultsOnly",#313 (vibeloop3) #482,IN PR,GET /business/audiences
+EM-16-028,State targeting.,web zone selector,POST /business/campaigns/estimate,ad_campaigns.targeting.zone,reports.write: owner/admin [#292],,,states in promos and notify campaigns,#309 (vibeloop3) #481 #482,IN PR,POST /business/campaigns/estimate
+EM-16-029,City targeting.,web targeting cities,,targeting.cities,business owner (current_user + owned_campaign check),,,"searched city/town/district in backend/app/routes_promos.py, backend/app/campaigns.py, backend/app/models_ads.py — none (lead form collects city only)",#384,IN PR,
+EM-16-030,Zone targeting.,web zone selector,,targeting.zone,business owner (current_user + owned_campaign check),,,zones in promos,#309,IN PR,
+EM-16-031,Language targeting.,web targeting langs,,targeting.langs,business owner (current_user + owned_campaign check),,,"searched language/locale/lang in backend/app/routes_promos.py, backend/app/campaigns.py, backend/app/models_ads.py — none",#384,IN PR,
+EM-16-032,App-version targeting.,web targeting app version,,targeting.appVersion,business owner (current_user + owned_campaign check),,,"searched appVersion/app_version/build in backend/app/routes_promos.py, backend/app/campaigns.py, backend/app/models_ads.py — none",#384,IN PR,
+EM-16-033,Frequency caps.,admin Ads Desk policy + promotion per-user cap,POST /admin/promotions,kv ads/policy; promotions.per_user_daily,marketing,ads/policy.maxPerUserDay,backend/tests/test_promotions.py,code: POST /admin/promotions,,VERIFIED,
+EM-16-034,Campaign budget.,web wizard step 3,POST /business/campaigns,ad_campaigns.budget/daily_cap,campaigns.write: owner/admin/campaign_manager [#292],ads/policy.minBudget,backend/tests/test_adworks.py,code: POST /business/campaigns,#409,VERIFIED,
+EM-16-035,Campaign priority.,admin Promotion Centre,POST /admin/promotions,promotions.priority/klass,marketing,,backend/tests/test_promotions.py,code: POST /admin/promotions,,VERIFIED,
+EM-16-036,Preview.,web #/campaigns/{id}/preview,,,business owner (current_user + owned_campaign check),,,"/admin/promos/preview, /admin/campaigns/preview (audience count), admin phone preview",#481 (vibeloop1),IN PR,
+EM-16-037,Approval.,admin Ads Desk,POST /admin/campaigns/{cid}/review,ad_campaigns.status,moderation,,backend/tests/test_adworks.py,code: POST /admin/campaigns/{cid}/review,,VERIFIED,
+EM-16-038,Publish.,admin Promotion Centre publish,POST /admin/promotions/{pid}/{action},promotions.status,marketing,,backend/tests/test_promotions.py,code: POST /admin/promotions/{pid}/{action},,VERIFIED,
+EM-16-039,Pause.,web campaign detail Pause,POST /business/campaigns/{cid}/{action},ad_campaigns.status,campaigns.write: owner/admin/campaign_manager [#292],,backend/tests/test_adworks.py,code: POST /business/campaigns/{cid}/{action},#409,VERIFIED,
+EM-16-040,Edit.,web #/campaigns/{id}/edit,PUT /business/campaigns/{cid},ad_campaigns,campaigns.write: owner/admin/campaign_manager [#292],,backend/tests/test_adworks.py,code: PUT /business/campaigns/{cid},#409 #482,VERIFIED,
+EM-16-041,Resume.,web campaign detail Resume,POST /business/campaigns/{cid}/{action},ad_campaigns.status,campaigns.write: owner/admin/campaign_manager [#292],,backend/tests/test_adworks.py,code: POST /business/campaigns/{cid}/{action},#409,VERIFIED,
+EM-16-042,Archive.,admin Promotion Centre archive,POST /admin/promotions/{pid}/{action},promotions.status,marketing,,backend/tests/test_promo_center.py,code: POST /admin/promotions/{pid}/{action},#482 (Ads Manager archive via stop),IN PR,
+EM-16-043,Delete.,web campaign detail,DELETE /business/campaigns/{cid},ad_campaigns,campaigns.write: owner/admin/campaign_manager [#292],,backend/tests/test_ad_skip_delete.py (in PR),DELETE /admin/promos/{pid}; delete creatives; notify cancel,#478,IN PR,DELETE /business/campaigns/{cid}
+EM-16-044,Emergency stop.,admin Reach stop,POST /admin/reach/stop,kv,marketing.write,,,"Switchboard flags: ads money switch, promos feature off",#412 (vibeloop3),IN PR,POST /admin/reach/stop
+EM-16-045,Eligible devices.,admin campaign delivery report,,push_sends,marketing,,,"searched eligible/devices/push tokens count in backend/app/campaigns.py, backend/app/routes_advertisers.py — none",#382 (vibeloop3) + dendo-01 push outcomes,IN PR,
+EM-16-046,Targeted accounts.,admin Vibe Reach (targeted accounts per notify campaign),GET /admin/reach/overview,campaigns.targeted,marketing.read,,backend/tests/test_reach_overview.py (in PR),notify campaign targeted count,#420,IN PR,GET /admin/reach/overview
+EM-16-047,Delivery attempts.,admin campaign delivery report,,push_sends,marketing,,,"searched attempts/delivery in backend/app/campaigns.py, backend/app/push.py — push sent fire-and-forget",#382,IN PR,
+EM-16-048,Successful deliveries.,admin campaign delivery report,,push_sends,marketing,,,"backend/app/push.py:83 — quiet hours skip, no per-campaign success record",#382,IN PR,
+EM-16-049,Unique reach.,admin Vibe Reach overview,GET /admin/reach/overview,"ad_events, promotion_events",marketing.read,,backend/tests/test_reach_overview.py (in PR),reach & frequency in ad measurement,#420,IN PR,GET /admin/reach/overview
+EM-16-050,Impressions.,admin reach,POST /promos/events ; GET /admin/promotions/{pid}/reach,promotion_events,marketing,,backend/tests/test_promotions.py,"code: POST /promos/events, GET /admin/promotions/{pid}/reach",,VERIFIED,
+EM-16-051,Video views.,web campaign detail,POST /ads/campaigns/{cid}/event,ad_events,viewer + sealed token,,backend/tests/test_adworks.py,code: POST /ads/campaigns/{cid}/event,,VERIFIED,
+EM-16-052,Watch time.,admin Vibe Reach watch time,POST /promos/events,promotion_events.type=w5,viewer,,backend/tests/test_reach_overview.py (in PR),code: POST /promos/events,#421,IN PR,
+EM-16-053,Clicks.,admin reach,POST /promos/events ; POST /ads/campaigns/{cid}/event,"promotion_events, ad_events",viewer,,backend/tests/test_promotions.py,"code: POST /promos/events, POST /ads/campaigns/{cid}/event",,VERIFIED,
+EM-16-054,Click-through rate.,admin Vibe Reach overview,GET /admin/reach/overview,ad_events,marketing.read,,backend/tests/test_reach_overview.py (in PR),CTR in AdsDesk,#420,IN PR,GET /admin/reach/overview
+EM-16-055,Leads.,web Leads + CSV,GET /business/leads,ad_leads,leads.read: owner/admin/campaign_manager/lead_operator [#292],,backend/tests/test_ad_creatives.py,code: GET /business/leads,#409,VERIFIED,
+EM-16-056,Attributed installations.,web App installs,,install events,business owner (current_user + owned_campaign check),,,app_install conversions attributed,#311,IN PR,
+EM-16-057,Conversions.,,,,,,,conversions api/pixel/app,,VERIFIED,
+EM-16-058,Dismissals.,admin reach (dismiss),POST /promos/events,promotion_events.type=dismiss,viewer,,backend/tests/test_promotions.py,code: POST /promos/events,,VERIFIED,
+EM-16-059,Skips.,app full-screen promo,POST /promos/events,promotion_events.type=skip,viewer,promotions nonSkippable caps,backend/tests/test_promotions.py,code: POST /promos/events,#478 (paid ads skip),IN PR,
+EM-16-060,Delivery failures.,admin campaign delivery report,,push_sends.error,marketing,,,searched failure/failed in backend/app/campaigns.py — none,#382,IN PR,
+EM-16-061,Campaign revenue.,admin Vibe Reach overview,GET /admin/reach/overview,ad_events.cost,marketing.read,,backend/tests/test_reach_overview.py (in PR),"Ad spend/revenue, invoices",#420,IN PR,GET /admin/reach/overview
+EM-16-062,Mandatory announcements must support acknowledgement tracking.,app AnnouncementHost,POST /announcements/{aid}/ack ; GET /admin/announcements/{aid}/acks,announcement acks,staff,,backend/tests/test_promo_center.py,"code: POST /announcements/{aid}/ack, GET /admin/announcements/{aid}/acks",,PARTIAL,
+EM-16-063,"Do not falsely report guaranteed delivery to every installed device. Offline devices, disabled permissions, uninstalled applications and ope",admin delivery report (offline / permission-off / uninstalled / OS-blocked counted separately),,push_sends,marketing,,,backend/app/campaigns.py:71 — 'targeted' only; push.py:83 quiet-hour skips not recorded,#382,IN PR,
+EM-16-064,"Promotional messages must respect consent, notification preferences and platform policies.",server consent gate,,consents,,marketing consent per channel,,push prefs + quiet hours; ad preferences; teens excluded; no Hush,#306,IN PR,
+EM-17-107,Lead enquiry.,app lead enquiry / web OneForm /f/{code},POST /f/{code},"lead_forms, lead_responses",anyone (consent),features.leadForms (off),,BusinessLeads,#269 (vibeloop1) #482,IN PR,POST /f/{code}
+EM-17-110,Payment confirmation.,app PaymentResult · web #/billing/result,GET /me/orders/{oid},orders,payer,,backend/tests/test_my_orders.py (in PR),toast after checkout,#414 #409,IN PR,GET /me/orders/{oid}
+EM-17-111,Payment failure.,app PaymentResult retry,POST /me/orders/{oid}/retry,orders,payer,,backend/tests/test_my_orders.py (in PR),error toast,#414,IN PR,POST /me/orders/{oid}/retry
+EM-17-113,Invoice details.,app receipt · web invoices,GET /me/orders/{oid} ; GET /business/invoices/{iid},"orders, ad_invoices",payer / business owner,,backend/tests/test_my_orders.py (in PR),receipts.py / admin AdsDesk invoices,#414 #409,IN PR,GET /me/orders/{oid}
+EM-17-114,Refund request.,app RefundRequest · web Billing refunds,POST /me/refund-requests,"tickets, refunds",payer,money/refundRequests,,in open PR #341; was MISSING (grep refund mobile/src — only Earn.tsx hold text; admin Refund Desk exists),#340 #341 #409,IN PR,POST /me/refund-requests
+EM-17-115,Refund status.,app refund status · web Billing,GET /me/refund-requests,"tickets, refunds",payer,,,see EM-17-114,#340 #341 #409,IN PR,GET /me/refund-requests
+EM-19-012,Advertisement Manager.,admin Role Matrix,,staff_roles,ads_manager role,,,marketing_admin,#335,IN PR,
+EM-19-013,Brand Manager.,admin Role Matrix,,staff_roles,brand_manager role,,,marketing_admin,#335,IN PR,
+EM-24-027,Web compatibility testing.,CI e2e Chrome/Firefox/WebKit,,,,,,Hosted web smoke,#350 (vibeloop1),IN PR,
+EM-26-017,ADVERTISEMENT-CONTROL-MATRIX.txt,docs/ADVERTISEMENT-CONTROL-MATRIX.txt,,,,,scripts/gen_ad_control_matrix.py (in PR),docs/15_ADS_AND_SPARK_BOOST_INTERACTION.md,#419,IN PR,
+VR-§04,Mobile Promote/Create Ad/Business Suite,app (vibeloop2),,,,,,,LINK: vibeloop2 mobile inventory,IN PR,
+VR-§05,Web portal nav + screens,web/,,,,,,,#409 #481 #482,IN PR,
+VR-§06,"Quick/Advanced wizard, duplicate, price-difference confirm",web wizard,,,,,,,#482,IN PR,
+VR-§10,India hierarchy + strict ZoneLock (text selector),web TargetingExtra/PlaceFinder,GET /geo/states,,,,,,#309 #481 #482,IN PR,
+VR-§10-map,Radius / polygon map,—,,,,,,,no licence-free tile source approved,BLOCKED,
+VR-§12,OneForm lead forms + inbox,web Lead forms,POST /lead-forms,,,,,,#269 #482,IN PR,POST /lead-forms
+VR-§13,Quote / pay / ledger,web Billing,POST /business/wallet/topup,,,,,,#278 #287 #409,IN PR,
+VR-§16,Metric dictionary + dashboards,docs/24 §7,,,,,,,LINK: vibeloop3,IN PR,
+VR-§17,Admin control matrix,docs/ADVERTISEMENT-CONTROL-MATRIX.txt,,,,,,,#419,IN PR,
+VR-§18,Owned brands + service notices (not ads),admin Promotion Centre,GET /promos/slot,,,,,,,VERIFIED,
+VR-§24,Acceptance tests A01–A20,—,,,,,,,LINK: vibeloop6 evidence,IN PR,
+VR-HUSH-OLD,Hush commercially ad-free everywhere (original spec §02),—,,,,,,,owner decision 28 Nov lifted it,SUPERSEDED,
+VR-HUSH-1,"Hush ad placements: inbox row, Moods/status, Channels discovery, business directory — separate master + per-placement admin switches, default OFF",app Hush · admin Ads Desk,,,,,,,#485 (app) #487 (server) #488 (admin switches),IN PR,
+VR-HUSH-2,"Never in threads, calls, Vault/locked chats, payments, security, support, sign-in",server placement allow-list,,,,,,,#487 #485,IN PR,
+VR-HUSH-3,"Hush targeting only broad consented signals (18+, language, coarse region, chosen interests); never messages/contacts/E2EE/calls",server eligible(),,,,,,,#487,IN PR,
+VR-HUSH-4,"Every Hush ad: Sponsored + advertiser, Why this ad, Hide, Report, frequency cap; no push/toast ads",app Hush,,,,,,,#485,IN PR,
+VR-HUSH-5,Wizard lets advertisers choose Hush and/or Glow placements; billed + reported separately,web wizard placement groups,,,,,,,#482 (dendo-80),IN PR,
+VR-HUSH-6,Safety review sign-off before any Hush placement is switched on in production,—,,,,,,,vibeloop6,BLOCKED,

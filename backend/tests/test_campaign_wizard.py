@@ -1,0 +1,47 @@
+"""HGV2-25: templates, audience presets, creative library + copy, campaign versions, appeals for rejected ads."""
+from tests.conftest import login
+from tests.test_adworks import on, business, fund, post, campaign, fake_provider  # noqa: F401
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
+
+
+def test_templates_and_admin_edit(client, admin, riya):
+    on(client, admin); business(client, admin, riya)
+    t = client.get("/business/campaigns/templates", headers=riya).json()
+    assert {x["objective"] for x in t["templates"]} >= {"reach", "clicks"} and "Hush" in t["note"]
+    assert client.put("/admin/ads/templates", headers=admin, json={"reach": {"placements": ["chat_list"]}}).status_code == 400
+    assert client.put("/admin/ads/templates", headers=riya, json={"reach": {"name": "x"}}).status_code == 403
+    reach = {k: v for k, v in next(x for x in t["templates"] if x["objective"] == "reach").items() if k != "objective"}
+    r = client.put("/admin/ads/templates", headers=admin, json={"reach": {**reach, "name": "Be seen in your city"}}).json()
+    assert r["reach"]["name"] == "Be seen in your city"
+
+
+def test_audience_presets(client, admin, riya):
+    on(client, admin); business(client, admin, riya)
+    assert client.post("/business/audiences", headers=riya, json={"name": "Bad", "targeting": {"gps": 1}}).status_code == 400
+    p = client.post("/business/audiences", headers=riya, json={"name": "Foodies IN", "targeting": {"countries": ["IN"], "interests": ["Food"]}}).json()
+    assert client.get("/business/audiences", headers=riya).json()[0]["id"] == p["id"]
+    assert client.get("/business/audiences", headers=login(client, "u4@demo.vibeloop.app")).status_code in (403, 404)
+    assert client.delete(f"/business/audiences/{p['id']}", headers=riya).json()["ok"] and client.get("/business/audiences", headers=riya).json() == []
+
+
+def test_versions_library_copy_and_appeal(client, admin, riya):
+    on(client, admin, cpmRate=20000); business(client, admin, riya); fund(client, riya, 200000)
+    pid = post(client, riya); c1 = campaign(client, riya, pid); c2 = campaign(client, riya, pid, name="Second")
+    from tests.test_ad_creatives import upload
+    img = upload(client, riya)
+    cr = client.post(f"/business/campaigns/{c1['id']}/creatives", headers=riya, json={"format": "image", "title": "Masala chai", "media": [{"mediaId": img}], "url": "https://chai.example"})
+    assert cr.status_code == 200, cr.text
+    assert client.get("/business/creatives", headers=riya).json()[0]["id"] == cr.json()["id"]
+    cp = client.post(f"/business/creatives/{cr.json()['id']}/copy", headers=riya, json={"campaignId": c2["id"]}).json()
+    assert cp["id"] != cr.json()["id"] and cp["status"] == "draft" and len(client.get("/business/creatives", headers=riya).json()) == 2
+    client.post(f"/business/campaigns/{c1['id']}/submit", headers=riya)
+    client.post(f"/admin/campaigns/{c1['id']}/review", headers=admin, json={"action": "reject", "note": "Misleading claim"})
+    v = client.get(f"/business/campaigns/{c1['id']}/versions", headers=riya).json()
+    assert [x["action"] for x in v][:3] == ["reject", "submit", "create"] and v[0]["note"] == "Misleading claim" and v[0]["snapshot"]["status"] == "rejected"
+    assert client.post("/appeals", headers=riya, json={"kind": "campaign", "target": c2["id"], "reason": "This was never rejected at all"}).status_code == 404
+    ap = client.post("/appeals", headers=riya, json={"kind": "campaign", "target": c1["id"], "reason": "The claim is accurate, see our menu"})
+    assert ap.status_code == 200, ap.text
+    client.post(f"/admin/appeals/{ap.json()['id']}/decide", headers=admin, json={"decision": "reverse", "note": "ok"})
+    r = client.get("/business/campaigns", headers=riya).json()
+    assert next(x for x in r if x["id"] == c1["id"])["status"] == "pending"  # back to review, not approved

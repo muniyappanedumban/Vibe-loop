@@ -1,0 +1,336 @@
+"""VibeLoop Earn: creator monetization approval, gifts, creator memberships, tip/gift history.
+
+Money always moves through provider payment links (test mode on staging). Gifts and memberships are created only when
+the verified webhook marks the order paid (mark_paid → on_earn_paid); the ledger then books creator share and platform
+commission from the commission rules (defaults gifts 80/20, memberships 85/15). Admin switches: KV earn/settings."""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+from .leaving import gone_for
+from .db import get_db
+from . import models as M
+from . import models_earn as E
+from .security import current_user, audit
+from .perms import perm
+
+router = APIRouter()
+from . import creator_desk as _CD  # noqa: E402  EM-02-019 creator desk
+router.include_router(_CD.router)
+FIN = perm("finance")
+DAY = 86_400_000
+PERIOD = 30 * DAY
+EARN_DEFAULTS = {"gifts": True, "memberships": True, "requireApproval": True, "maxGiftSpendPerDay": 500000, "maxTiersPerCreator": 3}
+
+
+def earn_settings(db: Session) -> dict:
+    r = db.get(M.KV, ("earn", "settings")); return {**EARN_DEFAULTS, **((r.value if r else None) or {})}
+
+def money_on(db: Session, u: M.User):
+    from .routes_money import gate
+    gate(db, u, "money")
+
+def can_earn(db: Session, creator: M.User, feature: str) -> bool:
+    if not earn_settings(db)["requireApproval"]: return True
+    m = db.get(E.CreatorMonetization, creator.id)
+    return bool(m and m.status == "approved" and (m.features or {}).get(feature))
+
+def _earn_on(db: Session, u: M.User):
+    # Resolved for the person acting (the fan for a gift or a join): right for the global switch. If earn is ever set per
+    # region or slab, a fan's layers decide, not the creator's (vibeloop5's note).
+    from .realtime import section_on
+    section_on(db, u, "earn")
+
+def not_blocked(db: Session, a: str, b: str):
+    from .v2common import blocked_between
+    if blocked_between(db, a, b): raise HTTPException(404, "User not found")
+
+
+# ---------- creator monetization ----------
+class ApplyIn(BaseModel):
+    features: list[Literal["tips", "gifts", "memberships"]] = Field(min_length=1)
+    note: str = Field(default="", max_length=300)
+
+@router.post("/me/earn/apply")
+def apply(b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
+    from .adult import need_adult; need_adult(u, "Monetization is for adults")
+    from .monetize_eligibility import check as eligibility  # EM-13-115: admin-set criteria, each failing rule named
+    el = eligibility(db, u)
+    if not el["eligible"]: raise HTTPException(403, {"code": "not_eligible", "message": "You don't meet the earning criteria yet", "rules": [r for r in el["rules"] if not r["ok"]]})
+    m = db.get(E.CreatorMonetization, u.id)
+    if m and m.status == "suspended": raise HTTPException(403, "Monetization is suspended for your account")
+    if not m: m = E.CreatorMonetization(creator_id=u.id); db.add(m)
+    m.status, m.features, m.note, m.at = "pending", {f: True for f in b.features}, b.note.strip(), M.now_ms()
+    audit(db, u.handle, "earn.apply", ",".join(b.features)); db.commit()
+    return {"status": m.status, "features": m.features}
+
+@router.get("/me/earn/status")
+def earn_status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m = db.get(E.CreatorMonetization, u.id); s = earn_settings(db)
+    from .adult import is_known_adult
+    checks = {"adult": is_known_adult(u), "notSuspended": not u.suspended,
+              "twoFactor": bool(u.totp_secret)}
+    return {"status": m.status if m else "none", "features": (m.features if m else {}), "note": m.note if m else "", "requireApproval": s["requireApproval"],
+            "checks": checks, "explain": "Monetization needs staff approval — it is never switched on automatically from follower counts."}
+
+@router.get("/admin/earn/creators")
+def admin_creators(status: str | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    q = select(E.CreatorMonetization).order_by(E.CreatorMonetization.at.desc()).limit(500)
+    if status: q = q.where(E.CreatorMonetization.status == status)
+    rows = db.scalars(q).all(); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([r.creator_id for r in rows] or [""])))}
+    out = []
+    for r in rows:
+        u = users.get(r.creator_id)
+        followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == r.creator_id)) or 0
+        out.append({"creatorId": r.creator_id, "handle": u.handle if u else "", "status": r.status, "features": r.features, "note": r.note,
+                    "reviewedBy": r.reviewed_by, "at": r.at, "followers": followers, "adult": bool(u and not (u.profile or {}).get("teen") and (u.profile or {}).get("birthDate")),
+                    "twoFactor": bool(u and u.totp_secret), "accountAgeDays": int((M.now_ms() - (u.created_at or M.now_ms())) / DAY) if u and getattr(u, "created_at", None) else None})
+    return out
+
+class DecideIn(BaseModel):
+    status: Literal["approved", "rejected", "suspended"]
+    features: dict | None = None
+    note: str = Field(default="", max_length=300)
+
+@router.post("/admin/earn/creators/{cid}")
+def decide(cid: str, b: DecideIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    m = db.get(E.CreatorMonetization, cid)
+    if not m: raise HTTPException(404, "No application")
+    if b.status == "approved" and (u := db.get(M.User, cid)) and (u.profile or {}).get("teen"): raise HTTPException(400, "Teens can't be monetized")
+    m.status, m.note, m.reviewed_by = b.status, b.note, a.handle
+    if b.features is not None: m.features = {k: bool(v) for k, v in b.features.items() if k in ("tips", "gifts", "memberships")}
+    db.add(M.Notice(user_id=cid, kind="earning", title=f"Monetization {b.status}", body=b.note, route="Earnings"))
+    audit(db, a.handle, f"earn.{b.status}", f"{cid} {m.features} {b.note}"); db.commit()
+    return {"creatorId": cid, "status": m.status, "features": m.features}
+
+
+# ---------- gifts ----------
+def gift_json(g: E.GiftItem) -> dict: return {"id": g.id, "name": g.name, "icon": g.icon, "price": g.price, "animation": g.animation, "active": g.active, "sort": g.sort}
+
+@router.get("/earn/gifts")
+def catalog(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not earn_settings(db)["gifts"]: return []
+    return [gift_json(g) for g in db.scalars(select(E.GiftItem).where(E.GiftItem.active == True).order_by(E.GiftItem.sort, E.GiftItem.price))]  # noqa: E712
+
+class SendGiftIn(BaseModel):
+    to: str = Field(max_length=40); giftId: str = Field(max_length=40); postId: str | None = Field(default=None, max_length=40)
+    message: str = Field(default="", max_length=140); provider: Literal["razorpay", "cashfree"] | None = None
+
+@router.post("/earn/gifts/send")
+def send_gift(b: SendGiftIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
+    from .routes_money import create_order
+    money_on(db, u); s = earn_settings(db)
+    if not s["gifts"]: raise HTTPException(403, "Gifts are turned off")
+    from .adult import need_adult; need_adult(u, "Gifts are for adults")
+    to = db.get(M.User, b.to)
+    if gone_for(u, to): raise HTTPException(404, "User not found")
+    if to.id == u.id: raise HTTPException(400, "You can't gift yourself")
+    not_blocked(db, u.id, to.id)
+    if not can_earn(db, to, "gifts"): raise HTTPException(403, "This creator can't receive gifts yet")
+    g = db.get(E.GiftItem, b.giftId)
+    if not g or not g.active: raise HTTPException(404, "Gift not found")
+    if b.postId:   # ONE LIST 1654, a gift on one post: only a post by the person gifted, that the sender can see (not someone else's, not hidden)
+        from .routes_feed import can_see
+        p = db.get(M.Post, b.postId)
+        if not p or p.author_id != to.id or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
+    import json
+    note = json.dumps({"gift": g.id, "post": b.postId, "msg": b.message.strip()[:140]}, separators=(",", ":"))[:200]
+    from .pay_orders import replay
+    if (same := replay(db, u, "gift", g.id, to.id, g.price, "INR", note)): return same  # before the daily limit, which already counts it
+    since = M.now_ms() - DAY
+    spent = db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.user_id == u.id, M.Order.kind == "gift", M.Order.at >= since, M.Order.status.in_(("created", "creating", "unknown", "paid")))) or 0
+    if spent + g.price > s["maxGiftSpendPerDay"]: raise HTTPException(429, f"Daily gift limit is ₹{s['maxGiftSpendPerDay'] / 100:g}")
+    return create_order(db, u, kind="gift", ref_id=g.id, creator_id=to.id, amount=g.price, currency="INR", provider=b.provider, description=f"{g.name} for {to.handle}", note=note)
+
+
+# ---------- memberships ----------
+def tier_json(t: E.MembershipTier, members: int | None = None) -> dict:
+    d = {"id": t.id, "creatorId": t.creator_id, "name": t.name, "price": t.price, "perks": t.perks, "active": t.active}
+    if members is not None: d["members"] = members
+    return d
+
+class TierIn(BaseModel):
+    name: str = Field(min_length=2, max_length=40); price: int = Field(ge=1000, le=10_000_000); perks: list[str] = Field(default_factory=list, max_length=8)
+    active: bool = True
+
+@router.get("/me/earn/tiers")
+def my_tiers(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    cnt = dict(db.execute(select(E.Membership.tier_id, func.count()).where(E.Membership.creator_id == u.id, E.Membership.status == "active").group_by(E.Membership.tier_id)).all())
+    return [tier_json(t, cnt.get(t.id, 0)) for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == u.id).order_by(E.MembershipTier.price))]
+
+@router.post("/me/earn/tiers")
+def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
+    s = earn_settings(db)
+    if not s["memberships"]: raise HTTPException(403, "Memberships are turned off")
+    if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
+    if (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
+        raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")
+    t = E.MembershipTier(creator_id=u.id, name=b.name.strip(), price=b.price, perks=[p.strip()[:80] for p in b.perks if p.strip()], active=b.active)
+    db.add(t); audit(db, u.handle, "tier.create", f"{t.name} {t.price}"); db.commit(); return tier_json(t)
+
+@router.put("/me/earn/tiers/{tid}")
+def edit_tier(tid: str, b: TierIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t = db.get(E.MembershipTier, tid)
+    if not t or t.creator_id != u.id: raise HTTPException(404, "Tier not found")
+    s = earn_settings(db)
+    if not s["memberships"]: raise HTTPException(403, "Memberships are turned off")
+    if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
+    if b.active and not t.active and (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
+        raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")   # re-activating can't get round the cap
+    before = f"{t.name} {t.price} {'on' if t.active else 'off'}"
+    t.name, t.perks, t.active = b.name.strip(), [p.strip()[:80] for p in b.perks if p.strip()], b.active
+    t.price = b.price  # existing members keep paying what they joined at until they renew
+    audit(db, u.handle, "tier.edit", f"{t.id}: {before} -> {t.name} {t.price} {'on' if t.active else 'off'}"); db.commit(); return tier_json(t)
+
+@router.get("/creators/{cid}/tiers")
+def creator_tiers(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(M.User, cid)
+    if gone_for(u, c) or not earn_settings(db)["memberships"] or not can_earn(db, c, "memberships"): return []
+    mine = {m.tier_id for m in db.scalars(select(E.Membership).where(E.Membership.member_id == u.id, E.Membership.creator_id == cid, E.Membership.status.in_(("active", "cancelled")),
+                                                                     E.Membership.renews_at > M.now_ms()))}
+    member_posts = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == cid, M.Post.audience == "members", M.Post.hidden == False, M.Post.publish_at.is_(None))) or 0  # noqa: E712
+    return [{**tier_json(t), "joined": t.id in mine, "memberPosts": member_posts} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
+
+class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
+
+@router.post("/earn/memberships/join")
+def join(b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Join, or renew an existing membership of the same tier (pay again for the next 30 days)."""
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
+    from .routes_money import create_order
+    money_on(db, u)
+    if not earn_settings(db)["memberships"]: raise HTTPException(403, "Memberships are turned off")
+    t = db.get(E.MembershipTier, b.tierId)
+    if not t or not t.active: raise HTTPException(404, "Tier not found")
+    if t.creator_id == u.id: raise HTTPException(400, "You can't join your own membership")
+    c = db.get(M.User, t.creator_id)
+    if gone_for(u, c) or not can_earn(db, c, "memberships"): raise HTTPException(403, "This creator isn't taking members right now")
+    not_blocked(db, u.id, c.id)
+    return create_order(db, u, kind="membership", ref_id=t.id, creator_id=t.creator_id, amount=t.price, currency="INR", provider=b.provider, description=f"{t.name} membership · {c.handle}")
+
+def advance_memberships(db: Session, where):
+    now = M.now_ms()
+    for m in db.scalars(select(E.Membership).where(where, E.Membership.status.in_(("active", "cancelled")), E.Membership.renews_at <= now)): m.status = "expired"
+    db.flush()
+
+@router.get("/me/memberships")
+def my_memberships(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    advance_memberships(db, E.Membership.member_id == u.id); db.commit()
+    rows = db.scalars(select(E.Membership).where(E.Membership.member_id == u.id).order_by(E.Membership.at.desc()).limit(100)).all()
+    tiers = {t.id: t for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.id.in_([m.tier_id for m in rows] or [""])))}
+    return [{"id": m.id, "creatorId": m.creator_id, "tier": tier_json(tiers[m.tier_id]) if m.tier_id in tiers else None, "status": m.status, "renewsAt": m.renews_at} for m in rows]
+
+@router.post("/me/memberships/{mid}/cancel")
+def cancel_membership(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    m = db.get(E.Membership, mid)
+    if not m or m.member_id != u.id: raise HTTPException(404, "Membership not found")
+    if m.status != "active": raise HTTPException(409, f"Membership is {m.status}")
+    m.status = "cancelled"; db.commit()  # access continues until renewsAt; no auto-renewal exists anyway
+    return {"id": m.id, "status": m.status, "renewsAt": m.renews_at}
+
+@router.get("/me/earn/members")
+def my_members(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    advance_memberships(db, E.Membership.creator_id == u.id); db.commit()
+    rows = db.execute(select(E.Membership, M.User.handle).join(M.User, M.User.id == E.Membership.member_id).where(E.Membership.creator_id == u.id, E.Membership.status.in_(("active", "cancelled")))
+                      .order_by(E.Membership.at.desc()).limit(500)).all()
+    return [{"memberId": m.member_id, "handle": h, "tierId": m.tier_id, "status": m.status, "renewsAt": m.renews_at, "since": m.at} for m, h in rows]
+
+def can_post_for_members(db: Session, u: M.User) -> bool:
+    """#175 subscriber-only posts: only a creator approved for memberships, with at least one active tier, may post them."""
+    return bool(earn_settings(db)["memberships"] and can_earn(db, u, "memberships") and db.scalar(
+        select(E.MembershipTier.id).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True).limit(1)))  # noqa: E712
+
+def is_member(db: Session, member_id: str, creator_id: str) -> bool:
+    return db.scalar(select(E.Membership.id).where(E.Membership.member_id == member_id, E.Membership.creator_id == creator_id,
+                                                   E.Membership.status.in_(("active", "cancelled")), E.Membership.renews_at > M.now_ms())) is not None
+
+
+# ---------- webhook hook ----------
+def on_earn_paid(db: Session, o: M.Order):
+    """Called from mark_paid after the ledger booking. Idempotent per order."""
+    import json
+    if o.kind == "gift":
+        if db.scalar(select(E.Gift.id).where(E.Gift.order_id == o.id)): return
+        try: meta = json.loads(o.note or "{}")
+        except ValueError: meta = {}
+        g = E.Gift(order_id=o.id, gift_id=o.ref_id, from_id=o.user_id, to_id=o.creator_id, post_id=meta.get("post"), message=meta.get("msg", ""), amount=o.amount)
+        db.add(g); item = db.get(E.GiftItem, o.ref_id); sender = db.get(M.User, o.user_id)
+        db.add(M.Notice(user_id=o.creator_id, kind="gift", title=f"{sender.handle if sender else 'Someone'} sent you {item.name if item else 'a gift'}",
+                        body=g.message, route="Earnings", params={"giftId": o.ref_id, "animation": item.animation if item else "pop"}))
+    elif o.kind == "membership":
+        if db.scalar(select(E.Membership.id).where(E.Membership.order_id == o.id)): return
+        cur = db.scalar(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id).order_by(E.Membership.at.desc()))
+        now = o.paid_at or M.now_ms()
+        if cur and cur.status in ("active", "cancelled") and cur.renews_at > now:
+            cur.renews_at += PERIOD; cur.status = "active"; cur.order_id = o.id
+        else:
+            db.add(E.Membership(tier_id=o.ref_id, creator_id=o.creator_id, member_id=o.user_id, renews_at=now + PERIOD, order_id=o.id))
+        member = db.get(M.User, o.user_id)
+        db.add(M.Notice(user_id=o.creator_id, kind="earning", title=f"{member.handle if member else 'Someone'} joined your membership", route="Earnings"))
+
+
+# ---------- history ----------
+@router.get("/me/gifts")
+def my_gifts(direction: Literal["sent", "received"] = "received", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    col = E.Gift.from_id if direction == "sent" else E.Gift.to_id
+    rows = db.scalars(select(E.Gift).where(col == u.id).order_by(E.Gift.at.desc()).limit(200)).all()
+    items = {g.id: g for g in db.scalars(select(E.GiftItem).where(E.GiftItem.id.in_([r.gift_id for r in rows] or [""])))}
+    return [{"id": r.id, "gift": gift_json(items[r.gift_id]) if r.gift_id in items else None, "from": r.from_id, "to": r.to_id, "postId": r.post_id,
+             "message": r.message, "amount": r.amount, "at": r.at} for r in rows]
+
+@router.get("/me/tips")
+def my_tips(direction: Literal["sent", "received"] = "received", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    col = M.Order.user_id if direction == "sent" else M.Order.creator_id
+    rows = db.scalars(select(M.Order).where(col == u.id, M.Order.kind == "tip", M.Order.status.in_(("paid", "refunded"))).order_by(M.Order.paid_at.desc()).limit(200)).all()
+    return [{"orderId": o.id, "from": o.user_id, "to": o.creator_id, "amount": o.amount, "note": o.note, "status": o.status, "at": o.paid_at} for o in rows]
+
+
+# ---------- admin ----------
+@router.get("/admin/earn/settings")
+def get_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return earn_settings(db)
+
+@router.put("/admin/earn/settings")
+def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    s = earn_settings(db)
+    for k, v in b.items():
+        if k in ("gifts", "memberships", "requireApproval"):
+            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
+        elif k == "maxGiftSpendPerDay":
+            if not isinstance(v, int) or not 1000 <= v <= 100_000_000: raise HTTPException(400, "maxGiftSpendPerDay is in paise (₹10–₹10,00,000)")
+        elif k == "maxTiersPerCreator":
+            if not isinstance(v, int) or not 1 <= v <= 10: raise HTTPException(400, "maxTiersPerCreator must be 1–10")
+        else: raise HTTPException(400, f"Unknown setting: {k}")
+        s[k] = v
+    db.merge(M.KV(ns="earn", key="settings", value=s)); audit(db, a.handle, "earn.settings", str(s)); db.commit(); return s
+
+class GiftItemIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40); icon: str = Field(min_length=1, max_length=16); price: int = Field(ge=100, le=10_000_000)
+    animation: Literal["pop", "rain", "spin", "burst", "glow"] = "pop"; active: bool = True; sort: int = Field(default=0, ge=0, le=1000)
+
+@router.get("/admin/earn/gifts")
+def admin_gifts(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    return [gift_json(g) for g in db.scalars(select(E.GiftItem).order_by(E.GiftItem.sort, E.GiftItem.price))]
+
+@router.post("/admin/earn/gifts")
+def add_gift(b: GiftItemIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    g = E.GiftItem(name=b.name.strip(), icon=b.icon, price=b.price, animation=b.animation, active=b.active, sort=b.sort)
+    db.add(g); audit(db, a.handle, "gift.create", f"{g.name} {g.price}"); db.commit(); return gift_json(g)
+
+@router.put("/admin/earn/gifts/{gid}")
+def edit_gift(gid: str, b: GiftItemIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    g = db.get(E.GiftItem, gid)
+    if not g: raise HTTPException(404, "Gift not found")
+    g.name, g.icon, g.price, g.animation, g.active, g.sort = b.name.strip(), b.icon, b.price, b.animation, b.active, b.sort
+    audit(db, a.handle, "gift.edit", f"{gid} {b.price} active={b.active}"); db.commit(); return gift_json(g)
+
+@router.post("/admin/earn/gifts/defaults")
+def default_gifts(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Starter catalog (prices editable) — only when the catalog is empty."""
+    if db.scalar(select(func.count()).select_from(E.GiftItem)): raise HTTPException(409, "Catalog already has gifts")
+    rows = [("Chai", "7", 1000, "pop"), ("Spark", "42", 2500, "burst"), ("Glow Heart", "118", 5000, "glow"), ("Rocket", "203", 10000, "spin"), ("Star Shower", "311", 50000, "rain")]
+    for i, (n, ic, p, an) in enumerate(rows): db.add(E.GiftItem(name=n, icon=ic, price=p, animation=an, sort=i))
+    audit(db, a.handle, "gift.defaults", str(len(rows))); db.commit(); return admin_gifts(a, db)

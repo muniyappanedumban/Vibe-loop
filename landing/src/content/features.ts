@@ -1,0 +1,174 @@
+// Feature content. Only capabilities that exist in the VibeLoop app are described here
+// (checked against the vibeloop repo — see docs/CONTENT_SOURCES.md). Nothing here is sample data.
+import type { MockKind } from '../components/Mock';
+
+export type Visual = { src: string; alt: string } | { mock: MockKind; alt: string };
+export type Feature = {
+  slug: string;
+  name: string;
+  icon: string;
+  tile: string;
+  tagline: string;
+  summary: string;
+  whoFor: string;
+  steps: string[];
+  controls: string[];
+  safety: string;
+  visuals: Visual[];
+  related: string[];
+  faq?: { q: string; a: string }[];
+};
+
+const S = (file: string, alt: string): Visual => ({ src: `/screens/${file}.jpg`, alt });
+const M = (mock: MockKind, alt: string): Visual => ({ mock, alt });
+
+export const FEATURES: Feature[] = [
+  {
+    slug: 'glow', name: 'Glow', icon: 'glow', tile: '#2bd9a8;--tile-ink:#0a0a0f',
+    tagline: 'Be seen — on your terms.',
+    summary: 'Glow is the public side of VibeLoop. Post Drops — photos, short videos, thoughts and polls — give Glows to what you love, become a Fan of the people you like, and browse Roam to discover new creators, #tags and Hoods.',
+    whoFor: 'Anyone who wants to share with friends, Fans or the wider community.',
+    steps: ['Make a Drop: a photo, short video, thought or poll.', 'Choose who can see it and who can comment.', 'Add #tags, @mentions or a place if you want to.', 'Explore Roam to find people, tags and Hoods.'],
+    controls: ['Private profile with Knocks (follow requests)', 'Choose who can comment on your Drops', 'Save Drops to your Stash', 'Give Glows and VibeMoji reactions', 'Pin Drops to your profile', 'Share a Drop into a Hush chat', 'Report or block from any Drop or profile'],
+    safety: 'Blocked accounts are filtered out of your Stream and search. Private profiles only show Drops to approved Fans, and reported Drops go to VibeLoop\'s moderation team.',
+    visuals: [S('drift', 'The Roam discovery grid in VibeLoop, with search and #tag filters'), S('onboarding', 'The Glow welcome screen in VibeLoop: Share your world. Let it glow.')],
+    related: ['blinks', 'loops', 'feed-dial', 'echo'],
+    faq: [{ q: 'Can I keep my Glow profile private?', a: 'Yes. With a private profile, only Fans you approve can see your Drops.' }],
+  },
+  {
+    slug: 'hush', name: 'Hush', icon: 'hush', tile: '#0f5f6e',
+    tagline: 'The quiet side, for the people who matter.',
+    summary: 'Hush is the private side of VibeLoop: one-to-one and group chats, message requests, voice notes, photos, videos, files and one-to-one voice and video calls. It has its own space and its own tab bar, so private conversations stay apart from Glow.',
+    whoFor: 'Friends, family and small groups who want to talk privately.',
+    steps: ['Find someone by their @ID.', 'If they don\'t know you yet, your message arrives as a request they can accept.', 'Chat with text, voice notes, photos, video, files and polls.', 'Start a voice or video call right from the chat.'],
+    controls: ['Who can slide into your Whispers: everyone, Squad only or nobody', 'Ghost hours: hide your online status and typing', 'Hidden identity: only friends with your exact @ID can find you', 'Read receipts and typing indicators — on or off', 'Edit or unsend within a time window', 'View-once media and disappearing chats', 'Lock a chat on your device', 'Folders, pins, mute and archive'],
+    safety: 'Message requests keep strangers out of your inbox until you accept. You can block or report from any chat.',
+    visuals: [S('hush-privacy', 'Hush privacy settings in VibeLoop: who can message you, last seen, ghost hours, read receipts and hidden identity'), M('hush', 'Illustration of the Hush chat list with folders, a conversation and a voice note')],
+    related: ['moods', 'vault', 'hoods'],
+    faq: [{ q: 'Can someone I don\'t know message me?', a: 'Their message arrives as a request. Nothing lands in your inbox until you accept, and you can limit who can message you in settings.' }],
+  },
+  {
+    slug: 'blinks', name: 'Blinks', icon: 'blinks', tile: '#a99bff;--tile-ink:#0a0a0f',
+    tagline: 'Moments that don\'t have to stay forever.',
+    summary: 'Blinks are photos, videos and text moments that disappear after a set time. Share them with everyone or only your close circle, see who viewed them, and keep your favourites as Glints.',
+    whoFor: 'People who want to share the everyday without it living on their profile.',
+    steps: ['Capture a Blink or pick one from your gallery.', 'Add a lens, a poll or a place.', 'Share it with everyone or your close circle.', 'See who viewed it and read the replies.'],
+    controls: ['Close-circle audience', 'Viewers list', 'Private replies', 'Archive and Glints'],
+    safety: 'Blinks expire automatically, replies reach only you, and blocked accounts can\'t see your Blinks.',
+    visuals: [M('blinks', 'Illustration of Blinks: a row of story rings above a full-screen moment')],
+    related: ['glow', 'moods', 'vibe-studio'],
+  },
+  {
+    slug: 'loops', name: 'Loops', icon: 'loops', tile: '#5b4cf5',
+    tagline: 'Try it small before you go big.',
+    summary: 'Loops has two sides. Flicks is a full-screen run of short videos. Looplab lets you share a draft with a small group you choose, read their reactions and a Loop Score, and then decide when to release it.',
+    whoFor: 'Creators who want honest feedback before they publish, and anyone who loves short video.',
+    steps: ['Start a Loop from a draft video or idea.', 'Invite a small group to react.', 'Read their reactions and your Loop Score.', 'Release it, rework it or archive it.'],
+    controls: ['Choose exactly who sees a test Loop', 'Withdraw or archive a Loop at any time', 'Reactions are private to you'],
+    safety: 'Test Loops are only visible to the people you invite.',
+    visuals: [S('new-loop', 'Starting a new Loop in VibeLoop: title, opening hook, template, loop size and minimum score'), M('loops', 'Illustration of Looplab with Testing, Released and Archived tabs and Loop Score rings')],
+    related: ['vibe-studio', 'glow', 'echo'],
+  },
+  {
+    slug: 'hoods', name: 'Hoods', icon: 'hoods', tile: '#ffc23d;--tile-ink:#0a0a0f',
+    tagline: 'Your crowd, with house rules.',
+    summary: 'Hoods are communities. Each one has topic rooms, a notice board, house rules and roles, so people who share an interest — or a town — have a place to gather.',
+    whoFor: 'Clubs, fan groups, neighbourhoods, classmates and interest groups.',
+    steps: ['Create an open or secret Hood, or join one with an invite code.', 'Talk in topic rooms.', 'Pin announcements to the notice board.', 'Owners and moderators set house rules and member approval.'],
+    controls: ['Open or secret Hoods', 'Invite codes you can revoke', 'Owner and moderator roles', 'House rules members accept before joining', 'Approve new members before they join'],
+    safety: 'Owners and moderators run their Hood, anyone can report content to VibeLoop\'s moderation team, and the team can act on a Hood that breaks the rules.',
+    visuals: [S('new-hood', 'Starting a Hood in VibeLoop: name, about and open or secret'), M('hoods', 'Illustration of a Hood with a notice board, topic rooms and member-approval setting')],
+    related: ['hush', 'glow', 'moods'],
+  },
+  {
+    slug: 'moods', name: 'Moods', icon: 'moods', tile: '#d4ff3f;--tile-ink:#0a0a0f',
+    tagline: 'Let your Squad know what you\'re up to.',
+    summary: 'Moods are quick status updates — a photo, a video, a line of text or just a feeling — for the people in your Squad. They disappear after 24 hours.',
+    whoFor: 'Close friends who want an easy way to stay in touch.',
+    steps: ['Open Moods in Hush.', 'Share a photo, video, text or mood.', 'Your Squad sees it for 24 hours.', 'Friends can reply straight into a chat.'],
+    controls: ['Shared with your Squad', 'Disappears after 24 hours', 'Delete a Mood at any time'],
+    safety: 'Moods are shown to your Squad, not the public.',
+    visuals: [S('new-mood', 'Creating a Mood in VibeLoop: text, emoji or photo and video, with who-can-see-it choices'), S('moods-home', 'The Moods screen in VibeLoop with the Share a Mood button')],
+    related: ['hush', 'blinks'],
+  },
+  {
+    slug: 'vibe-studio', name: 'Vibeworks', icon: 'studio', tile: '#17171f;--tile-ink:#d4ff3f',
+    tagline: 'Where Drops, Blinks and Flicks get made.',
+    summary: 'Vibeworks is VibeLoop\'s creation studio: shoot or pick media, add a Vibe Lens, give a video a one-tap Cinema Look, write a caption with #tags and @mentions, design festival posters in Festcraft, and save drafts to finish later.',
+    whoFor: 'Everyone who posts, from first-timers to full-time creators.',
+    steps: ['Choose Drop, Thought or Blink.', 'Shoot with the camera or pick from your gallery.', 'Add a Vibe Lens and a caption.', 'Post now or save it as a draft.'],
+    controls: ['Vibe Lenses with original colour grades', 'Cinema Looks: Slow reveal, Quick cut, Golden hour, Night drive, Old reel, Festival reel', 'Festcraft posters and invitations', 'Captions with #tags and @mentions', 'Drafts', 'Tag a place only when you choose to'],
+    safety: 'A location is only added when you tag a place yourself.',
+    visuals: [S('create-studio', 'Vibeworks in VibeLoop with Drop, Thought and Blink modes and Vibe Lenses'), S('outbox', 'The VibeLoop Outbox: anything created offline waits here and sends itself')],
+    related: ['loops', 'glow', 'blinks'],
+  },
+  {
+    slug: 'festcraft', name: 'Festcraft', icon: 'spark', tile: '#ffc23d;--tile-ink:#0a0a0f',
+    tagline: 'Posters and invitations for every celebration.',
+    summary: 'Festcraft turns your own photo into a festival poster or invitation. Pick a template — Diwali, Holi, Pongal, Onam, Ugadi, Eid, Wedding or Birthday — add a headline, the date, time and place, and who it is from, then share it as a Drop.',
+    whoFor: 'Families, friends, shops and communities sharing greetings and invitations.',
+    steps: ['Open Vibeworks and choose Fest & design.', 'Pick a festival, wedding or birthday template.', 'Add your photo and up to three short lines of text.', 'Post it as a Drop or share it into Hush.'],
+    controls: ['Eight original templates with their own colour presets', 'Your photo, your words — three editable lines', 'Switching template keeps the text you edited'],
+    safety: 'Templates use original colour presets and your own photo, so what you share is yours.',
+    visuals: [M('blinks', 'Illustration of a Festcraft poster: a full-screen photo with a festival colour preset')],
+    related: ['vibe-studio', 'glow', 'hush'],
+  },
+  {
+    slug: 'vault', name: 'Hideaway', icon: 'vault', tile: '#0a0a0f',
+    tagline: 'A private keep, just for you.',
+    summary: 'Hideaway is a PIN-locked space inside Hush for the chats you want to keep to yourself. It has its own 6-digit PIN, separate from your phone lock, and a decoy PIN — and it opens with a long-press on the Hush title.',
+    whoFor: 'Anyone who wants somewhere private for their own things.',
+    steps: ['Choose a 6-digit Vault PIN.', 'Move the chats you want to hide into the Vault.', 'Long-press the Hush title and enter your PIN to open it.'],
+    controls: ['Own 6-digit PIN, separate from your phone lock', 'Decoy PIN', 'Hidden from your chat list'],
+    safety: 'Your Vault PIN can\'t be recovered by anyone — if you forget it, resetting the Vault moves its chats back to your normal list.',
+    visuals: [S('hidden-vault', 'Setting up Hideaway in VibeLoop: choose a 6-digit Vault PIN'), M('vault', 'Illustration of Vault: a private grid of saved items with a lock')],
+    related: ['hush', 'personas'],
+  },
+  {
+    slug: 'echo', name: 'Echo', icon: 'echo', tile: '#7c6cff',
+    tagline: 'React with your voice.',
+    summary: 'Echo lets you react to a Drop with a voice clip of up to 10 seconds — up to three Echoes per Drop — and the author gets a notification.',
+    whoFor: 'People who\'d rather say it than type it.',
+    steps: ['Open a Drop.', 'Hold to record a voice reaction of up to 10 seconds.', 'The author is notified.'],
+    controls: ['Delete your own Echo', 'Echoes from blocked accounts are hidden'],
+    safety: 'You only see Echoes on Drops you\'re allowed to see.',
+    visuals: [M('echo', 'Illustration of Echo voice reactions under a Drop')],
+    related: ['glow', 'loops'],
+  },
+  {
+    slug: 'feed-dial', name: 'Streamdial', icon: 'dial', tile: '#3d30e0',
+    tagline: 'Turn your Stream up or down.',
+    summary: 'Streamdial lets you nudge what your Glow Stream shows — more of some things, less of others — instead of leaving it all to the app.',
+    whoFor: 'Anyone who wants more say over what they see.',
+    steps: ['Open Streamdial from Glow.', 'Turn up what you want more of and down what you want less of.', 'Your Stream follows your settings.'],
+    controls: ['Your settings stay on your account'],
+    safety: 'Your Streamdial settings are private to you.',
+    visuals: [M('dial', 'Illustration of Streamdial sliders for friends, creators, nearby and fresh posts')],
+    related: ['glow', 'wellbeing'],
+  },
+  {
+    slug: 'personas', name: 'Facets', icon: 'persona', tile: '#ddf8ef;--tile-ink:#0f5f6e',
+    tagline: 'One account, the right face for each audience.',
+    summary: 'Facets let you show different profile details to different people: a public face for everyone, an inner-circle face for close friends, and a work face for people on your work list.',
+    whoFor: 'People who want to keep friends, Fans and work contacts apart without juggling accounts.',
+    steps: ['Set up your public face.', 'Turn on an inner-circle face and choose who sees it.', 'Turn on a work face for your work list.', 'Each person sees the face meant for them.'],
+    controls: ['Public, inner-circle and work faces', 'Switch any face off'],
+    safety: 'People only see the face meant for them.',
+    visuals: [M('personas', 'Illustration of Facets with public, inner-circle and work faces')],
+    related: ['glow', 'hush', 'vault'],
+  },
+  {
+    slug: 'wellbeing', name: 'Wellbeing', icon: 'wellbeing', tile: '#ecebfe;--tile-ink:#3d30e0',
+    tagline: 'Your time, your rules.',
+    summary: 'Wellbeing tools help you use VibeLoop on your own terms: see your time in the app, set a daily limit, get take-a-break reminders, set a bedtime and switch on quiet mode.',
+    whoFor: 'Everyone.',
+    steps: ['Open Wellbeing in settings.', 'See your time in the app over the last 7 days.', 'Set a daily limit, break reminders or a bedtime.', 'Turn on quiet mode or a once-a-day digest.'],
+    controls: ['Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and notification quiet hours', 'Choose which pings you get', 'Daily digest instead of every notification'],
+    safety: 'Your wellbeing data is shown only to you.',
+    visuals: [S('wellbeing', 'The Wellbeing screen in VibeLoop with daily limit, break reminder and bedtime options'), S('notifications', 'Notification settings in VibeLoop with per-category pings and quiet hours')],
+    related: ['feed-dial', 'personas'],
+  },
+];
+
+export const featureBySlug = (slug: string) => FEATURES.find(f => f.slug === slug);
+export const ECOSYSTEM = FEATURES.map(f => f.slug);

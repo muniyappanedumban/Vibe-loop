@@ -1,12 +1,20 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Pressable, AppState } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
+import { SlowZoom } from './SlowZoom';
+import { lensFx } from '../lib/lensFx';
+import { SeekBar } from './SeekBar';
+import { PlaySample, SeekLink } from '../lib/seek';
+import { trimOf, correct, nextLook } from '../lib/trim';
+import { useStream, useQuality } from '../lib/stream';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[] };
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; denoise?: boolean; loudness?: 'off' | 'auto' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
@@ -14,32 +22,95 @@ export function CaptionView({ c }: { c: Caption }) {
   return <View style={[s.capWrap, { alignItems: c.align === 'left' ? 'flex-start' : c.align === 'right' ? 'flex-end' : 'center' }]}><View style={box}><Text style={[txt, { textAlign: c.align }]}>{c.text}</Text></View></View>;
 }
 
-export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted = true }: { uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean }) {
-  const e: VideoEdit = edit ?? { trimStart: 0, trimEnd: 0, speed: 1, captions: [] };
-  const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (autoPlay) p.play(); });
+// muted: fixed mute (feed cards, previews). sound: use the remembered Flick sound setting and show the speaker button.
+// localSound: feed cards — muted until the viewer taps the speaker; unmuting one clip mutes every other feed clip (one voice at a time).
+// once: a one-time link (Zap): no HLS lookup, no playback statistics. onReady: first frame, once per clip. onError: the clip can't be loaded.
+// seek: play/pause and a seek bar inside the trim, never on a `once` clip (a Zap can't be wound back). seekBottom: its distance from the bottom. ctlTop: top of the speaker button (64 without it).
+// active: false pauses the clip (off-screen pages), so two clips never play sound together.
+let voiceOwner: symbol | null = null; const voiceSubs = new Set<() => void>();
+function useLocalVoice(on: boolean) {
+  const me = React.useRef(Symbol('clip')).current; const [, bump] = useState(0);
+  useEffect(() => { if (!on) return; const f = () => bump(x => x + 1); voiceSubs.add(f); return () => { voiceSubs.delete(f); if (voiceOwner === me) voiceOwner = null; }; }, [on, me]);
+  const set = (unmute: boolean) => { voiceOwner = unmute ? me : voiceOwner === me ? null : voiceOwner; voiceSubs.forEach(f => f()); };
+  return [voiceOwner !== me, set] as const;
+}
+
+/** Opening a post from the feed: the card behind it must go quiet. */
+export const silenceFeed = () => { voiceOwner = null; voiceSubs.forEach(f => f()); };
+
+export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, onReady, onError }: { seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
+  const [prefMuted, setPrefMuted] = useFlickMuted();
+  const [localMuted, setLocal] = useLocalVoice(localSound);
+  const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
+  const muted = once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted;
+  const toggle = () => once ? setOnceMuted(!muted) : sound ? setPrefMuted(!muted) : setLocal(muted);
+  const [fg, setFg] = useState(AppState.currentState !== 'background');
+  useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
+  const [paused, setPaused] = useState(false);   // only the seek bar sets it
+  const wants = autoPlay && active && fg; const playing = wants && !paused;
+  const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
+  const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
+  const pauseBy = (p: boolean) => { sample.current?.pause(p); setPaused(p); }; const seekBy = (at: number) => { sample.current?.seeked(Date.now()); link.current.asked(at, Date.now()); };
+  useEffect(() => { link.current.reset(); }, [uri]);
+  useEffect(() => { sample.current?.pause(false); }, [uri, active]);
+  useEffect(() => { setPaused(false); }, [uri, active]);   // another clip, or coming back to this one, starts as it always did
+  const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
+  const tr = trimOf(e);
+  const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
+  const player = useVideoPlayer(uri, p => { p.loop = !tr; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  // Switch to the HLS stream (or another rung) once known, keeping the play position.
+  useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(src); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
+  // With the bar: the place is set again once the new source can play (set right after replace() it can be lost).
+  useEffect(() => { if (!seek) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status !== 'readyToPlay') return; const at = link.current.ready(player.duration, player.currentTime, Date.now(), speedNow.current); if (at !== null) try { player.currentTime = at; } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, seek]);
+  const cb = React.useRef({ onReady, onError, ready: false }); cb.current.onReady = onReady; cb.current.onError = onError;
+  useEffect(() => { cb.current.ready = false; if (!cb.current.onError) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status === 'error') cb.current.onError?.(ev.error?.message ?? 'Could not play this video'); }); if (player.status === 'error') cb.current.onError('Could not play this video'); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   const [t, setT] = useState(e.trimStart || 0);
   // Web: expo-video's play() inside the setup runs before the <video> element mounts (no-op) → start it after mount.
-  useEffect(() => { if (!autoPlay) return; const h = setTimeout(() => { try { player.muted = muted; player.play(); } catch {} }, 50); return () => clearTimeout(h); }, [player, autoPlay]);
+  // Also the single place that applies mute changes and pauses on scroll-away / app background (no audio overlap or leak).
   useEffect(() => {
-    const i = setInterval(() => {
-      const ct = player.currentTime ?? 0; setT(ct);
-      if (e.trimEnd > e.trimStart && ct >= e.trimEnd) player.currentTime = e.trimStart || 0;   // loop inside the trim window
-    }, 200);
-    return () => clearInterval(i);
-  }, [player, e.trimStart, e.trimEnd]);
+    try { player.muted = muted; } catch {}
+    if (!muted) ensurePlaybackMode();
+    if (!playing) { try { player.pause(); } catch {} return; }
+    const h = setTimeout(() => { try { player.muted = muted; player.play(); } catch {} }, 50); return () => clearTimeout(h);
+  }, [player, playing, muted]);
+  useEffect(() => () => { try { player.pause(); } catch {} }, [player]);
+  // #381 playback quality (Flicks only, aggregate): time from play request to first frame, and how often it stalled.
+  useEffect(() => {
+    if (!sound || !wants || once) return;   // not `playing`: a pause by the viewer is not a new start
+    const s1 = new PlaySample(Date.now(), pausedNow.current); sample.current = s1;
+    const subs: any[] = [];
+    try {
+      subs.push(player.addListener('playingChange', (ev: any) => { if (ev?.isPlaying ?? ev) s1.playing(Date.now()); }));
+      subs.push(player.addListener('statusChange', (ev: any) => { if ((ev?.status ?? ev) === 'loading') s1.loading(Date.now()); }));
+    } catch {}
+    return () => { subs.forEach(x => { try { x.remove(); } catch {} }); if (sample.current === s1) sample.current = null; const got = s1.result(); if (got) { try { require('../lib/telemetry').trackPlayback(got.started, got.stalls); } catch {} } };
+  }, [player, wants, sound]);
+  useEffect(() => {
+    try { player.loop = !tr; } catch {}   // the native loop restarts at 0, outside the trim
+    let h: any; const look = () => { let ct = 0; try { ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {} setT(ct); h = setTimeout(look, nextLook(tr, ct, e.speed)); };
+    look(); return () => clearTimeout(h);
+  }, [player, e.trimStart, e.trimEnd, e.speed]);
+  useEffect(() => { if (!tr) return; let sub: any; try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; if (playing) player.play(); } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, playing, e.trimStart, e.trimEnd]);
   useEffect(() => { player.playbackRate = e.speed || 1; }, [e.speed]);
-  const active = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
+  const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
+      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
       <LensOverlay lens={lens} city={city} />
-      {active ? <CaptionView c={active} /> : null}
+      {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
+      {cap ? <CaptionView c={cap} /> : null}
+      {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
+        accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: 10 }]}>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
+      {sound || localSound ? <Pressable onPress={toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={[s.snd, ctlTop == null ? null : { top: ctlTop }]}>
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable> : null}
     </View>
   );
 }
 const s = StyleSheet.create({
+  snd: { position: 'absolute', right: 14, top: 64, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   capWrap: { position: 'absolute', left: 16, right: 16, bottom: 70 },
-  pop: { backgroundColor: '#C8F45A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, transform: [{ rotate: '-2deg' }] }, popT: { color: '#120F24', fontWeight: '900', fontSize: 20 },
+  pop: { backgroundColor: '#2FB67C', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, transform: [{ rotate: '-2deg' }] }, popT: { color: '#0E1838', fontWeight: '700', fontSize: 20 },
   clean: { backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }, cleanT: { color: '#fff', fontWeight: '700', fontSize: 17 },
-  neon: { paddingHorizontal: 8 }, neonT: { color: '#fff', fontWeight: '900', fontSize: 22, textShadowColor: '#FF3D9A', textShadowRadius: 12 },
+  neon: { paddingHorizontal: 8 }, neonT: { color: '#fff', fontWeight: '700', fontSize: 22, textShadowColor: '#FF3D9A', textShadowRadius: 12 },
 });

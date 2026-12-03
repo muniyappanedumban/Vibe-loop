@@ -1,0 +1,223 @@
+"""Orbit Map (v7 §12 / §22.6): opt-in, time-limited location sharing between Hush friends.
+
+Rules enforced here, not in the app:
+- Only the owner starts a share. There is no "request someone's location". Viewers must be current friends (mutual
+  by construction) and not blocked either way. The share ends by itself when that stops being true.
+- Every share expires. TTL options come from admin limits.orbitTtl1Min/2Min/3Min (default 15 min, 1 h, 8 h; max 24 h).
+- Precision is "approx" (~1.1 km) by default. "precise" (~11 m) only when the owner picks it, per share.
+- Only the last position is kept, only while a share is active, and it is deleted when sharing ends. There is no
+  history. Ended shares keep metadata only (who, when, why ended) for 30 days.
+- Admin sees aggregate counts only (GET /admin/orbit/stats), never who shares with whom or where anyone is.
+- Kill switch features.orbit (default OFF until privacy/safety sign-off). When off, no new shares, no location
+  updates and no positions are served. Owners can still see and stop their shares.
+
+  GET    /orbit/status                    my shares + friends sharing with me (positions only while enabled)
+  POST   /orbit/shares {viewerIds, ttlMin, precision?, lat?, lng?}   start/replace shares
+  PUT    /orbit/me/location {lat, lng}    update my position (only while sharing; at most every 10 s)
+  DELETE /orbit/shares/{id}               owner: stop this share · viewer: hide it
+  DELETE /orbit/shares                    owner: stop all sharing (position deleted)
+  GET    /admin/orbit/stats               privacy.read: aggregate counts only
+"""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from typing import Literal
+from sqlalchemy import select, delete, func, or_
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .models import now_ms
+from .models_orbit import OrbitShare, OrbitPosition
+from .security import current_user
+from .ratelimit import write_limit
+from .perms import perm
+from .v2common import are_friends, blocked_between, user_json, chat_notice
+
+router = APIRouter()
+TTL_DEFAULT = [15, 60, 480]
+MAX_VIEWERS_DEFAULT = 20
+STALE_MS = 15 * 60_000
+MIN_UPDATE_MS = 10_000
+RETAIN_MS = 30 * 86_400_000
+DIGITS = {"approx": 2, "precise": 4}
+
+
+def _limits(db: Session, u: M.User) -> tuple[list[int], int]:
+    from .config_resolver import resolve
+    lim = resolve(db, u).get("limits") or {}
+    ttl = []
+    for k, dflt in zip(("orbitTtl1Min", "orbitTtl2Min", "orbitTtl3Min"), TTL_DEFAULT):   # numbers (Feature Dials); 0 = option off
+        try: v = int(lim.get(k, dflt))
+        except (TypeError, ValueError): v = dflt
+        if 1 <= v <= 1440: ttl.append(v)
+    ttl = sorted(set(ttl)) or TTL_DEFAULT
+    try: mv = max(1, min(50, int(lim.get("orbitMaxViewers", MAX_VIEWERS_DEFAULT))))
+    except (TypeError, ValueError): mv = MAX_VIEWERS_DEFAULT
+    return ttl, mv
+
+
+from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("orbitPrecise", False)   # owner R32: precision is the admin's switch, not the person's; OFF = always approximate
+
+
+def _precision(db: Session, u: M.User, asked: str) -> str:
+    from .realtime import feature
+    return asked if asked == "approx" or feature(db, u, "orbitPrecise") else "approx"   # an older build asking "precise" gets approx
+
+
+def _enabled(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, u, "orbit")
+
+
+def _end(s: OrbitShare, reason: str, at: int | None = None):
+    s.ended_at = at or now_ms(); s.end_reason = reason
+
+
+def _tidy(db: Session, uid: str):
+    """End this user's shares that expired or whose friendship/block state changed; drop positions nobody may see."""
+    t = now_ms(); owners = {uid}
+    for s in db.scalars(select(OrbitShare).where(OrbitShare.ended_at.is_(None), or_(OrbitShare.owner_id == uid, OrbitShare.viewer_id == uid))):
+        if s.expires_at <= t: _end(s, "expired", s.expires_at)
+        elif blocked_between(db, s.owner_id, s.viewer_id): _end(s, "blocked", t)
+        elif not are_friends(db, s.owner_id, s.viewer_id): _end(s, "unfriended", t)
+        else: continue
+        owners.add(s.owner_id)
+    db.flush()
+    for o in owners: _drop_unshared(db, o)
+    db.execute(delete(OrbitShare).where(OrbitShare.ended_at.is_not(None), OrbitShare.ended_at < t - RETAIN_MS,
+                                        or_(OrbitShare.owner_id == uid, OrbitShare.viewer_id == uid)))
+
+
+def _active(db: Session, owner_id: str) -> list[OrbitShare]:
+    return list(db.scalars(select(OrbitShare).where(OrbitShare.owner_id == owner_id, OrbitShare.ended_at.is_(None),
+                                                    OrbitShare.expires_at > now_ms())))
+
+
+def _drop_unshared(db: Session, owner_id: str):
+    if not _active(db, owner_id): db.execute(delete(OrbitPosition).where(OrbitPosition.owner_id == owner_id))
+
+
+def _store(db: Session, owner_id: str, lat: float, lng: float):
+    shares = _active(db, owner_id)
+    if not shares: raise HTTPException(409, "You're not sharing your location")
+    d = 4 if any(s.precision == "precise" for s in shares) else 2
+    p = db.get(OrbitPosition, owner_id)
+    if p and now_ms() - p.at < MIN_UPDATE_MS: return p, True
+    if not p: p = OrbitPosition(owner_id=owner_id, lat=0, lng=0); db.add(p)
+    p.lat, p.lng, p.at = round(lat, d), round(lng, d), now_ms()
+    return p, False
+
+
+@router.get("/orbit/status")
+def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _tidy(db, u.id); db.commit()
+    on = _enabled(db, u); ttl, mv = _limits(db, u); t = now_ms()
+    mine = _active(db, u.id)
+    vs = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([s.viewer_id for s in mine] or [""])))}
+    my_pos = db.get(OrbitPosition, u.id)
+    incoming = db.scalars(select(OrbitShare).where(OrbitShare.viewer_id == u.id, OrbitShare.ended_at.is_(None),
+                                                   OrbitShare.expires_at > t).order_by(OrbitShare.started_at.desc())).all()
+    owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([s.owner_id for s in incoming] or [""])))}
+    from .leaving import leaving
+    with_me = []
+    for s in incoming:
+        if leaving(owners[s.owner_id]): continue      # asked when it is read: a share can be older than the deletion, or made beside it
+        pos = None
+        if on and (p := db.get(OrbitPosition, s.owner_id)):
+            d = DIGITS[s.precision]
+            pos = {"lat": round(p.lat, d), "lng": round(p.lng, d), "at": p.at, "stale": t - p.at > STALE_MS}
+        with_me.append({"id": s.id, "owner": user_json(owners[s.owner_id]), "precision": s.precision, "startedAt": s.started_at,
+                        "expiresAt": s.expires_at, "position": pos})
+    return {"enabled": on, "ttlOptionsMin": ttl, "maxViewers": mv,
+            "mine": {"active": bool(mine), "lastUpdate": my_pos.at if my_pos else None,
+                     "shares": [{"id": s.id, "viewer": user_json(vs[s.viewer_id]), "precision": s.precision, "startedAt": s.started_at,
+                                 "expiresAt": s.expires_at} for s in mine if s.viewer_id in vs]},
+            "withMe": with_me}
+
+
+class ShareIn(BaseModel):
+    viewerIds: list[str] = Field(min_length=1, max_length=50)
+    ttlMin: int = Field(ge=1, le=1440)
+    precision: Literal["approx", "precise"] = "approx"
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
+
+
+@router.post("/orbit/shares")
+def start(b: ShareIn, u: M.User = Depends(write_limit("orbit_share")), db: Session = Depends(get_db)):
+    if not _enabled(db, u): raise HTTPException(403, "Orbit Map is switched off")
+    from .leaving import leaving
+    if leaving(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
+    ttl, mv = _limits(db, u)
+    if b.ttlMin not in ttl: raise HTTPException(400, f"Choose one of: {', '.join(str(x) for x in ttl)} minutes")
+    ids = list(dict.fromkeys(b.viewerIds))
+    if len(ids) > mv: raise HTTPException(400, f"You can share with up to {mv} friends at a time")
+    if u.id in ids: raise HTTPException(400, "That's you")
+    bad = [v for v in ids if not are_friends(db, u.id, v) or blocked_between(db, u.id, v)]
+    if bad: raise HTTPException(400, "You can only share your location with friends")
+    _tidy(db, u.id); t = now_ms(); exp = t + b.ttlMin * 60_000
+    for s in _active(db, u.id):
+        if s.viewer_id in ids: _end(s, "stopped", t)            # re-sharing replaces the old window/precision
+    db.flush()
+    prec = _precision(db, u, b.precision)
+    for v in ids:
+        db.add(OrbitShare(owner_id=u.id, viewer_id=v, precision=prec, started_at=t, expires_at=exp))
+        span = f"{b.ttlMin} min" if b.ttlMin < 60 else f"{b.ttlMin // 60} h" + (f" {b.ttlMin % 60} min" if b.ttlMin % 60 else "")
+        chat_notice(db, v, "orbit", f"{u.name} is sharing their location with you", f"For {span}" + (" · approximate area" if prec == "approx" else ""), "Orbit")
+    db.flush()
+    if b.lat is not None and b.lng is not None: _store(db, u.id, b.lat, b.lng)
+    db.commit()
+    return status(u, db)
+
+
+class LocIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
+@router.put("/orbit/me/location")
+def update_location(b: LocIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not _enabled(db, u): raise HTTPException(403, "Orbit Map is switched off")
+    from .leaving import leaving
+    if leaving(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
+    _tidy(db, u.id)
+    p, throttled = _store(db, u.id, b.lat, b.lng); db.commit()
+    return {"ok": True, "at": p.at, "throttled": throttled}
+
+
+@router.delete("/orbit/shares/{sid}")
+def stop_one(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = db.get(OrbitShare, sid)
+    if not s or u.id not in (s.owner_id, s.viewer_id): raise HTTPException(404, "Share not found")
+    if s.ended_at is None: _end(s, "stopped" if s.owner_id == u.id else "hidden")
+    db.flush(); _drop_unshared(db, s.owner_id); db.commit()
+    return {"ok": True}
+
+
+@router.delete("/orbit/shares")
+def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    n = 0
+    for s in _active(db, u.id): _end(s, "stopped"); n += 1
+    db.flush(); db.execute(delete(OrbitPosition).where(OrbitPosition.owner_id == u.id)); db.commit()
+    return {"ok": True, "stopped": n}
+
+
+@router.get("/admin/orbit/stats")
+def admin_stats(staff: M.User = Depends(perm("privacy.read")), db: Session = Depends(get_db)):
+    """Aggregates only. No user ids, no pairs, no coordinates."""
+    t = now_ms(); day = t - 86_400_000
+    for s in db.scalars(select(OrbitShare).where(OrbitShare.ended_at.is_(None), OrbitShare.expires_at <= t)): _end(s, "expired", s.expires_at)
+    db.flush()
+    db.execute(delete(OrbitPosition).where(OrbitPosition.owner_id.not_in(
+        select(OrbitShare.owner_id).where(OrbitShare.ended_at.is_(None), OrbitShare.expires_at > t))))
+    db.execute(delete(OrbitShare).where(OrbitShare.ended_at.is_not(None), OrbitShare.ended_at < t - RETAIN_MS))
+    db.commit()
+    act = select(OrbitShare).where(OrbitShare.ended_at.is_(None)).subquery()
+    ended = dict(db.execute(select(OrbitShare.end_reason, func.count()).where(OrbitShare.ended_at >= day).group_by(OrbitShare.end_reason)).all())
+    return {"activeShares": db.scalar(select(func.count()).select_from(act)) or 0,
+            "activeSharers": db.scalar(select(func.count(func.distinct(act.c.owner_id)))) or 0,
+            "preciseShares": db.scalar(select(func.count()).select_from(act).where(act.c.precision == "precise")) or 0,
+            "started24h": db.scalar(select(func.count()).select_from(OrbitShare).where(OrbitShare.started_at >= day)) or 0,
+            "ended24h": {k: ended.get(k, 0) for k in ("stopped", "hidden", "expired", "unfriended", "blocked")},
+            "positionsStored": db.scalar(select(func.count()).select_from(OrbitPosition)) or 0,
+            "retentionDays": RETAIN_MS // 86_400_000, "staleAfterMin": STALE_MS // 60_000}

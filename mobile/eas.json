@@ -1,0 +1,46 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "node": "24.11.0",
+      "ios": {
+        "resourceClass": "m-medium"
+      }
+    },
+    "staging": {
+      "extends": "base",
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "staging",
+        "EXPO_PUBLIC_API_URL": "https://api-staging.vibeloop.dendoadd.in"
+      }
+    },
+    "production": {
+      "extends": "base",
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_API_URL": "https://api.vibeloop.dendoadd.in"
+      }
+    }
+  },
+  "submit": {
+    "staging": {
+      "ios": {
+        "ascAppId": "6839949963",
+        "appleTeamId": "67AL8C3XV4"
+      }
+    },
+    "production": {
+      "ios": {
+        "ascAppId": "6839949963",
+        "appleTeamId": "67AL8C3XV4"
+      }
+    }
+  }
+}

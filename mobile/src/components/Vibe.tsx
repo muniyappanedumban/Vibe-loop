@@ -28,7 +28,7 @@ export function Vibe({ kind, size = 40 }: { kind: VibeKind; size?: number }) {
       {kind === 'share' && (<>
         <Circle cx="18" cy="20" r="2.6" fill="#fff" /><Circle cx="30" cy="20" r="2.6" fill="#fff" />
         <Path d="M16 27c2.5 4.5 13.5 4.5 16 0" stroke="#fff" strokeWidth="3" strokeLinecap="round" fill="none" />
-        <Path d="M36 7l1.4 3.2L41 11l-3.6.8L36 15l-1.4-3.2L31 11l3.6-.8z" fill="#C8F45A" />
+        <Path d="M36 7l1.4 3.2L41 11l-3.6.8L36 15l-1.4-3.2L31 11l3.6-.8z" fill="#2FB67C" />
       </>)}
       {kind === 'skip' && (<>
         <Path d="M15 20h6M27 20h6" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
@@ -38,12 +38,12 @@ export function Vibe({ kind, size = 40 }: { kind: VibeKind; size?: number }) {
       {kind === 'work' && (<>
         <Circle cx="18" cy="20" r="2.6" fill="#fff" /><Path d="M27 19.5h6" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
         <Path d="M17 30c4-2 10-2 14 0" stroke="#fff" strokeWidth="3" strokeLinecap="round" fill="none" />
-        <Path d="M33 6l-3 6h4l-3 6" stroke="#120F24" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <Path d="M33 6l-3 6h4l-3 6" stroke="#0E1838" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </>)}
       {kind === 'forme' && (<>
         <Path d="M15 20.5c1-2 4-2 5 0M28 20.5c1-2 4-2 5 0" stroke="#fff" strokeWidth="3" strokeLinecap="round" fill="none" />
         <Path d="M17 27c2.5 5 11.5 5 14 0z" fill="#fff" />
-        <Path d="M37 8.5c-1.2-1.6-3.6-.8-3.6 1.1 0 1.8 3.6 4 3.6 4s3.6-2.2 3.6-4c0-1.9-2.4-2.7-3.6-1.1z" fill="#C8F45A" />
+        <Path d="M37 8.5c-1.2-1.6-3.6-.8-3.6 1.1 0 1.8 3.6 4 3.6 4s3.6-2.2 3.6-4c0-1.9-2.4-2.7-3.6-1.1z" fill="#2FB67C" />
       </>)}
     </Svg>
   );

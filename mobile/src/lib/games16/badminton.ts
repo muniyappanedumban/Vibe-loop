@@ -1,0 +1,132 @@
+// R77 Badminton (vibeloop6): pure rules + shuttle flight, no imports (test/badminton.test.ts). Singles, you vs the computer.
+// Court seen from above: x 0..1 across, y 0..1 along; the net is at y = 0.5. You play the near half (y > 0.5), the computer the far half.
+// A shot sets the shuttle's flight: from the hitter to a landing point in time T, with an arc of height h (z). Real badminton scoring:
+// rally point to 21, win by 2, cap 30; the rally winner serves. Difficulty is fixed at the hardest setting and hidden from players:
+// the computer reads every shot, moves fast and aims for the corner farthest from you; your timing window is short.
+// Said openly to players: the computer can mis-aim slightly, like a person (a small seeded scatter), nothing else is random.
+export type Who = 0 | 1;                         // 0 = you, 1 = computer
+export type Shot = 'clear' | 'drop' | 'smash' | 'drive';
+export type Flight = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; by: Who; kind: Shot; z0: number; cleared?: boolean };
+export type Bad = { idleFrom?: number; t: number; me: { x: number; y: number }; cpu: { x: number; y: number }; sh: Flight | null; score: [number, number];
+  server: Who; winner: Who | null; msg: string; seed: number; cpuReadyAt: number; rally: number; last: string | null };
+
+export const NET_Y = 0.5, NET_H = 0.42;              // net height in the same unit as z (shuttle height)
+export const REACH = 0.13;                            // racket reach (court units)
+export const HIT_Z: [number, number] = [0.25, 2.2];   // the shuttle must be between these heights to be hit
+export const SPEED = { me: 0.68, cpu: 0.9 };          // court units per second (hardest: the computer is faster)
+export const CPU_REACT = 0.16;                        // seconds the computer needs to react to a new shot (hardest, hidden)
+export const CPU_ERR = 0.045;                         // aim scatter of the computer (small: hardest)
+export const POINTS = 21, CAP = 30;
+const SHOT: Record<Shot, { T: number; h: number; deep: number }> = {
+  clear: { T: 1.25, h: 3.2, deep: 0.92 }, drop: { T: 0.95, h: 1.05, deep: 0.62 }, smash: { T: 0.42, h: 0.6, deep: 0.82 }, drive: { T: 0.7, h: 0.75, deep: 0.8 } };
+
+const rnd = (s: Bad) => { s.seed = (s.seed * 1103515245 + 12345) % 2147483648; return s.seed / 2147483648; };
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+export function badNew(seed = 7): Bad {
+  const s: Bad = { t: 0, me: { x: 0.5, y: 0.82 }, cpu: { x: 0.5, y: 0.18 }, sh: null, score: [0, 0], server: 0, winner: null, msg: 'Your serve: pick a shot.', seed, cpuReadyAt: 0, rally: 0, last: null };
+  return s;
+}
+
+/** Where the shuttle is now (x, y, z = height). */
+export function shuttle(s: Bad): { x: number; y: number; z: number } | null {
+  const f = s.sh; if (!f) return null;
+  const k = clamp((s.t - f.t0) / f.T, 0, 1);
+  return { x: f.x0 + (f.tx - f.x0) * k, y: f.y0 + (f.ty - f.y0) * k, z: f.z0 * (1 - k) + 4 * f.h * k * (1 - k) };
+}
+
+export function reach(s: Bad, who: Who): boolean {
+  const p = shuttle(s); const f = s.sh; if (!p || !f || f.by === who) return false;
+  const pl = who === 0 ? s.me : s.cpu; const own = who === 0 ? p.y > NET_Y : p.y < NET_Y;
+  return own && Math.hypot(p.x - pl.x, p.y - pl.y) <= REACH && p.z >= HIT_Z[0] && p.z <= HIT_Z[1];
+}
+
+function launch(s: Bad, by: Who, kind: Shot, aimX: number, fromZ: number) {
+  const pl = by === 0 ? s.me : s.cpu; const c = SHOT[kind];
+  const depth = c.deep * 0.5;                                   // distance past the net
+  const ty = by === 0 ? NET_Y - depth : NET_Y + depth;
+  s.sh = { x0: pl.x, y0: pl.y, tx: clamp(aimX, 0.02, 0.98), ty, t0: s.t, T: c.T, h: kind === 'smash' ? Math.min(c.h, fromZ) : c.h, by, kind, z0: fromZ };
+  s.last = kind; s.rally += 1;
+  if (by === 0) s.cpuReadyAt = s.t + CPU_REACT;
+}
+
+/** You hit (or serve). Allowed only when the shuttle is in reach on your side, or to serve. A smash needs the shuttle high. */
+export function hit(s0: Bad, kind: Shot, aimX = 0.5): Bad {
+  const s: Bad = { ...s0, me: { ...s0.me }, cpu: { ...s0.cpu } };
+  if (s.winner != null) return s0;
+  if (!s.sh) {                                                  // serve: only a low serve (drop) or high serve (clear)
+    if (s.server !== 0) return s0;
+    launch(s, 0, kind === 'clear' ? 'clear' : 'drop', aimX, 1.0); s.msg = ''; return s;
+  }
+  if (!reach(s, 0)) { s.msg = 'Too far: move under the shuttle first.'; return s; }
+  const p = shuttle(s)!;
+  if (kind === 'smash' && p.z < 1.1) { s.msg = 'Too low to smash.'; return s; }
+  launch(s, 0, kind, aimX, p.z); s.msg = ''; return s;
+}
+
+function point(s: Bad, to: Who, why: string) {
+  s.score = [...s.score] as [number, number]; s.score[to] += 1; s.sh = null; s.server = to; s.rally = 0;
+  const [a, b] = s.score;
+  if ((a >= POINTS || b >= POINTS) && Math.abs(a - b) >= 2) s.winner = a > b ? 0 : 1;
+  if (a === CAP || b === CAP) s.winner = a === CAP ? 0 : 1;
+  s.me = { x: 0.5, y: 0.82 }; s.cpu = { x: 0.5, y: 0.18 }; s.idleFrom = s.t;
+  s.msg = s.winner != null ? (s.winner === 0 ? 'You win the match!' : 'The computer wins the match.') : `${why} ${to === 0 ? 'Your point.' : 'Computer’s point.'}`;
+}
+
+export function inCourt(x: number, y: number) { return x >= 0 && x <= 1 && y >= 0 && y <= 1; }
+
+/** Advance time by dt seconds. move = -1/0/1 sideways, fwd = -1/0/1 (towards / away from the net) for you. */
+export function step(s0: Bad, dt: number, move = 0, fwd = 0): Bad {
+  const s: Bad = { ...s0, me: { ...s0.me }, cpu: { ...s0.cpu } };
+  if (s.winner != null) return s0;
+  s.t += dt;
+  s.me.x = clamp(s.me.x + move * SPEED.me * dt, 0.03, 0.97); s.me.y = clamp(s.me.y + fwd * SPEED.me * dt, NET_Y + 0.06, 0.98);
+  // you have 4 s to serve; then a low serve goes automatically (no stalling). The computer serves at once.
+  if (!s.sh && s.server === 0 && s.t - (s.idleFrom ?? 0) > 4) { launch(s, 0, 'drop', 0.5, 1.0); return s; }
+  // the computer reads and chases every shot
+  if (!s.sh && s.server === 1) { launch(s, 1, rnd(s) < 0.5 ? 'drop' : 'clear', s.me.x < 0.5 ? 0.9 : 0.1, 1.0); return s; }
+  const f = s.sh;
+  if (f && f.by === 0 && s.t >= s.cpuReadyAt) {
+    // go to where the shuttle will be hittable on its way down (a point near the landing spot)
+    const gx = f.tx, gy = clamp(f.ty - 0.04, 0.04, NET_Y - 0.06);
+    const dx = gx - s.cpu.x, dy = gy - s.cpu.y, d = Math.hypot(dx, dy), m = Math.min(d, SPEED.cpu * dt);
+    if (d > 1e-6) { s.cpu.x += dx / d * m; s.cpu.y += dy / d * m; }
+    if (reach(s, 1)) {
+      const p = shuttle(s)!;
+      const kind: Shot = p.z > 1.3 && s.cpu.y > 0.22 ? 'smash' : s.me.y > 0.78 ? 'drop' : 'clear';
+      const aim = (s.me.x < 0.5 ? 0.93 : 0.07) + (rnd(s) * 2 - 1) * CPU_ERR;
+      launch(s, 1, kind, aim, p.z);
+    }
+  } else if (f && f.by === 1 && s.t >= s.cpuReadyAt) {
+    const dx = 0.5 - s.cpu.x, dy = 0.22 - s.cpu.y, d = Math.hypot(dx, dy), m = Math.min(d, SPEED.cpu * 0.6 * dt);   // back to base
+    if (d > 1e-6) { s.cpu.x += dx / d * m; s.cpu.y += dy / d * m; }
+  }
+  const g = s.sh;
+  if (g) {
+    const p = shuttle(s)!;
+    // the net: a shuttle that crosses y = 0.5 below the net height is a fault for the hitter
+    const k = (NET_Y - g.y0) / (g.ty - g.y0);
+    if (k > 0 && k < 1 && s.t - g.t0 >= k * g.T && !g.cleared) {
+      const zNet = g.z0 * (1 - k) + 4 * g.h * k * (1 - k);
+      if (zNet < NET_H) { point(s, g.by === 0 ? 1 : 0, 'Into the net.'); return s; }
+      s.sh = { ...g, cleared: true };
+    }
+    if (s.t - g.t0 >= g.T) {                                    // landed
+      const out = !inCourt(g.tx, g.ty);
+      const winner: Who = out ? (g.by === 0 ? 1 : 0) : g.by;
+      point(s, winner, out ? 'Out.' : 'It landed in.');
+      return s;
+    }
+    void p;
+  }
+  return s;
+}
+
+/** Plays a whole match with your side driven by `you(s)` (returns a shot or null each tick). For tests and for the server's sanity check. */
+export function simulate(you: (s: Bad) => { move: number; fwd: number; shot: Shot | null; aim: number }, seed = 7, maxSec = 3600): Bad {
+  let s = badNew(seed); const dt = 1 / 60;
+  for (let i = 0; i < maxSec * 60 && s.winner == null; i++) {
+    const a = you(s); if (a.shot) s = hit(s, a.shot, a.aim); s = step(s, dt, a.move, a.fwd);
+  }
+  return s;
+}

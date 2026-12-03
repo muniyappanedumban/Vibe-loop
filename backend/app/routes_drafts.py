@@ -1,0 +1,100 @@
+"""Draftbox: server-synced drafts for Drops, thoughts and Blinks, so a half-written post follows you to another device.
+
+  GET    /me/drafts            newest first (≤ limit)
+  PUT    /me/drafts/{id}       create or update. Send `baseVersion` (the version you last saw) to detect edits made on
+                               another device: if the server copy is newer you get 409 with the current draft
+                               (pass force=true to overwrite). Each save bumps `version`.
+  DELETE /me/drafts/{id}
+
+Only already-uploaded media (/media/...) is synced; local files stay on the device that picked them.
+Gate: features.drafts (FeatureGateMiddleware). Limits: limits.maxDrafts (default 50), 64 KB per draft body."""
+import json, re
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from .db import Base, get_db
+from . import models as M
+from .security import current_user
+
+router = APIRouter()
+MAX_BODY = 64 * 1024
+ID_RE = re.compile(r"^[\w-]{3,40}$")
+
+
+class Draft(Base):
+    __tablename__ = "drafts"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="post")  # post | thought | story
+    title: Mapped[str] = mapped_column(String(120), default="")
+    body: Mapped[dict] = mapped_column(JSON, default=dict)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    device: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    updated_at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
+
+
+def dj(d: Draft, db: Session | None = None) -> dict:
+    from .media_links import view
+    return {"id": d.id, "kind": d.kind, "title": d.title, "body": d.body, "view": view(db, d.body, d.user_id) if db is not None else {}, "version": d.version, "device": d.device, "createdAt": d.created_at, "updatedAt": d.updated_at}
+
+def max_drafts(db: Session, u: M.User) -> int:
+    from .user_app import setting
+    try: return max(1, min(500, int(setting(db, "limits.maxDrafts", u) or 50)))
+    except Exception: return 50
+
+
+class DraftIn(BaseModel):
+    kind: Literal["post", "thought", "story"] = "post"
+    body: dict = Field(default_factory=dict)
+    baseVersion: int | None = Field(default=None, ge=0)
+    force: bool = False
+    device: str = Field(default="", max_length=80)
+
+
+def _clean(body: dict) -> tuple[dict, str]:
+    """Keep the body small and portable: drop device-local file URIs, cap size, derive a title."""
+    from .media_links import plain
+    b = dict(body)
+    if isinstance(b.get("mediaUrl"), str): b["mediaUrl"] = plain(b["mediaUrl"])
+    if isinstance(b.get("media"), list): b["media"] = [{**m, "url": plain(m.get("url"))} if isinstance(m, dict) else m for m in b["media"]]
+    for k in ("mediaUrl",):
+        if isinstance(b.get(k), str) and not b[k].startswith("/media/"): b.pop(k)
+    if isinstance(b.get("media"), list): b["media"] = [m for m in b["media"] if isinstance(m, dict) and str(m.get("url", "")).startswith("/media/")][:20]
+    raw = json.dumps(b, ensure_ascii=False)
+    if len(raw.encode()) > MAX_BODY: raise HTTPException(413, "Draft is too large (64 KB max)")
+    title = str(b.get("text") or b.get("caption") or "").strip().replace("\n", " ")[:120]
+    return b, title
+
+
+@router.get("/me/drafts")
+def list_drafts(limit: int = Query(50, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Draft).where(Draft.user_id == u.id).order_by(Draft.updated_at.desc()).limit(limit)).all()
+    return {"items": [dj(d, db) for d in rows], "max": max_drafts(db, u)}
+
+
+@router.put("/me/drafts/{did}")
+def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not ID_RE.match(did): raise HTTPException(400, "Invalid draft id")
+    body, title = _clean(b.body)
+    d = db.get(Draft, did)
+    if d and d.user_id != u.id: raise HTTPException(404, "Draft not found")
+    if d:
+        if b.baseVersion is not None and b.baseVersion < d.version and not b.force:
+            return JSONResponse({"detail": "This draft was changed on another device", "current": dj(d, db)}, status_code=409)
+        d.kind, d.body, d.title, d.version, d.updated_at, d.device = b.kind, body, title, d.version + 1, M.now_ms(), b.device
+    else:
+        n = db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == u.id)) or 0
+        if n >= (mx := max_drafts(db, u)): raise HTTPException(409, f"You can keep up to {mx} drafts — publish or delete some first")
+        d = Draft(id=did, user_id=u.id, kind=b.kind, body=body, title=title, device=b.device); db.add(d)
+    db.commit(); return dj(d, db)
+
+
+@router.delete("/me/drafts/{did}")
+def delete_draft(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    d = db.get(Draft, did[:40])
+    if not d or d.user_id != u.id: raise HTTPException(404, "Draft not found")
+    db.delete(d); db.commit(); return {"ok": True}

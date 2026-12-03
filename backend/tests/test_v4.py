@@ -6,6 +6,15 @@ from tests.conftest import login
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 
+def real_zip(office: bool = False) -> bytes:
+    """A small valid archive (uploads of zip/docx are now inspected, #149 — fake 'PK' headers are refused)."""
+    import io, zipfile
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as f:
+        if office: f.writestr("[Content_Types].xml", "<Types/>"); f.writestr("word/document.xml", "<w/>")
+        else: f.writestr("logo.txt", "brand")
+    return b.getvalue()
+
 def upload(c, h, name, data, **kw):
     r = c.post("/uploads", headers=h, json={"filename": name, "size": len(data), "mime": "", **kw}); assert r.status_code == 200, r.text
     sid = r.json()["uploadId"]
@@ -35,7 +44,7 @@ def test_chunked_upload_resume_and_sha(client, riya):
         off = client.put(f"/uploads/{sid}/chunk?offset={off}", headers=oh, content=data[off:off + cs]).json()["received"]
     m = client.post(f"/uploads/{sid}/complete", headers=riya).json()
     assert m["kind"] == "file" and m["mime"] == "application/pdf" and m["size"] == len(data) and m["name"] == "deck.pdf" and m["url"].endswith(".pdf")
-    got = client.get(m["url"]); assert got.status_code == 200 and hashlib.sha256(got.content).hexdigest() == sha and "attachment" in got.headers["content-disposition"]
+    assert client.get(m["url"]).status_code == 404; got = client.get(m["url"], headers=riya); assert got.status_code == 200 and hashlib.sha256(got.content).hexdigest() == sha and "attachment" in got.headers["content-disposition"]
     assert client.get(f"/uploads/{sid}", headers=u(client, "u1")).status_code == 404  # someone else's session
 
 def test_sha_mismatch_and_limits(client, riya):
@@ -43,8 +52,8 @@ def test_sha_mismatch_and_limits(client, riya):
     r = client.post("/uploads", headers=riya, json={"filename": "a.txt", "size": len(data), "sha256": "0" * 64}).json()
     client.put(f"/uploads/{r['uploadId']}/chunk?offset=0", headers=riya, content=data)
     assert client.post(f"/uploads/{r['uploadId']}/complete", headers=riya).status_code == 400
-    assert client.post("/uploads", headers=riya, json={"filename": "big.mp4", "size": 1024 ** 3 + 1}).status_code == 413
-    assert client.post("/uploads", headers=riya, json={"filename": "big.mp4", "size": 1024 ** 3}).status_code == 200  # exactly 1 GB ok
+    assert client.post("/uploads", headers=riya, json={"filename": "big.mp4", "size": 1_000_000_001}).status_code == 413   # 1 GB is decimal (V2 spec)
+    assert client.post("/uploads", headers=riya, json={"filename": "big.mp4", "size": 1_000_000_000}).status_code == 200  # exactly 1 GB ok
     assert client.post("/uploads", headers=riya, json={"filename": "setup.exe", "size": 100}).status_code == 415
     assert client.post("/uploads", headers=riya, json={"filename": "run.sh", "size": 100}).status_code == 415
 
@@ -66,7 +75,7 @@ def test_video_60s_rule(client, riya):
 
 # ---------- chat files + idempotency ----------
 def test_chat_file_message_and_idempotent(client, riya):
-    f = upload(client, riya, "plan.docx", b"PK\x03\x04" + b"\x00" * 200)
+    f = upload(client, riya, "plan.docx", real_zip(office=True))
     body = {"id": "cli-msg-001", "kind": "file", "text": "", "attachment": {"url": f["url"]}}
     a = client.post("/conv/cv_u1/messages", headers=riya, json=body); assert a.status_code == 200, a.text
     b = client.post("/conv/cv_u1/messages", headers=riya, json=body); assert b.status_code == 200
@@ -207,10 +216,10 @@ def test_lens_allowlist(client, riya):
 def test_promo_targeting_country_state(client, riya, admin):
     # riya: IN / TN (seeded)
     g = lambda pl, h=riya: [p["id"] for p in client.get(f"/promos?placement={pl}", headers=h).json()]
-    assert g("home_banner") == ["promo_welcome"] and g("feed") == ["promo_in_week"] and g("chat_list") == ["promo_kovai"]
+    assert g("home_banner") == ["promo_welcome"] and set(g("feed")) == {"promo_in_week", "promo_kovai"} and g("chat_list") == []  # never in Hush
     assert client.get("/promos?placement=home_banner", headers=riya).json()[0]["label"] == "From VibeLoop"
     set_user("usr_riya", state="KA")
-    assert g("chat_list") == [] and g("feed") == ["promo_in_week"]
+    assert g("feed") == ["promo_in_week"]
     db = SessionLocal(); x = db.get(M.User, "usr_riya"); x.profile = {**x.profile, "country": "US"}; db.commit(); db.close()
     assert g("feed") == [] and g("home_banner") == ["promo_welcome"]
     assert [p["id"] for p in client.get("/promos?country=IN&placement=feed").json()] == ["promo_in_week"]  # anonymous via ?country=
@@ -225,6 +234,8 @@ def test_promo_time_window_priority_zone_and_switch(client, riya, admin):
     fut = mk(title="future", startAt=now + 3600_000).json(); past = mk(title="past", endAt=now - 1000).json()
     hi = mk(title="hi", priority=50).json(); lo = mk(title="lo", priority=1).json()
     z = mk(title="zone", target={"zones": ["IN-SOUTH"]}, priority=20).json()
+    prev = lambda st: [p["id"] for p in client.get(f"/admin/promos/preview?country=IN&state={st}", headers=admin).json()["items"]]
+    assert z["id"] in prev("TN") and z["id"] not in prev("DL") and z["id"] not in prev("MH")   # a South promo never leaves the South
     ids = [p["id"] for p in client.get("/promos?placement=explore", headers=riya).json()]
     assert ids == [hi["id"], z["id"], lo["id"]] and fut["id"] not in ids and past["id"] not in ids
     client.patch(f"/admin/promos/{fut['id']}", headers=admin, json={"startAt": now - 1000})
@@ -247,7 +258,7 @@ def test_admin_member_detail_and_search(client, admin, riya):
     set_user("usr_riya", last_seen_visible=False)
     assert client.get("/admin/users/usr_riya", headers=admin).json()["lastSeenAt"]  # staff still see it
     s = client.get("/admin/search?q=Kovai", headers=admin).json(); assert [p["id"] for p in s["promos"]] == ["promo_kovai"]
-    upload(client, riya, "brandkit.zip", b"PK\x03\x04" + b"\x00" * 50)
+    upload(client, riya, "brandkit.zip", real_zip())
     assert client.get("/admin/search?q=brandkit", headers=admin).json()["uploads"][0]["name"] == "brandkit.zip"
     assert client.get("/admin/uploads", headers=admin).json()[0]["name"] == "brandkit.zip"
 

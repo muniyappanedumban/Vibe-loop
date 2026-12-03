@@ -1,0 +1,367 @@
+"""ADS-2 ad formats, creative review and brand safety.
+
+A campaign carries one or more creatives. Each creative has a format, and the format decides where it can run:
+  image          one photo                         feed, explore
+  video          one video ≤ 60 s                   feed, explore, flicks
+  carousel       2–10 photos/videos, each a card    feed, explore
+  blink          one full-screen photo/video ≤ 15 s blinks (between stories)
+  flick          one video 5–60 s                   flicks (between short videos)
+  click_to_chat  photo/video + "Message us"         feed, explore — opens a DM with the business owner (labelled)
+  lead_form      photo + an instant form            feed, explore — name/phone/email/city with explicit consent
+Never in Hush, calls or Vault.
+
+Every creative goes through staff review (draft → pending → approved / rejected). Before review an automatic
+brand-safety check flags blocked terms, shouting, restricted categories without adults-only targeting, non-https or
+blocked landing domains, and media that isn't clean yet. "block" flags stop submission; "review" flags show to the
+reviewer. Editing an approved creative sends it back to draft. Campaigns that have creatives only serve an approved
+creative that fits the slot's placement; legacy campaigns (no creatives) keep serving their sponsored post.
+
+Leads are encrypted at rest, kept 90 days, visible only to the advertiser and finance/moderation staff, and a person
+can submit a given form once. Teens never see lead forms."""
+import json
+from typing import Literal
+from urllib.parse import urlparse
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy.exc import IntegrityError
+from .db import Base, get_db
+from . import models as M
+from . import models_ads as A
+from .security import current_user, audit
+from .perms import perm
+
+router = APIRouter()
+MOD = perm("moderation")
+REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
+DAY = 86_400_000
+LEAD_DAYS = 90
+FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "text")
+_HUSH = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # a quiet card only: image or click-to-chat, never video in Hush
+FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
+                     "flick": ("flicks",), "click_to_chat": ("feed", "explore") + _HUSH, "lead_form": ("feed", "explore"),
+                     "audio": ("feed", "explore"), "text": ("feed", "explore")}
+# Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
+TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
+CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more")
+LEAD_FIELDS = ("name", "phone", "email", "city")
+SAFETY_DEFAULTS = {"blockedTerms": ["guaranteed returns", "miracle cure", "100% cure", "get rich quick", "fairness cream", "lose 10 kg in"],
+                   "reviewTerms": ["free", "limited time", "only today", "cure", "investment", "loan"],
+                   "blockedDomains": [], "maxCapsRatio": 0.6}
+EXT = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"}
+
+
+class AdCreative(Base):
+    __tablename__ = "ad_creatives"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("crv"))
+    campaign_id: Mapped[str] = mapped_column(String(40), index=True)
+    advertiser_id: Mapped[str] = mapped_column(String(40), index=True)
+    format: Mapped[str] = mapped_column(String(14))
+    title: Mapped[str] = mapped_column(String(80), default=""); body: Mapped[str] = mapped_column(String(500), default="")
+    cta: Mapped[str] = mapped_column(String(20), default="Learn more"); url: Mapped[str] = mapped_column(String(300), default="")
+    media: Mapped[list] = mapped_column(JSON, default=list)          # [{mediaId, headline?, url?}] in order (carousel cards)
+    lead_form: Mapped[dict] = mapped_column(JSON, default=dict)      # {fields: [...], privacyUrl, thankYou}
+    status: Mapped[str] = mapped_column(String(10), default="draft", index=True)  # draft|pending|approved|rejected
+    safety: Mapped[dict] = mapped_column(JSON, default=dict)         # {flags: [{level, code, detail}], checkedAt}
+    review_note: Mapped[str] = mapped_column(String(300), default=""); reviewed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+
+
+class AdLead(Base):
+    __tablename__ = "ad_leads"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("lead"))
+    creative_id: Mapped[str] = mapped_column(String(40), index=True)
+    campaign_id: Mapped[str] = mapped_column(String(40), index=True)
+    advertiser_id: Mapped[str] = mapped_column(String(40), index=True)
+    user_id: Mapped[str] = mapped_column(String(40))
+    data: Mapped[str] = mapped_column(String(2000))                  # crypto_store-encrypted JSON
+    consent: Mapped[bool] = mapped_column(Boolean, default=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
+    __table_args__ = (UniqueConstraint("creative_id", "user_id", name="uq_ad_leads_creative_user"),)
+
+
+# ---------------- brand safety ----------------
+def safety_settings(db: Session) -> dict:
+    r = db.get(M.KV, ("ads", "brandSafety")); return {**SAFETY_DEFAULTS, **((r.value if r else None) or {})}
+
+def check(db: Session, cr: AdCreative, c: A.Campaign) -> list[dict]:
+    s = safety_settings(db); flags: list[dict] = []
+    text = " ".join([cr.title, cr.body]).strip(); low = text.lower()
+    for t in s["blockedTerms"]:
+        if t.lower() in low: flags.append({"level": "block", "code": "blocked_term", "detail": t})
+    for t in s["reviewTerms"]:
+        if t.lower() in low: flags.append({"level": "review", "code": "claim_term", "detail": t})
+    letters = [ch for ch in text if ch.isalpha()]
+    if len(letters) >= 12 and sum(ch.isupper() for ch in letters) / len(letters) > s["maxCapsRatio"]:
+        flags.append({"level": "review", "code": "shouting", "detail": "mostly capital letters"})
+    from .routes_advertisers import RESTRICTED
+    t = c.targeting or {}
+    if t.get("category") in RESTRICTED and not t.get("adultsOnly"):
+        flags.append({"level": "block", "code": "restricted_category", "detail": f"{t['category']} ads must target adults only"})
+    for u in [cr.url, *[(m or {}).get("url") or "" for m in cr.media or []], (cr.lead_form or {}).get("privacyUrl") or ""]:
+        if not u: continue
+        host = (urlparse(u).hostname or "").lower()
+        if not u.startswith("https://"): flags.append({"level": "block", "code": "insecure_url", "detail": u[:80]})
+        elif any(host == d or host.endswith("." + d) for d in s["blockedDomains"]): flags.append({"level": "block", "code": "blocked_domain", "detail": host})
+    for m in cr.media or []:
+        mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
+        if mf and mf.scan_status != "clean": flags.append({"level": "block" if mf.scan_status == "blocked" else "review", "code": "media_not_clean", "detail": mf.id})
+    return flags
+
+
+# ---------------- validation ----------------
+def media_url(mf: M.MediaFile) -> str: return f"/media/{mf.id}.{EXT.get(mf.mime, 'bin')}"
+
+def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None:
+    n = len(media)
+    want = {"image": (1, 1), "video": (1, 1), "carousel": (2, 10), "blink": (1, 1), "flick": (1, 1), "click_to_chat": (1, 1), "lead_form": (1, 1), "audio": (1, 2), "text": (0, 0)}[fmt]
+    if not want[0] <= n <= want[1]: raise HTTPException(400, f"A {fmt.replace('_', ' ')} ad needs {want[0]}{'' if want[0] == want[1] else f'–{want[1]}'} media item(s)")
+    for m in media:
+        mf = db.get(M.MediaFile, m.get("mediaId") or "")
+        if not mf or mf.owner_id != owner_id: raise HTTPException(400, "Use photos or videos you uploaded")
+        if mf.scan_status == "blocked": raise HTTPException(400, "One of the files was blocked by the safety check")
+        if fmt in ("image", "lead_form") and mf.kind != "image": raise HTTPException(400, "This format needs a photo")
+        d = mf.duration_sec
+        if fmt in ("video", "flick") and mf.kind != "video": raise HTTPException(400, "This format needs a video")
+        if fmt == "audio" and mf.kind not in ("audio", "image"): raise HTTPException(400, "Audio ads take one sound and an optional cover photo")
+        if fmt == "audio" and mf.kind == "audio" and d and d > 60: raise HTTPException(400, "Audio ads can be at most 60 seconds")
+        if fmt == "video" and d and d > 60: raise HTTPException(400, "Video ads can be at most 60 seconds")
+        if fmt == "flick" and d and not 5 <= d <= 60: raise HTTPException(400, "Flick ads are 5–60 seconds")
+        if fmt == "blink" and mf.kind == "video" and d and d > 15: raise HTTPException(400, "Blink ads are at most 15 seconds")
+        if m.get("url") and not str(m["url"]).startswith("https://"): raise HTTPException(400, "Card links must be https://")
+    from .system_voice import impersonates   # ONE LIST 1554: an ad never reads like a notice from VibeLoop (shared with promotions)
+    adv = db.scalar(select(A.Advertiser.business_name).where(A.Advertiser.owner_id == owner_id).limit(1))
+    if (w := impersonates(getattr(b, "title", ""), getattr(b, "body", ""), getattr(b, "cta", ""), adv, *[m.get("headline") for m in media])):
+        raise HTTPException(400, f"An ad can't read like a VibeLoop notice (found “{w}”)")
+    if b.url and not b.url.startswith("https://"): raise HTTPException(400, "Landing page must be https://")
+    if fmt == "audio" and sum(1 for m in media if (db.get(M.MediaFile, m.get("mediaId") or "") or M.MediaFile()).kind == "audio") != 1: raise HTTPException(400, "Audio ads need exactly one sound")
+    if fmt == "text":
+        if len(b.title.strip()) < 3 or len(b.body.strip()) < 10: raise HTTPException(400, "Text ads need a headline and at least a sentence")
+        if (b.style or "classic") not in TEXT_STYLES: raise HTTPException(400, f"Text styles: {', '.join(TEXT_STYLES)}")
+    if fmt == "click_to_chat" and b.cta != "Message us": raise HTTPException(400, "Click-to-chat ads use the 'Message us' button")
+    if fmt == "lead_form":
+        lf = b.leadForm or {}
+        fields = lf.get("fields") or []
+        if not fields or any(f not in LEAD_FIELDS for f in fields) or len(set(fields)) != len(fields):
+            raise HTTPException(400, f"Lead form fields: pick from {', '.join(LEAD_FIELDS)}")
+        if not str(lf.get("privacyUrl") or "").startswith("https://"): raise HTTPException(400, "Lead forms need your privacy policy link (https://)")
+    elif fmt in ("image", "video", "carousel") and not b.url: raise HTTPException(400, "Add a landing page (https://)")  # Blink/Flick ads may be awareness-only
+
+
+def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
+    items = []
+    for m in cr.media or []:
+        mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
+        if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "view": __import__("app.media_links", fromlist=["link"]).link(db, media_url(mf), mf.owner_id), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
+    d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
+         "leadForm": {k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")} or None,
+         "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None}
+    if full: d.update({"status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})
+    return d
+
+
+# ---------------- delivery hooks (used by routes_advertisers) ----------------
+def has_creatives(db: Session, cid: str) -> bool:
+    return db.scalar(select(func.count()).select_from(AdCreative).where(AdCreative.campaign_id == cid)) > 0
+
+def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | None:
+    """Approved creative of this campaign that fits the placement (rotates by viewer so each sees a stable one)."""
+    from .promo_settings import format_on  # Promotion Centre format switches: a format that is off is never served
+    from .ads_auction import known_adult
+    teen = not known_adult(u)   # or not known to be 18
+    ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
+          if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format == "lead_form") and format_on(db, x.format)]
+    return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
+
+def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
+    return not has_creatives(db, c.id) or for_slot(db, c, place, u) is not None
+
+
+# ---------------- business ----------------
+class CreativeIn(BaseModel):
+    format: Literal[FORMATS]  # type: ignore[valid-type]
+    title: str = Field(default="", max_length=80); body: str = Field(default="", max_length=500)
+    cta: Literal[CTAS] = "Learn more"  # type: ignore[valid-type]
+    url: str = Field(default="", max_length=300)
+    media: list[dict] = Field(default_factory=list, max_length=10)
+    leadForm: dict | None = None
+    style: str | None = Field(default=None, max_length=20)  # text ads: one of TEXT_STYLES
+
+def _own(db: Session, u: M.User, cid: str):
+    from .routes_advertisers import owned_campaign
+    return owned_campaign(db, u, cid)
+
+def _own_creative(db: Session, u: M.User, crid: str) -> tuple[A.Advertiser, A.Campaign, AdCreative]:
+    cr = db.get(AdCreative, crid)
+    if not cr: raise HTTPException(404, "Creative not found")
+    a, c = _own(db, u, cr.campaign_id)
+    return a, c, cr
+
+def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: CreativeIn):
+    media = [{k: v for k, v in (m or {}).items() if k in ("mediaId", "headline", "url")} for m in b.media]
+    validate(db, a.owner_id, b.format, media, b)
+    bad = [p for p in (c.placements or []) if p not in FORMAT_PLACEMENTS[b.format]]
+    if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")
+    cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media = b.format, b.title.strip(), b.body.strip(), b.cta, b.url.strip(), media
+    cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else ({"style": b.style or "classic"} if b.format == "text" else {})  # text ads keep their template here
+    cr.status, cr.review_note = "draft", ""
+    cr.safety = {"flags": check(db, cr, c), "checkedAt": M.now_ms()}
+
+@router.post("/business/campaigns/{cid}/creatives")
+def add_creative(cid: str, b: CreativeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a, c = _own(db, u, cid)
+    if db.scalar(select(func.count()).select_from(AdCreative).where(AdCreative.campaign_id == cid)) >= 10: raise HTTPException(400, "At most 10 creatives per campaign")
+    cr = AdCreative(campaign_id=cid, advertiser_id=a.id, format=b.format)
+    _apply(db, a, c, cr, b); db.add(cr); audit(db, u.handle, "creative.create", f"{cr.id} {b.format}"); db.commit()
+    return cr_json(db, cr)
+
+@router.get("/business/campaigns/{cid}/creatives")
+def list_creatives(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _own(db, u, cid)
+    return {"creatives": [cr_json(db, x) for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == cid).order_by(AdCreative.at))],
+            "formats": {f: list(p) for f, p in FORMAT_PLACEMENTS.items()}, "ctas": list(CTAS), "leadFields": list(LEAD_FIELDS)}
+
+@router.put("/business/creatives/{crid}")
+def edit_creative(crid: str, b: CreativeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a, c, cr = _own_creative(db, u, crid)
+    _apply(db, a, c, cr, b); audit(db, u.handle, "creative.edit", cr.id); db.commit()   # back to draft: needs review again
+    return cr_json(db, cr)
+
+@router.post("/business/creatives/{crid}/submit")
+def submit_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a, c, cr = _own_creative(db, u, crid)
+    if cr.status not in ("draft", "rejected"): raise HTTPException(409, f"Can't submit a {cr.status} creative")
+    cr.safety = {"flags": check(db, cr, c), "checkedAt": M.now_ms()}
+    blocks = [f for f in cr.safety["flags"] if f["level"] == "block"]
+    if blocks:
+        db.commit(); raise HTTPException(400, "Fix before submitting: " + "; ".join(f"{f['code'].replace('_', ' ')} ({f['detail']})" for f in blocks))
+    from .media_publish import may_publish
+    for n, m in enumerate(cr.media or [], 1):
+        mf = db.get(M.MediaFile, m.get("mediaId") or "")
+        if not mf: raise HTTPException(400, f"File {n} is gone. Upload it again")
+        if why := may_publish(db, mf, a.owner_id): raise HTTPException(400, f"File {n}: {why}")
+    cr.status = "pending"; audit(db, u.handle, "creative.submit", cr.id); db.commit()
+    return cr_json(db, cr)
+
+@router.delete("/business/creatives/{crid}")
+def delete_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _, _, cr = _own_creative(db, u, crid)
+    if db.scalar(select(AdLead.id).where(AdLead.creative_id == crid).limit(1)): raise HTTPException(409, "This creative has leads — keep it (pause the campaign instead)")
+    db.delete(cr); audit(db, u.handle, "creative.delete", crid); db.commit()
+    return {"deleted": True}
+
+@router.get("/business/leads")
+def my_leads(resp: Response, campaignId: str | None = None, limit: int = Query(1000, ge=1, le=1000), before: str | None = Query(None, max_length=80),
+             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_advertisers import my_adv
+    from .crypto_store import decrypt
+    a = my_adv(db, u); purge(db)
+    q = select(AdLead).where(AdLead.advertiser_id == a.id)
+    if campaignId: q = q.where(AdLead.campaign_id == campaignId)
+    from .paging import page
+    rows = page(db, q, AdLead.at, AdLead.id, limit, before, resp)
+    audit(db, u.handle, "leads.view", f"{a.id} {len(rows)}"); db.commit()
+    return {"leads": [{"id": x.id, "campaignId": x.campaign_id, "creativeId": x.creative_id, "fields": json.loads(decrypt(x.data) or "{}"), "at": x.at} for x in rows],
+            "retentionDays": lead_days(db)}
+
+def lead_days(db: Session) -> int:
+    from .user_app import setting as _st
+    return max(7, min(LEAD_DAYS, int(_st(db, "limits.adLeadRetentionDays") or LEAD_DAYS)))   # R96: admin may shorten, never past 90 (DPDP)
+
+
+def purge(db: Session) -> int:
+    n = db.query(AdLead).filter(AdLead.at < M.now_ms() - lead_days(db) * DAY).delete(synchronize_session=False)
+    return n
+
+
+# ---------------- viewers ----------------
+def _shown(db: Session, cr: AdCreative, u: M.User) -> bool:
+    return db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cr.campaign_id, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression").limit(1)) is not None
+
+class LeadIn(BaseModel):
+    fields: dict = Field(default_factory=dict); consent: bool
+
+@router.post("/ads/creatives/{crid}/lead")
+def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Instant form. Only for a lead-form ad this person was shown; explicit consent; once per form; teens can't."""
+    from .crypto_store import encrypt
+    cr = db.get(AdCreative, crid)
+    if not cr or cr.format != "lead_form" or cr.status != "approved": raise HTTPException(404, "Form not found")
+    from .adult import need_adult; need_adult(u, "Lead forms are for adults")
+    if not b.consent: raise HTTPException(400, "Tick the box to share your details with this business")
+    if not _shown(db, cr, u): raise HTTPException(404, "Form not found")
+    want = (cr.lead_form or {}).get("fields") or []
+    data = {k: str(b.fields.get(k) or "").strip()[:120] for k in want}
+    if any(not v for v in data.values()): raise HTTPException(400, "Please fill in every field")
+    if "email" in data and "@" not in data["email"]: raise HTTPException(400, "Enter a valid email")
+    if "phone" in data and sum(ch.isdigit() for ch in data["phone"]) < 10: raise HTTPException(400, "Enter a valid phone number")
+    if db.scalar(select(AdLead.id).where(AdLead.creative_id == crid, AdLead.user_id == u.id)): return {"submitted": True, "duplicate": True}
+    lead = AdLead(creative_id=crid, campaign_id=cr.campaign_id, advertiser_id=cr.advertiser_id, user_id=u.id, data=encrypt(json.dumps(data)), consent=True)
+    try:
+        with db.begin_nested(): db.add(lead); db.flush()
+    except IntegrityError:
+        return {"submitted": True, "duplicate": True}
+    adv = db.get(A.Advertiser, cr.advertiser_id)
+    if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title="New lead", body="Someone filled in your form", route="BusinessLeads"))
+    db.commit()
+    return {"submitted": True, "thankYou": (cr.lead_form or {}).get("thankYou") or "Thanks — the business will contact you."}
+
+@router.post("/ads/creatives/{crid}/chat")
+def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """'Message us': opens (or reuses) a DM with the business owner. Arrives as a message request unless already friends."""
+    from .routes_chat import open_dm
+    cr = db.get(AdCreative, crid)
+    if not cr or cr.format != "click_to_chat" or cr.status != "approved" or not _shown(db, cr, u): raise HTTPException(404, "Ad not found")
+    adv = db.get(A.Advertiser, cr.advertiser_id); owner = db.get(M.User, adv.owner_id) if adv else None
+    if not owner or owner.id == u.id: raise HTTPException(404, "Ad not found")
+    conv = open_dm(db, u, owner); db.commit()
+    return {"convId": conv.id, "business": adv.business_name, "route": "Chat"}
+
+
+# ---------------- staff review ----------------
+@router.get("/admin/ads/creatives")
+def review_queue(status: str = Query("pending", pattern="^(draft|pending|approved|rejected)$"), a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    rows = db.scalars(select(AdCreative).where(AdCreative.status == status).order_by(AdCreative.at).limit(200)).all()
+    out = []
+    for x in rows:
+        adv = db.get(A.Advertiser, x.advertiser_id); c = db.get(A.Campaign, x.campaign_id)
+        out.append({**cr_json(db, x), "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}})
+    return {"creatives": out}
+
+class ReviewIn(BaseModel):
+    action: Literal["approve", "reject"]; note: str = Field(default="", max_length=300)
+
+@router.post("/admin/ads/creatives/{crid}/review")
+def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+    cr = db.get(AdCreative, crid)
+    if not cr: raise HTTPException(404, "Creative not found")
+    if cr.status != "pending": raise HTTPException(409, f"Creative is {cr.status}")
+    c = db.get(A.Campaign, cr.campaign_id)
+    if b.action == "approve":
+        flags = check(db, cr, c) if c else []
+        if any(f["level"] == "block" for f in flags): raise HTTPException(400, "Brand-safety block flags must be fixed by the advertiser first")
+        from .media_publish import publish_for_review
+        for n, m in enumerate(cr.media or [], 1):   # approved ad media is public content; nothing is saved unless every file passes
+            mf = db.get(M.MediaFile, m.get("mediaId") or "")
+            publish_for_review(db, mf, mf.owner_id if mf else "", f"File {n} of this ad")
+    elif not b.note.strip(): raise HTTPException(400, "Tell the advertiser why it was rejected")
+    cr.status = "approved" if b.action == "approve" else "rejected"; cr.review_note, cr.reviewed_by = b.note, a.handle
+    adv = db.get(A.Advertiser, cr.advertiser_id)
+    if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Ad creative {cr.status}", body=b.note or (c.name if c else ""), route="Business"))
+    audit(db, a.handle, f"creative.{b.action}", f"{crid} {b.note}"); db.commit()
+    return cr_json(db, cr)
+
+@router.get("/admin/ads/brand-safety")
+def get_safety(a: M.User = Depends(MOD), db: Session = Depends(get_db)): return safety_settings(db)
+
+class SafetyIn(BaseModel):
+    blockedTerms: list[str] = Field(default_factory=list, max_length=500); reviewTerms: list[str] = Field(default_factory=list, max_length=500)
+    blockedDomains: list[str] = Field(default_factory=list, max_length=500); maxCapsRatio: float = Field(default=0.6, ge=0.2, le=1.0)
+
+@router.put("/admin/ads/brand-safety")
+def put_safety(b: SafetyIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    val = {"blockedTerms": [t.strip() for t in b.blockedTerms if t.strip()][:500], "reviewTerms": [t.strip() for t in b.reviewTerms if t.strip()][:500],
+           "blockedDomains": [d.strip().lower() for d in b.blockedDomains if d.strip()][:500], "maxCapsRatio": b.maxCapsRatio}
+    db.merge(M.KV(ns="ads", key="brandSafety", value=val)); audit(db, a.handle, "ads.brandSafety", f"{len(val['blockedTerms'])} blocked terms"); db.commit()
+    return safety_settings(db)

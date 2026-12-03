@@ -1,0 +1,358 @@
+"""EM-07 Vibe Desk · support tickets on top of Speak Up (one ticket system: speakup_tickets; no new tables).
+
+A support ticket is a Speak Up ticket with a support category. What Speak Up lacked is added here:
+  module (hush | glow), subject, department, rating, merge / related links  → KV ticketMeta:<id>
+  the conversation (user ↔ staff replies, staff-only internal notes)       → entries in the ticket's history
+  statuses: open (new) · assigned · reviewing (in progress) · waiting (for the user) · internal (waiting for our team) ·
+            escalated · actioned (resolved) · closed · reopened                     — routes_speakup.STATUSES
+User
+  POST /support/tickets {module, category, subject, details, attachments}   own uploads only (images, documents, voice)
+  GET  /support/tickets/{id}            the ticket + the public conversation (never internal notes)
+  POST /support/tickets/{id}/reply      · /reopen (≤ 7 days after it was resolved or closed) · /escalate (open > 48 h, once)
+  rating: Speak Up's POST /speakup/{id}/rate (#339) — read here for reports, not duplicated
+Staff (support perm, audited)
+  GET/PUT /admin/support/departments · GET/PUT /admin/support/routing (first matching rule wins: category / module / keyword)
+  GET  /admin/support/queue?department=&status=
+  POST /admin/support/tickets/{id}/reply {text | cannedId + lang, internal, waitForUser}
+  POST /admin/support/tickets/{id}/set {status?, priority?, department?}
+  POST /admin/support/tickets/{id}/merge {into} · /link {other}
+  GET  /admin/support/reports?days=   per agent (resolved, first response, resolution time, rating), ratings, pending
+Duplicate detection: a new ticket from the same person, same category, open in the last 7 days with a similar subject is
+flagged `possibleDuplicateOf` (the person sees it, staff can merge). Canned replies (grievance_desk) take per-language
+texts, so templates are multilingual. Privacy: a ticket holds only what the person sent; staff get no access to their
+chats or Hush messages through it."""
+import re
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import audit, current_user
+from .perms import perm
+
+router = APIRouter()
+SUP = perm("support")
+SUPPORT_CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")
+DAY = 86_400_000
+REOPEN_DAYS = 7
+ESCALATE_AFTER = 2 * DAY
+OPEN_STATES = ("open", "assigned", "reviewing", "waiting", "internal", "escalated", "reopened")
+# R67: the owner's names for the same statuses (one store; names on the wire). New · Open · Assigned · Waiting user · Waiting admin ·
+# Escalated · Resolved · Closed (+ Reopened). The stored values stay; both forms are accepted by /set.
+LABEL = {"open": "New", "reviewing": "Open", "assigned": "Assigned", "waiting": "Waiting user", "internal": "Waiting admin",
+         "escalated": "Escalated", "actioned": "Resolved", "closed": "Closed", "reopened": "Reopened"}
+FROM_LABEL = {v.lower(): k for k, v in LABEL.items()} | {"new": "open", "in progress": "reviewing", "resolved": "actioned"}
+# Which status may follow which (staff): a closed ticket only reopens; nothing goes back to New.
+NEXT = {"open": {"assigned", "reviewing", "waiting", "internal", "escalated", "actioned", "closed"},
+        "assigned": {"reviewing", "waiting", "internal", "escalated", "actioned", "closed"},
+        "reviewing": {"assigned", "waiting", "internal", "escalated", "actioned", "closed"},
+        "waiting": {"reviewing", "assigned", "internal", "escalated", "actioned", "closed"},
+        "internal": {"reviewing", "assigned", "waiting", "escalated", "actioned", "closed"},
+        "escalated": {"reviewing", "assigned", "waiting", "internal", "actioned", "closed"},
+        "actioned": {"closed", "reopened"}, "closed": {"reopened"},
+        "reopened": {"assigned", "reviewing", "waiting", "internal", "escalated", "actioned", "closed"}}
+
+
+def meta(db: Session, tid: str) -> dict:
+    r = db.get(M.KV, ("ticketMeta", tid)); return dict((r.value if r else None) or {})
+
+def _save_meta(db: Session, tid: str, m: dict): db.merge(M.KV(ns="ticketMeta", key=tid, value=m))
+
+def metas(db: Session, ids: list[str]) -> dict[str, dict]:
+    return {r.key: r.value or {} for r in db.scalars(select(M.KV).where(M.KV.ns == "ticketMeta", M.KV.key.in_(ids or [""])))}
+
+def _words(s: str) -> set[str]: return {w for w in re.findall(r"[a-z0-9]+", (s or "").lower()) if len(w) > 2}
+
+def similar(a: str, b: str) -> bool:
+    x, y = _words(a), _words(b)
+    return bool(x and y) and (x == y or len(x & y) / len(x | y) >= 0.6)
+
+def _settings(db: Session, key: str, default):
+    r = db.get(M.KV, ("supportDesk", key)); return (r.value if r else None) or default
+
+def route(db: Session, category: str, module: str, text: str) -> str | None:
+    t = text.lower()
+    for r in _settings(db, "routing", {"rules": []})["rules"]:
+        if r.get("category") and r["category"] != category: continue
+        if r.get("module") and r["module"] != module: continue
+        if r.get("keyword") and r["keyword"].lower() not in t: continue
+        return r["department"]
+    return None
+
+def _thread(t: M.Ticket, staff: bool) -> list[dict]:
+    return [{"at": h["at"], "from": h.get("from"), "by": h.get("by") if staff else None, "text": h.get("msg"), "attachments": h.get("attachments") or [],
+             **({"internal": True} if h.get("internal") else {})} for h in (t.history or []) if "msg" in h and (staff or not h.get("internal"))]
+
+def rating(t: M.Ticket) -> dict | None:
+    """Ratings are Speak Up's own (POST /speakup/{id}/rate, #339): a history entry {rating, ratingNote}. Read, never duplicated."""
+    r = next((h for h in reversed(t.history or []) if "rating" in h), None)
+    return {"stars": r["rating"], "note": r.get("ratingNote", ""), "at": r["at"]} if r else None
+
+def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
+    from .routes_speakup import ticket_json
+    m = meta(db, t.id)
+    out = {**ticket_json(db, t, staff), "module": m.get("module"), "subject": m.get("subject"), "department": m.get("department"),
+           "rating": rating(t), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
+           "conversation": _thread(t, staff), "statusLabel": LABEL.get(t.status, t.status)}
+    if staff:
+        from .routes_speakup import sla
+        from .grievance_desk import assignee
+        out["sla"] = sla(t); out["assignee"] = assignee(t)        # the Speak Up SLA and assignment, reused (one ticket system)
+    return out
+
+def _log(t: M.Ticket, entry: dict):
+    t.history = [*(t.history or []), {"at": M.now_ms(), **entry}]; t.updated_at = M.now_ms()
+
+def _notify(db: Session, t: M.Ticket, body: str):
+    db.add(M.Notice(user_id=t.reporter_id, kind="system", title=f"Support {t.code}: {t.status}", body=body[:300], route="SpeakUp", params={"id": t.id}))
+
+def _attachments(db: Session, u: M.User, urls: list[str]) -> list[str]:
+    from .routes_speakup import own_attachments
+    if any(not re.match(r"^/media/[\w.-]+$", x) for x in urls): raise HTTPException(400, "Attach files you uploaded (images, documents or a voice note)")
+    own_attachments(db, u, urls)
+    return urls
+
+
+# ---------------- user ----------------
+class NewIn(BaseModel):
+    module: Literal["hush", "glow"]; category: Literal[SUPPORT_CATS]  # type: ignore[valid-type]
+    subject: str = Field(min_length=4, max_length=120); details: str = Field(min_length=10, max_length=2000)
+    attachments: list[str] = Field(default_factory=list, max_length=10)
+
+@router.post("/support/tickets")
+def create(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_speakup import gate, new_code
+    from .ratelimit import enforce_write, client_ip
+    gate(db, u); enforce_write("report", u.id, client_ip(req))
+    att = _attachments(db, u, b.attachments)
+    now = M.now_ms()
+    dup = None
+    for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.category == b.category, M.Ticket.status.in_(OPEN_STATES), M.Ticket.at >= now - 7 * DAY)):
+        if similar(meta(db, t.id).get("subject", ""), b.subject): dup = t; break
+    t = M.Ticket(code=new_code(db), reporter_id=u.id, category=b.category, target_type="none", target_id=None, details=b.details.strip(), evidence=att,
+                 priority="high" if b.category in ("payment", "ads_billing", "login") else "normal", status="open", at=now, updated_at=now,
+                 history=[{"at": now, "status": "open", "public": "We got it. Your ticket is in the queue."}])
+    db.add(t); db.flush()
+    m = {"module": b.module, "subject": b.subject.strip(), "department": route(db, b.category, b.module, f"{b.subject} {b.details}")}
+    if dup: m["possibleDuplicateOf"] = dup.code
+    _save_meta(db, t.id, m)
+    audit(db, u.handle, "support.create", f"{t.code} {b.module}/{b.category}" + (f" dup?{dup.code}" if dup else "")); db.commit()
+    return view(db, t)
+
+def _own(db: Session, u: M.User, tid: str) -> M.Ticket:
+    t = db.get(M.Ticket, tid, with_for_update=True)
+    if not t or t.reporter_id != u.id: raise HTTPException(404, "Ticket not found")
+    return t
+
+@router.get("/support/tickets/{tid}")
+def get_one(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return view(db, _own(db, u, tid))
+
+class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=2000); attachments: list[str] = Field(default_factory=list, max_length=5)
+
+@router.post("/support/tickets/{tid}/reply")
+def reply(tid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t = _own(db, u, tid)
+    if t.status == "closed" or meta(db, t.id).get("mergedInto"): raise HTTPException(409, "This ticket is closed — reopen it or open a new one")
+    _log(t, {"from": "user", "msg": b.text.strip(), "attachments": _attachments(db, u, b.attachments)})
+    if t.status == "waiting": t.status = "reviewing"
+    db.commit(); return view(db, t)
+
+def _done_at(t: M.Ticket) -> int | None:
+    return next((h["at"] for h in reversed(t.history or []) if h.get("status") in ("actioned", "closed")), None)
+
+@router.post("/support/tickets/{tid}/reopen")
+def reopen(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t = _own(db, u, tid)
+    if t.status not in ("actioned", "closed") or meta(db, t.id).get("mergedInto"): raise HTTPException(409, "Only resolved or closed tickets can be reopened")
+    from .user_app import setting as _st
+    days = int(_st(db, "limits.supportReopenDays") or REOPEN_DAYS)   # R96: admin value
+    if (M.now_ms() - (_done_at(t) or 0)) > days * DAY: raise HTTPException(409, f"Tickets can be reopened within {days} days — open a new one")
+    t.status = "reopened"; _log(t, {"from": "user", "status": "reopened", "public": "You reopened this ticket."})
+    audit(db, u.handle, "support.reopen", t.code); db.commit(); return view(db, t)
+
+@router.post("/support/tickets/{tid}/escalate")
+def escalate(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t = _own(db, u, tid); m = meta(db, t.id)
+    if t.status not in OPEN_STATES or t.status == "escalated": raise HTTPException(409, "Only open tickets can be escalated")
+    if m.get("escalatedAt"): raise HTTPException(409, "Already escalated once")
+    if M.now_ms() - t.at < ESCALATE_AFTER: raise HTTPException(409, "You can escalate if it's still unresolved after 48 hours")
+    t.status, t.priority = "escalated", "high" if t.priority == "normal" else t.priority
+    m["escalatedAt"] = M.now_ms(); _save_meta(db, t.id, m)
+    _log(t, {"from": "user", "status": "escalated", "public": "Escalated to a senior member of the team."})
+    audit(db, u.handle, "support.escalate", t.code); db.commit(); return view(db, t)
+
+# ---------------- staff ----------------
+class Dept(BaseModel): id: str = Field(pattern=r"^[a-z0-9_-]{2,30}$"); name: str = Field(min_length=2, max_length=60)
+class Rule(BaseModel):
+    department: str = Field(max_length=30); category: str | None = Field(default=None, max_length=16)
+    module: Literal["hush", "glow"] | None = None; keyword: str | None = Field(default=None, min_length=2, max_length=40)
+
+@router.get("/admin/support/departments")
+def get_depts(a: M.User = Depends(SUP), db: Session = Depends(get_db)): return _settings(db, "departments", {"items": []})["items"]
+
+@router.put("/admin/support/departments")
+def put_depts(items: list[Dept], a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    if len(items) > 30 or len({d.id for d in items}) != len(items): raise HTTPException(400, "Up to 30 departments with unique ids")
+    db.merge(M.KV(ns="supportDesk", key="departments", value={"items": [d.model_dump() for d in items]}))
+    audit(db, a.handle, "support.departments", ",".join(d.id for d in items)); db.commit(); return get_depts(a, db)
+
+@router.get("/admin/support/routing")
+def get_routing(a: M.User = Depends(SUP), db: Session = Depends(get_db)): return _settings(db, "routing", {"rules": []})["rules"]
+
+@router.put("/admin/support/routing")
+def put_routing(rules: list[Rule], a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    known = {d["id"] for d in _settings(db, "departments", {"items": []})["items"]}
+    if len(rules) > 100 or any(r.department not in known for r in rules): raise HTTPException(400, "Rules must point at existing departments (max 100)")
+    db.merge(M.KV(ns="supportDesk", key="routing", value={"rules": [r.model_dump() for r in rules]}))
+    audit(db, a.handle, "support.routing", f"{len(rules)} rules"); db.commit(); return get_routing(a, db)
+
+@router.get("/admin/support/queue")
+def queue(department: str | None = None, status: str | None = None, limit: int = Query(200, ge=1, le=1000), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    from .grievance_desk import assignee
+    q = select(M.Ticket).where(M.Ticket.category.in_(SUPPORT_CATS)).order_by(M.Ticket.updated_at.desc()).limit(2000)
+    q = q.where(M.Ticket.status == status) if status else q.where(M.Ticket.status.in_(OPEN_STATES))
+    rows = list(db.scalars(q)); ms = metas(db, [t.id for t in rows])
+    if department: rows = [t for t in rows if ms.get(t.id, {}).get("department") == department]
+    from .routes_speakup import sla
+    return [{"id": t.id, "ticket": t.code, "status": t.status, "statusLabel": LABEL.get(t.status, t.status), "sla": sla(t), "priority": t.priority, "category": t.category, "module": ms.get(t.id, {}).get("module"),
+             "subject": ms.get(t.id, {}).get("subject"), "department": ms.get(t.id, {}).get("department"), "assignee": assignee(t),
+             "possibleDuplicateOf": ms.get(t.id, {}).get("possibleDuplicateOf"), "updatedAt": t.updated_at} for t in rows[:limit]]
+
+def _ticket(db: Session, tid: str) -> M.Ticket:
+    t = db.get(M.Ticket, tid, with_for_update=True)
+    if not t: raise HTTPException(404, "Ticket not found")
+    return t
+
+@router.get("/admin/support/tickets/{tid}/view")
+def staff_view(tid: str, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    t = db.get(M.Ticket, tid)
+    if not t: raise HTTPException(404, "Ticket not found")
+    return view(db, t, True)
+
+class StaffReplyIn(BaseModel):
+    text: str | None = Field(default=None, max_length=2000); cannedId: str | None = Field(default=None, max_length=32)
+    lang: str = Field(default="en", max_length=5); internal: bool = False; waitForUser: bool = False
+    reasonId: str | None = Field(default=None, max_length=32)      # R67: why (from the admin's reasons list), kept with the reply
+
+
+def fill(text: str, t: M.Ticket, db: Session, a: M.User) -> str:
+    """Placeholders in a template: {name} {ticket} {agent} {status}. Unknown ones stay as written; nothing else is looked up."""
+    who = db.get(M.User, t.reporter_id) if t.reporter_id else None
+    vals = {"name": (who.name.split()[0] if who and who.name else "there"), "ticket": t.code, "agent": a.name.split()[0] if a.name else "our team", "status": LABEL.get(t.status, t.status)}
+    return re.sub(r"\{(name|ticket|agent|status)\}", lambda m: vals[m.group(1)], text)
+
+@router.post("/admin/support/tickets/{tid}/reply")
+def staff_reply(tid: str, b: StaffReplyIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    t = _ticket(db, tid); text = (b.text or "").strip()
+    if b.cannedId:
+        from .grievance_desk import get_canned
+        c = next((x for x in get_canned(a, db) if x["id"] == b.cannedId), None)
+        if not c: raise HTTPException(404, "No such canned reply")
+        if c.get("on") is False: raise HTTPException(409, "That reply template is switched off")
+        text = fill(((c.get("texts") or {}).get(b.lang) or c["text"]).strip(), t, db, a)
+    if b.reasonId:
+        rs = {r["id"] for r in _settings(db, "reasons", {"items": []})["items"] if r.get("on", True)}
+        if b.reasonId not in rs: raise HTTPException(400, "Pick one of the reasons")
+    if not text: raise HTTPException(400, "Write a reply or pick a canned one")
+    _log(t, {"by": a.handle, "from": "staff", "msg": text, **({"internal": True} if b.internal else {}), **({"reason": b.reasonId} if b.reasonId else {}),
+             **({"template": b.cannedId} if b.cannedId else {})})
+    if not b.internal:
+        if b.waitForUser: t.status = "waiting"
+        elif t.status in ("open", "assigned", "reopened"): t.status = "reviewing"
+        _notify(db, t, text)
+    audit(db, a.handle, "support.reply", f"{t.code} {'internal' if b.internal else 'public'}"); db.commit(); return view(db, t, True)
+
+class SetIn(BaseModel):
+    status: str | None = Field(default=None, max_length=20)    # a stored status or the owner's name for it (LABEL)
+    priority: Literal["urgent", "high", "normal"] | None = None; department: str | None = Field(default=None, max_length=30)
+
+@router.post("/admin/support/tickets/{tid}/set")
+def staff_set(tid: str, b: SetIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    t = _ticket(db, tid); m = meta(db, t.id); ch = []
+    if b.department is not None:
+        if b.department and b.department not in {d["id"] for d in _settings(db, "departments", {"items": []})["items"]}: raise HTTPException(400, "Unknown department")
+        m["department"] = b.department or None; _save_meta(db, t.id, m); ch.append(f"department={b.department}")
+    if b.priority and b.priority != t.priority: t.priority = b.priority; ch.append(f"priority={b.priority}")
+    st = (b.status or "").strip()
+    st = st if st in LABEL else FROM_LABEL.get(st.lower(), "") if st else ""
+    if b.status and not st: raise HTTPException(422, "Unknown status")
+    if st and st != t.status and st not in NEXT.get(t.status, set()): raise HTTPException(409, f"A ticket that is {LABEL.get(t.status, t.status)} can't become {LABEL[st]}")
+    if st and st != t.status:
+        t.status = st; ch.append(f"status={st}")
+        msg = {"actioned": "Resolved. If it isn't, reply or reopen within 7 days.", "closed": "Closed.", "waiting": "We need something from you — please reply."}.get(st)
+        _log(t, {"by": a.handle, "status": st, **({"public": msg} if msg else {})})
+        if msg: _notify(db, t, msg)
+    if not ch: raise HTTPException(400, "Nothing to change")
+    t.updated_at = M.now_ms(); audit(db, a.handle, "support.set", f"{t.code} {' '.join(ch)}"); db.commit(); return view(db, t, True)
+
+class MergeIn(BaseModel): into: str = Field(max_length=40)
+
+@router.post("/admin/support/tickets/{tid}/merge")
+def merge(tid: str, b: MergeIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    src, dst = _ticket(db, tid), _ticket(db, b.into)
+    if src.id == dst.id or src.reporter_id != dst.reporter_id: raise HTTPException(400, "Merge only two different tickets from the same person")
+    if meta(db, dst.id).get("mergedInto"): raise HTTPException(400, "That ticket was itself merged")
+    ms = meta(db, src.id); ms["mergedInto"] = dst.code; _save_meta(db, src.id, ms)
+    src.status = "closed"; _log(src, {"by": a.handle, "status": "closed", "public": f"Merged into {dst.code} — we'll continue there."})
+    _log(dst, {"by": a.handle, "from": "staff", "internal": True, "msg": f"Merged {src.code} into this ticket: {src.details[:300]}"})
+    _notify(db, src, f"Merged into {dst.code} — we'll continue there.")
+    audit(db, a.handle, "support.merge", f"{src.code} -> {dst.code}"); db.commit(); return view(db, dst, True)
+
+class LinkIn(BaseModel): other: str = Field(max_length=40)
+
+@router.post("/admin/support/tickets/{tid}/link")
+def link(tid: str, b: LinkIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    x, y = _ticket(db, tid), _ticket(db, b.other)
+    if x.id == y.id: raise HTTPException(400, "Pick another ticket")
+    for p, q in ((x, y), (y, x)):
+        m = meta(db, p.id); m["related"] = sorted(set(m.get("related", [])) | {q.code}); _save_meta(db, p.id, m)
+    audit(db, a.handle, "support.link", f"{x.code} <-> {y.code}"); db.commit(); return view(db, x, True)
+
+@router.get("/admin/support/reports")
+def reports(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    from .grievance_desk import assignee
+    since = M.now_ms() - days * DAY
+    rows = list(db.scalars(select(M.Ticket).where(M.Ticket.category.in_(SUPPORT_CATS), M.Ticket.at >= since).limit(20000)))
+    ms = metas(db, [t.id for t in rows]); agents: dict[str, dict] = {}; stars = []; pending: dict[str, int] = {}
+    low: list[dict] = []
+    for t in rows:
+        m = ms.get(t.id, {})
+        if t.status in OPEN_STATES: k = m.get("department") or "unrouted"; pending[k] = pending.get(k, 0) + 1
+        if (r := rating(t)):
+            stars.append(r["stars"])
+            if r["stars"] <= 2: low.append({"id": t.id, "ticket": t.code, "stars": r["stars"], "note": r["note"], "category": t.category, "subject": m.get("subject")})
+        who = assignee(t) or next((h["by"] for h in (t.history or []) if h.get("from") == "staff"), None)
+        if not who: continue
+        g = agents.setdefault(who, {"agent": who, "tickets": 0, "resolved": 0, "firstResponseMs": [], "resolutionMs": [], "ratings": []})
+        g["tickets"] += 1
+        fr = next((h["at"] for h in (t.history or []) if h.get("from") == "staff" and not h.get("internal")), None)
+        if fr: g["firstResponseMs"].append(fr - t.at)
+        if (d := _done_at(t)): g["resolved"] += 1; g["resolutionMs"].append(d - t.at)
+        if (r := rating(t)): g["ratings"].append(r["stars"])
+    avg = lambda v: round(sum(v) / len(v)) if v else None  # noqa: E731
+    return {"days": days, "tickets": len(rows), "pendingByDepartment": pending, "lowRatings": low[:100],
+            "csat": {"ratings": len(stars), "average": round(sum(stars) / len(stars), 2) if stars else None, "distribution": {s: stars.count(s) for s in range(1, 6)}},
+            "agents": [{"agent": g["agent"], "tickets": g["tickets"], "resolved": g["resolved"], "avgFirstResponseMs": avg(g["firstResponseMs"]),
+                        "avgResolutionMs": avg(g["resolutionMs"]), "avgRating": round(sum(g["ratings"]) / len(g["ratings"]), 2) if g["ratings"] else None}
+                       for g in sorted(agents.values(), key=lambda g: -g["resolved"])]}
+
+
+
+# ---------------- R67 reasons list (on/off, per language) ----------------
+class Reason(BaseModel):
+    id: str = Field(pattern=r"^[a-z0-9_-]{2,32}$"); label: str = Field(min_length=2, max_length=60)
+    labels: dict[str, str] = Field(default_factory=dict, max_length=23); on: bool = True
+
+
+@router.get("/admin/support/reasons")
+def get_reasons(a: M.User = Depends(SUP), db: Session = Depends(get_db)): return _settings(db, "reasons", {"items": []})["items"]
+
+
+@router.put("/admin/support/reasons")
+def put_reasons(items: list[Reason], a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    if len(items) > 100 or len({i.id for i in items}) != len(items): raise HTTPException(400, "At most 100 reasons, each id once")
+    v = [i.model_dump() for i in items]; db.merge(M.KV(ns="supportDesk", key="reasons", value={"items": v}))
+    audit(db, a.handle, "support.reasons", ",".join(i.id for i in items)[:300]); db.commit(); return v

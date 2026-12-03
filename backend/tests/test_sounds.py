@@ -1,0 +1,73 @@
+from app.db import SessionLocal
+from app import models as M
+from tests.conftest import login
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_upload_review(client):
+    """These tests cover the Sound library itself; upload rights review is covered in test_rights_uploads.py."""
+    db = SessionLocal(); db.merge(M.KV(ns="rights", key="settings", value={"uploadReview": False})); db.commit(); db.close()
+
+
+def _audio(mid, owner="usr_riya", sec=12):
+    db = SessionLocal()
+    try: db.add(M.MediaFile(id=mid, owner_id=owner, mime="audio/mp4", size=100, kind="audio", duration_sec=sec)); db.commit()
+    finally: db.close()
+    return f"/media/{mid}.m4a"
+
+
+def test_original_sound_used_by_post_and_listed(client, riya):
+    url = _audio("snda1")
+    s = client.post("/sounds", headers=riya, json={"mediaUrl": url, "title": "Chai Beat", "genre": "lofi"})
+    assert s.status_code == 200, s.text
+    sid = s.json()["id"]; assert s.json()["source"] == "original" and s.json()["artist"]
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "with a sound", "sound": sid})
+    assert p.status_code == 200, p.text
+    got = client.get(f"/sounds/{sid}", headers=riya).json()
+    assert got["sound"]["uses"] == 1 and got["posts"][0]["id"] == p.json()["id"]
+    assert any(x["id"] == sid for x in client.get("/sounds?q=chai", headers=riya).json()["items"])
+
+
+def test_audio_post(client, riya):
+    url = _audio("snda2", sec=30)
+    r = client.post("/posts", headers=riya, json={"kind": "audio", "text": "voice note to the world", "mediaUrl": url})
+    assert r.status_code == 200, r.text
+    assert client.post("/posts", headers=riya, json={"kind": "audio", "text": "no file"}).status_code == 400
+
+
+def test_rejects_non_audio_and_others_files(client, riya):
+    db = SessionLocal(); db.add(M.MediaFile(id="sndimg", owner_id="usr_riya", mime="image/png", size=1, kind="image")); db.commit(); db.close()
+    assert client.post("/sounds", headers=riya, json={"mediaUrl": "/media/sndimg.png", "title": "x"}).status_code == 400
+    other = _audio("sndother", owner="u1")
+    assert client.post("/sounds", headers=riya, json={"mediaUrl": other, "title": "x"}).status_code == 400
+
+
+def test_admin_library_and_hide(client, admin, riya):
+    url = _audio("sndlib", owner="usr_admin", sec=60)
+    s = client.post("/admin/sounds", headers=admin, json={"mediaUrl": url, "title": "Monsoon", "artist": "VibeLoop Library"}).json()
+    assert s["source"] == "library"
+    assert client.patch(f"/admin/sounds/{s['id']}", headers=admin, json={"status": "hidden"}).json()["status"] == "hidden"
+    assert not any(x["id"] == s["id"] for x in client.get("/sounds", headers=riya).json()["items"])
+    assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "hidden sound", "sound": s["id"]}).status_code == 400
+    assert client.get("/admin/sounds", headers=riya).status_code == 403
+
+
+def test_switches(client, admin, riya):
+    client.put("/admin/config/base", headers=admin, json={"features": {"sounds": False, "audioPosts": False}})
+    assert client.get("/sounds", headers=riya).status_code == 403
+    url = _audio("snda3")
+    assert client.post("/posts", headers=riya, json={"kind": "audio", "text": "off", "mediaUrl": url}).status_code == 403
+
+
+def test_trending_sounds_rank_by_recent_public_uses(client, riya):
+    a = client.post("/sounds", headers=riya, json={"mediaUrl": _audio("sndt1"), "title": "Hot Track"}).json()["id"]
+    b = client.post("/sounds", headers=riya, json={"mediaUrl": _audio("sndt2"), "title": "Quiet Track"}).json()["id"]
+    for i in range(3): client.post("/posts", headers=riya, json={"kind": "thought", "text": f"hot {i}", "sound": a})
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "quiet", "sound": b})
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "circle only", "sound": b, "audience": "quiet"})
+    t = client.get("/sounds/trending?days=7", headers=riya)
+    assert t.status_code == 200, t.text
+    items = t.json()["items"]
+    assert [x["id"] for x in items][:2] == [a, b] and items[0]["usesInWindow"] == 3 and items[0]["trend"] == "new"
+    assert items[1]["usesInWindow"] == 1                                          # the non-public use isn't counted

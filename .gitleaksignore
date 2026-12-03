@@ -1,0 +1,4 @@
+# Planted values inside tests, read and confirmed by vibeloop1 (29 Nov 2026): not credentials.
+632b39cd6564ba7e3e820d9e5959e10369321313:backend/tests/test_connect_custom.py:generic-api-key:5
+9b6c7209fceb1154ac90d1748db4268fa146704b:backend/tests/test_connect_custom.py:generic-api-key:5
+73306cf513c6c91b505ae35e96e2a1c677ad983f:backend/tests/test_staff_private_data.py:generic-api-key:8

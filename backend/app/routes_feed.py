@@ -1,6 +1,6 @@
 """v4 paged feed + comments (paged list, delete, like). /bootstrap stays as is."""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, func, case
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -14,29 +14,37 @@ PAGE = 20
 
 def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidden: set | None = None) -> bool:
     """Audience "circle" = the author's Inner Circle (friends.close). circles = preloaded authors whose circle I'm in.
-    v6: private profiles (followRequests on) → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
+    v6: private profiles → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
     if p.author_id == me.id: return True
+    if p.audience == "quiet": return False      # "Only me" in the app: its author, nobody else by any read (staff only through a report or a case)
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
+    from .v2common import pending_deletion_ids
+    if p.author_id in pending_deletion_ids(db): return False  # the author's deletion is waiting: hidden, as if gone
     if hidden is not None:
         if p.author_id in hidden: return False
     else:
         a = db.get(M.User, p.author_id)
-        if a and (a.profile or {}).get("social_private") and not db.get(M.Edge, (me.id, "follow", a.id)):
-            if "vl_frq" not in db.info:
-                from .realtime import feature
-                db.info["vl_frq"] = feature(db, me, "followRequests")
-            if db.info["vl_frq"]: return False
+        from .private_account import is_private
+        from .leaving import leaving
+        if leaving(a): return False
+        if is_private(a) and not db.get(M.Edge, (me.id, "follow", a.id)): return False
+    if p.audience == "members":  # #175 subscriber-only: the creator's paying members (incl. cancelled-but-paid-up)
+        from .routes_earn import is_member
+        return is_member(db, me.id, p.author_id)
     if p.audience != "circle": return True
     if circles is not None: return p.author_id in circles
-    f = db.get(M.Friend, (p.author_id, me.id)); return bool(f and f.close)
+    from .v2common import blocked_between
+    f = db.get(M.Friend, (p.author_id, me.id)); return bool(f and f.close) and not blocked_between(db, p.author_id, me.id)
 
 def my_circles(db: Session, me: M.User) -> set:
-    return set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == me.id, M.Friend.close == True)))  # noqa: E712
+    from .v2common import _not_blocked
+    return set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == me.id, M.Friend.close == True, _not_blocked(M.Friend.user_id, me.id))))  # noqa: E712
 
 def blocked_ids(db: Session, me: M.User) -> set:
     """Both directions: people I blocked and people who blocked me."""
+    from .v2common import pending_deletion_ids
     return set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "block"))) | \
-           set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == me.id, M.Edge.kind == "block")))
+           set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == me.id, M.Edge.kind == "block"))) | (pending_deletion_ids(db) - {me.id})  # pending deletion: hidden
 
 def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     """IDOR guard for every post interaction: exists, not removed, audience allows me, no block either way."""
@@ -44,13 +52,29 @@ def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     if not p or p.hidden or not can_see(db, p, me) or (p.author_id != me.id and p.author_id in blocked_ids(db, me)): raise HTTPException(404, "Post not found")
     return p
 
+def viewable_posts(db: Session, ids, me: M.User) -> set[str]:
+    """viewable_post's answer for many at once, with as many questions for fifty as for one."""
+    posts = list(db.scalars(select(M.Post).where(M.Post.id.in_(set(ids))))) if ids else []
+    if not posts: return set()
+    from .private_account import is_private
+    by = {p.author_id for p in posts}; authors = list(db.scalars(select(M.User).where(M.User.id.in_(by))))
+    followed = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(by))))
+    closed = (by - {a.id for a in authors}) | {a.id for a in authors if is_private(a) and a.id not in followed}; circles, blocked = my_circles(db, me), blocked_ids(db, me)
+    return {p.id for p in posts if not p.hidden and can_see(db, p, me, circles, closed) and (p.author_id == me.id or p.author_id not in blocked)}
+
 @router.get("/feed")
-def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests"] = "foryou", cursor: int = Query(0, ge=0),
+def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests", "topics"] = "foryou", cursor: int = Query(0, ge=0),
          tag: str | None = Query(None, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .user_app import setting, LEGACY_TABS
     tabs = {LEGACY_TABS.get(t, t).lower() for t in (setting(db, "defaults.glow.feedTabs", u) or [])}
-    if tabs and mode not in tabs: raise HTTPException(403, "This feed is turned off")
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    # "topics" is its own section (features.topicFollow), not one of the admin's stream tabs
+    if tabs and mode != "topics" and mode not in tabs: raise HTTPException(403, "This feed is turned off")
+    topics: set[str] = set()
+    if mode == "topics":
+        from .routes_topics import _on, my_topics
+        _on(db, u); topics = set(my_topics(db, u))
+        if not topics: return {"mode": mode, "items": [], "nextCursor": None}
+    blocked = blocked_ids(db, u)
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private
     hid = hidden_private(db, u)
@@ -59,47 +83,86 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None))  # noqa: E712
     if blocked: q = q.where(M.Post.author_id.not_in(blocked))
     if mode == "circle":
-        mine = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) | set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+        from .v2common import followed_by, friends_of
+        mine = set(followed_by(db, u.id)) | set(friends_of(db, u.id))
         q = q.where(M.Post.author_id.in_(mine | {u.id}))
     if mode in ("mood", "interests"):
         if not tag: raise HTTPException(400, "Pick a mood or interest")
         q = q.where(func.lower(M.Post.mood if mode == "mood" else M.Post.interest) == tag.lower()).order_by(M.Post.at.desc(), M.Post.id)
+    elif mode == "topics":
+        q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(M.Post.at.desc(), M.Post.id)
     elif mode == "trending":
         q = q.where(M.Post.at > M.now_ms() - 7 * 86_400_000).order_by((M.Post.shares * 20 + M.Post.views).desc(), M.Post.at.desc(), M.Post.id)
     elif mode == "foryou":
         # For You: engagement with time decay (Hacker-News style) + a boost for people you follow / are friends with.
-        follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) | set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+        from .v2common import followed_by, friends_of
+        follows = set(followed_by(db, u.id)) | set(friends_of(db, u.id))
         age_h = (M.now_ms() - M.Post.at) / 3_600_000.0
-        score = (M.Post.shares * 20 + M.Post.views + 1) / func.power(age_h + 2, 1.5)
-        if follows: score = score + case((M.Post.author_id.in_(follows), 3.0), else_=0.0)
+        # Feed Dial (user-owned): friends 0..1 scales the boost for people you know (0 = pure discovery);
+        # hype 0..1 raises how much raw engagement counts vs. freshness (0 = calm, recent-first).
+        from .realtime import feature
+        dial = ((u.social or {}).get("feedDial") or {}) if feature(db, u, "feedDial") else {}
+        fr, hype = float(dial.get("friends", 0.5)), float(dial.get("hype", 0.5))
+        score = func.power(M.Post.shares * 20 + M.Post.views + 1, 0.5 + hype) / func.power(age_h + 2, 1.5)
+        if follows: score = score + case((M.Post.author_id.in_(follows), 6.0 * fr), else_=0.0)
         q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(score.desc(), M.Post.at.desc(), M.Post.id)
     else: q = q.order_by(M.Post.at.desc(), M.Post.id)
     out, off, more = [], cursor, False
+    # topics: the tag match runs here, so one request reads at most SCAN_MAX rows and returns the cursor it reached
+    # (vibeloop3 T1: a rare tag must not make a request scan 30 days of posts)
+    from .routes_topics import SCAN_MAX
     while True:  # skip posts the caller may not see, keep pages full
-        rows = db.scalars(q.offset(off).limit(PAGE * 2)).all()
+        if mode == "topics" and off - cursor >= SCAN_MAX:
+            more = db.scalars(q.offset(off).limit(1)).first() is not None; break
+        rows = db.scalars(q.offset(off).limit(PAGE * 2)).all(); hid.load(p.author_id for p in rows)
         for p in rows:
             if len(out) == PAGE: more = True; break
             off += 1
+            if mode == "topics":
+                from .routes_topics import post_has_topic
+                if not post_has_topic(p, topics): continue
             if can_see(db, p, u, circles, hid): out.append(p)
         if more or len(rows) < PAGE * 2: break
     if not more and len(out) == PAGE: more = db.scalars(q.offset(off).limit(1)).first() is not None
     if out: db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in out}))).all()
     return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": off if more else None}
 
+def comment_shown(db: Session, c: M.Comment, me: M.User):
+    """404 for a comment hidden from me (a block either way, or under one): it can't be liked or answered by its id."""
+    from .serial import comments_visible
+    if not db.scalar(select(M.Comment.id).where(M.Comment.id == c.id, comments_visible([c.post_id], me))): raise HTTPException(404, "Comment not found")
+
 def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
     by = db.get(M.User, c.by)
     return {"id": c.id, "postId": c.post_id, "by": me_id(c.by, me), "user": user_json(by) if by else None, "text": c.text, "at": c.at,
-            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held}
+            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held,
+            "editedAt": c.edited_at, "pinned": bool(c.pinned), "mediaUrl": c.media_url, "moji": c.moji, "folded": _fold(db, me, c)}
+
+
+def _fold(db: Session, me: M.User, c: M.Comment):
+    from .ai_abuse import fold   # R71: hurtful comments folded for the viewer, text kept for "tap to see" (features.ai_abuse OFF → None)
+    return fold(db, me, c)
 
 @router.get("/posts/{pid}/comments")
-def list_comments(pid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    p = db.get(M.Post, pid)
-    if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
-    q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id)).order_by(M.Comment.at, M.Comment.id)  # noqa: E712
+def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    viewable_post(db, pid, u)  # hidden / visibility / blocks in both directions
+    q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
+    from .leaving import away_ids
+    blocked = away_ids(db, u)
+    from .serial import comments_visible
+    vis = comments_visible([pid], u)
+    if blocked: vis = vis & M.Comment.by.not_in(blocked)
+    q = q.where(vis)
+    likes = func.coalesce(func.json_array_length(M.Comment.liked_by), 0)
+    order = {"old": (M.Comment.at, M.Comment.id), "new": (M.Comment.at.desc(), M.Comment.id.desc()), "top": (likes.desc(), M.Comment.at)}[sort]
+    q = q.order_by(M.Comment.pinned.desc(), *order)  # the author's pinned comment always leads
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     if rows: db.scalars(select(M.User).where(M.User.id.in_({c.by for c in rows}))).all()  # batch authors
-    total = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, M.Comment.held == False))  # noqa: E712
-    return {"items": [comment_json(db, c, u) for c in rows[:PAGE]], "nextCursor": cursor + PAGE if len(rows) > PAGE else None, "total": total}
+    total = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, M.Comment.held == False, vis))  # noqa: E712
+    page = rows[:PAGE]; parents = {c.reply_to for c in page if c.reply_to}
+    shown = set(db.scalars(select(M.Comment.id).where(M.Comment.id.in_(parents), vis))) if parents else set()
+    return {"items": [{**comment_json(db, c, u), **({"replyTo": None} if c.reply_to and c.reply_to not in shown else {})} for c in page],  # your own reply to a hidden comment stands alone
+             "nextCursor": cursor + PAGE if len(rows) > PAGE else None, "total": total}
 
 @router.delete("/comments/{cid}")
 def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -111,12 +174,18 @@ def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = De
     db.delete(c); db.commit(); return {"ok": True}
 
 @router.post("/comments/{cid}/like")
-def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):
+    from .ratelimit import enforce_write, client_ip; enforce_write("react", u.id, client_ip(req) if req else "", db, u)   # counted; guardian consent unchanged
     c = db.get(M.Comment, cid)
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
-    viewable_post(db, c.post_id, u)
+    p = viewable_post(db, c.post_id, u); comment_shown(db, c, u)
+    from .interactions import need; need(db, u, "glowLikes", p)   # R44 items 6–7
     lb = list(c.liked_by or [])
-    c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]; db.commit(); return comment_json(db, c, u)
+    liked = u.id not in lb
+    c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]
+    if liked:
+        from .social_notify import comment_like; comment_like(db, u, c)
+    db.commit(); return comment_json(db, c, u)
 
 # ---------- Glow: profile grids + server search ----------
 def _follow_state(db: Session, me: M.User, t: M.User) -> str:
@@ -124,12 +193,33 @@ def _follow_state(db: Session, me: M.User, t: M.User) -> str:
     pend = db.scalar(select(M.FollowRequest.id).where(M.FollowRequest.from_id == me.id, M.FollowRequest.to_id == t.id, M.FollowRequest.status == "pending").limit(1))
     return "requested" if pend else "none"
 
+def _relation(db: Session, u: M.User, t: M.User) -> dict:
+    """V7 profile: mutuals (people you follow who follow them; shared Squad friends) and your restrict state."""
+    if t.id == u.id: return {"mutuals": {"count": 0, "sample": []}, "mutualFriends": 0, "restricted": False}
+    from .serial import creator_json
+    from .v2common import followed_by, friends_of
+    mine = followed_by(db, u.id)
+    ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine), M.Edge.user_id.not_in(blocked_ids(db, u)))).all()
+    from .leaving import away_ids, leaving
+    sample = [x for x in db.scalars(select(M.User).where(M.User.id.in_(ids[:20]), M.User.suspended == False)) if not leaving(x)][:3] if ids else []  # noqa: E712
+    from .v2common import photo_friends
+    pf = photo_friends(db, sample)
+    myf = friends_of(db, u.id)
+    away = away_ids(db, u) | set(blocked_ids(db, u))            # leaving, blocked either way
+    fr = list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == t.id, M.Friend.friend_id.in_(myf))))
+    sus = set(db.scalars(select(M.User.id).where(M.User.id.in_(set(ids) | set(fr) or {""}), M.User.suspended == True)))  # noqa: E712
+    mf = len([i for i in fr if i not in away and i not in sus])    # shared friends follow the same rules as the follow mutuals (vibeloop5 MED)
+    return {"mutuals": {"count": len([i for i in ids if i not in away and i not in sus]), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0, pf)["avatar"]} for x in sample]},
+            "mutualFriends": mf, "restricted": bool(db.get(M.Edge, (u.id, "restrict", t.id)))}
+
 @router.get("/users/{uid}/posts")
 def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A person's Drops grid (own profile with uid=me, or a creator profile). Private/blocked rules as in /feed."""
     from .serial import creator_json
     t = u if uid == "me" else db.get(M.User, uid[:40])
     if not t or t.suspended or (t.id != u.id and t.id in blocked_ids(db, u)): raise HTTPException(404, "User not found")
+    from .leaving import hidden_from
+    if hidden_from(u, t): raise HTTPException(404, "User not found")
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == t.id)) or 0
     following = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == t.id)) or 0
     from .routes_schedule import publish_due
@@ -138,9 +228,11 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     more = len(rows) > PAGE; rows = rows[:PAGE]
     vis = [p for p in rows if can_see(db, p, u)]
-    total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None))) or 0  # noqa: E712
+    total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
+                                                                   *(() if t.id == u.id else (M.Post.audience != "quiet",)))) or 0      # nobody else counts "Only me" posts
     locked = t.id != u.id and bool(rows) and not vis
-    return {"user": {**creator_json(t, followers), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t)},
+    return {"user": {**creator_json(t, followers), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
+                     "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t)},
             "items": posts_json(db, vis, u), "locked": locked, "nextCursor": cursor + PAGE if more else None}
 
 @router.get("/search")
@@ -150,9 +242,12 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     like = f"%{q.strip().lower()}%"; hide = blocked_ids(db, u)
     users = db.scalars(select(M.User).where(M.User.suspended == False, M.User.id != u.id,  # noqa: E712
         func.lower(M.User.name).like(like) | func.lower(M.User.handle).like(like) | func.lower(func.coalesce(M.User.city, "")).like(like) | func.lower(func.coalesce(M.User.bio, "")).like(like)).limit(20)).all()
-    users = [x for x in users if x.id not in hide]
+    from .leaving import leaving
+    users = [x for x in users if x.id not in hide and not leaving(x)]
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in users])).group_by(M.Edge.target)).all()) if users else {}
     posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}),  # noqa: E712
         func.lower(M.Post.text).like(like) | func.lower(M.Post.mood).like(like) | func.lower(M.Post.interest).like(like) | func.lower(func.coalesce(M.Post.place, "")).like(like)).order_by(M.Post.at.desc()).limit(40)).all()
     posts = [p for p in posts if can_see(db, p, u)][:20]
-    return {"q": q, "people": [{**creator_json(x, fol.get(x.id, 0)), "followState": _follow_state(db, u, x)} for x in users], "posts": posts_json(db, posts, u)}
+    from .v2common import photo_friends
+    pf = photo_friends(db, users)
+    return {"q": q, "people": [{**creator_json(x, fol.get(x.id, 0), pf), "followState": _follow_state(db, u, x)} for x in users], "posts": posts_json(db, posts, u)}

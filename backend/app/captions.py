@@ -1,0 +1,153 @@
+"""Auto captions (#98) — self-hosted speech-to-text with whisper.cpp, no third-party service, nothing leaves the server.
+
+  POST /posts/{pid}/captions/auto   queue a captions job for your own video Drop      (features.autoCaptions)
+  GET  /posts/{pid}/captions        job status + the current captions
+  PUT  /posts/{pid}/captions        save edited captions [{text, at, align, style}]  (always allowed on your own video)
+
+The job runs in the existing render worker thread: ffmpeg extracts 16 kHz mono audio, whisper.cpp ("base" model, CPU,
+WHISPER_THREADS threads) writes JSON segments, and they're stored as editable overlay captions in Post.edit.captions —
+the same field the in-app caption editor and the video player already use. Jobs live in kv ns="captions" (no table).
+
+If this server can't do it (no ffmpeg, no whisper binary, no model file, or it runs past CAPTION_TIMEOUT_SEC) the job ends
+"unavailable" with a plain message instead of hanging. Configure with WHISPER_BIN and WHISPER_MODEL (path to
+ggml-base.bin); WHISPER_BIN defaults to whisper-cli / whisper-cpp / main on PATH.
+"""
+import json, logging, os, secrets, shutil, subprocess
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db, SessionLocal
+from . import models as M
+from .security import current_user, audit
+
+log = logging.getLogger("vibeloop.captions")
+router = APIRouter()
+NS = "captions"
+TIMEOUT_SEC = int(os.environ.get("CAPTION_TIMEOUT_SEC", "600"))
+THREADS = os.environ.get("WHISPER_THREADS", "2")
+MAX_SEGMENTS, MAX_TEXT = 60, 80
+UNAVAILABLE = "Auto captions aren't available on this server yet — you can still type captions yourself."
+
+
+def whisper_bin() -> str | None:
+    b = os.environ.get("WHISPER_BIN")
+    if b: return b if os.path.isfile(b) and os.access(b, os.X_OK) else None
+    for name in ("whisper-cli", "whisper-cpp", "whisper.cpp"):
+        if (p := shutil.which(name)): return p
+    return None
+
+def whisper_model() -> str | None:
+    m = os.environ.get("WHISPER_MODEL", "")
+    return m if m and os.path.isfile(m) else None
+
+def capable() -> bool:
+    from .render import FFMPEG
+    return bool(FFMPEG and whisper_bin() and whisper_model())
+
+def parse_whisper_json(data: dict) -> list[dict]:
+    """whisper.cpp -oj output → overlay captions [{text, at (s), until (s), align, style, auto}]."""
+    out = []
+    for seg in data.get("transcription") or []:
+        text = " ".join((seg.get("text") or "").split()).strip()
+        if not text or text.startswith("[") and text.endswith("]"): continue  # [Music], [BLANK_AUDIO] …
+        off = seg.get("offsets") or {}
+        at, until = round((off.get("from") or 0) / 1000, 2), round((off.get("to") or 0) / 1000, 2)
+        out.append({"text": text[:MAX_TEXT], "at": at, "until": until, "align": "center", "style": "clean", "auto": True})
+        if len(out) >= MAX_SEGMENTS: break
+    return out
+
+def _video_post(db: Session, pid: str, u: M.User) -> M.Post:
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    if p.media_kind != "video": raise HTTPException(400, "Captions are for video Drops")
+    return p
+
+def _job(db: Session, pid: str) -> M.KV | None: return db.get(M.KV, (NS, pid))
+
+
+@router.post("/posts/{pid}/captions/auto")
+def request_auto(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "autoCaptions"): raise HTTPException(403, "Auto captions are switched off")
+    p = _video_post(db, pid, u)
+    j = _job(db, p.id)
+    if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"], "captions": (p.edit or {}).get("captions") or []}
+    val = {"postId": p.id, "src": p.media_url, "status": "queued", "at": M.now_ms(), "by": u.id}
+    if not capable(): val.update(status="unavailable", error=UNAVAILABLE)
+    db.merge(M.KV(ns=NS, key=p.id, value=val)); audit(db, u.handle, "captions.request", p.id); db.commit()
+    return {"status": val["status"], "error": val.get("error"), "captions": (p.edit or {}).get("captions") or []}
+
+@router.get("/posts/{pid}/captions")
+def get_captions(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _video_post(db, pid, u); j = _job(db, p.id); v = (j.value if j else None) or {}
+    return {"status": v.get("status", "none"), "error": v.get("error"), "captions": (p.edit or {}).get("captions") or [], "available": capable()}
+
+class Cap(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_TEXT); at: float = Field(ge=0, le=3600); until: float | None = Field(default=None, ge=0, le=3600)
+    align: Literal["left", "center", "right"] = "center"; style: Literal["pop", "clean", "neon"] = "clean"
+    alt: str | None = Field(default=None, max_length=MAX_TEXT)   # R49: a second line (e.g. Tanglish under Tamil) for bilingual captions
+class CapsIn(BaseModel): captions: list[Cap] = Field(max_length=MAX_SEGMENTS)
+
+@router.put("/posts/{pid}/captions")
+def put_captions(pid: str, b: CapsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _video_post(db, pid, u)
+    caps = sorted(({**c.model_dump(exclude_none=True), "text": c.text.strip(), **({"alt": c.alt.strip()} if c.alt and c.alt.strip() else {})} for c in b.captions), key=lambda c: c["at"])
+    p.edit = {**(p.edit or {}), "captions": caps}; audit(db, u.handle, "captions.edit", f"{p.id} {len(caps)}"); db.commit()
+    return {"captions": caps}
+
+
+# ---------------- worker (called from render.render_loop) ----------------
+def process(db: Session, row: M.KV) -> str:
+    from .render import FFMPEG, path_of, media_dir
+    job = dict(row.value); p = db.get(M.Post, job["postId"])
+    def finish(status: str, error: str | None = None):
+        job.update(status=status, error=error, at=M.now_ms()); row.value = job; db.commit(); return status
+    if not p or p.hidden: return finish("dropped", "Post removed")
+    if not capable(): return finish("unavailable", UNAVAILABLE)
+    job["src"] = used = p.media_url or ""   # what people see now: after a render that is the rendered clip
+    src = path_of(used)
+    if not src: return finish("failed", "Video file is missing")
+    base = os.path.join(media_dir(), f"cap-{secrets.token_hex(6)}"); wav = base + ".wav"
+    try:
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=120, capture_output=True)
+        subprocess.run([whisper_bin(), "-m", whisper_model(), "-f", wav, "-oj", "-of", base, "-l", "auto", "-t", str(THREADS), "-np"], check=True, timeout=TIMEOUT_SEC, capture_output=True)
+        with open(base + ".json", encoding="utf-8") as fh: caps = parse_whisper_json(json.load(fh))
+    except subprocess.TimeoutExpired:
+        return finish("unavailable", "This server is too slow for auto captions right now — type them instead.")
+    except Exception as e:
+        log.warning("captions failed for %s: %s", p.id, e); return finish("failed", "Couldn't make captions for this video")
+    finally:
+        for f in (wav, base + ".json"):
+            try: os.remove(f)
+            except FileNotFoundError: pass
+        from .render import release
+        release(src)   # s3 mode: drop the temp copy of the source
+    db.refresh(p)
+    if (p.media_url or "") != used:   # the render finished while this ran: these times and words are the other file's
+        job["again"] = int(job.get("again", 0)) + 1
+        return finish("queued" if job["again"] <= 3 else "failed", "The video changed while captions were made")
+    job["kept"] = True
+    if not (p.edit or {}).get("rendered"):
+        from .caption_range import keep
+        caps = keep(caps, (p.edit or {}).get("trimStart"), (p.edit or {}).get("trimEnd"))
+    if not caps: return finish("done", "No speech found")
+    manual = [c for c in ((p.edit or {}).get("captions") or []) if not c.get("auto")]  # keep anything the creator typed
+    p.edit = {**(p.edit or {}), "captions": sorted(manual + caps, key=lambda c: c.get("at", 0))[:MAX_SEGMENTS]}
+    return finish("done")
+
+def run_pending(limit: int = 2) -> int:
+    n = 0
+    for _ in range(limit):
+        db = SessionLocal()
+        try:
+            q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)
+            row = db.scalars(q).first()
+            if not row: db.rollback(); break
+            row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.flush()
+            process(db, row); n += 1
+        except Exception:
+            log.exception("captions worker error"); db.rollback()
+        finally: db.close()
+    return n

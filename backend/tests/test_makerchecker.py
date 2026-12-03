@@ -1,0 +1,111 @@
+from app.db import SessionLocal
+from app import models as M
+from app import ledger as L
+from app.routes_money import mark_paid
+from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
+
+
+def finance_staff(client):
+    db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "finance_admin"; db.commit(); email = u.email; db.close()
+    return login(client, email)
+
+def on(client, admin, **x):
+    verified_kyc()
+    client.put("/admin/money/settings", json={"money": True, "tips": True, "platformFees": True}, headers=admin)
+    r = client.put("/admin/approvals/settings", json={"enabled": True, **x}, headers=admin); assert r.status_code == 200, r.text
+
+def paid(amount=10000):
+    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="u4", kind="tip", ref_id="x", creator_id="usr_riya", amount=amount, provider="razorpay", test_mode=False)
+    db.add(o); db.commit(); mark_paid(db, o.id, "razorpay"); db.commit(); oid = o.id; db.close(); return oid
+
+
+def test_off_by_default_executes_directly(client, admin):
+    assert client.get("/admin/approvals/settings", headers=admin).json()["enabled"] is False
+    r = client.post("/admin/ledger/adjustments", json={"creatorId": "u4", "amount": 500, "reason": "goodwill", "idempotencyKey": "mc-off-0001"}, headers=admin)
+    assert r.status_code == 200 and r.json()["net"] == 500
+
+
+def test_adjustment_needs_a_second_person(client, admin):
+    on(client, admin)
+    fin = finance_staff(client)
+    r = client.post("/admin/ledger/adjustments", json={"creatorId": "u4", "amount": 500, "reason": "goodwill", "idempotencyKey": "mc-adj-0001"}, headers=admin)
+    assert r.status_code == 202 and r.json()["approvalRequired"]
+    rid = r.json()["request"]["id"]
+    db = SessionLocal(); assert db.query(L.LedgerEntry).filter_by(kind="adjustment").count() == 0; db.close()  # nothing moved yet
+    assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=admin).status_code == 403  # own request, even as owner
+    lst = client.get("/admin/approvals/requests", headers=fin).json()
+    assert lst[0]["id"] == rid and lst[0]["mine"] is False and lst[0]["requestedBy"] == "@vibeloop.staff"
+    done = client.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "checked"}, headers=fin).json()
+    assert done["status"] == "executed" and done["result"]["net"] == 500 and done["decidedBy"]
+    assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=fin).status_code == 409
+    assert client.get("/admin/ledger/creators/u4", headers=admin).json()["available"] == 500
+
+
+def test_refund_threshold_and_reject(client, admin):
+    on(client, admin, refundAbove=5000)
+    fin = finance_staff(client)
+    oid = paid(10000)
+    small = client.post("/admin/money/refunds", json={"orderId": oid, "amount": 1000}, headers=admin)
+    assert small.status_code == 200  # under threshold → immediate
+    big = client.post("/admin/money/refunds", json={"orderId": oid, "amount": 6000}, headers=admin).json()
+    rid = big["request"]["id"]
+    assert client.post(f"/admin/approvals/requests/{rid}/reject", json={"note": ""}, headers=fin).status_code == 400
+    rej = client.post(f"/admin/approvals/requests/{rid}/reject", json={"note": "customer already got a coupon"}, headers=fin).json()
+    assert rej["status"] == "rejected"
+    assert len(client.get(f"/admin/money/refunds?orderId={oid}", headers=admin).json()) == 1
+
+
+def test_commission_rules_and_failed_execution(client, admin):
+    on(client, admin)
+    fin = finance_staff(client)
+    r = client.post("/admin/commission/rules", json={"scope": "global", "creatorSharePct": 75}, headers=fin).json()
+    assert r["approvalRequired"]
+    ok = client.post(f"/admin/approvals/requests/{r['request']['id']}/approve", headers=admin).json()
+    assert ok["status"] == "executed" and ok["result"]["creatorSharePct"] == 75
+    # a request that fails when executed is recorded as failed, not half-applied
+    bad = client.post("/admin/ledger/adjustments", json={"creatorId": "nobody", "amount": 5, "reason": "x-test", "idempotencyKey": "mc-bad-0001"}, headers=fin).json()
+    f = client.post(f"/admin/approvals/requests/{bad['request']['id']}/approve", headers=admin).json()
+    assert f["status"] == "failed" and f["result"]["status"] == 404
+
+
+def test_loosening_needs_approval_and_payout_paid(client, admin, riya):
+    on(client, admin, payoutAbove=1000)
+    fin = finance_staff(client)
+    off = client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
+    assert off.status_code == 202  # switching it off is itself four-eyes
+    assert client.get("/admin/approvals/settings", headers=admin).json()["enabled"] is True
+    assert client.put("/admin/approvals/settings", json={"refundAbove": 10}, headers=admin).status_code == 200  # tightening is immediate
+    # payout paid above threshold
+    client.put("/admin/money/settings", json={"holdDays": 0, "minPayout": 1000}, headers=admin)
+    db = SessionLocal(); from app import ledger; ledger.adjust(db, "usr_riya", 100000, "seed for test", "mc-seed-0001", "t"); db.commit(); db.close()
+    t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "100"}).json()["token"]
+    p = client.post("/payouts", headers=riya, json={"amount": 100, "approvalToken": t}).json()
+    at = client.post("/admin/approvals", headers=admin, json={"action": "payout", "payload": f"decide:{p['id']}:approved"}).json()["token"]
+    client.post(f"/admin/payouts/{p['id']}/decide", headers=admin, json={"decision": "approved", "approvalToken": at})
+    req = client.post(f"/admin/payouts/{p['id']}/paid", json={"reference": "UTR77"}, headers=admin).json()
+    assert req["approvalRequired"]
+    res = client.post(f"/admin/approvals/requests/{req['request']['id']}/approve", headers=fin).json()
+    assert res["status"] == "executed" and res["result"]["status"] == "paid"
+    assert client.get("/admin/approvals/requests?status=pending", headers=fin).json()[0]["target"] == "makerchecker.settings"
+
+
+def verified_kyc(uid="usr_riya"):
+    """Payout requests need verified KYC (money/kyc.required)."""
+    from app.payouts import CreatorKyc
+    from app import crypto_store as C
+    db = SessionLocal(); db.merge(CreatorKyc(creator_id=uid, legal_name="Test Creator", pan_enc=C.encrypt("ABCDE1234F"), vpa_enc=C.encrypt("test@upi"), status="verified")); db.commit(); db.close()
+
+
+def test_requester_can_cancel_only_own_pending_request(client, admin):
+    """Cancel: only the person who asked, only while pending; nothing moves; a cancelled request can't be approved."""
+    on(client, admin)
+    fin = finance_staff(client)
+    rid = client.post("/admin/ledger/adjustments", json={"creatorId": "u4", "amount": 700, "reason": "goodwill", "idempotencyKey": "mc-cancel-01"}, headers=admin).json()["request"]["id"]
+    assert client.post(f"/admin/approvals/requests/{rid}/cancel", headers=fin).status_code == 404          # not the requester
+    c = client.post(f"/admin/approvals/requests/{rid}/cancel", headers=admin).json()
+    assert c["status"] == "rejected"
+    assert client.post(f"/admin/approvals/requests/{rid}/cancel", headers=admin).status_code == 409        # already done
+    assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=fin).status_code == 409
+    db = SessionLocal(); assert db.query(L.LedgerEntry).filter_by(kind="adjustment").count() == 0; db.close()

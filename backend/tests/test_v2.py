@@ -16,7 +16,7 @@ def db_do(fn):
 def test_register_and_otp_happy_path(client):
     r = client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": "@New.Person", "name": "New", "email": "np@example.com"}).json()
     assert r["sent"] and r["channel"] == "email" and r["to"] == "n***@example.com" and r["expiresIn"] == 300 and len(r["demoCode"]) == 6
-    v = client.post("/auth/otp/verify", json={"identifier": "@new.person", "code": r["demoCode"]})
+    v = client.post("/auth/otp/verify", json={"identifier": "@new.person", "code": r["demoCode"], "ticket": r["signupTicket"]})   # this phone's sign-up (V10)
     assert v.status_code == 200 and v.json()["user"]["handle"] == "@new.person" and v.json()["user"]["verified"]
     assert client.get("/me/profile", headers=auth(v.json()["token"])).json()["handle"] == "@new.person"
     # reuse fails
@@ -60,8 +60,9 @@ def test_rate_limit_429(client):
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": "wrong"}).status_code == 429
 
 def test_email_cap(client):
-    for i in range(3):  # riya's email already has 2 accounts
-        assert client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": f"riya.alt{i}", "name": "R", "email": "riya@vibeloop.app"}).status_code == 200
+    for i in range(3):  # riya's email already has 2 accounts; only finished ones count
+        x = client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": f"riya.alt{i}", "name": "R", "email": "riya@vibeloop.app"}); assert x.status_code == 200
+        assert client.post("/auth/otp/verify", json={"identifier": f"@riya.alt{i}", "code": x.json()["demoCode"], "ticket": x.json()["signupTicket"]}).status_code == 200
     r = client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": "riya.alt9", "name": "R", "email": "riya@vibeloop.app"})
     assert r.status_code == 409 and r.json()["detail"] == "This email already has 5 accounts"
     assert client.get("/me/accounts-for-email", headers=login(client, H["riya"])).json()["count"] == 5
@@ -284,7 +285,7 @@ def test_config_resolution_order_unit():
     c = R.resolve_with(ls, "US", "GLOBAL", "pro", "ta")
     assert c["limits"]["maxGroupSize"] == 40 and c["limits"]["statusHours"] == 24 and not c["features"]["payouts"] and c["features"]["polls"]
     assert c["nav"]["social"][0]["label"] == "முகப்பு" and c["resolvedFor"] == {"country": "US", "zone": "GLOBAL", "slab": "pro", "lang": "ta"}
-    assert R.zone_for("IN", R.DEFAULT_ZONES) == "IN-SOUTH" and R.zone_for("FR", R.DEFAULT_ZONES) == "GLOBAL"
+    assert R.zone_for("IN", R.DEFAULT_ZONES) == "IN-ALL" and R.zone_for("IN", R.DEFAULT_ZONES, "TN") == "IN-SOUTH" and R.zone_for("IN", R.DEFAULT_ZONES, "DL") == "IN-NORTH" and R.zone_for("FR", R.DEFAULT_ZONES) == "IN-ALL"
     assert R.slab_for(0, R.DEFAULT_SLABS) == "starter" and R.slab_for(5000, R.DEFAULT_SLABS) == "rising" and R.slab_for(10**6, R.DEFAULT_SLABS) == "pro"
     assert R.deep_merge({"a": {"b": 1, "c": 2}}, {"a": {"b": 3}}) == {"a": {"b": 3, "c": 2}}
 
@@ -292,22 +293,24 @@ def test_config_validation_unit():
     off = lambda mod, keys: {"nav": {mod: [{"key": k, "enabled": False} for k in keys]}}
     assert "nav item" in R.validate_layer("base", off("chat", ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]), {})
     assert R.validate_layer("base", off("chat", ["Chats", "Friends", "Vibes", "Towns"]), {}) is None
-    assert R.validate_layer("country:US", {**off("chat", ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]), "modules": {"chat": False}}, {}) is None
+    assert R.validate_layer("country:IN", {**off("chat", ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]), "modules": {"chat": False}}, {}) is None
     assert "nav item" in R.validate_layer("zone:X", off("chat", ["ChatMe"]), {"base": off("chat", ["Chats", "Friends", "Vibes", "Towns"])})
-    assert R.validate_layer("bogus", {}, {}) and R.validate_layer("country:usa", {}, {})
+    assert R.validate_layer("bogus", {}, {}) and R.validate_layer("country:usa", {}, {}) and R.validate_layer("country:US", {}, {})  # India-only
     assert R.validate_layer("lang:hi", {"features": {"polls": False}}, {}) and R.validate_layer("lang:hi", {"languages": {"strings": {"a": "b"}}}, {}) is None
     assert R.validate_layer("base", {"features": {"polls": "no"}}, {}) and R.validate_layer("base", {"wat": 1}, {})
 
 def test_app_config_endpoint_and_admin(client, riya, admin):
     c = client.get("/app-config").json()
-    assert c["resolvedFor"]["country"] == "IN" and c["resolvedFor"]["zone"] == "IN-SOUTH" and c["banner"]["suggestLang"] == "ta"
+    assert c["resolvedFor"]["country"] == "IN" and c["resolvedFor"]["zone"] == "IN-ALL" and not c["banner"]   # no state known: no Tamil banner
+    s = client.get("/app-config", headers=riya).json()   # riya is in TN
+    assert s["resolvedFor"]["zone"] == "IN-SOUTH" and s["banner"]["suggestLang"] == "ta"
     assert [n["key"] for n in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
-    us = client.get("/app-config?country=US&lang=hi").json()
-    assert not us["features"]["payouts"] and not us["screens"]["Payout"] and us["nav"]["social"][0]["label"] == "हब"
-    assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "US"
+    hi = client.get("/app-config?country=US&lang=hi").json()
+    assert hi["resolvedFor"]["country"] == "IN" and hi["nav"]["social"][0]["label"] == "हब"   # India-only: any country → IN
+    assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "IN"
     assert len(client.get("/app-config?lang=te").json()["languages"]["strings"]) >= 40
     assert client.get("/app-config", headers=riya).json()["resolvedFor"]["slab"] == "starter"
-    assert client.get("/admin/config/preview?slab=pro", headers=admin).json()["fees"]["platformFee"] == 0.06
+    assert client.get("/admin/config/preview?slab=pro", headers=admin).json()["fees"]["platformFee"] == 0.0  # §13: % fees off until approved
     v0 = client.get("/app-config").json()["version"]
     bad = {"nav": {"social": [{"key": k, "enabled": False} for k in ["Home", "Explore", "Create", "Motion", "Profile"]]}}
     assert client.put("/admin/config/base", headers=admin, json=bad).status_code == 400
@@ -316,12 +319,14 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.get("/towns", headers=riya).status_code == 403   # screen off → API 403
     assert client.delete("/admin/config/zone:IN-SOUTH", headers=admin).status_code == 200 and client.get("/towns", headers=riya).status_code == 200
     assert client.delete("/admin/config/base", headers=admin).status_code == 400
-    client.patch("/me/profile", headers=riya, json={"country": "US"})
+    assert client.put("/admin/config/country:FR", headers=admin, json={"modules": {"chat": False}}).status_code == 400   # India-only
+    # the country layer still enforces switches on the server (kept from the pre-India-only test)
+    assert client.put("/admin/config/country:IN", headers=admin, json={"features": {"payouts": False}}).status_code == 200
     t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "600"}).json()["token"]
     assert client.post("/payouts", headers=riya, json={"amount": 600, "approvalToken": t}).status_code == 403
-    client.put("/admin/config/country:FR", headers=admin, json={"modules": {"chat": False}})
-    client.patch("/me/profile", headers=riya, json={"country": "FR"})
-    assert client.get("/conv", headers=riya).status_code == 503 and client.get("/conv", headers=u(client, "u1")).status_code == 200
+    assert client.put("/admin/config/country:IN", headers=admin, json={"modules": {"chat": False}}).status_code == 200
+    assert client.get("/conv", headers=riya).status_code == 503
+    assert client.delete("/admin/config/country:IN", headers=admin).status_code == 200 and client.get("/conv", headers=riya).status_code == 200
     assert client.put("/admin/slabs", headers=admin, json=[{"key": "all", "minFollowers": 0}]).status_code == 200
     assert client.put("/admin/languages", headers=admin, json={"available": ["en"], "default": "hi"}).status_code == 400
 
@@ -345,22 +350,21 @@ def test_theme_merge_order_unit():
     assert len({b["hash"], us["hash"], g["hash"]}) == 3
     assert R.resolve_with(ls, "IN", "IN-SOUTH", "starter", "en")["theme"]["hash"] == b["hash"]
 
-def test_theme_api_validation(client, admin):
-    us = client.get("/app-config?country=US").json()["theme"]
-    assert us["social"]["preset"] == "ocean" and us["chat"]["preset"] == "coral"
+def test_theme_api_validation(client, admin, riya):
     p = client.get("/admin/theme/presets", headers=admin).json()
     assert [x["key"] for x in p["social"]] == ["studio", "prism", "sunset", "ocean"] and [x["key"] for x in p["chat"]] == ["mono", "aqua", "midnight", "coral"]
-    r = client.put("/admin/config/zone:GLOBAL", headers=admin, json={"theme": {"social": {"primary": "#12345"}}})
+    r = client.put("/admin/config/zone:IN-SOUTH", headers=admin, json={"theme": {"social": {"primary": "#12345"}}})
     assert r.status_code == 422 and "#RRGGBB" in r.json()["detail"]
-    r = client.put("/admin/config/zone:GLOBAL", headers=admin, json={"theme": {"chat": {"ink": "#DDDDDD"}}})
+    r = client.put("/admin/config/zone:IN-SOUTH", headers=admin, json={"theme": {"chat": {"ink": "#DDDDDD"}}})
     assert r.status_code == 422 and "contrast" in r.json()["detail"]
-    assert client.put("/admin/config/zone:GLOBAL", headers=admin, json={"theme": {"chat": {"navStyle": "rail"}}}).status_code == 422
+    assert client.put("/admin/config/zone:IN-SOUTH", headers=admin, json={"theme": {"chat": {"navStyle": "rail"}}}).status_code == 422
     assert client.put("/admin/config/lang:hi", headers=admin, json={"theme": {"social": {"preset": "sunset"}}}).status_code == 400
-    h0 = client.get("/app-config?country=FR").json()["theme"]["hash"]
-    assert client.put("/admin/config/zone:GLOBAL", headers=admin, json={"theme": {"social": {"preset": "sunset"}}}).status_code == 200
-    t = client.get("/app-config?country=FR").json()["theme"]
+    h0 = client.get("/app-config", headers=riya).json()["theme"]["hash"]; all_india = client.get("/app-config").json()["theme"]["hash"]
+    assert client.put("/admin/config/zone:IN-SOUTH", headers=admin, json={"theme": {"social": {"preset": "sunset"}}}).status_code == 200
+    t = client.get("/app-config", headers=riya).json()["theme"]
     assert t["social"]["primary"] == "#FF5A5F" and t["hash"] != h0
-    client.delete("/admin/config/zone:GLOBAL", headers=admin)
+    assert client.get("/app-config").json()["theme"]["hash"] == all_india   # a South theme never reaches viewers without a state
+    client.delete("/admin/config/zone:IN-SOUTH", headers=admin)
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -368,7 +372,7 @@ def test_media_upload_and_post_fields(client, riya):
     bad = client.post("/media", headers=riya, files={"file": ("x.png", b"<html>not an image</html>", "image/png")})
     assert bad.status_code == 415                                    # type from magic bytes, not the filename
     up = client.post("/media", headers=riya, files={"file": ("a.png", PNG, "image/png")}); assert up.status_code == 200
-    url = up.json()["url"]; assert client.get(url).status_code == 200
+    url = up.json()["url"]; assert client.get(url).status_code == 404 and client.get(url, headers=riya).status_code == 200      # not published yet: only its owner
     p = client.post("/posts", headers=riya, json={"kind": "photo", "text": "Lens test #chai @aanya.eats", "mediaUrl": url, "lens": "festival", "lat": 11.0, "lng": 76.9,
                                                   "place": "Coimbatore", "tags": ["chai", "@aanya.eats"], "collab": "@aanya.eats", "sound": "Chai Lofi", "audience": "circle"})
     assert p.status_code == 200, p.text; j = p.json(); assert j["lens"] == "festival" and j["mediaUrl"] == url and j["collab"] == "@aanya.eats"
@@ -381,3 +385,32 @@ def test_quick_story_timer(client, riya):
     s = client.post("/sparks", headers=riya, json={"text": "Quick story", "lens": "sparkle", "hours": 1}); assert s.status_code == 200
     assert client.post("/sparks", headers=riya, json={"text": "x", "hours": 5}).status_code == 400
     sp = client.get("/bootstrap", headers=riya).json()["social"]["sparks"]; assert any(x["id"] == s.json()["id"] and x["by"] == "me" for x in sp)
+
+
+def test_chat_switches_are_enforced_by_the_server(client, riya, admin):
+    """HGV2-01: polls, send-later, fading chats, post-to-chat and not-interested are refused by the API when switched off."""
+    flags = {"polls": False, "sendLater": False, "fadeChat": False, "post2chat": False, "notInterested": False}
+    client.put("/admin/config/base", headers=admin, json={"features": flags})
+    try:
+        cid = client.get("/conv", headers=riya).json()[0]["id"]
+        assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "", "poll": {"q": "Tea?", "options": ["yes", "no"]}}).status_code == 403
+        assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "later", "sendAt": M.now_ms() + 3_600_000}).status_code == 403
+        assert client.patch(f"/conv/{cid}", headers=riya, json={"fadeSec": 3600}).status_code == 403
+        pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "hello"}).json()["id"]
+        assert client.post("/bridge/share", headers=riya, json={"convId": cid, "type": "post", "id": pid}).status_code == 403
+        assert client.get("/me/not-interested", headers=riya).status_code == 403
+        assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "plain message still works"}).status_code == 200
+    finally:
+        client.put("/admin/config/base", headers=admin, json={"features": {k: True for k in flags}})
+def test_glow_off_keeps_hush_working(client, riya, admin):
+    """HGV2-01: turning Glow (module "social") off refuses every Glow-only API; Hush and shared APIs keep working."""
+    client.put("/admin/config/base", headers=admin, json={"modules": {"social": False}})
+    try:
+        for path in ("/feed", "/collections", "/follow/requests", "/trends/regional", "/sounds"):
+            assert client.get(path, headers=riya).status_code == 503, path
+        assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "x"}).status_code == 503
+        assert client.get("/conv", headers=riya).status_code == 200 and client.get("/friends", headers=riya).status_code == 200
+        assert client.get("/me", headers=riya).status_code == 200
+    finally:
+        client.put("/admin/config/base", headers=admin, json={"modules": {"social": True}})
+    assert client.get("/feed", headers=riya).status_code == 200

@@ -1,0 +1,46 @@
+"""Followers / Following lists (EM-17-086/087). Counts already show on profiles; these list the people.
+
+  GET /users/{uid}/followers?cursor=&q=   GET /users/{uid}/following?cursor=&q=
+A private account's lists are visible only to the owner and people who follow them; blocked pairs see nothing (404,
+same as the profile). Either side of a block is left out of the lists. Accounts that asked to be hidden from
+discovery still appear (they chose to follow), but deleted accounts don't. 30 per page, newest first.
+"""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .security import current_user
+from .v2common import blocked_between, user_json
+
+router = APIRouter(tags=["social"])
+PAGE = 30
+
+def _list(uid: str, which: Literal["followers", "following"], cursor: int, q: str, u: M.User, db: Session):
+    t = db.get(M.User, uid[:40])
+    from .leaving import hidden_from
+    if not t or (t.settings or {}).get("deletedAt") or hidden_from(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
+    from .routes_v6 import is_private
+    if is_private(t) and u.id != t.id and not db.get(M.Edge, (u.id, "follow", t.id)): raise HTTPException(403, "This account is private")
+    col_me, col_other = (M.Edge.target, M.Edge.user_id) if which == "followers" else (M.Edge.user_id, M.Edge.target)
+    ids = db.scalars(select(col_other).where(M.Edge.kind == "follow", col_me == t.id)).all()
+    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == u.id, M.Edge.kind == "block")))
+    from .v2common import pending_deletion_ids
+    blocked |= pending_deletion_ids(db) - {u.id}   # a pending deletion or a deactivation is hidden from lists too
+    people = [p for p in (db.get(M.User, i) for i in ids if i not in blocked) if p and not (p.settings or {}).get("deletedAt") and not hidden_from(u, p)]
+    k = q.strip().lower().lstrip("@")
+    if k: people = [p for p in people if k in (p.name or "").lower() or k in (p.handle or "").lower()]
+    people.sort(key=lambda p: (p.name or p.handle or "").lower())
+    page = people[cursor:cursor + PAGE]
+    mine = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
+    return {"items": [{**{k: v for k, v in user_json(p).items() if k in ("id", "handle", "name", "hue", "avatar", "verified")}, "following": p.id in mine, "me": p.id == u.id} for p in page], "total": len(people),
+            "next": cursor + PAGE if cursor + PAGE < len(people) else None}
+
+@router.get("/users/{uid}/followers")
+def followers(uid: str, cursor: int = Query(0, ge=0), q: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return _list(uid, "followers", cursor, q, u, db)
+
+@router.get("/users/{uid}/following")
+def following(uid: str, cursor: int = Query(0, ge=0), q: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return _list(uid, "following", cursor, q, u, db)

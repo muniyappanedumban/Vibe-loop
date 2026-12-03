@@ -3,7 +3,7 @@ import pytest
 from app import seed
 from app import models as M
 from app.db import SessionLocal
-from app.perms import EDITABLE_ROLES, DEFAULT_MATRIX
+from app.perms import EDITABLE_ROLES, DEFAULT_MATRIX, expand_actions
 from tests.conftest import login
 
 def as_role(client, role):
@@ -12,7 +12,7 @@ def as_role(client, role):
     return login(client, email)
 
 # endpoint, method, permission it needs
-CHECKS = [("/admin/users", "get", "users.read"), ("/admin/reports", "get", "moderation.read"), ("/admin/payouts", "get", "finance.read"),
+CHECKS = [("/admin/users", "get", "users.read"), ("/admin/reports", "get", "moderation.read"), ("/admin/payouts", "get", "payouts.read"),
           ("/admin/audit", "get", "audit.read"), ("/admin/privacy", "get", "privacy.read"), ("/admin/announcements", "get", "content.read"),
           ("/admin/config/layers", "get", "config.read")]
 
@@ -21,10 +21,10 @@ def test_role_matrix_enforced(client, role):
     h = as_role(client, role)
     assert client.get("/admin/overview", headers=h).status_code == 200
     mine = client.get("/admin/me/permissions", headers=h).json()
-    assert mine["role"] == role and set(mine["perms"]) == set(DEFAULT_MATRIX[role])
+    assert mine["role"] == role and set(mine["perms"]) == expand_actions(set(DEFAULT_MATRIX[role]))
     for path, _, need in CHECKS:
         r = client.get(path, headers=h)
-        assert (r.status_code == 200) == (need in DEFAULT_MATRIX[role]), (role, path, r.status_code, r.text)
+        assert (r.status_code == 200) == (need in expand_actions(set(DEFAULT_MATRIX[role]))), (role, path, r.status_code, r.text)
     # nobody but the owner edits the matrix
     assert client.put("/admin/roles/support", headers=h, json={"perms": []}).status_code == 403
 
@@ -37,7 +37,7 @@ def test_owner_edits_matrix(client, admin):
     assert m["editable"] and "moderator" in m["roles"] and "finance.write" in m["permissions"]
     assert client.put("/admin/roles/owner", headers=admin, json={"perms": []}).status_code == 400
     assert client.put("/admin/roles/support", headers=admin, json={"perms": ["nope.read"]}).status_code == 400
-    assert client.put("/admin/roles/support", headers=admin, json={"perms": ["finance.read"]}).json()["perms"] == ["finance.read"]
+    assert client.put("/admin/roles/support", headers=admin, json={"perms": ["payouts.read"]}).json()["perms"] == ["payouts.read"]
     h = as_role(client, "support")
     assert client.get("/admin/payouts", headers=h).status_code == 200
     assert client.get("/admin/users", headers=h).status_code == 403

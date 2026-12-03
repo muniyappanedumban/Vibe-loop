@@ -9,9 +9,9 @@
 
 Every behaviour has an admin switch in User App Settings (privacy.*, safety.*, spam.*).
 """
-import hashlib, logging, os, threading, time
-from datetime import date
-import httpx
+import hashlib, logging, os, threading
+from datetime import date, datetime
+from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_
@@ -19,10 +19,17 @@ from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
 from .security import current_user, current_user_any, require, audit
+from .stepup import require_step_up
 from .ratelimit import client_ip
 
 log = logging.getLogger("vibeloop.trust")
 router = APIRouter()
+from . import consents as _CONS  # noqa: E402  ENT-11 consent records
+from . import compliance as _COMP  # noqa: E402  EM-02-029 compliance overview
+router.include_router(_COMP.router)
+router.include_router(_CONS.router)
+from . import routes_retention as _RT  # noqa: E402  ADMIN-9 retention + staff DSAR export
+router.include_router(_RT.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("moderation")
 HOUR, DAY = 3_600_000, 86_400_000
@@ -62,25 +69,43 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     if b.confirm.strip().lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(400, f"Type your @ID ({u.handle}) to confirm")
     if u.role in STAFF_ROLES: raise HTTPException(409, "Staff accounts are removed by another owner in the admin panel")
     grace = ua(db, "privacy.deletionGraceDays"); now = M.now_ms()
+    from .private_account import fresh_settings; fresh_settings(db, u, whole=grace == 0)
+    if st(u).get("deleteAt"): db.rollback(); return deletion_json(u)   # asked twice at once: the first date stays
     s = st(u); s.update(deleteRequestedAt=now, deleteAt=now + grace * DAY); u.settings = s
+    from .v2common import forget_pending_deletion; forget_pending_deletion(db)
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
-    sec_event(db, u, "deletion_scheduled", f"in {grace} days", req); audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
-    if grace == 0:
+    from .erasure_hold import held
+    if grace or held(): sec_event(db, u, "deletion_scheduled", f"in {grace} days" if grace else "waits: erasing is on hold", req)
+    audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
+    from . import leaving as LV
+    db.flush()
+    if grace == 0 and not held() and not LV.may_erase(db, u):   # held: scheduled for now, and erased when the hold ends
+        from .session_end import drop_tokens; drop_tokens(db, u.id, tell=True, words="deleted")
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
     # sign out every device: coming back and signing in is how you cancel
-    for x in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None)): x.revoked_at = now  # noqa: E711
+    from .session_end import end; end(db, u.id, words="deleting")   # someone else may have asked for it, also with a copied sign-in of one of these phones: all are told
     u.token_version = (u.token_version or 0) + 1
-    db.commit(); return deletion_json(u)
+    waits = LV.words(LV.reasons(db, u.id))
+    db.commit(); return {**deletion_json(u), "waits": waits}
 
 @router.get("/me/deletion")
-def my_deletion(u: M.User = Depends(current_user_any)): return deletion_json(u)
+def my_deletion(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    """asked: the newest request of the form that was never scheduled (it waits, or staff answered it)."""
+    q = db.scalar(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.not_in(("scheduled", "cancelled", "merged"))).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id.desc()).limit(1))
+    from . import leaving as LV
+    from .erasure_hold import held
+    return {**deletion_json(u), "waits": LV.words(LV.reasons(db, u.id)), "graceDays": ua(db, "privacy.deletionGraceDays"), "erasureHeld": held(), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None, "movedAt": st(u).get("deleteMovedAt")}
 
 @router.post("/me/deletion/cancel")
 def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     s = st(u)
-    if not s.get("deleteAt"): return deletion_json(u)
-    s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); u.settings = s
-    for r in db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled")): r.status = "cancelled"
+    mine = db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(("scheduled", "pending")))).all()
+    if not s.get("deleteAt") and not mine: db.rollback(); return deletion_json(u)
+    s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); s.pop("deleteMovedAt", None); u.settings = s
+    from . import leaving as LV; LV.forget(db, u.id); LV.end_sharing(db, u.id)   # right only while the person is held NO KEY UPDATE here, never FOR UPDATE (Orbit's start() holds share rows and then points at the person)
+    for r in mine: r.status = "cancelled"   # "I keep my account" means every open one, also the form's without a date
+    from .v2common import forget_pending_deletion; forget_pending_deletion(db)   # visible again
     sec_event(db, u, "deletion_cancelled", "", req); audit(db, u.handle, "privacy.delete_cancel"); db.commit()
     return deletion_json(u)
 
@@ -91,25 +116,117 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
                 ("friend_requests", "from_id"), ("friend_requests", "to_id"), ("friends", "user_id"), ("friends", "friend_id"), ("statuses", "user_id"),
                 ("post_reactions", "user_id"), ("spark_views", "viewer_id"), ("town_members", "user_id"), ("notices", "user_id"), ("handle_changes", "user_id"),
                 ("upload_sessions", "owner_id"), ("message_receipts", "user_id"), ("collections", "owner_id"), ("auth_sessions", "user_id"),
-                ("recovery_codes", "user_id"), ("comments", "by"), ("sparks", "author_id"), ("reviews", "author_id")]
+                ("recovery_codes", "user_id"), ("comments", "by"), ("sparks", "author_id"), ("reviews", "author_id"),
+                # analytics + account history: purge keeps an anonymised users row, so FK cascades never fire — list them here
+                ("active_days", "user_id"), ("post_views", "viewer_id"), ("usage_days", "user_id"), ("search_history", "user_id"), ("content_prefs", "user_id"), ("search_feedback", "user_id"), ("user_interests", "user_id"),
+                ("security_events", "user_id"), ("status_views", "viewer_id"), ("wellbeing_prefs", "user_id"),
+                ("hush_channel_reactions", "user_id"), ("hush_channel_subs", "user_id"), ("hush_channels", "owner_id")]  # owned channels: posts/subs cascade
+
+# Tables that reference a user but are KEPT on erasure (the users row itself is anonymised, so the link points at
+# "Deleted account"). Every other table with a foreign key to users is purged automatically — a new table is erased
+# by default unless it is added here with a reason. (R-ENT-10, vlq #126)
+PURGE_KEEP = {
+    "posts": "hidden + detached above (others' comments/reactions point at them)",
+    "media_files": "files deleted from disk above; row kept as 'blocked' so links 404",
+    "orders": "money record (tax/accounting law)", "txns": "money record", "payouts": "money record",
+    "subscriptions": "money record", "creator_monetization": "monetization decision record (finance audit)",
+    "advertisers": "billing record (GST invoices)",
+    "speakup_tickets": "IT Rules 2021: complaint records preserved", "appeals": "moderation decision record",
+    "privacy_requests": "proof the erasure request was fulfilled", "spam_flags": "safety record", "reports": "moderation record",
+    "calls": "the other person's call log", "towns": "Hood owned by the user — other members stay; ownership handled by staff",
+    "loops": "creator series others reacted to", "sounds": "other people's posts use the sound",
+    "store_products": "deactivated above; buyers' claims/reviews reference it", "store_claims": "seller's sales record",
+    "approval_tokens": "security audit of signed approvals",
+}
+# Columns without a foreign key that still hold a user id (erased by name).
+PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
+               ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
+               ("marketplace_applications", "creator_id"),  # #180 pitches are personal; the payment order is kept
+               ]
+
+def _user_fk_columns() -> list[tuple[str, str]]:
+    from .db import Base
+    out = []
+    for t in reversed(Base.metadata.sorted_tables):  # children before parents
+        for c in t.columns:
+            if any(fk.column.table.name == "users" and fk.column.name == "id" for fk in c.foreign_keys): out.append((t.name, c.name))
+    return out
+
+# Export (DPDP right of access): everything else that references the user, table by table, so new modules are covered
+# automatically. Secret material is never exported (hashes, encrypted fields, tokens, keys, codes).
+EXPORT_SKIP_TABLES = {"posts", "comments", "media_files", "security_events", "auth_sessions", "appeals", "push_tokens", "device_keys",
+                      "recovery_codes", "approval_tokens", "otp_requests"}  # exported above, or secret-only
+EXPORT_SECRET_COLS = ("hash", "_enc", "secret", "token", "password", "public_key", "sig", "otp")
+EXPORT_ROW_LIMIT = 1000
+
+# Rows that are the person's own but hold their id without a foreign key (export_tables covers foreign-key tables only):
+# table -> (user-id column, the columns they get). The other party's id/handle is never given.
+EXPORT_EXTRA = {"product_access": ("user_id", "product_id mode at"),            # HGV2-23 paid files: your opens / downloads
+                "product_revocations": ("user_id", "product_id reason at"),     # HGV2-23: access removed from you, and why
+                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at")}  # #180 your pitches
+
+def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
+    """(rows by table, what is missing). export_tables says what each side of a row may have; a table it doesn't know is left out and named."""
+    from sqlalchemy import select as _select
+    from .db import Base
+    from . import export_tables as X
+    out: dict = {}; missing: list = []
+    extra = [(n, c, cols.split()) for n, (c, cols) in EXPORT_EXTRA.items()]
+    for name, col, given in [*((n, c, None) for n, c in _user_fk_columns()), *extra]:
+        if name in EXPORT_SKIP_TABLES or name == "users": continue
+        table = Base.metadata.tables.get(name)
+        if table is None: missing.append(name); continue
+        cols = X.columns(table, col) if given is None else [c for c in given if c in table.c]
+        if cols is None: missing.append(name); continue
+        if not cols: continue
+        sp = db.begin_nested()
+        try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
+        except Exception as e: sp.rollback(); missing.append(name); log.warning("export: %s missing (%s)", name, type(e).__name__); continue
+        if len(rows) > EXPORT_ROW_LIMIT: missing.append(f"{name}: first {EXPORT_ROW_LIMIT} rows only")
+        if rows: out.setdefault(name, []).extend(dict(r) for r in rows[:EXPORT_ROW_LIMIT])
+    return out, sorted(set(missing))
+
+def erase_steps(db: Session, uid: str) -> list[str]:
+    """Deletes what is only about this person, step by step, each on its own. Returns the steps that failed. Safe to run again."""
+    from sqlalchemy import text
+    from . import erase_extra
+    from .safe_arrival import forget_first
+    left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
+    done = {t for t, _ in PURGE_DELETE}
+    todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
+    for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
+        todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(f'DELETE FROM "{t}" WHERE "{c}" = :u'), {"u": uid}))]
+    left += [f"{t}.{c}" for t, c in todo]
+    return left + erase_extra.run(db, uid)
+
+def erase_again(db: Session, uid: str) -> list[str]:
+    from . import erase_extra
+    return erase_steps(db, uid) + erase_extra.files_left(db, uid, again=True)
 
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
-    from sqlalchemy import text
+    from .erasure_hold import held
+    if held(): raise HTTPException(503, "Erasing accounts is paused. Nothing was erased.")   # the last stop, for every caller; before anything is touched
     uid = u.id
-    for table, col in PURGE_DELETE:
-        sp = db.begin_nested()
-        try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
-        except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
-    for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None
+    from . import erase_extra
+    db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
+    db.refresh(u, with_for_update=True)   # the person's row first, as everything else takes it: deleting the rest first would be a circle with a block or a Safe Arrival
+    from . import leaving as LV; LV.forget(db, uid)
+    from .look_recipe import forget
+    forget(db, list(db.scalars(select(M.Spark.id).where(M.Spark.author_id == uid)))); db.flush()   # words on Blinks (KV by Blink id)
+    left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
+    for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
+
+    names = []
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
-        pth = os.path.join(_media_dir(), media_name(mf))
-        if os.path.isfile(pth):
-            try: os.remove(pth)
-            except OSError: pass
-        mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+        names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+    from . import storage
+    storage.erase(names, db)   # local files, and in s3 mode the objects; an S3 delete that fails is queued and retried
+    left += erase_extra.files_left(db, uid)
     short = uid[-8:]
     u.email = f"deleted+{short}@invalid"; u.handle = f"@deleted_{short}"; u.name = "Deleted account"; u.password_hash = "!deleted"
+    for attr in ("city", "cover", "pronouns", "state", "links", "phone"):
+        if hasattr(u, attr): setattr(u, attr, [] if isinstance(getattr(u, attr), list) else None if attr in ("cover", "phone") else "")
     for attr in ("bio", "avatar_social", "avatar_chat"):
         if hasattr(u, attr): setattr(u, attr, None if attr.startswith("avatar") else "")
     for attr in ("profile", "social"):
@@ -118,36 +235,78 @@ def purge_user(db: Session, u: M.User, by: str):
     u.token_version = (u.token_version or 0) + 1; u.settings = {"deletedAt": M.now_ms(), "deletedBy": by}
     for r in db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == uid, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(["scheduled", "pending"]))): r.status = "fulfilled"
     audit(db, by, "privacy.purged", uid)
+    erase_extra.remember(db, uid, left, by)
 
 def _media_dir() -> str:
     from .routes_media import MEDIA_DIR
     return MEDIA_DIR
 
 def purge_due(db: Session) -> int:
+    """Accounts whose date has passed, then steps that failed earlier. One account's trouble never stops the others: each is its own transaction."""
+    from .leaving import repair   # the list of leaving accounts (and their ended location sharing) is reconciled even while erasing is on hold: it erases nothing (vibeloop3 R-a)
+    try: repair(db)
+    except Exception as e: db.rollback(); log.error("the list of leaving accounts wasn't repaired (%s)", type(e).__name__)
+    from .erasure_hold import held
+    if held(): log.warning("erasing accounts is on hold (ERASURE_HOLD)"); return 0   # later steps of earlier erasures wait too
+    from . import erase_extra
+    from .leaving import may_erase
     now = M.now_ms(); n = 0
-    for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))):
-        at = (u.settings or {}).get("deleteAt")
-        if at and not (u.settings or {}).get("deletedAt") and at <= now: purge_user(db, u, "system"); n += 1
-    db.commit(); return n
+    due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]
+    for uid in due:
+        try:
+            u = db.get(M.User, uid, with_for_update=True, populate_existing=True); at = (u.settings or {}).get("deleteAt") if u else None
+            if at and not u.settings.get("deletedAt") and at <= now and not u.suspended and not may_erase(db, u): purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile. Suspended: they can't sign in to cancel, so it is held and staff see it
+            db.commit()
+        except Exception as e: db.rollback(); log.error("erasing an account failed (%s); tried again next time", type(e).__name__)
+    erase_extra.retry(db, erase_again)
+    return n
 
 def purge_loop(stop: threading.Event, every_sec: int = 3600):
+    from .leaving import repair
+    db = SessionLocal()      # at once: who was leaving before this version came is hidden now, not in an hour
+    try: repair(db)
+    except Exception: db.rollback(); log.exception("the list of leaving accounts wasn't repaired")
+    finally: db.close()
     while not stop.wait(every_sec):
         db = SessionLocal()
         try:
             n = purge_due(db)
             if n: log.warning("erased %d accounts past their deletion date", n)
+            from .chat_privacy import sweep
+            sweep(db)        # R44 item 4: chat messages past their removal time (held chats are skipped)
+            from .chat_games import sweep as games_sweep; games_sweep(db)   # R44 item 8: open games past 24 h end
+            for _mod, _fn in (("game_play", "sweep"), ("ai_search", "sweep"), ("ai_feed", "sweep"), ("ai_suggest", "sweep")):   # R77 stale match waits, R71 search marks: each on its own
+                try: getattr(__import__(f"app.{_mod}", fromlist=[_fn]), _fn)(db)
+                except Exception: log.exception("%s sweep failed", _mod); db.rollback()
+            from .routes_chat import purge_moods
+            m = purge_moods(db)
+            if m: log.info("purged %d expired Moods", m)
         except Exception: log.exception("purge loop failed"); db.rollback()
+        try: from .push import sweep_caps; sweep_caps(db)
+        except Exception: log.exception("the sweep of phones' channels failed"); db.rollback()
         finally: db.close()
 
+@router.get("/admin/privacy/purge-left")
+def admin_purge_left(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
+    """Accounts whose erasure isn't complete: which steps failed, since when, and the next try. Oldest first."""
+    from .erase_extra import left_list
+    return {"items": left_list(db)}
+
+@router.post("/admin/privacy/purge-due/privacy")  # ADMIN-9: privacy staff can run it too
+def admin_purge_due_priv(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)): return admin_purge_due(a, db)
 @router.post("/admin/privacy/purge-due")
 def admin_purge_due(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     n = purge_due(db); audit(db, a.handle, "privacy.purge_due", str(n)); db.commit(); return {"erased": n}
 
 @router.get("/me/export")
-def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db), _s=Depends(require_step_up("export"))):
     if not ua(db, "privacy.selfExport"): raise HTTPException(403, "Data download is turned off — contact support")
     from .ratelimit import enforce
     enforce("export", u.id, client_ip(req))
+    return build_export(db, u, req, by=u.handle)
+
+def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only: bool = False, no_chats: str = "", reason: str = "") -> dict:
+    """The full personal-data export (self-service, or a staff DSAR export with by=staff handle)."""
     rows = lambda q: db.scalars(q).all()  # noqa: E731
     posts = rows(select(M.Post).where(M.Post.author_id == u.id).order_by(M.Post.at.desc()).limit(5000))
     comments = rows(select(M.Comment).where(M.Comment.by == u.id).limit(5000))
@@ -155,22 +314,45 @@ def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session =
     events = rows(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc()).limit(500))
     sessions = rows(select(M.AuthSession).where(M.AuthSession.user_id == u.id).order_by(M.AuthSession.created_at.desc()).limit(200))
     appeals = rows(select(M.Appeal).where(M.Appeal.user_id == u.id))
-    try:
-        from .routes_hush_settings import export_all
-        chats = export_all(u, db)["conversations"]
-    except Exception: chats = []
-    settings = {k: v for k, v in st(u).items() if not k.startswith("totp")}
-    sec_event(db, u, "data_exported", "", req); audit(db, u.handle, "privacy.export"); db.commit()
+    chats, incomplete = [], []
+    if not no_chats:
+        sp = db.begin_nested()
+        try:
+            from . import routes_hush_settings as _H
+            chats = _H.collect_chats(u, db, own_only); sp.commit()
+            audit(db, by, "hush.export", str(len(chats)) if by == u.handle else f"user {u.id}: {len(chats)} chats, own messages only")
+        except Exception as e: sp.rollback(); incomplete.append("chats"); log.warning("export: chats missing (%s)", type(e).__name__)
+    settings = {k: v for k, v in st(u).items() if not k.startswith("totp") and k != "privateChats"}  # privateChats holds PIN/recovery/unlock-token hashes (CAT10K M028)
+    if (gc := _gc(u, db)):  # export the consent record, not the one-time code material
+        settings["guardianConsent"] = {k: v for k, v in gc.items() if k not in ("codeHash", "codeExp", "tries", "sends")}
+    from sqlalchemy import text as _sql
+    def raw(sql: str, **kw):  # tables owned by other modules: read by name, tolerate a missing table on older schemas
+        sp = db.begin_nested()
+        try: out = [dict(r._mapping) for r in db.execute(_sql(sql), kw)]; sp.commit(); return out
+        except Exception: sp.rollback(); return []
+    activity = {"activeDays": [r["day"] for r in raw('SELECT day FROM active_days WHERE user_id = :u ORDER BY day DESC LIMIT 1000', u=u.id)],
+                "usageMinutes": raw('SELECT day, minutes FROM usage_days WHERE user_id = :u ORDER BY day DESC LIMIT 400', u=u.id),
+                "searchHistory": raw('SELECT module, q, at FROM search_history WHERE user_id = :u ORDER BY at DESC', u=u.id),
+                "contentPreferences": raw('SELECT module, kind, target_type AS "targetType", target, scope, reason, until, at FROM content_prefs WHERE user_id = :u ORDER BY at DESC', u=u.id),
+                "interests": raw('SELECT module, interest_id AS "interest", level, until, at FROM user_interests WHERE user_id = :u', u=u.id),
+                "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
+    other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
+    sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
+    audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
             "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
             "profile": u.profile or {}, "social": getattr(u, "social", None) or {}, "settings": settings,
-            "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden} for p in posts],
+            "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden, **_on_photo(p)} for p in posts],
             "comments": [{"id": c.id, "post": c.post_id, "text": c.text, "at": c.at} for c in comments],
             "media": [{"id": m.id, "kind": m.kind, "mime": m.mime, "size": m.size, "at": m.at, "status": m.scan_status} for m in media],
-            "chats": chats,
+            "chats": chats, "incomplete": incomplete, **({"chatsNote": no_chats} if no_chats else {}),
             "devices": [{"device": s.device_name, "createdAt": s.created_at, "lastSeen": s.last_seen, "revokedAt": s.revoked_at} for s in sessions],
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
-            "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals]}
+            "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
+            "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
+            "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
+            "adConversions": __import__("app.routes_ad_measure", fromlist=["export"]).export(db, u.id),
+            "otherData": other}
 
 # =====================================================================
 # 3 · age protection (called from /auth/register)
@@ -178,18 +360,18 @@ def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session =
 def age_of(birth: str) -> int | None:
     try: y, m, d = (int(x) for x in birth.split("-")); b = date(y, m, d)
     except Exception: return None
-    t = date.today()
+    from .activity import IST
+    t = datetime.now(IST).date()      # the day in India, wherever the server stands
     if b > t or y < 1900: return None
     return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
 
 def check_age(db: Session, birth: str | None) -> int | None:
-    """Raises when the sign-up must be refused. Returns the age (or None when the gate is off and no date given)."""
-    if not ua(db, "safety.ageGate"):
-        return age_of(birth) if birth else None
+    """Raises when the sign-up must be refused. A date and 18 are asked always, whatever the settings or the environment say (safety.ageGate no longer switches it off)."""
+    from . import first_release as FR
     if not birth: raise HTTPException(400, "Add your date of birth")
     age = age_of(birth)
     if age is None: raise HTTPException(400, "Enter a real date of birth (YYYY-MM-DD)")
-    if age < (mn := ua(db, "safety.minAge")): raise HTTPException(403, f"You need to be at least {mn} to use VibeLoop")
+    if age < (mn := max(FR.MIN_AGE, ua(db, "safety.minAge"))): raise HTTPException(403, f"You need to be at least {mn} to use VibeLoop")   # max: an older, lower saved value doesn't count
     return age
 
 def apply_age(db: Session, u: M.User, birth: str | None, age: int | None):
@@ -220,7 +402,7 @@ def appeal_json(a: M.Appeal, u: M.User | None = None) -> dict:
     return d
 
 class AppealIn(BaseModel):
-    kind: str = Field(pattern=r"^(ban|post|media|restrict)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
+    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
 @router.post("/appeals")
 def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     if not ua(db, "safety.appeals"): raise HTTPException(403, "Appeals are closed right now")
@@ -237,6 +419,9 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
     elif b.kind == "post":
         p = db.get(M.Post, target)
         if not p or p.author_id != u.id or not p.hidden: raise HTTPException(404, "No removed post with that id")
+    elif b.kind in ("campaign", "creative"):  # #176: a rejected ad (owner of the business only)
+        from .campaign_wizard import appeal_target_ok
+        if not appeal_target_ok(db, u, b.kind, target): raise HTTPException(404, f"No rejected {b.kind} of yours with that id")
     else:
         m = db.get(M.MediaFile, target)
         if not m or m.owner_id != u.id or m.scan_status == "clean": raise HTTPException(404, "No held or blocked file with that id")
@@ -253,7 +438,7 @@ def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session 
     out = []
     for ap, usr in db.execute(q).all():
         d = appeal_json(ap, usr)
-        if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url}
+        if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
         if ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): d["content"] = {"mediaId": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note}
         out.append(d)
     return out
@@ -264,14 +449,23 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
     ap = db.get(M.Appeal, aid)
     if not ap: raise HTTPException(404, "No such appeal")
     if ap.status != "open": raise HTTPException(409, "Already decided")
-    u = db.get(M.User, ap.user_id)
+    u = db.get(M.User, ap.user_id); moved = False
     if b.decision == "reverse":
-        if ap.kind == "ban": u.suspended = False
-        elif ap.kind == "restrict": s = st(u); s.pop("restrictedUntil", None); u.settings = s
+        if ap.kind == "ban":
+            from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
+            s = st(u); was = u.suspended or "suspendedAt" in s; s.pop("suspendedAt", None); u.settings = s; u.suspended = False
+            from .privacy_act import after_suspension
+            if was: moved = after_suspension(db, u)
+        elif ap.kind == "restrict":
+            from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
+            s = st(u); s.pop("restrictedUntil", None); u.settings = s
         elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
+        elif ap.kind in ("campaign", "creative"):
+            from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, not approved
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
     sec_event(db, u, "appeal_decided", ap.status); audit(db, a.handle, f"appeal.{ap.status}", f"{ap.id} {ap.kind} {ap.target}"); db.commit()
+    from .privacy_act import told_later; told_later(moved, u.id)
     notify(u.id, "Your appeal was reviewed", "We reversed our decision." if ap.status == "reversed" else "We kept our decision. Open VibeLoop for details.")
     return appeal_json(ap, u)
 
@@ -288,8 +482,11 @@ def assert_not_restricted(u: M.User):
         raise HTTPException(403, f"Your account is limited for {mins} more minutes because of unusual activity. You can appeal from Account standing.")
 
 def flag(db: Session, u: M.User, kind: str, detail: str, restrict_hours: int = 24):
+    auto = ua(db, "spam.autoRestrict")
+    if auto:
+        from .private_account import fresh_settings; fresh_settings(db, u)   # before the flag's own row points at the person
     db.add(M.SpamFlag(user_id=u.id, kind=kind, detail=detail[:300]))
-    if ua(db, "spam.autoRestrict") and not restricted(u):
+    if auto and not restricted(u):
         s = st(u); s["restrictedUntil"] = M.now_ms() + restrict_hours * HOUR; u.settings = s
         from .routes_security import event
         event(db, u, "restricted", kind)
@@ -306,7 +503,7 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
         from .v2common import are_friends
         first_here = not db.scalar(select(M.ChatMsg.id).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id).limit(1))
         if first_here and others and not are_friends(db, u.id, others[0]):
-            started = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - HOUR))
+            started = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - HOUR, M.ChatMsg.at <= now))
             if started >= ua(db, "spam.newAccountDmPerHour"):
                 db.add(M.SpamFlag(user_id=u.id, kind="new_account_burst", detail=f"{started} new chats in 1 h")); db.commit()
                 raise HTTPException(429, "New accounts can start only a few chats per hour — try again later")
@@ -330,7 +527,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     if flags: score += min(40, 20 * flags); why.append(f"{flags} spam flag(s)")
     reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == u.id)) or 0
     if reports: score += min(30, 10 * reports); why.append(f"{reports} report(s)")
-    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - DAY)) or 0
+    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - DAY, M.ChatMsg.at <= now)) or 0
     if sent > 300: score += 20; why.append(f"{sent} messages in 24 h")
     return min(100, score), why
 
@@ -352,11 +549,13 @@ class SpamActIn(BaseModel): action: str = Field(pattern=r"^(clear|restrict|unres
 def admin_spam_act(fid: int, b: SpamActIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     f = db.get(M.SpamFlag, fid)
     if not f: raise HTTPException(404, "No such flag")
-    u = db.get(M.User, f.user_id); s = st(u)
+    u = db.get(M.User, f.user_id)
+    from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
+    s = st(u)
     if b.action == "clear": f.status = "cleared"; s.pop("restrictedUntil", None)
     elif b.action == "unrestrict": s.pop("restrictedUntil", None); f.status = "cleared"
     elif b.action == "restrict": s["restrictedUntil"] = M.now_ms() + 7 * DAY; f.status = "actioned"
-    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1
+    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, u.id)
     u.settings = s; audit(db, a.handle, f"spam.{b.action}", f"{u.handle} flag={fid}"); db.commit()
     return {"ok": True, "status": f.status}
 
@@ -382,10 +581,13 @@ def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User):
         raise HTTPException(451, "This file can't be uploaded")
     if ua(db, "safety.scanUploads"):
         mf.scan_status = "pending"; mf.scan_note = "waiting for safety check"
-        threading.Thread(target=_scan_async, args=(mf.id,), daemon=True).start()
+        mid = mf.id
+        def start(_session):   # scan once the row is really committed: a fixed delay loses the race with a big strip or upload
+            threading.Thread(target=_scan_async, args=(mid,), daemon=True).start()
+        from sqlalchemy import event
+        event.listen(db, "after_commit", start, once=True)
 
 def _scan_async(mid: str):
-    time.sleep(0.5)  # let the request commit the row first
     db = SessionLocal()
     try: scan_media(db, mid)
     except Exception: log.exception("scan failed for %s", mid)
@@ -396,9 +598,9 @@ def scan_media(db: Session, mid: str) -> str | None:
     from .routes_integrations import get_config
     cfg = get_config(db, "scanner"); mf = db.get(M.MediaFile, mid)
     if not mf or mf.scan_status != "pending" or not cfg or not cfg.get("enabled"): return None
-    from .routes_media import _media_sig
-    exp = int(time.time()) + 600; name = media_name(mf)
-    body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": f"/media/{name}?exp={exp}&sig={_media_sig(name, exp)}"}
+    from .routes_media import scan_link
+    # A scanner-only link (10 min): the media is held for this very check, so an ordinary attachment signature can't read it.
+    body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": scan_link(media_name(mf))}
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
@@ -416,18 +618,19 @@ def scan_media(db: Session, mid: str) -> str | None:
     return mf.scan_status
 
 def media_name(mf: M.MediaFile) -> str:
-    """Stored file name (<id>.<ext>) — the extension comes from the upload, so look it up on disk."""
+    """Stored file name (<id>.<ext>): the file on disk when there is one, else the usual extension for its type. In s3 mode
+    the object key is the id alone, so /media/<id>.<any ext> serves it — no bucket listing needed."""
     import glob
     hits = glob.glob(os.path.join(_media_dir(), glob.escape(mf.id) + ".*"))
-    return os.path.basename(hits[0]) if hits else f"{mf.id}.bin"
+    if hits: return os.path.basename(hits[0])
+    from .routes_uploads import ALLOWED
+    ext = next((e for e, (_, mime, _f) in ALLOWED.items() if mime == mf.mime), "bin")
+    return f"{mf.id}.{ext}"
 
 def can_view_held(db: Session, m: M.MediaFile, authorization: str) -> bool:
     if m.scan_status == "clean": return True
-    if not authorization.startswith("Bearer "): return False
-    try:
-        from .security import decode_access
-        data = decode_access(authorization[7:]); viewer = db.get(M.User, str(data["sub"]))
-    except Exception: return False
+    from .security import signed_in
+    viewer = signed_in(db, authorization)
     return bool(viewer) and (viewer.role in STAFF_ROLES or (viewer.id == m.owner_id and m.scan_status == "pending"))
 
 @router.get("/admin/scan-queue")
@@ -510,3 +713,157 @@ def update_incident(iid: str, b: IncidentPatch, a: M.User = Depends(STAFF), db: 
     if not parts: raise HTTPException(400, "Nothing to update")
     i.timeline = [*(i.timeline or []), {"at": M.now_ms(), "by": a.handle, "note": " · ".join(parts)}]
     audit(db, a.handle, "incident.update", f"{iid} {' · '.join(parts)[:150]}"); db.commit(); return incident_json(i)
+
+# =====================================================================
+# DPDP Act 2023: verifiable parent/guardian consent (s9) + nominee (s14)
+# =====================================================================
+# Under-18 accounts are flagged at sign-up (profile.teen). With `safety.parentalConsent` on, a teen can read but every
+# write is refused (ratelimit.write_limit → consent_block) until a parent/guardian confirms with a code sent to their email,
+# or staff record offline verification. State lives in the server-only KV table (ns "guardian", key = user id), never in
+# user.settings, because PUT /settings lets users write their own settings keys.
+GC_CODE_TTL = 30 * 60_000
+GC_MAX_TRIES = 5
+GC_DAILY_SENDS = 5
+GC_DAILY_FAILS = 10  # wrong codes per 24 h across all resends (resends reset per-code tries, not this)
+
+GC_NS = "guardian"
+def _gc_row(db: Session, uid: str, lock: bool = False): return db.get(M.KV, (GC_NS, uid), with_for_update=lock or None)
+def _gc(u: M.User, db: Session | None = None) -> dict:
+    own = db is None
+    db = db or SessionLocal()
+    try: r = _gc_row(db, u.id); return dict(r.value) if r else {}
+    finally:
+        if own: db.close()
+def _gc_save(db: Session, u: M.User, g: dict):
+    r = _gc_row(db, u.id)
+    if r: r.value = g
+    else: db.add(M.KV(ns=GC_NS, key=u.id, value=g))
+def _gc_hash(uid: str, code: str) -> str:
+    import hmac
+    from .config import OTP_SECRET
+    return hmac.new(OTP_SECRET, f"gc:{uid}:{code}".encode(), hashlib.sha256).hexdigest()
+
+def _on_photo(p: M.Post) -> dict:
+    from .layers import post_words
+    w = post_words(p.canvas); return {"textOnPhoto": w} if w else {}
+
+def is_teen(u: M.User) -> bool:
+    from .adult import is_minor
+    return is_minor(u)
+
+def consent_block(db: Session, u: M.User):
+    """Raise 403 when this account needs guardian consent before it may write. Cheap for adults (no DB work)."""
+    if not is_teen(u) or u.role in STAFF_ROLES: return
+    if _gc(u, db).get("status") == "granted": return
+    from . import first_release as FR
+    if not FR.on() and not ua(db, "safety.parentalConsent", u): return
+    raise HTTPException(403, "A parent or guardian needs to approve this account first (Settings → Guardian consent).")
+
+def gc_json(db: Session, u: M.User, g: dict | None = None) -> dict:
+    from . import first_release as FR
+    from .v2common import mask_email
+    g = _gc(u, db) if g is None else g
+    return {"teen": is_teen(u), "required": bool(is_teen(u) and (FR.on() or ua(db, "safety.parentalConsent", u))), "status": g.get("status", "none"),
+            "guardianName": g.get("name"), "guardianEmail": mask_email(g["email"]) if g.get("email") else None, "relationship": g.get("relationship"),
+            "requestedAt": g.get("requestedAt"), "grantedAt": g.get("grantedAt"), "method": g.get("method")}
+
+@router.get("/me/guardian-consent")
+def my_guardian_consent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return gc_json(db, u)
+
+class GuardianIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80); email: str = Field(min_length=5, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    relationship: str = Field(default="parent", pattern=r"^(parent|guardian)$")
+
+@router.post("/me/guardian-consent")
+def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Send a 6-digit code to the guardian's email. The teen types the code the guardian reads out / forwards."""
+    import secrets
+    from .config import DEMO_OTP
+    if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
+    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
+    if g.get("status") == "granted": raise HTTPException(400, "Already approved")
+    if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
+    sends = [t for t in g.get("sends", []) if t > now - DAY]
+    if len(sends) >= GC_DAILY_SENDS: raise HTTPException(429, "Too many codes today — try again tomorrow")
+    code = f"{secrets.randbelow(10**6):06d}"
+    g.update({"status": "requested", "name": b.name.strip(), "email": b.email.lower(), "relationship": b.relationship, "requestedAt": now,
+              "codeHash": _gc_hash(u.id, code), "codeExp": now + GC_CODE_TTL, "tries": 0, "sends": [*sends, now]})
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.request", b.relationship); db.commit()
+    from .routes_integrations import get_config
+    from .providers import msg91
+    cfg = get_config(db, "msg91")
+    if cfg and cfg.get("enabled"):
+        res = msg91.send_email_otp(cfg, to=b.email.lower(), name=b.name, code=code)
+        if not res["ok"]: log.warning("guardian code delivery failed: %s", res["message"])
+    out = {**gc_json(db, u), "expiresIn": GC_CODE_TTL // 1000}
+    if DEMO_OTP: out["demoCode"] = code
+    return out
+
+class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
+@router.post("/me/guardian-consent/verify")
+def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    import hmac
+    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel guesses are serialised
+    if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
+    fails = [t for t in g.get("fails", []) if t > now - DAY]
+    if len(fails) >= GC_DAILY_FAILS: raise HTTPException(429, "Too many wrong codes today — try again tomorrow")
+    if now > g.get("codeExp", 0) or g.get("tries", 0) >= GC_MAX_TRIES: raise HTTPException(400, "This code expired — send a new one")
+    if not hmac.compare_digest(g["codeHash"], _gc_hash(u.id, b.code)):
+        g["tries"] = g.get("tries", 0) + 1; g["fails"] = [*fails, now]; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
+    g.update({"status": "granted", "grantedAt": now, "method": "email_code", "codeHash": None, "codeExp": None})
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.granted", "email_code"); db.commit()
+    return gc_json(db, u)
+
+PRIV = perm("privacy")
+@router.get("/admin/guardian-consent")
+def admin_guardian_list(status: str | None = None, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    rows = [u for u in db.scalars(select(M.User).where(M.User.profile["teen"].as_boolean() == True).order_by(M.User.created_at.desc()).limit(500))]  # noqa: E712
+    kv = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == GC_NS, M.KV.key.in_([u.id for u in rows])))} if rows else {}
+    out = [{"id": u.id, "handle": u.handle, "name": u.name, **gc_json(db, u, dict(kv.get(u.id) or {}))} for u in rows]
+    counts = {k: sum(1 for x in out if x["status"] == k) for k in ("none", "requested", "granted", "revoked")}
+    return {"items": [x for x in out if not status or x["status"] == status][:200], "counts": counts}
+
+class GuardianAdminIn(BaseModel):
+    action: str = Field(pattern=r"^(grant|revoke)$"); note: str = Field(min_length=3, max_length=300)  # e.g. how the guardian was verified
+@router.post("/admin/users/{uid}/guardian-consent")
+def admin_guardian_set(uid: str, b: GuardianAdminIn, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "User not found")
+    if not is_teen(u): raise HTTPException(400, "Not an under-18 account")
+    g = _gc(u, db); now = M.now_ms()
+    if b.action == "grant": g.update({"status": "granted", "grantedAt": now, "method": "staff", "codeHash": None})
+    else: g.update({"status": "revoked", "revokedAt": now, "grantedAt": None})
+    g["staffNote"] = b.note.strip()
+    _gc_save(db, u, g); audit(db, a.handle, f"guardian.{b.action}", f"{u.handle} {b.note.strip()[:120]}")
+    db.add(M.Notice(user_id=u.id, kind="system", title="Guardian consent " + ("approved" if b.action == "grant" else "withdrawn"),
+                    body="Your account is fully unlocked." if b.action == "grant" else "Posting and messaging are paused until a parent or guardian approves again."))
+    db.commit()
+    if b.action != "grant": notify(u.id, "Guardian consent withdrawn", "Posting and messaging are paused until a parent or guardian approves again.", "GuardianConsent")
+    return gc_json(db, u)
+
+class NomineeIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80); relationship: str = Field(min_length=2, max_length=40)
+    contact: str = Field(min_length=5, max_length=120)  # email or phone
+@router.get("/me/nominee")
+def get_nominee(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """DPDP s14: someone who can exercise your data rights if you die or can't act. Shown only to you and privacy staff."""
+    return {"enabled": bool(ua(db, "privacy.nominee", u)), "nominee": st(u).get("nominee")}
+@router.put("/me/nominee")
+def set_nominee(b: NomineeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not ua(db, "privacy.nominee", u): raise HTTPException(403, "Not enabled")
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    s = st(u); s["nominee"] = {**b.model_dump(), "at": M.now_ms()}; u.settings = s
+    audit(db, u.handle, "privacy.nominee_set", b.relationship); db.commit(); return {"enabled": True, "nominee": s["nominee"]}
+@router.delete("/me/nominee")
+def clear_nominee(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    s = st(u); had = s.pop("nominee", None); u.settings = s
+    if had: audit(db, u.handle, "privacy.nominee_clear")
+    db.commit(); return {"enabled": bool(ua(db, "privacy.nominee", u)), "nominee": None}
+@router.get("/admin/users/{uid}/nominee")
+def admin_nominee(uid: str, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "User not found")
+    audit(db, a.handle, "privacy.nominee_view", u.handle); db.commit()
+    return {"handle": u.handle, "nominee": st(u).get("nominee")}

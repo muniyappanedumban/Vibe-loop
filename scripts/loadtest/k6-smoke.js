@@ -1,6 +1,9 @@
-// VibeLoop k6 load test: OTP sign-in (demo), bootstrap + feed, send message, WebSocket connect.
-//   k6 run -e BASE=http://localhost:8000 -e PROFILE=smoke scripts/loadtest/k6-smoke.js
-//   k6 run -e BASE=https://staging.example.com -e PROFILE=load scripts/loadtest/k6-smoke.js
+// VibeLoop k6 load test: OTP sign-in (demo), bootstrap + feed + app-config, WebSocket connect.
+//   k6 run -e BASE=http://localhost:8000 scripts/loadtest/k6-smoke.js                       (10 readers, 20 sockets, 30 s)
+//   k6 run -e BASE=https://api-staging.vibeloop.dendoadd.in -e USERS=riya@vibeloop.app -e PASSWORD=<demo password> \
+//          -e READERS=40 -e SOCKETS=80 -e DUR=90s scripts/loadtest/k6-smoke.js   (docker: grafana/k6, mount the file)
+// READERS / SOCKETS / DUR set the step size. PASSWORD = sign in with the demo password in setup() (avoids the per-IP OTP limit).
+// The message-write scenario was removed: it posted "load N-M" texts into real seeded conversations on staging.
 // Needs DEMO_OTP=1 on the target (staging only — never prod) and the seed data (riya@vibeloop.app has convs).
 // Rate limits are real: OTP request is 5/window per identifier AND per IP, messages 60/min per user. From a single load
 // generator IP you will see 429s on sign-in by design — sign-in is therefore a low-rate scenario; the bulk scenarios reuse
@@ -14,21 +17,17 @@ const BASE = __ENV.BASE || 'http://localhost:8000';
 const WS_BASE = BASE.replace(/^http/, 'ws');
 const USERS = (__ENV.USERS || 'riya@vibeloop.app').split(',');
 const limited = new Counter('rate_limited_429');
-const P = (__ENV.PROFILE || 'smoke') === 'load'
-  ? { readers: 200, writers: 20, sockets: 500, dur: '5m' }
-  : { readers: 10, writers: 2, sockets: 20, dur: '30s' };
+const P = { readers: +(__ENV.READERS || 10), sockets: +(__ENV.SOCKETS || 20), dur: __ENV.DUR || '30s' };
 
 export const options = {
   scenarios: {
     signin:  { executor: 'constant-arrival-rate', rate: 1, timeUnit: '10s', duration: P.dur, preAllocatedVUs: 2, exec: 'signin' },
     read:    { executor: 'constant-vus', vus: P.readers, duration: P.dur, exec: 'read' },
-    write:   { executor: 'constant-vus', vus: P.writers, duration: P.dur, exec: 'write' },
     sockets: { executor: 'constant-vus', vus: P.sockets, duration: P.dur, exec: 'socket' },
   },
   thresholds: {
     'http_req_failed{scenario:read}': ['rate<0.01'],
     'http_req_duration{scenario:read}': ['p(95)<300'],
-    'http_req_duration{scenario:write}': ['p(95)<400'],
     'checks{scenario:sockets}': ['rate>0.99'],
   },
 };
@@ -45,7 +44,8 @@ function otpLogin(identifier) {
 }
 
 export function setup() {
-  const tokens = USERS.map(otpLogin).filter(Boolean);
+  const pw = (id) => { const r = http.post(`${BASE}/auth/login`, JSON.stringify({ email: id, password: __ENV.PASSWORD }), { headers: { 'Content-Type': 'application/json' } }); return r.status === 200 ? r.json('token') : null; };
+  const tokens = USERS.map(__ENV.PASSWORD ? pw : otpLogin).filter(Boolean);   // demo-password login avoids the per-IP OTP limit
   if (!tokens.length) throw new Error('setup: OTP sign-in failed (DEMO_OTP=1? rate limited? seeded users?)');
   const auth = { headers: { Authorization: `Bearer ${tokens[0]}` } };
   const convs = http.get(`${BASE}/conv`, auth).json() || [];

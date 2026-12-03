@@ -5,7 +5,7 @@ from sqlalchemy import select, func
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
-from app.routes_addons_b17 import B17AnnivReminder, anniv_on
+from app.addons.routes_addons_b17 import B17AnnivReminder, anniv_on
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text
@@ -64,7 +64,7 @@ def test_shared_notes_pad(client, riya, admin):
 
 def test_group_anniversary(client, riya, admin):
     o = u(client, "u1"); out = u(client, "u3"); cid = "cv_weekend"
-    today = datetime.now(timezone.utc).date(); born = anniv_on(today, today.year - 2)
+    from app.activity import today_date; today = today_date(); born = anniv_on(today, today.year - 2)      # India days (DUP-backend-1)
     db = SessionLocal()
     try:
         db.get(M.Conv, cid).at = int(datetime(born.year, born.month, born.day, 12, tzinfo=timezone.utc).timestamp() * 1000)

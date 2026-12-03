@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react';
+import { Brand } from './brand';
+import { LookPicker } from './looks';
+import { api, getToken, rupees, setToken, type Advertiser } from './api';
+import { useRoute } from './router';
+import { Learn } from './learn';
+import { TicketView } from './support';
+import { AiInsights } from './ai';
+import { aiOn } from './aiModel';
+import { applyMotion, watchScroll } from './motion/runtime';
+import { learnOn } from './learnModel';
+import { adsManagerOff, offAnswer } from './configHooks';
+import { Audiences, CreateHub, LeadForms } from './reach';
+import { ErrorBox, Loading, useLoad } from './ui';
+import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
+import {
+  BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
+} from './pages';
+
+// Vibe Reach spec §05 navigation (owner 28 Nov); secondary pages are linked under 'More'.
+const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billing'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Support']] as const;
+const MORE = [['/forms', 'Lead forms'], ['/installs', 'App installs'], ['/compose', 'Post to Glow'], ['/invoices', 'Invoices'], ['/profile', 'Business profile']] as const;
+
+export default function App() {
+  const [tok, setTok] = useState(getToken);
+  useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
+  const route = useRoute();
+  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0]>('/app-config').then(applyMotion).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
+  if (route.startsWith('/hush')) return <HushLanding />;   // separate Hush business landing (no ads)
+  return tok ? <Workspace key={tok} /> : <SignIn />;
+}
+
+function Workspace() {
+  const route = useRoute();
+  const acc = useLoad(() => api<Advertiser>('/business/account'), []);
+  const [menu, setMenu] = useState(false);
+  const signOut = () => { forgetCurrent(); api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
+  const me = useLoad(() => api<{ handle: string; name: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
+  const seg = route.split('/').filter(Boolean);
+  const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
+  const learn = learnOn(cfg.data?.features);
+  const ai = aiOn(cfg.data?.features);   // R71: the AI section is shown only while the admin has it on   // R54 O: shown only while the admin has switched it on
+
+  let body;
+  const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
+  if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
+  else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
+  else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
+  else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
+  else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;
+  else {
+    const adv = acc.data;
+    if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
+    else if (seg[0] === 'compose') body = <Compose />;
+    else if (seg[0] === 'create') body = <CreateHub adv={adv} />;
+    else if (seg[0] === 'audiences') body = <Audiences />;
+    else if (seg[0] === 'forms') body = <LeadForms />;
+    else if (seg[0] === 'analytics') body = <Analytics />;
+    else if (seg[0] === 'installs') body = <Installs />;
+    else if (seg[0] === 'team') body = <OrgPage />;
+    else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'duplicate') body = <CampaignDuplicate id={seg[1]} adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
+    else if (seg[0] === 'campaigns') body = <Campaigns />;
+    else if (seg[0] === 'leads') body = <Leads />;
+    else if (seg[0] === 'library') body = <Library />;
+    else if (seg[0] === 'billing' && seg[1] === 'result') body = <PaymentResult adv={adv} refresh={acc.reload} />;
+    else if (seg[0] === 'billing') body = <BillingPage adv={adv} refresh={acc.reload} />;
+    else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;
+    else if (seg[0] === 'invoices') body = <Invoices />;
+    else if (seg[0] === 'profile') body = <Profile adv={adv} />;
+    else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
+    else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
+    else if (seg[0] === 'support') body = <Support />;
+    else if (seg[0] === 'ai' && ai) body = <AiInsights />;
+    else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
+    else body = <Dashboard adv={adv} />;
+  }
+  const active = '/' + (seg[0] ?? '');
+  return (
+    <div className="shell">
+      <a className="skip" href="#main">Skip to content</a>
+      <header className="top">
+        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
+        <Brand /><LookPicker />
+        <span className="grow" />
+        {acc.data && <span className="muted small biz">{acc.data.businessName}</span>}
+        {me.data && <AccountSwitcher current={me.data.handle} />}
+        <button className="btn btn--link" onClick={signOut}>Sign out</button>
+      </header>
+      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adforge">
+        {[...NAV, ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
+        {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+      </nav>
+      <main id="main" tabIndex={-1}>{body}</main>
+    </div>
+  );
+}

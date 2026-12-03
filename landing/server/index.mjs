@@ -1,0 +1,207 @@
+// Production server for the VibeLoop website — zero dependencies (Node ≥ 20).
+// - Serves the prerendered dist/ with production routing: /path → dist/path/index.html, unknown → 404.html (HTTP 404)
+// - Security headers + Content-Security-Policy (hash of the inline theme script is computed at startup)
+// - gzip / brotli compression and long-lived caching for hashed assets
+// - POST /api/contact: validated, rate-limited, honeypot-protected contact form; stored as JSON lines and optionally
+//   forwarded to a webhook (CONTACT_WEBHOOK_URL)
+// - /api/vibeloop/*: same-origin proxy to the VibeLoop API (VIBELOOP_API_ORIGIN) so web login works without CORS changes
+// - GET /healthz
+// Env: PORT, HOST, DIST_DIR, DATA_DIR, VIBELOOP_API_ORIGIN, CONTACT_WEBHOOK_URL, ALLOWED_ORIGINS (comma list), TRUST_PROXY=1
+import { createServer, request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { readFile, stat, appendFile, mkdir } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { extname, join, normalize, resolve } from 'node:path';
+import { brotliCompressSync, gzipSync, constants as zc } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+export const config = () => ({
+  port: Number(process.env.PORT || 8080),
+  host: process.env.HOST || '0.0.0.0',
+  dist: resolve(process.env.DIST_DIR || join(HERE, '../dist')),
+  dataDir: resolve(process.env.DATA_DIR || join(HERE, '../data')),
+  apiOrigin: (process.env.VIBELOOP_API_ORIGIN || '').replace(/\/$/, ''),
+  webhook: process.env.CONTACT_WEBHOOK_URL || '',
+  allowedOrigins: (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean),
+  trustProxy: process.env.TRUST_PROXY === '1',
+});
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+const COMPRESSIBLE = /^(text\/|application\/(json|xml|manifest)|image\/svg)/;
+
+// ---------- contact validation (mirrors src/lib/validation.ts) ----------
+const TOPICS = new Set(['support', 'creators', 'business', 'advertising', 'safety', 'press', 'other']);
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export function validateContact(b) {
+  const e = {};
+  const str = v => (typeof v === 'string' ? v.trim() : '');
+  const name = str(b?.name), email = str(b?.email), topic = str(b?.topic), message = str(b?.message);
+  if (!name || name.length > 80) e.name = 'Enter your name (up to 80 characters).';
+  if (!EMAIL.test(email) || email.length > 200) e.email = 'Enter a valid email address.';
+  if (!TOPICS.has(topic)) e.topic = 'Choose a topic.';
+  if (message.length < 10 || message.length > 2000) e.message = 'Message must be 10–2,000 characters.';
+  return { ok: Object.keys(e).length === 0, errors: e, value: { name, email, topic, message } };
+}
+
+// ---------- rate limiting (per IP, sliding window, in memory) ----------
+const hits = new Map();
+export function rateLimited(ip, limit = 5, windowMs = 10 * 60_000, now = Date.now()) {
+  const arr = (hits.get(ip) || []).filter(t => now - t < windowMs);
+  arr.push(now); hits.set(ip, arr);
+  if (hits.size > 10_000) for (const [k, v] of hits) if (now - v[v.length - 1] > windowMs) hits.delete(k);
+  return arr.length > limit;
+}
+
+function json(res, status, body, extra = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req, max = 16_384) {
+  let size = 0; const chunks = [];
+  for await (const c of req) { size += c.length; if (size > max) throw Object.assign(new Error('too large'), { status: 413 }); chunks.push(c); }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function clientIp(req, cfg) {
+  if (cfg.trustProxy) { const f = req.headers['x-forwarded-for']; if (f) return String(f).split(',')[0].trim(); }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function sameOrigin(req, cfg) {
+  const origin = req.headers.origin;
+  if (!origin) return true; // non-browser clients; still rate-limited and validated
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  try { const o = new URL(origin); return o.host === host || cfg.allowedOrigins.includes(o.origin); } catch { return false; }
+}
+
+async function handleContact(req, res, cfg) {
+  if (req.method !== 'POST') return json(res, 405, { detail: 'Method not allowed' }, { Allow: 'POST' });
+  if (!sameOrigin(req, cfg)) return json(res, 403, { detail: 'Forbidden' });
+  if (!String(req.headers['content-type'] || '').includes('application/json')) return json(res, 415, { detail: 'Send JSON' });
+  if (rateLimited(clientIp(req, cfg))) return json(res, 429, { detail: 'Too many messages. Please try again in a few minutes.' }, { 'Retry-After': '600' });
+  let body;
+  try { body = JSON.parse(await readBody(req)); } catch (e) { return json(res, e.status || 400, { detail: e.status === 413 ? 'Message too large' : 'Invalid JSON' }); }
+  if (typeof body?.company === 'string' && body.company.trim()) return json(res, 400, { detail: 'Your message could not be sent' }); // honeypot
+  const v = validateContact(body);
+  if (!v.ok) return json(res, 422, { detail: Object.values(v.errors)[0], errors: v.errors });
+  const record = { id: randomUUID(), receivedAt: new Date().toISOString(), ...v.value, page: String(body.page || '').slice(0, 100), ipHash: createHash('sha256').update(clientIp(req, cfg)).digest('hex').slice(0, 16) };
+  try {
+    await mkdir(cfg.dataDir, { recursive: true });
+    await appendFile(join(cfg.dataDir, 'contact-messages.jsonl'), JSON.stringify(record) + '\n', { mode: 0o600 });
+  } catch (e) {
+    console.error('[contact] store failed', e.message);
+    return json(res, 503, { detail: 'We couldn\'t save your message. Please email us instead.' });
+  }
+  if (cfg.webhook) {
+    fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `New VibeLoop contact (${record.topic}) from ${record.name} <${record.email}>:\n${record.message}`, record }) })
+      .catch(err => console.error('[contact] webhook failed', err.message));
+  }
+  console.log(`[contact] ${record.id} topic=${record.topic}`);
+  return json(res, 201, { ok: true, id: record.id });
+}
+
+function proxyApi(req, res, cfg) {
+  if (!cfg.apiOrigin) return json(res, 503, { detail: 'VibeLoop accounts are not connected on this site.' });
+  const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
+  if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(path.split('?')[0])) return json(res, 404, { detail: 'Not found' });
+  const target = new URL(path, cfg.apiOrigin);
+  const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
+  if (req.headers.authorization) headers.authorization = req.headers.authorization;
+  const fwd = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { method: req.method, headers, timeout: 15_000 }, r => {
+    res.writeHead(r.statusCode || 502, { 'Content-Type': r.headers['content-type'] || 'application/json', 'Cache-Control': 'no-store' });
+    r.pipe(res);
+  });
+  fwd.on('timeout', () => fwd.destroy(new Error('timeout')));
+  fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'VibeLoop is having trouble right now. Please try again shortly.' }); });
+  req.pipe(fwd);
+}
+
+let cspCache;
+async function csp(cfg) {
+  if (cspCache) return cspCache;
+  let hashes = [];
+  try {
+    const html = await readFile(join(cfg.dist, 'index.html'), 'utf8');
+    hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+  } catch { /* no build yet */ }
+  return (cspCache = [
+    "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+    "font-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
+  ].join('; '));
+}
+
+const fileCache = new Map();
+async function loadFile(path) {
+  const s = await stat(path).catch(() => null);
+  if (!s?.isFile()) return null;
+  const hit = fileCache.get(path);
+  if (hit && hit.mtime === s.mtimeMs) return hit;
+  const body = await readFile(path);
+  const type = TYPES[extname(path)] || 'application/octet-stream';
+  const entry = { body, type, mtime: s.mtimeMs, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+  if (COMPRESSIBLE.test(type) && body.length > 1024) {
+    entry.br = brotliCompressSync(body, { params: { [zc.BROTLI_PARAM_QUALITY]: 10 } });
+    entry.gz = gzipSync(body, { level: 9 });
+  }
+  if (fileCache.size < 500) fileCache.set(path, entry);
+  return entry;
+}
+
+async function serveStatic(req, res, cfg) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
+  const url = new URL(req.url, 'http://x');
+  let rel;
+  try { rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, ''); } catch { rel = '/'; }
+  const abs = join(cfg.dist, rel);
+  if (!abs.startsWith(cfg.dist)) { res.writeHead(400); return res.end(); }
+  // Trailing-slash URLs redirect to the canonical form (/about/ → /about).
+  if (rel.length > 1 && rel.endsWith('/')) { res.writeHead(301, { Location: rel.slice(0, -1) + url.search }); return res.end(); }
+  let file = await loadFile(abs) || await loadFile(join(abs, 'index.html'));
+  let status = 200;
+  if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }
+  if (!file) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+  const immutable = rel.startsWith('/assets/');
+  const headers = {
+    'Content-Type': file.type, ETag: file.etag, Vary: 'Accept-Encoding',
+    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : file.type.startsWith('text/html') ? 'public, max-age=0, must-revalidate' : 'public, max-age=86400',
+  };
+  if (file.type.startsWith('text/html')) headers['Content-Security-Policy'] = await csp(cfg);
+  if (status === 200 && req.headers['if-none-match'] === file.etag) { res.writeHead(304, headers); return res.end(); }
+  const enc = String(req.headers['accept-encoding'] || '');
+  let body = file.body;
+  if (file.br && /\bbr\b/.test(enc)) { body = file.br; headers['Content-Encoding'] = 'br'; }
+  else if (file.gz && /\bgzip\b/.test(enc)) { body = file.gz; headers['Content-Encoding'] = 'gzip'; }
+  headers['Content-Length'] = body.length;
+  res.writeHead(status, headers);
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+const SECURITY = {
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload', 'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()',
+};
+
+export function createApp(cfg = config()) {
+  return createServer(async (req, res) => {
+    for (const [k, v] of Object.entries(SECURITY)) res.setHeader(k, v);
+    try {
+      const path = (req.url || '/').split('?')[0];
+      if (path === '/healthz') return json(res, 200, { ok: true });
+      if (path === '/api/contact') return await handleContact(req, res, cfg);
+      if (path.startsWith('/api/vibeloop/')) return proxyApi(req, res, cfg);
+      if (path.startsWith('/api/')) return json(res, 404, { detail: 'Not found' });
+      return await serveStatic(req, res, cfg);
+    } catch (e) {
+      console.error('[server]', e);
+      if (!res.headersSent) json(res, 500, { detail: 'Server error' });
+    }
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const cfg = config();
+  createApp(cfg).listen(cfg.port, cfg.host, () => console.log(`VibeLoop website on http://${cfg.host}:${cfg.port} (dist: ${cfg.dist})`));
+}

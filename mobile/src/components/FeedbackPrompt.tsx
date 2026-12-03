@@ -1,0 +1,27 @@
+// CAT10K M054.A09: "How is VibeLoop for you?" — shows only when the server says it's due (not in your first 2 weeks,
+// at most every 90 days, per app). "Not now" counts as an answer so it doesn't nag.
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, TextInput } from 'react-native';
+import { C, T } from '../theme/tokens';
+import { Card, Btn } from './UI';
+import { call, online } from '../lib/api';
+
+export function FeedbackPrompt({ app }: { app: 'glow' | 'hush' }) {
+  const [due, setDue] = useState(false); const [score, setScore] = useState<number | null>(null); const [note, setNote] = useState(''); const [done, setDone] = useState(false);
+  useEffect(() => { if (online()) call<{ due: boolean }>('GET', `/feedback/due?app=${app}`).then(r => setDue(r.due)).catch(() => {}); }, [app]);
+  if (!due) return null;
+  const send = (s: number | null) => call('POST', '/feedback', { app, score: s, note: s ? note : '' }).catch(() => {}).finally(() => (s ? setDone(true) : setDue(false)));
+  if (done) return <Card style={{ marginBottom: 12 }}><Text style={T.body}>Thank you — a person on our team reads these.</Text></Card>;
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      <Text style={T.h3}>How is {app === 'hush' ? 'Hush' : 'Glow'} for you?</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n =>
+        <Pressable key={n} onPress={() => setScore(n)} accessibilityRole="radio" accessibilityState={{ selected: score === n }} accessibilityLabel={`${n} out of 5`}
+          style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: score === n ? C.violet : C.line }}>
+          <Text style={{ color: score === n ? '#fff' : C.ink, fontWeight: '700' }}>{n}</Text></Pressable>)}</View>
+      {score ? <TextInput value={note} onChangeText={setNote} maxLength={600} placeholder="Anything we should fix or keep? (optional)" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 8, marginBottom: 8, color: C.ink }} /> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Btn small title="Send" disabled={!score} onPress={() => send(score)} /><Btn small kind="ghost" title="Not now" onPress={() => send(null)} /></View>
+    </Card>
+  );
+}

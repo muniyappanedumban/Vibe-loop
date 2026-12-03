@@ -1,0 +1,59 @@
+// Pulse Signals client: post views + watch time for ranking and creator analytics.
+// A post is "seen" while it's on screen; time on screen accumulates and is sent in batches (POST /me/views, ≤50 items)
+// every ~10 s, when the app goes to the background, or when a screen asks for a flush. If the server answers 403
+// (admin switched features.watchEvents off) or 404 (older server), sending stops for this app session.
+import { AppState } from 'react-native';
+import { call, online } from './api';
+import { onLeave } from './accountScope';
+
+export type ViewSource = 'feed' | 'flicks' | 'profile' | 'search' | 'share' | 'other';
+type Item = { postId: string; watchMs: number; completed: boolean; source: ViewSource };
+
+const open = new Map<string, { since: number; source: ViewSource }>();  // posts on screen right now
+const pending = new Map<string, Item>();                                 // accumulated, not yet sent
+let disabled = false; let timer: ReturnType<typeof setInterval> | null = null; let sending = false;
+
+const key = (id: string, s: ViewSource) => `${id}|${s}`;
+function add(postId: string, source: ViewSource, ms: number, completed = false) {
+  const k = key(postId, source); const cur = pending.get(k) ?? { postId, watchMs: 0, completed: false, source };
+  cur.watchMs = Math.min(3_600_000, cur.watchMs + Math.max(0, Math.round(ms))); cur.completed = cur.completed || completed; pending.set(k, cur);
+}
+
+/** Call when a post becomes visible. Safe to call repeatedly. */
+export function viewStart(postId: string, source: ViewSource) {
+  if (disabled || !online()) return;
+  if (!open.has(postId)) open.set(postId, { since: Date.now(), source });
+  ensureTimer();
+}
+/** Call when a post leaves the screen (completed = a video played to the end). */
+export function viewEnd(postId: string, completed = false) {
+  const o = open.get(postId); if (!o) { if (completed) add(postId, 'other', 0, true); return; }
+  open.delete(postId); add(postId, o.source, Date.now() - o.since, completed);
+}
+/** Mark a video as watched to the end without closing its timer. */
+export function viewCompleted(postId: string) { const o = open.get(postId); add(postId, o?.source ?? 'other', 0, true); }
+
+/** Roll open timers into pending and send one batch. */
+export async function flushViews() {
+  if (disabled || sending || !online()) return;
+  const now = Date.now();
+  for (const [id, o] of open) { add(id, o.source, now - o.since); o.since = now; }
+  const items = [...pending.values()].filter(i => i.watchMs > 0 || i.completed).slice(0, 50);
+  if (!items.length) return;
+  sending = true;
+  try {
+    await call('POST', '/me/views', { items });
+    for (const i of items) pending.delete(key(i.postId, i.source));
+  } catch (e: any) {
+    if (e?.status === 403 || e?.status === 404) { disabled = true; pending.clear(); open.clear(); stopTimer(); }
+    // network errors: keep the batch and retry on the next tick
+  } finally { sending = false; }
+}
+
+function ensureTimer() { if (!timer) timer = setInterval(() => { flushViews(); if (!open.size && !pending.size) stopTimer(); }, 10_000); }
+function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+AppState.addEventListener('change', s => { if (s !== 'active') { for (const id of [...open.keys()]) viewEnd(id); flushViews(); } });
+
+/** Test/debug helper. */
+export const _viewsState = () => ({ open: open.size, pending: [...pending.values()], disabled });
+onLeave(() => { pending.clear(); open.clear(); disabled = false; });   // what one account watched is never sent as another's

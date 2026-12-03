@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
-from app.routes_addons_b8 import Reminder, KindNote, deliver_due
+from app.addons.routes_addons_b8 import Reminder, KindNote, deliver_due
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(client, admin, body): r = client.put("/admin/config/base", json=body, headers=admin); assert r.status_code == 200, r.text
@@ -68,7 +68,7 @@ def test_memory_jar(client, riya, admin):
     assert client.get("/addons/b8/convs/cv_u1/jar", headers=riya).status_code == 403
 
 def test_kindness_streak(client, riya, admin):
-    db = SessionLocal(); y = datetime.fromtimestamp(time.time() - 86400, timezone.utc).strftime("%Y-%m-%d")
+    db = SessionLocal(); from app.activity import today; y = today(int(time.time() * 1000) - 86_400_000)      # yesterday as an India day (DUP-backend-1)
     db.add(KindNote(from_id="u1", to_id="usr_riya", day=y, text="You rock")); db.commit(); db.close()
     k = client.post("/addons/b8/kindness", headers=riya, json={"to": "u1", "text": "Thanks for the help today"}).json(); assert k["streak"] == 2
     assert client.post("/addons/b8/kindness", headers=riya, json={"to": "u1", "text": "Again!"}).status_code == 409
@@ -96,3 +96,12 @@ def test_admin_overview(client, riya, admin):
     assert client.get("/admin/addons/b8", headers=riya).status_code == 403
     off(client, admin, "memoryJar")
     assert not next(i for i in client.get("/admin/addons/b8", headers=admin).json()["items"] if i["flag"] == "addons.hush.memoryJar")["on"]
+
+
+def test_remind_myself(client, riya):
+    """Curated #029: 'Remind me' about a message — a reminder to yourself needs no friendship check."""
+    me_id = client.get("/me", headers=riya).json()["id"]
+    r = client.post("/addons/b8/reminders", headers=riya, json={"to": me_id, "note": "Weekend crew: book tickets", "dueAt": now() + 3_600_000})
+    assert r.status_code == 200, r.text
+    db = SessionLocal(); db.get(Reminder, r.json()["id"]).due_at = now() - 1; db.commit(); assert deliver_due(db) >= 1; db.close()
+    assert any(x["id"] == r.json()["id"] for x in client.get("/addons/b8/reminders", headers=riya).json()["inbox"])

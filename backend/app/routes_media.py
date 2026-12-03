@@ -1,20 +1,24 @@
 """Media uploads (photos and short videos for posts/stories/chats) + Quick Story creation.
 Security: auth required, 5 MB image / 50 MB video cap, type decided by magic bytes (not filename/Content-Type), random server-side names,
 files served from a dedicated directory with nosniff. Storage is local disk for dev — use object storage + a CDN in production."""
+from typing import Any
 import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from sqlalchemy import select
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
-from .config import JWT_SECRET, MEDIA_LINK_TTL_SEC
+from .config import JWT_SECRET, MEDIA_LINK_TTL_SEC, STORE_LINK_TTL_SEC
 
 MEDIA_DIR = os.environ.get("MEDIA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "media"))
 os.makedirs(MEDIA_DIR, exist_ok=True)
+from . import storage  # noqa: E402
+storage.validate()     # refuse to start with an unknown MEDIA_BACKEND, or s3 without a bucket
 MAX_BYTES = 5 * 1024 * 1024        # images
 MAX_VIDEO_BYTES = 50 * 1024 * 1024  # videos
 MAGIC = [(b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG\r\n\x1a\n", "image/png", "png"), (b"GIF87a", "image/gif", "gif"), (b"GIF89a", "image/gif", "gif")]
@@ -34,45 +38,80 @@ def sniff_video(head: bytes):
     return None
 
 @router.post("/media")
-async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
-    data = await file.read(MAX_VIDEO_BYTES + 1)
+async def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+    from .user_app import setting
+    pmax = max(1, min(int(setting(db, "limits.photoUploadMaxMB", u) or 5), 50)) * 1024 * 1024        # R96: admin keys, clamped both ends (read into memory)
+    vmax = max(1, min(int(setting(db, "limits.videoUploadMaxMB", u) or 50), 200)) * 1024 * 1024
+    data = await file.read(max(pmax, vmax) + 1)
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"
     else: raise HTTPException(415, "Only JPEG, PNG, WebP or GIF images, or MP4, MOV or WebM videos are allowed")
-    if kind == "image" and len(data) > MAX_BYTES: raise HTTPException(413, "Photos must be 5 MB or smaller")
-    if len(data) > MAX_VIDEO_BYTES: raise HTTPException(413, "Videos must be 50 MB or smaller")
+    if kind == "image" and len(data) > pmax: raise HTTPException(413, f"Photos must be {pmax // 1048576} MB or smaller")
+    if kind == "video" and len(data) > vmax: raise HTTPException(413, f"Videos must be {vmax // 1048576} MB or smaller")
     mid = secrets.token_hex(12); mime, ext = t
     with open(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), "wb") as f: f.write(data)
     dur = None
     if kind == "video":
         from .routes_uploads import probe_duration
         dur = probe_duration(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))
+    if videoType:
+        from .routes_uploads import type_check
+        try: type_check(db, u, videoType, dur if kind == "video" else None)
+        except HTTPException: os.remove(os.path.join(MEDIA_DIR, f"{mid}.{ext}")); raise      # nothing of a refused upload stays
     mf = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=len(data), kind=kind, name=(file.filename or "")[:200] or None, duration_sec=dur); db.add(mf)
     from .routes_trust import on_new_media
-    on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u); audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
-    return {"url": f"/media/{mid}.{ext}", "id": mid, "mime": mime, "size": len(data), "kind": kind}
+    on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u)   # hash blocklist + scan see the ORIGINAL bytes
+    from .media_privacy import strip_file
+    if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))   # then EXIF/GPS removed
+    audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
+    storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: row first, then the bucket (never an object without a row)
+    from .media_links import link
+    return {"url": f"/media/{mid}.{ext}", "view": link(db, f"/media/{mid}.{ext}", u.id), "id": mid, "mime": mime, "size": len(data), "kind": kind}
 
 NAME_RE = re.compile(r"^([A-Za-z0-9]{1,40})\.([a-z0-9]{1,5})$")  # <random id>.<ext> only — no separators, no dot-dot, no NUL
+
+def _eq(a: str | None, b: str) -> bool:
+    """Constant-time compare that also survives non-ASCII input (hmac.compare_digest raises on it → 500)."""
+    return hmac.compare_digest((a or "").encode("utf-8", "replace"), b.encode())
 
 def _media_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"media:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
-def signed_attachment(att: dict | None) -> dict | None:
+def window_end(ttl: int) -> int:
+    """The end of the current window: the same link for everybody in it (so a phone's cache can keep it). Lives at least ttl/4 and at most 1.25 × ttl."""
+    ttl = max(60, int(ttl)); now = int(time.time()); end = (now // ttl + 1) * ttl
+    return end + ttl if end - now < ttl // 4 else end      # less than a quarter left: the next window, so a link lives at least ttl/4 and at most 1.25 × ttl
+
+def signed_attachment(att: dict | None, ttl: int | None = None) -> dict | None:
     """Chat attachment as returned to conv members: url carries an expiring signature so it opens outside the app
     (system browser / share sheet) without the bearer header. Expiry is bucketed to the TTL so URLs stay cacheable."""
     if not att or not str(att.get("url", "")).startswith("/media/"): return att
-    name = att["url"].split("/")[-1]; ttl = max(60, MEDIA_LINK_TTL_SEC)
-    exp = (int(time.time()) // ttl + 2) * ttl
+    name = att["url"].split("/")[-1]; exp = window_end(MEDIA_LINK_TTL_SEC if ttl is None else ttl)      # access that ends: a link given before stops within one window
     return {**att, "url": f"/media/{name}?exp={exp}&sig={_media_sig(name, exp)}"}
+
+def _scan_sig(name: str, exp: int) -> str:
+    """Scanner-only link (Admin → Plugs "scanner"): may read media that is still held for its safety check. A chat/snap
+    signature never can — those keep the hold."""
+    return hmac.new(JWT_SECRET.encode(), f"scan:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+def scan_link(name: str, ttl_sec: int = 600) -> str:
+    exp = int(time.time()) + ttl_sec
+    return f"/media/{name}?exp={exp}&sig={_scan_sig(name, exp)}"
 
 SNAP_TTL_SEC = 60
 def _snap_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"snap:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
-def snap_link(url: str) -> str | None:
-    """One-time snap open → a link valid for 60 s (signed in its own namespace)."""
+def own_snap_link(url: str) -> str | None:
+    """The sender's own Zap, for showing it in their chat: a snap signature (the only kind view-once media takes), as long as an attachment's link lives."""
     if not url.startswith("/media/"): return None
-    name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + SNAP_TTL_SEC
+    name = url.split("/")[-1].split("?")[0]; exp = window_end(MEDIA_LINK_TTL_SEC)
+    return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
+
+def snap_link(url: str, show_sec: int = 0) -> str | None:
+    """One-time Moment open → a link valid for 60 s, or for the Moment's show time if longer (max 1 h), signed in its own namespace."""
+    if not url.startswith("/media/"): return None
+    name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + max(SNAP_TTL_SEC, min(3600, int(show_sec or 0)) + 5)
     return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
 
 def _viewer_id(db: Session, authorization: str) -> str | None:
@@ -80,9 +119,53 @@ def _viewer_id(db: Session, authorization: str) -> str | None:
     u = optional_user(db, authorization) if authorization else None
     return u.id if u else None
 
+def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None) -> bool:
+    """A live attachment signature. View-once media: only a live snap signature (made when the Zap is opened, 60 s), never an attachment's, whoever made one."""
+    if not (exp and sig and exp >= time.time()): return False
+    if m.view_once: return _eq(sig, _snap_sig(name, exp))      # view-once: only its own short link (next round), never a download link
+    if _eq(sig, _media_sig(name, exp)): return True
+    from .media_rights import dl_sig  # §5 download links (own namespace, 5 min)
+    return _eq(sig, dl_sig(name, exp))
+
+def _mid(url: str | None) -> str | None:
+    return url.split("/")[-1].split("?")[0].split(".")[0] if url and url.startswith("/media/") else None
+
+_PAID_READY = False
+
+def is_paid(db: Session, mid: str) -> bool:
+    """Paid content (Kiosk paid files, members-only post media): only the owner or a signed, expiring link may read it —
+    a copied raw /media URL no longer opens for anyone else. The first call in a process backfills older items once."""
+    global _PAID_READY
+    if not _PAID_READY:
+        try:
+            with db.begin_nested(): backfill_paid(db)
+            db.commit(); _PAID_READY = True
+        except Exception:
+            db.rollback()
+    return db.get(M.KV, ("paidMedia", mid)) is not None
+
+def set_paid(db: Session, urls: list[str | None], on: bool, why: str = ""):
+    for u in urls:
+        if not (mid := _mid(u)): continue
+        r = db.get(M.KV, ("paidMedia", mid))
+        if on and not r:
+            from .kvutil import kv_put; kv_put(db, "paidMedia", mid, {"why": why[:60]})  # upsert: two edits at once can't 500
+        elif not on and r: db.delete(r)
+
+def backfill_paid(db: Session):
+    """Once: mark the files of paid products and members-only posts that existed before this rule (KV marker)."""
+    if db.get(M.KV, ("paidMedia", "_backfilled")): return
+    for url, pid in db.execute(select(M.Product.media_url, M.Product.id).where(M.Product.price > 0, M.Product.media_url.isnot(None))).all():
+        set_paid(db, [url], True, f"product {pid}")
+    for p in db.scalars(select(M.Post).where(M.Post.audience == "members")):
+        set_paid(db, [p.media_url, *[x.get("url") for x in (p.media or [])]], True, f"post {p.id}")
+    from .kvutil import kv_put; kv_put(db, "paidMedia", "_backfilled", {"at": M.now_ms()}); db.flush()
+
+def signed_url(url: str | None) -> str | None:
+    return (signed_attachment({"url": url}) or {}).get("url") if url else url
+
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None) -> bool:
-    if exp and sig and exp >= time.time() and hmac.compare_digest(sig, _media_sig(name, exp)): return True
-    if m.view_once and exp and sig and exp >= time.time() and hmac.compare_digest(sig, _snap_sig(name, exp)): return True
+    if signed_ok(m, name, exp, sig): return True
     uid = _viewer_id(db, authorization)
     if not uid: return False
     if uid == m.owner_id: return True
@@ -92,24 +175,77 @@ def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str,
 
 @router.get("/media/{name}")
 def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
+          v: str | None = Query(default=None, max_length=40), vsig: str | None = Query(default=None, max_length=64),
           authorization: str = Header(default=""), db: Session = Depends(get_db)):
     mt = NAME_RE.match(name)
     if not mt: raise HTTPException(404, "Not found")
     mid, ext = mt.groups()
     m = db.get(M.MediaFile, mid)
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
-    if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not os.path.isfile(path): raise HTTPException(404, "Not found")
-    private = m.view_once or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
-    if private and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
-    if m.scan_status != "clean":
+    on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
+    if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
+    private = m.view_once or is_paid(db, m.id) or not m.public   # paid content (Kiosk, members-only): signed links only; whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
+    narrow = False
+    if not private:      # piece two: published, but for whom? Only `everyone` opens for anybody; else the content's own rule for this viewer, now
+        from . import media_scope as MS
+        if not MS.is_open(db, m):
+            who = MS.signed_viewer(name, v, exp, vsig) or _viewer_id(db, authorization)
+            if not who or not MS.may_view(db, m, who): raise HTTPException(404, "Not found")
+            narrow = True
+    scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
+    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig):
+        # Still held for its check or blocked, and never sent to anybody: staff look at it (can_view_held, below). A clean one isn't opened by a staff role: the case's own answer has a signed link.
+        # A case file (evidence, proof) never: staff open it through its case (media_cases). Others: only who decides about held files (moderation.write), audited, never cached.
+        review = m.scan_status != "clean" and not m.view_once and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is None
+        if review:
+            from .media_publish import is_proof
+            from .perms import user_perms
+            from .security import signed_in
+            staff = signed_in(db, authorization)
+            review = staff is not None and not is_proof(db, m) and "moderation.write" in user_perms(db, staff)
+            if review: audit(db, staff.handle, "media.held_view", m.id); db.commit()
+        if not review: raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
+    if m.scan_status != "clean" and not scanner:
         from .routes_trust import can_view_held
         if not can_view_held(db, m, authorization): raise HTTPException(404, "Not found")  # held for a safety check, or removed
-    hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once else "private, max-age=3600" if private else "public, max-age=86400",
+    private = private or narrow      # from here on treated as private: no shared cache, never a public S3 link
+    hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once or scanner or m.scan_status != "clean" else "private, max-age=3600" if private else "public, max-age=86400",
            "Content-Security-Policy": "default-src 'none'; media-src 'self'; img-src 'self'; sandbox", "Cross-Origin-Resource-Policy": "same-site"}
     if m.kind not in ("image", "video"):  # documents/audio/anything else download, never render inline
         safe = "".join(ch for ch in (m.name or f"{mid}.{ext}") if ch.isalnum() or ch in "._- ")[:120] or "file"
         hdr["Content-Disposition"] = f'attachment; filename="{safe}"'
-    return FileResponse(path, media_type=m.mime, headers=hdr)
+    if not storage.is_s3(): return FileResponse(path, media_type=m.mime, headers=hdr)   # local mode: exactly as before
+    # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
+    mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig)
+    via_api = scanner or m.scan_status != "clean" or (private and not signed)
+    def from_bucket():
+        if via_api:
+            # Held media, the scanner, and private reads authorised by a bearer token stream through the API: a fetch() that
+            # sends Authorization can't follow a cross-origin redirect to S3, and media under review never gets a shareable URL.
+            got = storage.open_stream(name)
+            if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
+            return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
+        ttl = max(1, min(3605, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # a Zap/Moment link never outlives its own expiry (≤ 1 h); never longer than the usual presign, never outlives the link it came from
+        target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
+        age = storage.redirect_max_age(not private)
+        return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
+    return DiskOrBucket(path, from_bucket, media_type=mime, headers=hdr) if on_disk else from_bucket()
+
+class DiskOrBucket(FileResponse):
+    """s3 mode: the background sweep can move a file to the bucket between our on-disk check and the send. If the file is
+    gone before anything was sent, answer from the bucket instead of failing (the object is verified there before removal)."""
+    def __init__(self, path: str, fallback, **kw):
+        super().__init__(path, **kw); self._fallback = fallback
+    async def __call__(self, scope, receive, send):
+        started = False
+        async def tracked(message):
+            nonlocal started
+            started = True; await send(message)
+        try: await super().__call__(scope, receive, tracked)
+        except (RuntimeError, FileNotFoundError):
+            if started or os.path.exists(self.path): raise
+            import anyio
+            await (await anyio.to_thread.run_sync(self._fallback))(scope, receive, send)   # S3 calls block: keep them off the event loop
 
 def mark_public(db: Session, url: str | None, u: M.User):
     """Media used in public content (posts, stories, avatars, products) is served to anyone — but only the uploader can
@@ -117,22 +253,69 @@ def mark_public(db: Session, url: str | None, u: M.User):
     if not url or not url.startswith("/media/"): return
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0].split("?")[0])
     if not mf: return
-    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
-    if mf.owner_id == u.id: mf.public = True
-    elif not mf.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None:
-        raise HTTPException(400, "Upload the media first")
+    from .media_publish import publish
+    publish(db, mf, u.id)   # own file, or one that is public already; somebody else's private file is refused, sent in a chat or not
 
+from . import look_recipe
+from .look_recipe import Recipe
+from .layers import BLINK_MAX, Sticker
 class SparkIn(BaseModel):
-    id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(min_length=1, max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
+    id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(default="", max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
     place: str | None = Field(default=None, max_length=120); hours: int = 24; close: bool = False
+    chainOf: str | None = Field(default=None, max_length=40); chainOpen: bool = False  # Blink Chains
+    # Who sees it. Taken as they come, so that a choice this server can't carry out is REFUSED (blink_choice), never dropped: dropped, it would be public.
+    audience: Any = None; include: Any = None; hideFrom: Any = None; audienceIds: Any = None; visibility: Any = None; exclude: Any = None
+    recipe: Recipe | None = None  # lens strength
+    layers: list[Sticker] | None = Field(default=None, max_length=BLINK_MAX)  # text and art over the Blink
+
+from .config_resolver import BASE as _BASE  # noqa: E402
+_BASE["features"].setdefault("blinkChoose", False)   # choosing who sees a Blink (EM-13-072): off until it is switched on
+BLINK_CHOICES = ("audienceIds", "visibility", "exclude")   # other words for a choice, which this server doesn't have
+MAX_PICKED = 200
+BLINK_NOT_YET = "Choosing who sees a Blink isn't available yet. Nothing was posted."
+BLINK_OUT = "This Blink was posted before, and the choice of who sees it did not count: everyone who can see your Blinks can see it. Delete it if you don't want that."
+BLINK_CHAIN = "Frames of this chain are seen by everyone who can see the chain. Nothing was posted."
+BLINK_PICK = "Pick the people who may see it. Nothing was posted."
+def _picked(db: Session, u: M.User, v) -> list[str] | None:
+    """A list of people who exist, without oneself; None when it isn't one."""
+    if not isinstance(v, list) or len(v) > MAX_PICKED or any(not isinstance(x, str) or not x for x in v): return None
+    ids = list(dict.fromkeys(x for x in v if x != u.id))
+    return ids if len(set(db.scalars(select(M.User.id).where(M.User.id.in_(ids or [""]))))) == len(ids) else None
+def blink_choice(db: Session, b: SparkIn, u: M.User) -> tuple[list[str] | None, list[str] | None]:
+    """Before anything else is done: who may see it -> (only these, never these). Refuses what can't be carried out; of two answers that differ, the narrower counts."""
+    from .realtime import feature
+    empty = lambda v: v is None or v == []  # noqa: E731
+    wants = b.audience == "custom" or not empty(b.include) or not empty(b.hideFrom)
+    ok = (b.audience is None or (isinstance(b.audience, str) and b.audience in ("everyone", "close", "custom"))) and all(empty(getattr(b, k)) for k in BLINK_CHOICES) and (empty(b.include) or b.audience == "custom")
+    inc = hid = None
+    if ok and wants:
+        ok = feature(db, u, "blinkChoose")
+        if ok:
+            inc, hid = (_picked(db, u, b.include) if b.audience == "custom" else None), (None if empty(b.hideFrom) else _picked(db, u, b.hideFrom))
+            if (b.audience == "custom" and not inc) or (not empty(b.hideFrom) and hid is None): raise HTTPException(422, BLINK_PICK)
+    if not ok:
+        ex = db.get(M.Spark, b.id) if b.id else None
+        if ex and ex.author_id == u.id: raise HTTPException(409, BLINK_OUT)   # an older server took it: "nothing was posted" would be untrue
+        raise HTTPException(422, BLINK_NOT_YET)
+    if b.audience == "close": b.close = True
+    if b.chainOf and (inc is not None or hid): raise HTTPException(422, BLINK_CHAIN)
+    return inc, hid or None
+def private_blink(close, include, hide) -> bool:
+    """Not for everybody: its photo is reached only through the Blink."""
+    return bool(close) or include is not None or bool(hide)
+
 @router.post("/sparks")
 def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     from .v2common import LENS_KEYS
     from .routes_uploads import media_for, check_video_length
+    inc, hid = blink_choice(db, b, u)
     if b.id and (ex := db.get(M.Spark, b.id)):
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
-        return spark_out(ex)
+        if (ex.include_ids, ex.hide_from) != (inc, hid) or (b.close and not ex.close): raise HTTPException(409, BLINK_OUT)   # the one that is out has another audience than this one asks for
+        return {**spark_out(ex), **look_recipe.blinks(db, u, [ex]).get(ex.id, {})}
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
+    if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
     if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, "Unknown lens")
     from .user_app import get as ua_get
     from .config_resolver import resolve as _resolve
@@ -140,10 +323,35 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.hours > (bh := ua_get(ucfg, "limits.blinkHours")): raise HTTPException(400, f"Blinks last at most {bh} hours")
     if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, "This lens is turned off")
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
-    mark_public(db, b.mediaUrl, u)
-    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=b.place, close=b.close, expires_at=M.now_ms() + b.hours * 3_600_000)
-    db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
-    return spark_out(s)
+    look = look_recipe.check(db, u, b.recipe, b.lens, bool(b.mediaUrl)); layers = look_recipe.check_layers(db, u, b.layers, not b.close)
+    chain_id = None
+    if b.chainOf:
+        from .routes_signature import check_chain_join
+        root = check_chain_join(db, u, b.chainOf); chain_id = root.id
+        if b.close and not root.close: raise HTTPException(422, BLINK_CHAIN)   # a chain shows all its frames to the same people
+        b.close = root.close; b.hours = 24
+    if private_blink(b.close, inc, hid): close_media(db, b.mediaUrl, u)
+    else: mark_public(db, b.mediaUrl, u)
+    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=_no_coords(b.place), close=b.close, include_ids=inc, hide_from=hid,
+                expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
+    db.add(s); look_recipe.put_blink(db, s.id, look, layers); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
+    return {**spark_out(s), **look_recipe.blinks(db, u, [s]).get(s.id, {})}
+
+def close_media(db: Session, url: str | None, u: M.User):
+    """A Blink for close friends keeps its file private, like a Mood: the author, and signed links given to those who may see it."""
+    if not url: return
+    from .routes_uploads import media_for
+    from .routes_chat import vault_media
+    mf = media_for(db, url)
+    if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
+    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    if mf.public: raise HTTPException(400, "That file is already public. Upload it fresh for a close friends Blink")
+    vault_media(db, mf, u)
+
+def blink_url(s: M.Spark) -> str | None:
+    """Call it only for somebody who may see this Blink."""
+    return signed_attachment({"url": s.media_url})["url"] if s.media_url and private_blink(s.close, s.include_ids, s.hide_from) else s.media_url
 
 def spark_out(s: M.Spark) -> dict:
-    return {"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at}
+    return {"audience": "custom" if s.include_ids is not None else "close" if s.close else "everyone", "includeCount": len(s.include_ids or []), "hideFromCount": len(s.hide_from or []),
+            "id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}

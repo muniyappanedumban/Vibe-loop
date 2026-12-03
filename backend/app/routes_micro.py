@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from .leaving import gone_for
+from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user
@@ -49,7 +51,9 @@ def pin(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if p.pinned_at: p.pinned_at = None
     else:
         n = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.pinned_at != None, M.Post.hidden == False))  # noqa: E711,E712
-        if n >= MAX_PINS: raise HTTPException(409, f"You can pin up to {MAX_PINS} posts — unpin one first")
+        from .user_app import setting
+        mx = setting(db, "limits.pinnedPostsMax", u); mx = MAX_PINS if mx is None else int(mx)   # R96
+        if n >= mx: raise HTTPException(409, f"You can pin up to {mx} posts — unpin one first")
         p.pinned_at = M.now_ms()
     db.commit(); return post_json(db, p, u)
 
@@ -57,15 +61,72 @@ def pin(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 def pinned(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     uid = u.id if uid == "me" else uid
     from .routes_feed import can_see, blocked_ids
-    if uid != u.id and uid in blocked_ids(db, u): return []
+    if uid != u.id and uid in away_ids(db, u): return []
     rows = db.scalars(select(M.Post).where(M.Post.author_id == uid, M.Post.pinned_at != None, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.pinned_at.desc()).limit(10)).all()  # noqa: E711,E712
     return posts_json(db, [p for p in rows if can_see(db, p, u)], u)
 
 # ---------- Save Stack ----------
-def col_json(c: M.Collection) -> dict: return {"id": c.id, "name": c.name, "items": c.items or [], "count": len(c.items or []), "at": c.at}
+# EM-14-013 Together: a collection can be shared with friends, who can add and remove posts. Members live in KV
+# ("col_members"/<collection id>, plus a reverse index "col_shared"/<user id>) — no new table.
+def members_of(db: Session, cid: str) -> list[str]:
+    r = db.get(M.KV, ("col_members", cid)); return list(((r.value or {}) if r else {}).get("members") or [])
+
+def _set_members(db: Session, cid: str, members: list[str]):
+    old = set(members_of(db, cid)); new = set(members)
+    r = db.get(M.KV, ("col_members", cid))
+    if r: r.value = {"members": sorted(new)}
+    else: db.add(M.KV(ns="col_members", key=cid, value={"members": sorted(new)}))
+    for uid in old ^ new:
+        x = db.get(M.KV, ("col_shared", uid)); cols = set(((x.value or {}) if x else {}).get("cols") or [])
+        cols = cols | {cid} if uid in new else cols - {cid}
+        if x: x.value = {"cols": sorted(cols)}
+        else: db.add(M.KV(ns="col_shared", key=uid, value={"cols": sorted(cols)}))
+
+def can_edit(db: Session, c: M.Collection, u: M.User) -> bool: return c.owner_id == u.id or u.id in members_of(db, c.id)
+
+def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None) -> dict:
+    out = {"id": c.id, "name": c.name, "items": c.items or [], "count": len(c.items or []), "at": c.at}
+    if db is not None and u is not None:
+        from .leaving import gone_for
+        mem = members_of(db, c.id); owner = db.get(M.User, c.owner_id)
+        out.update(mine=c.owner_id == u.id, owner={"id": owner.id, "name": owner.name, "handle": owner.handle} if not gone_for(u, owner) else None,
+                   members=[{"id": x.id, "name": x.name, "handle": x.handle} for x in (db.get(M.User, i) for i in mem) if not gone_for(u, x)], shared=bool(mem))
+        if c.owner_id != u.id:  # members only see posts they're allowed to see
+            from .routes_feed import blocked_ids, can_see
+            blocked = blocked_ids(db, u)
+            vis = [pid for pid in (c.items or []) if (p := db.get(M.Post, pid)) and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
+            out.update(items=vis, count=len(vis))
+    return out
+
 @router.get("/collections")
 def collections(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return [col_json(c) for c in db.scalars(select(M.Collection).where(M.Collection.owner_id == u.id).order_by(M.Collection.at))]
+    own = list(db.scalars(select(M.Collection).where(M.Collection.owner_id == u.id).order_by(M.Collection.at)))
+    x = db.get(M.KV, ("col_shared", u.id)); shared_ids = ((x.value or {}) if x else {}).get("cols") or []
+    shared = [c for c in (db.get(M.Collection, i) for i in shared_ids) if c and u.id in members_of(db, c.id)]
+    return [col_json(c, db, u) for c in own + shared]
+
+class MemberIn(BaseModel): userId: str = Field(min_length=1, max_length=40)
+
+@router.post("/collections/{cid}/members")
+def add_member(cid: str, b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(M.Collection, cid)
+    if not c or c.owner_id != u.id: raise HTTPException(404, "Collection not found")
+    from .v2common import are_friends, blocked_between
+    t = db.get(M.User, b.userId)
+    if gone_for(u, t) or t.id == u.id or blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(400, "You can share collections with friends")
+    mem = members_of(db, cid)
+    if len(mem) >= 20: raise HTTPException(409, "A collection can be shared with up to 20 friends")
+    if t.id not in mem: _set_members(db, cid, [*mem, t.id])
+    from .v2common import chat_notice
+    chat_notice(db, t.id, "collection", f"{u.name} shared a collection with you", c.name, "SaveStack", {})
+    db.commit(); return col_json(c, db, u)
+
+@router.delete("/collections/{cid}/members/{uid}")
+def remove_member(cid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(M.Collection, cid)
+    if not c or (c.owner_id != u.id and uid != u.id) or uid not in members_of(db, cid): raise HTTPException(404, "Not found")
+    _set_members(db, cid, [m for m in members_of(db, cid) if m != uid]); db.commit()
+    return col_json(c, db, u) if c.owner_id == u.id else {"left": True}
 
 class ColIn(BaseModel): id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); name: str = Field(min_length=1, max_length=40)
 @router.post("/collections")
@@ -80,23 +141,34 @@ class ItemIn(BaseModel): postId: str = Field(min_length=1, max_length=40)
 @router.post("/collections/{cid}/items")
 def add_item(cid: str, b: ItemIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(M.Collection, cid)
-    if not c or c.owner_id != u.id: raise HTTPException(404, "Collection not found")
+    if not c or not can_edit(db, c, u): raise HTTPException(404, "Collection not found")
     from .routes_feed import viewable_post
     viewable_post(db, b.postId, u)
     if b.postId not in (c.items or []): c.items = [b.postId, *(c.items or [])][:500]
-    db.commit(); return col_json(c)
+    db.commit(); return col_json(c, db, u)
 
 @router.delete("/collections/{cid}/items/{pid}")
 def remove_item(cid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(M.Collection, cid)
-    if not c or c.owner_id != u.id: raise HTTPException(404, "Collection not found")
-    c.items = [x for x in (c.items or []) if x != pid]; db.commit(); return col_json(c)
+    if not c or not can_edit(db, c, u): raise HTTPException(404, "Collection not found")
+    c.items = [x for x in (c.items or []) if x != pid]; db.commit(); return col_json(c, db, u)
 
 # ---------- Love Trail ----------
 @router.get("/me/likes")
 def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
-                      .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc())  # noqa: E712
-                      .offset(max(0, cursor)).limit(21)).all()
-    items = [{**pj, "myReact": r.key, "reactedAt": r.at} for (r, p), pj in zip(rows[:20], posts_json(db, [p for _, p in rows[:20]], u))]
-    return {"items": items, "nextCursor": cursor + 20 if len(rows) > 20 else None}
+    from .routes_feed import blocked_ids, can_see, my_circles
+    from .routes_v6 import hidden_private
+    blocked, circles, hid = away_ids(db, u), my_circles(db, u), hidden_private(db, u)
+    q = (select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
+         .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc(), M.Post.id))  # noqa: E712
+    if blocked: q = q.where(M.Post.author_id.not_in(blocked))
+    page, off, more = [], cursor, False
+    while True:  # skip posts I may not see, keep pages full; the cursor counts rows looked at
+        rows = db.execute(q.offset(off).limit(41)).all(); hid.load(p.author_id for _, p in rows)
+        for r, p in rows:
+            if not can_see(db, p, u, circles, hid): off += 1; continue
+            if len(page) == 20: more = True; break
+            page.append((r, p)); off += 1
+        if more or len(rows) < 41: break
+    items = [{**pj, "myReact": r.key, "reactedAt": r.at} for (r, p), pj in zip(page, posts_json(db, [p for _, p in page], u))]
+    return {"items": items, "nextCursor": off if more else None}

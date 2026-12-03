@@ -1,0 +1,85 @@
+"""Edit your own Drop after posting (V7: edit/delete own posts, re-upload media).
+
+  PATCH /posts/{pid}  {text?, place?, audience?, media?: [{url}], photos?: [...]}
+    - media replaces the ordered photo/video list (add, remove, replace, reorder). Own uploads only, same limits as a
+      new post. The first item becomes the cover; 2+ items make it a carousel.
+    - photos (optional) are the per-item Darkroom edits for the new list. When the list changes without new edits,
+      edits are kept for items that stayed (matched by URL) and dropped for the rest.
+    - A video edit (trim/speed) only survives when the first item is unchanged.
+  Thoughts and audio posts can change text/place/audience but not media."""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user
+from .routes_schedule import check_media_list
+
+router = APIRouter()
+
+class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$")
+class PostPatch(BaseModel):
+    text: str | None = Field(default=None, max_length=2200)      # "" takes the caption away; only a post with media may be left without words
+    place: str | None = Field(default=None, max_length=120)
+    audience: Literal["public", "circle", "quiet", "members"] | None = None
+    media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
+    photos: list[dict | None] | None = Field(default=None, max_length=20)
+    aiMade: bool | None = None
+    coverUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$')   # R71 #19: one of /media/{id}/thumbnails' candidates
+    likesOff: bool | None = None; commentsOff: bool | None = None     # R44 item 6: author only, while features.postInteractionControls is on
+
+
+@router.patch("/posts/{pid}")
+def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .serial import post_json
+    from .user_app import setting
+    from .security import audit
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    if b.likesOff is not None or b.commentsOff is not None:
+        from .realtime import feature
+        if not feature(db, u, "postInteractionControls"): raise HTTPException(403, "Turning likes or comments off isn't available right now")
+        if b.likesOff is not None: p.likes_off = b.likesOff
+        if b.commentsOff is not None: p.comments_off = b.commentsOff
+    if b.coverUrl is not None:
+        from . import media_helpers
+        media_helpers.set_cover(db, u, p, b.coverUrl)
+    if b.text is not None:
+        if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
+        p.text = b.text.strip()
+    if "place" in b.model_fields_set:
+        from .serial import no_coords
+        new = no_coords((b.place or "").strip()) or None
+        if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
+    if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
+    if b.audience == "members":
+        from .routes_earn import can_post_for_members
+        if not can_post_for_members(db, u): raise HTTPException(403, "Members-only posts need VibeLoop Earn memberships and at least one active tier")
+    if b.audience: p.audience = b.audience
+    from .ai_label import set_by_author; set_by_author(db, u, p, b.aiMade)
+    if p.audience == "public":
+        from .layers import without_places; from .routes_trust import is_teen
+        if is_teen(u): p.canvas = without_places(p.canvas)
+    if b.media is not None:
+        if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")
+        urls = [m.url for m in b.media]
+        old = [m["url"] for m in (p.media or ([{"url": p.media_url}] if p.media_url else []))]
+        media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u), publish=p.publish_at is None) or []
+        if old[:1] != urls[:1]: p.edit = {"recipe": p.edit["recipe"]} if (p.edit or {}).get("recipe") else None  # trim/speed belonged to the old first video; the lens stays
+        p.media, p.media_url, p.media_kind, p.slides = media, media[0]["url"], media[0]["kind"], (len(media) if len(media) > 1 else None)
+        if p.kind != "motion": p.kind = "carousel" if len(media) > 1 else "photo"
+        cv = dict(p.canvas or {}); prev = cv.get("photos") or []
+        kept = [prev[old.index(url)] if url in old and old.index(url) < len(prev) else None for url in urls]
+        if any(kept): cv["photos"] = kept
+        else: cv.pop("photos", None)
+        p.canvas = cv or None
+    if b.photos is not None:
+        from .routes_signature import CanvasIn, _darkroom
+        n = len(p.media or []) or 1
+        if len(b.photos) > n: raise HTTPException(400, "More edits than photos")
+        cv = dict(p.canvas or {}); cv.update(_darkroom(db, u, CanvasIn(photos=b.photos), cv)); p.canvas = cv or None
+    from .routes_media import set_paid  # members-only media is paid content; anything else is not
+    set_paid(db, [p.media_url, *[x.get("url") for x in (p.media or [])]], p.audience == "members", f"post {p.id}")
+    audit(db, u.handle, "post.edit", p.id); db.commit()
+    return post_json(db, p, u)
