@@ -13,7 +13,7 @@ export function SafetyRules() {
   useEffect(() => { api<Safety>('/admin/safety/now').then(setD).catch(e => setMsg((e as Error).message)); }, []);
   if (!d) return <Card title="Blocked content"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
   return <Card title="Blocked content: what is never allowed">
-    <p>These are never allowed in Glow, Hush, Flicks, Blinks or Drift. No setting can turn them on.</p>
+    <p>These are never allowed in posts or messages, in Glow, Hush, Flicks, Blinks or Drift, and no setting here allows them. Ads have their own rules: see the gaps below.</p>
     <table className="tbl"><thead><tr><th>Never allowed</th><th>What happens now</th><th>Planned action on a match</th></tr></thead><tbody>
       {d.rules.map(r => <tr key={r.key}><td><b>{r.rule}</b><br /><Pill tone={r.automatic ? 'mint' : 'coral'}>{r.automatic ? 'uploads scanned' : 'no automatic scan'}</Pill></td>
         <td>{r.now.map(n => <div key={n} className="small">{n}</div>)}</td><td className="small">{r.plan}</td></tr>)}
