@@ -8,7 +8,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { onEvent } from '../lib/realtime';
 import { useGet } from '../lib/useGet';
-import { badgeName, byRound, COMP_STATUS, GAME, matchWords, myMatch, roundName, type Comp, type CompFull } from '../lib/competitions';
+import { badgeName, byRound, COMP_STATUS, GAME, GAME_SCREEN, matchWords, myMatch, roundName, type Comp, type CompFull } from '../lib/competitions';
 
 const useOn = (k: 'competitions' | 'gamingPassport' | 'gameRewards' | 'internships') => useConfig(s => (s.cfg.features as Record<string, unknown>)[k] === true) && online();
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -43,7 +43,7 @@ function CompetitionScreen({ navigation, route }: any) {
         : full ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Competitions.full", "All places are taken.")}</Text>
         : <View style={{ marginTop: S.sm }}>{c.kind === 'team' ? <Field label={$t("app.screens.Competitions.team", "New team's name")} value={team} onChangeText={setTeam} maxLength={60} /> : null}
           <Btn title={c.kind === 'team' ? 'Start a team' : 'Enter'} disabled={busy || (c.kind === 'team' && team.trim().length < 2)} onPress={() => run('POST', '/entries', c.kind === 'team' ? { name: team.trim() } : {})} /></View> : null}
-      {mine ? <Btn title={`Play ${mine.other}`} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('GameChess', { gameId: mine.id, other: mine.other })} /> : null}</Card>
+      {mine && GAME_SCREEN[c.game] ? <Btn title={`Play ${mine.other}`} style={{ marginTop: S.sm }} onPress={() => navigation.navigate(GAME_SCREEN[c.game], { gameId: mine.id, other: mine.other })} /> : null}</Card>
     {c.teams.length ? <Section title={$t("app.screens.Competitions.teams", "Teams")}><Card>{c.teams.map(x => <Row key={x.id} icon="users" title={x.name} sub={`${x.members} of ${c.teamMax}`}
       right={!c.in && x.members < c.teamMax ? <Chip label={$t("app.screens.Competitions.join", "Join")} onPress={() => run('POST', `/entries/${encodeURIComponent(x.id)}/join`)} /> : undefined} />)}</Card></Section> : null}
     {rounds.map(([r, ms]) => <Section key={r} title={roundName(r, rounds.length)}><Card>{ms.map(m => <Row key={m.id} title={m.a || m.b ? [m.a, m.b].filter(Boolean).join(' and ') : 'Not decided yet'} sub={matchWords(m)} />)}</Card></Section>)}

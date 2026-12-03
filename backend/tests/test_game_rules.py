@@ -2,7 +2,7 @@
 import random
 import pytest
 from app import game_rules as G
-from app.game_rules import chess, ludo, mokshapatam as mp, carrom
+from app.game_rules import chess, ludo, mokshapatam as mp, carrom, football, cricket
 
 A, B, C = "usr_a", "usr_b", "usr_c"
 
@@ -178,33 +178,79 @@ def test_ludo_exact_roll_to_home_and_win():
 
 
 # ---------------- carrom ----------------
-def test_carrom_turns_caps_and_impossible_shots():
+def _shot(x=0.5, angle=-1.5707963, power=0.5): return {"x": x, "angle": angle, "power": power}
+
+
+def _only(st, keep):
+    """Every coin in except those named."""
+    for d in st["discs"]: d["in"] = d["kind"] != "striker" and d["id"] not in keep
+    return st
+
+
+def _at(st, i, x, y): next(d for d in st["discs"] if d["id"] == i).update(x=x, y=y)
+
+
+def test_carrom_the_server_plays_the_shot():
     st = carrom.start([A, B])
-    with pytest.raises(G.Illegal):
-        carrom.check(st, A, {"pocketed": ["w"] * 7})
-    with pytest.raises(G.Illegal):
-        carrom.check(st, A, {"pocketed": ["x"]})
-    st, nxt, _ = carrom.check(st, A, {"pocketed": ["w"]})
-    assert nxt == A and st["mine"][A] == 1                      # own piece: shoot again
-    st, nxt, _ = carrom.check(st, A, {"pocketed": [], "foul": True})
-    assert nxt == B and st["mine"][A] == 0 and st["board"]["w"] == 9   # foul returns a piece
-    with pytest.raises(G.Illegal):
-        carrom.check(st, A, {"pocketed": []})                  # not your turn
+    for bad in ({"pocketed": ["w"]}, {**_shot(), "pocketed": ["w"]}, _shot(x=0.1), _shot(power=2), _shot(angle=1.57), _shot(power=True), _shot(angle=float("nan")), {}):      # no claimed coins, nothing off the line or backwards
+        with pytest.raises(G.Illegal): carrom.check(st, A, bad)
+    with pytest.raises(G.Illegal): carrom.check(st, B, _shot(angle=1.57))          # not your turn
+    new, nxt, _ = carrom.check(st, A, _shot(power=1)); assert new["discs"] != st["discs"] and nxt in (A, B) and st["log"] == []
+    with pytest.raises(G.Illegal): carrom.check({**st, "v": 1}, A, _shot())
+
+
+def test_carrom_recorded_shots_stay_the_same():
+    """The app replays these too (mobile/test/carrom.test.ts): both sides must play one shot alike."""
+    import json, pathlib
+    kind = {d["id"]: d["kind"] for d in carrom.start([A, B])["discs"]}; ids = [A, B]
+    for o in json.loads(pathlib.Path(__file__).with_name("carrom_shots.json").read_text()):
+        st = {**carrom.start([A, B]), "discs": [{"id": i, "kind": kind[i], "x": x, "y": y, "in": bool(g)} for i, x, y, g in o["before"]], "turn": ids[o["seat"]],
+              "queen": None if o["queen"] is None else ids[o["queen"]], "pending": None if o["pending"] is None else ids[o["pending"]]}
+        new, nxt, _ = carrom.check(st, ids[o["seat"]], o["move"])
+        assert new["log"][-1]["fell"] == o["fell"] and nxt == (None if o["turn"] is None else ids[o["turn"]])
+        assert all(abs(d["x"] - x) < 1e-4 and abs(d["y"] - y) < 1e-4 and d["in"] == bool(g) for d, (_, x, y, g) in zip(new["discs"], o["after"]))
 
 
 def test_carrom_queen_must_be_covered_then_win():
-    st = carrom.start([A, B])
-    st, nxt, _ = carrom.check(st, A, {"pocketed": ["q"]})
-    assert st["queen_pending"] == A and nxt == A
-    st, nxt, _ = carrom.check(st, A, {"pocketed": []})         # not covered → queen returns
-    assert st["board"]["q"] == 1 and st["queen"] is None and nxt == B
-    st, _, _ = carrom.check(st, B, {"pocketed": ["b", "q"]})   # covered in the same shot
-    assert st["queen"] == B
-    st["board"]["b"] = 1; st["mine"][B] = 8; st["turn"] = B
-    st, nxt, res = carrom.check(st, B, {"pocketed": ["b"]})
-    assert res["winner"] == B and nxt is None
-    with pytest.raises(G.Illegal):
-        carrom.check(st, A, {"pocketed": ["w"]})
+    st = _only(carrom.start([A, B]), {"q", "r0", "r1"}); st["discs"] = [dict(d) for d in st["discs"]]
+    rules = lambda s, by, fell: carrom.settle(s, by, fell)   # noqa: E731
+    next(d for d in st["discs"] if d["id"] == "q")["in"] = True
+    assert "queen_in" in rules(st, A, ["q"]) and st["pending"] == A and st["turn"] == A
+    assert "queen_back" in rules(st, A, []) and st["queen"] is None and st["turn"] == B and not next(d for d in st["discs"] if d["id"] == "q")["in"]
+    st["turn"] = A; next(d for d in st["discs"] if d["id"] == "r0")["in"] = True
+    assert "queen_first" in rules(st, A, ["r0"]) and st["result"] is None and sum(1 for d in st["discs"] if d["kind"] == "white" and not d["in"]) == 1      # the queen first
+    for d in st["discs"]: d["in"] = d["in"] or d["kind"] in ("white", "queen")
+    rules(st, A, ["q", "r0"]); assert st["result"]["winner"] == A and st["result"]["scores"][A] == 1 + 3 and st["turn"] is None
+
+
+# ---------------- football, cricket ----------------
+def test_football_takes_turns_and_ends_when_one_side_cannot_catch_up():
+    st = football.start([A, B]); goal, miss = {"col": 2, "row": 2, "power": 0.85}, {"col": 1, "row": 1, "power": 0.5}
+    for bad in ({}, {**goal, "col": 3}, {**goal, "power": 1.2}, {**goal, "power": True}, {**goal, "result": 1}):
+        with pytest.raises(G.Illegal): football.check(st, A, bad)
+    with pytest.raises(G.Illegal): football.check(st, B, goal)
+    for i in range(6):
+        st, nxt, res = football.check(st, (A, B)[i % 2], (goal, miss)[i % 2]); assert (res is None) == (i < 5)
+    assert nxt is None and res == {"winner": A, "draw": False, "scores": {A: 3, B: 0}}
+
+
+def test_football_level_after_the_last_kick_is_a_draw():
+    st = football.start([A, B]); goal = {"col": 2, "row": 2, "power": 0.85}; res = None; n = 0
+    while res is None: st, _, res = football.check(st, (A, B)[n % 2], goal); n += 1
+    assert n == 2 * football.MAX and res["draw"] and res["winner"] is None
+
+
+def test_cricket_innings_chase_and_result():
+    st = cricket.start([A, B])
+    for bad in ({}, {"tap": -1}, {"tap": 1.5}, {"tap": 1, "runs": 6}):
+        with pytest.raises(G.Illegal): cricket.check(st, A, bad)
+    with pytest.raises(G.Illegal): cricket.check(st, B, {"tap": 1})
+    for n in range(12):
+        st, nxt, res = cricket.check(st, A, {"tap": cricket.delivery(n)[2] + 50}); assert res is None
+    assert nxt == B and st["batting"] == 1 and st["inn"][0]["balls"] == 12
+    n = 12
+    while res is None: st, _, res = cricket.check(st, B, {"tap": cricket.delivery(n)[2]}); n += 1
+    assert res["winner"] == B and st["inn"][1]["runs"] > st["inn"][0]["runs"] and n < 24
 
 
 # ---------------- shared ----------------
@@ -227,10 +273,14 @@ def test_start_refuses_bad_player_lists():
             mod.start(bad)
 
 
-def test_carrom_opponents_last_piece_is_a_foul_and_returned():
-    st = carrom.start([A, B]); st["board"]["b"] = 1; st["mine"][B] = 8
-    st, nxt, res = carrom.check(st, A, {"pocketed": ["b"]})
-    assert res is None and nxt == B and st["mine"][B] == 8 and st["board"]["b"] == 1
+def test_carrom_fouls_bring_a_coin_back():
+    st = _only(carrom.start([A, B]), {"q", "r0"})
+    assert "theirs_last" in carrom.settle(st, A, ["r1"]) and st["result"] is None and st["turn"] == B and sum(1 for d in st["discs"] if d["kind"] == "black" and not d["in"]) == 1
+    st = carrom.start([A, B]); _only(st, {d["id"] for d in st["discs"]} - {"r0"})
+    assert "striker" in carrom.settle(st, A, ["r0", "s"]) and st["turn"] == B and not next(d for d in st["discs"] if d["id"] == "r0")["in"] and not st["discs"][-1]["in"]
+    st = _only(carrom.start([A, B]), {"q", "r0", "r1"}); _at(st, "r0", 0.12, 0.12); _at(st, "r1", 0.5, 0.3); _at(st, "q", 0.7, 0.7)      # a real shot: straight at a coin by the pocket
+    import math
+    new, nxt, _ = carrom.check(st, A, {"x": 0.5, "angle": math.atan2(0.12 - 0.86, 0.12 - 0.5), "power": 0.6}); assert "r0" in new["log"][-1]["fell"]
 
 
 def test_logs_and_rolls_are_capped_but_counted():
