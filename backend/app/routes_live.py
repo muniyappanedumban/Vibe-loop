@@ -26,7 +26,7 @@ from .perms import perm
 
 router = APIRouter()
 MOD = perm("moderation")
-TOKEN_TTL = 2 * 3600
+TOKEN_TTL = 10 * 60      # checked only when connecting; the media server renews it for connected people. Short: somebody who was removed could come back with theirs until it ends
 
 
 class LiveComment(Base):
