@@ -41,8 +41,8 @@ let later: ReturnType<typeof setTimeout> | undefined;
 function hideAll() {
   clearTimeout(later); if (!held.length) return;
   const next = (ms: number) => { clearTimeout(later); later = setTimeout(hideAll, ms); };
-  next(15_000);
-  Promise.all(held.map(id => cover.clear(id).then(() => true, e => e?.status === 409))).then(a => { if (held.length && a.every(Boolean)) next(300_000); }).catch(() => {});
+  next(15_000); const mine = later;      // an older round's answer changes nothing
+  Promise.all(held.map(id => cover.clear(id).then(() => true, e => e?.status === 409))).then(a => { if (later === mine && held.length && a.every(Boolean)) next(300_000); }).catch(() => {});
 }
 async function letGo(id?: string) { held = id ? held.filter(x => x !== id) : []; await saveHold(); }
 /** A full sign-in is a new session: it shows everything again. */
