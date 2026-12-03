@@ -23,3 +23,28 @@ def test_draft_limits_and_switch(client, riya, admin):
     assert client.put("/me/drafts/dr_two", headers=riya, json={"body": {"text": "2"}}).status_code == 409
     set_features(client, admin, drafts=False)
     assert client.get("/me/drafts", headers=riya).status_code == 403
+
+
+def test_a_studio_project_is_saved_and_opened_again(client, riya, monkeypatch):
+    """R135 3: a draft of kind studio. Own clips only; an older app's Draftbox never shows one; off with the Studio switch."""
+    from app import config, models as M
+    from app.cache import cache
+    from app.config_resolver import BASE
+    from app.db import SessionLocal
+    from tests.conftest import login
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    with SessionLocal() as db:
+        for i, o in (("aaaaprojclip1", "usr_riya"), ("aaaaprojclip2", "u1")): db.add(M.MediaFile(id=i, owner_id=o, mime="video/mp4", size=1, kind="video", scan_status="clean"))
+        db.commit()
+    body = {"title": "Trip", "clips": [{"url": "/media/aaaaprojclip1.mp4", "start": 0, "end": 3}]}
+    put = lambda b, h=riya, i="proj_1", k="studio", **x: client.put(f"/me/drafts/{i}", headers=h, json={"kind": k, "body": b, **x})
+    assert put(body).status_code == 404                                                     # Studio is OFF
+    monkeypatch.setitem(BASE["features"], "studioJobs", True); cache.clear()
+    r = put(body); assert r.status_code == 200 and r.json()["title"] == "Trip", r.text
+    assert put({**body, "title": "Trip 2"}, baseVersion=1).json()["version"] == 2 and put(body, baseVersion=1).status_code == 409     # changed on another phone
+    got = client.get("/me/drafts?kind=studio", headers=riya).json()["items"]; assert got[0]["body"]["clips"][0]["end"] == 3 and got[0]["title"] == "Trip 2"
+    assert not [d for d in client.get("/me/drafts", headers=riya).json()["items"] if d["kind"] == "studio"]
+    assert put({"clips": [{"url": "/media/aaaaprojclip2.mp4"}]}, i="proj_2").status_code == 404 and put({"clips": [{"url": "file:///x.mp4"}]}, i="proj_2").status_code == 400
+    assert put({"text": "x"}, k="post").status_code == 409                                    # a post never overwrites a project
+    assert put(body, h=login(client, "u1@demo.vibeloop.app")).status_code == 404
+    assert client.delete("/me/drafts/proj_1", headers=riya).status_code == 200 and not client.get("/me/drafts?kind=studio", headers=riya).json()["items"]
