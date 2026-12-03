@@ -4,23 +4,52 @@ import pytest
 from sqlalchemy import create_engine, text
 from app import after_restore as R, models as M, storage
 from app.db import SessionLocal, engine
+from app.leaving import LIST
 
 
 @pytest.fixture
 def db(client, tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "_media_dir", lambda: str(tmp_path)); monkeypatch.setitem(R._seen, "at", 0); monkeypatch.delenv("ERASURE_HOLD", raising=False)
-    with SessionLocal() as s: yield s
+    with SessionLocal() as s:
+        for k in s.query(M.KV).filter(((M.KV.ns == "ops") & (M.KV.key == "leavers")) | (M.KV.ns == LIST)): s.delete(k)
+        s.commit(); yield s
 
 
 def person(db, uid, **settings): db.add(M.User(id=uid, email=f"{uid}@t.example", handle="@" + uid, name="Name " + uid, role="user", password_hash="!x", settings=settings)); db.commit()
-def back(db, at=1): R.kv_put(db, "ops", "leavers", {"at": at}); db.commit()      # the database is as it was then
+L = "leavers-t.json"
+def back(db, at=1): R.kv_put(db, "ops", "leavers", {"list": L, "at": at}); db.commit()      # the database is as it was then
 
 
 def test_the_list_holds_ids_and_is_never_written_from_an_older_copy(db):
     later = M.now_ms() + 5 * R.DAY; person(db, "ar_go", deleteAt=later)
-    assert R.save(db) and R.older(db) is None and not R.save(db)
-    assert R.read()["leaving"] == {"ar_go": later} and "Name" not in json.dumps(R.read())
-    back(db); assert R.older(db) and not R.save(db) and R.alert(db)["firing"]
+    assert R.older(db) is None and R.save(db) and R.older(db) is None      # a new database starts, whatever lies there
+    k = R._known(db); v = R.read(k["list"]); assert v["leaving"]["ar_go"] == later and "Name" not in json.dumps(v)
+    assert R.save(db) and R._known(db)["at"] > k["at"]      # its time moves on when nothing changed: that is how an older copy is seen
+    R.kv_put(db, "ops", "leavers", k); db.commit(); assert R.older(db) and not R.save(db) and R.alert(db)["firing"]
+
+
+def test_a_damaged_or_unusual_list_erases_nobody(db, monkeypatch):
+    person(db, "ar_x", deleteAt=M.now_ms() + R.DAY, deleteRequestedAt=5); back(db); f = pathlib.Path(R._file(L))
+    for bad in ('{"at": 9', '{"at": 9, "erased": {"ar_x": 1}, "leaving": {}, "count": [2, 0]}', '{"at": 9, "erased": {"Name of somebody": 1}, "leaving": {}, "count": [1, 0]}'):
+        f.write_text(bad)
+        with pytest.raises(ValueError): R.run()
+    R._write(L, M.now_ms(), {}, {})      # empty, while somebody is leaving
+    out = R.run(); assert out["askFirst"] and not out["done"]; db.expire_all(); assert "deleteAt" in db.get(M.User, "ar_x").settings
+    assert not R.run(accounts=out["accountsInAll"] + 1)["done"] and R.run(accounts=out["accountsInAll"])["done"]
+
+
+def test_what_was_done_after_the_restore_stands(db):
+    from app.campaigns import Campaign
+    now = M.now_ms(); then = now - R.DAY; person(db, "ar_new", deleteAt=now + R.DAY, deleteRequestedAt=now - 5); person(db, "ar_old")
+    db.add(Campaign(id="ar_cmp2", title="t", body="b", status="scheduled", send_at=now - 1000, created_by="x", created_handle="x")); db.commit()
+    R._write(L, then, {"ar_old": then - 5}, {}); back(db); out = R.run(); assert out["done"], out
+    db.expire_all(); assert db.get(M.User, "ar_new").settings["deleteAt"] and db.get(Campaign, "ar_cmp2").status == "scheduled"
+    k = R._known(db); assert k["list"] != L and R.read(k["list"])["erased"] == {"ar_old": then - 5}      # the copied database keeps its own list
+
+
+def test_a_backup_from_before_the_list(db):
+    person(db, "ar_b"); R._write(L, M.now_ms(), {"ar_b": M.now_ms()}, {}); assert "--list" in R.run()["note"]
+    assert R.run(name=L)["done"]; db.expire_all(); assert db.get(M.User, "ar_b").name == "Deleted account"
 
 
 def test_after_a_restore(db):
@@ -33,7 +62,7 @@ def test_after_a_restore(db):
     db.flush(); db.add(M.ChatMsg(id="ar_m", conv_id="ar_c", sender="usr_riya", text="hi", send_at=hold(now - 1000), at=hold(now - 1000)))
     db.add_all([D(source="push", ref="a", payload={"uid": "x"}), D(source="push", ref="b", payload={"uid": "x", "data": {"route": "SafeArrival"}}),
                 Campaign(id="ar_cmp", title="t", body="b", status="scheduled", send_at=now - 1000, created_by="x", created_handle="x")]); db.commit()
-    R._write({"at": now, "erased": {"ar_erased": now - 5}, "leaving": {"ar_asked": later}}); back(db)
+    R._write(L, now, {"ar_erased": now - 5}, {"ar_asked": later}); back(db)
     see = R.run(check=True); assert see["accounts"] == {"erased": 1, "erasedLater": 0, "leaving": 1, "kept": 1, "failed": 0} and not see["done"]
     db.expire_all(); assert db.get(M.User, "ar_erased").name == "Name ar_erased"      # only looked
     out = R.run(); assert out["done"] and out["plannedMessagesNotSent"] == 1 and out["campaignsStopped"] == 1 and out["oldPushesDropped"] == 1, out
@@ -44,7 +73,7 @@ def test_after_a_restore(db):
 
 
 def test_with_erasing_on_hold_they_are_hidden_at_once(db, monkeypatch):
-    monkeypatch.setenv("ERASURE_HOLD", "1"); person(db, "ar_h"); R._write({"at": M.now_ms(), "erased": {"ar_h": 5}, "leaving": {}}); back(db)
+    monkeypatch.setenv("ERASURE_HOLD", "1"); person(db, "ar_h"); R._write(L, M.now_ms(), {"ar_h": 5}, {}); back(db)
     assert R.run()["accounts"]["erasedLater"] == 1
     from app.leaving import leaving
     db.expire_all(); assert leaving(db.get(M.User, "ar_h"))
@@ -54,7 +83,7 @@ def test_no_background_job_before_that(db, monkeypatch):
     from app import jobs
     monkeypatch.setattr(jobs, "MODE", "all"); stop, began = threading.Event(), []
     real = stop.wait; monkeypatch.setattr(stop, "wait", lambda n=None: real(0.05))
-    R._write({"at": M.now_ms(), "erased": {}, "leaving": {}}); back(db)
+    R._write(L, M.now_ms(), {}, {}); back(db)
     R.when_ready(stop, began.append); time.sleep(0.5); assert not began
     R.run(); time.sleep(0.5); stop.set(); assert len(began) == 1
 
