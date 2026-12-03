@@ -514,7 +514,7 @@ export function Motion({ navigation }: any) {
   const at = useRef(0), shown = useRef<string | null>(null), pages = useRef<FlatList>(null);   // the page in view, and what the list last said is in it
   const onView = useRef(({ viewableItems }: any) => {
     if (viewableItems?.[0]?.index != null) at.current = viewableItems[0].index;
-    shown.current = viewableItems?.[0]?.item?.id ?? null;
+    if (viewableItems?.[0]) shown.current = viewableItems[0].item.id;      // between two pages nothing is in view: still the same swipe
     const it0 = viewableItems?.[0]?.item; const id = it0 && !it0.__ad ? it0.id : null; setActiveId(it0?.id ?? null);  // sponsored pages are counted by the ad events, not as Flick views
     if (current.current && current.current !== id) viewEnd(current.current);
     if (id && id !== current.current) viewStart(id, 'flicks');
@@ -527,7 +527,7 @@ export function Motion({ navigation }: any) {
   // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
   const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick
   const hereId = withAd[pageAt(at.current, withAd.length)]?.id;
-  useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; if (x && shown.current === x.id) return;      // a swipe: already said
+  useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; if (!x) shown.current = null; if (x && shown.current === x.id) return;      // a swipe: already said
     if (Platform.OS === 'web') pages.current?.scrollToOffset({ offset: i * height, animated: false });      // a browser follows the Flick it showed when the order changes
     onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
   return (

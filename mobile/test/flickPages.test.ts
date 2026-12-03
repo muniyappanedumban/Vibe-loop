@@ -14,4 +14,5 @@ test('a Flick that takes the place in view without a swipe starts too', () => {
   assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /onView\(\{ viewableItems: x \? \[\{ item: x, index: i \}\] : \[\] \}\); \}, \[hereId\]\)/);
   assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /<FlatList key=\{fmode\} ref=\{pages\}/);      // each tab from its first Flick
   assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /shown\.current === x\.id\) return;[^\n]*\n[^\n]*scrollToOffset/);      // a swipe is never cut short
+  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /if \(viewableItems\?\.\[0\]\) shown\.current = [\s\S]*if \(!x\) shown\.current = null;/);      // nor is a fast fling, where nothing is in view for a moment
 });
