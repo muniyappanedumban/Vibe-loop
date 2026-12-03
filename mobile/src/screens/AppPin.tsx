@@ -21,6 +21,7 @@ export function AppPin({ navigation }: any) {
     const no = pinProblem(pin, again, second); if (no) return no;
     const r = await check(cur); if ('error' in r) return r.error;
     if (!lock.on) { const e = await lock.set({ on: true }); if (e) return e; }
+    else if (!pins && !(await lock.unlock())) return 'Not confirmed';      // an open phone in someone else's hands
     await save(r.as, pin, second, out); return null;
   }, 'PIN saved');
   const off = () => run(async () => { const r = await check(cur); if ('error' in r) return r.error; await remove(); return null; }, 'PIN removed');
@@ -39,7 +40,7 @@ export function AppPin({ navigation }: any) {
         <Section title={$t("app.screens.AppPin.second_title", "Second PIN (optional)")}><Card>
           <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.AppPin.second_why", "If someone makes you open VibeLoop, type this PIN instead. The app opens without the chats that have Vibe Lock. To see them again, sign out and sign in. Messages still waiting to be sent in those chats are removed from this phone.")}</Text>
           <Field label={$t("app.screens.AppPin.second", "Second PIN, 6 digits")} value={second} onChangeText={digits(setSecond)} {...pad} />
-          <Row icon="layers" title={$t("app.screens.AppPin.others", "Also sign out my other devices")} right={<Toggle value={out} onChange={setOut} label={$t("app.screens.AppPin.others", "Also sign out my other devices")} />} />
+          <Row icon="layers" title={$t("app.screens.AppPin.others", "Also sign out this account on my other devices")} right={<Toggle value={out} onChange={setOut} label={$t("app.screens.AppPin.others", "Also sign out this account on my other devices")} />} />
         </Card></Section>
         <Text style={[T.small, { marginVertical: S.md }]}>{$t("app.screens.AppPin.keep", "Your PINs stay on this phone. If you forget yours, you can sign out from the lock screen and sign in again.")}</Text>
         <Btn title={busy ? 'Saving…' : 'Save PIN'} icon="lock" disabled={busy || (!!pins && cur.length < 6) || pin.length < 6 || again.length < 6} onPress={set} />

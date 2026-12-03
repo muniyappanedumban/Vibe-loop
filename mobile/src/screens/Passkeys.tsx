@@ -5,12 +5,14 @@ import { ActivityIndicator, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, Row, Screen, Section, useToast } from '../components/UI';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
 import { addPasskey, passkeysHere, type Passkey } from '../lib/passkeys';
 import { passkeyError } from '../lib/passkeyWire';
 
-export function Passkeys() {
+/** Another account starts a new page. */
+export function Passkeys() { const id = useSession(s => s.activeId); return <Page key={id ?? ''} />; }
+function Page() {
   const on = useConfig(s => (s.cfg.features as any).passkeys === true); const { toast, show } = useToast();
   const [items, setItems] = useState<Passkey[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState(''); const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<string | null>(null);

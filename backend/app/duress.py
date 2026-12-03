@@ -125,7 +125,8 @@ def _on(db, u):
 def set_pin(b: PinIn, authorization: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     if decoy(db): return {"ok": True}                 # from a decoy session: answered as if done, nothing changes
-    if not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to set this PIN")
+    off = b.pin is None and not b.signOutOthers       # removing the choice needs no fresh sign-in
+    if not off and not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to set this PIN")
     if b.pin is None:
         row = kv_lock(db, NS, u.id); row.value = {**row.value, "signOutOthers": b.signOutOthers}
         log(db, u.id, "sign-out-others " + ("on" if b.signOutOthers else "off")); db.commit(); return {"ok": True}
@@ -150,8 +151,8 @@ def _here(db: Session, u: M.User) -> dict:
     chose that beforehand, with a fresh sign-in (PUT /me/duress-pin): a copied sign-in must not be able to do it."""
     sid = sid_of(db)
     if not sid: raise HTTPException(409, "Sign in again")      # never "ok" when nothing is hidden
-    kv_lock(db, NS_S, sid, {"at": M.now_ms()})                 # two requests at once: both fine
     if (r := db.get(M.KV, (NS, u.id))) and (r.value or {}).get("signOutOthers"): _sign_out(db, u.id, sid)
+    kv_lock(db, NS_S, sid, {"at": M.now_ms()})                 # two requests at once: both fine
     log(db, u.id, "enter"); db.commit()
     from .realtime import hub
     hub.rehide(u.id, sid); return {"ok": True}

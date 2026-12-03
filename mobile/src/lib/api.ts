@@ -80,8 +80,11 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A refused refresh signs the account out; a busy or broken server doesn't. Servers without /auth/refresh → no-op. */
 const notBefore = new Map<string, number>();   // account → no renewal before this time
-export const refreshOutcome = singleFlight(async (): Promise<RefreshOutcome> => {
-    const { apiUrl, activeId } = useSession.getState(); if (!activeId) return { why: 'none' };
+const renewals = new Map<string, Promise<RefreshOutcome>>();   // one at a time per account, whoever asks
+const renew = (id: string) => { let p = renewals.get(id); if (!p) { p = renewNow(id).finally(() => { renewals.delete(id); }); renewals.set(id, p); } return p; };
+export const refreshOutcome = singleFlight(async (): Promise<RefreshOutcome> => { const id = useSession.getState().activeId; return id ? renew(id) : { why: 'none' }; }, () => useSession.getState().activeId);   // per account: B never shares A's renewal
+async function renewNow(activeId: string): Promise<RefreshOutcome> {
+    const { apiUrl } = useSession.getState();
     const wait = (notBefore.get(activeId) ?? 0) - Date.now(); if (wait > 0 && wait <= 300_000) return { why: 'offline' };   // a clock set back doesn't hold it up for longer
     const rt = await secure.get('rt.' + activeId); if (!rt) return { why: 'none' };
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
@@ -96,9 +99,21 @@ export const refreshOutcome = singleFlight(async (): Promise<RefreshOutcome> => 
       if (switchedSince(activeId, useSession.getState().activeId)) return { why: 'switched' };   // vibeloop3 M1: kept for the old account only; the new one is untouched
       useSession.setState({ token: d.token }); return { token: d.token as string };
     } catch { return { why: 'offline' }; } finally { clearTimeout(timer); }   // unreachable: keep the account, no sign-out
-}, () => useSession.getState().activeId);   // per account: B never shares A's renewal
+}
 /** The new access token, or null (uploads use this). */
 export const refreshAccess = (): Promise<string | null> => refreshOutcome().then(o => ('token' in o ? o.token : null));
+/** A POST for any account on this phone, active or not. The answer's status; 0 = no answer; 401 = that account's sign-in is over. */
+export async function postAs(id: string, path: string, body: unknown): Promise<number> {
+  for (let again = false; ; again = true) {
+    const token = await secure.get(id); if (!token) return 401;
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 12_000);
+    try {
+      const r = await fetch(useSession.getState().apiUrl + path, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': await loadDeviceId(), authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+      if (r.status !== 401 || again) return r.status;
+    } catch { return 0; } finally { clearTimeout(timer); }
+    const o = await renew(id); if ('why' in o && o.why === 'offline') return 0; if ('why' in o && o.why !== 'switched') return 401;   // switched: renewed, for an account that isn't the active one
+  }
+}
 /** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
 export const ACCOUNT_CHANGED = 'account_changed';
 const changed = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });

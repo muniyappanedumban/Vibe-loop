@@ -57,12 +57,12 @@ export function AppLockOverlay() {
   const typed = (pin: string) => run(async () => { const r = await check(pin); if ('error' in r) return r.error; await opened(r.as); return null; });
   if (!ready || pins) return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, justifyContent: 'center', gap: 14, padding: 24 }} accessibilityViewIsModal>
-      {pins ? <>
-        <PinPad title={$t("app.lib.appLock.vibeloop_is_locked", "VibeLoop is locked")} sub={$t("app.lib.appLock.type_pin", "Type your PIN")} onDone={typed} />
+      {<>
+        {pins ? <PinPad title={$t("app.lib.appLock.vibeloop_is_locked", "VibeLoop is locked")} sub={$t("app.lib.appLock.type_pin", "Type your PIN")} onDone={typed} /> : null}
         <Text style={{ color: C.inkSoft, textAlign: 'center', minHeight: 20 }} accessibilityLiveRegion="polite">{busy ? 'Checking…' : msg}</Text>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => (ask ? run(async () => { await forgot(); return null; }) : setAsk(true))} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: C.violet, fontWeight: '700', textAlign: 'center' }}>{ask ? $t("app.lib.appLock.sign_out_all", "Sign out every account on this phone") : $t("app.lib.appLock.forgot_pin", "Forgot your PIN?")}</Text></Pressable>
-      </> : null}
+      </>}
     </View>);
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 }} accessibilityViewIsModal>

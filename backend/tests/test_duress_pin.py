@@ -155,3 +155,5 @@ def test_signing_out_others_is_chosen_beforehand_without_sending_a_pin(client, a
     assert client.get("/me", headers=real).status_code == 401 and client.get("/me", headers=other).status_code == 200
     fresh, _ = signin(client); client.post("/me/duress", headers=other, json={"here": True}); assert client.get("/me", headers=fresh).status_code == 200      # not again within the hour
     assert client.post("/me/duress", headers=fresh, json={}).status_code == 422
+    monkeypatch.setattr("app.duress.proved_within", lambda *a: False); assert client.put("/me/duress-pin", headers=fresh, json={"signOutOthers": False}).status_code == 200      # off needs no fresh sign-in
+    with SessionLocal() as db: assert db.get(M.KV, ("duress", "usr_riya")).value["signOutOthers"] is False

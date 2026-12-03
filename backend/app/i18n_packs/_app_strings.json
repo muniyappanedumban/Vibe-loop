@@ -1245,7 +1245,7 @@
  "app.screens.AppPin.keep": "Your PINs stay on this phone. If you forget yours, you can sign out from the lock screen and sign in again.",
  "app.screens.AppPin.new": "New PIN, 6 digits",
  "app.screens.AppPin.off": "The app PIN isn't available here.",
- "app.screens.AppPin.others": "Also sign out my other devices",
+ "app.screens.AppPin.others": "Also sign out this account on my other devices",
  "app.screens.AppPin.remove": "Remove PIN",
  "app.screens.AppPin.second": "Second PIN, 6 digits",
  "app.screens.AppPin.second_title": "Second PIN (optional)",
