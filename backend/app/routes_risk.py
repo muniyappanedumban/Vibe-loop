@@ -103,10 +103,12 @@ def live_orders():
 
 def d_velocity(db, cfg, now):
     out = []
-    for uid, n in db.execute(select(M.Order.user_id, func.count()).where(live_orders(), M.Order.paid_at >= now - H).group_by(M.Order.user_id)).all():
-        if n >= cfg["velocityOrdersPerHour"]: out.append(flag(db, "payment_velocity", "medium", "user", uid, {"ordersLastHour": n}, cfg))
-    for uid, s in db.execute(select(M.Order.user_id, func.sum(M.Order.amount)).where(live_orders(), M.Order.paid_at >= now - DAY).group_by(M.Order.user_id)).all():
-        if s >= cfg["velocitySpend24h"]: out.append(flag(db, "payment_velocity", "high", "user", uid, {"spend24h": int(s)}, cfg, key=f"spend:{today()}"))
+    for uid, n in db.execute(select(M.Order.user_id, func.count()).where(live_orders(), M.Order.paid_at >= now - H).group_by(M.Order.user_id)
+                            .having(func.count() >= cfg["velocityOrdersPerHour"])).all():
+        out.append(flag(db, "payment_velocity", "medium", "user", uid, {"ordersLastHour": n}, cfg))
+    for uid, s in db.execute(select(M.Order.user_id, func.sum(M.Order.amount)).where(live_orders(), M.Order.paid_at >= now - DAY).group_by(M.Order.user_id)
+                            .having(func.sum(M.Order.amount) >= cfg["velocitySpend24h"])).all():
+        out.append(flag(db, "payment_velocity", "high", "user", uid, {"spend24h": int(s)}, cfg, key=f"spend:{today()}"))
     return out
 
 def d_refunds(db, cfg, now):
@@ -135,15 +137,12 @@ def d_circular(db, cfg, now):
     return out
 
 def d_shared_device(db, cfg, now):
-    out = []
-    rows = db.execute(select(M.Order.id, M.Order.user_id, M.Order.creator_id).where(live_orders(), M.Order.creator_id.is_not(None), M.Order.paid_at >= now - DAY)).all()
-    for oid, payer, creator in rows:
-        if payer == creator: continue
-        dev_p = {d for d in db.scalars(select(M.AuthSession.device_id).where(M.AuthSession.user_id == payer, M.AuthSession.device_id != "")) if d}
-        if not dev_p: continue
-        dev_c = {d for d in db.scalars(select(M.AuthSession.device_id).where(M.AuthSession.user_id == creator, M.AuthSession.device_id.in_(dev_p)))}
-        if dev_c: out.append(flag(db, "shared_device", "high", "creator", creator, {"payer": payer, "orderId": oid, "devices": len(dev_c)}, cfg, key=f"{payer}:{today()}"))
-    return out
+    from sqlalchemy.orm import aliased
+    P, C = aliased(M.AuthSession), aliased(M.AuthSession)      # who pays, who is paid: in one question, not two for every order
+    rows = db.execute(select(M.Order.id, M.Order.user_id, M.Order.creator_id, func.count(func.distinct(P.device_id))).join(P, and_(P.user_id == M.Order.user_id, P.device_id != ""))
+                      .join(C, and_(C.user_id == M.Order.creator_id, C.device_id == P.device_id))
+                      .where(live_orders(), M.Order.paid_at >= now - DAY, M.Order.user_id != M.Order.creator_id).group_by(M.Order.id, M.Order.user_id, M.Order.creator_id)).all()
+    return [flag(db, "shared_device", "high", "creator", creator, {"payer": payer, "orderId": oid, "devices": n}, cfg, key=f"{payer}:{today()}") for oid, payer, creator, n in rows]
 
 def d_spike(db, cfg, now):
     from . import ledger as L
@@ -166,8 +165,8 @@ def d_spike(db, cfg, now):
 def d_fake_engagement(db, cfg, now):
     out = []
     since = now - cfg["fakeEngagementWindowH"] * H
-    for pid, n in db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.at >= since).group_by(M.PostReaction.post_id)).all():
-        if n < cfg["fakeEngagementMinReactions"]: continue
+    for pid, n in db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.at >= since).group_by(M.PostReaction.post_id)
+                            .having(func.count() >= cfg["fakeEngagementMinReactions"])).all():
         new = db.scalar(select(func.count()).select_from(M.PostReaction).join(M.User, M.User.id == M.PostReaction.user_id)
                         .where(M.PostReaction.post_id == pid, M.PostReaction.at >= since, M.User.created_at >= now - DAY)) or 0
         if new / n >= cfg["fakeEngagementNewShare"]:

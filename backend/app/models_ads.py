@@ -63,3 +63,7 @@ class AdEvent(Base):
     cost: Mapped[int] = mapped_column(Integer, default=0); day: Mapped[str] = mapped_column(String(10))
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     __table_args__ = (Index("ix_ad_events_campaign_day", "campaign_id", "day"), Index("ix_ad_events_user_day", "user_id", "day"))
+
+
+Index("ix_ad_campaigns_post_id", Campaign.post_id)
+Index("ix_ad_wallet_entries_order_id", AdWalletEntry.order_id)

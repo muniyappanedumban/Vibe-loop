@@ -88,7 +88,9 @@ def admin_creators(status: str | None = None, a: M.User = Depends(FIN), db: Sess
     if status: q = q.where(E.CreatorMonetization.status == status)
     rows = db.scalars(q).all(); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([r.creator_id for r in rows] or [""])))}
     out = []; ids = [r.creator_id for r in rows] or [""]
-    fans = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_(ids)).group_by(M.Edge.target)).all())
+    from .cache import cache; import hashlib
+    fans = cache.get_or_set("earn:fans:" + hashlib.sha256(",".join(sorted(ids)).encode()).hexdigest()[:32], 600, lambda: dict(      # every follower of up to 500 creators: not again at each refresh
+        db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_(ids)).group_by(M.Edge.target)).tuples().all()))
     members = dict(db.execute(select(E.Membership.creator_id, func.count()).where(E.Membership.creator_id.in_(ids), *LIVE()).group_by(E.Membership.creator_id)).all())
     for r in rows:
         u = users.get(r.creator_id); followers = fans.get(r.creator_id, 0)
@@ -100,8 +102,11 @@ def admin_creators(status: str | None = None, a: M.User = Depends(FIN), db: Sess
 @router.get("/admin/earn/members")
 def members_total(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """R132 screen 58: how many creators have members, how many memberships run, for how many creators new ones are paused."""
-    n, c = db.execute(select(func.count(), func.count(func.distinct(E.Membership.creator_id))).where(*LIVE())).one()
-    return {"members": n, "creators": c, "paused": db.scalar(select(func.count()).select_from(E.CreatorMonetization).where(E.CreatorMonetization.features[PAUSED].as_boolean() == True)) or 0}  # noqa: E712
+    def count():
+        n, c = db.execute(select(func.count(), func.count(func.distinct(E.Membership.creator_id))).where(*LIVE())).one()
+        return {"members": n, "creators": c, "paused": db.scalar(select(func.count()).select_from(E.CreatorMonetization).where(E.CreatorMonetization.features[PAUSED].as_boolean() == True)) or 0}  # noqa: E712
+    from .cache import cache
+    return cache.get_or_set("earn:totals", 60, count)      # a pause shows at once (pause_members)
 
 class PauseIn(BaseModel): paused: bool; reason: str = Field(min_length=3, max_length=300)
 
@@ -116,7 +121,7 @@ def pause_members(cid: str, b: PauseIn, a: M.User = Depends(FIN), db: Session = 
         m.features = {**{k: v for k, v in (m.features or {}).items() if k != PAUSED}, **({PAUSED: True} if b.paused else {})}
         db.add(M.Notice(user_id=cid, kind="earning", title="New memberships are paused" if b.paused else "You can have new members again", body=b.reason, route="Earnings"))
         audit(db, a.handle, "earn.members_pause" if b.paused else "earn.members_open", f"{cid} {b.reason}")
-    db.commit(); return {"creatorId": cid, "pausedNew": b.paused}
+    db.commit(); from .cache import cache; cache.delete("earn:totals"); return {"creatorId": cid, "pausedNew": b.paused}
 
 class DecideIn(BaseModel):
     status: Literal["approved", "rejected", "suspended"]

@@ -11,7 +11,7 @@ import datetime as dt, logging, threading
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, func, select, text
+from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, and_, func, or_, select, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db, SessionLocal
 from . import models as M
@@ -37,6 +37,7 @@ def period_to_ms(period: str | None) -> int:
     if m and m.group(2) and 1 <= int(m.group(2)) <= 1095: return int(m.group(2)) * DAY
     return 30 * DAY
 SUB_DEFAULTS = {"graceDays": 3, "renewalNoticeDays": 3, "allowPlanChange": True, "advanceEverySec": 300}
+AT_ONCE = 500
 ADVANCE_LOCK = 0x5B5C0050  # pg advisory lock id: one worker advances subscriptions at a time
 
 
@@ -115,15 +116,23 @@ def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscri
     return s
 
 def advance_all(db: Session) -> dict | None:
-    """Advance every open subscription. Safe with several API workers: a transaction-scoped advisory lock lets one
-    worker run at a time (others skip), and rows are taken FOR UPDATE SKIP LOCKED. Returns None when another worker runs."""
-    if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": ADVANCE_LOCK}): return None
-    subs = db.scalars(select(M.Subscription).where(M.Subscription.status.in_(("active", "past_due"))).with_for_update(skip_locked=True)).all()
-    before = {s.id: s.status for s in subs}
-    for s in subs: advance(db, s)
-    changed = {s.id: s.status for s in subs if s.status != before[s.id]}
+    """Advance every subscription whose time has come, AT_ONCE per commit, so nobody's payment or sign-up waits long. Safe with several API workers: a
+    transaction-scoped advisory lock lets one worker run at a time (others skip), and rows are taken FOR UPDATE SKIP LOCKED. Returns None when another worker runs."""
+    mine = lambda: db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": ADVANCE_LOCK})      # noqa: E731
+    if not mine(): return None
+    S, L, now = M.Subscription, SubLifecycle, M.now_ms(); changed: dict = {}; checked = 0
+    soon = and_(L.notified_at.is_(None), func.coalesce(L.cancel_at_period_end, False).is_(False))      # the same as due(); no lifecycle row yet counts as not told
+    ids = [*db.scalars(select(S.id).outerjoin(L, L.sub_id == S.id).where(S.status == "active", S.renews_at <= now + sub_settings(db)["renewalNoticeDays"] * DAY, or_(S.renews_at <= now, soon))),
+           *db.scalars(select(S.id).join(L, L.sub_id == S.id).where(S.status == "past_due", L.grace_until <= now))]
+    for i in range(0, len(ids), AT_ONCE):
+        if i and not mine(): break      # the lock ends with each commit; whoever has it now goes on
+        subs = db.scalars(select(S).where(S.id.in_(ids[i:i + AT_ONCE]), S.status.in_(("active", "past_due"))).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()
+        keep = db.scalars(select(L).where(L.sub_id.in_([s.id for s in subs])).execution_options(populate_existing=True)).all()      # noqa: F841  held, so advance() finds them without asking
+        before = {s.id: s.status for s in subs}
+        for s in subs: advance(db, s)
+        changed.update({s.id: s.status for s in subs if s.status != before[s.id]}); checked += len(subs); db.commit()
     db.commit()
-    return {"checked": len(subs), "changed": changed}
+    return {"checked": checked, "changed": changed}
 
 def subs_loop(stop: threading.Event, every_sec: int | None = None):
     """Background loop started from main.py lifespan. Interval: KV money/subs advanceEverySec (default 300 s)."""

@@ -272,8 +272,8 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
     if kind == "blink" and not public_to_boost(t): raise HTTPException(400, "Only Blinks shared with everyone can be boosted")
     return t
 
-def boost_json(db: Session, b: SparkBoost) -> dict:
-    # counted in the database: a viral post has millions of viewers
+def _reach(db: Session, b: SparkBoost) -> list[int]:
+    """Different people: those who saw it boosted, and those who only saw it without. Counted in the database: a viral post has millions of viewers."""
     if b.target_kind == "post":
         from .models_signals import PostView
         who, seen = PostView.viewer_id, PostView.post_id == b.target_id
@@ -281,6 +281,12 @@ def boost_json(db: Session, b: SparkBoost) -> dict:
         who, seen = M.SparkView.viewer_id, M.SparkView.spark_id == b.target_id
     reach = db.scalar(select(func.count(func.distinct(BoostImpression.viewer_id))).where(BoostImpression.boost_id == b.id)) or 0
     organic = db.scalar(select(func.count(func.distinct(who))).where(seen, ~select(BoostImpression.id).where(BoostImpression.boost_id == b.id, BoostImpression.viewer_id == who).exists())) or 0
+    return [reach, organic]
+
+def boost_json(db: Session, b: SparkBoost) -> dict:
+    from .cache import cache
+    t = db.get(M.Post, b.target_id) if b.target_kind == "post" else None      # small ones exactly; big ones every 10 minutes: a list has up to 500 of them
+    reach, organic = cache.get_or_set(f"boost:reach:{b.id}", 600 if b.impressions + (t.views or 0 if t else 0) >= 1000 else 0, lambda: _reach(db, b))
     return {"id": b.id, "targetKind": b.target_kind, "targetId": b.target_id, "kind": b.kind, "label": "Boosted", "status": b.status,
             "multiplier": b.multiplier_bps / 10000, "budget": b.budget, "spent": b.spent, "maxImpressions": b.max_impressions,
             "paid": {"impressions": b.impressions, "reach": reach}, "organic": {"reach": organic},

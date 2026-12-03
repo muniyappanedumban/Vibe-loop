@@ -89,7 +89,9 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def queue(status: Literal["open", "actioned", "closed", "all"] = "open", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     q = select(M.Ticket).where(M.Ticket.category == "refund").order_by(M.Ticket.at.asc() if status == "open" else M.Ticket.at.desc()).limit(500)
     if status != "all": q = q.where(M.Ticket.status == status)
-    w = waiting(db); return [{**rj(db, t, True), "waiting": t.status == "open" and t.id in w} for t in db.scalars(q)]
+    w = waiting(db); rows = db.scalars(q).all()
+    keep = [*db.scalars(select(M.Order).where(M.Order.id.in_({t.target_id for t in rows}))), *db.scalars(select(R.Refund).where(R.Refund.id.in_({_refund_of(t) for t in rows} - {None})))]      # noqa: F841  held, so rj() finds them without asking
+    return [{**rj(db, t, True), "waiting": t.status == "open" and t.id in w} for t in rows]
 
 def _case(db: Session, tid: str) -> M.Ticket:
     t = db.get(M.Ticket, tid, with_for_update=True, populate_existing=True)
