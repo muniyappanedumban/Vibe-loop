@@ -162,7 +162,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
   const moUnread = useMotion('hush.unread_badge'); const moPin = useMotion('hush.pin_chat'); const moMute = useMotion('hush.mute');
   const other = c.members[0]; const look = chatRowLook(design(), isDark('chat')); const av = look?.avatar ?? 50;
   return (
-    <Pressable onLongPress={onLong} delayLongPress={450} accessibilityHint={c.archived ? 'Long-press to unarchive' : 'Long-press to archive'}><CCard onPress={onPress} style={{ marginBottom: S.sm, padding: 10, flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>
+    <CCard onPress={onPress} onLongPress={onLong} hint={onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: 10, flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: av, height: av, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={av} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -175,7 +175,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
         <Text style={[ct.small, { fontSize: 11 }]}>{c.last ? when(c.last.at) : ''}</Text>
         {c.unread || marked ? <Fx on={moUnread} kind="pop" changesOnly trigger={c.unread} style={s.unread}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{c.unread || '•'}</Text></Fx> : null}
       </View>
-    </CCard></Pressable>
+    </CCard>
   );
 }
 
