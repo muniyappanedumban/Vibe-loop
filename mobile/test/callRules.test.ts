@@ -1,0 +1,23 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../src/lib/callRules';
+import { textsWaiting, waitsForEarlier } from '../src/lib/outOrder';
+test('an answer connects the caller, stops my other phone from ringing and leaves the phone that answered alone', () => {
+  assert.equal(onAnswer(true, 'ringing', false), 'connect'); assert.equal(onAnswer(false, 'incoming', false), 'elsewhere');
+  assert.equal(onAnswer(false, 'incoming', true), 'mine'); assert.equal(onAnswer(false, 'connected', true), 'mine');
+});
+test('a refused call ends here too; a lost detail does not end it', () => {
+  assert.equal(refused('call.invite', 'calling_you'), 'theirs'); assert.equal(refused('call.invite', 'call_not_allowed'), 'over'); assert.equal(refused('call.answer', 'bad_state'), 'over');
+  assert.equal(refused('call.ice', 'bad_state'), 'show'); assert.equal(refused('call.group.join', 'call_full'), 'show');
+  assert.deepEqual(['idle', 'calling', 'ringing', 'incoming', 'connected', 'reconnecting', 'ended'].filter(mustHangUp), ['calling', 'ringing', 'connected', 'reconnecting']);
+});
+test('a second caller cannot take over the screen, and an older call that ends late does not free it', () => {
+  assert.equal(inOneCall(), false); const a = takeCall('a'); const b = takeCall('b'); a(); assert.equal(inOneCall(), true); b(); assert.equal(inOneCall(), false);
+});
+test("a chat's words leave the outbox in order; files, failed ones and other chats hold nobody up", () => {
+  const i = (id: string, more: any = {}): any => ({ id, account: 'A', kind: 'msg', path: '/conv/1/messages', status: 'queued', at: 1, body: { text: id }, ...more });
+  const first = i('1', { nextAt: 9e15 }), second = i('2');
+  assert.equal(waitsForEarlier(second, [first, second]), true); assert.equal(waitsForEarlier(first, [first, second]), false);
+  for (const more of [{ status: 'failed' }, { status: 'paused' }, { file: {} }, { path: '/conv/2/messages' }, { account: 'B' }]) assert.equal(waitsForEarlier(second, [i('1', more), second]), false);
+  assert.equal(waitsForEarlier(i('f', { file: {} }), [first]), false);
+  assert.deepEqual(textsWaiting([first, second, i('f', { file: {} })], 'A', first.path).map(x => x.id), ['1', '2']);
+});

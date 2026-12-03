@@ -622,6 +622,7 @@
  "app.chat.screens.Parity.call_waking": "Connecting the call…",
  "app.chat.screens.Parity.allow_the_camera": "Allow the camera",
  "app.chat.screens.Parity.answer": "Answer",
+ "app.chat.screens.Parity.answered_elsewhere": "Answered on another device",
  "app.chat.screens.Parity.close": "Close",
  "app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link": "Couldn't load it. Try again soon: the link closes after about a minute.",
  "app.chat.screens.Parity.decline": "Decline",

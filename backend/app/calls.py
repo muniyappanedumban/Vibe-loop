@@ -2,7 +2,7 @@
 import base64, hashlib, hmac, re, time
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, or_, and_, update
+from sqlalchemy import select, or_, and_, text, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -34,12 +34,23 @@ def settle(db: Session, c: M.Call) -> M.Call:
     if c.status == "ringing" and M.now_ms() - c.started_at > RING_TIMEOUT_MS: missed(db, c)
     return c
 
+def move(db: Session, c: M.Call, frm: str, to: str) -> bool:
+    """One UPDATE on the status it had: an answer, a decline, a hang-up and the end of the ringing can come at the same moment, and only one of them counts."""
+    n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == frm).values(status=to, ended_at=M.now_ms()).execution_options(synchronize_session=False)).rowcount
+    db.refresh(c); return n == 1
+
 def missed(db: Session, c: M.Call):
     from .v2common import chat_notice
-    c.status, c.ended_at = "missed", M.now_ms()
+    if not move(db, c, "ringing", "missed"): return
     from .vault_privacy import hides
     caller = db.get(M.User, c.caller_id); who = "" if hides(db, c.callee_id, c.caller_id) else f" from {caller.name if caller else 'someone'}"
     chat_notice(db, c.callee_id, "call", f"Missed {'video' if c.media == 'video' else 'voice'} call{who}", "", "Calls", {"callId": c.id})
+
+def sweep(db: Session) -> int:
+    """Nobody answered and neither phone said so (no battery, no network): the person still hears about the missed call. Runs every few seconds (chat_due.due_loop)."""
+    rows = db.scalars(select(M.Call).where(M.Call.status == "ringing", M.Call.started_at < M.now_ms() - RING_TIMEOUT_MS).order_by(M.Call.started_at).limit(200)).all()
+    for c in rows: missed(db, c); db.commit()
+    return len(rows)
 
 def end_between(db: Session, a: str, b: str) -> int:
     """A block ends any live 1:1 call between the two, for both. One UPDATE on status, so it can't lose to an answer arriving at the
@@ -78,6 +89,9 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if not CALL_ID.match(cid) or db.get(M.Call, cid): return err("bad_request", "callId invalid or in use", t)
         sdp = msg.get("sdp")
         if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": "call:" + ":".join(sorted((u.id, to.id)))})
+        theirs = db.scalar(select(M.Call.id).where(M.Call.caller_id == to.id, M.Call.callee_id == u.id, M.Call.status == "ringing", M.Call.started_at > M.now_ms() - RING_TIMEOUT_MS).limit(1))
+        if theirs and hub.online(to.id): db.rollback(); return {**err("calling_you", "They are calling you right now", t), "callId": theirs}      # both called at once: the app opens their call
         c = M.Call(id=cid, caller_id=u.id, callee_id=to.id, media=media); db.add(c); db.commit()
         if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved (end_between commits: it ends this transaction)
             end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
@@ -116,7 +130,8 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         publish([peer, u.id], {"type": "call.answer", "callId": c.id, "sdp": msg.get("sdp"), "by": u.id}); return None
     if t == "call.reject":
         if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
-        c.status, c.ended_at = "rejected", M.now_ms(); db.commit()
+        ok = move(db, c, "ringing", "rejected"); db.commit()
+        if not ok: return err("bad_state", f"Call is {c.status}", t)
         publish([peer, u.id], {"type": "call.reject", "callId": c.id, "by": u.id, "status": c.status}); return None
     if t in ("call.reoffer", "call.reanswer", "call.state"):
         # Calls v2 (features.callsV2): ICE-restart renegotiation after a network drop, plus in-call status
@@ -132,7 +147,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         publish([peer], {"type": t, "callId": c.id, "sdp": sdp, "by": u.id}); return None
     if t == "call.end":
         if c.status == "ringing": missed(db, c)
-        elif c.status == "answered": c.status, c.ended_at = "ended", M.now_ms()
+        if c.status == "answered": move(db, c, "answered", "ended")      # also when it was answered at this very moment
         db.commit()
         publish([peer, u.id], {"type": "call.end", "callId": c.id, "by": u.id, "status": c.status}); return None
     return err("unknown", f"Unknown frame type {t}", t)

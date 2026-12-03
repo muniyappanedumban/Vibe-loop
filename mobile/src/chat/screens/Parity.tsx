@@ -4,6 +4,7 @@ import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
+import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../../lib/holds';
 import { Mo } from '../../lib/motionKit';
@@ -56,7 +57,7 @@ function CallWaking({ navigation, route }: any) {
   return <CScreen><CHeader title={$t("app.chat.screens.Parity.call", "Call")} /><Text style={ct.small} accessibilityLiveRegion="polite">{gone ? $t("app.chat.screens.Parity.call_over", "Couldn’t connect the call.") : $t("app.chat.screens.Parity.call_waking", "Connecting the call…")}</Text>
     {gone ? <CBtn small kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))} /> : null}</CScreen>;
 }
-export function CallScreen(p: any) { const r = p.route?.params ?? {}; return r.incoming || r.peer ? <CallRoom {...p} /> : <CallWaking {...p} />; }
+export function CallScreen(p: any) { const r = p.route?.params ?? {}; return r.incoming || r.peer ? <CallRoom key={r.incoming?.callId ?? 'out'} {...p} /> : <CallWaking {...p} />; }
 function CallRoom({ navigation, route }: any) {
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
@@ -67,6 +68,7 @@ function CallRoom({ navigation, route }: any) {
   const [state, setStateRaw] = useState<CallState>(incoming ? 'incoming' : 'idle'); const stateRef = useRef<CallState>(state);
   const setState = (x: CallState) => { stateRef.current = x; setStateRaw(x); };
   const onCall = state !== 'idle' && state !== 'ended'; useEffect(() => (onCall ? holdCall() : undefined), [onCall]);   // ringing until it ends, even with another screen on top
+  useEffect(() => (onCall ? takeCall(callId.current) : undefined), [onCall]); const answering = useRef(false), gone = useRef(false), closing = useRef<any>(null);
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({});
   const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
@@ -74,7 +76,7 @@ function CallRoom({ navigation, route }: any) {
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
   const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
   const cleanup = () => { clearTimers(); try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
-  const end = (send = true) => { if (stateRef.current === 'ended') return; if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); setTimeout(() => navigation.canGoBack() && navigation.goBack(), 900); };
+  const end = (send = true, showMs = 900) => { if (stateRef.current === 'ended') return; if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); closing.current = setTimeout(() => navigation.canGoBack() && navigation.goBack(), showMs); };
   const tell = (st: PeerState) => rtSend({ type: 'call.state', callId: callId.current, state: st });
   /** ICE restart: the caller re-offers with iceRestart; the callee asks the caller to (avoids offer glare). */
   const restart = async () => {
@@ -86,7 +88,7 @@ function CallRoom({ navigation, route }: any) {
   };
   const dropped = (hard: boolean) => {
     if (stateRef.current === 'ended') return;
-    if (!v2Ref.current) { if (hard) setErr('Connection failed — a TURN relay may be needed on this network (Admin → Plugs → turn)'); return; }
+    if (!v2Ref.current) { if (hard) { setErr('Connection failed — a TURN relay may be needed on this network (Admin → Plugs → turn)'); if (!giveUp.current) giveUp.current = setTimeout(() => end(), GIVE_UP_MS); } return; }
     if (stateRef.current !== 'reconnecting') { setState('reconnecting'); tell({ reconnecting: true }); }
     clearTimeout(dropTimer.current); dropTimer.current = setTimeout(restart, hard ? 0 : 2500);
     if (!giveUp.current) giveUp.current = setTimeout(() => { setErr('Call dropped — the network was lost'); end(); }, GIVE_UP_MS);
@@ -97,7 +99,9 @@ function CallRoom({ navigation, route }: any) {
     const p = new RTC.RTCPeerConnection({ iceServers: ice.iceServers }); pc.current = p;
     const saver = useHushPrefs.getState().prefs.callDataSaver;  // Hush: Call data saver → 320x240@15fps video, capped bitrates
     const video = media === 'video' ? (saver ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } } : { facingMode: 'user' }) : false;
-    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video }); stream.current = s; setLocal(s);
+    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video });
+    if (gone.current || stateRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); p.close(); throw new Error('Call ended'); }   // hung up while the phone asked for the microphone
+    stream.current = s; setLocal(s);
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
     if (v2Ref.current) routeAudio(media === 'video');
     p.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.ice', callId: callId.current, candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
@@ -118,6 +122,7 @@ function CallRoom({ navigation, route }: any) {
     } catch (e: any) { setErr(e?.message ?? 'Could not start the call'); cleanup(); }
   };
   const answer = async () => {
+    if (answering.current) return; answering.current = true;
     try { const p = await setup(); await p.setRemoteDescription(new RTC.RTCSessionDescription(incoming.sdp)); await flushIce();
       const a = await p.createAnswer(); await p.setLocalDescription(a); rtSend({ type: 'call.answer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); setState('connected');
     } catch (e: any) { setErr(e?.message ?? 'Could not answer'); end(); }
@@ -127,7 +132,9 @@ function CallRoom({ navigation, route }: any) {
     const offs = [
       onEvent('call.ringing', ev => mine(ev) && setState('ringing')),
       onEvent('call.wake', ev => { const d = pc.current?.localDescription; if (mine(ev) && isCaller && d && stateRef.current !== 'connected') rtSend({ type: 'call.again', callId: callId.current, sdp: { type: d.type, sdp: d.sdp } }); }),   // their phone just woke up
-      onEvent('call.answer', async ev => { if (!mine(ev) || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); setState('connected'); }),
+      onEvent('call.answer', async ev => { if (!mine(ev)) return;
+        const a = onAnswer(isCaller, stateRef.current, answering.current); if (a === 'elsewhere') { setErr($t("app.chat.screens.Parity.answered_elsewhere", "Answered on another device")); end(false, 2500); }
+        if (a !== 'connect' || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); setState('connected'); }),
       onEvent('call.ice', async ev => { if (!mine(ev)) return; if (pc.current?.remoteDescription) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); } catch {} } else pendingIce.current.push(ev.candidate); }),
       onEvent('call.reoffer', async ev => { if (!mine(ev) || !pc.current) return;  // callee side of an ICE restart
         try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),
@@ -135,10 +142,13 @@ function CallRoom({ navigation, route }: any) {
       onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.reconnecting && isCaller) restart(); }),
       onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); end(false); } }),
       onEvent('call.end', ev => { if (mine(ev)) end(false); }),
-      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state' && ev.ref !== 'call.again') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
+      onEvent('error', ev => { if (!String(ev.ref ?? '').startsWith('call.') || ev.ref === 'call.state' || ev.ref === 'call.again' || stateRef.current === 'ended') return;
+        const no = refused(ev.ref, ev.code); if (no === 'theirs') { end(false); clearTimeout(closing.current); navigation.replace('Call', { callId: ev.callId }); return; }
+        if (no === 'over') end(false, 3500);
+        setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
     if (!incoming) start();
-    return () => { offs.forEach(f => f()); cleanup(); if (v2Ref.current) routeAudio(true); };
+    return () => { gone.current = true; clearTimeout(closing.current); offs.forEach(f => f()); if (mustHangUp(stateRef.current)) rtSend({ type: 'call.end', callId: callId.current }); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
   // Nobody answers, or the end of the call never reached this phone: it doesn't ring for ever (the server counts a call as missed after 60 seconds).
   const rings = state === 'calling' || state === 'ringing' || state === 'incoming';
@@ -355,7 +365,7 @@ export function SparkExtras({ id, to, mine, bottom, onSent, onTyping }: { id: st
 
 /** App-wide: incoming calls open the call screen; keys + push register after sign-in. */
 export function startParity(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.invite', ev => { if (feature('calls') && nav.isReady()) nav.navigate('Call', { incoming: ev }); });
+  onEvent('call.invite', ev => { if (feature('calls') && nav.isReady() && !inOneCall()) nav.navigate('Call', { incoming: ev }); });
   const boot = async () => {
     if (!useSession.getState().token || !online()) return;
     connectRealtime();
