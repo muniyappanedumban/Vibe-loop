@@ -524,8 +524,8 @@ export function Motion({ navigation }: any) {
   const flickAd = useAd('flicks'); const [adGone, setAdGone] = useState(false);
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
   // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
-  const here = withAd[pageAt(at.current, withAd.length)]; const hereId = here?.id;
-  useEffect(() => { at.current = pageAt(at.current, withAd.length); if (here) onView({ viewableItems: [{ item: here, index: at.current }] }); }, [hereId]);
+  const hereId = withAd[pageAt(at.current, withAd.length)]?.id;
+  useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"

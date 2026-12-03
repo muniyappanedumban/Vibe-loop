@@ -11,5 +11,5 @@ test('every list that swipes page by page and watches what is in view says where
 });
 test('a Flick that takes the place in view without a swipe starts too', () => {
   assert.deepEqual([pageAt(0, 0), pageAt(0, 5), pageAt(4, 5), pageAt(4, 2)], [0, 0, 4, 1]);
-  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /if \(here\) onView\(\{ viewableItems: \[\{ item: here, index: at\.current \}\] \}\); \}, \[hereId\]\)/);
+  assert.match(readFileSync(new URL('screens/Social.tsx', src), 'utf8'), /onView\(\{ viewableItems: x \? \[\{ item: x, index: i \}\] : \[\] \}\); \}, \[hereId\]\)/);
 });
