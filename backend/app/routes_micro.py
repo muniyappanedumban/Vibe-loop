@@ -82,7 +82,10 @@ def _set_members(db: Session, cid: str, members: list[str]):
         if x: x.value = {"cols": sorted(cols)}
         else: db.add(M.KV(ns="col_shared", key=uid, value={"cols": sorted(cols)}))
 
-def can_edit(db: Session, c: M.Collection, u: M.User) -> bool: return c.owner_id == u.id or u.id in members_of(db, c.id)
+def can_edit(db: Session, c: M.Collection, u: M.User) -> bool:
+    """Its owner, and who they share it with: not while either has blocked the other."""
+    from .v2common import blocked_between
+    return c.owner_id == u.id or (u.id in members_of(db, c.id) and not blocked_between(db, u.id, c.owner_id))
 
 def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None) -> dict:
     out = {"id": c.id, "name": c.name, "items": c.items or [], "count": len(c.items or []), "at": c.at}
@@ -104,7 +107,7 @@ def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None
 def collections(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     own = list(db.scalars(select(M.Collection).where(M.Collection.owner_id == u.id).order_by(M.Collection.at)))
     x = db.get(M.KV, ("col_shared", u.id)); shared_ids = ((x.value or {}) if x else {}).get("cols") or []
-    shared = [c for c in (db.get(M.Collection, i) for i in shared_ids) if c and u.id in members_of(db, c.id)]
+    shared = [c for c in (db.get(M.Collection, i) for i in shared_ids) if c and can_edit(db, c, u)]
     return [col_json(c, db, u) for c in own + shared]
 
 class MemberIn(BaseModel): userId: str = Field(min_length=1, max_length=40)

@@ -15,6 +15,9 @@ from .v2common import user_json, are_friends, blocked_between, can_message, chat
 from contextvars import ContextVar
 UNLOCK: ContextVar[str] = ContextVar("vl_chat_unlock", default="")
 async def _unlock(x_private_unlock: str = Header(default="")): UNLOCK.set(x_private_unlock)   # async: set in the request's own context (a sync dependency would set a thrown-away copy)   # get_msg asks the chat lock with it (security sweep 3)
+def reading(db: Session, u: M.User, c: M.Conv):
+    """Whatever else shows a chat's words or files asks as reading its messages does (a chat locked with the private PIN). Its router sets UNLOCK: dependencies=[Depends(_unlock)]."""
+    from . import private_chats as PCx; PCx.guard(db, u, c, UNLOCK.get())
 router = APIRouter(dependencies=[Depends(_unlock)])
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
