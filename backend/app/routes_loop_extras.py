@@ -195,7 +195,7 @@ def put_note(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 def leave(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _member(db, u, lid)
     if l.owner_id == u.id: raise HTTPException(400, "The creator can't leave their own Loop")
-    reason = b.get("reason"); _said(db, u, b.get("note")); lock_loop(db, l)
+    reason = b.get("reason"); _said(db, u, b.get("note") if reason else None); lock_loop(db, l)   # without a reason the note isn't kept
     if reason is not None and reason not in EXIT_REASONS: raise HTTPException(400, "Unknown reason")
     l.members = [m for m in l.members if m["id"] != u.id]
     if reason:
