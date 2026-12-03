@@ -11,6 +11,7 @@ import { Screen, Header, Card, Btn, Row, Toggle, Segmented, Avatar, useToast } f
 import { Icon } from '../components/Icon';
 import { CountUp, FadeInUp, useReduceMotion, SkeletonCard } from '../lib/motion';
 import { call, online, useSession } from '../lib/api';
+import { mayGoPlain } from '../chat/sealGate';
 import { useChat, chat } from '../chat/useChat';
 import { useFeature } from '../lib/config';
 import { useShown } from '../chat/vault';
@@ -116,7 +117,7 @@ export function LifeReel({ navigation, route }: any) {
   useEffect(() => { if (sheet && !convs.length) chat.ensure?.(); }, [sheet]);
   const sections = useMemo(() => pick.filter(s => s !== 'hush' || hush), [pick, hush]);
   const share = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/lifereel/share', { period, sections: hush ? Array.from(new Set([...sections, 'hush'])) : sections, audience: aud }); setShared(r); show(aud === 'link' ? 'Link ready' : 'Shared with your friends'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const send = async (convId: string) => { if (!shared) return; try { await call('POST', `/me/lifereel/shares/${shared.id}/send`, { convId }); show('Sent'); } catch (e: any) { show(e.message, 'err'); } };
+  const send = async (convId: string) => { if (!shared) return; try { await mayGoPlain(convs.find(c => c.id === convId), 'share'); await call('POST', `/me/lifereel/shares/${shared.id}/send`, { convId }); show('Sent'); } catch (e: any) { show(e.message, 'err'); } };
   const pdf = async () => { setBusy(true); try { show(await downloadPdf(sharedId ? `/lifereel/${sharedId}.pdf` : `/me/lifereel.pdf?period=${period}${hush ? '&hush=true' : ''}`, `LifeReel-${(d?.you?.handle ?? 'me').replace('@', '')}`)); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (!on && !sharedId) return <Screen><Header title={$t("app.screens.LifeReel.lifereel", "LifeReel")} /><Card><Text style={T.small}>{$t("app.screens.LifeReel.lifereel_is_switched_off_right_now", "LifeReel is switched off right now.")}</Text></Card></Screen>;
   return (

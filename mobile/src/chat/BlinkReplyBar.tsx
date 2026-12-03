@@ -8,6 +8,7 @@ import { ChatIcon } from './ChatIcon';
 import { GifPicker } from './GifPicker';
 import { useVoiceRecorder } from './VoiceNote';
 import { call } from '../lib/api';
+import { dmWith, mayGoPlain } from './sealGate'; import { useChat } from './useChat';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { useFeature } from '../lib/config';
@@ -15,18 +16,19 @@ import { useFeature } from '../lib/config';
 /** Same keys as backend routes_v6.TEMPLATES (the server owns the final text). */
 const TEMPLATES: [string, string][] = [['love_this', 'Love this! 😍'], ['where', 'Where is this? 📍'], ['same', 'Same here 🙌'], ['congrats', 'Congrats! 🎉'], ['lol', 'Haha 😂'], ['need_this', 'I need this 🔥']];
 
-export function BlinkReplyBar({ id, text, onSent, onBusy }: { id: string; text: string; onSent: (m: string) => void; onBusy?: (b: boolean) => void }) {
+export function BlinkReplyBar({ id, to, text, onSent, onBusy }: { id: string; to: string; text: string; onSent: (m: string) => void; onBusy?: (b: boolean) => void }) {
   const gifsOn = useFeature('gifLibrary'); const [busy, setBusy] = useState(false); const [gif, setGif] = useState(false); const [tpl, setTpl] = useState(false);
-  const send = async (body: any, label: string) => {
+  const send = async (make: any, label: string, told = false) => {   // a function is run after the question, so nothing is uploaded before the answer
     setBusy(true); onBusy?.(true);
-    try { await call('POST', `/sparks/${id}/reply`, { text: text.trim(), ...body }); onSent(`${label} sent to Hush`); }
+    try { if (!told) await may(); const body = typeof make === 'function' ? await make() : make; await call('POST', `/sparks/${id}/reply`, { text: text.trim(), ...body }); onSent(`${label} sent to Hush`); }
     catch (e: any) { onSent(e?.message ?? 'Could not send'); } finally { setBusy(false); onBusy?.(false); }
   };
+  const may = () => mayGoPlain(dmWith(useChat.getState().convs, to), 'share');
   const up = async (uri: string, mime: string, name: string) => (await uploadMedia(uri, mime, name)).url;
-  const media = async () => { const m = await pickMedia('gallery', 'all'); if (!m) return; send({ kind: 'file', attachment: { url: await up(m.uri, m.mime, m.name) } }, m.kind === 'video' ? 'Video' : 'Photo'); };
+  const media = async () => { const m = await pickMedia('gallery', 'all'); if (!m) return; send(async () => ({ kind: 'file', attachment: { url: await up(m.uri, m.mime, m.name) } }), m.kind === 'video' ? 'Video' : 'Photo'); };
   const file = async () => { const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true }); const a = r.assets?.[0]; if (r.canceled || !a) return;
-    send({ kind: 'file', attachment: { url: await up(a.uri, a.mimeType ?? 'application/octet-stream', a.name) } }, 'File'); };
-  const voice = useVoiceRecorder(async f => send({ kind: 'voice', durationSec: f.durationSec, attachment: { url: await up(f.uri, 'audio/m4a', `voice-${Date.now()}.m4a`) } }, 'Voice note'), m => onSent(m));
+    send(async () => ({ kind: 'file', attachment: { url: await up(a.uri, a.mimeType ?? 'application/octet-stream', a.name) } }), 'File'); };
+  const voice = useVoiceRecorder(async f => send(async () => ({ kind: 'voice', durationSec: f.durationSec, attachment: { url: await up(f.uri, 'audio/m4a', `voice-${Date.now()}.m4a`) } }), 'Voice note', true), m => onSent(m));
   const btn = (icon: any, label: string, onPress: () => void, on = false) => <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={label}
     style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }}><ChatIcon name={icon} size={19} color={on ? '#0B1F24' : '#fff'} /></Pressable>;
   return <View style={{ marginBottom: 8 }}>
@@ -34,7 +36,7 @@ export function BlinkReplyBar({ id, text, onSent, onBusy }: { id: string; text: 
       <Pressable key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       {btn('camera', 'Photo or video', media)}{btn('clip', 'File', file)}
-      {btn('mic', voice.on ? 'Stop and send voice note' : 'Record a voice note', () => (voice.on ? voice.stop(true) : voice.start()), voice.on)}
+      {btn('mic', voice.on ? 'Stop and send voice note' : 'Record a voice note', () => (voice.on ? voice.stop(true) : may().then(() => voice.start()).catch(e => onSent(e.message))), voice.on)}
       {gifsOn ? btn('spark', 'GIF or meme', () => setGif(true)) : null}{btn('wave', 'Quick replies', () => setTpl(!tpl), tpl)}
       {busy ? <ActivityIndicator color="#fff" /> : null}
     </View>

@@ -8,11 +8,16 @@ import { sealedSupported } from './sealed/supported';
 type C = { id: string; group: boolean; e2ee?: boolean } | undefined;
 /** The same conditions as `sealed` and `v3` in the chat room. `was` (sealMemory.ts) isn't kept yet, so a chat that stopped being encrypted isn't noticed here. */
 export function chatOf(c: C): Chat {
-  if (!c) return { sealed: undefined, group: undefined, was: undefined };
+  if (!c || typeof c.e2ee !== 'boolean') return { sealed: undefined, group: undefined, was: undefined };
   const f = useConfig.getState().cfg.features as any; const on = c.e2ee === true;
   const v3 = on && f.sealed === true && (!c.group || f.sealedGroups === true) && sealedSupported();
   return { sealed: v3 || (on && !c.group && feature('e2ee')), group: !!c.group && !v3, was: false };
 }
+/** A reply to somebody's Vibe or Blink lands in the chat with them. No such chat yet: asked as if it will be encrypted. */
+export const dmWith = (convs: { id: string; group: boolean; e2ee?: boolean; members: { id: string }[] }[], uid: string): C => convs.find(c => !c.group && c.members[0]?.id === uid) ?? { id: '', group: false, e2ee: true };
+/** Which encryption a chat's words use here; null = none. */
+export const sealBy = (c: C): 'v3' | 'box' | null => (chatOf(c).sealed !== true ? null : (useConfig.getState().cfg.features as any).sealed === true && sealedSupported() ? 'v3' : 'box');
+export const OLD_PLAIN = 'This chat is encrypted now and this message isn’t, so it wasn’t sent. Write it again in the chat.';
 /** What chat.send() was given. Anything not known to be something else is words. */
 export function outKind(b: { kind?: string; viewOnce?: boolean; poll?: unknown; attachment?: unknown }, file?: unknown): Out {
   if (b.viewOnce) return 'viewonce'; if (b.poll || b.kind === 'poll') return 'poll'; if (b.kind === 'voice') return 'voice'; if (b.kind === 'snap') return 'zap';

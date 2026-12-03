@@ -7,12 +7,13 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
-import { enqueue, isNetworkError, onSent, useOutbox } from '../lib/outbox';
+import { enqueue, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
 import { UploadFile } from '../lib/uploads';
 import { feature } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
-import { mayGoPlain, outKind } from './sealGate';
+import { CHAT_UNKNOWN } from '../lib/sealRule';
+import { chatOf, dmWith, mayGoPlain, OLD_PLAIN, outKind, sealBy } from './sealGate';
 import { lexText } from '../lib/lexicon';
 import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
@@ -152,7 +153,12 @@ export const chat = {
   async hideForMe(convId: string, id: string) { await wrap(call('POST', `/messages/${id}/hide`)); set({ msgs: { ...get().msgs, [convId]: (get().msgs[convId] ?? []).filter(m => m.id !== id) } }); },
   /** V7: shared photos & videos / files / links of one chat (newest first). */
   async convMedia(convId: string, kind: 'media' | 'files' | 'links', before?: number | null) { return call<{ items: any[]; next: number | null }>('GET', `/conv/${convId}/media?kind=${kind}${before ? `&before=${before}` : ''}`); },
-  async forward(convId: string, id: string, to: string) { await wrap(call('POST', `/messages/${id}/forward`, { convId: to })); await shown(chat.refreshConvs()); },
+  /** Into an encrypted chat: text is sent encrypted, anything else asks first. An encrypted message can't be forwarded (the server says so; only its id is sent). */
+  async forward(convId: string, id: string, to: string): Promise<{ keyChanged?: boolean } | void> {
+    const c = get().convs.find(x => x.id === to), m = get().msgs[convId]?.find(x => x.id === id), by = c && sealBy(c);
+    if (by && m?.kind === 'text' && !m.enc && m.text) { if (by === 'v3') return chat.sendSealed(to, m.text); return chat.sendEncrypted(to, c!.members[0].id, m.text); }
+    if (!m?.enc) await mayGoPlain(c, 'share');
+    await wrap(call('POST', `/messages/${id}/forward`, { convId: to })); await shown(chat.refreshConvs()); },
   async patchConv(id: string, body: Partial<{ folder: string | null; muted: boolean; muteForMin: number; pinned: boolean; locked: boolean; theme: string; wallpaper: string; fadeSec: number | null; accept: boolean }>) {
     const c = await wrap(call<Conv>('PATCH', `/conv/${id}`, body)); set(s => ({ convs: s.convs.map(x => (x.id === id ? { ...x, ...c } : x)) })); return c;
   },
@@ -177,7 +183,7 @@ export const chat = {
   pendingStatuses(): Status[] {
     return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
   },
-  async replyStatus(id: string, text: string) { await wrap(call('POST', `/status/${id}/reply`, { text })); await shown(chat.refreshConvs()); },
+  async replyStatus(id: string, text: string, to: string) { await mayGoPlain(dmWith(get().convs, to), 'share'); await wrap(call('POST', `/status/${id}/reply`, { text })); await shown(chat.refreshConvs()); },
   async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); await shown(chat.loadStatuses()); },
   async loadTowns() { await take(call<Town[]>('GET', '/towns'), towns => set({ towns })); },
   async createTown(name: string, open: boolean, about: string) { const t = await wrap(call<Town>('POST', '/towns', { name, open, about })); await shown(chat.loadTowns()); return t; },
@@ -189,7 +195,7 @@ export const chat = {
   async townBoard(id: string, text: string) { await wrap(call('POST', `/towns/${id}/board`, { text })); await shown(chat.town(id)); },
   async townInvite(id: string) { await wrap(call('POST', `/towns/${id}/invite`)); return chat.town(id); },
   async townChannel(id: string, name: string) { await wrap(call('POST', `/towns/${id}/channels`, { name })); return chat.town(id); },
-  async share(convId: string, type: 'post' | 'loop', id: string, note?: string) { await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await shown(chat.refreshConvs()); },
+  async share(convId: string, type: 'post' | 'loop', id: string, note?: string) { await mayGoPlain(get().convs.find(c => c.id === convId), 'share'); await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await shown(chat.refreshConvs()); },
   async search(q: string, convId?: string, f: { sender?: string; since?: number; type?: string } = {}) {
     const extra = Object.entries(f).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `&${k}=${encodeURIComponent(String(v))}`).join('');
     return wrap(call<Msg[]>('GET', `/search/messages?q=${encodeURIComponent(q)}${convId ? `&convId=${encodeURIComponent(convId)}` : ''}${extra}`)); },
@@ -209,6 +215,8 @@ useChat.subscribe(st => {
     AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses, towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
   }, 800);
 });
+// Words waiting in the queue for a chat that is encrypted by now are kept and explained, not sent. (A chat this phone hasn't loaded: the server decides.)
+outGate.no = it => { if (it.kind !== 'msg' || it.file || it.body?.enc || outKind(it.body ?? {}) !== 'text') return null; const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`); const s = c && chatOf(c).sealed; return !c || s === false ? null : s === true ? OLD_PLAIN : CHAT_UNKNOWN; };
 // When the outbox delivers a message, refresh that chat.
 onSent(it => { if (it.path === '/status') chat.loadStatuses().catch(() => {}); if (it.kind === 'msg') { const conv = it.path.split('/')[2]; chat.openConv(conv).catch(() => {}); chat.refreshConvs().catch(() => {}); } });
 

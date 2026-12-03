@@ -15,6 +15,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES, CHAT_REACTIONS } from '../bubblemoji';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, CNotReady, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Status, Town } from '../useChat';
+import { dmWith, mayGoPlain } from '../sealGate';
 import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
 import { useOutbox } from '../../lib/outbox';
@@ -211,7 +212,7 @@ export function StatusView({ navigation, route }: any) {
         </View> : null}
         {!mine ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(m => <Pressable key={m} onPress={() => react(m)} accessibilityLabel={`React ${m}`} style={{ padding: S.xs, borderRadius: 14, backgroundColor: reacted === m ? 'rgba(255,255,255,.3)' : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
         {mine ? <CBtn kind="ghost" title={$t("app.chat.screens.People.delete_mood", "Delete Mood")} icon="close" onPress={() => chat.deleteStatus(v.id).then(() => navigation.goBack()).catch(e => show(e.message, true))} />
-          : <View>{/* EM-12-083: react to a Vibe; arrives in your chat with them */}<View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: S.sm }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`React to this Vibe`} onPress={() => call('POST', `/status/${v.id}/react`, { moji: m }).then(() => show('Reaction sent')).catch(e => show(e.message, true))}><BubbleMoji id={m} size={30} /></Pressable>)}</View><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={`Reply privately to ${by.name.split(' ')[0]}`} value={r} onChangeText={setR} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" onPress={() => r.trim() && chat.replyStatus(v.id, r.trim()).then(() => { setR(''); show('Reply sent to chat'); }).catch(e => show(e.message, true))} /></View></View>}
+          : <View>{/* EM-12-083: react to a Vibe; arrives in your chat with them */}<View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: S.sm }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`React to this Vibe`} onPress={() => mayGoPlain(dmWith(useChat.getState().convs, by.id), 'share').then(() => call('POST', `/status/${v.id}/react`, { moji: m })).then(() => show('Reaction sent')).catch(e => show(e.message, true))}><BubbleMoji id={m} size={30} /></Pressable>)}</View><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={`Reply privately to ${by.name.split(' ')[0]}`} value={r} onChangeText={setR} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" onPress={() => r.trim() && chat.replyStatus(v.id, r.trim(), by.id).then(() => { setR(''); show('Reply sent to chat'); }).catch(e => show(e.message, true))} /></View></View>}
       </CScreen>{reported ? <Fx on={moRep} kind="stamp" trigger={reported} style={{ position: 'absolute', top: 120, alignSelf: 'center' }}><ChatIcon name="check" size={34} color="#fff" /></Fx> : null}{toast}
     </View>
   );

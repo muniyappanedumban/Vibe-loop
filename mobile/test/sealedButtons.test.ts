@@ -31,3 +31,7 @@ test('no other button sends bare words', () => {
 test('Edit is not offered on an encrypted message; cards are drawn from the opened text', () => {
   assert.match(src, /sel\.kind === 'text' && !sel\.enc && !sel\.deleted \? <CChip icon="edit"/); assert.match(src, /const said = \(msg\.enc \? msg\.plain : msg\.text\) \?\? '';/); assert.match(src, /\|\| !!parseToken\(said\);/);
 });
+test('a No or a failed send never erases what was typed; voice and planned messages ask or hide first', () => {
+  assert.doesNotMatch(src, /\)\)\.then\(\(\) => (?:\{ )?setTxt\(''\)/); assert.match(src, /if \(!sealed \|\| voiceOk\.current\) return voice\.start\(\);/);
+  assert.match(readFileSync(new URL('../src/chat/PlannedStrip.tsx', import.meta.url), 'utf8'), /!m\.notSent && !m\.enc && m\.text != null/);
+});
