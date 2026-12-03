@@ -203,7 +203,7 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         audit(db, u.handle, "upload.over_limit", f"{s.id} {s.size}B"); drop(db, s)
         raise HTTPException(413, "This file is now over the upload limit set by the admins")
     path = part_path(s.id)
-    if (parts := db.get(M.KV, (PARTS, s.id), populate_existing=True)):
+    if (parts := db.get(M.KV, (PARTS, s.id), populate_existing=True)) and parts.value["parts"]:      # none: S3 refused the first chunk, was switched off, and the file is on this disk
         from . import storage
         try: storage.join_parts(parts.value["parts"], path)
         except Exception: raise HTTPException(429, "Still finishing this upload, try again in a moment", headers={"Retry-After": "5"})

@@ -58,6 +58,12 @@ def test_s3_switched_off_during_an_upload(client, riya, s3, host, monkeypatch): 
     assert put(client, riya, begun, 50_000, len(DATA)).status_code == 404 and put(client, riya, new, 0, 50_000).status_code == 200
 
 
+def test_s3_refused_the_first_chunk_and_was_switched_off(client, riya, s3, host, monkeypatch):  # noqa: F811
+    host(1); sid = begin(client, riya); monkeypatch.setattr(storage, "put_part", lambda *a: 1 / 0); assert put(client, riya, sid, 0, len(DATA)).status_code == 429
+    monkeypatch.setenv("MEDIA_BACKEND", "local"); assert put(client, riya, sid, 0, len(DATA)).status_code == 200
+    r = client.post(f"/uploads/{sid}/complete", headers=riya); assert r.status_code == 200 and r.json()["size"] == len(DATA), r.text
+
+
 def test_a_bucket_that_fails_loses_nothing(client, riya, s3, host, monkeypatch):  # noqa: F811
     host(1); sid = begin(client, riya); real = storage.put_part
     monkeypatch.setattr(storage, "put_part", lambda *a: 1 / 0); assert put(client, riya, sid, 0, 50_000).status_code == 429
