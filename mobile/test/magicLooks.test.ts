@@ -24,7 +24,8 @@ test('typing colours are readable and unknown ones are ignored', () => { for (co
 test('all three switches are off until the admin turns them on', () => { const py = src('../../backend/app/config_resolver.py'); for (const k of ['magicLooks', 'snapLooks', 'typingThemes']) assert.ok(py.includes(`BASE["features"]["${k}"] = False`)); });
 test('a Zap: words, the look\'s words and the town stay clear of the camera\'s buttons, and the fields fit a small phone', () => {
   const look = [{ kind: 'text' as const, value: 'Window seat', x: 0.5, y: 0.82 }];
-  for (const l of [...K.snapLayers([], 'Vanakkam', 'Salem'), ...K.snapLayers(look, '', 'Salem'), ...K.snapLayers(look, 'Vanakkam', '')]) assert.ok(l.y > 0.27 && l.y < 0.4, `${l.value} ${l.y}`);
+  for (const l of [...K.snapLayers([], 'Vanakkam', 'Salem'), ...K.snapLayers(look, '', 'Salem'), ...K.snapLayers(look, 'Vanakkam', '')]) assert.ok(l.y >= 0.27 && l.y <= 0.32, `${l.value} ${l.y}`);
+  const [w, t] = K.snapLayers([], 'x'.repeat(40), 'Salem'); assert.ok(t.y < w.y, 'the town is above: the words grow downwards, up to two lines');
   assert.equal(look[0].y, 0.82, 'the look itself is not changed');
   assert.match(readFileSync(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8'), /field: \{ minWidth: 0,/);
 });
