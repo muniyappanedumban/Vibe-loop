@@ -608,6 +608,7 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
     row = kv_lock(db, "trust", "cfg"); cur = cfg(db); new = {**cur}      # two admins at once: the second reads what the first saved
     bad = set(b) - (set(DEFAULT) - {"notices"}) - {"notices"}
     if bad: raise HTTPException(400, f"Unknown settings: {', '.join(sorted(bad))}")
+    needed = lambda c: {(k, a, x, s) for k in ("rules", "activities") for a, v in c[k].items() for x, w in (v.items() if k == "rules" else [("", v)]) for s, lv in w.items() if lv == "needed"}
     if "rules" in b: new["rules"] = validate_rules(db, b["rules"])
     for k, (lo, hi) in RANGES.items():
         if k in b:
@@ -617,6 +618,8 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
         if not isinstance(b["seals"], dict) or set(b["seals"]) - set(SEAL_TYPES): raise HTTPException(400, f"Seal types: {', '.join(SEAL_TYPES)}")
         new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads")}} for t, w in b["seals"].items()}}
     if "activities" in b: new["activities"] = {**cur["activities"], **{a: {**cur["activities"][a], **s} for a, s in validate_activities(b["activities"]).items()}}
+    if needed(cur) - needed(new):
+        from .settings_guard import need; need(db, a, "users.write", "Asking people for fewer checks")
     if "professions" in b: new["professions"] = validate_professions(db, b["professions"])
     if "lengths" in b: new["lengths"] = {k: bool(b["lengths"].get(k, cur["lengths"].get(k))) for k in ("1", "3", "6", "12")}
     if "notices" in b or "notice" in b:
