@@ -27,10 +27,10 @@ router = APIRouter()
 from .stepup import require_step_up as _stepup   # EM-19-031: re-confirm identity before role / scope / break-glass changes
 SCOPE_NS, BG_NS = "staff_scope", "breakglass"
 BG_MAX_MIN = 60
-# The part after /admin/, whole: "feed" must not cover "feedback". Hush has no ads, business promotion or creator money, so those are Glow's. Both sides: promotions (they show in Hush too), competitions (chat games), reach (the emergency stop).
+# The part after /admin/, whole: "feed" must not cover "feedback". Hush has no ads, business promotion or creator money, so those are Glow's. Both sides: promotions (they show in Hush too), competitions (chat games), worthit, reach (the emergency stop).
 HUSH_AREAS = set("chat chats chat-stats conv conversations calls e2ee hush channels towns moods orbit".split())
 GLOW_AREAS = set("""posts feed flicks blinks sparks glow sounds ranking trends scheduled-posts post-links live ads ad-campaigns advertisers boosts creators earn monetization
- lead-forms leads store colorday moments cheers asks worthit""".split())
+ lead-forms leads store colorday moments cheers asks""".split())
 
 
 def _setting(db: Session, key: str):
