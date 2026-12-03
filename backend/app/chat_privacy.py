@@ -83,24 +83,6 @@ def started(c: M.Conv, sec: int | None, uid: str):
     c.state = st
 
 
-def history_off(db: Session) -> bool:
-    """features.editHistory is ON for nobody: not in the code, in no layer, and no schedule speaks of it."""
-    from . import config_resolver as R
-    m = R._meta(db)
-    return not (R.BASE["features"].get("editHistory") or any(((v or {}).get("features") or {}).get("editHistory") for v in m["layers"].values() if isinstance(v, dict))
-                or "editHistory" in str(m["schedules"]))
-
-
-def drop_history(db: Session, batch: int = 2000) -> int:
-    """Switched off again: the earlier texts nobody can see any more go (P18). The forward count stays; chats under a hold are left alone."""
-    if not history_off(db): return 0
-    held = select(M.KV.key).where(M.KV.ns == HOLD_NS)
-    rows = list(db.scalars(select(M.ChatMsg).where(M.ChatMsg.meta.is_not(None), M.ChatMsg.meta["hist"].as_string().is_not(None), M.ChatMsg.conv_id.not_in(held))
-                           .limit(batch).with_for_update(skip_locked=True)))
-    for x in rows: x.meta = {k: v for k, v in x.meta.items() if k != "hist"} or None
-    db.commit(); return len(rows)
-
-
 def sweep(db: Session, now: int | None = None, batch: int = 2000) -> int:
     """Removes messages past their time, skipping chats under a hold. Called hourly (purge loop)."""
     now = now or M.now_ms()
@@ -108,8 +90,6 @@ def sweep(db: Session, now: int | None = None, batch: int = 2000) -> int:
     ids = db.scalars(select(M.ChatMsg.id).where(M.ChatMsg.expires_at.is_not(None), M.ChatMsg.expires_at < now, M.ChatMsg.conv_id.not_in(held)).limit(batch)).all()
     if ids: db.execute(delete(M.ChatMsg).where(M.ChatMsg.id.in_(ids)))
     db.commit()
-    try: drop_history(db, batch)
-    except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("edit history not cleared")
     return len(ids)
 
 
