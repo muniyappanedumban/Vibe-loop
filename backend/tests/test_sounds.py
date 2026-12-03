@@ -71,3 +71,19 @@ def test_trending_sounds_rank_by_recent_public_uses(client, riya):
     items = t.json()["items"]
     assert [x["id"] for x in items][:2] == [a, b] and items[0]["usesInWindow"] == 3 and items[0]["trend"] == "new"
     assert items[1]["usesInWindow"] == 1                                          # the non-public use isn't counted
+
+
+def test_a_sound_among_the_photos(client, riya, monkeypatch):
+    """M3 (features.audioSlides, OFF): never first, never too long, never somebody else's."""
+    from app import config
+    from app.cache import cache
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    with SessionLocal() as db: db.add(M.MediaFile(id="slideimg", owner_id="usr_riya", mime="image/png", size=1, kind="image")); db.commit()
+    pic, snd, long, other = "/media/slideimg.png", _audio("slidesnd"), _audio("slidelong", sec=4000), _audio("slideother", owner="u1")
+    post = lambda *urls: client.post("/posts", headers=riya, json={"kind": "photo", "text": "a walk", "media": [{"url": x} for x in urls]})  # noqa: E731
+    assert post(pic, snd).status_code == 400                                              # OFF: as before
+    monkeypatch.setitem(BASE["features"], "audioSlides", True); cache.clear()
+    for urls in ((snd, pic), (snd,), (pic, long), (pic, other)): assert post(*urls).status_code == 400, urls
+    r = post(pic, snd); assert r.status_code == 200, r.text
+    with SessionLocal() as db: p = db.get(M.Post, r.json()["id"]); assert p.kind == "carousel" and p.media_kind == "image" and [m["kind"] for m in p.media] == ["image", "audio"]

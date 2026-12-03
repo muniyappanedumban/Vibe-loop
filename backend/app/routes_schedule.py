@@ -31,11 +31,16 @@ def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: 
     if len(set(urls)) != len(urls): raise HTTPException(400, "The same photo is in the post twice")
     from .routes_media import mark_public
     from .routes_uploads import check_video_length
-    out = []
+    from .realtime import feature
+    out = []; audio_on = feature(db, u, "audioSlides") and feature(db, u, "audioPosts")
     for url in urls:
         mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
-        if mf.kind not in ("image", "video"): raise HTTPException(400, "Posts can only hold photos and videos")
+        if mf.kind == "audio" and audio_on:      # M3: a sound between the photos; the first item is the cover, so it can be seen
+            from .routes_sounds import _audio_file, _max_sec
+            if not out: raise HTTPException(400, "The first item must be a photo or a video")
+            _audio_file(db, u, url, _max_sec(db, u))
+        elif mf.kind not in ("image", "video"): raise HTTPException(400, "Posts can only hold photos and videos")
         if mf.scan_status == "blocked": raise HTTPException(400, "This file can't be posted")
         from .transfer_limits import fits_section; fits_section(db, u, mf, "glow")   # R96: a post is Glow, whatever the upload claimed
         check_video_length(mf, video_max_sec)

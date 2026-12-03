@@ -69,6 +69,7 @@ META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "norma
 META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
+META["audioSlides"] = ("glow", "vibeloop2", "normal", ["audioPosts"])
 META["relatedPosts"] = ("glow", "vibeloop2", "normal", ["safeSearch"])
 META["contactMatch"] = ("core", "vibeloop2", "normal", [])
 META["commentRules"] = ("glow", "vibeloop2", "normal", [])
