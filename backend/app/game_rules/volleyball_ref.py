@@ -46,6 +46,11 @@ def _owes(r: dict) -> int:
     b = r["b"]; return r["srv"] if not b else b["by"] if _fault(b) else b["side"]
 
 
+def absent(state: dict) -> str | None:
+    """The time ran out: the one who never came while the other did. None: both were there, or nobody was."""
+    a, b = state["ref"]["begun"]; return None if a == b else state["players"][0 if b else 1]
+
+
 def check(state: dict, by: str, n: int, v: list, now: int) -> dict:
     """The state after this event; Illegal when it can't have happened. state["result"] appears with the last point."""
     r = dict(state["ref"]); seat = state["players"].index(by); other = 1 - seat; b = r["b"]
@@ -59,6 +64,7 @@ def check(state: dict, by: str, n: int, v: list, now: int) -> dict:
             if not r["begun"][other] or _owes(r) != other: raise Illegal("They don't have to answer")
             if (now - r["at"]) / 1000 <= (b["t"] + LATE + 1 if b else SERVE): raise Illegal("They still have time")
         elif not b and r["srv"] != seat: raise Illegal("No rally is being played")
+        if len(v) == 4: r["begun"] = [b or i == seat for i, b in enumerate(r["begun"])]      # who says they lost the point is there, also when they never hit anything
         s = list(r["score"]); s[to] += 1; a, c = s
         if [s[seat], s[other]] != v[:2]: raise Illegal("That isn't the score")
         r.update(score=s, srv=to, **_fresh(now)); out = {**state, "ref": r}

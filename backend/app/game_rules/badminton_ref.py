@@ -31,6 +31,11 @@ def _met(f: dict, seat: int, x: float, y: float, z: float) -> float | None:
     return None
 
 
+def absent(state: dict) -> str | None:
+    """The time ran out: the one who never came while the other did. None: both were there, or nobody was."""
+    a, b = state["ref"]["begun"]; return None if a == b else state["players"][0 if b else 1]
+
+
 def check(state: dict, by: str, n: int, v: list, now: int) -> dict:
     """The state after this event; Illegal when it can't have happened. state["result"] appears with the last point."""
     r = dict(state["ref"]); seat = state["players"].index(by); other = 1 - seat; sh = r["sh"]
@@ -44,6 +49,7 @@ def check(state: dict, by: str, n: int, v: list, now: int) -> dict:
             if not r["begun"][other] or ((sh["by"] == seat) == _netted(sh) if sh else r["srv"] == seat): raise Illegal("They don't have to answer")
             if quiet <= (sh["t"] + LATE + 1 if sh else SERVE): raise Illegal("They still have time")
         elif not sh and r["srv"] != seat: raise Illegal("No rally is being played")
+        if len(v) == 4: r["begun"] = [b or i == seat for i, b in enumerate(r["begun"])]      # who says they lost the point is there, also when they never hit anything
         s = list(r["score"]); s[to] += 1; a, b = s
         if [s[seat], s[other]] != v[:2]: raise Illegal("That isn't the score")
         r.update(score=s, srv=to, sh=None, pos=[list(p) for p in HOME], run=[0.0, 0.0], at=[now, now]); out = {**state, "ref": r}

@@ -62,3 +62,9 @@ def test_silence_loses_the_rally_but_only_in_a_match_both_have_begun():
     me = 1 - seat; sc = st["ref"]["score"]; claim = [sc[me] + 1, sc[seat], 0, -1, 1]; at = st["ref"]["at"]
     _no(st, me, n, claim, at + 3000); _no(st, seat, n, [sc[seat] + 1, sc[me], 0, -1, 1], at + 60_000)   # they still have time; not mine to claim
     won = R.check(st, P[me], n, claim, at + 9000); assert won["ref"]["score"][me] == sc[me] + 1 and won["ref"]["srv"] == me
+
+
+def test_who_never_came_is_absent_and_who_lost_every_point_is_not():
+    st = R.start(P, 0); assert R.absent(st) is None
+    t, seat, v = RALLIES[0]; st = R.check(st, P[seat], 1, v, t); assert R.absent(st) == P[1 - seat]
+    st = R.check(st, P[1 - seat], 2, [0, 1, 0, -1], t + 3000); assert R.absent(st) is None
