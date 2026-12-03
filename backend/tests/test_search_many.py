@@ -1,7 +1,7 @@
 """Search among very many people: who one knows, close spellings and Indian names are found, and people hidden in Hush are not."""
 import pytest
 from app import indic_search as I, models as M
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from tests.conftest import login
 
 
@@ -79,3 +79,16 @@ def test_loops_and_hoods_by_a_nearly_right_title(client, riya):
         db.add(M.Town(id="tw_s", name="Kaveri Walkers", about="Evening rounds by the lake", owner_id="usr_riya")); db.commit()
     got = lambda q: [x["id"] for x in client.get(f"/search/v2?q={q}&type=hoods", headers=riya).json()["hoods"]]   # noqa: E731
     assert all("tw_s" in got(q) for q in ("kaveri", "kaveri%20walkrs", "lake", "wa"))
+
+
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="row locks")
+def test_one_name_changed_twice_at_the_same_moment(client):
+    import threading, time
+    _people(("tw1", "ரவி", {})); went = []
+    def second():
+        with SessionLocal() as db: db.get(M.User, "tw1").name = "ரவி முரளி"; db.commit(); went.append(1)
+    with SessionLocal() as db:
+        db.get(M.User, "tw1").name = "ரவி குமார்"; db.flush()
+        t = threading.Thread(target=second); t.start(); time.sleep(0.5); assert not went; db.commit()
+    t.join(20); assert went
+    with SessionLocal() as db: assert {r.word for r in db.query(I.SearchName).filter_by(user_id="tw1")} == I.keys("ரவி முரளி")

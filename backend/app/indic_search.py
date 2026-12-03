@@ -93,7 +93,8 @@ def _sync(session: Session, ctx, instances):
     for x in [o for o in (*session.new, *session.dirty) if isinstance(o, M.User)]:
         new = x in session.new
         if not new and not inspect(x).attrs.name.history.has_changes(): continue
-        if not new: session.execute(delete(SearchName).where(SearchName.user_id == x.id))
+        if not new:      # the account's row first, as fill() does: two changes of one name wait for each other instead of meeting in search_names
+            session.execute(select(M.User.id).where(M.User.id == x.id).with_for_update(key_share=True)); session.execute(delete(SearchName).where(SearchName.user_id == x.id))
         if x.id is None: x.id = M.nid("usr")
         session.add_all(SearchName(word=k, user_id=x.id) for k in sorted(keys(x.name)))
 

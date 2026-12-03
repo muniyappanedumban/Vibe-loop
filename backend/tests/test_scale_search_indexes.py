@@ -29,7 +29,13 @@ def test_trigram_indexes(client):
 def test_short_searches_verified_people_loops_and_hoods_read_an_index(client):
     with engine.connect() as c:
         if not c.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")).first(): pytest.skip("pg_trgm not installed here")
+        # the other name indexes are gone for the length of this transaction: on a nearly empty table the planner may take any of them
+        both = ("ix_users_name_trgm", "ix_users_name_start", "ix_users_name_verified_trgm")
         for name, q in (("ix_users_name_start", "SELECT id FROM users WHERE lower(name) LIKE 'r%' LIMIT 60"), ("ix_users_name_verified_trgm", "SELECT id FROM users WHERE lower(name) LIKE 'priy%' AND verified = true LIMIT 60"),
                         ("ix_loops_title_trgm", "SELECT id FROM loops WHERE lower(title) % 'diwali'"), ("ix_towns_about_trgm", "SELECT id FROM towns WHERE lower(about) LIKE '%lake%'")):
-            c.execute(text(f"SELECT '{name}'::regclass"))
-            if name != "ix_users_name_verified_trgm": assert name in _plan(c, q), q
+            c.rollback()
+            if name in both:
+                for other in both:
+                    if other != name: c.execute(text(f"DROP INDEX {other}"))
+            assert name in _plan(c, q), q
+        c.rollback()
