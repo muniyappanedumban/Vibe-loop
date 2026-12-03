@@ -94,7 +94,7 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     h = db.get(M.KV, (HIST_NS, f"{layer_key}:{version}"))
     if not h: raise HTTPException(404, "No such change for this layer")
     SG.hold(db); target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
-    SG.check(db, a, before, target, was)
+    SG.check(db, a, layer_key, before, target, was)
     if target is None:
         if layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
         if cur: db.delete(cur)
@@ -114,13 +114,13 @@ def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str 
     if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
         uid = layer_key[5:]
         if not db.get(M.User, uid): raise HTTPException(404, "No such person")
-        mine = db.get(M.KV, (R.USER_NS, uid), populate_existing=True); SG.check(db, a, mine.value if mine else None, override, was)
+        mine = db.get(M.KV, (R.USER_NS, uid), populate_existing=True); SG.check(db, a, layer_key, mine.value if mine else None, override, was)
         db.merge(M.KV(ns=R.USER_NS, key=uid, value=override)); audit(db, a.handle, "config.user_layer", f"{uid} {sorted(override)}"[:200])
         if commit: db.commit()
         return {"ok": True, "version": R.version(db)}
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
     cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
-    SG.check(db, a, before, override, was)
+    SG.check(db, a, layer_key, before, override, was)
     from .media_publish import files_in, goes_live
     old = set(files_in(before))
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
@@ -137,11 +137,11 @@ def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(
     if layer_key.startswith("user:"):
         r = db.get(M.KV, (R.USER_NS, layer_key[5:]), populate_existing=True)
         if not r: raise HTTPException(404, "No such layer")
-        SG.check(db, a, r.value, None, was)
+        SG.check(db, a, layer_key, r.value, None, was)
         db.delete(r); audit(db, a.handle, "config.user_layer_delete", layer_key[5:]); db.commit(); return {"ok": True, "version": R.version(db)}
     r = db.get(M.KV, ("config", layer_key), populate_existing=True)
     if not r: raise HTTPException(404, "No such layer")
-    SG.check(db, a, r.value, None, was)
+    SG.check(db, a, layer_key, r.value, None, was)
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
     if "base" in rest and (err := R.validate_layer("base", rest["base"], rest)): raise HTTPException(400, err)
     before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}

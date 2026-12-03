@@ -4,16 +4,19 @@ An admin page sends back the whole settings layer it loaded. An old page so undi
 only the "config" permission could switch money on. Every route that writes a layer, schedules a switch or lifts a stop asks here first.
   hold(db)                     one save at a time: take it before reading what will be changed (kept until the commit)
   tag(value)                   short hash of a layer's content; a page sends back the one it loaded (?was=), "none" when there was no layer
-  check(db, a, before, after, was)   409 settings_changed · 403 money_switch"""
+  check(db, a, layer, before, after, was)   409 settings_changed · 403 money_switch | staff_security · 401 step_up_required"""
 import hashlib, json
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from . import models as M
 
 
-def money_switches() -> tuple:
+STAFF_SECURITY = ("staffMfaRequired", "stepUp", "adminIpAllow", "granularRoles", "staffSessionHours")      # turning one of these off would undo this guard: the owner only
+
+def money_switches() -> set:
+    from .feature_registry import META
     from .routes_money import FLAGS
-    return tuple(FLAGS)
+    return {*FLAGS, *(k for k, m in META.items() if m[0] == "money")}
 
 def hold(db: Session) -> None:
     from .kvutil import kv_lock
@@ -21,25 +24,36 @@ def hold(db: Session) -> None:
 
 def tag(value) -> str: return "none" if value is None else hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()[:16]
 
-def may_money(db: Session, a: M.User) -> bool:
-    from .perms import user_perms
-    return a.role == "owner" or "finance.write" in user_perms(db, a)
+def refuse(switches: list[str], code: str = "money_switch", who: str = "Only finance staff can change: {}. Use Money settings.") -> None:
+    raise HTTPException(403, {"code": code, "switches": switches, "message": who.format(", ".join(switches)) + " Nothing was saved."})
 
-def refuse(switches: list[str]) -> None:
-    raise HTTPException(403, {"code": "money_switch", "switches": switches, "message": f"Only finance staff can change: {', '.join(switches)}. Use Money settings. Nothing was saved."})
+def _finance(db: Session, a: M.User, switches: list[str]) -> None:
+    """What Money settings asks for: the finance permission, then proof of identity (the owner too). perm() leaves the request on the session."""
+    from .perms import money_step_up, user_perms
+    if a.role != "owner" and "finance.write" not in user_perms(db, a): refuse(switches)
+    req = db.info.get("staff_request")
+    if req is None: refuse(switches)
+    money_step_up(db, a, req)
 
 def money_key(db: Session, a: M.User, key: str) -> None:
     """A route about ONE feature that could let a money switch come on (a schedule, a lifted hold or mode, a rollout)."""
-    if key.split(".")[-1] in money_switches() and not may_money(db, a): refuse([key])
+    if key.split(".")[-1] in money_switches(): _finance(db, a, [key])
 
-def _money(layer) -> dict:
-    """What a layer says about money. A key left out says nothing: that differs from saying on or off."""
-    layer = layer if isinstance(layer, dict) else {}; f = layer.get("features"); f = f if isinstance(f, dict) else {}
-    return {**{k: v for k, v in f.items() if k.split(".")[-1] in money_switches()}, **({"fees": layer["fees"]} if layer.get("fees") else {})}
+def _part(layer, top: str, base: bool) -> dict:
+    """One part of a layer. In the base layer, what is left out means its default; in any other layer it means "as the layer below"."""
+    from .config_resolver import BASE
+    d = layer.get(top) if isinstance(layer, dict) else None
+    return {**(BASE.get(top) or {} if base else {}), **(d if isinstance(d, dict) else {})}
 
-def check(db: Session, a: M.User, before, after, was: str | None = None) -> None:
+def _changed(before, after, top: str, base: bool) -> set:
+    b, c = _part(before, top, base), _part(after, top, base)
+    return {k for k in {*b, *c} if b.get(k, "unset") != c.get(k, "unset")}
+
+def check(db: Session, a: M.User, key: str, before, after, was: str | None = None) -> None:
     if was is not None and was != tag(before):
         from .config_resolver import version
         raise HTTPException(409, {"code": "settings_changed", "tag": tag(before), "version": version(db), "message": "Somebody changed these settings after you opened them. Nothing was saved: load them again."})
-    b, c = _money(before), _money(after); changed = sorted(k for k in {*b, *c} if b.get(k, "unset") != c.get(k, "unset"))
-    if changed and not may_money(db, a): refuse(changed)
+    base = key == "base"
+    if fees := _changed(before, after, "fees", base): refuse(sorted(fees), "money_switch", "The platform fee ({}) is changed in Money settings, where a second person approves it.")
+    if (sec := _changed(before, after, "security", base) & set(STAFF_SECURITY)) and a.role != "owner": refuse(sorted(sec), "staff_security", "Only the owner can change: {}.")
+    if money := {k for k in _changed(before, after, "features", base) if k.split(".")[-1] in money_switches()}: _finance(db, a, sorted(money))

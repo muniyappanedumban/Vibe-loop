@@ -33,7 +33,7 @@ def test_two_saves_at_once_only_one_passes(client, admin):
 
 @pytest.mark.parametrize("how", ["put", "left_out", "country", "role", "user", "draft", "rollback", "delete"])
 def test_config_staff_cannot_change_money_by_any_way(client, admin, how):
-    money(client, admin, False); h = as_role(client, "ops_admin"); b = base(client, admin)
+    money(client, admin, how == "left_out"); h = as_role(client, "ops_admin"); b = base(client, admin)
     if how == "put": r = put(client, h, feats(b, money=True))
     elif how == "left_out": r = put(client, h, {**b, "features": {k: v for k, v in b["features"].items() if k != "money"}})
     elif how in ("country", "role", "user"): r = put(client, h, {"features": {"money": True}}, layer={"country": "country:IN", "role": "role:moderator", "user": "user:u2"}[how])
@@ -45,11 +45,61 @@ def test_config_staff_cannot_change_money_by_any_way(client, admin, how):
         v = client.get("/admin/config/base/history", headers=admin).json()[0]["version"]; r = client.post(f"/admin/config/base/rollback/{v}", headers=h)
     else:
         assert put(client, admin, {"features": {"money": False}}, layer="country:IN").status_code == 200; r = client.delete("/admin/config/country:IN", headers=h)
-    assert refused(r) == ["money"] and base(client, admin)["features"]["money"] is False
+    assert refused(r) == ["money"] and base(client, admin)["features"]["money"] is (how == "left_out")
 
 def test_config_staff_still_save_the_rest(client, admin):
     money(client, admin, True); h = as_role(client, "ops_admin"); r = put(client, h, feats(base(client, h), blog=False)); assert r.status_code == 200, r.text
     assert base(client, admin)["features"]["money"] is True and base(client, admin)["features"]["blog"] is False
+
+FINANCE_KEYS = ["money", "subscriptions", "store", "tips", "ads", "platformFees", "payouts", "paidLoops", "earn"]
+@pytest.mark.parametrize("key", FINANCE_KEYS)
+def test_each_money_switch_is_locked(client, admin, key):
+    from app.settings_guard import money_switches
+    assert money_switches() == set(FINANCE_KEYS); h = as_role(client, "ops_admin"); b = base(client, admin)
+    from app.config_resolver import BASE
+    now = (b.get("features") or {}).get(key, BASE["features"][key]); assert refused(put(client, h, feats(b, **{key: not now}))) == [key]
+    assert put(client, admin, feats(b, **{key: not now})).status_code == 200
+
+def test_nobody_changes_the_fee_here_not_even_the_owner(client, admin):
+    b = base(client, admin); assert refused(put(client, admin, {**b, "fees": {"platformFee": 0.2}})) == ["platformFee"]
+    assert refused(put(client, admin, {"fees": {"platformFee": 0.2}}, layer="country:IN")) == ["platformFee"]
+    client.put("/admin/approvals/settings", headers=admin, json={"enabled": False})
+    assert client.put("/admin/money/settings", headers=admin, json={"feePercent": 10}).status_code == 200
+    assert put(client, admin, feats(base(client, admin), blog=False)).status_code == 200      # the fee is in that copy: an ordinary save keeps it
+    assert base(client, admin)["fees"]["platformFee"] == 0.1 and refused(put(client, admin, {k: x for k, x in base(client, admin).items() if k != "fees"})) == ["platformFee"]
+
+def test_a_rollback_does_not_bring_an_old_fee_back(client, admin):
+    client.put("/admin/approvals/settings", headers=admin, json={"enabled": False})
+    assert put(client, admin, feats(base(client, admin), blog=False)).status_code == 200; v = client.get("/admin/config/base/history", headers=admin).json()[0]["version"]
+    assert client.put("/admin/money/settings", headers=admin, json={"feePercent": 10}).status_code == 200
+    assert refused(client.post(f"/admin/config/base/rollback/{v}", headers=admin)) == ["platformFee"]
+
+def test_money_switch_asks_for_identity_like_money_settings(client, admin, monkeypatch):
+    from app import stepup
+    assert put(client, admin, {**base(client, admin), "security": {"stepUp": True}}).status_code == 200; b = base(client, admin)
+    monkeypatch.setattr(stepup, "fresh", lambda *_: False)
+    r = put(client, admin, feats(b, money=True)); assert r.status_code == 401 and r.json()["detail"]["code"] == "step_up_required", r.text
+    assert put(client, admin, feats(b, blog=False)).status_code == 200
+
+SEC = {"staffMfaRequired": True, "stepUp": True, "adminIpAllow": "203.0.113.9", "granularRoles": False, "staffSessionHours": 2}
+@pytest.mark.parametrize("key", list(SEC))
+@pytest.mark.parametrize("layer", ["base", "role:moderator"])
+def test_staff_security_is_for_the_owner(client, admin, key, layer):
+    from app.user_app import setting
+    with SessionLocal() as db: val = SEC[key] if setting(db, f"security.{key}") != SEC[key] else not SEC[key]
+    old = base(client, admin) if layer == "base" else {}; new = {**old, "security": {**(old.get("security") or {}), key: val}}
+    for role in ("ops_admin", "super_admin"):
+        r = put(client, as_role(client, role), new, layer=layer); assert r.status_code == 403 and r.json()["detail"]["switches"] == [key], r.text
+    assert put(client, admin, new, layer=layer).status_code == 200
+
+def test_the_owner_is_never_locked_out(client, admin):
+    with SessionLocal() as db: o = db.query(M.User).filter_by(email="admin@vibeloop.app").one(); assert o.role == "owner"
+    for bad in (0, -1, 1000): assert put(client, admin, {**base(client, admin), "security": {"staffSessionHours": bad}}).status_code == 400      # would end every admin session at once
+    assert put(client, admin, {**base(client, admin), "security": {**SEC, "staffSessionHours": 1}}).status_code == 200
+    r = client.get("/admin/overview", headers=admin); assert r.status_code == 403 and "two-factor" in r.json()["detail"]
+    assert client.get("/me", headers=admin).status_code == 200      # the app still opens, so two-factor can be turned on there
+    with SessionLocal() as db: db.query(M.User).filter_by(email="admin@vibeloop.app").one().totp_secret = "enc:test"; db.commit()
+    assert client.get("/admin/overview", headers=admin).status_code == 200 and put(client, admin, {**base(client, admin), "security": {}}).status_code == 200
 
 def test_finance_changes_money_the_proper_way(client, admin):
     money(client, admin, False); h = as_role(client, "finance_admin"); money(client, h, True); assert base(client, admin)["features"]["money"] is True

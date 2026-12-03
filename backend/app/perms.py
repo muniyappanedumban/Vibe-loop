@@ -153,6 +153,7 @@ def perm(key: str | None = None):
     'area.delete' / 'area.approve' / 'area.export': action-level (EM-19-024; implied by area.write unless the role limits it)."""
     def dep(request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.User:
         if u.role not in STAFF_ROLES and u.role != "owner": raise HTTPException(403, "Staff only")
+        db.info["staff_request"] = request      # settings_guard asks for proof of identity on the same request
         from .user_app import setting
         if not u.totp_secret and setting(db, "security.staffMfaRequired", u):
             raise HTTPException(403, "Turn on two-factor sign-in (Settings → Login & security) to use the admin console")
