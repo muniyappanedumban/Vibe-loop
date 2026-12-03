@@ -1,4 +1,5 @@
 // Which chats were sealed, remembered on this phone per account. A server that says "not sealed" doesn't end it: only the person does.
+// Gap: on a new phone, a chat whose encrypted messages are all older than the loaded page isn't noticed (sealGate.ts).
 // Unreadable is "not known", never "no": wayOut refuses then.
 export type Plain = { get(k: string): Promise<string | null>; set(k: string, v: string): Promise<unknown> };
 const KEY = (account: string) => `vibeloop.sealed.${account.replace(/[^\w.-]/g, '_')}`;
