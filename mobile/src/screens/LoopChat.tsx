@@ -30,8 +30,8 @@ export function RemindButton({ tabId, show }: { tabId: string; show: (m: string,
   return ok ? <Btn small kind="ghost" title={$t(K + 'remind', 'Send a reminder')} disabled={busy} onPress={go} style={{ marginTop: 8 }} /> : null;
 }
 
-function ChatRecords({ route, kind }: { route: any; kind: 'tasks' | 'requests' }) {
-  const cid = encodeURIComponent(String(route?.params?.convId ?? '')); const tasks = kind === 'tasks';
+function ChatRecords({ chat, kind }: { chat: string; kind: 'tasks' | 'requests' }) {
+  const cid = encodeURIComponent(chat); const tasks = kind === 'tasks';
   const [d, setD] = useState<List | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState(''); const [about, setAbout] = useState(''); const [who, setWho] = useState<string[]>([]); const [days, setDays] = useState(0); const [why, setWhy] = useState<Record<string, string>>({});
   const load = useCallback(() => { setErr(''); call<List>('GET', `/loop-chat/${cid}/${kind}`).then(setD).catch(e => setErr(e.message)); }, [cid, kind]);
@@ -70,5 +70,7 @@ function ChatRecords({ route, kind }: { route: any; kind: 'tasks' | 'requests' }
     </>}
   </Screen>{toast}</View>;
 }
-export const ChatTasks = withVault('ChatTasks', (p: any) => <ChatRecords {...p} kind="tasks" />);
-export const ChatApprovals = withVault('ChatApprovals', (p: any) => <ChatRecords {...p} kind="requests" />);
+function ChatTasksScreen({ route }: any) { return <ChatRecords chat={String(route?.params?.convId ?? '')} kind="tasks" />; }
+export const ChatTasks = withVault('ChatTasks', ChatTasksScreen);
+function ChatApprovalsScreen({ route }: any) { return <ChatRecords chat={String(route?.params?.convId ?? '')} kind="requests" />; }
+export const ChatApprovals = withVault('ChatApprovals', ChatApprovalsScreen);

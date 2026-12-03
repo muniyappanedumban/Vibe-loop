@@ -1,6 +1,6 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { t as $t, useConfig } from '../lib/config';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
@@ -41,14 +41,16 @@ export function LoopSessions({ navigation, route }: any) {
   const [o, setO] = useState<Options | null>(null); const [err, setErr] = useState(''); const [side, setSide] = useState<Side | null>(null); const [view, setView] = useState<'open' | 'mine'>('open');
   const [items, setItems] = useState<Session[] | null>(null); const [next, setNext] = useState<string | null>(null); const [form, setForm] = useState(false);
   const at: Side | null = side ?? o?.sides[o.sides.length - 1] ?? null; const shown = at === 'hush' ? 'mine' : view;
+  const turn = useRef(0);      // only the newest answer counts: a late one belongs to another tab
   const load = useCallback(() => {
-    setErr(''); call<Options>('GET', `/loop-sessions/options?module=${module}${side ? `&side=${side}` : ''}`).then(setO).catch(e => setErr(e.message));
-    if (at) call<{ items: Session[]; next: string | null }>('GET', `/loop-sessions?module=${module}&side=${at}&view=${shown}`).then(r => { setItems(r.items); setNext(r.next); }).catch(e => setErr(e.message));
+    const n = ++turn.current; const now = <X,>(g: (x: X) => void) => (x: X) => { if (n === turn.current) g(x); }; const bad = now((e: any) => setErr(e.message));
+    setErr(''); call<Options>('GET', `/loop-sessions/options?module=${module}${side ? `&side=${side}` : ''}`).then(now(setO)).catch(bad);
+    if (at) call<{ items: Session[]; next: string | null }>('GET', `/loop-sessions?module=${module}&side=${at}&view=${shown}`).then(now(r => { setItems(r.items); setNext(r.next); })).catch(bad);
   }, [module, side, at, shown]);
   useFocusEffect(load);
   useEffect(() => { const off = onEvent('loop.session', load); return () => { off(); }; }, [load]);
   const { toast, busy, run, show } = useRun(load);
-  const more = () => next && run(async () => { const r = await call<{ items: Session[]; next: string | null }>('GET', `/loop-sessions?module=${module}&side=${at}&view=open&after=${encodeURIComponent(next)}`); setItems(x => [...(x ?? []), ...r.items]); setNext(r.next); });
+  const more = async () => { const n = turn.current; if (!next || busy) return; try { const r = await call<{ items: Session[]; next: string | null }>('GET', `/loop-sessions?module=${module}&side=${at}&view=open&after=${encodeURIComponent(next)}`); if (n === turn.current) { const have = new Set((items ?? []).map(x => x.id)); setItems([...(items ?? []), ...r.items.filter(x => !have.has(x.id))]); setNext(r.next); } } catch (e: any) { show(e.message, 'err'); } };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={o?.name ?? $t(K + 'sessions', 'Sessions')} sub={$t(K + 'sub', 'Plan a session or join one')} />
     {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !o || !at ? <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} /> : <>

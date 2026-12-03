@@ -1,6 +1,6 @@
 // R155: posts people answer (HelpLoop, LoopMarket, FindBack, ReuseLoop). Server: loop_posts.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { t as $t, useConfig } from '../lib/config';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
@@ -49,13 +49,15 @@ export function LoopPosts({ navigation, route }: any) {
   const [type, setType] = useState(''); const [q, setQ] = useState(''); const [find, setFind] = useState(''); const [d, setD] = useState<List | null>(null); const [form, setForm] = useState(false);
   const at: Side | null = side ?? o?.sides[o.sides.length - 1] ?? null;
   const path = `/loop-posts?module=${module}&side=${at}&view=${view}${type ? `&type=${type}` : ''}${find ? `&q=${encodeURIComponent(find)}` : ''}`;
+  const turn = useRef(0);      // only the newest answer counts: a late one belongs to another tab
   const load = useCallback(() => {
-    setErr(''); call<Options>('GET', `/loop-posts/options?module=${module}${side ? `&side=${side}` : ''}`).then(setO).catch(e => setErr(e.message));
-    if (at) call<List>('GET', path).then(setD).catch(e => setErr(e.message));
+    const n = ++turn.current; const now = <X,>(g: (x: X) => void) => (x: X) => { if (n === turn.current) g(x); }; const bad = now((e: any) => setErr(e.message));
+    setErr(''); call<Options>('GET', `/loop-posts/options?module=${module}${side ? `&side=${side}` : ''}`).then(now(setO)).catch(bad);
+    if (at) call<List>('GET', path).then(now(setD)).catch(bad);
   }, [module, side, at, path]);
   useFocusEffect(load);
   const { toast, busy, run } = useRun(load);
-  const more = async () => { if (!d?.next || busy) return; const r = await call<List>('GET', `${path}&before=${encodeURIComponent(d.next)}`).catch(() => null); if (r) setD({ items: [...d.items, ...r.items], next: r.next }); };
+  const more = async () => { const n = turn.current; if (!d?.next || busy) return; const r = await call<List>('GET', `${path}&before=${encodeURIComponent(d.next)}`).catch(() => null); if (r && n === turn.current) setD({ items: [...d.items, ...r.items], next: r.next }); };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={o?.name ?? POST_MODULES[module] ?? ''} />
     {err ? <Failed err={err} retry={load} /> : !o || !at ? <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} /> : <>

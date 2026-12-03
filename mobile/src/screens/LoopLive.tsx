@@ -1,6 +1,6 @@
 // R155: QueueLive (loop_queue.py) and SafeCircle (loop_help.py). Both OFF until an admin switches them on.
 import { t as $t } from '../lib/config';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
@@ -17,11 +17,12 @@ type Help = { note: string; helpers: U[]; mine: { id: string; note: string; at: 
 
 function useLive<X>(path: string) {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { setErr(''); call<X>('GET', path).then(setD).catch(e => { setD(null); setErr(e.message); }); }, [path]);
+  const turn = useRef(0);      // only the newest answer counts
+  const load = useCallback(() => { const n = ++turn.current; setErr(''); call<X>('GET', path).then(x => { if (n === turn.current) setD(x); }).catch(e => { if (n === turn.current) { setD(null); setErr(e.message); } }); }, [path]);
   useFocusEffect(load);
   const run = async (f: () => Promise<unknown>, said?: string) => { if (busy) return; setBusy(true); try { await f(); if (said) show(said); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const wait = err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-  return { d, setD, load, run, busy, toast, wait };
+  return { d, setD, load, run, busy, toast, show, wait, turn };
 }
 
 function LineForm({ at, busy, save }: { at?: Queue; busy: boolean; save: (b: object) => void }) {
@@ -35,8 +36,8 @@ function LineForm({ at, busy, save }: { at?: Queue; busy: boolean; save: (b: obj
 
 export function QueueLines({ navigation }: any) {
   const [q, setQ] = useState(''); const [find, setFind] = useState(''); const [form, setForm] = useState(false); const path = `/queues${find ? `?q=${encodeURIComponent(find)}` : ''}`;
-  const { d, setD, load, run, busy, toast, wait } = useLive<{ items: Line[]; next: string | null; mayOpen: boolean }>(path);
-  const more = () => run(async () => { const r = await call<{ items: Line[]; next: string | null }>('GET', `${path}${find ? '&' : '?'}before=${encodeURIComponent(d!.next!)}`); setD({ ...d!, items: [...d!.items, ...r.items], next: r.next }); });
+  const { d, setD, load, run, busy, toast, show, wait, turn } = useLive<{ items: Line[]; next: string | null; mayOpen: boolean }>(path);
+  const more = async () => { const n = turn.current; if (!d?.next || busy) return; try { const r = await call<{ items: Line[]; next: string | null }>('GET', `${path}${find ? '&' : '?'}before=${encodeURIComponent(d.next)}`); if (n === turn.current) setD({ ...d, items: [...d.items, ...r.items], next: r.next }); } catch (e: any) { show(e.message, 'err'); } };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title="QueueLive" sub={$t(K + 'queue_sub', 'Take a number and wait where you like')} />
     <Field value={q} onChangeText={setQ} onSubmitEditing={() => setFind(q.trim())} returnKeyType="search" maxLength={60} placeholder={$t(K + 'search', 'Search by name or area')} />
@@ -72,13 +73,18 @@ export function QueueLine({ navigation, route }: any) {
 }
 
 export function SafeCircle({ navigation }: any) {
-  const { d, load, run, busy, toast, wait } = useLive<Help>('/safe-circle'); const [note, setNote] = useState('');
+  const { d, setD, load, run, busy, toast, wait, turn } = useLive<Help>('/safe-circle'); const [note, setNote] = useState(''); const [failed, setFailed] = useState(false);
+  const running = !!d && (!!d.mine || d.calls.length > 0);
+  useFocusEffect(useCallback(() => {      // while a call is running: who is coming, without a touch. No internet: what is on the page stays
+    if (!running) return; const t = setInterval(() => { const n = turn.current; call<Help>('GET', '/safe-circle').then(x => { if (n === turn.current) setD(x); }).catch(() => {}); }, 15_000); return () => clearInterval(t);
+  }, [running, setD, turn]));
   const says = (s: string | null) => s === 'coming' ? $t(K + 'coming', 'Coming') : s === 'here' ? $t(K + 'here', 'With you') : $t(K + 'no_answer', 'No answer yet');
-  const ask = async () => { if (await confirm({ title: $t(K + 'ask_q', 'Ask your helpers for help?'), message: d!.helpers.map(h => h.name).join(', '), ok: $t(K + 'ask', 'Ask for help'), cancel: $t(K + 'cancel', 'Cancel'), destructive: true })) run(async () => { await call('POST', '/safe-circle', { note: note.trim() }); setNote(''); }); };
+  const ask = async () => { if (await confirm({ title: $t(K + 'ask_q', 'Ask your helpers for help?'), message: d!.helpers.map(h => h.name).join(', '), ok: $t(K + 'ask', 'Ask for help'), cancel: $t(K + 'cancel', 'Cancel'), destructive: true })) run(async () => { try { await call('POST', '/safe-circle', { note: note.trim() }); setFailed(false); setNote(''); } catch (e) { setFailed(true); throw e; } }); };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title="SafeCircle" sub={$t(K + 'safe_sub', 'Ask the friends you chose for help')} />
     <Card style={{ borderColor: C.danger }}><Text style={T.body}>{$t(K + 'not_emergency', 'VibeLoop is not an emergency service and can’t promise that help comes. If you’re in danger, call 112.')}</Text>
       <Btn small kind="danger" title={$t(K + 'call112', 'Call 112')} onPress={() => { Linking.openURL('tel:112').catch(() => {}); }} style={{ marginTop: 10 }} /></Card>
+    {failed ? <Card style={{ marginTop: S.md, borderColor: C.danger }}><Text style={T.h3} accessibilityRole="alert">{$t(K + 'not_sent', 'Not sent. Call 112 or try again.')}</Text></Card> : null}
     {!d ? wait : <>
       {d.mine ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'asked', 'You asked for help')}</Text>{d.mine.note ? <Text style={T.small}>{d.mine.note}</Text> : null}
         {d.mine.people.map(p => <Row key={p.user.id} icon={p.status ? 'check' : 'clock'} title={p.user.name} sub={says(p.status)} />)}
