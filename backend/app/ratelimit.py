@@ -88,7 +88,7 @@ def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
 
 # Daily caps on top of the 15-minute buckets (#137: OTP sends per phone/email/IP per day).
-DAILY = {"otp_send": 20}
+DAILY = {"otp_send": 20, "contact_match": 5, "contact_match_ip": 2000}      # per IP high: mobile networks put many people behind one
 def enforce_daily(bucket: str, *keys: str):
     limit = DAILY[bucket]
     for k in keys:
