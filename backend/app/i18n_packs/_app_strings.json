@@ -1074,6 +1074,8 @@
  "app.components.Signature.record_in_the_app": "Record in the app",
  "app.components.Signature.show_boosted_posts": "Show boosted posts",
  "app.components.Signature.streamdial": "Streamdial",
+ "app.components.AdCards.card": "Card",
+ "app.components.AdCards.open": "Open page",
  "app.components.AdLeadForm.name": "Name",
  "app.components.AdLeadForm.phone": "Phone (10 digits)",
  "app.components.AdLeadForm.email": "Email",
