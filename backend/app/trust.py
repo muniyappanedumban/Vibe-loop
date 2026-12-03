@@ -183,9 +183,9 @@ def _rm(name: str) -> None:
     except FileNotFoundError: pass
 
 @router.post("/me/trust/files")
-async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
+def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
     _on(db, u, "trustVault"); _adult(u)
-    data = await file.read(MAX_FILE + 1)
+    data = file.file.read(MAX_FILE + 1)
     if len(data) > MAX_FILE: raise HTTPException(413, "At most 10 MB per file")
     mime = _sniff(data[:8])
     if not mime: raise HTTPException(400, "Only JPEG, PNG or PDF")

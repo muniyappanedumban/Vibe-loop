@@ -44,11 +44,11 @@ def sniff_video(head: bytes):
     return None
 
 @router.post("/media")
-async def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from .user_app import setting
     pmax = max(1, min(int(setting(db, "limits.photoUploadMaxMB", u) or 5), 50)) * 1024 * 1024        # R96: admin keys, clamped both ends (read into memory)
     vmax = max(1, min(int(setting(db, "limits.videoUploadMaxMB", u) or 50), 200)) * 1024 * 1024
-    data = await file.read(max(pmax, vmax) + 1)
+    data = file.file.read(max(pmax, vmax) + 1)      # not async: ffprobe, the scan and the bucket would stop the whole process meanwhile
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"
     else: raise HTTPException(415, "Only JPEG, PNG, WebP or GIF images, or MP4, MOV or WebM videos are allowed")

@@ -5,6 +5,7 @@ import hashlib, json, os, secrets, shutil, subprocess
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
@@ -109,14 +110,18 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     db.commit(); open(part_path(s.id), "wb").close()
     return {"uploadId": s.id, "chunkSize": CHUNK, "received": 0}
 
+async def _chunk_body(req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> bytes:
+    """The bytes, before any lock: a slow phone holds neither a row nor a database connection while it sends."""
+    await run_in_threadpool(db.commit)
+    return await req.body()
+
 @router.put("/uploads/{sid}/chunk")
-async def chunk(sid: str, offset: int, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def chunk(sid: str, offset: int, req: Request, data: bytes = Depends(_chunk_body), u: M.User = Depends(current_user), db: Session = Depends(get_db)):      # not async: waiting for the row would stop the whole process
     get_session(db, sid, u)
     # row lock serialises concurrent PUTs (client retries) so two requests can't both pass the offset check and append
     s = db.scalar(select(M.UploadSession).where(M.UploadSession.id == sid).with_for_update().execution_options(populate_existing=True))
     if s.done: raise HTTPException(409, "Upload already complete")
     if offset != s.received: return JSONResponse({"detail": "Out-of-order chunk — resume from `received`", "received": s.received}, status_code=409)
-    data = await req.body()
     if not data: raise HTTPException(400, "Empty chunk")
     want = (req.headers.get("x-chunk-sha256") or "").lower()
     if not want and s.size > BIG: raise HTTPException(400, "Files over 4 GB need X-Chunk-SHA256 on every chunk")   # vibeloop2 MED 1: no whole-file pass then   # R96: optional per-chunk checksum; a bad chunk writes nothing, resume from `received`
@@ -144,7 +149,7 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         mf = db.get(M.MediaFile, s.media_id); return media_out(mf, s.ext)
     if s.received != s.size: return JSONResponse({"detail": "Upload incomplete", "received": s.received}, status_code=409)
     # One finisher at a time: a client that timed out retries while the first call is still hashing. An advisory try-lock, not the row
-    # lock: chunk() is async and would stall the event loop waiting for that row. 429, not 503: apps read 503 as maintenance.
+    # lock: a chunk would wait for that row. 429, not 503: apps read 503 as maintenance.
     if not db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended(f"upload:{sid}", 0)))):
         raise HTTPException(429, "Still finishing this upload, try again in a moment", headers={"Retry-After": "5"})
     s = db.get(M.UploadSession, sid, populate_existing=True)   # it may have finished between the read above and the lock
