@@ -14,5 +14,5 @@ test('links, names and hidden words count; plain, bold and half-typed ones do no
   for (const t of ['see you at 5', '*bold*', 'a || b', '@ab', 'http']) assert.equal(pressableWords(t), false, t);
 });
 test('hidden words are not in the text before they are opened', () => {
-  const l = readFileSync('src/chat/smart.tsx', 'utf8').split('\n').find(x => x.includes('hidden_words'))!; assert.equal(l.split('p.slice(2, -2)').length, 2); assert.match(l, /shown\[i\] \? <Text key=\{i\}>\{p\.slice\(2, -2\)\}<\/Text> :/);
+  const l = readFileSync('src/chat/smart.tsx', 'utf8').split('\n').find(x => x.includes('hidden_words'))!; assert.equal(l.split('p.slice(2, -2)').length, 2); assert.match(l, /shown\[i \+ p\] \? <Text key=\{i\}>\{p\.slice\(2, -2\)\}<\/Text> :/);
 });
