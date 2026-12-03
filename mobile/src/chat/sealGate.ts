@@ -6,6 +6,7 @@ import { same, scope } from '../lib/accountScope';
 import { feature, useConfig } from '../lib/config';
 import { forget, forgetAll, remember, was } from '../lib/sealMemory';
 import { CHAT_UNKNOWN, wayOut, type Chat, type Out } from '../lib/sealRule';
+import { dropAccount, disk as keys } from './sealed/keep';
 import { sealedSupported } from './sealed/supported';
 
 type C = { id: string; group: boolean; e2ee?: boolean } | undefined;
@@ -28,7 +29,7 @@ export async function noteSealed(me: string | null, id: string, now: boolean): P
   await remember(disk, me, id);
 }
 /** The account is deleted, or removed from this phone: the list of its encrypted chats goes too. A plain sign-out keeps it. */
-export const forgetSealed = (account: string | null): Promise<boolean> => forgetAll(disk, account);
+export const forgetSealed = async (account: string | null): Promise<boolean> => { const a = await forgetAll(disk, account), b = !account || await dropAccount(keys, `@${account}:vibeloop`); return a && b; };
 export const LIST_LOST = 'This phone no longer knows which chats were encrypted. This chat isn’t encrypted now. Send anyway?';
 /** Was this chat encrypted before? On a new phone, encrypted messages further back than the loaded ones aren't noticed. */
 async function before(me: string | null, id: string): Promise<boolean> {

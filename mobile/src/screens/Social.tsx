@@ -1,4 +1,5 @@
 import { layoutFor, avatarLook } from '../theme/designLook';
+import { Seals } from '../components/Seals';
 import { design } from '../theme/designs';
 import { isGone } from '../lib/gone';
 import { catchUpIndex, catchUpOn, takeLastVisit, catchUpUserOff, hideCatchUp } from '../lib/catchUp';
@@ -193,7 +194,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md }}>
         <Pressable onPress={openAuthor} accessibilityRole="button" accessibilityLabel={`Open ${c.name}'s profile`}><MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} /></Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '700', color: C.ink }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text><Seals of={c} /></View>
           <Text style={T.small} numberOfLines={2}>{p.place ? `${p.place} · ` : ''}{ago(p.at)}{p.mood ? ` · ${moodLabel(moods, p.mood)}` : ''}</Text>
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>

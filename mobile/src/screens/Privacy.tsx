@@ -133,6 +133,7 @@ type Appeal = { id: string; kind: string; target: string; reason: string; status
 type Standing = { suspended: boolean; restrictedUntil: number | null; appealsOn: boolean; removedPosts: { id: string; text: string; at: number }[]; heldMedia: { id: string; kind: string; status: string; note: string | null; at: number }[]; appeals: Appeal[] };
 const KIND: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Removed file', restrict: 'Account limit' };
 export function AccountStanding({ navigation }: any) {
+  const signedIn = useSession(s => !!s.token);   // a password sign-in is refused before it gives a token
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Standing>('/me/standing');
   const [open, setOpen] = useState<{ kind: string; target: string } | null>(null); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
   const pending = (kind: string, target: string) => d?.appeals.find(a => a.kind === kind && (a.target === target || kind === 'ban' || kind === 'restrict') && a.status === 'open');
@@ -148,7 +149,9 @@ export function AccountStanding({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Privacy.account_standing", "Account standing")} sub={$t("app.screens.Privacy.actions_on_your_account_and_your_appeals", "Actions on your account and your appeals")} back={!d?.suspended && navigation.canGoBack()} />
-        {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : (<>
+        {!d ? (err ? <Card><Text style={T.body}>{signedIn ? err : $t("app.screens.Privacy.suspended_sign_in", "This account is suspended. To see why and to appeal, sign in with a code by SMS or email. A password, passkey or Google won’t work.")}</Text>
+          {signedIn ? <Btn small kind="ghost" title={$t("app.screens.Privacy.try_again", "Try again")} style={{ marginTop: S.sm }} onPress={reload} />
+            : <Btn title={$t("app.screens.Privacy.sign_in_with_a_code", "Sign in with a code to appeal")} style={{ marginTop: S.sm }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />}</Card> : <ActivityIndicator color={C.violet} />) : (<>
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
             <Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}

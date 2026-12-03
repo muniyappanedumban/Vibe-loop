@@ -1,0 +1,46 @@
+// R123/R132 Trust & Seals, the person's side (server contract: .coord/R123_DESIGN_vibeloop8.md §12, trust.py). Pure: forms, words, what may be sent.
+// An Aadhaar number is never read, kept or sent: last 4 digits only, and only the masked picture.
+export type Doc = { id: string; kind: string; last4: string | null; status: string; reason: string | null; reuploadDue: number | null; validUntil: number | null; at: number };
+export type Check = { id: string; kind: string; scope: string; docs: string[]; status: string; reason: string | null; at: number; decidedAt: number | null };
+export type MySeal = { type: string; plan?: string | null; until?: number | null; showGlow: boolean; showHush: boolean; status: string };
+export type Catalogue = { seals: { type: string; glow: boolean; hush: boolean }[]; notice: string; noticeText: string | null; aadhaarNote?: string };
+export type Draft = { kind: string; number: string; last4: string; fields: Record<string, string>; files: string[] };
+type Def = { label: string; num?: string; re?: RegExp; eg?: string; fields: [string, string][] };
+export const DOCS: Record<string, Def> = {
+  pan: { label: 'PAN', num: 'PAN number', re: /^[A-Z]{5}\d{4}[A-Z]$/, eg: 'ABCDE1234F', fields: [['name', 'Name on the PAN']] },
+  aadhaar: { label: 'Aadhaar (masked)', fields: [['name', 'Name on the Aadhaar'], ['yob', 'Year of birth']] },
+  passport: { label: 'Passport', num: 'Passport number', re: /^[A-Z]\d{7}$/, eg: 'A1234567', fields: [['name', 'Name on the passport'], ['dob', 'Date of birth']] },
+  driving_licence: { label: 'Driving licence', num: 'Licence number', re: /^[A-Z0-9-]{8,20}$/, eg: 'TN2920200001234', fields: [['name', 'Name on the licence'], ['dob', 'Date of birth']] },
+  voter_id: { label: 'Voter ID', num: 'Voter ID number', re: /^[A-Z]{3}\d{7}$/, eg: 'ABC1234567', fields: [['name', 'Name on the card']] },
+  professional_licence: { label: 'Professional licence', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TNMC/12345', fields: [['name', 'Name on the licence'], ['council', 'Council or body']] },
+  charity_reg: { label: 'Charity registration', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TN/2020/0001', fields: [['legalName', 'Registered name']] },
+  business_reg: { label: 'Company papers', num: 'Registration number', re: /^[A-Z0-9-]{5,30}$/, eg: 'U12345TN2020PTC1', fields: [['legalName', 'Registered name']] },
+  gstin: { label: 'GSTIN (optional)', num: 'GSTIN', re: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, eg: '33ABCDE1234F1Z5', fields: [['legalName', 'Name on the GST certificate']] },
+  udyam: { label: 'Udyam (optional)', num: 'Udyam number', re: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, eg: 'UDYAM-TN-01-0000001', fields: [['legalName', 'Name on the Udyam certificate']] },
+};
+export const CHECKS: { kind: string; label: string; purpose: string }[] = [{ kind: 'realmark', label: 'Realmark: this is really me', purpose: 'just_me' }, { kind: 'maker', label: 'Maker: I make content', purpose: 'content_maker' },
+  { kind: 'inner_circle', label: 'Inner Circle: exclusive content', purpose: 'content_maker' }, { kind: 'pro', label: 'Pro: my profession', purpose: 'professional' }, { kind: 'seva', label: 'Seva: a charity', purpose: 'business' },
+  { kind: 'trusted_business', label: 'Trusted Business', purpose: 'business' }];
+/** Trustcheck (screen 8) is asked for one size of business; every other check has none. */
+export const SLABS: [string, string][] = [['local', 'One town or area'], ['regional', 'One state'], ['national', 'All over India'], ['seva', 'Charity']];
+export const BUSINESS = 'trusted_business';
+export const checkBody = (c: { kind: string; slab: string; scope: string; docs: string[]; notice: string }) => ({ kind: c.kind, ...(c.kind === BUSINESS ? { slab: c.slab } : {}), scope: c.scope, docs: c.docs, consent: true, noticeVersion: c.notice });
+const clean = (s: string) => s.replace(/\s/g, '').toUpperCase(); const long = (s: string) => /\d{12}/.test(s.replace(/[\s-]/g, ''));
+export function docProblem(d: Draft): string | null {
+  const k = DOCS[d.kind]; if (!k) return 'Choose a document.';
+  if (d.kind === 'aadhaar') { if (!/^\d{4}$/.test(d.last4)) return 'Only the last 4 digits of the Aadhaar number.'; } else if (k.re && !k.re.test(clean(d.number))) return `That ${k.num} doesn’t look right${k.eg ? ` (for example ${k.eg})` : ''}.`;
+  for (const [f, label] of k.fields) { const v = (d.fields[f] ?? '').trim(); if (!v) return `Fill in: ${label}.`; if (long(v)) return 'Never type an Aadhaar number here.'; }
+  if (k.num && /^\d{12}$/.test(clean(d.number))) return 'That looks like an Aadhaar number. It is never kept, so please don’t send it.';
+  return d.files.length ? null : 'Add a photo or PDF of the document.';
+}
+/** Exactly what is sent. Built field by field, so nothing else typed on the page can go along. */
+export function docBody(d: Draft) {
+  const fields = Object.fromEntries(DOCS[d.kind].fields.map(([f]) => [f, (d.fields[f] ?? '').trim()]));
+  return d.kind === 'aadhaar' ? { kind: d.kind, last4: d.last4, fields, files: d.files } : { kind: d.kind, number: clean(d.number), fields, files: d.files };
+}
+const DOC_WORDS: Record<string, string> = { added: 'Saved. Not used for anything yet', in_review: 'Being checked', accepted: 'Accepted', refused: 'Not accepted', reupload: 'Please upload it again', expired: 'Out of date', withdrawn: 'Withdrawn' };
+const CHECK_WORDS: Record<string, string> = { in_review: 'Being checked by a person on our team', approved: 'Approved', refused: 'Not approved', unable: 'We couldn’t check it', withdrawn: 'You withdrew it' };
+const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+export const docLine = (d: Doc) => [DOC_WORDS[d.status] ?? d.status, d.status === 'reupload' && d.reuploadDue ? `by ${day(d.reuploadDue)}` : '', d.reason ?? ''].filter(Boolean).join(' · ');
+export const checkLine = (c: Check) => [CHECK_WORDS[c.status] ?? c.status, c.reason ?? ''].filter(Boolean).join(' · ');
+export const usable = (d: Doc) => ['added', 'in_review', 'accepted'].includes(d.status);

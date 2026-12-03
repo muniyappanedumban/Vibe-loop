@@ -1,5 +1,6 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
+import { Seals } from './Seals';
 import { t as $t } from '../lib/config';
 import { MotionArt } from './MotionArt';
 import { RipplePress, Shine, Settle, Drop, Mo } from '../lib/motionKit';
@@ -45,7 +46,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { u
       <View style={[{ paddingHorizontal: 20, marginTop: -48 }, look?.sheet]}>
         <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { borderRadius: avatarLook(design(), 104)?.radius ?? 60 }, look?.center && { alignSelf: 'center', marginTop: 14 }, { alignItems: 'center', justifyContent: 'center' }]}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></RipplePress>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap', justifyContent: look?.center ? 'center' : 'flex-start' }}>
-          {look?.nameOnCover ? null : <Text style={[T.h1, mid]} accessibilityRole="header">{user.name}</Text>}{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
+          {look?.nameOnCover ? null : <Text style={[T.h1, mid]} accessibilityRole="header">{user.name}</Text>}<Seals of={user} size={20} />{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>
         {look?.nameOnCover ? null : <Text style={[T.small, mid]}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>}
         {mutualLine || user.mutualFriends ? (
