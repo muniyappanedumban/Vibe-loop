@@ -10,7 +10,7 @@ VibeLoop by Dendo: Glow (public social) and Hush (private chat and calls). `back
 
 ## Rules from the owner
 - No deploys to staging or production until the owner says "deploy". Nothing goes directly to `main`.
-- One working branch: `Krishna35250` (owner, 3 Dec 2026). Never create or push another branch.
+- Pull requests into `develop`; vibeloop2 merges when CI is green.
 - No secrets in the repository or in GitHub. Keys live only in the owner's local keys folder.
 - No real money, no store publishing and no broadcast to real users without the owner.
 - New modules ship behind a server switch that is off by default. Prices are admin settings, never hard-coded.
