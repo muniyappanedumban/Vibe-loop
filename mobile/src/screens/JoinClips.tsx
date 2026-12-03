@@ -10,6 +10,7 @@ import { call, online } from '../lib/api';
 import { useFeature } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
+import { Ev } from '../lib/motionEvent';
 
 type Clip = { uri: string; mime: string; name: string; dur: number; start: string; end: string; url?: string };
 
@@ -59,7 +60,7 @@ export function JoinClips({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.JoinClips.join_clips", "Join clips")} sub={$t("app.screens.JoinClips.cutroom_several_clips_one_video", "Cutroom · several clips → one video")} />
       {phase === 'done' && out ? <Card>
-        <Text style={T.h3}>{$t("app.screens.JoinClips.your_video_is_ready", "Your video is ready")}{out.durationSec ? ` · ${Math.round(out.durationSec)} s` : ''}</Text>
+        <Ev motionKey="glow.r132_studio_render_done" kind="pop"><Text style={T.h3}>{$t("app.screens.JoinClips.your_video_is_ready", "Your video is ready")}{out.durationSec ? ` · ${Math.round(out.durationSec)} s` : ''}</Text></Ev>
         <Field label={$t("app.screens.JoinClips.caption", "Caption")} value={caption} onChangeText={setCaption} maxLength={2200} />
         <Btn title={$t("app.screens.JoinClips.post_as_a_drop", "Post as a Drop")} icon="check" onPress={post} />
       </Card> : <>
