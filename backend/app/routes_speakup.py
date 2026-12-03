@@ -20,6 +20,7 @@ from . import support_desk as _SD  # noqa: E402  EM-07 Vibe Desk (support ticket
 router.include_router(_SD.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
+from . import report_desk as RD  # noqa: E402
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "child_safety", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
 # HGV2-31 (#182): modules register their own report targets (job, meeting, lead_form, room, transfer, …) so Speak Up
@@ -251,7 +252,7 @@ def rate(tid: str, b: RateIn, u: M.User = Depends(current_user), db: Session = D
 def admin_list(status: Literal[STATUSES] | None = None, category: Literal[ADMIN_CATS] | None = None, priority: Literal["urgent", "high", "normal"] | None = None,  # type: ignore[valid-type]
                overdue_only: bool = Query(default=False, alias="overdue"), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     now = M.now_ms()
-    q = select(M.Ticket).order_by(M.Ticket.at.desc()).limit(500 if overdue_only else 100)
+    q = select(M.Ticket).order_by(*__import__("app.report_desk", fromlist=["x"]).ticket_order()).limit(500 if overdue_only else 100)
     if status: q = q.where(M.Ticket.status == status)
     if category: q = q.where(M.Ticket.category == category)
     if priority: q = q.where(M.Ticket.priority == priority)
@@ -309,17 +310,23 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
         return f"warned {uid}"
     if action == "remove_content":
         ty, tid = t.target_type, t.target_id
-        if ty == "post": db.get(M.Post, tid).hidden = True
+        again = ty == "post"; told = lambda: t.category in ("child_safety", "legal_order") or RD.taken_down(db, uid, again)      # noqa: E731      not there: it could warn somebody who is being looked into
+        if ty == "post": RD.take_post(db, db.get(M.Post, tid))
         elif ty == "message":
             m = db.get(M.ChatMsg, tid); m.deleted, m.text = True, ""
             from .taken_back import take_back; take_back(db, m.conv_id, [m.attachment])
         elif ty == "product": db.get(M.Product, tid).active = False
         elif ty == "hood": db.get(M.Town, tid).suspended = True
         elif ty in REPORT_TARGETS and REPORT_TARGETS[ty]["remove"]:
-            if (r := REPORT_TARGETS[ty]["remove"](db, tid)) is None: raise HTTPException(404, f"{ty} not found")
+            from . import removed_content as B
+            with B.recording(db) as seen: r = REPORT_TARGETS[ty]["remove"](db, tid)
+            if r is None: raise HTTPException(404, f"{ty} not found")
+            # a nameless note can't be appealed: staff of that group would learn who wrote it
+            again = B.save(db, uid, info["label"], ty, a.id, seen, quiet=t.category in ("child_safety", "legal_order") or bool(REPORT_TARGETS[ty]["insiders"]))
+            if not tid.startswith("brief:"): told()      # a brief tells its owner itself
             return r
         else: raise HTTPException(400, "remove_content needs a post, message, product, hood or a module target that supports removal")
-        return f"removed {ty}:{tid}"
+        told(); return f"removed {ty}:{tid}"
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
     if u.role in STAFF_ROLES: raise HTTPException(400, "Staff accounts can't be suspended from Speak Up")
@@ -336,11 +343,11 @@ def mark_suspended(db: Session, u: M.User):
     u.settings = {**(u.settings or {}), "suspendedAt": M.now_ms()}
 
 @router.patch("/admin/speakup/{tid}")
-def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     t = db.get(M.Ticket, tid)
     if not t: raise HTTPException(404, "Ticket not found")
     if not (b.status or b.note.strip() or b.action): raise HTTPException(400, "Nothing to change")
-    refuse_sealed(db, t, a)
+    refuse_sealed(db, t, a); RD.may_decide(db, a, t, (target_info(db, t) or {}).get("userId"))
     did = do_action(db, a, t, b.action) if b.action else None
     if did and not b.status: b.status = "actioned"
     now = M.now_ms()

@@ -186,6 +186,7 @@
 /admin/render/{pid}/retry
 /admin/moods/reports/{rid}
 /admin/reports/{rid}
+/admin/case-files/report/{cid}/{name}
 /admin/reviews/{rid}
 /admin/rights/assets/{aid}
 /admin/rights/assets/{aid}/approve
