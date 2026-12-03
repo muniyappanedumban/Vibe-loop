@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
+import { itemId, useCatalogOn } from '../lib/catalog10k';
 import { dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../lib/plans';
 import { Answers, ExportNotes, Folders, People, ShareWith, type Folder } from './planShare';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
@@ -122,12 +123,13 @@ function Remind({ at, setAt }: { at: number | null | undefined; setAt: (v: numbe
 function NoteForm({ note, theirs, folders, folder, busy, save, done }: { note: Note | null; theirs: boolean; folders: Folder[]; folder: string | null; busy: boolean; save: (b: any) => void; done: () => void }) {
   const [title, setTitle] = useState(note?.title ?? ''); const [body, setBody] = useState(note?.body ?? ''); const [tags, setTags] = useState((note?.tags ?? []).join(' ')); const [priv, setPriv] = useState(!!note?.private); const had = note?.remindAt && note.remindAt > Date.now() ? note.remindAt : null; const [at, setAt] = useState<number | null | undefined>(had);
   const was = note ? note.folder ?? null : null; const [dir, setDir] = useState(note ? was : folder);
+  const inHush = useCatalogOn(itemId(37, 2, 1), 'hush'), inGlow = useCatalogOn(itemId(37, 2, 1), 'glow'), canHide = inHush || inGlow;   // the server refuses private notes when both are off (notes.py on())
   const full = !!(title.trim() || body.trim() || note?.url);
   return <Card style={{ gap: S.sm }}>
     <Field label={$t("app.screens.MyPlans.f_title", "Title")} value={title} onChangeText={setTitle} maxLength={120} />
     <Field label={$t("app.screens.MyPlans.f_note", "Note")} value={body} onChangeText={setBody} maxLength={10000} multiline />
     {theirs ? null : <><Field label={$t("app.screens.MyPlans.f_tags", "Tags (optional)")} value={tags} onChangeText={setTags} maxLength={200} autoCapitalize="none" />
-    {note ? null : <View style={{ flexDirection: 'row' }}><Chip label={$t("app.screens.MyPlans.make_private", "Private: hidden in the list and in Search")} active={priv} onPress={() => setPriv(!priv)} /></View>}
+    {note || !canHide ? null : <View style={{ flexDirection: 'row' }}><Chip label={$t("app.screens.MyPlans.make_private", "Private: hidden in the list and in Search")} active={priv} onPress={() => setPriv(!priv)} /></View>}
     {folders.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{folders.map(f => <Chip key={f.id} label={f.name} active={dir === f.id} onPress={() => setDir(dir === f.id ? null : f.id)} />)}</View> : null}
     <Remind at={at} setAt={setAt} /></>}
     <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.screens.MyPlans.save", "Save")} disabled={busy || !full || at === undefined} onPress={() => { const t = tagsOf(tags); save({ title: title.trim() || null, body: body.trim() ? body : null, ...(t.join() !== (note?.tags ?? []).join() ? { tags: t } : {}), ...(!note && priv ? { private: true } : {}), ...(at !== had ? { remindAt: at } : {}), ...(dir !== was ? { folder: dir } : {}) }); }} />
