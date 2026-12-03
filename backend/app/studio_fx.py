@@ -275,10 +275,7 @@ def _run(jid: str):
                 tmp = None; mf.public = False
                 db.commit(); _set(jid, status="done", mediaUrl=url)
             finally: db.close()
-        except subprocess.TimeoutExpired: _set(jid, status="failed", error="This took too long. Try a shorter video.")
-        except Exception as e:      # FFmpeg's own words name the server's files: for the log, never for the person
-            import logging; logging.getLogger("vibeloop.studio").warning("studio effect %s failed: %s", jid, str(e)[:400])
-            _set(jid, status="failed", error="It couldn't be made. Please try again.")
+        except Exception as e: _set(jid, status="failed", error=render.say(e))
         finally:
             for p in paths: render.release(p)
             if tmp and os.path.exists(tmp): os.remove(tmp)

@@ -56,4 +56,5 @@ def test_a_failed_render_never_shows_the_server_s_files(client, riya, admin, mon
         j = client.post("/studio/fx", headers=riya, json={"op": "preset", "preset": "intro-1", "imageUrl": png["url"], "seconds": 3}); assert j.status_code == 200, j.text
         return wait(client, riya, j.json()["id"])["error"]
     assert ask(subprocess.TimeoutExpired(["ffmpeg", "/srv/media/a.mp4"], 300)) == "This took too long. Try a shorter video."
-    assert ask(RuntimeError("/srv/media/a.mp4: Invalid data")) == "It couldn't be made. Please try again."
+    assert ask(render.FFmpegError("/srv/media/a.mp4: Invalid data")) == "It couldn't be made. Please try again."
+    assert ask(RuntimeError("A source file is missing")) == "A source file is missing"

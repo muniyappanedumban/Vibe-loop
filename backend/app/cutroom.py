@@ -232,7 +232,7 @@ def _run(jid: str):
                 db.commit(); _set(jid, status="done", mediaUrl=url, durationSec=mf.duration_sec)
             finally: db.close()
         except Exception as e:  # noqa: BLE001 — any failure is reported on the job, never raised into the server
-            _set(jid, status="failed", error=str(e)[:200])
+            _set(jid, status="failed", error=render.say(e))
         finally:
             for p in paths: render.release(p)
             if tmp and os.path.exists(tmp): os.remove(tmp)
