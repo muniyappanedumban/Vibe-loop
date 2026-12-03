@@ -38,5 +38,6 @@ def revoke_untrusted(u: M.User = Depends(current_user), sid: str | None = Depend
     ended = session_end.end(db, u.id, ids, by=sid) if ids else []; n = len(ended)
     from .routes_sealed import forget_device   # as revoke-others: an ended session's sealed keys go too (peers see the device list change)
     for x in ended: forget_device(db, u.id, x)
+    from .e2ee_ready import signed_out; signed_out(db, u.id, ended)
     from .routes_security import event
     event(db, u, "sessions_revoked", f"{n} untrusted device(s)", ""); db.commit(); return {"ok": True, "revoked": n}
